@@ -7,8 +7,6 @@
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
 - **Depends on**: STY-110 (hard, done), STY-173 (hard, done)
 - **Binding ADRs**: ADR-018 §Getting in, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — a write path from a signed-in identity with no membership,
-  amending ADR-018
 
 ## Summary
 

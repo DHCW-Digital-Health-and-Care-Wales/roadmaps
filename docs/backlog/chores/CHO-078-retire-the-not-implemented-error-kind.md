@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008
-- **Suggested model**: Sonnet — a bounded deletion across one component, two catalogues and their tests
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

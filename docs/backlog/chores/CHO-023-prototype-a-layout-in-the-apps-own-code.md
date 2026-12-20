@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a skill edit, read against `writing-for-agents`
 - **Delivered**: _(add on delivery)_
 
 ## Summary

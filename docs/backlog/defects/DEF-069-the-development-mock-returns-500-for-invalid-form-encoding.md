@@ -6,7 +6,6 @@
 - **Epic**: [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-018
-- **Suggested model**: Sonnet — one form reader serves both routes
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

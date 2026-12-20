@@ -6,7 +6,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: [CHO-077](../_archive/chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md) (Done)
 - **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, ADR-017 §The contract with the editor
-- **Suggested model**: Sonnet — standalone `wire.VISIBLE_TEXT` validator shared by `ListNameValue` and `TagNameValue`, editor family and tag validation with en/cy copy, shared cross-language test vectors, and non-blocking `roadmaps-import-sheets` warnings
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

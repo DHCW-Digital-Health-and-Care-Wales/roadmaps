@@ -7,8 +7,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-010
-- **Suggested model**: Sonnet — a stylesheet and two guide lines, checked against
-  captures of the app
 
 ## Summary
 

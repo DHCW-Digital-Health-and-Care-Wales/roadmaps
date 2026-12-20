@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-007, ADR-020, ADR-021
-- **Suggested model**: Sonnet — update five comments and the hosting runbook's step-image bump section, verified by `pnpm format:check && pnpm test:docs`
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

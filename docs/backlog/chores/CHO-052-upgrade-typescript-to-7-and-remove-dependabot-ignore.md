@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-016
-- **Suggested model**: Sonnet — remove the ignore, bump TypeScript, verify workspace lint/typecheck/build
 - **Delivered**: _(add on delivery)_
 
 ## Summary

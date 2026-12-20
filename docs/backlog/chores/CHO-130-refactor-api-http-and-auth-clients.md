@@ -7,7 +7,6 @@
 - **Parent**: CHO-119
 - **Depends on**: CHO-121
 - **Binding ADRs**: ADR-002, ADR-006, ADR-018, ADR-019, ADR-020
-- **Suggested model**: Opus — security-relevant HTTP client (CSRF, same-person mismatch sign-out, path-segment encoding, Zod boundary parsing) and OIDC session refresh/resume state machine
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

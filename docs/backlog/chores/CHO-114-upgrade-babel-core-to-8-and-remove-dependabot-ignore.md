@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-016
-- **Suggested model**: Sonnet — remove the ignore, bump `@babel/core` to 8.x, reconcile Babel types, verify editor compiler coverage and workspace checks
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

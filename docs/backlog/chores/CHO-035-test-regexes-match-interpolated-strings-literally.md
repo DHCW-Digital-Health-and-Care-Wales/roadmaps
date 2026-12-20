@@ -7,7 +7,6 @@
 - **Depends on**: [DEF-029](../_archive/defects/DEF-029-two-test-helpers-escape-only-some-regex-characters.md)
   (its shared escape helper)
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a mechanical sweep with one helper
 - **Delivered**: _(add on delivery)_
 
 ## Summary

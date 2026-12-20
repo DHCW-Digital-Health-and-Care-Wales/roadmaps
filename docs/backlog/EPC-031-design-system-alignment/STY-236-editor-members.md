@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-211, STY-212 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Opus — directory layouts and available actions vary by role
 
 ## Summary
 

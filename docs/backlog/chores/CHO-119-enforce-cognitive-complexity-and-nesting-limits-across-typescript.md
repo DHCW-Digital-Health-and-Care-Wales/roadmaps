@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none ([CHO-116](../_archive/chores/CHO-116-decompose-scratch-sync-controller-and-tests.md) is Done; delivered in PR #705)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-016
-- **Suggested model**: Opus — multi-area behaviour-preserving refactors and architectural hotspot judgement (may be split into an umbrella with per-area sub-chores or parallelised by area when scheduled)
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

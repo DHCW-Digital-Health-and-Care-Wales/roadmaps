@@ -10,8 +10,6 @@
   (hard — provisions `pre-prod` and `prod` and settles their bootstrap and `policy-check`
   topology)
 - **Binding ADRs**: ADR-021
-- **Suggested model**: Sonnet — bounded extension to `policy_check.py`, its unit tests and
-  the hosting runbook once grilling settles scope
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

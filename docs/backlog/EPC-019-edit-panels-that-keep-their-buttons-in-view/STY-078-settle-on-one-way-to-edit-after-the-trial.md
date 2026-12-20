@@ -6,7 +6,6 @@
 - **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](README.md)
 - **Depends on**: [STY-077](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md) (hard, Done), [STY-083](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md) (hard, Done)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Sonnet — removing the edit-surface trial toggle and pinning FormDialog to the side panel
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

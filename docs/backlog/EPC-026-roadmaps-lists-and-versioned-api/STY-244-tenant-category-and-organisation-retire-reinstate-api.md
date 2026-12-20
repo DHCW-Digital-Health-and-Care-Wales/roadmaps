@@ -6,7 +6,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `'lists'` snapshots to `schema_version = 4`), [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History, §Publication, §STY-130 and STY-132 amendments, §STY-166 amendments; ADR-017 §Layering, §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
-- **Suggested model**: Opus — retire/reinstate `'lists'` change sets, concurrent save/retire locking proofs and retired-entry read contract
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

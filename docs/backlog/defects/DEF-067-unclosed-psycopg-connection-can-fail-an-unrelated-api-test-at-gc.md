@@ -8,8 +8,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — locate the undisposed engine or unclosed `psycopg` connection in
-  the API test suite and close it deterministically
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

@@ -8,8 +8,6 @@
 - **Depends on**: STY-184 (hard), STY-187 (preferred order), STY-218 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §History, §STY-147 amendments;
   ADR-017; ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — new `'discard'` roadmap change-set kind in PostgreSQL,
-  item-ID collision remapping on reset, co-lead impact confirmation and authz proofs
 
 ## Summary
 

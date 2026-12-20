@@ -13,8 +13,6 @@
   [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
   operators & §STY-102 amendments, ADR-020
-- **Suggested model**: Opus — IAM-audited operator jobs, retention-locked log export and
-  security alerting
 
 ## Summary
 

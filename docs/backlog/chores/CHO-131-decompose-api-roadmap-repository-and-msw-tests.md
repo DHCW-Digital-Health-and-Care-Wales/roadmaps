@@ -7,7 +7,6 @@
 - **Parent**: CHO-119
 - **Depends on**: CHO-121
 - **Binding ADRs**: ADR-002, ADR-006, ADR-015, ADR-019
-- **Suggested model**: Opus — high-churn multi-resource API adapter (`23/23` recent commits) and `2,251`-line MSW test decomposition with strict `ADR-006` stateless-boundary discipline
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

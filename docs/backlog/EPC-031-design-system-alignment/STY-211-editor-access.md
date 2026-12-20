@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-210 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Sonnet — connection and session states differ between data modes
 
 ## Summary
 

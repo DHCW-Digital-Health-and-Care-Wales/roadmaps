@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none (Q1 settles timing against `EPC-028` Sheets retirement)
 - **Binding ADRs**: ADR-004, ADR-007, ADR-016, ADR-018
-- **Suggested model**: Sonnet — bounded Vite chunk configuration, root-layout code split and ADR-007 amendment once Q1–Q2 are answered
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

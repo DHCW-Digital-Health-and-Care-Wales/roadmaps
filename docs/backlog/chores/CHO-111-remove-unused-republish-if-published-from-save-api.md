@@ -9,8 +9,6 @@
   `republishIfPublished`)
 - **Binding ADRs**: ADR-015 §Editing, §Publication; ADR-017 §The contract with the editor;
   ADR-019 §What members and assigned leads may do
-- **Suggested model**: Sonnet — bounded removal of one request field, one `PublishMode`
-  enum branch, OpenAPI / `packages/api-types` regeneration and dead test cases
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

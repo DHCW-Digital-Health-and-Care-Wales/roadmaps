@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-206 (hard)
 - **Binding ADRs**: ADR-005, ADR-010
-- **Suggested model**: Opus — enforce the same rules across CSS and component callers
 
 ## Summary
 

@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-201, STY-205, STY-241 (hard)
 - **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
-- **Suggested model**: Opus — weigh evidence against editor-only interaction risks
 
 ## Summary
 

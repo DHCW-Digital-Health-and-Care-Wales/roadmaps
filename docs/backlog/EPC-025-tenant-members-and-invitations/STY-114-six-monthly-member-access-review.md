@@ -7,8 +7,6 @@
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
 - **Depends on**: STY-111 (hard), STY-113 (hard)
 - **Binding ADRs**: ADR-015 §History; ADR-019 §Keeping access current
-- **Suggested model**: Sonnet — builds cleanly on `STY-111`'s members API and `STY-113`'s
-  members page
 
 ## Summary
 

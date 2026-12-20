@@ -13,8 +13,6 @@
   Cloud DNS zones provisioned and external `NS` delegation submitted)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-015 Option 2, ADR-016,
   ADR-017 §CHO-049 amendments, ADR-020
-- **Suggested model**: Opus — private Cloud SQL with IAM auth, edge security architecture,
-  Cloud Armor rate limits, host routing and CDN invalidation
 
 ## Summary
 

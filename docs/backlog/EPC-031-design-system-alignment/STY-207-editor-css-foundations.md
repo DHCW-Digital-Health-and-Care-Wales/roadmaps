@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-232 (hard)
 - **Binding ADRs**: ADR-005, ADR-010
-- **Suggested model**: Opus — first mixed cascade and button state precedence
 
 ## Summary
 

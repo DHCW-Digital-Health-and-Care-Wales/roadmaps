@@ -6,7 +6,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — settled side panel and shared list-panel/confirmation/conflict primitives), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (preferred order — shares the API-only list administration port); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — multi-field organisation side-panel forms, public-site code validation, usage-backed confirmation, conflict review, bilingual copy and full-stack E2E
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

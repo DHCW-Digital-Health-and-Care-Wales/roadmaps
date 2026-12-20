@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-239 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016
-- **Suggested model**: Opus — removal affects both apps, tooling and component authoring
 
 ## Summary
 

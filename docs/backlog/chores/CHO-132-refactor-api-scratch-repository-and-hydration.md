@@ -7,7 +7,6 @@
 - **Parent**: CHO-119
 - **Depends on**: CHO-121
 - **Binding ADRs**: ADR-002, ADR-006, ADR-015, ADR-019
-- **Suggested model**: Opus — scratch write/save replay idempotency, refusal decoding and multi-branch scratch hydration parsing
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

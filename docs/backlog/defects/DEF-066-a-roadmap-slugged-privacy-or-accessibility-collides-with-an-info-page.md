@@ -7,7 +7,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-016
-- **Suggested model**: Sonnet — one snapshot rule and its test
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

@@ -240,6 +240,7 @@ async function stillListed(
     return true
   }
 }
+
 /** Checks the session; then the person's membership of the bound tenant, if any. */
 async function checkOwnMembership(deps: MemberWriteDeps, bound: Bound) {
   await deps.auth.refreshSession()

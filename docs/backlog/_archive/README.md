@@ -159,6 +159,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-133](chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)                                                | Decompose `FakeApi`, clean remaining test helpers, delete editor bulk suppressions and close `CHO-119` (`Parent: CHO-119`)                                                                        | Done     |
 | [CHO-135](chores/CHO-135-enforce-duplicate-code-ratchet-in-eslint-and-ci.md)                                                        | Enforce a duplicate-code ratchet across ESLint (`sonarjs`) and CI (`jscpd` production clone baseline)                                                                                             | Done     |
 | [CHO-137](chores/CHO-137-remove-cho-119-refactoring-bloat-in-roadmaps-editing.md)                                                   | Remove `CHO-119` refactoring bloat (return bags, shallow splits, flat reducer sync) and non-discriminating tests in `apps/editor/src/features/roadmaps/editing/` (`CHO-122`–`CHO-125`, `CHO-128`) | Done     |
+| [CHO-138](chores/CHO-138-remove-cho-119-refactoring-bloat-in-roadmap-pages-and-members.md)                                          | Remove `CHO-119` refactoring bloat (return-bag hooks, `cog 0` shells, prop-drilling chains, 5-file write split) in roadmap pages, history panel and members (`CHO-126`, `CHO-127`, `CHO-129`)     | Done     |
 
 ## Defects
 

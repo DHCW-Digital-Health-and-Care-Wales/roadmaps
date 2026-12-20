@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactElement, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -30,7 +30,7 @@ interface LoadedSnapshotViewProps {
   readonly snapshot: RoadmapSnapshotDetail
   readonly snapshotUpdatedAt: number
   readonly roadmapUpdatedAt: number
-  readonly notice?: ReactNode
+  readonly notice?: ReactElement | undefined
   readonly fetching: boolean
   readonly onRefresh: () => void
   readonly refetchRoadmap: RefetchRoadmap

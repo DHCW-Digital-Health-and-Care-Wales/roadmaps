@@ -147,6 +147,10 @@ export function RoadmapSnapshotPage({
   )
 }
 
+/**
+ * Rendered once the tenant has a snapshots repository and the roadmap is neither
+ * unknown nor removed; `roadmap` may still be loading.
+ */
 function SnapshotDetail({
   tenantSlug,
   roadmapId,

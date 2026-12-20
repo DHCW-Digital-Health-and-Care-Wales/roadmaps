@@ -30,7 +30,7 @@ import {
 } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SegmentedSwitch } from "./segmented-switch"
-import { HistoryContent } from "./snapshot-history-body"
+import { SnapshotHistoryContent } from "./snapshot-history-content"
 
 export interface SnapshotHistoryPanelProps {
   tenantSlug: string
@@ -240,7 +240,7 @@ export function SnapshotHistoryPanel({
             </Alert>
           )}
 
-          <HistoryContent
+          <SnapshotHistoryContent
             tenantSlug={tenantSlug}
             roadmapId={roadmap.id}
             filter={filter}

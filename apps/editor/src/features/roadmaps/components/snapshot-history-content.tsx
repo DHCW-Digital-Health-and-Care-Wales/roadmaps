@@ -13,12 +13,14 @@ import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SnapshotHistoryRow } from "./snapshot-history-row"
 
-interface HistoryContentProps {
+type RoadmapSnapshots = ReturnType<typeof useRoadmapSnapshots>
+
+interface SnapshotHistoryContentProps {
   readonly tenantSlug: string
   readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
-  readonly snapshots: ReturnType<typeof useRoadmapSnapshots>
+  readonly snapshots: RoadmapSnapshots
   readonly onLoadOlder: () => void
   readonly onShowAll: () => void
   readonly onAttachRow: (
@@ -29,7 +31,7 @@ interface HistoryContentProps {
   readonly onSelectRow: (event: MouseEvent) => void
 }
 
-export function HistoryContent({
+export function SnapshotHistoryContent({
   tenantSlug,
   roadmapId,
   filter,
@@ -39,7 +41,7 @@ export function HistoryContent({
   onShowAll,
   onAttachRow,
   onSelectRow,
-}: HistoryContentProps) {
+}: SnapshotHistoryContentProps) {
   const { t } = useTranslation()
   const { query: history, problem } = snapshots
 
@@ -152,7 +154,7 @@ function HistoryPaginationFooter({
   onLoadOlder,
 }: {
   readonly olderPageError: boolean
-  readonly snapshots: ReturnType<typeof useRoadmapSnapshots>
+  readonly snapshots: RoadmapSnapshots
   readonly onLoadOlder: () => void
 }) {
   const { t } = useTranslation()

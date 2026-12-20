@@ -10,5 +10,5 @@ tricky cases, experiment freely, see what each action did and start again.
 
 Share the file and refine it with me until we have an answer. Record the decision in
 the relevant ticket or backlog record and link the demo as evidence. Preserve it on a
-separate prototype branch as described in
-`.agents/skills/wayfinder/references/github-issues.md`, with no PR or merge.
+separate prototype branch as described in `docs/operations/github-issues-slim.md`,
+with no PR or merge.

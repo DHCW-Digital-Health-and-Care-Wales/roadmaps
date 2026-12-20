@@ -7,13 +7,16 @@ Deliver the item I named, or choose the next ready item from the epic I gave you
 Check the prerequisites and agree any unresolved decisions with me. Implement the
 whole change, prove it meets the requirements and keep the delivery record current.
 
-Use the repository's delivery policies in `.agents/skills/implement-story/references/`
-for validation, delegation, screenshots and PRs. Have fresh independent reviewers
-assess the final diff using `code-review-slim`, `quality-review-slim` and, where
-relevant, `threat-review-slim`. Weigh the findings, fix the causes and verify the result.
+Use `docs/operations/validation-slim.md` for evidence and
+`docs/operations/screenshots-slim.md` for visible changes. Follow
+`docs/operations/delegation-slim.md` for independent reviews using
+`code-review-slim`, `quality-review-slim` and `threat-review-slim` as applicable.
+Weigh the findings, fix the causes and verify the result.
 
-Open and link the reviewed PR. Tell me what changed, what you verified and what's
-outstanding. Leave it for me unless I explicitly ask you to monitor or merge it. If
-delivery stalled, needed intervention, exposed a missed issue or CI failure, or
-surfaced a lesson for future runs, follow up separately with `retro-slim`. Stop after
-this item.
+Open the PR following `docs/operations/pull-requests-slim.md`. Leave it for me
+unless I explicitly ask you to monitor or merge it, in which case follow
+`docs/operations/pr-watch-slim.md`.
+
+If delivery stalled, needed intervention, exposed a missed issue or CI failure, or
+surfaced a lesson for future runs, follow up separately with `retro-slim`. Stop
+after this item.

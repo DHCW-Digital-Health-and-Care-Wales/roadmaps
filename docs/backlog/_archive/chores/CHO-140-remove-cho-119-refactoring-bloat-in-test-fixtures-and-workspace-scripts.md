@@ -1,6 +1,6 @@
 # CHO-140: Remove `CHO-119` refactoring bloat in test fixtures, helpers and workspace scripts
 
-- **Status**: In progress — chore/cho-140-remove-cho-119-bloat-in-test-fixtures-and-workspace-scripts
+- **Status**: Done — removed ~460 LOC of `CHO-119` refactoring bloat and 4 single-caller fixture modules across `FakeApi`, editor test helpers, design-token generation and skill scripts behind unchanged public seams, and passed the workspace verification gates
 - **Type**: Refactor
 - **Area**: E2E + Features/UI + CI/CD + Docs
 - **Epic**: standalone
@@ -41,19 +41,19 @@ wc -l \
 
 ### S1: `FakeApi` drops callback option bags, pass-through mutators and unnecessary submodule sprawl
 
-**Given** the API E2E fake refactored by [CHO-133](../_archive/chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
+**Given** the API E2E fake refactored by [CHO-133](CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
 **When** stateless session routes, trivial `.map()` mutators, `readRoadmapsList`, and trivial member/list Zod wrappers are consolidated back onto `FakeApi` (or, for session, into a stateful collaborator owning its fields), static seed fixtures are consolidated beside `fake-api/snapshots.ts`, and `answerTenantCollection` deduplicates `this.read(...)` dispatch while keeping prototype-safe `Map` lookup
 **Then** `FakeApi` preserves its public API and `ADR-006` read-only violation recording with materially fewer files and lower LOC, and `pnpm editor:test:e2e:api` passes in full.
 
 ### S2: Editor test helpers drop single-use parameter bags and duplicated write settlement
 
-**Given** `catalogue-syntax.ts` and `in-memory-roadmap-repository.ts` refactored by [CHO-133](../_archive/chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
+**Given** `catalogue-syntax.ts` and `in-memory-roadmap-repository.ts` refactored by [CHO-133](CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
 **When** `catalogue-syntax.ts` removes `PluralParts`, `SourceCatalogue`, `CountPlaceholders`, `resolveSourceKey` and `pushCountMismatch` (computing `isWordedCategory` once in `parityMismatches`), and `in-memory-roadmap-repository.ts` replaces `applyPublishedState`, `overwritePublishedState`, `settlePublishedStateWrite` and `settleHeldWrite` with one shared `settleWrite` helper used by both `publishRoadmapChanges` and `setRoadmapPublished`
 **Then** both helpers preserve exact behaviour and error reporting with lower LOC, and all catalogue-parity and `describeRoadmapRepositoryContract` tests pass.
 
 ### S3: Design-token generator and skill scripts drop return bags, duplicate branches and extra IPC round-trips
 
-**Given** the five root-linted files refactored by [CHO-096](../_archive/chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) listed in Measurement
+**Given** the five root-linted files refactored by [CHO-096](CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) listed in Measurement
 **When** `compact-page.mjs` owns rollback inside `swapGroupSvgs` and deletes `nextSpriteId`, `check-page.mjs` runs frame-code checks in one `desk.evaluate` and deletes `collectPageFailures`, `css-selectors.mjs` hoists backslash-escape handling and inlines `updateParenDepth`, `session-timeline.mjs` inlines `recordBashMilestones` and `recordRunnerDurations`, and `packages/design-tokens/generate.ts` finishes token alias/literal validation inside `readValidatedToken`
 **Then** every file stays within root ESLint limits (`sonarjs/cognitive-complexity <= 15`, `max-depth <= 4`), `packages/design-tokens/generate.ts` produces byte-identical generated tokens, and observed CLI runs of the modified skill scripts succeed cleanly (preserving clean `themes.ts` and `review-chrome.js`).
 
@@ -77,7 +77,7 @@ wc -l \
 
 ### Departures
 
-None.
+- S3 renamed `readValidatedToken` to `declareToken` in `packages/design-tokens/generate.ts` (since it now records types, aliases and primitives as well as validating) and `swapGroupSvgs` to `trySpriteGroup` in `compact-page.mjs` (since it now owns pre-checks, rollback and its boolean outcome).
 
 ### Contract for dependents
 
@@ -85,7 +85,7 @@ None.
 
 ### Scenario evidence
 
-The measured files fell from 15 files and 4,571 lines at `592973b93` to 11 files and 4,109 lines.
+The measured files fell from 15 files and 4,571 lines (identical at `0bda9019a` and pickup `592973b93`) to 11 files and 4,115 lines.
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                         |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

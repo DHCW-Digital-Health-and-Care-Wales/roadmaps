@@ -233,7 +233,7 @@ function deduplicateInlineSvgs(doc, main, rules) {
   // `:only-child`) and every `:has()` match set stays unchanged. Because
   // swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
   // whichever icon preserves the match while unrelated icons still share.
-  function swapGroupSvgs(key, svgs, id) {
+  function trySpriteGroup(key, svgs, id) {
     if (svgs.length < 2 || !savesSpriteBytes(key, id, svgs.length)) return false
     const swapped = []
     for (const svg of svgs) {
@@ -250,8 +250,9 @@ function deduplicateInlineSvgs(doc, main, rules) {
         swapped.push({ svg, original })
       }
     }
-    if (swapped.length >= 2 && savesSpriteBytes(key, id, swapped.length))
+    if (swapped.length >= 2 && savesSpriteBytes(key, id, swapped.length)) {
       return true
+    }
     for (const { svg, original } of swapped) svg.replaceChildren(...original)
     return false
   }
@@ -259,7 +260,7 @@ function deduplicateInlineSvgs(doc, main, rules) {
   for (const [key, group] of groups) {
     while (existingIds.has(`uxp-svg-${nextNum}`)) nextNum += 1
     const id = `uxp-svg-${nextNum}`
-    if (!swapGroupSvgs(key, group.svgs, id)) continue
+    if (!trySpriteGroup(key, group.svgs, id)) continue
     nextNum += 1
     group.holder.setAttribute("id", id)
     defs.append("\n", group.holder)

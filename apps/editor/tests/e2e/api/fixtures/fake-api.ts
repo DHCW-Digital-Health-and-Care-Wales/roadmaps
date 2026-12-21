@@ -89,7 +89,7 @@ const PROVIDERS = zAuthProvidersResponse.parse({
 /** A session's idle limit, from each answer that sets it. */
 const IDLE_MS = 60 * MINUTE
 
-type Memberships = MeResponse["memberships"]
+type Permissions = MeResponse["memberships"][number]["permissions"]
 type ScratchOverride = "present" | "failed"
 
 const SNAPSHOTS_LIST_ROUTE =
@@ -141,6 +141,52 @@ export class FakeApi {
   private extraSnapshots = 0
   /** Per-slug read-only stub override for `GET …/scratch` (`STY-218` S4, S8). */
   private readonly scratchOverrides = new Map<string, ScratchOverride>()
+  /** Tenant-collection read dispatch table, keyed by route segment. */
+  private readonly collections = new Map<
+    string,
+    (permissions: Permissions) => unknown
+  >([
+    ["roadmaps", () => zRoadmapsResponse.parse({ roadmaps: this.roadmaps })],
+    ["roadmap-assignments", (permissions) => this.assignments(permissions)],
+    [
+      "members",
+      (permissions) => {
+        const manages = permissions.includes("members:manage")
+        return zMembersResponse.parse({
+          members: this.members.map(({ managed, ...member }) => ({
+            ...member,
+            management: manages ? managed : null,
+          })),
+        })
+      },
+    ],
+    [
+      "invitations",
+      (permissions) =>
+        this.managed(permissions, () =>
+          zInvitationsResponse.parse({ invitations: this.invitations }),
+        ),
+    ],
+    [
+      "roles",
+      (permissions) =>
+        this.managed(permissions, () =>
+          zRolesResponse.parse({ roles: DHCW_ROLES }),
+        ),
+    ],
+    [
+      "families",
+      () => zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] }),
+    ],
+    [
+      "categories",
+      () => zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] }),
+    ],
+    [
+      "organisations",
+      () => zOrganisationsResponse.parse({ organisations: DHCW_ORGANISATIONS }),
+    ],
+  ])
 
   private readonly appUrl: string
 
@@ -489,59 +535,17 @@ export class FakeApi {
     return zGetRoadmapScratchResponse.parse({ scratch: null })
   }
 
-  private readonly collections = new Map<
-    string,
-    (memberships: Memberships) => unknown
-  >([
-    ["roadmaps", () => zRoadmapsResponse.parse({ roadmaps: this.roadmaps })],
-    ["roadmap-assignments", (memberships) => this.assignments(memberships)],
-    [
-      "members",
-      (memberships) => {
-        const manages = managesMembers(memberships)
-        return zMembersResponse.parse({
-          members: this.members.map(({ managed, ...member }) => ({
-            ...member,
-            management: manages ? managed : null,
-          })),
-        })
-      },
-    ],
-    [
-      "invitations",
-      (memberships) => this.managementList(memberships, "invitations"),
-    ],
-    ["roles", (memberships) => this.managementList(memberships, "roles")],
-    [
-      "families",
-      () => zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] }),
-    ],
-    [
-      "categories",
-      () => zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] }),
-    ],
-    [
-      "organisations",
-      () => zOrganisationsResponse.parse({ organisations: DHCW_ORGANISATIONS }),
-    ],
-  ])
-
-  private managementList(
-    memberships: Memberships,
-    resource: "invitations" | "roles",
-  ) {
-    if (!managesMembers(memberships)) {
+  /** Serves a member-management read only when the tenant membership grants `members:manage`. */
+  private managed(permissions: Permissions, build: () => unknown) {
+    if (!permissions.includes("members:manage")) {
       this.violations.push("a management read without permission")
       return null
     }
-    return resource === "roles"
-      ? zRolesResponse.parse({ roles: DHCW_ROLES })
-      : zInvitationsResponse.parse({ invitations: this.invitations })
+    return build()
   }
 
   /** Carys leads each editable roadmap, Gareth the NHS Wales App. */
-  private assignments(memberships: Memberships) {
-    const permissions = memberships[0]?.permissions ?? []
+  private assignments(permissions: Permissions) {
     return zRoadmapAssignmentsResponse.parse({
       assignments: [...this.roadmaps]
         .sort((a, b) => a.slug.localeCompare(b.slug))
@@ -569,13 +573,14 @@ export class FakeApi {
 
   /**
    * A tenant's read, to a member, as a signed-in GET, which asserts no person (STY-107
-   * D4): `answer`'s, or `request.not_found` when it finds nothing. Only DHCW is seeded,
-   * so a read from another tenant a person holds is a violation, not DHCW's answer.
+   * D4): `answer`'s, given the signed-in person's permissions in `tenantSlug`, or
+   * `request.not_found` when it finds nothing. Only DHCW is seeded, so a read from
+   * another tenant a person holds is a violation, not DHCW's answer.
    */
   private async read(
     route: Route,
     tenantSlug: string,
-    answer: (memberships: Memberships) => unknown,
+    answer: (permissions: Permissions) => unknown,
   ): Promise<void> {
     await assertNoPersonHeader(
       route.request(),
@@ -583,10 +588,10 @@ export class FakeApi {
       "a GET asserted a person",
     )
     if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    const memberships = this.me(this.signedIn).memberships.filter(
-      (membership) => membership.tenantSlug === tenantSlug,
+    const membership = this.me(this.signedIn).memberships.find(
+      (entry) => entry.tenantSlug === tenantSlug,
     )
-    if (!memberships.length) {
+    if (!membership) {
       this.violations.push(`a read from a tenant not held: ${tenantSlug}`)
       return refuse(route, 404, "request.not_found")
     }
@@ -596,19 +601,13 @@ export class FakeApi {
       )
       return refuse(route, 404, "request.not_found")
     }
-    const json = answer(memberships)
+    const json = answer(membership.permissions)
     if (json === null) return refuse(route, 404, "request.not_found")
     if (isReadRefusal(json)) {
       return refuse(route, json.status, json.code)
     }
     return route.fulfill({ json })
   }
-}
-
-function managesMembers(memberships: Memberships) {
-  return memberships.some(({ permissions }) =>
-    permissions.includes("members:manage"),
-  )
 }
 
 function privateScratchResponse(roadmap: RoadmapResponse) {

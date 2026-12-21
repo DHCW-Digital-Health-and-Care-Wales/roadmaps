@@ -48,7 +48,8 @@ export function generate(input: typeof sources): string {
   const aliases = new Map<string, string>()
   const types = new Map<string, string>()
 
-  function readValidatedToken(group: TokenGroup, name: string): string {
+  /** Validates and records the token, returning the custom property suffix its role points at (without `--dhcw-`). */
+  function declareToken(group: TokenGroup, name: string): string {
     const ref = `${group}.tokens.json: ${name}`
     const file = input[group]
     const token = file[name]
@@ -85,8 +86,8 @@ export function generate(input: typeof sources): string {
 
   for (const group of Object.keys(selected) as TokenGroup[]) {
     for (const name of selected[group]) {
-      const target = readValidatedToken(group, name)
-      roles.push(`  --dhcw-${name}: var(--dhcw-${target});`)
+      const reference = declareToken(group, name)
+      roles.push(`  --dhcw-${name}: var(--dhcw-${reference});`)
     }
   }
   for (const name of aliases.keys()) {

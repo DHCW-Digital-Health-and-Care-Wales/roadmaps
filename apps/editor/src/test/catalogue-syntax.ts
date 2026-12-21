@@ -210,12 +210,12 @@ function pushListMismatch(
   }
 }
 
-/** A worded English count may still be interpolated in the family's `_other` format. */
+/** Returns `expected`, or `other`'s count placeholders when English has none. */
 function allowedCountPlaceholders(
-  expected: string[],
+  expected: readonly string[],
   other: string | undefined,
   keys: ReadonlySet<string>,
-) {
+): readonly string[] {
   if (expected.length || other === undefined) return expected
   return splitPlaceholders(parseMessage(other, keys).placeholders).count
 }

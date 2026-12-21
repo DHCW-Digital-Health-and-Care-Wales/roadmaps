@@ -14,8 +14,8 @@ Content is edited in a
 [Google Sheet](https://docs.google.com/spreadsheets/d/1wuk_pK1LpfLKmdbg6WsY_qKeBC5lcN4rlsjqkAxtflw/edit)
 shared as **Anyone with the link can view**, in the format the root README describes
 ([Spreadsheet format](../../README.md#spreadsheet-format)). The deploy downloads the
-tabs at build time and bundles them into the site; the data is never committed
-(`.data/roadmaps.json` is ignored). Visitors' browsers never contact Google. The sync can
+tabs at build time, prerenders every page, and ships the snapshot as a static JSON asset
+alongside the site; the data is never committed (`.data/roadmaps.json` is ignored). Visitors' browsers never contact Google. The sync can
 read a tenant's published roadmaps from the public read API instead
 ([Build from the API](#build-from-the-api)); the deploy still reads the sheet.
 

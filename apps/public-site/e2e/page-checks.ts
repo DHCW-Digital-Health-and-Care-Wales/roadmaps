@@ -5,9 +5,11 @@ import { expect, test, type Page } from "@playwright/test"
 
 export const h1 = (page: Page) => page.getByRole("heading", { level: 1 })
 
+/** The `<main>` landmark once the client bundle has mounted React. */
+export const appReady = (page: Page) => page.locator('main[data-ready="true"]')
+
 /** Waits for the client bundle to fetch the snapshot and mount React. */
-export const waitForApp = (page: Page) =>
-  expect(page.locator('main[data-ready="true"]')).toBeAttached()
+export const waitForApp = (page: Page) => expect(appReady(page)).toBeAttached()
 
 /** Opens `path` and waits for the client bundle to finish mounting React. */
 export async function gotoReady(page: Page, path: string) {

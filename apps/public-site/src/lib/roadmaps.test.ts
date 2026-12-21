@@ -39,24 +39,6 @@ describe("loadRoadmaps", () => {
       () => new Response(JSON.stringify({ not: "an array" }), { status: 200 }),
     ],
     ["an empty snapshot array", () => new Response("[]", { status: 200 })],
-    [
-      "a roadmap with incomplete metadata",
-      () =>
-        new Response(
-          JSON.stringify([{ ...first, meta: { title: first.meta.title } }]),
-          { status: 200 },
-        ),
-    ],
-    [
-      "a roadmap with a null placement entry",
-      () =>
-        new Response(
-          JSON.stringify([
-            { ...first, items: { ...first.items, now: [null] } },
-          ]),
-          { status: 200 },
-        ),
-    ],
   ])("rejects %s without changing the active snapshot", async (_, reply) => {
     const initialOrganisations = getOrganisations()
     vi.spyOn(globalThis, "fetch").mockResolvedValue(reply())

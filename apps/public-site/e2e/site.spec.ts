@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import {
+  appReady,
   axeViolations,
   failOnConsoleErrors,
   gotoReady,
@@ -347,33 +348,36 @@ test.describe("landing page", () => {
     ).toBeInViewport()
   })
 
+  async function gateSnapshot(page: Page) {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let markRequested: () => void = () => undefined
+    const requested = new Promise<void>((resolve) => {
+      markRequested = resolve
+    })
+    await page.route("**/assets/roadmaps-*.json", async (route) => {
+      markRequested()
+      await gate
+      await route.continue()
+    })
+    return { requested, release }
+  }
+
   for (const path of ["en/", "en/?org=cavuhb"]) {
     test(`keeps a search typed while the snapshot loads on ${path}`, async ({
       page,
     }) => {
-      let release: () => void = () => undefined
-      const gate = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      let markRequested: () => void = () => undefined
-      const snapshotRequested = new Promise<void>((resolve) => {
-        markRequested = resolve
-      })
-
-      await page.route("**/assets/roadmaps-*.json", async (route) => {
-        markRequested()
-        await gate
-        await route.continue()
-      })
-
+      const snapshot = await gateSnapshot(page)
       await page.goto(path, { waitUntil: "commit" })
-      await snapshotRequested
-      await expect(page.locator('main[data-ready="true"]')).toHaveCount(0)
+      await snapshot.requested
+      await expect(appReady(page)).toHaveCount(0)
       const search = page.getByRole("searchbox")
       await search.click()
       await search.fill("zzzz")
 
-      release()
+      snapshot.release()
       await waitForApp(page)
       await expect(
         page.getByText(/No roadmaps match your search/),
@@ -395,6 +399,27 @@ test.describe("landing page", () => {
       )
     })
   }
+
+  test("keeps focus on a surviving roadmap link tabbed to before snapshot load", async ({
+    page,
+  }) => {
+    const snapshot = await gateSnapshot(page)
+    await page.goto("en/", { waitUntil: "commit" })
+    await snapshot.requested
+    const search = page.getByRole("searchbox")
+    await search.click()
+    // Single-word family matches only the first roadmap (not the word "a" in both).
+    await search.fill(first.meta.family.en)
+    const link = page.getByRole("link", { name: title })
+    await tabTo(page, link)
+    await expect(link).toBeFocused()
+
+    snapshot.release()
+    await waitForApp(page)
+    await expect(page.getByRole("heading", { level: 3 })).toHaveCount(1)
+    await expect(search).toHaveValue(first.meta.family.en)
+    await expect(link).toBeFocused()
+  })
 })
 
 test.describe("organisation filter", () => {

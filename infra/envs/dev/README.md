@@ -1,51 +1,41 @@
-# The `dev` stack
+# Hosted development environment
 
-`dev` is two ephemeral Cloud Run services, each reached through IAP alone (EPC-023,
-ADR-021 _STY-159 amendments_), both running as `dev-runtime` and scaling to zero:
+Use [Identity-Aware Proxy (IAP)](../../../docs/operations/google-cloud-hosting.md#reach-dev-through-iap)
+to try the editor or the public API with fictional data. Both services require
+access, including the one called `roadmaps-public`.
 
-| Service           | Mode                        | Its containers, in order                                                                                                                                                    |
-| ----------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `roadmaps`        | The editor (`STY-124`)      | Stock PostgreSQL, reached on loopback; `dev-oidc` (seeds, then the mock sign-in); `app`; `ingress`                                                                          |
-| `roadmaps-public` | The public read (`STY-163`) | Stock PostgreSQL; `dev-seed` (seeds, then `/health` alone, no mock); `app` in `ROADMAPS_SERVE_MODE=public` as `roadmaps_site_reader_login`; `ingress`, passing on no cookie |
+**Each service has its own temporary PostgreSQL database.** Publishing in the
+editor won’t change the public API’s response. Both services can scale to zero,
+and each new instance starts with fresh example data.
 
-`pipeline.json`'s `services` names them by mode, for this stack, `deploy-dev` and
-`policy-check` alike. `infra-apply` applies this stack on each push to `main`;
-`deploy-dev` sets each service's three application containers' images, commands and
-arguments from its own `containers/<service>.json`, and Terraform ignores those fields.
+| Cloud Run service | What you can try                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `roadmaps`        | Sign in with a [test account](../../../apps/api/README.md#test-accounts) and edit roadmaps. |
+| `roadmaps-public` | Read published roadmaps as JSON. There’s no sign-in provider or public site here.           |
 
-## The placeholder
+## How a revision starts
 
-Until `deploy-dev` first deploys verified images to a service, its second container,
-`app` and `ingress` run a placeholder, so the first apply makes a healthy revision with no
-API or mock code in it. Its contract, whose image and listening address and port
-`tests/dev.tftest.hcl` holds:
+PostgreSQL starts first. The second container prepares the database and loads
+the examples. It then serves mock sign-in (`dev-oidc`) or just a health check
+(`dev-seed`). The API starts next, followed by `ingress`, the only container
+that receives incoming requests. It removes IAP identity headers and, in
+public mode, all cookies.
 
-- **The image**: stock Python, `containers/<service>.json`'s `placeholder`, pinned by
-  digest, one image in every service (`build/locksteps.test.ts`), and pulled through the
-  Docker Hub remote repository like PostgreSQL. `deploy-dev` treats a service still running
-  exactly this digest in all three containers as never deployed.
-- **What it runs**: `python -c` with `service.tf`'s `placeholder_server`, Python's
-  standard library alone, given the host and port as its arguments: `0.0.0.0` with
-  `8001` for `dev-oidc` or `dev-seed`, `8000` for `app` and `8080` for `ingress`, each
-  the port its startup probe reads. Cloud Run's probes do not reach loopback, so every
-  container listens on the instance's interfaces; Cloud Run sends requests to the
-  ingress's port alone, and the others are reached on loopback (`DEF-048`).
-- **What it answers**: `200` with an empty body to every `GET` and `HEAD`, on any path
-  and with any `Host`, so each probe passes; anything else is the standard library's
-  `501`.
-- **What it keeps**: nothing. It logs no request line, header or cookie and echoes none.
+### The placeholder
 
-## Fields Terraform leaves to `deploy-dev`
+Before the first verified deployment, the three containers after PostgreSQL
+run a pinned Python image. It returns an empty `200` for `GET` and `HEAD` so
+startup probes pass. **A healthy revision with a blank page may still be the
+placeholder.** Check [the deployment](../../../docs/operations/google-cloud-hosting.md#when-deploy-dev-stops-between-services)
+before investigating the app.
 
-The image, command and arguments of each service's containers 2 to 4, by index, and the
-service's and revision's labels, where `deploy-dev` records the commit it deployed.
-Adding a container before them shifts those indexes: `lifecycle.ignore_changes` in
-`service.tf` moves with it.
+## Change the stack
 
-## Inputs
-
-`infra-apply` copies `dev.tfvars.json` from the config bucket and passes `commit_sha` and
-`state_bucket`. The file holds `project_id`, `project_number` and `iap_members`, each a
-`user:…@wales.nhs.uk` primary address in lowercase, as IAM stores it (`DEF-049`), and
-`policy-check` reads `iap_members` from it too; nothing in it is ever committed. IAP
-admits the same people to both services.
+- `infra-apply` reads `dev.tfvars.json` from the private config bucket. Use
+  lowercase primary addresses for `iap_members`. The same list controls both
+  services and `policy-check` verifies it.
+- `deploy-dev` sets the images, commands and arguments in the [service manifests](containers/)
+  and labels each deployment with its commit. [Terraform](service.tf) ignores
+  these fields by container index. Update `ignore_changes` if the order changes.
+- Startup probes reach the instance’s interfaces, not loopback. Keep the
+  [probe ports and placeholder](tests/dev.tftest.hcl) in step with the containers.

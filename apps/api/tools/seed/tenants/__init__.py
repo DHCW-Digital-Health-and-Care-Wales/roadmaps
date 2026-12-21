@@ -14,4 +14,4 @@ TENANT_ROADMAPS: Final[dict[str, TenantRoadmapsSpec]] = {
     GLAN_MOR_SLUG: GLAN_MOR_ROADMAPS,
 }
 
-__all__ = ["CWM_AUR_ROADMAPS", "DHCW_ROADMAPS", "GLAN_MOR_ROADMAPS", "TENANT_ROADMAPS"]
+__all__ = ["TENANT_ROADMAPS"]

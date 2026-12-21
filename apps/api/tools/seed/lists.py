@@ -2,9 +2,10 @@
 
 DHCW's categories are the public site's six (`apps/public-site/scripts/sheet-lists.ts`),
 each under its key, with its Welsh name and in its display order (`STY-157` S7), and its
-organisations are the editor's 14 built-in NHS Wales bodies. Cwm Aur and Glan Môr define
-their own tenant-specific families, categories, organisations and tags, including retired
-entries so historical snapshots and reserved-name checks are exercised across tenants.
+organisations are the editor's 14 built-in NHS Wales bodies. Cwm Aur extends DHCW's
+categories and a subset of NHS Wales bodies with its own local sites, families and tags;
+Glan Môr defines specialist oncology/genomics families, categories, organisations and tags.
+Retired entries exercise historical snapshots and reserved-name checks across tenants.
 """
 
 from dataclasses import dataclass

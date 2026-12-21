@@ -293,15 +293,34 @@ def _assert_access_and_list_coverage(session: Session) -> None:
         )
     )
     memberships_by_pair = {(m.tenant_id, m.person_id): m for m in memberships}
+    tenant_slug_by_id = dict(session.execute(select(Tenant.id, Tenant.slug)).all())
+    expected_statuses = {
+        (tenant_slug, template.email): template.status
+        for tenant_slug, templates in TENANT_INVITATIONS.items()
+        for template in templates
+    }
+    observed_statuses: dict[tuple[str, str], str] = {}
+    redeemed_count = 0
     for invitation in session.scalars(select(Invitation)):
         if invitation.invited_by_kind == "person":
             assert invitation.invited_by_person_id == invitation_creators[invitation.id]
         else:
             assert invitation.id in platform_audit_ids
         if invitation.redeemed_at is not None and invitation.redeemed_by_person_id is not None:
+            redeemed_count += 1
             joined = memberships_by_pair[(invitation.tenant_id, invitation.redeemed_by_person_id)]
             assert joined.created_at == invitation.redeemed_at
             assert invitation.redeemed_at > invitation.created_at
+            status = "redeemed"
+        elif invitation.revoked_at is not None:
+            status = "revoked"
+        elif invitation.expires_at <= FIXED_NOW:
+            status = "expired"
+        else:
+            status = "pending"
+        observed_statuses[(tenant_slug_by_id[invitation.tenant_id], invitation.email)] = status
+    assert observed_statuses == expected_statuses
+    assert redeemed_count >= 1
 
 
 def _assert_roadmap_and_scratch_matrix(session: Session) -> None:
@@ -357,38 +376,53 @@ def _assert_roadmap_and_scratch_matrix(session: Session) -> None:
             ended_pub_revs[pub.roadmap_id].append(snapshot_revs[pub.snapshot_id])
 
     roadmaps_with_items = set(session.scalars(select(RoadmapItem.roadmap_id).distinct()))
-    roadmaps_by_tenant: dict[UUID, list[Roadmap]] = defaultdict(list)
+    tenant_slug_by_id = dict(session.execute(select(Tenant.id, Tenant.slug)).all())
+    roadmaps_by_tenant: dict[str, list[Roadmap]] = defaultdict(list)
     for roadmap in session.scalars(select(Roadmap)):
-        roadmaps_by_tenant[roadmap.tenant_id].append(roadmap)
+        roadmaps_by_tenant[tenant_slug_by_id[roadmap.tenant_id]].append(roadmap)
 
     assert len(roadmaps_by_tenant) == len(TENANT_SPECS)
     # Every tenant covers all eight roadmap states.
-    for tenant_roadmaps in roadmaps_by_tenant.values():
+    for tenant_slug, tenant_roadmaps in roadmaps_by_tenant.items():
         active = [r for r in tenant_roadmaps if r.retired_at is None]
         retired = [r for r in tenant_roadmaps if r.retired_at is not None]
-        assert any(active_pubs.get(r.id) == latest_snapshot_by_roadmap[r.id][1] for r in active)
-        assert any(
-            r.id in active_pubs
-            and active_pubs[r.id] != latest_snapshot_by_roadmap[r.id][1]
-            and snapshot_revs[active_pubs[r.id]] >= max(ended_pub_revs[r.id], default=0)
-            for r in active
-        )
-        assert any(
-            r.id in active_pubs
-            and snapshot_revs[active_pubs[r.id]] < max(ended_pub_revs[r.id], default=0)
-            for r in active
-        )
-        assert any(r.id not in active_pubs and ended_pub_revs[r.id] for r in active)
-        assert any(
-            r.id not in active_pubs and not ended_pub_revs[r.id] and r.id in roadmaps_with_items
-            for r in active
-        )
-        assert any(
-            r.id not in active_pubs and not ended_pub_revs[r.id] and r.id not in roadmaps_with_items
-            for r in active
-        )
-        assert any(r.id not in active_pubs and ended_pub_revs[r.id] for r in retired)
-        assert any(r.id not in active_pubs and not ended_pub_revs[r.id] for r in retired)
+        state_checks = {
+            "published-current": any(
+                active_pubs.get(r.id) == latest_snapshot_by_roadmap[r.id][1] for r in active
+            ),
+            "published-draft-ahead": any(
+                r.id in active_pubs
+                and active_pubs[r.id] != latest_snapshot_by_roadmap[r.id][1]
+                and snapshot_revs[active_pubs[r.id]] >= max(ended_pub_revs[r.id], default=0)
+                for r in active
+            ),
+            "published-rolled-back": any(
+                r.id in active_pubs
+                and snapshot_revs[active_pubs[r.id]] < max(ended_pub_revs[r.id], default=0)
+                for r in active
+            ),
+            "unpublished-after-publish": any(
+                r.id not in active_pubs and ended_pub_revs[r.id] for r in active
+            ),
+            "never-published-with-items": any(
+                r.id not in active_pubs and not ended_pub_revs[r.id] and r.id in roadmaps_with_items
+                for r in active
+            ),
+            "never-published-empty": any(
+                r.id not in active_pubs
+                and not ended_pub_revs[r.id]
+                and r.id not in roadmaps_with_items
+                for r in active
+            ),
+            "retired-after-publish": any(
+                r.id not in active_pubs and ended_pub_revs[r.id] for r in retired
+            ),
+            "retired-never-published": any(
+                r.id not in active_pubs and not ended_pub_revs[r.id] for r in retired
+            ),
+        }
+        missing = [name for name, present in state_checks.items() if not present]
+        assert not missing, f"{tenant_slug} missing roadmap states: {missing}"
 
 
 @pytest.mark.usefixtures("database_url")

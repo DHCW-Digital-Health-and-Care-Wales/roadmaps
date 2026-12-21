@@ -3,13 +3,14 @@ name: retro-review-slim
 description: Review retrospective PRs or agent guidance changes in other PRs. Use only when the slim version is requested.
 ---
 
-Review the PRs I name. For a PR that isn't a retrospective, focus on its changes
-to agent guidance. If I name none, review all open retrospective PRs.
+Review the PRs I name. For a PR that isn't a retrospective, limit your review
+and recommendation to its agent guidance changes. If I name none, review all
+open retrospective PRs.
 
 Compare the changes with the current default branch and each other. Weigh the
 evidence for each change against what it actually does. Judge what problems remain
-after the original delivery's fixes and whether the change would prevent them at
-a reasonable cost to future readers and maintainers.
+after the fixes already made and whether the change would prevent them at a
+reasonable cost to future readers and maintainers.
 
 Use `writing-for-agents-slim` to assess agent guidance. Challenge unnecessary
 instructions and consider whether the lesson belongs elsewhere. Preserve

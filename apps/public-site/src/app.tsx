@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { roadmaps } from "./lib/roadmaps"
+import { useRoadmaps } from "./lib/roadmaps"
 import { localise, useLanguage, useStrings } from "./i18n"
 import { INFO_PAGES } from "./lib/info-pages"
 import { organisationsWithWork, titleWithFamily } from "./lib/roadmap-helpers"
@@ -20,6 +20,7 @@ import { RoadmapPage } from "./pages/roadmap-page"
  * 404.html.
  */
 export function App() {
+  const roadmaps = useRoadmaps()
   const { lang, route } = useLanguage()
   const strings = useStrings()
   const view = useView()

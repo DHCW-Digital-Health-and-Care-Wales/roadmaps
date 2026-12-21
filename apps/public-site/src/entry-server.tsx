@@ -15,9 +15,10 @@ import {
   type Language,
 } from "./i18n"
 import { INFO_PAGES } from "./lib/info-pages"
+import serverRoadmaps from "virtual:roadmaps"
 import { roadmapSummary, titleWithFamily } from "./lib/roadmap-helpers"
 import { roadmapJson } from "./lib/roadmap-data"
-import { roadmaps } from "./lib/roadmaps"
+import { setRoadmaps } from "./lib/roadmaps"
 import { dataPathFor, INFO_PAGE_IDS, pathFor, type Route } from "./lib/router"
 
 export interface Page {
@@ -110,6 +111,7 @@ async function render(route: Route) {
 
 /** `siteUrl` is the deployed address of the site root, ending in `/`. */
 export async function renderPages(siteUrl: string): Promise<Page[]> {
+  setRoadmaps(serverRoadmaps)
   const urlFor = (path: string) =>
     new URL(path.slice(BASE.length), siteUrl).href
   const rootUrl = urlFor(BASE)
@@ -155,7 +157,7 @@ export async function renderPages(siteUrl: string): Promise<Page[]> {
           const { heading, paragraphs } = INFO_PAGES[id](strings)
           return languagePage(lang, id, heading, paragraphs[0])
         }),
-        ...roadmaps.map(({ slug, meta }) => {
+        ...serverRoadmaps.map(({ slug, meta }) => {
           const summary = roadmapSummary(meta)
           return languagePage(
             lang,
@@ -213,7 +215,7 @@ export interface DataFile {
 
 /** The JSON behind each roadmap page, for viewing on the published site. */
 export function renderDataFiles(): DataFile[] {
-  return roadmaps.map((roadmap) => ({
+  return serverRoadmaps.map((roadmap) => ({
     file: `${roadmap.slug}/${JSON_FILE}`,
     content: roadmapJson(roadmap),
   }))

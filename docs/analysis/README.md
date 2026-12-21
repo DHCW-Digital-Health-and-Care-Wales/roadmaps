@@ -42,6 +42,7 @@ A folder beside a UX analysis holds its mock-ups or prototype.
 | [Reordering items](reorder-items-ux-analysis.md)                                       | Reordering a placement's items                                                                                                |
 | [Compact view](roadmap-compact-view-ux-analysis.md)                                    | A compact view of a roadmap's page                                                                                            |
 | [Roadmap page shell](roadmap-page-shell-ux-analysis.md)                                | A roadmap page's shell                                                                                                        |
+| [Shared lists administration](shared-lists-ux-analysis.md)                             | API-mode Families, Categories and Organisations administration, bilingual editing, impact confirmation and retired references |
 | [Snapshots and publication](snapshots-and-publication-ux-analysis.md)                  | Reviewing a saved version, publishing the latest or an earlier version and unpublishing in API mode                           |
 | [Drafts and private edits](draft-and-scratch-navigation-cues-ux-analysis.md)           | Comparing card and navigation cues, including when the same roadmap has both kinds of change                                  |
 

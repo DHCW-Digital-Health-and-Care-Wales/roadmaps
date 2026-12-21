@@ -44,20 +44,22 @@ stays working until
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
-- Shared-lists UX analysis and HTML prototype pass (`shared-lists-ux-analysis`, covering
-  Families, Categories and Organisations in the settled side panel — including an
-  intuitive bilingual English/Welsh editing UX pattern for Organisations' three bilingual
-  pairs: `Full name`, `Short name` and optional `Abbreviation`, per `DEF-065` D5) ahead of
-  grilling `STY-245`–`STY-248`.
 - [STY-248 Q1–Q3](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md#open-questions)
-  — side-panel confirmation, conflict review and English/Welsh field layout.
+  — side-panel confirmation, conflict review and English/Welsh field layout (settled in
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design),
+  awaiting story grilling to record in `Decisions`).
 - [STY-245 Q3–Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions)
-  — built-in category copy and lost-answer recovery.
+  — built-in category copy (settled in
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design))
+  and lost-answer recovery (awaits story grilling).
 - [STY-246 Q3](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
-  — national-flag wording (former Q4 closed as moot by `DEF-065`'s immutable
-  `organisations.key`).
+  — national-flag wording (settled in
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design);
+  former Q4 closed as moot by `DEF-065`'s immutable `organisations.key`).
 - [STY-247 Q1–Q2](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md#open-questions)
-  — retired-list presentation and retired-reference cues on roadmaps/items.
+  — retired-list presentation and retired-reference cues on roadmaps/items (settled in
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design),
+  awaiting story grilling to record in `Decisions`).
 - [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)
   — ranking and display cap for organisation-wide tag suggestions in `TagsField`.
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
@@ -290,7 +292,9 @@ publication banners and button sizing), `STY-250` (unified framed-paper
 snapshot views and slimmed pinned header) and `STY-251`
 (History / Version history UI copy taxonomy, after `STY-250`) — are done. Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
 follow the core drafting and publishing stories.
-For Tenant Admin shared-lists management, complete `shared-lists-ux-analysis` and `EPC-019`'s
+For Tenant Admin shared-lists management, with
+[shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
+(2026-12-21), complete `EPC-019`'s
 `STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel
 across Sheets and API modes (following `STY-242` for `PATCH /families` Welsh support) and
 extracts the reusable list-panel primitives; `STY-245` follows `STY-242` and `STY-248`,
@@ -350,3 +354,4 @@ ahead.
   (and [shared drafting & publishing sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
 - [Snapshots and publication UX analysis](../../analysis/snapshots-and-publication-ux-analysis.md)
 - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md)
+- [Shared lists administration UX analysis](../../analysis/shared-lists-ux-analysis.md)

@@ -373,3 +373,4 @@ replaces its editor stub.
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)
 - [CHO-005](../_archive/chores/CHO-005-send-last-updated-to-the-api-in-utc.md)
 - [STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)
+- [Shared lists administration UX analysis](../../analysis/shared-lists-ux-analysis.md)

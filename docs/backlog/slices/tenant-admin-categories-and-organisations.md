@@ -10,9 +10,11 @@
   roadmaps, items and the public site display active and retired entries cleanly.
 - **Status**: Active — scope, 15-step API-first path (expanded 2026-12-19 with `CHO-134`
   tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags, and sequenced
-  2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate and epic-order
+  2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate settled (2026-12-21,
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
   bypasses agreed; Steps 1–5 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`) are
-  `Proposed`, remaining records and shared-lists UX pass await grilling
+  `Proposed`, remaining records (`STY-242`–`STY-248`) await story grilling with the
+  settled UX analysis in hand
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -75,15 +77,16 @@ organisations throughout (`ADR-013`, `ADR-014`).
 Slice rules agreed on 2026-12-18, 2026-12-19 and 2026-12-21 (with independent Opus
 review):
 
-- **UX prototype gate before Step 6**: complete a dedicated shared-lists UX analysis and
-  HTML prototype (`shared-lists-ux-analysis`, covering Families, Categories and
-  Organisations, compact organisation rows, retired disclosures, side-panel confirmation
-  and conflict review, and an intuitive bilingual English/Welsh editing UX pattern scaling
-  from Families/Categories' single name pair to Organisations' three bilingual pairs —
-  `Full name`, `Short name` and optional `Abbreviation`, per `DEF-065` D5) and grill
-  `STY-242`–`STY-244` with it in hand **before `STY-242` starts**. Steps 1–5 (`CHO-101`,
-  `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`), Step 9 (`STY-252`), Step 10 (`STY-078`)
-  and Step 15 (`STY-253`, once `STY-252` lands) do not wait on that pass.
+- **UX prototype gate before Step 6 (settled 2026-12-21)**:
+  [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled the
+  shared-lists page layout, retired-entry filter and standalone `AlertDialog`
+  confirmations, stacked bilingual `<fieldset>` editing with `EN`/`CY` tags and
+  `Display preview`, in-panel `Change` confirmation (including adding
+  `GET /families/{id}/usage` in `STY-242`), dedicated conflict-only panel review and
+  calm browsing cards. Grill `STY-242`–`STY-244` with it in hand **before `STY-242`
+  starts**. Steps 1–5 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`), Step 9
+  (`STY-252`), Step 10 (`STY-078`) and Step 15 (`STY-253`, once `STY-252` lands) do not
+  wait on that pass.
 - **Organisation identity refactor before tag-history decoupling and list caps (`DEF-065`
   → `CHO-134` → `CHO-082`)**: `DEF-065` lands ahead of `CHO-134` to add immutable
   `organisations.key`, rename `code` to optional bilingual `abbreviation` and promote

@@ -353,3 +353,10 @@ None.
   displayed-name uniqueness gap across all four tenant lists. NFC/NFD composed-vs-decomposed
   accent normalisation and collation-sensitive `lower()` on non-ASCII text remain
   pre-existing repo-wide concerns outside `DEF-065`.
+- **D6** (owner, 2026-12-21, settled by `STY-242` D6–D7 & `STY-243` D8): Resolves the two
+  open conditionals noted in S2 and D1 — tenant `GET /organisations`
+  (`RoadmapOrganisationResponse`) keeps `key` hidden (`STY-242` D6), and future
+  `POST /organisations` (`STY-243`) derives `key` using the shared accent-folding slug
+  helper (`abbreviation.en` → `shortName.en` → `name.en`, fallback `'organisation'`,
+  54-char base truncation, `-2`/`-3` suffixes, no built-in key reservation in `apps/api`;
+  `STY-243` D8). Changes: S2.

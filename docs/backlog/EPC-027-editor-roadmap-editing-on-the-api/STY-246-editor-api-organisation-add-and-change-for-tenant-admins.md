@@ -1,6 +1,6 @@
 # STY-246: Add and change organisations in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream lost-answer settlement (`STY-245` Q4) and key-derivation (`STY-243` Q2) decisions before moving to `Proposed`
+- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21) and key derivation settled (`STY-243` D8); awaits upstream lost-answer settlement (`STY-245` Q4) and `STY-243` S1–S4 audit before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -10,7 +10,7 @@
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag and optional bilingual abbreviation per `STY-243` D7) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7; waits on `STY-245` Q4 and `STY-243` Q2 before moving to `Proposed`.
+Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag and optional bilingual abbreviation per `STY-243` D7) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7 and key derivation in `STY-243` D8; waits on `STY-245` Q4 and `STY-243` S1–S4 audit before moving to `Proposed`.
 
 ## Scope
 
@@ -67,7 +67,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 
 ## Open questions
 
-- **Upstream blockers**: None specific to `STY-246` remain after D7; promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2) and [STY-243 Q2](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md#open-questions) (immutable key derivation).
+- **Upstream blockers**: None specific to `STY-246` remain after D7 and `STY-243` D8; promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2) and [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md#open-questions) S1–S4 grilling audit.
 
 ## Decisions
 

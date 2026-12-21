@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `STY-243`–`STY-244`, `STY-252` and `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`, `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
+  `STY-244`, `STY-252` and `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-243`, `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-134` waits on standalone `DEF-065`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `CHO-101`/`CHO-080`/`CHO-134`/`CHO-082` and `STY-243`–`STY-244` grilling, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `STY-242` is `Proposed`, while `STY-243`–`STY-244`, `STY-252` (`GET /tags`) and `CHO-141` (Welsh displayed-name uniqueness) await grilling (`DEF-065` is `Proposed`).
+- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-134` waits on standalone `DEF-065`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `CHO-101`/`CHO-080`/`CHO-134`/`CHO-082` and `STY-244` grilling, `STY-243` waits on `DEF-065`/`CHO-101`/`CHO-080`/`CHO-134`/`CHO-082`/`STY-242`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242` and `STY-243` are `Proposed`, while `STY-244`, `STY-252` (`GET /tags`) and `CHO-141` (Welsh displayed-name uniqueness) await grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -29,10 +29,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
   scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
-- [STY-243](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
-  S1–S4 grilling audit (`Q1` editable bilingual `abbreviation` settled in `STY-243` D7;
-  `Q2` key derivation settled in `STY-243` D8 paired with `STY-242` D7; former Q4 closed
-  as moot by `DEF-065`).
 - [STY-244 Q1](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
   — retired-entry read contract; Q3 (`a`, allow retiring while referenced) and Q4 (`a`,
   reinstate before editing) settled in `STY-244` D6.
@@ -150,20 +146,21 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day scratch
   expiry scheduled CLI job and 23-day warning).
 
-_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-242` `Proposed`, `STY-243`–`STY-244` `Needs grilling`):_
+_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-242`–`STY-243` `Proposed`, `STY-244` `Needs grilling`):_
 
 - **`STY-242` (category writes, family usage & shared list helpers; `Proposed`)**: Admin-only `POST`/`PATCH /categories`
-  (including optional `nameCy` and shared accent-folding key derivation per D7),
+  (paired bilingual `name: { base: { en, cy }, value: { en, cy } }` per D9 and shared accent-folding key derivation per D7),
   `GET /categories/{id}/usage` and `GET /families/{id}/usage` (drafts and pinned active
-  publications, D6/D8), shared generic conflict extraction and optional `nameCy` on
-  `PATCH /families`, guarded by `lists:edit`, `FOR SHARE` `hold_caller_membership`,
+  publications, D6/D8), shared generic `ListFieldChange[T]` conflict extraction and paired bilingual `name` on
+  `PATCH /families` (replacing flat `nameEn`, D9), guarded by `lists:edit`, `FOR SHARE` `hold_caller_membership`,
   `CHO-080`, `CHO-134` (`schema_version = 4` snapshots) and `CHO-082` (`200` cap).
-- **`STY-243` (organisation writes, after `DEF-065`)**: Admin-only
+- **`STY-243` (organisation writes, after `DEF-065`; `Proposed`)**: Admin-only
   `POST`/`PATCH /organisations` (deriving immutable `organisations.key` per `STY-243` D8 /
-  `STY-242` D7, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`
-  with `DEF-065`'s `en`/`cy` displayed uniqueness, per-field conflicts, `CHO-082`'s `200`
-  cap and `hold_caller_membership` guard) and `GET /organisations/{id}/usage` (draft and
-  pinned-publication roadmaps and items).
+  `STY-242` D7, paired bilingual `name`, `shortName` and optional `abbreviation` with
+  `COLLAPSED_TEXT` + `VISIBLE_TEXT` per D9, `StrictBool` `national`, `DEF-065`'s `en`/`cy`
+  displayed uniqueness with `params.language`, per-field conflicts, `CHO-082`'s `200` cap
+  and `hold_caller_membership` guard) and `GET /organisations/{id}/usage` (draft and
+  pinned-publication roadmaps and aggregate item counts, D10).
 - **`STY-244` (category & organisation retire/reinstate)**: Admin-only
   `POST …/retire` and `…/reinstate` for categories and organisations (keeping names, keys
   and displayed abbreviations reserved, proving concurrent roadmap-save locking without
@@ -244,7 +241,7 @@ authorisation and error-envelope contracts of
 | [STY-193](STY-193-discard-shared-draft-back-to-published-version.md)                                                                                      | Discard shared draft back to the published version (`Placeholder`)                               | API + Infrastructure + Features/UI + i18n (en + cy) + E2E          | STY-184                                                                |       |
 | [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md)                                                                                     | Scratch expiry scheduled job (30 days) and 23-day editor warning (`Placeholder`)                 | API + Features/UI + CI/CD + i18n (en + cy)                         | STY-166, STY-183, STY-186                                              |       |
 | [STY-242](STY-242-tenant-category-create-and-update-api.md)                                                                                               | Tenant category create and update API (`Proposed`)                                               | API + Infrastructure                                               | CHO-101, CHO-080, CHO-134, CHO-082, STY-128, STY-157, STY-175          |       |
-| [STY-243](STY-243-tenant-organisation-create-and-update-api.md)                                                                                           | Tenant organisation create and update API (`Needs grilling`)                                     | API + Infrastructure                                               | DEF-065, CHO-101, CHO-080, CHO-134, CHO-082, STY-242, STY-131, STY-175 |       |
+| [STY-243](STY-243-tenant-organisation-create-and-update-api.md)                                                                                           | Tenant organisation create and update API (`Proposed`)                                           | API + Infrastructure                                               | DEF-065, CHO-101, CHO-080, CHO-134, CHO-082, STY-242, STY-131, STY-175 |       |
 | [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md)                                                                               | Tenant category and organisation retire, reinstate and retired-entry read API (`Needs grilling`) | API + Infrastructure                                               | CHO-134, STY-242, STY-243                                              |       |
 | [STY-252](STY-252-tenant-tags-read-api.md)                                                                                                                | Tenant tags read API (`Needs grilling`)                                                          | API + Infrastructure                                               | STY-144, CHO-082, STY-244                                              |       |
 
@@ -329,7 +326,7 @@ For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CH
 `organisations.key`, optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
-organisations); `STY-243` also follows `STY-242` to reuse its generic `FieldChange[T]`,
+organisations); `STY-243` also follows `STY-242` to reuse its generic `ListFieldChange[T]`,
 key-derivation and usage-query helpers. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
 `STY-252` (`GET /tags`, hard-dependent on `CHO-082` and preferably after `STY-244` for

@@ -12,9 +12,9 @@
   tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags, and sequenced
   2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; Steps 1–6 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
-  `STY-242`) are `Proposed`, remaining records (`STY-243`–`STY-248`) await story grilling
-  with the settled UX analysis in hand
+  bypasses agreed; Steps 1–7 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
+  `STY-242`, `STY-243`) are `Proposed`, remaining records (`STY-244`–`STY-248`) await
+  story grilling with the settled UX analysis in hand
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -109,13 +109,16 @@ review):
 - **Sheets-mode guard**: `CategoriesSection` and `OrganisationsSection` gate every write
   control on `adminPort !== null && mayEdit` (with standing Sheets-mode page tests),
   because `useTenantPermission` returns `true` in Sheets mode.
-- **Settled in `shared-lists-ux-analysis` & `STY-242` grilling (owner, 2026-12-21)**:
+- **Settled in `shared-lists-ux-analysis`, `STY-242` & `STY-243` grilling (owner, 2026-12-21)**:
   organisation `abbreviation` is editable on `PATCH` (`STY-243` D7, now that immutable
-  `key` protects `?org=` bookmarks and `BUILT_IN_GROUPS` per `DEF-065` D1–D2), and
-  immutable category/organisation `key` derivation is settled (`STY-242` D7 / `STY-243`
-  D8: shared accent-folding slugger, `-2`/`-3` suffixes, no built-in key reservation in
-  `apps/api`); remaining backend choices (`STY-244` Q1 retired-read shape and `STY-245`
-  Q4 lost-answer replay, plus `STY-243` S1–S4 audit) remain for story grilling.
+  `key` protects `?org=` bookmarks and `BUILT_IN_GROUPS` per `DEF-065` D1–D2), immutable
+  category/organisation `key` derivation is settled (`STY-242` D7 / `STY-243` D8: shared
+  accent-folding slugger, `-2`/`-3` suffixes, no built-in key reservation in `apps/api`),
+  every bilingual list `PATCH` field (`name`, `shortName`, `abbreviation`) is unified onto
+  `{ en, cy }` pairs (`STY-242` D9 / `STY-243` D9) and `abbreviation` collapses internal
+  whitespace (`COLLAPSED_TEXT` + `VISIBLE_TEXT`, `CHO-080` D8); remaining backend choices
+  (`STY-244` Q1 retired-read shape and `STY-245` Q4 lost-answer replay) remain for story
+  grilling.
 
 API records follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -131,8 +134,8 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 3    | Standalone                                                                  | [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                                    | Add immutable `organisations.key`, rename `code` to optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness), promote `short_name` to bilingual and refactor `apps/public-site` to `org.key` ahead of `CHO-134` (`Proposed`).                                          |
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                             | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `DEF-065`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`). |
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                                                                    |
-| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories` (shared accent-folding key derivation per D7), `GET /categories/{id}/usage`, `GET /families/{id}/usage`, generic conflict extraction and optional `nameCy` on `PATCH /families` (`Proposed`).                                                         |
-| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-243` D8 / `STY-242` D7, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`, per-field conflicts) and `GET /organisations/{id}/usage`.                                                            |
+| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories` (shared accent-folding key derivation per D7), `GET /categories/{id}/usage`, `GET /families/{id}/usage`, generic `ListFieldChange[T]` extraction and paired bilingual `name` on `PATCH /families` & `PATCH /categories` (`Proposed`).                 |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-243` D8 / `STY-242` D7, paired bilingual `name`, `shortName` & optional `abbreviation` with `COLLAPSED_TEXT`, `StrictBool` `national`, per-field conflicts) and `GET /organisations/{id}/usage` (`Proposed`).            |
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs and retired-entry reads.                                                                                                                                                      |
 | 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Grill and add `GET /tags` returning active tenant tags (`tenant_member()`, bounded by `CHO-082`) ahead of `STY-253` and future tenant-wide tag search (`IDA-010`).                                                                                                               |
 | 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Settle on the right-hand side panel in `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and dialog mode.                                                                                                                                                 |

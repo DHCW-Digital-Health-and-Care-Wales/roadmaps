@@ -4,7 +4,7 @@
 - **Type**: Feature + Refactor + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md) (hard — settled side panel), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard — adds optional `nameCy` to `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Depends on**: [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md) (hard — settled side panel), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard — replaces `nameEn` with paired bilingual `name` on `PATCH /families/{familyId}` per D9 and adds `GET /families/{familyId}/usage`), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -59,7 +59,7 @@ Domain family input/edit types and `ApiRoadmapRepository` support for optional W
 
 ## Tests
 
-Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh family input validation and `nameCy` change/conflict handling, stateless MSW tests for `ApiRoadmapRepository.addFamily` / `changeFamily` (`""` ↔ `null` mapping and `nameCy` conflicts), jsdom page and shared-component tests covering both Sheets and API modes, Sheets-mode Playwright E2E and a parallel-safe full-stack Playwright spec in `cwm-aur`.
+Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh family input validation and paired `name` change/conflict handling, stateless MSW tests for `ApiRoadmapRepository.addFamily` / `changeFamily` (`""` ↔ `null` mapping and paired `name` conflicts), jsdom page and shared-component tests covering both Sheets and API modes, Sheets-mode Playwright E2E and a parallel-safe full-stack Playwright spec in `cwm-aur`.
 
 ## Open questions
 
@@ -70,16 +70,17 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 - **D1** (owner, 2026-12-18; expanded 2026-12-21 via `DEF-065` D5): Reference-list entry fields (Families, Categories, and Organisations' `Full name`, `Short name` and optional `Abbreviation`) are short official pairs edited as English + optional Welsh inputs now, distinct from the deferred Welsh roadmap-prose editing experience; Families joins Categories and Organisations in supporting optional Welsh names in API mode so the shared lists page is consistent, with an intuitive bilingual English/Welsh editing UX pattern chosen in `shared-lists-ux-analysis` rather than fixed in advance.
 - **D2** (owner, 2026-12-18): Moving `FamiliesSection` from inline forms onto the settled side panel (`STY-078`) is delivered as its own cross-mode story ahead of `STY-245` so Sheets-mode refactors and reusable list-panel primitives stay cleanly separated from API-only Category and Organisation features.
 - **D3** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1(a) (in-panel blast-radius confirmation step when `Change` panel is open and `usage > 0`, backed in API mode by `STY-242`'s `GET /families/{familyId}/usage` for accurate draft + pinned-publication impact), Q2(b) (dedicated conflict-only step inside the side panel reusing `FamilyConflictReview`'s `DismissibleNotice variant="warning"` + `Yours`/`Theirs` cards), and Q3(a) (stacked concept `<fieldset>` English/Welsh pairs with `EN` DHCW Blue `--status-info-*` and `CY` DHCW Plum `--dhcw-nhsw-colour-tag-pink-*` tags, inverted in dark theme). Also introduces top section tabs (`Families | Categories | Organisations`) and right-aligned `+ Add a family` on the section toolbar.
+- **D4** (owner, 2026-12-21, `STY-243` grilling R2 #1a, with Opus): Adopts `STY-242` D9 — `PATCH /families/{familyId}` uses paired `name: { base: { en, cy }, value: { en, cy } }` beside `colour` (with `STY-242` updating `lists.ts`'s `zFamilyConflictParams` to 2 fields `name` (`{ en, cy }`) and `colour` (`string`) in its PR), so `STY-248` wires API-mode Welsh family editing and one paired Name conflict card in `FamilyConflictReview` rather than expanding to 3 split conflict fields. Changes: S2.
 
 ## Starting point
 
-Audited at `803f2b719`:
+Audited at `803f2b719` (updated at `d609287cf` for `STY-242` D9):
 
-- `FamiliesSection` (`features/roadmaps/families/families-section.tsx`) writes through `RoadmapRepository.addFamily` and `changeFamily` in **both** Google Sheets and API modes (`ApiRoadmapRepository.addFamily` currently hardcodes `name: { en: input.name, cy: null }` at `api-roadmap-repository.ts:431`, while `POST /families` already accepts `name.cy`).
-- Because `RoadmapRepository` is shared with Sheets (`describeRoadmapRepositoryContract`), optional `nameCy` on `FamilyInput` / `FamilyEdit` must preserve Sheets's read-only `Name (cy)` rule (`ADR-013`) — e.g. Sheets ignores/omits `nameCy` and `FamiliesSection` renders the Welsh input only in API mode.
+- `FamiliesSection` (`features/roadmaps/families/families-section.tsx`) writes through `RoadmapRepository.addFamily` and `changeFamily` in **both** Google Sheets and API modes (`api-roadmap/lists.ts:178` currently hardcodes `name: { en: input.name, cy: null }`, while `POST /families` already accepts `name.cy`).
+- Because `RoadmapRepository` is shared with Sheets (`describeRoadmapRepositoryContract`), optional Welsh editing on `FamilyInput` / `FamilyEdit` must preserve Sheets's read-only `Name (cy)` rule (`ADR-013`) — e.g. Sheets ignores/omits Welsh changes and `FamiliesSection` renders the Welsh input only in API mode.
 - `ADR-008` (_DEF-041/DEF-042 amendments_) requires **no control-level `lang` attribute** on editable `<input>` controls (so the Welsh/English accessible label language is never overridden); mark displayed Welsh names with `<WrittenText written="cy">`.
-- `FamilyEntry` already displays `family.name.cy` or `"No Welsh name"`, and `family.name.cy` in the domain model uses `""` when absent (`api-roadmap-repository.ts` maps `null` ↔ `""`).
-- `STY-242` D8 adds `nameCy` (with nullable `current: str | None`) to `409 family.conflict`; in `apps/editor/src/infrastructure/roadmaps-api/api-roadmap/lists.ts:58-62,89`, update `zFamilyConflictParams` to a 3-field discriminated union (`nameEn`/`colour` with `current: z.string()`, `nameCy` with `current: z.string().nullable()`) and raise `.maxLength(2)` to `.maxLength(3)`, replace the two-way ternary at line 89 with explicit `nameEn`/`nameCy`/`colour` mapping, and add a unit test covering a simultaneous 3-field conflict.
+- `FamilyEntry` already displays `family.name.cy` or `"No Welsh name"`, and `family.name.cy` in the domain model uses `""` when absent (`to-localised-text.ts:6-11` maps `null` → `""`).
+- `STY-242` D9 replaces `nameEn` with paired `name: { base: { en, cy }, value: { en, cy } }` on `PATCH /families/{familyId}` and updates `apps/editor/src/infrastructure/roadmaps-api/api-roadmap/lists.ts` to parse 2-field `family.conflict` (`name` with `current: { en, cy }`, `colour` with `current: string`) in its own PR; `STY-248` exposes the Welsh input and renders both `EN`/`CY` lines inside the paired Name conflict card.
 
 ## Out of scope
 

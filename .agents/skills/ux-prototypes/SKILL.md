@@ -284,13 +284,14 @@ as code, apart from the tokens and review chrome its starter copies in.
 
 ## Delegation
 
-Draw every design by one author. One author keeps the visual language and
-the sample world coherent. Parallel drafting multiplies the cross-design
-inconsistencies that reviewers then have to catch. When the owner asks for a
-delegated author, it is that one author, and its questions for the owner, and
-the owner's answers, pass through its parent: it ends each grilling round by
-returning the round's questions in the grilling skill's shape, then resumes
-from the answers at the next round or the next step.
+Draw every design by one author on the `Prototype author` lane in
+`.agents/lanes.md` (delegate to that lane when running on another model, unless
+the owner names another). One author keeps the visual language and the sample
+world coherent. Parallel drafting multiplies the cross-design inconsistencies
+that reviewers then have to catch. When the author is delegated, its questions
+for the owner, and the owner's answers, pass through its parent: it ends each
+grilling round by returning the round's questions in the grilling skill's shape,
+then resumes from the answers at the next round or the next step.
 
 Delegate in one more case beyond the reviewers above. For a large epic, an
 `Explore` worker can build step 1's inventory, keeping the stories out of the

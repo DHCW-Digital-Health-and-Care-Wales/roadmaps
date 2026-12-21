@@ -31,12 +31,13 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   Option 2 static-site take-down latency amendment), and announcing Google sign-in retirement
   after Entra linking completes
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17)
-- Welsh organisation short names on the API-built public site: the public read API carries a
-  Welsh short name, or Welsh pages show the English one, marked (`STY-158` D5)
 - Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
   `'migration'` data fix for earlier saved snapshot content and an owner-level database fix
   for `change_sets.note` (`ADR-015` _STY-184_ and _STY-224 amendments_)
 - Before cut-over or any real-data import: deliver
+  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  (immutable `organisations.key`, optional bilingual `abbreviation` and bilingual
+  `shortName`, closing `STY-158` D5's Welsh organisation short-name question) followed by
   [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (`'lists'` snapshots `schema_version = 4` without `tags`), which `STY-192` and
   `content:redact`'s v4-only assumption relies on (pre-v4 `'lists'` rows exist only in

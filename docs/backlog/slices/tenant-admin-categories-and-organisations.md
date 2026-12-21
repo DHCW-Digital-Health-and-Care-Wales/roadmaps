@@ -9,9 +9,10 @@
   Viewers and Google Sheets mode read-only for categories and organisations while existing
   roadmaps, items and the public site display active and retired entries cleanly.
 - **Status**: Active — scope, 15-step API-first path (expanded 2026-12-19 with `CHO-134`
-  tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags), UX prototype gate and
-  epic-order bypasses agreed; `CHO-101`, `CHO-080`, `CHO-134` and `CHO-082` are `Proposed`,
-  remaining records and shared-lists UX pass await grilling
+  tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags, and sequenced
+  2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate and epic-order
+  bypasses agreed; Steps 1–5 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`) are
+  `Proposed`, remaining records and shared-lists UX pass await grilling
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -71,32 +72,43 @@ extracting shared primitives, then Categories, Organisations, Retire/Reinstate a
 organisation-wide tag suggestions). Google Sheets mode stays read-only for categories and
 organisations throughout (`ADR-013`, `ADR-014`).
 
-Slice rules agreed on 2026-12-18 and 2026-12-19 (with independent Opus review):
+Slice rules agreed on 2026-12-18, 2026-12-19 and 2026-12-21 (with independent Opus
+review):
 
 - **UX prototype gate before Step 6**: complete a dedicated shared-lists UX analysis and
   HTML prototype (`shared-lists-ux-analysis`, covering Families, Categories and
   Organisations, compact organisation rows, retired disclosures, side-panel confirmation
-  and conflict review, and stacked vs side-by-side English/Welsh name placement) and grill
+  and conflict review, and an intuitive bilingual English/Welsh editing UX pattern scaling
+  from Families/Categories' single name pair to Organisations' three bilingual pairs —
+  `Full name`, `Short name` and optional `Abbreviation`, per `DEF-065` D5) and grill
   `STY-242`–`STY-244` with it in hand **before `STY-242` starts**. Steps 1–5 (`CHO-101`,
-  `CHO-080`, `CHO-134`, `CHO-082`, `DEF-065`), Step 9 (`STY-252`), Step 10 (`STY-078`)
+  `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`), Step 9 (`STY-252`), Step 10 (`STY-078`)
   and Step 15 (`STY-253`, once `STY-252` lands) do not wait on that pass.
-- **Tag-history decoupling before list caps (`CHO-134` → `CHO-082`)**: `CHO-134` moves
-  `tags` out of `'lists'` snapshots (`schema_version = 4` holding families, categories
-  and organisations only; tag history in `change_summaries`) ahead of `CHO-082` so
-  `CHO-082`'s `10,000`-tag ceiling carries no `O(N²)` snapshot growth and `STY-242`–
-  `STY-244` build directly against `schema_version = 4`.
-- **Welsh reference-list names**: Families, Categories and Organisations edit short
-  official English + optional Welsh name pairs now (layout decided in the UX prototype,
-  recorded as an `ADR-008` amendment in `STY-248`), distinct from the later Welsh
-  roadmap-prose editing pass; Google Sheets keeps family `Name (cy)` read-only (`ADR-013`).
+- **Organisation identity refactor before tag-history decoupling and list caps (`DEF-065`
+  → `CHO-134` → `CHO-082`)**: `DEF-065` lands ahead of `CHO-134` to add immutable
+  `organisations.key`, rename `code` to optional bilingual `abbreviation` and promote
+  `short_name` to bilingual (updating pre-launch v3 `'lists'` snapshots in place);
+  `CHO-134` then moves `tags` out of `'lists'` snapshots (`schema_version = 4` freezing
+  families, categories and `DEF-065`'s final organisation shape once, with tag history in
+  `change_summaries`) ahead of `CHO-082` so `CHO-082`'s `10,000`-tag ceiling carries no
+  `O(N²)` snapshot growth and `STY-242`–`STY-244` build directly against
+  `schema_version = 4`.
+- **Welsh reference-list fields**: Families, Categories and Organisations edit short
+  official English + optional Welsh pairs now (including Organisations' `Full name`,
+  `Short name` and optional `Abbreviation` per `DEF-065` D2–D3; layout and intuitive
+  bilingual editing pattern decided in the UX prototype, recorded as an `ADR-008`
+  amendment in `STY-248`), distinct from the later Welsh roadmap-prose editing pass;
+  Google Sheets keeps family `Name (cy)` read-only (`ADR-013`).
 - **Retire-route safety**: `STY-244`'s retire endpoints land ahead of `STY-247` under
   API-first order; no editor screen exposes them until `STY-247` ships retired-reference
   display and removable options on roadmaps and items.
 - **Sheets-mode guard**: `CategoriesSection` and `OrganisationsSection` gate every write
   control on `adminPort !== null && mayEdit` (with standing Sheets-mode page tests),
   because `useTenantPermission` returns `true` in Sheets mode.
-- **Open for story grilling**: whether organisation `code` is editable or immutable on
-  `PATCH` (`STY-243` Q1 / `STY-246` Q4) is deferred to `STY-243` story grilling.
+- **Open for story grilling**: whether organisation `abbreviation` is editable or
+  immutable on `PATCH` (`STY-243` Q1, recommended editable now that immutable `key`
+  protects `?org=` bookmarks and `BUILT_IN_GROUPS` per `DEF-065` D1–D2) is deferred to
+  `STY-243` story grilling.
 
 API records follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -105,23 +117,23 @@ editor records follow
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                                        | Record                                                                                                                               | Scope to cover                                                                                                                                                                                                                      |
-| ---- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)                                                 | Add `STY-175`'s `FOR SHARE` `hold_caller_membership` guard to existing `'lists'` write routes (`Proposed`).                                                                                                                         |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                                       | Apply `CHO-080`'s rule (refuse `Cc`, non-emoji `Cf` & non-visible names; allow RGI emojis) via `wire.VISIBLE_TEXT`, editor & importer (`Proposed`).                                                                                 |
-| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                             | Move `tags` out of `'lists'` snapshots (`schema_version = 4`, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`). |
-| 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                       |
-| 5    | Standalone                                                                  | [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                                    | Triage and align API organisation code uniqueness/format with the public site's filter ID rule (hard prerequisite of `STY-243`).                                                                                                    |
-| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories`, `GET /categories/{id}/usage`, generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`.                                                                                           |
-| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (`DEF-065` code checks, optional `nameCy`, per-field conflicts) and `GET /organisations/{id}/usage`.                                                                                                  |
-| 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs and retired-entry reads.                                                                                                         |
-| 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Grill and add `GET /tags` returning active tenant tags (`tenant_member()`, bounded by `CHO-082`) ahead of `STY-253` and future tenant-wide tag search (`IDA-010`).                                                                  |
-| 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Settle on the right-hand side panel in `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and dialog mode.                                                                                                    |
-| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Move `FamiliesSection` onto the settled side panel across Sheets and API modes, extract shared list-panel primitives and add API-mode Welsh name.                                                                                   |
-| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | API-only list admin port (`adminPort !== null && mayEdit`), Admin category side-panel forms, usage-backed confirmation, write holds and E2E.                                                                                        |
-| 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows and side-panel forms on the shared port, `DEF-065` code checks, usage-backed confirmation, write holds and E2E.                                                                                             |
-| 14   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)         | Admin retire/reinstate flows, retired disclosures and preserved display / removable `"(Retired)"` options across roadmaps and items.                                                                                                |
-| 15   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                            | Grill and wire `GET /tags` into API-mode item tag suggestions so Leads reuse organisation-wide tags (can land any time after Step 9 `STY-252`).                                                                                     |
+| Step | Epic                                                                        | Record                                                                                                                               | Scope to cover                                                                                                                                                                                                                                                                   |
+| ---- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)                                                 | Add `STY-175`'s `FOR SHARE` `hold_caller_membership` guard to existing `'lists'` write routes (`Proposed`).                                                                                                                                                                      |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                                       | Apply `CHO-080`'s rule (refuse `Cc`, non-emoji `Cf` & non-visible names; allow RGI emojis) via `wire.VISIBLE_TEXT`, editor & importer (`Proposed`).                                                                                                                              |
+| 3    | Standalone                                                                  | [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                                    | Add immutable `organisations.key`, rename `code` to optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness), promote `short_name` to bilingual and refactor `apps/public-site` to `org.key` ahead of `CHO-134` (`Proposed`).                                          |
+| 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                             | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `DEF-065`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`). |
+| 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                                                                    |
+| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories`, `GET /categories/{id}/usage`, generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`.                                                                                                                                        |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`, per-field conflicts) and `GET /organisations/{id}/usage`.                                                                           |
+| 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs and retired-entry reads.                                                                                                                                                      |
+| 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Grill and add `GET /tags` returning active tenant tags (`tenant_member()`, bounded by `CHO-082`) ahead of `STY-253` and future tenant-wide tag search (`IDA-010`).                                                                                                               |
+| 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Settle on the right-hand side panel in `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and dialog mode.                                                                                                                                                 |
+| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Move `FamiliesSection` onto the settled side panel across Sheets and API modes, extract shared list-panel primitives and add API-mode Welsh name.                                                                                                                                |
+| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | API-only list admin port (`adminPort !== null && mayEdit`), Admin category side-panel forms, usage-backed confirmation, write holds and E2E.                                                                                                                                     |
+| 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows and side-panel forms on the shared port (three bilingual pairs per `shared-lists-ux-analysis`, `DEF-065` abbreviation/short-name checks, usage-backed confirmation, write holds and E2E).                                                                |
+| 14   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)         | Admin retire/reinstate flows, retired disclosures and preserved display / removable `"(Retired)"` options across roadmaps and items.                                                                                                                                             |
+| 15   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                            | Grill and wire `GET /tags` into API-mode item tag suggestions so Leads reuse organisation-wide tags (can land any time after Step 9 `STY-252`).                                                                                                                                  |
 
 ## Bypassed by this slice
 

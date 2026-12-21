@@ -10,7 +10,7 @@
 
 ## Summary
 
-Lets a Tenant Admin retire categories and organisations no longer in use and reinstate them later, keeping English names, keys and codes reserved while every existing roadmap, item and published snapshot referencing them stays intact (`ADR-015`). Also extends list or item reads so retired organisations and categories remain displayable on existing items and visible for Admin reinstatement without becoming selectable on new work. Family and tag retirement stay deferred (`IDA-004`, `IDA-005`); editor UI and retired-reference display live in `STY-247`. The retired-entry read contract, active-reference rules and retired-entry edits await grilling (Q1, Q3, Q4).
+Lets a Tenant Admin retire categories and organisations no longer in use and reinstate them later, keeping English names, keys and displayed abbreviations reserved while every existing roadmap, item and published snapshot referencing them stays intact (`ADR-015`). Also extends list or item reads so retired organisations and categories remain displayable on existing items and visible for Admin reinstatement without becoming selectable on new work. Family and tag retirement stay deferred (`IDA-004`, `IDA-005`); editor UI and retired-reference display live in `STY-247`. The retired-entry read contract, active-reference rules and retired-entry edits await grilling (Q1, Q3, Q4).
 
 ## Scope
 
@@ -28,7 +28,7 @@ API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryI
 - **Exact replay**: writes nothing and returns `200 OK` with the entry's current state (including `retiredAt`)
 - **Convergent no-op**: retiring an already-retired entry or reinstating an already-active entry rolls back without committing an empty change set or moving `'lists'` revision and returns `200 OK` with the current entry
 - **State transition**: sets `retired_at = now()` (retire) or `retired_at = NULL` (reinstate) plus `updated_at = now()`, signs off the `'lists'` change set (`change_summaries` recording `retired_at` + `schema_version = 4` snapshot per `CHO-134`), and returns `200 OK` with the updated entry (neither retiring nor reinstating needs a `CHO-082` cap check, since `CHO-082` D2 counts active and retired entries together)
-- **Reserved identifiers**: a retired category's `name_en` and `key`, and a retired organisation's `name_en` and `code`, remain reserved against `POST` and `PATCH` until reinstated (`ADR-015` Option 31)
+- **Reserved identifiers**: a retired category's `name_en` and `key`, and a retired organisation's `name_en`, `key` and displayed English/Welsh `abbreviation` (`DEF-065`), remain reserved against `POST` and `PATCH` until reinstated (`ADR-015` Option 31)
 
 ### S2: Concurrent roadmap writes and list retirements serialise cleanly without deadlock
 
@@ -59,7 +59,7 @@ API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryI
 
 ## Tests
 
-Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/code checks, reinstatement succeeding at the `CHO-082` cap (D4), concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
+Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/abbreviation checks, reinstatement succeeding at the `CHO-082` cap (D4), concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
 
 ## Open questions
 
@@ -79,6 +79,7 @@ Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for reti
 - **D2** (owner, 2026-12-18): Under API-first delivery, these retire routes merge before `STY-247` exposes them in the editor; retiring an entry referenced by existing items or roadmaps is only safe for end users once both S3's retired-entry read and `STY-247`'s retired-reference UI handling are live (until then, a retired organisation would vanish from `ItemFields` and a retired category would render as a raw UUID in `useRoadmapChoices`).
 - **D3** (agent, 2026-12-18, review): Retiring never adds an entry so it requires no `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries (Q2(a)) or caps tags alone (Q1(b)), and checks the active cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only.
 - **D4** (owner, 2026-12-19, settled by `CHO-082` D2): Resolves D3 — because `CHO-082` counts active and retired entries together, neither retiring nor reinstating adds a row or requires a cap check; both stay unblocked even when a tenant is at or above its cap.
+- **D5** (owner, 2026-12-20 & 2026-12-21, settled by `DEF-065` D1–D2): Retired organisations keep both their immutable `key` and their displayed English/Welsh `abbreviation` (`abbreviation_en` and `coalesce(abbreviation_cy, abbreviation_en)`) reserved alongside `name_en`, replacing the former `code` column.
 
 ## Starting point
 

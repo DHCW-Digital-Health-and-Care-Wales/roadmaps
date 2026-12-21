@@ -45,14 +45,17 @@ stays working until
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
 - Shared-lists UX analysis and HTML prototype pass (`shared-lists-ux-analysis`, covering
-  Families, Categories and Organisations in the settled side panel) ahead of grilling
-  `STY-245`–`STY-248`.
+  Families, Categories and Organisations in the settled side panel — including an
+  intuitive bilingual English/Welsh editing UX pattern for Organisations' three bilingual
+  pairs: `Full name`, `Short name` and optional `Abbreviation`, per `DEF-065` D5) ahead of
+  grilling `STY-245`–`STY-248`.
 - [STY-248 Q1–Q3](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md#open-questions)
-  — side-panel confirmation, conflict review and English/Welsh name placement.
+  — side-panel confirmation, conflict review and English/Welsh field layout.
 - [STY-245 Q3–Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions)
   — built-in category copy and lost-answer recovery.
-- [STY-246 Q3–Q4](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
-  — national-flag wording and code-change warning (including public-site regrouping if `STY-243` keeps `code` editable).
+- [STY-246 Q3](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
+  — national-flag wording (former Q4 closed as moot by `DEF-065`'s immutable
+  `organisations.key`).
 - [STY-247 Q1–Q2](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md#open-questions)
   — retired-list presentation and retired-reference cues on roadmaps/items.
 - [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)
@@ -178,8 +181,9 @@ _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18, `Ne
   usage-backed confirmation (`GET /categories/{id}/usage`), conflict review, tenant-scoped
   `"category"` write holds and full-stack E2E.
 - **`STY-246` (Admin organisations)**: Tenant Admin compact rows and add/change side-panel forms
-  (short name, full English + optional Welsh name, national flag, and code if `STY-243` allows)
-  on the shared API-only port (`adminPort !== null && mayEdit`), `DEF-065`-aligned code
+  (bilingual full name, bilingual short name, optional bilingual abbreviation if `STY-243`
+  allows, and national flag, using `shared-lists-ux-analysis`'s bilingual editing UX
+  pattern) on the shared API-only port (`adminPort !== null && mayEdit`), `DEF-065`-aligned
   validation, usage-backed confirmation (`GET /organisations/{id}/usage`), conflict review,
   tenant-scoped `"organisation"` write holds and full-stack E2E (keeping `ADR-014` Sheets
   organisations read-only).

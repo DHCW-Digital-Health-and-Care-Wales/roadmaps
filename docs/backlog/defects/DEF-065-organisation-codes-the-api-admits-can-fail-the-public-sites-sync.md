@@ -360,3 +360,12 @@ None.
   helper (`abbreviation.en` → `shortName.en` → `name.en`, fallback `'organisation'`,
   54-char base truncation, `-2`/`-3` suffixes, no built-in key reservation in `apps/api`;
   `STY-243` D8). Changes: S2.
+- **D7** (owner, 2026-12-21, `STY-243` grilling R1 #2a & D10, with Opus): Aligns two
+  `STY-243` contract details — (1) refines S2's forward reference so `STY-243` applies
+  `COLLAPSED_TEXT` (plus `wire.VISIBLE_TEXT`) uniformly across `name`, `shortName` and
+  `abbreviation` (`PATCH` `.base` stays trimmed-only via `REQUEST_TEXT`); (2) in S3's
+  migration, create `uq_organisations_tenant_id_abbreviation_en_key` **before**
+  `uq_organisations_tenant_id_abbreviation_cy_key` so PostgreSQL's OID index-walk order
+  reports `en` first on dual-index collisions such as `{ en: "HEIW", cy: null }` against
+  `{ en: "HEIW", cy: null }` (`STY-246` D8 keeps UI focus resilient to any future
+  `REINDEX CONCURRENTLY` OID swap). Changes: S2, S3.

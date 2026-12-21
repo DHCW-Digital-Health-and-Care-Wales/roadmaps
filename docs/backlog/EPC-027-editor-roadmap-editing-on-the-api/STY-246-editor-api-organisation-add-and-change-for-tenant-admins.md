@@ -1,6 +1,6 @@
 # STY-246: Add and change organisations in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21) and key derivation settled (`STY-243` D8); awaits upstream lost-answer settlement (`STY-245` Q4) and `STY-243` S1–S4 audit before moving to `Proposed`
+- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21) and `STY-243` is `Proposed` (D8); awaits upstream lost-answer settlement (`STY-245` Q4) before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -10,7 +10,7 @@
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag and optional bilingual abbreviation per `STY-243` D7) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7 and key derivation in `STY-243` D8; waits on `STY-245` Q4 and `STY-243` S1–S4 audit before moving to `Proposed`.
+Lets a Tenant Admin in API mode add new organisations and update their fields (paired bilingual full name, paired bilingual short name, national flag and optional paired bilingual abbreviation per `STY-243` D7/D9) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX, Q3 and `STY-243` are settled (D7–D8); waits on `STY-245` Q4 before moving to `Proposed`.
 
 ## Scope
 
@@ -67,7 +67,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 
 ## Open questions
 
-- **Upstream blockers**: None specific to `STY-246` remain after D7 and `STY-243` D8; promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2) and [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md#open-questions) S1–S4 grilling audit.
+- **Upstream blockers**: None specific to `STY-246` remain after D7–D8 (`STY-243` is `Proposed`); promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2).
 
 ## Decisions
 
@@ -78,6 +78,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 organisation.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add organisation form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
 - **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D1–D5, with Opus): Adopts [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s organisation model: immutable `organisations.key` drives public-site `?org=` bookmarks and `BUILT_IN_GROUPS`, `code` is renamed to optional bilingual `abbreviation` (refusals via `409 organisation.abbreviation_taken`), and `shortName` is bilingual (`{ en, cy }`). Closes former Q4 (code-change bookmark/regrouping warning) as moot, removes Welsh short names from Out of scope, and expands `shared-lists-ux-analysis` to design an intuitive bilingual English/Welsh editing UX pattern for Organisations' three bilingual field pairs (`Full name`, `Short name`, optional `Abbreviation`).
 - **D7** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (explain list order and `"All Wales"` public-site filtering, qualified so built-in organisations keep their fixed public groups). Adopts the 4-column desktop Organisations table collapsing to stacked cards on phones, right-aligned `+ Add an organisation`, editable bilingual `abbreviation` (`STY-243` D7) with `params.language` field targeting, `"Display preview"` with `EN` and `CY` on separate lines, and `GET …/usage` cache-miss refetch + plain-count fallback.
+- **D8** (owner, 2026-12-21, `STY-243` grilling R1–R2, with Opus): Adopts `STY-243` D9–D10 — `PATCH /organisations/{organisationId}` sends paired bilingual fields (`name`, `shortName`, `abbreviation`) alongside `national`, receiving `409 organisation.conflict` with `{ field: "name" | "shortName" | "abbreviation", current: { en, cy } | null }` (one conflict card per concept in the dedicated conflict review step) or `{ field: "national", current: bool }`; local validation applies `COLLAPSED_TEXT` + `VISIBLE_TEXT` uniformly across `name`, `shortName` and `abbreviation`; on `409 organisation.abbreviation_taken` with `params.language === "cy"` when the Welsh abbreviation input is blank, focus the English abbreviation input (the colliding Welsh displayed value is the English fallback, also keeping focus resilient to any future `REINDEX CONCURRENTLY` OID swap). Changes: S1, S2.
 
 ## Starting point
 

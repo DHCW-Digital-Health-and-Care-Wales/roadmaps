@@ -10,10 +10,10 @@ exercise the same branch. Use the app's guide to choose the right seam. Reserve
 browser tests for behaviour only a browser can reveal and wait for observable
 changes instead of sleeping.
 
-Test outcomes and contracts people rely on. A check that only repeats the
-implementation, confirms a mock's setup or exercises a library's own behaviour
-earns little. Check fakes through real callers or a shared contract. Preserve
-runtime evidence required by an ADR.
+Test outcomes and contracts callers rely on, not private helpers or internal
+shapes. A check that only repeats the implementation, confirms a mock's setup
+or exercises a library's own behaviour earns little. Check fakes through real
+callers or a shared contract. Preserve runtime evidence required by an ADR.
 
 Judge rare failures by their consequences. For security, isolation, data loss
 and custom checks, look for proof the test fails when the safeguard breaks.

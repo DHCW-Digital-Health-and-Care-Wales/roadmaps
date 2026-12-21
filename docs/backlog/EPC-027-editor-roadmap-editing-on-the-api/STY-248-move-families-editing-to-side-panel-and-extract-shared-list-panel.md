@@ -1,6 +1,6 @@
 # STY-248: Move family editing to the side panel and extract shared list-panel controls
 
-- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream side-panel wrapper (`STY-078` Q1–Q2) and `STY-242` grilling before moving to `Proposed`
+- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21) and `STY-242` is `Proposed`; awaits upstream side-panel wrapper (`STY-078` Q1–Q2) before moving to `Proposed`
 - **Type**: Feature + Refactor + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -63,7 +63,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Upstream blockers**: None specific to `STY-248` remain after D3; promotion to `Proposed` waits on [STY-078 Q1–Q2](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions) (settled `FormDialog` panel wrapper) and [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) grilling (`GET /families/{id}/usage` and `PATCH /families` `nameCy`).
+- **Upstream blockers**: None specific to `STY-248` remain after D3 and `STY-242` D7–D8 (`Proposed`); promotion to `Proposed` waits on [STY-078 Q1–Q2](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions) (settled `FormDialog` panel wrapper).
 
 ## Decisions
 
@@ -79,6 +79,7 @@ Audited at `803f2b719`:
 - Because `RoadmapRepository` is shared with Sheets (`describeRoadmapRepositoryContract`), optional `nameCy` on `FamilyInput` / `FamilyEdit` must preserve Sheets's read-only `Name (cy)` rule (`ADR-013`) — e.g. Sheets ignores/omits `nameCy` and `FamiliesSection` renders the Welsh input only in API mode.
 - `ADR-008` (_DEF-041/DEF-042 amendments_) requires **no control-level `lang` attribute** on editable `<input>` controls (so the Welsh/English accessible label language is never overridden); mark displayed Welsh names with `<WrittenText written="cy">`.
 - `FamilyEntry` already displays `family.name.cy` or `"No Welsh name"`, and `family.name.cy` in the domain model uses `""` when absent (`api-roadmap-repository.ts` maps `null` ↔ `""`).
+- `STY-242` D8 adds `nameCy` (with nullable `current: str | None`) to `409 family.conflict`; in `apps/editor/src/infrastructure/roadmaps-api/api-roadmap/lists.ts:58-62,89`, update `zFamilyConflictParams` to a 3-field discriminated union (`nameEn`/`colour` with `current: z.string()`, `nameCy` with `current: z.string().nullable()`) and raise `.maxLength(2)` to `.maxLength(3)`, replace the two-way ternary at line 89 with explicit `nameEn`/`nameCy`/`colour` mapping, and add a unit test covering a simultaneous 3-field conflict.
 
 ## Out of scope
 

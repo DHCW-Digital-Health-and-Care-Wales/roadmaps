@@ -1,22 +1,11 @@
 ---
 name: bloat-review-slim
-description: Review a change for unnecessary complexity and tests that add little protection. Use for a bloat review or the Bloat lane.
+description: Review a change for bloat in the implementation and tests.
 ---
 
-Tell me what we could remove or simplify without losing useful behaviour or
-confidence. Review the requested scope, or this branch and local work against
-origin/main. Check the requirements and real callers. Challenge speculative features,
-unnecessary layers and duplicated work. What would get harder or break if we took
-this out?
+Tell me what we could remove or simplify without losing behaviour we need or
+confidence that it works. Use `docs/operations/testing-standards-slim.md` to
+judge which tests earn their keep.
 
-For each test, ask what plausible bug in our code would make it fail. Look for
-assertions that would survive a broken implementation, tests that only confirm a
-mock, library or framework behaves as expected, implausible cases and repeated
-paths that catch no new failure. Use `docs/operations/testing-standards-slim.md`
-to compare coverage across seams. Keep checks that prove distinct contracts,
-verify wiring or guard against serious risks, even when paths overlap.
-
-Give me a read-only verdict in chat. Recommend the largest safe cuts first.
-For each, cite file and line, explain what we save and show what still protects
-the behaviour. Separate substantive findings from nits, revisit earlier findings
-on recheck and flag anything you couldn't assess.
+Leave the work untouched. Recommend the largest safe cuts first and explain
+why they're safe. If nothing is worth cutting, say so.

@@ -29,16 +29,18 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
   scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
-- [STY-242 Q1, Q4](STY-242-tenant-category-create-and-update-api.md#open-questions) — category
+- [STY-242 Q1](STY-242-tenant-category-create-and-update-api.md#open-questions) — category
   key derivation (including built-in key collisions; paired with `STY-243` Q2 per
-  `DEF-065` D1) and read order / `key` exposure.
-- [STY-243 Q1–Q2](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
-  optional bilingual organisation `abbreviation` mutability on `PATCH` (recommended
-  editable now that `DEF-065` adds immutable `organisations.key` and closes former Q4 as
-  moot) and `organisations.key` derivation (paired with `STY-242` Q1, covering source
-  order, separator folding, empty fallback, truncation and `BUILT_IN_GROUPS` collisions).
-- [STY-244 Q1, Q3, Q4](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
-  — retired-entry read contract, active-reference retirement and retired-entry `PATCH`.
+  `DEF-065` D1); Q4 settled (`a`, alphabetical with hidden `key`) and
+  `GET /families/{id}/usage` added in `STY-242` D6.
+- [STY-243 Q2](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
+  `organisations.key` derivation (paired with `STY-242` Q1, covering source
+  order, separator folding, empty fallback, truncation and `BUILT_IN_GROUPS` collisions);
+  Q1 settled (`a`, editable bilingual `abbreviation`) in `STY-243` D7 (former Q4 closed
+  as moot by `DEF-065`).
+- [STY-244 Q1](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
+  — retired-entry read contract; Q3 (`a`, allow retiring while referenced) and Q4 (`a`,
+  reinstate before editing) settled in `STY-244` D6.
 - [STY-252 Q1–Q4](STY-252-tenant-tags-read-api.md#open-questions) — `GET /tags` usage
   counts, whole-list vs filtered/paged reads, retired-entry parity and tag visibility vs
   `ADR-019` (retired roadmaps and discarded private scratches).
@@ -155,10 +157,12 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
 
 _Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18, `Needs grilling`):_
 
-- **`STY-242` (category writes & shared list helpers)**: Admin-only `POST`/`PATCH /categories`
-  (including optional `nameCy`), `GET /categories/{id}/usage` (drafts and pinned active
-  publications), generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`,
-  guarded by `lists:edit`, `FOR SHARE` `hold_caller_membership`, `CHO-080`, `CHO-134` (`schema_version = 4` snapshots) and `CHO-082` (`200` cap).
+- **`STY-242` (category writes, family usage & shared list helpers)**: Admin-only `POST`/`PATCH /categories`
+  (including optional `nameCy`), `GET /categories/{id}/usage` and `GET /families/{id}/usage`
+  (drafts and pinned active publications, D6), generic `FieldChange[T]` extraction and
+  optional `nameCy` on `PATCH /families`, guarded by `lists:edit`, `FOR SHARE`
+  `hold_caller_membership`, `CHO-080`, `CHO-134` (`schema_version = 4` snapshots) and
+  `CHO-082` (`200` cap).
 - **`STY-243` (organisation writes, after `DEF-065`)**: Admin-only
   `POST`/`PATCH /organisations` (deriving immutable `organisations.key` per `STY-243` Q2 /
   `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`

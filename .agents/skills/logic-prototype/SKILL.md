@@ -6,13 +6,9 @@ disable-model-invocation: true
 
 # Logic prototype
 
-A prototype is **throwaway code that answers a question**. Run on the
-`Prototype author` lane in `.agents/lanes.md` (delegate to that lane when
-running on another model, unless the owner names another). This one is a single,
-self-contained HTML file (a **shareable demo**) that lets anyone drive a state
-model by clicking buttons. Use it when the question is about **business logic,
-state transitions, or data shape**: the kind of thing that looks reasonable on
-paper but only feels wrong once you push it through real cases.
+A prototype is **throwaway code that answers a question**. This one is a single, self-contained HTML file (a **shareable demo**) that lets anyone drive a state model by clicking buttons. Use it when the question is about **business logic, state transitions, or data shape**: the kind of thing that looks reasonable on paper but only feels wrong once you push it through real cases.
+
+Run on the `Prototype author` lane (`.agents/lanes.md`), relaying owner questions.
 
 Because it's one file with nothing to install, you can hand it to a non-developer (a Product Lead, a designer, a domain expert) and let them feel the model for themselves. So it speaks their language, not the code's.
 

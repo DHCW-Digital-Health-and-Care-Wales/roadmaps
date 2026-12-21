@@ -3,8 +3,8 @@ name: logic-prototype-slim
 description: Build a click-through prototype to test a rule, state model or data shape. Use only when the slim version is requested.
 ---
 
-Run on the `Prototype author` lane in `.agents/lanes.md` (delegate when on
-another model).
+Run on the `Prototype author` lane (`.agents/lanes.md`), relaying owner
+questions.
 
 Make the question we're trying to settle something I can try for myself. Build a
 throwaway, standalone HTML file outside the repository that I can open without

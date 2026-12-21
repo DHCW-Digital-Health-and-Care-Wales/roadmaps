@@ -8,7 +8,7 @@
   `STY-245`–`STY-248`, `STY-253` and `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 36 of 44 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`, and grill `STY-253` (tenant-wide tag suggestions) alongside `STY-252`.
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) ahead of grilling `STY-245`–`STY-248`, and grill `STY-253` (tenant-wide tag suggestions) alongside `STY-252`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

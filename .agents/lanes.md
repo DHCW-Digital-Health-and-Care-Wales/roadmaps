@@ -1,9 +1,7 @@
 # Model lanes
 
-The one list of which model runs each role. The workflows that use a lane
-(`.agents/skills/implement-story/references/delegation.md`, the `orchestrate`
-skill, and the prototype skills) name the lane, never its model; backlog
-records carry no model suggestion.
+The one list of which model runs each role. Workflows name the lane, never its
+model; backlog records carry no model suggestion.
 
 | Lane                    | Model and effort                                                                            | Role brief                           |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |

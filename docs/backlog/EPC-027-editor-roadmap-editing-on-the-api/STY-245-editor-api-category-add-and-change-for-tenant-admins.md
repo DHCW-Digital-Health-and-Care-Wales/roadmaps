@@ -1,16 +1,16 @@
 # STY-245: Add and change categories in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — built-in category copy and lost-answer recovery await owner answers (Q3, Q4) after the shared-lists UX prototype
+- **Status**: Needs grilling — lost-answer recovery (Q4) awaits owner answer; UX and Q3 settled in `shared-lists-ux-analysis` (2026-12-21)
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — settled side panel and shared list-panel/confirmation/conflict primitives), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — settled side panel and shared list-panel/confirmation/conflict primitives), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new categories and update their English and optional Welsh names in the settled side panel (`STY-248`), fetching draft and pinned-publication usage counts to confirm impact before saving so changes go live on the public site's next update. Product Leads and Viewers see categories read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-013`). Retiring lives in `STY-247`; reordering is deferred (`IDA-002`). Built-in category confirmation copy and lost-answer recovery await grilling (Q3, Q4) after the shared-lists UX prototype.
+Lets a Tenant Admin in API mode add new categories and update their English and optional Welsh names in the settled side panel (`STY-248`), fetching draft and pinned-publication usage counts to confirm impact before saving so changes go live on the public site's next update. Product Leads and Viewers see categories read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-013`). Retiring lives in `STY-247`; reordering is deferred (`IDA-002`). Lost-answer recovery awaits grilling (Q4; Q3 and UX settled in D6).
 
 ## Scope
 
@@ -77,6 +77,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for category input check
 - **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /categories/{categoryId}/usage` (`STY-242` S4) so both active drafts and pinned active publications are reported, noting that unsaved private edits aren't counted.
 - **D4** (agent, 2026-12-18, Opus review): Gate all Categories write controls on `adminPort !== null && mayEdit` and hold that gate with a standing Sheets-mode page test, because `useTenantPermission` returns `true` for every permission in Sheets mode.
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 category.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add category form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (keep rename confirmation focused on affected roadmaps and public-site update timing without routine built-in icon/description copy). Adopts the settled page layout (top tabs, 2-column Categories table, right-aligned `+ Add a category`), client locale-aware alphabetical sorting in English and Welsh, and `GET …/usage` cache-miss refetch + plain-count fallback (`"+ 1 other roadmap"`, never a raw UUID).
 
 ## Starting point
 

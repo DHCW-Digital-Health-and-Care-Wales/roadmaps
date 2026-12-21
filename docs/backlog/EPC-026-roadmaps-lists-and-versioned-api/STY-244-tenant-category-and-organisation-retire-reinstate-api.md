@@ -1,16 +1,16 @@
 # STY-244: Tenant category and organisation retire, reinstate and retired-entry read API
 
-- **Status**: Needs grilling — retired-entry read contract, active-reference rules and retired-entry edits await owner answers (Q1, Q3, Q4)
+- **Status**: Needs grilling — retired-entry read contract (Q1) awaits owner answer; Q3 and Q4 settled in `shared-lists-ux-analysis` (2026-12-21)
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `'lists'` snapshots to `schema_version = 4`), [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `'lists'` snapshots to `schema_version = 4`), [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History, §Publication, §STY-130 and STY-132 amendments, §STY-166 amendments; ADR-017 §Layering, §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Lets a Tenant Admin retire categories and organisations no longer in use and reinstate them later, keeping English names, keys and displayed abbreviations reserved while every existing roadmap, item and published snapshot referencing them stays intact (`ADR-015`). Also extends list or item reads so retired organisations and categories remain displayable on existing items and visible for Admin reinstatement without becoming selectable on new work. Family and tag retirement stay deferred (`IDA-004`, `IDA-005`); editor UI and retired-reference display live in `STY-247`. The retired-entry read contract, active-reference rules and retired-entry edits await grilling (Q1, Q3, Q4).
+Lets a Tenant Admin retire categories and organisations no longer in use and reinstate them later, keeping English names, keys and displayed abbreviations reserved while every existing roadmap, item and published snapshot referencing them stays intact (`ADR-015`). Also extends list or item reads so retired organisations and categories remain displayable on existing items and visible for Admin reinstatement without becoming selectable on new work. Family and tag retirement stay deferred (`IDA-004`, `IDA-005`); editor UI and retired-reference display live in `STY-247`. The retired-entry read contract awaits grilling (Q1; Q3 and Q4 settled in D6).
 
 ## Scope
 
@@ -80,6 +80,7 @@ Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for reti
 - **D3** (agent, 2026-12-18, review): Retiring never adds an entry so it requires no `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries (Q2(a)) or caps tags alone (Q1(b)), and checks the active cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only.
 - **D4** (owner, 2026-12-19, settled by `CHO-082` D2): Resolves D3 — because `CHO-082` counts active and retired entries together, neither retiring nor reinstating adds a row or requires a cap check; both stay unblocked even when a tenant is at or above its cap.
 - **D5** (owner, 2026-12-20 & 2026-12-21, settled by `DEF-065` D1–D2): Retired organisations keep both their immutable `key` and their displayed English/Welsh `abbreviation` (`abbreviation_en` and `coalesce(abbreviation_cy, abbreviation_en)`) reserved alongside `name_en`, replacing the former `code` column.
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (allow retiring while referenced by active drafts or publications, backed by `STY-247`'s usage confirmation per `ADR-015` Option 15) and Q4(a) (keep `PATCH` active-only returning `404` when retired, requiring Reinstate before editing).
 
 ## Starting point
 

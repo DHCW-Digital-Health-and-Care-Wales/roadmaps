@@ -10,6 +10,7 @@ output saves the main agent context or improves verification.
 | Architecture, auth/token handling, ambiguous requirements | Delivery agent                 | Relevant domain context and trade-offs; main retains decision    |
 | Correctness review                                        | Correctness, reviewers A and B | Fresh pinned scope; `code-review` skill; two independent reviews |
 | Maintainability and conventions review                    | Quality                        | Fresh pinned scope; `quality-review` skill                       |
+| Unnecessary work and low-value tests                      | Bloat                          | Fresh pinned scope; `bloat-review-slim` skill                    |
 | Security review, on a security-relevant PR                | Security                       | Fresh pinned scope; `threat-review` skill                        |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
@@ -145,17 +146,16 @@ pass.
 
 ## Review rounds
 
-- **Lanes** (models in `.agents/lanes.md`): _correctness_, with two reviewers
-  (A and B), each following `code-review`; _quality_, with one reviewer
-  following `quality-review`; and, on a security-relevant PR, _security_, with
-  one reviewer following `threat-review`. Each reviewer is its own track for
-  re-checks. A docs-only PR, one that changes only Markdown under `docs/`,
-  `.agents/skills/`, `.agents/roles/` or `.agents/lanes.md` or an
-  `AGENTS.md`/`CLAUDE.md` (an agent definition under `.claude/agents/` or a
-  skill's script is config or code, not docs), takes the correctness lane
-  alone, with the security lane when it is
-  security-relevant; its briefs add the record sweep (`docs/AGENTS.md`), and
-  its cap is round 1 and one re-check per reviewer, with no final fresh pass.
+- **Lanes**: use the skills in the table above and models in `.agents/lanes.md`.
+  Run both correctness reviewers, one quality reviewer and a separate bloat
+  reviewer. Add security on a security-relevant PR. Each reviewer has its own
+  re-checks. The Bloat lane uses `bloat-review-slim` even in a full workflow.
+- **Docs only**: skip quality and bloat when the PR changes only Markdown under
+  `docs/`, `.agents/skills/`, `.agents/roles/`, the file `.agents/lanes.md`
+  or any `AGENTS.md` or `CLAUDE.md`. Agent definitions under `.claude/agents/`
+  and skill scripts count as configuration or code. Include the record sweep
+  (`docs/AGENTS.md`) in the briefs. Cap each reviewer at round 1 and one
+  re-check, with no final fresh pass.
 - **Security-relevant**: a PR that records a decision on, or implements or changes
   code or configuration that handles, authentication (sign-in included), sessions,
   tokens, OAuth scopes, authorisation, tenant isolation, secrets, untrusted input at a
@@ -173,8 +173,9 @@ pass.
 - **Round 1**: the PR's reviewers, fresh and concurrent, briefed as the
   Worker contract sets.
 - **Round 2, the re-check**: only for a reviewer whose round 1 found anything
-  above P3 (correctness or security) or a 🔴 or 🟡 (quality); a CI finding that arrives
-  first joins it. Start a fresh reviewer on the same model and effort. Supply
+  above P3 (correctness or security), a 🔴 or 🟡 (quality) or a substantive
+  finding (bloat). A CI finding that arrives first joins it. Start a fresh
+  reviewer on the same model and effort. Supply
   its previous findings and how each was addressed, the base, the head last
   reviewed, the new head and the diff command between them. A rebase since the
   last round moves the base too: re-pin both SHAs and supply
@@ -186,10 +187,11 @@ pass.
   re-check: list them in the PR body's Review record.
 - **Final fresh pass**: when a fix changes runtime behaviour (logic, data, auth
   or UI behaviour), not only wording, docs, tests or renames, start one fresh
-  reviewer over the whole diff in the lane that owns that behaviour: correctness
-  reviewer B for correctness, quality for quality. A fix to a security control
-  on a PR whose security lane ran also gets a security pass. A fix for a CI
-  finding counts.
+  reviewer over the whole diff in the lane responsible for the finding
+  (reviewer B for correctness, the quality or bloat reviewer for their own
+  lane). For a CI finding, use the lane that owns the changed behaviour.
+  A fix to a security control on a PR whose security lane ran also gets a
+  security pass.
   The pass is its own task beside its lane's re-checks, briefed as a first
   round at the new head with the requirements and pinned SHAs, and asked to
   judge from those and the pinned diff alone, not the PR's body or comments. Its

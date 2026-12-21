@@ -10,7 +10,8 @@ whole change, prove it meets the requirements and keep the delivery record curre
 Use `docs/operations/validation-slim.md` for evidence and
 `docs/operations/screenshots-slim.md` for visible changes. Follow
 `docs/operations/delegation-slim.md` for independent reviews using
-`code-review-slim`, `quality-review-slim` and `threat-review-slim` as applicable.
+`code-review-slim`, `quality-review-slim`, `bloat-review-slim` and
+`threat-review-slim` as applicable.
 Weigh the findings, fix the causes and verify the result.
 
 Open the PR following `docs/operations/pull-requests-slim.md`. Leave it for me

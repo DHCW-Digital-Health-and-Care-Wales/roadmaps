@@ -198,12 +198,12 @@ blocker can leave a draft PR and explicit outstanding checks, never a claimed pa
 ## 4. Review and open the PR
 
 Read `references/pull-requests.md`. Pin the base and head SHAs and dispatch
-**a separate reviewer with fresh context per review**, following `code-review`,
-`quality-review` or `threat-review` in the lanes, rounds and runtimes
-`references/delegation.md` sets. Supply requirements and evidence, not
-the implementer's self-assessment. Reviewers inspect their own relevant
-callers and rules; they do not edit or switch the shared checkout. Keep their
-reports separate. Challenge findings before acting on them: a reviewer's
+**a separate reviewer with fresh context per review**, using the skills,
+lanes, rounds and runtimes in `references/delegation.md`. Supply requirements
+and evidence. Leave the implementer's self-assessment out of the brief.
+Reviewers inspect their own relevant callers and rules and leave the shared
+checkout unchanged. Keep their reports separate. Challenge findings before
+acting on them: a reviewer's
 feedback is input, not an order — especially requests to add tests or handle
 defensive corner cases. Decline (with a one-line reason in the PR's Review
 record) any finding that relies on an unreachable, contrived, or highly

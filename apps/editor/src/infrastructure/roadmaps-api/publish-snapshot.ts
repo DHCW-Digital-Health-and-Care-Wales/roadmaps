@@ -13,8 +13,8 @@ import type {
 import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
-import type { ApiHttpClient } from "./api-http-client"
 import { sendReplayingOnce } from "./send-replaying-once"
+import { roadmapPath, type TenantApiContext } from "./tenant-api-context"
 import { toRoadmap } from "./to-roadmap"
 
 type PinnedPublishResult =
@@ -22,41 +22,44 @@ type PinnedPublishResult =
   | { readonly status: "snapshot-unreadable"; readonly error: ApiError }
 
 /**
- * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
- * list holding no roadmap by that id. Unknown or retired alike, to every caller
- * (STY-141 S3), whichever call found it.
- */
-function isRoadmapGone(error: unknown): boolean {
-  if (error instanceof ApiError) return error.code === "request.not_found"
-  return isAppError(error) && error.kind === "not-found"
-}
-
-/**
- * On a lost-answer replay, `403` means the first send may have landed before permissions
- * changed and the API re-checked rights on replay; settle as `unconfirmed` until Refresh
- * rather than claiming nothing landed (`STY-217`, `STY-218` D7).
- */
-function isReplayedForbidden(replayed: boolean, error: unknown): boolean {
-  return replayed && error instanceof ApiError && error.kind === "forbidden"
-}
-
-/**
- * Checks the refusal outcomes shared by both publish and unpublish: a replayed `403`
- * settles as `unconfirmed`, and a missing or retired roadmap as `roadmap-not-found`.
+ * Settles publication refusals shared by publish and unpublish: a replayed 403 may
+ * follow a landed first send, so it is `unconfirmed` (STY-217, STY-218 D7); a roadmap
+ * that is gone, whether the API's `request.not_found` or absent from the tenant's list,
+ * is `roadmap-not-found` whether unknown or retired (STY-141 S3).
  */
 function commonPublicationRefusal(
   replayed: boolean,
   error: unknown,
 ): { readonly status: "unconfirmed" | "roadmap-not-found" } | null {
-  if (isReplayedForbidden(replayed, error)) return { status: "unconfirmed" }
-  if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
+  if (error instanceof ApiError) {
+    if (replayed && error.kind === "forbidden") return { status: "unconfirmed" }
+    if (error.code === "request.not_found") {
+      return { status: "roadmap-not-found" }
+    }
+  } else if (isAppError(error) && error.kind === "not-found") {
+    return { status: "roadmap-not-found" }
+  }
   return null
 }
 
-/** Validates both snapshot IDs before sending `POST …/publish`, preserving them verbatim. */
-function toPublishRoadmapRequest(
-  input: PublishSnapshotInput,
-): PublishRoadmapRequest {
+/**
+ * Shared snapshot-pinned publication (`POST …/publish`) for both `ApiRoadmapRepository`
+ * (standalone parity toggle) and `ApiRoadmapScratchRepository` (`publishSnapshot`,
+ * STY-185 D9, STY-227 S1): validates both snapshot IDs, replays once on a lost answer,
+ * verifies the answered publication matches `snapshotId`, and maps
+ * `409 roadmap.publication_conflict` via one `readRoadmaps()` call.
+ */
+export async function sendPinnedPublish({
+  context,
+  roadmapUuid,
+  input,
+  readRoadmaps,
+}: {
+  readonly context: TenantApiContext
+  readonly roadmapUuid: string
+  readonly input: PublishSnapshotInput
+  readonly readRoadmaps: () => Promise<readonly Roadmap[]>
+}): Promise<PinnedPublishResult> {
   if (input.snapshotId.trim() === "") {
     throw new AppError("unknown", {
       message: "Publishing a snapshot requires a non-blank snapshotId",
@@ -71,68 +74,13 @@ function toPublishRoadmapRequest(
         "Publishing a snapshot requires a null or non-blank expectedPublishedSnapshotId",
     })
   }
-  return {
+  const body: PublishRoadmapRequest = {
     snapshotId: input.snapshotId,
     expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
   }
-}
-
-/**
- * Maps a `POST …/publish` refusal to its domain outcome, re-reading the tenant's roadmaps
- * once on `409 roadmap.publication_conflict` and rethrowing any other error.
- */
-async function settlePublishRefusal({
-  error,
-  replayed,
-  roadmapUuid,
-  readRoadmaps,
-}: {
-  readonly error: unknown
-  readonly replayed: boolean
-  readonly roadmapUuid: string
-  readonly readRoadmaps: () => Promise<readonly Roadmap[]>
-}): Promise<PinnedPublishResult> {
-  const common = commonPublicationRefusal(replayed, error)
-  if (common !== null) return common
-  if (!(error instanceof ApiError)) throw error
-  if (error.code === "roadmap.snapshot_unreadable") {
-    return { status: "snapshot-unreadable", error }
-  }
-  if (error.code === "roadmap.publication_conflict") {
-    const current = (await readRoadmaps()).find(
-      ({ itemsLocation }) => itemsLocation === roadmapUuid,
-    )
-    return current === undefined
-      ? { status: "roadmap-not-found" }
-      : { status: "changed", roadmap: current }
-  }
-  throw error
-}
-
-/**
- * Shared snapshot-pinned publication (`POST …/publish`) for both `ApiRoadmapRepository`
- * (standalone parity toggle) and `ApiRoadmapScratchRepository` (`publishSnapshot`,
- * STY-185 D9, STY-227 S1): validates both snapshot IDs, replays once on a lost answer,
- * verifies the answered publication matches `snapshotId`, and maps
- * `409 roadmap.publication_conflict` via one `readRoadmaps()` call.
- */
-export async function sendPinnedPublish({
-  http,
-  tenantPath,
-  roadmapUuid,
-  input,
-  readRoadmaps,
-}: {
-  readonly http: ApiHttpClient
-  readonly tenantPath: string
-  readonly roadmapUuid: string
-  readonly input: PublishSnapshotInput
-  readonly readRoadmaps: () => Promise<readonly Roadmap[]>
-}): Promise<PinnedPublishResult> {
-  const body = toPublishRoadmapRequest(input)
   const sent = await sendReplayingOnce((idempotencyKey) =>
-    http.post(
-      `${tenantPath}/roadmaps/${encodeURIComponent(roadmapUuid)}/publish`,
+    context.http.post(
+      `${roadmapPath(context, roadmapUuid)}/publish`,
       zRoadmapResponse,
       { body, idempotencyKey },
     ),
@@ -149,12 +97,21 @@ export async function sendPinnedPublish({
       replayed: sent.replayed,
     }
   }
-  return settlePublishRefusal({
-    error: sent.error,
-    replayed: sent.replayed,
-    roadmapUuid,
-    readRoadmaps,
-  })
+
+  const { error, replayed } = sent
+  const common = commonPublicationRefusal(replayed, error)
+  if (common) return common
+  if (!(error instanceof ApiError)) throw error
+  if (error.code === "roadmap.snapshot_unreadable") {
+    return { status: "snapshot-unreadable", error }
+  }
+  if (error.code !== "roadmap.publication_conflict") throw error
+  const current = (await readRoadmaps()).find(
+    ({ itemsLocation }) => itemsLocation === roadmapUuid,
+  )
+  return current === undefined
+    ? { status: "roadmap-not-found" }
+    : { status: "changed", roadmap: current }
 }
 
 /**
@@ -165,18 +122,16 @@ export async function sendPinnedPublish({
  * precedence until Refresh (`D6`).
  */
 export async function sendUnpublish({
-  http,
-  tenantPath,
+  context,
   roadmapUuid,
 }: {
-  readonly http: ApiHttpClient
-  readonly tenantPath: string
+  readonly context: TenantApiContext
   readonly roadmapUuid: string
 }): Promise<UnpublishRoadmapOutcome> {
   const body: UnpublishRoadmapRequest = {}
   const sent = await sendReplayingOnce((idempotencyKey) =>
-    http.post(
-      `${tenantPath}/roadmaps/${encodeURIComponent(roadmapUuid)}/unpublish`,
+    context.http.post(
+      `${roadmapPath(context, roadmapUuid)}/unpublish`,
       zRoadmapResponse,
       { body, idempotencyKey },
     ),

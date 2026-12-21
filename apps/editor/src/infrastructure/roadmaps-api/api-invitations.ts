@@ -14,10 +14,10 @@ import type {
 } from "@/domain/auth/invitation"
 import { AppError, toAppError } from "@/lib/errors"
 
-import { ApiError } from "../api-error"
-import type { ApiHttpClient } from "../api-http-client"
-import { safeAuthorizationUrl } from "../authorization-url"
-import { toLocalisedText } from "../to-localised-text"
+import { ApiError } from "./api-error"
+import type { ApiHttpClient } from "./api-http-client"
+import { safeAuthorizationUrl } from "./authorization-url"
+import { toLocalisedText } from "./to-localised-text"
 
 /** The lookup's answer as the editor's preview, its expiry as epoch ms. */
 function toInvitationPreview(

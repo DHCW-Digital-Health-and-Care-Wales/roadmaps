@@ -1,3 +1,5 @@
+import { zRoadmapItemsResponse } from "@roadmaps/api-types"
+
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type {
@@ -22,26 +24,32 @@ import type {
   RepositoryReadOptions,
   RoadmapRepository,
 } from "@/domain/roadmap/roadmap-repository"
+import { AppError } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
 import {
-  createRoadmapItemsResource,
-  type RoadmapItemsResource,
-} from "./api-roadmap/items"
-import { createListsResource, type ListsResource } from "./api-roadmap/lists"
-import {
-  createPublicationResource,
-  type PublicationResource,
-} from "./api-roadmap/publication"
+  addFamily,
+  changeFamily,
+  listCategories,
+  listFamilies,
+  listOrganisations,
+} from "./api-roadmap/lists"
 import {
   createRoadmapsResource,
   type RoadmapsResource,
 } from "./api-roadmap/roadmaps"
+import { sendPinnedPublish, sendUnpublish } from "./publish-snapshot"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
 } from "./roadmap-items-revisions"
-import { createTenantApiContext } from "./tenant-api-context"
+import {
+  createTenantApiContext,
+  roadmapPath,
+  type TenantApiContext,
+} from "./tenant-api-context"
+import { toRoadmapItem } from "./to-roadmap-item"
+import { createUuid7 } from "./uuid7"
 
 interface ApiRoadmapRepositoryOptions {
   http: ApiHttpClient
@@ -52,37 +60,22 @@ interface ApiRoadmapRepositoryOptions {
 }
 
 /**
- * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
- * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
- * tenant's organisations (STY-133), adds and changes a family (STY-134), lists a
- * roadmap's items and settles its match to the lists (STY-138), publishes or
- * unpublishes a roadmap (STY-142), saves a roadmap's pending edits (STY-149) and
- * publishes a roadmap with them (STY-150).
+ * One tenant's roadmaps, reference lists, items and standalone publication.
+ * Scratch saves and publication with edits belong to ApiRoadmapScratchRepository.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #roadmaps: RoadmapsResource
-  readonly #lists: ListsResource
-  readonly #items: RoadmapItemsResource
-  readonly #publication: PublicationResource
+  readonly #context: TenantApiContext
+  readonly #itemsRevisions: RoadmapItemsRevisionStore
 
   constructor({
     http,
     tenantSlug,
     itemsRevisions = createRoadmapItemsRevisionStore(),
   }: ApiRoadmapRepositoryOptions) {
-    const context = createTenantApiContext(http, tenantSlug)
-    this.#roadmaps = createRoadmapsResource(context)
-    this.#lists = createListsResource(context)
-    this.#items = createRoadmapItemsResource({
-      context,
-      resolveRoadmapUuid: (roadmapId, options) =>
-        this.#roadmaps.resolveUuid(roadmapId, options),
-      itemsRevisions,
-    })
-    this.#publication = createPublicationResource({
-      context,
-      readRoadmaps: () => this.#roadmaps.listRoadmaps(),
-    })
+    this.#context = createTenantApiContext(http, tenantSlug)
+    this.#roadmaps = createRoadmapsResource(this.#context)
+    this.#itemsRevisions = itemsRevisions
   }
 
   /** The tenant's roadmaps that are not retired, in the API's order (STY-116). */
@@ -96,17 +89,17 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * nothing could show it.
    */
   listFamilies(options?: RepositoryReadOptions): Promise<Family[]> {
-    return this.#lists.listFamilies(options)
+    return listFamilies(this.#context, options)
   }
 
   /** The tenant's categories that are not retired, in the API's order (STY-128). */
   listCategories(options?: RepositoryReadOptions): Promise<Category[]> {
-    return this.#lists.listCategories(options)
+    return listCategories(this.#context, options)
   }
 
   /** The tenant's organisations that are not retired, in the API's order (STY-133). */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]> {
-    return this.#lists.listOrganisations(options)
+    return listOrganisations(this.#context, options)
   }
 
   /**
@@ -117,11 +110,19 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * API allows the caller (STY-137 D4). Keeps the revision they were read at in the
    * shared `RoadmapItemsRevisionStore`.
    */
-  listRoadmapItems(
+  async listRoadmapItems(
     roadmapId: string,
-    options?: RepositoryReadOptions,
+    { signal }: RepositoryReadOptions = {},
   ): Promise<RoadmapItem[]> {
-    return this.#items.listRoadmapItems(roadmapId, options)
+    const uuid = await this.#roadmaps.resolveUuid(roadmapId, { signal })
+    const { items, revision } = await this.#context.http.get(
+      `${roadmapPath(this.#context, uuid)}/items`,
+      zRoadmapItemsResponse,
+      { signal },
+    )
+    const mapped = items.map(toRoadmapItem)
+    this.#itemsRevisions.set(uuid, revision)
+    return mapped
   }
 
   /**
@@ -129,7 +130,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * amendments_, STY-155 S1), which a save of the new item names it by.
    */
   newItemId(): string {
-    return this.#items.newItemId()
+    return createUuid7()
   }
 
   /**
@@ -139,7 +140,12 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * zero HTTP calls.
    */
   publishRoadmapChanges(): Promise<PublishOutcome> {
-    return this.#publication.publishRoadmapChanges()
+    return Promise.reject(
+      new AppError("unknown", {
+        message:
+          "API-mode roadmap saves must go through ScratchSyncController, not ApiRoadmapRepository.publishRoadmapChanges",
+      }),
+    )
   }
 
   /**
@@ -166,7 +172,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     unchecked: FamilyInput,
     options?: RepositoryReadOptions,
   ): Promise<FamilyOutcome> {
-    return this.#lists.addFamily(unchecked, options)
+    return addFamily(this.#context, unchecked, options)
   }
 
   /**
@@ -181,7 +187,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     unchecked: FamilyEdit,
     options?: RepositoryReadOptions,
   ): Promise<FamilyOutcome> {
-    return this.#lists.changeFamily(unchecked, options)
+    return changeFamily(this.#context, unchecked, options)
   }
 
   /**
@@ -206,11 +212,45 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * one `listRoadmaps()` read to `changed` (or `roadmap-not-found` if absent). An
    * unpublish sends `{}`.
    */
-  setRoadmapPublished(
+  async setRoadmapPublished(
     loaded: Roadmap,
     change: PublishedStateChange,
-    options?: RepositoryReadOptions,
+    { signal }: RepositoryReadOptions = {},
   ): Promise<PublishedStateOutcome> {
-    return this.#publication.setRoadmapPublished(loaded, change, options)
+    if (change.published && change.changes !== undefined) {
+      throw new AppError("unknown", {
+        message:
+          "API-mode publish with changes must go through ScratchSyncController, not ApiRoadmapRepository.setRoadmapPublished",
+      })
+    }
+    signal?.throwIfAborted()
+
+    const roadmapUuid = loaded.itemsLocation
+    if (!change.published) {
+      const outcome = await sendUnpublish({
+        context: this.#context,
+        roadmapUuid,
+      })
+      return outcome.status === "unpublished" ? { status: "set" } : outcome
+    }
+
+    const status = loaded.draftStatus
+    if (status === undefined || status.latestSnapshotId.trim() === "") {
+      throw new AppError("unknown", {
+        message:
+          "The roadmap's latest snapshot is not known; reload roadmaps before publishing",
+      })
+    }
+    const outcome = await sendPinnedPublish({
+      context: this.#context,
+      roadmapUuid,
+      input: {
+        snapshotId: status.latestSnapshotId,
+        expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+      },
+      readRoadmaps: () => this.#roadmaps.listRoadmaps(),
+    })
+    if (outcome.status === "snapshot-unreadable") throw outcome.error
+    return outcome.status === "published" ? { status: "set" } : outcome
   }
 }

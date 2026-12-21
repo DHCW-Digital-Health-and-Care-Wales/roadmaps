@@ -58,32 +58,6 @@ function refusedNewRoadmap(error: unknown): NewRoadmapOutcome | null {
   return { status: "choice-not-listed", fields: [...new Set(fields)] }
 }
 
-/**
- * Validates `unchecked` for `POST /roadmaps` and prepares its generated UUIDv7 id and
- * wire body once any pre-send cancellation check has passed.
- */
-function prepareCreateRoadmap(
-  unchecked: NewRoadmapInput,
-  signal: AbortSignal | undefined,
-): CreateRoadmapRequest {
-  const { input, problems } = checkNewRoadmapInput(unchecked)
-  if (Object.keys(problems).length > 0) {
-    throw new AppError("unknown", {
-      message: "A new roadmap's input was not checked",
-    })
-  }
-  signal?.throwIfAborted()
-
-  return {
-    id: createUuid7(),
-    shortName: input.shortName,
-    title: { en: input.title, cy: null },
-    familyId: input.familyId,
-    categoryId: input.categoryId,
-    productLead: input.productLead === "" ? null : input.productLead,
-  }
-}
-
 export interface RoadmapsResource {
   listRoadmaps(options?: RepositoryReadOptions): Promise<Roadmap[]>
   resolveUuid(
@@ -183,7 +157,22 @@ export function createRoadmapsResource({
     unchecked: NewRoadmapInput,
     { signal }: RepositoryReadOptions = {},
   ): Promise<NewRoadmapOutcome> {
-    const body = prepareCreateRoadmap(unchecked, signal)
+    const { input, problems } = checkNewRoadmapInput(unchecked)
+    if (Object.keys(problems).length > 0) {
+      throw new AppError("unknown", {
+        message: "A new roadmap's input was not checked",
+      })
+    }
+    signal?.throwIfAborted()
+
+    const body: CreateRoadmapRequest = {
+      id: createUuid7(),
+      shortName: input.shortName,
+      title: { en: input.title, cy: null },
+      familyId: input.familyId,
+      categoryId: input.categoryId,
+      productLead: input.productLead === "" ? null : input.productLead,
+    }
     try {
       const created = await http.post(
         `${tenantPath}/roadmaps`,

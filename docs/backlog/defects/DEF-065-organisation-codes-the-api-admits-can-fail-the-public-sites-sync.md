@@ -129,10 +129,10 @@ into `apps/public-site` (in API or Google Sheets mode)
   test proves two organisations whose abbreviations fold alike (e.g. `PI` and `P&I`, with
   distinct keys) both named by published roadmaps sync cleanly through
   `ROADMAPS_SOURCE=api`, `?org=` tells them apart, and an unpublish still propagates
-  (unique keys eliminate filter-ID collisions by construction; non-ASCII whitespace /
-  invisible-character safety on future `STY-243` writes is held by hard prerequisite
-  `CHO-080`'s `wire.VISIBLE_TEXT`, since PostgreSQL `btrim()` strips ASCII spaces alone
-  whereas `roadmap-schema.ts`'s `nonEmpty` uses JavaScript `trim()`)
+  (unique keys eliminate filter-ID collisions by construction; on future `STY-243` writes,
+  `wire.REQUEST_TEXT` / `COLLAPSED_TEXT` (`text.trim`, matching JavaScript `trim()`) plus
+  hard prerequisite `CHO-080`'s `wire.VISIBLE_TEXT` close PostgreSQL `btrim()`'s
+  ASCII-space-only gap against `roadmap-schema.ts`'s `nonEmpty` check)
 - Google Sheets mode stays working with zero changes to live Google Sheets:
   `sheet-lists.ts`, `sheets_import/lists.py` and
   `apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts` retain an
@@ -261,7 +261,8 @@ Welsh
     rows, bilingual `short_name`, updated `'lists'` organisation snapshot/summary columns,
     and the pre-launch two-shape v3 exception matching `CHO-134`'s v4-only rule);
   - `ADR-017` (`_STY-157 amendments_`: `organisation.code` → `organisation.key`, plus the
-    pre-launch destructive-migration waiver);
+    single-revision pre-launch destructive-migration waiver noting rollback past this
+    revision is unavailable);
   - `docs/GLOSSARY.md` (**Organisation**: full name, short name, optional abbreviation,
     immutable `key`; _Avoid_: `code`, since ODS codes are distinct);
   - `docs/operations/replacing-google-sheets.md` (`listOrganisations` fields and

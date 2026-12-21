@@ -69,13 +69,13 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 - **Q2**: How should per-field conflict review appear when `PATCH` returns `409 *.conflict` while saving from the side panel? _Settled visually in `shared-lists-ux-analysis` before grilling._
   - (a) Inline inside the side panel above or beside the conflicting fields with Keep mine / Use theirs choices (recommended) — keeps the user's draft and conflicting values in one surface without nested dialogs.
   - (b) Replace the panel body with a dedicated conflict-review view reusing `FamilyConflictReview`'s layout — mirrors `ConflictReviewDialog` on roadmaps cleanly.
-- **Q3**: How should the English and optional Welsh name inputs be arranged inside the side panel for Families, Categories and Organisations? _Settled visually in `shared-lists-ux-analysis` before grilling._
+- **Q3**: How should the English and optional Welsh inputs be arranged inside the side panel so the bilingual editing UX is intuitive across Families, Categories (one pair) and Organisations (three bilingual pairs: `Full name`, `Short name`, optional `Abbreviation`, per `DEF-065` D5)? _Settled visually in `shared-lists-ux-analysis` before grilling._
   - (a) Stacked vertically (English name above optional Welsh name) (recommended) — fits a `32rem` side panel and phone viewports without cramping long NHS Wales organisation names.
   - (b) Side by side on desktop, stacked on phone — visually pairs the two languages at wider widths, at the risk of truncating long titles inside a `32rem` panel.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-18): Reference-list entry names (Families, Categories, Organisations) are short official pairs edited as English + optional Welsh inputs now, distinct from the deferred Welsh roadmap-prose editing experience; Families joins Categories and Organisations in supporting optional Welsh names in API mode so the shared lists page is consistent, with stacked vs side-by-side layout chosen in the UX prototype rather than fixed in advance.
+- **D1** (owner, 2026-12-18; expanded 2026-12-21 via `DEF-065` D5): Reference-list entry fields (Families, Categories, and Organisations' `Full name`, `Short name` and optional `Abbreviation`) are short official pairs edited as English + optional Welsh inputs now, distinct from the deferred Welsh roadmap-prose editing experience; Families joins Categories and Organisations in supporting optional Welsh names in API mode so the shared lists page is consistent, with an intuitive bilingual English/Welsh editing UX pattern chosen in `shared-lists-ux-analysis` rather than fixed in advance.
 - **D2** (owner, 2026-12-18): Moving `FamiliesSection` from inline forms onto the settled side panel (`STY-078`) is delivered as its own cross-mode story ahead of `STY-245` so Sheets-mode refactors and reusable list-panel primitives stay cleanly separated from API-only Category and Organisation features.
 
 ## Starting point

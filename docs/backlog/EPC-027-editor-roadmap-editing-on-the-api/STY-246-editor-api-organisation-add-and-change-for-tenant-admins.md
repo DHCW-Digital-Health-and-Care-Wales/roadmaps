@@ -1,6 +1,6 @@
 # STY-246: Add and change organisations in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — national-flag copy and code-change warnings await owner answers (Q3, Q4) after the shared-lists UX prototype
+- **Status**: Needs grilling — national-flag copy awaits owner answer (Q3; former Q4 closed as moot by DEF-065) after the shared-lists UX prototype
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -10,34 +10,34 @@
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new organisations and update their fields (short name, full English and optional Welsh name, national flag, and code if `STY-243` allows) in the settled side panel (`STY-248`), confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). National-flag copy and code-change warnings await grilling (Q3, Q4) after the shared-lists UX prototype.
+Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag, and optional bilingual abbreviation if `STY-243` allows) in the settled side panel (`STY-248`) using the intuitive English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). National-flag copy awaits grilling (Q3) after the shared-lists UX prototype.
 
 ## Scope
 
-API-only organisation write and usage methods extending the tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`), pure organisation input validation (including `DEF-065`'s settled code contract — checked against `STY-243`'s shared vector fixture if `DEF-065` keeps code-derived filter IDs — `CHO-080`'s settled invisible-character rule and optional Welsh full-name `""` ↔ `null` mapping) and per-field conflict helpers (`domain/`), tenant-scoped organisation write hooks and `"organisation"` write-hold support (`features/roadmaps/`), Admin organisation rows and side-panel Add/Change, usage-backed confirmation and conflict review in `OrganisationsSection` reusing `STY-248`'s shared primitives, bilingual copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
+API-only organisation write and usage methods extending the tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`), pure organisation input validation (covering `DEF-065`'s bilingual `name`, bilingual `shortName` and optional bilingual `abbreviation` — including `abbreviation.cy` requiring `abbreviation.en` and `""` ↔ `null` mapping — plus `CHO-080`'s `VISIBLE_TEXT` rule and local duplicate checks) and per-field conflict helpers (`domain/`), tenant-scoped organisation write hooks and `"organisation"` write-hold support (`features/roadmaps/`), Admin organisation rows and side-panel Add/Change (using the bilingual English/Welsh editing UX pattern settled by `shared-lists-ux-analysis`), usage-backed confirmation and conflict review in `OrganisationsSection` reusing `STY-248`'s shared primitives, bilingual copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
 
 ## Acceptance criteria
 
 ### S1: A Tenant Admin in API mode inspects full organisation details and adds an organisation
 
 **Given** a Tenant Admin (`adminPort !== null && mayEdit`) viewing the shared lists page in API mode
-**When** they view `OrganisationsSection` and add a new organisation in the side panel with code (`<= 32`), short name (`<= 100`, English-only per `ADR-014`), full English name and optional Welsh full name (`<= 300`, layout per `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`) and national flag
+**When** they view `OrganisationsSection` and add a new organisation in the side panel with full English and optional Welsh name (`<= 300`), English and optional Welsh short name (`<= 100`), optional English and optional Welsh abbreviation (`<= 32`, Welsh only beside English), arranged using the bilingual editing pattern settled in `shared-lists-ux-analysis` (no control-level `lang` per `ADR-008`), and national flag
 **Then**:
 
-- Each listed organisation shows its full name (and Welsh full name marked with `<WrittenText written="cy">` when set), code, short name and national indicator in the compact layout settled by `shared-lists-ux-analysis`, sorted national-first then locale-aware by full name (`ADR-014`)
-- Local validation checks non-blank required fields, length bounds, `CHO-080`'s settled invisible-character rule, `DEF-065`'s and `STY-243` Q4's settled code rule (sharing `STY-243`'s cross-language vector fixture if `DEF-065` keeps code-derived filter IDs) and duplicate names/codes before calling `POST /api/v1/tenants/{tenantSlug}/organisations` with a client `UUID7` and fresh `Idempotency-Key`
+- Each listed organisation shows its full name (with Welsh values marked via `<WrittenText written="cy">` / `<ContentText>`), optional abbreviation when set, short name and national indicator in the compact layout settled by `shared-lists-ux-analysis`, sorted national-first then locale-aware by full name (`ADR-014`)
+- Local validation checks non-blank required fields, length bounds, `CHO-080`'s settled `VISIBLE_TEXT` rule across `name`, `shortName` and `abbreviation`, `abbreviation.cy` requiring `abbreviation.en`, and duplicate names or displayed English/Welsh abbreviations before calling `POST /api/v1/tenants/{tenantSlug}/organisations` with a client `UUID7` and fresh `Idempotency-Key`
 - On success, the tenant's organisations cache refreshes so item edit forms immediately offer the new organisation, the side panel closes and the outcome is announced accessibly
-- `409 organisation.name_taken` and `409 organisation.code_taken` map to field-level errors on the name and code inputs respectively (including collisions with retired organisations), and `409 organisation.limit_reached` (`CHO-082` D6) maps to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch keeping the panel open with an English and Welsh notice pointing to Digital Health and Care Wales support
+- `409 organisation.name_taken` and `409 organisation.abbreviation_taken` map to field-level errors on the name and abbreviation inputs respectively (targeting English or Welsh when `params.language` is present, including collisions with retired organisations), and `409 organisation.limit_reached` (`CHO-082` D6) maps to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch keeping the panel open with an English and Welsh notice pointing to Digital Health and Care Wales support
 
 ### S2: A Tenant Admin changes an organisation with usage-backed confirmation and conflict review
 
 **Given** a Tenant Admin viewing `OrganisationsSection` in API mode
-**When** they open Change on an organisation in the side panel, edit one or more fields (`shortName`, `nameEn`, `nameCy`, `national`, plus `code` if `STY-243` Q1 allows) and save
+**When** they open Change on an organisation in the side panel, edit one or more fields (`shortNameEn`, `shortNameCy`, `nameEn`, `nameCy`, `national`, plus `abbreviationEn` and `abbreviationCy` if `STY-243` Q1 allows) and save
 **Then**:
 
-- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage`; when any active draft or pinned active publication references the organisation (or when `code` changes per Q4), confirmation shows affected draft and published roadmaps and items ([Tenant Admin persona](../personas/tenant-admin.md) T4), explains that published roadmaps show the change on the public site after its next update and notes that unsaved private edits aren't counted; cancelling writes nothing
+- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage`; when any active draft or pinned active publication references the organisation, confirmation shows affected draft and published roadmaps and items ([Tenant Admin persona](../personas/tenant-admin.md) T4), explains that published roadmaps show the change on the public site after its next update and notes that unsaved private edits aren't counted; cancelling writes nothing
 - Confirming calls `PATCH /api/v1/tenants/{tenantSlug}/organisations/{organisationId}` with per-field bases, refreshes the organisations cache and announces the outcome accessibly
-- A `409 organisation.conflict` refusal shows per-field Keep mine / Use theirs conflict review across the conflicting fields; `404 request.not_found` announces the organisation is no longer listed; `409 organisation.name_taken` / `organisation.code_taken` flag the offending field
+- A `409 organisation.conflict` refusal shows per-field Keep mine / Use theirs conflict review across the conflicting fields; `404 request.not_found` announces the organisation is no longer listed; `409 organisation.name_taken` / `organisation.abbreviation_taken` flag the offending field
 - A lost network answer settles cleanly (matching `STY-245` Q4) and enters a tenant-scoped write hold if unconfirmed
 
 ### S3: Role, data-source, session and tenant-isolation gating hold
@@ -59,34 +59,32 @@ API-only organisation write and usage methods extending the tenant list administ
 
 - Keyboard focus returns to the trigger button, outcome notice or section heading cleanly with zero axe violations
 - Every new English and Welsh string follows the `copywriter` skill with `<ContentText>` / `<WrittenText>` marking (`ADR-008`), and [GLOSSARY.md](../../GLOSSARY.md)'s **Organisation** entry reflects tenant-managed organisations in API mode while noting Sheets uses the built-in list
-- A parallel-safe, retry-safe full-stack Playwright spec in `cwm-aur` (signed in as `Iwan Roberts`) adds a retry-unique organisation with a Welsh full name, verifies persistence across reload and availability on a roadmap item's organisation checkboxes, updates **that newly created organisation** (never mutating any of the 14 seeded NHS Wales bodies used by parallel specs), verifies persistence, confirms duplicate name and code refusals, and captures before/after UI screenshots
+- A parallel-safe, retry-safe full-stack Playwright spec in `cwm-aur` (signed in as `Iwan Roberts`) adds a retry-unique organisation with English and Welsh names, short names and abbreviations, verifies persistence across reload and availability on a roadmap item's organisation checkboxes, updates **that newly created organisation** (never mutating any of the 14 seeded NHS Wales bodies used by parallel specs), verifies persistence, confirms duplicate name and displayed-abbreviation refusals, and captures before/after UI screenshots
 
 ## Tests
 
-Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validation (using `STY-243`'s shared cross-language vector fixture if `DEF-065` keeps code-derived filter IDs) and multi-field conflict mapping, stateless MSW tests for the API list adapter (including `GET …/usage`), hook tests with `renderHookWithProviders`'s `scope` for tenant-scoped holds, jsdom page tests in `families-page.test.tsx` (including a standing Sheets-mode zero-write-controls assertion), and a parallel-safe full-stack Playwright spec in `cwm-aur`.
+Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validation (bilingual `name`, `shortName`, optional `abbreviation`, `VISIBLE_TEXT` and local duplicate checks) and multi-field conflict mapping, stateless MSW tests for the API list adapter (including `GET …/usage`), hook tests with `renderHookWithProviders`'s `scope` for tenant-scoped holds, jsdom page tests in `families-page.test.tsx` (including a standing Sheets-mode zero-write-controls assertion), and a parallel-safe full-stack Playwright spec in `cwm-aur`.
 
 ## Open questions
 
 - **Q3**: How should the form label and explain the `national` checkbox so Admins understand what it controls? _Example: an Admin adds an all-Wales clinical network and wonders whether to tick National._
   - (a) Label it `"National organisation"` with a short hint explaining that national organisations appear first in lists and under "All Wales" in the public site's filter (recommended) — plain English tied directly to observable user outcomes (`ADR-014`).
   - (b) Show `"National organisation"` without mentioning the public site's filter group — shorter copy, less clear effect.
-- **Q4**: If [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) Q1 allows changing `code`, should editing an existing organisation's `code` display an extra warning in the confirmation view? _Example: an Admin changes `"CAVUHB"`, which breaks stakeholder `?org=cavuhb` bookmarks **and** moves Cardiff and Vale out of `apps/public-site`'s built-in "Health Boards" filter group._
-  - (a) Yes — add a plain-English warning whenever `code` changes explaining both that saved public-site filter links stop matching the old code and that a built-in NHS Wales body may move to a different public-site filter group (recommended if `STY-243` Q1 keeps `code` editable) — prevents silent bookmark breakage and unexpected regrouping.
-  - (b) Use the standard impact confirmation without a code-specific warning — simpler copy, higher chance of breaking public links and filter grouping unnoticed.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-18): Settle compact row layout and side-panel Add/Change/confirmation/conflict presentation in `shared-lists-ux-analysis`, reusing `STY-248`'s shared primitives. Resolves former Q1.
-- **D2** (owner, 2026-12-18): Include optional Welsh full-name input (`name.cy`) on Add and Change (`shortName` stays English-only per `ADR-014`; layout chosen in `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`, `<WrittenText written="cy">` on display). Resolves former Q2.
-- **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /organisations/{organisationId}/usage` (`STY-243` S3), noting unsaved private edits aren't counted; defer whether `code` is editable on Change to `STY-243` Q1 story grilling.
+- **D2** (owner, 2026-12-18): Include optional Welsh full-name input (`name.cy`) on Add and Change (`shortName` initially stayed English-only, later expanded in D6; layout chosen in `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`, `<WrittenText written="cy">` on display). Resolves former Q2.
+- **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /organisations/{organisationId}/usage` (`STY-243` S3), noting unsaved private edits aren't counted; defer whether `abbreviation` (formerly `code`, D6) is editable on Change to `STY-243` Q1 story grilling.
 - **D4** (agent, 2026-12-18, Opus review): Gate all Organisations write controls on `adminPort !== null && mayEdit` with a standing Sheets-mode page test (`useTenantPermission` returns `true` in Sheets mode).
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 organisation.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add organisation form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
+- **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D1–D5, with Opus): Adopts [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s organisation model: immutable `organisations.key` drives public-site `?org=` bookmarks and `BUILT_IN_GROUPS`, `code` is renamed to optional bilingual `abbreviation` (refusals via `409 organisation.abbreviation_taken`), and `shortName` is bilingual (`{ en, cy }`). Closes former Q4 (code-change bookmark/regrouping warning) as moot, removes Welsh short names from Out of scope, and expands `shared-lists-ux-analysis` to design an intuitive bilingual English/Welsh editing UX pattern for Organisations' three bilingual field pairs (`Full name`, `Short name`, optional `Abbreviation`).
 
 ## Starting point
 
-Audited at `803f2b719`:
+Audited at `803f2b719` (updated for `DEF-065` `Proposed` at `263eb5cc2`):
 
-- `OrganisationsSection` currently renders only `Full name (CODE)` as a plain `<ul>` and does not show `shortName` or `national`; keep `ADR-014`'s display ordering (national first, then locale-aware alphabetical by full name in the interface language here, and by English short name on item cards and forms).
+- `OrganisationsSection` renders full name (plus optional parenthesised abbreviation after `DEF-065`) as a plain `<ul>` and does not show `shortName` or `national`; keep `ADR-014`'s display ordering (national first, then locale-aware alphabetical by full name in the interface language here, and by short name in the interface language on item cards and forms after `DEF-065`).
 - Extend the API-only list administration port introduced by `STY-245` (`null` in Sheets mode), leaving `RoadmapRepository` and Sheets mode untouched; gate every write button on `adminPort !== null && mayEdit`.
 - `HoldRead` in `write-hold-store.ts` and `read-back.ts` already supports `"organisations"`, while `HeldWrite` needs a new `"organisation"` kind with en/cy hold titles.
 - Key `OrganisationsSection` on `tenantSlug` in `FamiliesPage` so open side panels and notices never cross tenant switches.
@@ -95,4 +93,4 @@ Audited at `803f2b719`:
 
 - Google Sheets organisation editing (`ADR-014`).
 - Retiring and reinstating organisations ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
-- Welsh short names (`ADR-014`) and custom public-site organisation filter groups (`IDA-006`).
+- Custom public-site organisation filter groups (`IDA-006`).

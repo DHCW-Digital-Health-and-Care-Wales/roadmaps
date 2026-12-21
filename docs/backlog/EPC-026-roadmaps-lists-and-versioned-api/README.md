@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `STY-242`–`STY-244` and `STY-252` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
+  `STY-242`–`STY-244`, `STY-252` and `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 39 terminal. `CHO-101`, `CHO-080` and `CHO-134` are selectable (`CHO-082` waits on `CHO-134`, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `DEF-065`, `STY-242`–`STY-244` and `STY-252` (`GET /tags`) await grilling.
+- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-134` waits on standalone `DEF-065`, `CHO-082` waits on `CHO-134`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242`–`STY-244`, `STY-252` (`GET /tags`) and `CHO-141` (Welsh displayed-name uniqueness) await grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -29,17 +29,22 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
   scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
-- [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-  — Needs triage (hard prerequisite for `STY-243` organisation writes).
 - [STY-242 Q1, Q4](STY-242-tenant-category-create-and-update-api.md#open-questions) — category
-  key derivation (including built-in key collisions) and read order.
-- [STY-243 Q1, Q4](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
-  organisation code mutability (deferred to story grilling) and folded-code character rules.
+  key derivation (including built-in key collisions; paired with `STY-243` Q2 per
+  `DEF-065` D1) and read order / `key` exposure.
+- [STY-243 Q1–Q2](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
+  optional bilingual organisation `abbreviation` mutability on `PATCH` (recommended
+  editable now that `DEF-065` adds immutable `organisations.key` and closes former Q4 as
+  moot) and `organisations.key` derivation (paired with `STY-242` Q1, covering source
+  order, separator folding, empty fallback, truncation and `BUILT_IN_GROUPS` collisions).
 - [STY-244 Q1, Q3, Q4](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
   — retired-entry read contract, active-reference retirement and retired-entry `PATCH`.
 - [STY-252 Q1–Q4](STY-252-tenant-tags-read-api.md#open-questions) — `GET /tags` usage
   counts, whole-list vs filtered/paged reads, retired-entry parity and tag visibility vs
   `ADR-019` (retired roadmaps and discarded private scratches).
+- [CHO-141 Q1–Q2](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md#open-questions)
+  — Welsh displayed-name uniqueness (`coalesce(name_cy, name_en)`) scope across the four
+  tenant lists and `409` error shape.
 - Story split and order for remaining unrecorded `EPC-026` scope (scratch deletion on
   roadmap retirement, tag rename and family/tag retire/reinstate, roadmap
   retire/reinstate `STY-048`, and audited redaction), plus grilling
@@ -154,15 +159,17 @@ _Post-parity `EPC-026` Tenant Admin category and organisation stories opened (20
   (including optional `nameCy`), `GET /categories/{id}/usage` (drafts and pinned active
   publications), generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`,
   guarded by `lists:edit`, `FOR SHARE` `hold_caller_membership`, `CHO-080`, `CHO-134` (`schema_version = 4` snapshots) and `CHO-082` (`200` cap).
-- **`STY-243` (organisation writes, blocked on `DEF-065`)**: Admin-only
-  `POST`/`PATCH /organisations` (including optional `nameCy`, public-site-safe code validation
-  once `DEF-065` is settled, per-field conflicts, `CHO-082`'s `200` cap and `hold_caller_membership` guard) and
-  `GET /organisations/{id}/usage` (draft and pinned-publication roadmaps and items).
+- **`STY-243` (organisation writes, after `DEF-065`)**: Admin-only
+  `POST`/`PATCH /organisations` (deriving immutable `organisations.key` per `STY-243` Q2 /
+  `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`
+  with `DEF-065`'s `en`/`cy` displayed uniqueness, per-field conflicts, `CHO-082`'s `200`
+  cap and `hold_caller_membership` guard) and `GET /organisations/{id}/usage` (draft and
+  pinned-publication roadmaps and items).
 - **`STY-244` (category & organisation retire/reinstate)**: Admin-only
   `POST …/retire` and `…/reinstate` for categories and organisations (keeping names, keys
-  and codes reserved, proving concurrent roadmap-save locking without deadlock) plus a
-  retired-entry read contract so existing items keep showing retired organisations and
-  Admins can reinstate them.
+  and displayed abbreviations reserved, proving concurrent roadmap-save locking without
+  deadlock) plus a retired-entry read contract so existing items keep showing retired
+  organisations and Admins can reinstate them.
 
 _Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19, `Needs grilling`):_
 
@@ -268,11 +275,15 @@ Follow-up chores:
   (remove unused `republishIfPublished` and `PublishMode.IF_PUBLISHED` from `POST …/save`
   in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
 - [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
-  (move `tags` out of `'lists'` snapshots to `schema_version = 4` holding families,
-  categories and organisations only, skipping snapshots on tag-only/empty writes via
+  (move `tags` out of `'lists'` snapshots to `schema_version = 4` freezing `DEF-065`'s
+  final organisation shape once, skipping snapshots on tag-only/empty writes via
   `change_summaries` (`entity_type <> 'tag'`), revoking `roadmaps_history_definer`'s
-  `tags` `SELECT`/policy, and recording the v4-only `ADR-015` amendment ahead of
-  `CHO-082`; `Proposed`).
+  `tags` `SELECT`/policy, and recording the v4-only `ADR-015` amendment after `DEF-065`
+  and ahead of `CHO-082`; `Proposed`, hard-depends on `DEF-065`).
+- [CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)
+  (enforce Welsh displayed-name uniqueness `coalesce(name_cy, name_en)` across tenant
+  lists to match English name uniqueness and `DEF-065`'s abbreviation rule; `Needs
+grilling`).
 
 ## Sequencing
 
@@ -313,16 +324,17 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 `EPC-027`'s `STY-187` deploys. Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` →
-`CHO-134` → `CHO-082` ahead of `STY-242` so all list writes share the `FOR SHARE`
-membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `CHO-134`'s `schema_version = 4`
-snapshots (with tag history in `change_summaries`) and `CHO-082`'s list caps (`10,000`
-tags; `200` each for families, categories and organisations), and resolve
 [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-ahead of `STY-243` (which also follows `STY-242` to reuse its generic `FieldChange[T]` and
-usage-query helpers). `STY-244` (category and organisation retire/reinstate and retired-entry reads)
-follows both `STY-242` and `STY-243`, and `STY-252` (`GET /tags`, hard-dependent on
-`CHO-082` and preferably after `STY-244` for retired-read convention alignment) exposes
-active tenant tags for `EPC-027`'s `STY-253`.
+→ `CHO-134` → `CHO-082` ahead of `STY-242` and `STY-243` so all list writes share the
+`FOR SHARE` membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `DEF-065`'s immutable
+`organisations.key`, optional bilingual `abbreviation` and bilingual `short_name` (frozen
+once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
+and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
+organisations); `STY-243` also follows `STY-242` to reuse its generic `FieldChange[T]`,
+key-derivation and usage-query helpers. `STY-244` (category and organisation
+retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
+`STY-252` (`GET /tags`, hard-dependent on `CHO-082` and preferably after `STY-244` for
+retired-read convention alignment) exposes active tenant tags for `EPC-027`'s `STY-253`.
 Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced

@@ -1,10 +1,10 @@
 # CHO-134: Keep tag history in change summaries rather than `'lists'` snapshots
 
-- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment ahead of `CHO-082` (D1–D5)
+- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`, freezing `DEF-065`'s final organisation shape once), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment after `DEF-065` and ahead of `CHO-082` (D1–D6)
 - **Type**: Chore + Docs
 - **Area**: API + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done)
+- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard — delivers `organisations.key`, `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
@@ -44,8 +44,8 @@ Originally recorded at `1a1695dd2` and re-verified at `40a3e75ef`:
 
 ### S1: `'lists'` snapshots (`schema_version = 4`) exclude `tags`, tag-only and empty writes store no snapshot, and unused definer `tags` read access is revoked
 
-**Given** an upgraded PostgreSQL 18 database with a new upgrade-only Alembic migration
-(`0022_<slug>`, `<= 32` chars for `alembic_version.version_num`) that replaces
+**Given** an upgraded PostgreSQL 18 database with the next upgrade-only Alembic migration
+after `DEF-065` (e.g. `0023_<slug>`, `<= 32` chars for `alembic_version.version_num`) that replaces
 `sign_off_lists_change_set_internal` under `roadmaps_history_definer` (`ddl.as_definer`),
 never rewrites existing `public.snapshots` rows, and in the same migration transaction
 (after replacing the function, running as `roadmaps_owner` outside `ddl.as_definer` —
@@ -233,6 +233,14 @@ production data ahead of go-live
   per-backend monotonically increasing — held at the database seam by an integration test
   rather than assumed from the SQL manual (matching `ChangeSetRepository.summaries_for`'s
   existing `ORDER BY change_summaries.id`).
+- **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D4, with Opus): Sequence
+  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  ahead of `CHO-134` so `DEF-065` updates `sign_off_lists_change_set_internal` at
+  `schema_version = 3` (without rewriting any stored immutable `public.snapshots` rows)
+  with immutable `organisations.key`, optional bilingual `abbreviation_{en,cy}` and
+  bilingual `short_name_{en,cy}`, and `CHO-134` then takes the next upgrade-only
+  migration revision after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4`
+  once with those final organisation columns and zero throwaway v5 bump.
 
 ## Out of scope
 

@@ -181,45 +181,6 @@ function groupEligibleSvgs(doc, svgs, blocked) {
   return groups
 }
 
-function nextSpriteId(existingIds, startNum) {
-  let candidate = startNum
-  while (existingIds.has(`uxp-svg-${candidate}`)) candidate += 1
-  return { id: `uxp-svg-${candidate}`, candidate }
-}
-
-// Swap greedily and keep each replacement only if no non-box-sizing rule
-// starts matching the inserted <use> (e.g. `svg use`, `.icon [href]`,
-// `:only-child`) and every `:has()` match set stays unchanged. Because
-// swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
-// whichever icon preserves the match while unrelated icons still share.
-function swapGroupSvgs(
-  doc,
-  svgs,
-  id,
-  nonBoxSelectors,
-  hasSelectors,
-  beforeHasSets,
-) {
-  const swapped = []
-  for (const svg of svgs) {
-    const original = [...svg.childNodes]
-    const use = doc.createElementNS(SVG_NS, "use")
-    use.setAttribute("href", `#${id}`)
-    svg.replaceChildren(use)
-    const matchedUse = nonBoxSelectors.some((sel) => use.matches(sel))
-    const changedHas =
-      !matchedUse &&
-      hasSelectors.length > 0 &&
-      hasSetsChanged(doc, hasSelectors, beforeHasSets)
-    if (matchedUse || changedHas) {
-      svg.replaceChildren(...original)
-    } else {
-      swapped.push({ svg, original })
-    }
-  }
-  return swapped
-}
-
 function insertSpriteDefs(doc, main, defs) {
   defs.append("\n")
   const sprite = doc.createElementNS(SVG_NS, "svg")
@@ -267,26 +228,39 @@ function deduplicateInlineSvgs(doc, main, rules) {
   const defs = doc.createElementNS(SVG_NS, "defs")
   let nextNum = 1
 
-  for (const [key, group] of groups) {
-    if (group.svgs.length < 2) continue
-    const { id, candidate } = nextSpriteId(existingIds, nextNum)
-    if (!savesSpriteBytes(key, id, group.svgs.length)) continue
-
-    const swapped = swapGroupSvgs(
-      doc,
-      group.svgs,
-      id,
-      nonBoxSelectors,
-      hasSelectors,
-      beforeHasSets,
-    )
-    if (swapped.length < 2 || !savesSpriteBytes(key, id, swapped.length)) {
-      for (const { svg, original } of swapped) svg.replaceChildren(...original)
-      continue
+  // Swap greedily and keep each replacement only if no non-box-sizing rule
+  // starts matching the inserted <use> (e.g. `svg use`, `.icon [href]`,
+  // `:only-child`) and every `:has()` match set stays unchanged. Because
+  // swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
+  // whichever icon preserves the match while unrelated icons still share.
+  function swapGroupSvgs(key, svgs, id) {
+    if (svgs.length < 2 || !savesSpriteBytes(key, id, svgs.length)) return false
+    const swapped = []
+    for (const svg of svgs) {
+      const original = [...svg.childNodes]
+      const use = doc.createElementNS(SVG_NS, "use")
+      use.setAttribute("href", `#${id}`)
+      svg.replaceChildren(use)
+      if (
+        nonBoxSelectors.some((sel) => use.matches(sel)) ||
+        hasSetsChanged(doc, hasSelectors, beforeHasSets)
+      ) {
+        svg.replaceChildren(...original)
+      } else {
+        swapped.push({ svg, original })
+      }
     }
+    if (swapped.length >= 2 && savesSpriteBytes(key, id, swapped.length))
+      return true
+    for (const { svg, original } of swapped) svg.replaceChildren(...original)
+    return false
+  }
 
-    existingIds.add(id)
-    nextNum = candidate + 1
+  for (const [key, group] of groups) {
+    while (existingIds.has(`uxp-svg-${nextNum}`)) nextNum += 1
+    const id = `uxp-svg-${nextNum}`
+    if (!swapGroupSvgs(key, group.svgs, id)) continue
+    nextNum += 1
     group.holder.setAttribute("id", id)
     defs.append("\n", group.holder)
   }

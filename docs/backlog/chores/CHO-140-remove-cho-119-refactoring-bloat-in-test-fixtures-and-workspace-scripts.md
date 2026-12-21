@@ -1,6 +1,6 @@
 # CHO-140: Remove `CHO-119` refactoring bloat in test fixtures, helpers and workspace scripts
 
-- **Status**: Proposed — owner-accepted cleanup of callback bags, single-caller wrappers and over-split fixtures audited across `CHO-096` and `CHO-133`
+- **Status**: In progress — chore/cho-140-remove-cho-119-bloat-in-test-fixtures-and-workspace-scripts
 - **Type**: Refactor
 - **Area**: E2E + Features/UI + CI/CD + Docs
 - **Epic**: standalone
@@ -72,3 +72,25 @@ wc -l \
 
 - Any user-visible UI, token output or E2E contract change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+`FakeApi` keeps its exports, shared browser session and read-only routes. Unsupported requests still fail the test through `violations`. Catalogue diagnostics, repository write outcomes and faults, prototype output, session reports and generated CSS stay unchanged.
+
+### Scenario evidence
+
+The measured files fell from 15 files and 4,571 lines at `592973b93` to 11 files and 4,109 lines.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | API Playwright suite, including deep-link return and refusal in `sign-in.spec.ts`, `read-only-roadmap.spec.ts` and the violation check in `api/fixtures/test.ts`.                                                                                                                                                               |
+| S2       | `catalogue-syntax.test.ts` checks exact diagnostics and `catalogue.test.ts` compares Welsh with English. Both the Sheets and in-memory suites run `describeRoadmapRepositoryContract`.                                                                                                                                          |
+| S3       | Observed `compact-page.mjs` roll back SVG swaps under `:has()` and reuse the next free ID. `check-page.mjs` captured the valid artboard and reported both mismatched and duplicate codes on the invalid one. A Node import of `css-selectors.mjs` preserved escaped commas and quotes and neutralised nested dynamic selectors. |
+| S3       | Observed `session-timeline.mjs` count a successful commit, omit a failed push from milestones and report both test runners. Generated `tokens.css` matched the original byte for byte, also checked by `generate.test.ts`.                                                                                                      |
+| S4       | Workspace lint, type, unused-code, duplication, formatting and documentation checks, editor Vitest, production build and API Playwright suite.                                                                                                                                                                                  |

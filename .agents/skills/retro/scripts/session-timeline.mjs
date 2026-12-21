@@ -303,13 +303,21 @@ function recordToolUse(entry, block, calls) {
   })
 }
 
-function recordBashMilestones(call, at, milestones) {
-  for (const [label, pattern] of MILESTONES) {
-    if (pattern.test(call.words)) milestones.push({ at, label })
+function recordToolResult(entry, block, calls, milestones, runners) {
+  const call = calls.get(block.tool_use_id)
+  if (!call) return
+  call.ms = entry.at - call.start
+  if (call.name !== "Bash") return
+  // A commit or push happened when it returned, and only if it worked.
+  if (!block.is_error) {
+    for (const [label, pattern] of MILESTONES) {
+      if (pattern.test(call.words)) milestones.push({ at: entry.at, label })
+    }
   }
-}
-
-function recordRunnerDurations(call, block, runners) {
+  // A runner's summary counts only from a call that ran tests, not one
+  // that read an earlier run's log back.
+  const ranTests = call.kinds.some((kind) => TEST_KINDS.has(kind))
+  if (!ranTests || call.background) return
   const output = resultText(block)
   for (const [runner, pattern] of RUNNER_DURATIONS) {
     for (const match of output.matchAll(pattern)) {
@@ -322,20 +330,6 @@ function recordRunnerDurations(call, block, runners) {
       })
     }
   }
-}
-
-function recordToolResult(entry, block, calls, milestones, runners) {
-  const call = calls.get(block.tool_use_id)
-  if (!call) return
-  call.ms = entry.at - call.start
-  if (call.name !== "Bash") return
-  // A commit or push happened when it returned, and only if it worked.
-  if (!block.is_error) recordBashMilestones(call, entry.at, milestones)
-  // A runner's summary counts only from a call that ran tests, not one
-  // that read an earlier run's log back.
-  const ranTests = call.kinds.some((kind) => TEST_KINDS.has(kind))
-  if (!ranTests || call.background) return
-  recordRunnerDurations(call, block, runners)
 }
 
 function recordBackgroundNotice(entry, calls) {

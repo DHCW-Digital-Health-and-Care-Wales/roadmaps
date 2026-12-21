@@ -23,32 +23,6 @@ function validLiteral(type: string, value: unknown) {
 
 type TokenGroup = keyof typeof selected
 
-function readValidatedToken(
-  input: typeof sources,
-  group: TokenGroup,
-  name: string,
-  types: Map<string, string>,
-): { ref: string; type: string; value: unknown } {
-  const ref = `${group}.tokens.json: ${name}`
-  const file = input[group]
-  const token = file[name]
-  if (token === undefined) throw new Error(`${ref}: missing token`)
-  const ownerCount = Object.values(input).filter((source) =>
-    Object.hasOwn(source, name),
-  ).length
-  if (ownerCount > 1 || types.has(name)) {
-    throw new Error(`${ref}: name collision`)
-  }
-  if (!token || typeof token !== "object" || !("$value" in token)) {
-    throw new Error(`${ref}: expected a token with $value`)
-  }
-  const type = expectedType(group, name)
-  if (("$type" in token ? token.$type : file.$type) !== type) {
-    throw new Error(`${ref}: expected $type ${type}`)
-  }
-  return { ref, type, value: token.$value }
-}
-
 function validateAliasChain(
   name: string,
   aliases: Map<string, string>,
@@ -73,24 +47,46 @@ export function generate(input: typeof sources): string {
   const roles: string[] = []
   const aliases = new Map<string, string>()
   const types = new Map<string, string>()
+
+  function readValidatedToken(group: TokenGroup, name: string): string {
+    const ref = `${group}.tokens.json: ${name}`
+    const file = input[group]
+    const token = file[name]
+    if (token === undefined) throw new Error(`${ref}: missing token`)
+    const ownerCount = Object.values(input).filter((source) =>
+      Object.hasOwn(source, name),
+    ).length
+    if (ownerCount > 1 || types.has(name)) {
+      throw new Error(`${ref}: name collision`)
+    }
+    if (!token || typeof token !== "object" || !("$value" in token)) {
+      throw new Error(`${ref}: expected a token with $value`)
+    }
+    const type = expectedType(group, name)
+    if (("$type" in token ? token.$type : file.$type) !== type) {
+      throw new Error(`${ref}: expected $type ${type}`)
+    }
+    types.set(name, type)
+    const value = token.$value
+    const target =
+      typeof value === "string" && /^\{([\w-]+)\}$/.exec(value)?.[1]
+    if (target) {
+      aliases.set(name, target)
+      return target
+    }
+    if (!validLiteral(type, value)) {
+      throw new Error(
+        `${ref}: unsupported ${type} value ${JSON.stringify(value)}`,
+      )
+    }
+    primitives.push(`  --dhcw-source-${name}: ${String(value)};`)
+    return `source-${name}`
+  }
+
   for (const group of Object.keys(selected) as TokenGroup[]) {
     for (const name of selected[group]) {
-      const { ref, type, value } = readValidatedToken(input, group, name, types)
-      types.set(name, type)
-      const target =
-        typeof value === "string" && /^\{([\w-]+)\}$/.exec(value)?.[1]
-      if (target) {
-        aliases.set(name, target)
-        roles.push(`  --dhcw-${name}: var(--dhcw-${target});`)
-        continue
-      }
-      if (!validLiteral(type, value)) {
-        throw new Error(
-          `${ref}: unsupported ${type} value ${JSON.stringify(value)}`,
-        )
-      }
-      primitives.push(`  --dhcw-source-${name}: ${String(value)};`)
-      roles.push(`  --dhcw-${name}: var(--dhcw-source-${name});`)
+      const target = readValidatedToken(group, name)
+      roles.push(`  --dhcw-${name}: var(--dhcw-${target});`)
     }
   }
   for (const name of aliases.keys()) {

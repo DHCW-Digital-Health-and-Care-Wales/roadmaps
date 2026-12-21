@@ -1,16 +1,16 @@
 # STY-246: Add and change organisations in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — national-flag copy awaits owner answer (Q3; former Q4 closed as moot by DEF-065) after the shared-lists UX prototype
+- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream lost-answer settlement (`STY-245` Q4) and key-derivation (`STY-243` Q2) decisions before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — settled side panel and shared list-panel/confirmation/conflict primitives), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (preferred order — shares the API-only list administration port); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — settled side panel and shared list-panel/confirmation/conflict primitives), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (preferred order — shares the API-only list administration port); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag, and optional bilingual abbreviation if `STY-243` allows) in the settled side panel (`STY-248`) using the intuitive English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). National-flag copy awaits grilling (Q3) after the shared-lists UX prototype.
+Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag and optional bilingual abbreviation per `STY-243` D7) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7; waits on `STY-245` Q4 and `STY-243` Q2 before moving to `Proposed`.
 
 ## Scope
 
@@ -67,9 +67,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 
 ## Open questions
 
-- **Q3**: How should the form label and explain the `national` checkbox so Admins understand what it controls? _Example: an Admin adds an all-Wales clinical network and wonders whether to tick National._
-  - (a) Label it `"National organisation"` with a short hint explaining that national organisations appear first in lists and under "All Wales" in the public site's filter (recommended) — plain English tied directly to observable user outcomes (`ADR-014`).
-  - (b) Show `"National organisation"` without mentioning the public site's filter group — shorter copy, less clear effect.
+- **Upstream blockers**: None specific to `STY-246` remain after D7; promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2) and [STY-243 Q2](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md#open-questions) (immutable key derivation).
 
 ## Decisions
 
@@ -79,6 +77,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 - **D4** (agent, 2026-12-18, Opus review): Gate all Organisations write controls on `adminPort !== null && mayEdit` with a standing Sheets-mode page test (`useTenantPermission` returns `true` in Sheets mode).
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 organisation.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add organisation form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
 - **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D1–D5, with Opus): Adopts [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s organisation model: immutable `organisations.key` drives public-site `?org=` bookmarks and `BUILT_IN_GROUPS`, `code` is renamed to optional bilingual `abbreviation` (refusals via `409 organisation.abbreviation_taken`), and `shortName` is bilingual (`{ en, cy }`). Closes former Q4 (code-change bookmark/regrouping warning) as moot, removes Welsh short names from Out of scope, and expands `shared-lists-ux-analysis` to design an intuitive bilingual English/Welsh editing UX pattern for Organisations' three bilingual field pairs (`Full name`, `Short name`, optional `Abbreviation`).
+- **D7** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (explain list order and `"All Wales"` public-site filtering, qualified so built-in organisations keep their fixed public groups). Adopts the 4-column desktop Organisations table collapsing to stacked cards on phones, right-aligned `+ Add an organisation`, editable bilingual `abbreviation` (`STY-243` D7) with `params.language` field targeting, `"Display preview"` with `EN` and `CY` on separate lines, and `GET …/usage` cache-miss refetch + plain-count fallback.
 
 ## Starting point
 

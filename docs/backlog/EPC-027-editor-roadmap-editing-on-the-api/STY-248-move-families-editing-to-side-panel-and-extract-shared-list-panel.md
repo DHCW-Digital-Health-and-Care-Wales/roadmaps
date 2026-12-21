@@ -1,16 +1,16 @@
 # STY-248: Move family editing to the side panel and extract shared list-panel controls
 
-- **Status**: Needs grilling — side-panel confirmation, conflict review and Welsh name layout await the shared-lists UX prototype and story grilling (Q1–Q3)
+- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream side-panel wrapper (`STY-078` Q1–Q2) and `STY-242` grilling before moving to `Proposed`
 - **Type**: Feature + Refactor + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md) (hard — settled side panel), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard — adds optional `nameCy` to `PATCH /families/{familyId}`), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md) (hard — settled side panel), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard — adds optional `nameCy` to `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Moves Product Family add and change editing from inline cards into the settled right-hand side panel across both Google Sheets and API modes, matching how roadmaps and items are edited (`STY-078`), and extracts shared list-panel, confirmation and conflict-review primitives for Categories (`STY-245`) and Organisations (`STY-246`). In API mode, family forms also add an optional Welsh name field, while Google Sheets keeps Welsh family names read-only (`ADR-013`). Retiring families stays out of scope (`IDA-004`). Panel confirmation, conflict review and Welsh field placement await the UX prototype and grilling (Q1–Q3).
+Moves Product Family add and change editing from inline cards into the settled right-hand side panel across both Google Sheets and API modes, matching how roadmaps and items are edited (`STY-078`), and extracts shared list-panel, confirmation and conflict-review primitives for Categories (`STY-245`) and Organisations (`STY-246`). In API mode, family forms also add an optional Welsh name field, while Google Sheets keeps Welsh family names read-only (`ADR-013`). Retiring families stays out of scope (`IDA-004`). Panel confirmation, conflict review and Welsh field placement are settled in D3; story grilling confirms remaining delivery details.
 
 ## Scope
 
@@ -63,20 +63,13 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Q1**: When changing a family in use (or later a category or organisation), how should blast-radius confirmation present inside or alongside the side panel? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) A confirmation step inside the side panel itself (replacing the form body or revealing a clear confirmation view with Confirm / Back buttons) (recommended if prototype confirms calm flow) — avoids stacking a modal `AlertDialog` over a modal side panel on desktop and phone.
-  - (b) A modal `AlertDialog` opened on top of the side panel — matches existing `FamilyChangeDialog` behaviour, at the cost of nested modals.
-- **Q2**: How should per-field conflict review appear when `PATCH` returns `409 *.conflict` while saving from the side panel? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) Inline inside the side panel above or beside the conflicting fields with Keep mine / Use theirs choices (recommended) — keeps the user's draft and conflicting values in one surface without nested dialogs.
-  - (b) Replace the panel body with a dedicated conflict-review view reusing `FamilyConflictReview`'s layout — mirrors `ConflictReviewDialog` on roadmaps cleanly.
-- **Q3**: How should the English and optional Welsh inputs be arranged inside the side panel so the bilingual editing UX is intuitive across Families, Categories (one pair) and Organisations (three bilingual pairs: `Full name`, `Short name`, optional `Abbreviation`, per `DEF-065` D5)? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) Stacked vertically (English name above optional Welsh name) (recommended) — fits a `32rem` side panel and phone viewports without cramping long NHS Wales organisation names.
-  - (b) Side by side on desktop, stacked on phone — visually pairs the two languages at wider widths, at the risk of truncating long titles inside a `32rem` panel.
+- **Upstream blockers**: None specific to `STY-248` remain after D3; promotion to `Proposed` waits on [STY-078 Q1–Q2](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions) (settled `FormDialog` panel wrapper) and [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) grilling (`GET /families/{id}/usage` and `PATCH /families` `nameCy`).
 
 ## Decisions
 
 - **D1** (owner, 2026-12-18; expanded 2026-12-21 via `DEF-065` D5): Reference-list entry fields (Families, Categories, and Organisations' `Full name`, `Short name` and optional `Abbreviation`) are short official pairs edited as English + optional Welsh inputs now, distinct from the deferred Welsh roadmap-prose editing experience; Families joins Categories and Organisations in supporting optional Welsh names in API mode so the shared lists page is consistent, with an intuitive bilingual English/Welsh editing UX pattern chosen in `shared-lists-ux-analysis` rather than fixed in advance.
 - **D2** (owner, 2026-12-18): Moving `FamiliesSection` from inline forms onto the settled side panel (`STY-078`) is delivered as its own cross-mode story ahead of `STY-245` so Sheets-mode refactors and reusable list-panel primitives stay cleanly separated from API-only Category and Organisation features.
+- **D3** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1(a) (in-panel blast-radius confirmation step when `Change` panel is open and `usage > 0`, backed in API mode by `STY-242`'s `GET /families/{familyId}/usage` for accurate draft + pinned-publication impact), Q2(b) (dedicated conflict-only step inside the side panel reusing `FamilyConflictReview`'s `DismissibleNotice variant="warning"` + `Yours`/`Theirs` cards), and Q3(a) (stacked concept `<fieldset>` English/Welsh pairs with `EN` DHCW Blue `--status-info-*` and `CY` DHCW Plum `--dhcw-nhsw-colour-tag-pink-*` tags, inverted in dark theme). Also introduces top section tabs (`Families | Categories | Organisations`) and right-aligned `+ Add a family` on the section toolbar.
 
 ## Starting point
 

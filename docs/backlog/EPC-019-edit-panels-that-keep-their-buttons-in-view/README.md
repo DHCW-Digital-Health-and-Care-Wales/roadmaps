@@ -149,3 +149,4 @@ the side panel and removing the dialog option.
 - [EPC-011](../EPC-011-adding-roadmaps-and-items/README.md), _The dialogs_: the closing
   and focus rules both stories keep
 - ADR-010 (DHCW look): why the footer is not upstream shadcn's muted band
+- [Shared lists administration UX analysis](../../analysis/shared-lists-ux-analysis.md)

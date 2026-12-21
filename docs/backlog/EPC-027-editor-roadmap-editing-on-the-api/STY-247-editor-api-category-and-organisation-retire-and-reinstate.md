@@ -1,16 +1,16 @@
 # STY-247: Retire and reinstate categories and organisations in API mode
 
-- **Status**: Needs grilling — retired-list presentation and retired-reference cues on roadmaps and items await owner answers (Q1, Q2)
+- **Status**: Needs grilling — UX choices settled in D4 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream retired-entry read contract (`STY-244` Q1) and lost-answer settlement (`STY-245` Q4) before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard), [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard), [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Publication; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Lets a Tenant Admin in API mode retire categories and organisations no longer in use and reinstate them later, confirming affected draft and published roadmaps or items and explaining that names, keys and abbreviations stay reserved (`ADR-015`). Also ensures roadmaps, item cards, edit forms and conflict review keep displaying already-linked retired categories and organisations cleanly — allowing leads to keep or remove them without choosing retired entries anew. Product Leads, Viewers and Google Sheets see no retire or reinstate controls; families stay deferred (`IDA-004`). Retired-list presentation and retired-reference badges await grilling (Q1, Q2).
+Lets a Tenant Admin in API mode retire categories and organisations no longer in use and reinstate them later, confirming affected draft and published roadmaps or items and explaining that names, keys and abbreviations stay reserved (`ADR-015`). Also ensures roadmaps, item cards, edit forms and conflict review keep displaying already-linked retired categories and organisations cleanly — allowing leads to keep or remove them without choosing retired entries anew. Product Leads, Viewers and Google Sheets see no retire or reinstate controls; families stay deferred (`IDA-004`). Retired-list presentation and retired-reference cues are settled in D4; story grilling confirms remaining delivery details.
 
 ## Scope
 
@@ -61,18 +61,14 @@ Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-refer
 
 ## Open questions
 
-- **Q1**: How should retired categories and organisations appear on `/#/$tenantSlug/families`? _Settled visually in `shared-lists-ux-analysis` before grilling. Example: a tenant has 6 active categories and 2 retired ones; most visits are to review or edit active lists._
-  - (a) A collapsed disclosure (`"Retired categories (2)"` / `"Retired organisations (1)"`) beneath each section's active list, shown only when retired entries exist (recommended) — keeps active lists uncluttered while keeping Reinstate one click away in context.
-  - (b) A `"Show retired"` toggle mixing retired rows inline with a `"Retired"` badge — makes scanning reserved names slightly quicker, at the cost of noisier active lists.
-- **Q2**: On read-only views (item cards, compact rows and Product details), should a retired category or organisation still carried by an existing roadmap or item show a `"Retired"` indicator, or only inside edit forms and conflict review? _Example: a published item for a merged NHS trust still shows `"Velindre"` on its card._
-  - (a) Mark `"Retired"` only inside edit forms (`EditRoadmapForm`, `ItemForm`) and conflict review, keeping cards and Product details calm and aligned with the public site (recommended) — avoids badge clutter on cards while alerting editors when editing that field.
-  - (b) Also mark retired categories and organisations on item cards and Product details — highlights outdated references during browsing, adding extra visual badges to cards.
+- **Upstream blockers**: None specific to `STY-247` remain after D4; promotion to `Proposed` waits on [STY-244 Q1](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions) (retired-entry read contract for S2–S3) and [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement).
 
 ## Decisions
 
 - **D1** (owner, 2026-12-18): Keep retire and reinstate scoped to categories and organisations; defer family retirement to `IDA-004` and tag retirement to `IDA-005`. Resolves former Q3.
 - **D2** (owner, 2026-12-18): Back retire confirmation with `GET /categories/{id}/usage` and `GET /organisations/{id}/usage` (noting unsaved private edits aren't counted), and gate all Retire/Reinstate controls on `adminPort !== null && mayEdit` with a standing Sheets-mode test.
 - **D3** (owner, 2026-12-20 & 2026-12-21, settled by `DEF-065` D1–D2): Organisation retirement copy and retired-match guidance refer to reserved names, keys and optional bilingual abbreviations rather than codes.
+- **D4** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1 (left-aligned `Active (N) | Retired (N)` segmented filter in the section toolbar opposite `+ Add …`, hidden completely when 0 retired entries exist; standalone row `Retire` and `Reinstate` actions confirm in a centred `AlertDialog` focusing `Cancel` first) and Q2(a) (calm browsing cards and Product details; `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices). On `409` duplicate collision, refresh `?includeRetired=true` to guide Admins to the `Retired` view when a retired match exists, falling back to neutral inclusive copy if ambiguous.
 
 ## Starting point
 

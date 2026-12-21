@@ -1,9 +1,7 @@
 # Model lanes
 
-The one list of which model runs each role. The workflows that use a lane
-(`.agents/skills/implement-story/references/delegation.md`, the `orchestrate`
-skill) name the lane, never its model; backlog records carry no model
-suggestion.
+The one list of which model runs each role. Workflows name the lane, never its
+model; backlog records carry no model suggestion.
 
 | Lane                    | Model and effort                                                                            | Role brief                           |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -14,6 +12,7 @@ suggestion.
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
 | Orchestrator            | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
 | Delivery agent          | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
+| Prototype author        | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
 | PR fix worker           | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | `.agents/roles/pr-fix-worker.md`     |
 
 Review lanes take no substitute without the owner's acceptance (below).

@@ -7,6 +7,15 @@ import { PLACEMENT_IDS, type Organisation, type Roadmap } from "./types"
 
 const UNINITIALISED = "Roadmaps snapshot has not been loaded yet."
 
+const LOCALISED_META_KEYS = [
+  "title",
+  "family",
+  "statusLabel",
+  "vision",
+  "serviceDescription",
+] as const
+const STRING_META_KEYS = ["lastUpdated", "colour", "productLead"] as const
+
 let currentRoadmaps: Roadmap[] | null = null
 let currentOrganisations: readonly Organisation[] | null = null
 let byId = new Map<string, Organisation>()
@@ -21,6 +30,19 @@ const isLocalised = (value: unknown): boolean =>
   typeof value.en === "string" &&
   typeof value.cy === "string"
 
+const isCategoryRef = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) &&
+    typeof value.key === "string" &&
+    isLocalised(value.name) &&
+    typeof value.position === "number")
+
+const isMeta = (value: unknown): boolean =>
+  isRecord(value) &&
+  LOCALISED_META_KEYS.every((key) => isLocalised(value[key])) &&
+  STRING_META_KEYS.every((key) => typeof value[key] === "string") &&
+  isCategoryRef(value.category)
+
 const isOrganisationRef = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value.code === "string" &&
@@ -28,10 +50,18 @@ const isOrganisationRef = (value: unknown): boolean =>
   isLocalised(value.name) &&
   typeof value.national === "boolean"
 
+const isRoadmapItem = (value: unknown): boolean =>
+  isRecord(value) &&
+  isLocalised(value.title) &&
+  isLocalised(value.description) &&
+  (value.organisations === undefined ||
+    (Array.isArray(value.organisations) &&
+      value.organisations.every((code) => typeof code === "string")))
+
 function isRoadmap(value: unknown): value is Roadmap {
   if (!isRecord(value) || typeof value.slug !== "string") return false
   const { meta, organisations, items } = value
-  if (!isRecord(meta) || !isLocalised(meta.title)) return false
+  if (!isMeta(meta)) return false
   if (
     !Array.isArray(organisations) ||
     !organisations.every(isOrganisationRef)
@@ -39,7 +69,11 @@ function isRoadmap(value: unknown): value is Roadmap {
     return false
   }
   return (
-    isRecord(items) && PLACEMENT_IDS.every((id) => Array.isArray(items[id]))
+    isRecord(items) &&
+    PLACEMENT_IDS.every((id) => {
+      const group = items[id]
+      return Array.isArray(group) && group.every(isRoadmapItem)
+    })
   )
 }
 
@@ -80,9 +114,9 @@ export function findOrganisation(id: string | null): Organisation | undefined {
 }
 
 /**
- * Fetches the built snapshot from `url`, checks its top-level structure and
- * installs it as the active roadmaps. Throws without changing the active
- * snapshot if the fetch fails or the response is malformed.
+ * Fetches the built snapshot from `url`, checks its structure and installs it
+ * as the active roadmaps. Throws without changing the active snapshot if the
+ * fetch fails or the response is empty or malformed.
  */
 export async function loadRoadmaps(url: string): Promise<void> {
   const response = await fetch(url)
@@ -92,7 +126,7 @@ export async function loadRoadmaps(url: string): Promise<void> {
     )
   }
   const data: unknown = await response.json()
-  if (!Array.isArray(data) || !data.every(isRoadmap)) {
+  if (!Array.isArray(data) || data.length === 0 || !data.every(isRoadmap)) {
     throw new Error(`Roadmaps snapshot at ${url} is malformed`)
   }
   setRoadmaps(data)

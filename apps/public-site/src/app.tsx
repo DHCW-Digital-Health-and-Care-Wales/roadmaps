@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRoadmaps } from "./lib/roadmaps"
 import { localise, useLanguage, useStrings } from "./i18n"
 import { INFO_PAGES } from "./lib/info-pages"
 import { organisationsWithWork, titleWithFamily } from "./lib/roadmap-helpers"
 import { NO_ORG_FILTER } from "./lib/types"
-import { useOrgFilter, useView, isInfoPage } from "./lib/router"
+import { useHasJs, useOrgFilter, useView, isInfoPage } from "./lib/router"
 import { SiteHeader } from "./components/site-header"
 import { SiteFooter } from "./components/site-footer"
 import { BackToTop } from "./components/back-to-top"
@@ -17,15 +17,23 @@ import { RoadmapPage } from "./pages/roadmap-page"
 /**
  * Routes on the URL path (via LanguageProvider) to a landing page or a product
  * roadmap. The prerender uses an empty slug for the generic not-found page in
- * 404.html.
+ * 404.html. `initialQuery` carries text typed into the prerendered landing
+ * search box before the snapshot finished loading, used only on that first mount.
  */
-export function App({ initialQuery = "" }: { initialQuery?: string } = {}) {
+export function App({ initialQuery = "" }: { initialQuery?: string }) {
   const roadmaps = useRoadmaps()
   const { lang, route } = useLanguage()
   const strings = useStrings()
+  const hasJs = useHasJs()
   const view = useView()
   const filter = useOrgFilter()
   const { slug } = route
+  const [initialLandingQuery, setInitialLandingQuery] = useState(() =>
+    slug === null ? initialQuery : "",
+  )
+  if (slug !== null && initialLandingQuery !== "") {
+    setInitialLandingQuery("")
+  }
   const infoPage = isInfoPage(slug) ? slug : null
   const roadmap =
     slug && !infoPage ? roadmaps.find((r) => r.slug === slug) : undefined
@@ -58,7 +66,7 @@ export function App({ initialQuery = "" }: { initialQuery?: string } = {}) {
       <LandingPage
         roadmaps={roadmaps}
         filter={filter}
-        initialQuery={initialQuery}
+        initialQuery={initialLandingQuery}
       />
     )
   } else if (infoPage) {
@@ -88,7 +96,11 @@ export function App({ initialQuery = "" }: { initialQuery?: string } = {}) {
         showSectionLinks={Boolean(roadmap)}
       />
 
-      <main id="main-content" ref={mainRef}>
+      <main
+        id="main-content"
+        ref={mainRef}
+        data-ready={hasJs ? "true" : undefined}
+      >
         <PhaseBanner bilingual={slug === ""} />
         {content}
       </main>

@@ -114,6 +114,4 @@ async function boot(container: HTMLElement) {
   }
 }
 
-// Top-level await keeps `DOMContentLoaded` and `load` after hydration and filtered
-// renders settle, while module deferral still lets prerendered HTML paint first.
-await boot(rootElement)
+void boot(rootElement)

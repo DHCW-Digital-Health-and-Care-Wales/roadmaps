@@ -32,20 +32,30 @@ describe("loadRoadmaps", () => {
   it.each([
     [
       "a non-OK response with valid JSON",
-      () => new Response(JSON.stringify([]), { status: 500 }),
+      () => new Response(JSON.stringify([first]), { status: 500 }),
     ],
     [
       "a non-array JSON payload",
       () => new Response(JSON.stringify({ not: "an array" }), { status: 200 }),
     ],
+    ["an empty snapshot array", () => new Response("[]", { status: 200 })],
     [
-      "an array missing roadmap fields",
-      () => new Response(JSON.stringify([{}]), { status: 200 }),
+      "a roadmap with incomplete metadata",
+      () =>
+        new Response(
+          JSON.stringify([{ ...first, meta: { title: first.meta.title } }]),
+          { status: 200 },
+        ),
     ],
     [
-      "an array with only organisations",
+      "a roadmap with a null placement entry",
       () =>
-        new Response(JSON.stringify([{ organisations: [] }]), { status: 200 }),
+        new Response(
+          JSON.stringify([
+            { ...first, items: { ...first.items, now: [null] } },
+          ]),
+          { status: 200 },
+        ),
     ],
   ])("rejects %s without changing the active snapshot", async (_, reply) => {
     const initialOrganisations = getOrganisations()

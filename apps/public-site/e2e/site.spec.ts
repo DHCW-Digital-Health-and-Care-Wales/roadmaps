@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs"
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { axeViolations, failOnConsoleErrors, h1 } from "./page-checks.ts"
+import {
+  axeViolations,
+  failOnConsoleErrors,
+  gotoReady,
+  h1,
+  waitForApp,
+} from "./page-checks.ts"
 import { BOTH, MOBILE_ONLY } from "./tags.ts"
 import type { Roadmap } from "../src/lib/types.ts"
 
@@ -140,7 +146,7 @@ test.describe("navigation", () => {
   test("moves between pages without reloading, with back and forward", async ({
     page,
   }) => {
-    await page.goto("en/")
+    await gotoReady(page, "en/")
     // Lost if the page reloads.
     await page.evaluate(() => {
       ;(window as unknown as { marker: boolean }).marker = true
@@ -168,7 +174,7 @@ test.describe("navigation", () => {
   })
 
   test("scrolls to a heading linked in the list view", async ({ page }) => {
-    await page.goto(`en/${first.slug}/?view=list#horizon-later`)
+    await gotoReady(page, `en/${first.slug}/?view=list#horizon-later`)
     await expect(
       page.getByRole("heading", { level: 2, name: "Later", exact: true }),
     ).toBeInViewport()
@@ -177,7 +183,7 @@ test.describe("navigation", () => {
 
 test.describe("language", () => {
   test("sends the site root to the chosen language", async ({ page }) => {
-    await page.goto("./")
+    await gotoReady(page, "./")
     await expect(page).toHaveURL(/\/product-roadmaps\/en\/$/)
     await page.getByRole("link", { name: "Cymraeg" }).click()
 
@@ -191,7 +197,7 @@ test.describe("language", () => {
     )
     await expect(page.getByRole("heading", { name: "Y trywydd" })).toBeVisible()
 
-    await page.goto("./")
+    await gotoReady(page, "./")
     await expect(page).toHaveURL(/\/product-roadmaps\/cy\/$/)
     await expect(h1(page)).toHaveText("Trywyddion cynnyrch")
   })
@@ -202,7 +208,7 @@ test.describe("keyboard", () => {
     "both language links show the focus fill above their neighbour",
     BOTH,
     async ({ page }) => {
-      await page.goto("en/")
+      await gotoReady(page, "en/")
       const group = page.getByRole("group", {
         name: "Dewis iaith / Choose language",
       })
@@ -249,7 +255,7 @@ test.describe("keyboard", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await page.goto("cy/")
+    await gotoReady(page, "cy/")
     const search = page.getByRole("searchbox")
     await tabTo(page, search)
     await expect(search).toHaveCSS("outline-color", "rgb(255, 235, 59)")
@@ -270,7 +276,7 @@ test.describe("keyboard", () => {
         .locator("header")
         .evaluate((el) => el.getBoundingClientRect().bottom),
     )
-    await page.goto(`en/${first.slug}/?view=list`)
+    await gotoReady(page, `en/${first.slug}/?view=list`)
     const button = page.locator("#roadmap button[aria-expanded]").first()
     await tabTo(page, button)
     await expect(button).toHaveCSS("background-color", "rgb(255, 235, 59)")
@@ -283,7 +289,7 @@ test.describe("keyboard", () => {
   })
 
   test("the skip link jumps past the header", async ({ page }) => {
-    await page.goto(`en/${first.slug}/`)
+    await gotoReady(page, `en/${first.slug}/`)
     await page.keyboard.press("Tab")
     const skip = page.getByRole("link", { name: "Skip to content" })
     await expect(skip).toBeFocused()
@@ -302,7 +308,7 @@ test.describe("landing page", () => {
     MOBILE_ONLY,
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
-      await page.goto("en/?org=cavuhb")
+      await gotoReady(page, "en/?org=cavuhb")
       const search = page.getByRole("searchbox")
       await search.fill("zzzzz")
       await expect(page.getByRole("search").getByRole("status")).toContainText(
@@ -330,7 +336,7 @@ test.describe("landing page", () => {
   test("jumps to a category", async ({ page }) => {
     const category = roadmaps.find((r) => r.meta.category)?.meta.category
     if (!category) throw new Error("The fixture needs a categorised roadmap")
-    await page.goto("en/")
+    await gotoReady(page, "en/")
     const categories = page.getByRole("navigation", {
       name: "Browse by category",
     })
@@ -362,17 +368,31 @@ test.describe("landing page", () => {
 
       await page.goto(path, { waitUntil: "commit" })
       await snapshotRequested
+      await expect(page.locator('main[data-ready="true"]')).toHaveCount(0)
       const search = page.getByRole("searchbox")
       await search.click()
       await search.fill("zzzz")
 
       release()
-      await page.waitForLoadState("load")
-      await expect(search).toHaveValue("zzzz")
-      await expect(search).toBeFocused()
+      await waitForApp(page)
       await expect(
         page.getByText(/No roadmaps match your search/),
       ).toBeVisible()
+      await expect(search).toHaveValue("zzzz")
+      await expect(search).toBeFocused()
+
+      // Clearing the search and returning from another page must not restore it.
+      await search.fill("")
+      await expect(page.getByRole("heading", { level: 3 })).toHaveCount(
+        roadmaps.length,
+      )
+      await page.getByRole("link", { name: "Privacy" }).click()
+      await expect(h1(page)).toHaveText("Privacy")
+      await page.goBack()
+      await expect(search).toHaveValue("")
+      await expect(page.getByRole("heading", { level: 3 })).toHaveCount(
+        roadmaps.length,
+      )
     })
   }
 })
@@ -389,7 +409,7 @@ test.describe("organisation filter", () => {
   test("filters the landing page and carries the filter to a roadmap and back", async ({
     page,
   }) => {
-    await page.goto("en/")
+    await gotoReady(page, "en/")
     await page.getByText("Filter by organisation").click()
     await page
       .getByRole("combobox", { name: "Organisation" })
@@ -425,7 +445,7 @@ test.describe("organisation filter", () => {
   test("a pill filters the roadmap and keeps its card in place", async ({
     page,
   }) => {
-    await page.goto(`en/${first.slug}/`)
+    await gotoReady(page, `en/${first.slug}/`)
     await withoutScrollAnchoring(page)
     const pill = page
       .getByRole("button", { name: "Filter by Cardiff and Vale" })
@@ -458,7 +478,7 @@ test.describe("organisation filter", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await page.goto(`cy/${first.slug}/`)
+    await gotoReady(page, `cy/${first.slug}/`)
     const pill = page
       .getByRole("button", { name: /Hidlo yn ôl Caerdydd/ })
       .first()
@@ -474,7 +494,7 @@ test.describe("organisation filter", () => {
   })
 
   test("an empty section shows its hidden items in place", async ({ page }) => {
-    await page.goto(`en/${first.slug}/?org=cavuhb`)
+    await gotoReady(page, `en/${first.slug}/?org=cavuhb`)
     await withoutScrollAnchoring(page)
     const section = page.getByRole("region", { name: /^Recently delivered/ })
     const show = section.getByRole("button", { name: "Show 1 hidden item" })
@@ -497,7 +517,7 @@ test.describe("organisation filter", () => {
   })
 
   test("the header opens the filter", BOTH, async ({ page, isMobile }) => {
-    await page.goto(`en/${first.slug}/?org=cavuhb`)
+    await gotoReady(page, `en/${first.slug}/?org=cavuhb`)
     await page
       .getByRole("banner")
       .getByRole("button", {
@@ -515,7 +535,7 @@ test.describe("organisation filter", () => {
     "the header clears the filter, keeping the first card in place",
     BOTH,
     async ({ page }) => {
-      await page.goto(`en/${first.slug}/?org=cavuhb`)
+      await gotoReady(page, `en/${first.slug}/?org=cavuhb`)
       await withoutScrollAnchoring(page)
       await page.locator("#roadmap").evaluate((element) => {
         element.scrollIntoView({ block: "start", behavior: "instant" })
@@ -545,7 +565,7 @@ test.describe("organisation filter", () => {
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
       for (const path of ["en/?org=cavuhb", `cy/${first.slug}/?org=cavuhb`]) {
-        await page.goto(path)
+        await gotoReady(page, path)
         // The strip under the header doesn't cover the top of the page.
         expect(
           await page.evaluate(() => {
@@ -583,7 +603,7 @@ test.describe("mobile menu", () => {
     MOBILE_ONLY,
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
-      await page.goto(`en/${first.slug}/`)
+      await gotoReady(page, `en/${first.slug}/`)
       const button = page.getByRole("button", { name: "Open menu" })
       await tabTo(page, button)
       await page.keyboard.press("Enter")
@@ -607,7 +627,7 @@ test.describe("mobile menu", () => {
     "opens, lists the sections and closes after choosing one",
     MOBILE_ONLY,
     async ({ page }) => {
-      await page.goto(`en/${first.slug}/`)
+      await gotoReady(page, `en/${first.slug}/`)
 
       const button = page.getByRole("button", { name: "Open menu" })
       await expect(button).toHaveAttribute("aria-expanded", "false")
@@ -632,7 +652,7 @@ test.describe("short screens, such as 400% zoom", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 256 })
     // With the filter strip, whose taller-header offsets this overrides.
-    await page.goto(`en/${first.slug}/?org=cavuhb`)
+    await gotoReady(page, `en/${first.slug}/?org=cavuhb`)
     const roadmapTop = await page.evaluate(() => {
       const roadmap = document.getElementById("roadmap")
       if (!roadmap) throw new Error("The page has no roadmap")
@@ -677,7 +697,7 @@ test.describe("accessibility (axe, including colour contrast)", () => {
     for (const [name, path] of Object.entries(pages)) {
       const onPhone = lang === "en" && phonePages.includes(name)
       test(`${name} page in ${lang}`, onPhone ? BOTH : {}, async ({ page }) => {
-        await page.goto(`${lang}/${path}`)
+        await gotoReady(page, `${lang}/${path}`)
         await expect(h1(page)).toBeVisible()
         expect(await axeViolations(page)).toEqual([])
       })

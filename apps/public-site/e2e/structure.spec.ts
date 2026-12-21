@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { gotoReady } from "./page-checks.ts"
 import { BOTH } from "./tags.ts"
 
 // Compares each page's accessibility tree (roles, names and text) with the
@@ -22,7 +23,7 @@ const headerDiffersOnPhone = ["product", "product-cy"]
 for (const [name, path] of Object.entries(pages)) {
   const details = headerDiffersOnPhone.includes(name) ? BOTH : {}
   test(`${name} page structure`, details, async ({ page, isMobile }) => {
-    await page.goto(path)
+    await gotoReady(page, path)
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
     const scope = isMobile ? page.getByRole("banner") : page.locator("body")
     await expect(scope).toMatchAriaSnapshot({ name: `${name}.aria.yml` })

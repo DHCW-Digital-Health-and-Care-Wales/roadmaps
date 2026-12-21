@@ -5,7 +5,12 @@ import { CONTENT_LICENCE } from "../../src/lib/links.ts"
 import { organisationId } from "../../src/lib/organisations.ts"
 import type { Localised, Roadmap } from "../../src/lib/types.ts"
 import { validateSnapshot } from "../../scripts/roadmap-schema.ts"
-import { axeViolations, failOnConsoleErrors, h1 } from "../page-checks.ts"
+import {
+  axeViolations,
+  failOnConsoleErrors,
+  gotoReady,
+  h1,
+} from "../page-checks.ts"
 
 /**
  * The site as built from whatever snapshot the build read (STY-158 S4): in CI, the
@@ -90,7 +95,7 @@ test.describe("accessibility (axe)", () => {
   for (const lang of LANGS) {
     for (const [name, path] of pages) {
       test(`${name} page in ${lang}`, async ({ page }, testInfo) => {
-        await page.goto(`${lang}/${path}`)
+        await gotoReady(page, `${lang}/${path}`)
         await expect(h1(page)).toBeVisible()
         const violations = await axeViolations(page)
         await attachScreenshot(page, testInfo, `${lang}-${name}`)
@@ -107,7 +112,7 @@ test("the filtered pages on a phone, for a person to look at", async ({
   const filter = `?org=${organisationId(firstOrganisation?.code ?? "")}`
   await page.setViewportSize({ width: 375, height: 800 })
   for (const lang of LANGS) {
-    await page.goto(`${lang}/${filter}`)
+    await gotoReady(page, `${lang}/${filter}`)
     await expect(h1(page)).toBeVisible()
     await attachScreenshot(page, testInfo, `${lang}-filtered-landing-phone`)
   }

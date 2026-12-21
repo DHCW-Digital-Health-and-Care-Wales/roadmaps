@@ -87,6 +87,7 @@ Audited at `803f2b719`:
 - `FamiliesPage` keys `FamiliesSection` on `tenantSlug`; key `CategoriesSection` on `tenantSlug` too so open side panels and notices never follow a tab to another tenant.
 - `WriteHoldStore` (`write-hold-store.ts`) and `read-back.ts` currently lack `"category"` in `HeldWrite` and `"categories"` in `HoldRead` (`"families"` and `"organisations"` exist; `"categories"` does not yet) — wire both alongside en/cy hold titles.
 - `ADR-008` (_DEF-041/DEF-042 amendments_) keeps editable `<input>` controls without a control-level `lang` attribute; mark displayed Welsh category names with `<WrittenText written="cy">`.
+- **`POST` create replay after concurrent retirement** (`STY-242` S1, `STY-244` D8): an exact replay of `POST /categories` answers `404 request.not_found` if another Admin retired the newly created category before the retry arrives, so Q4 lost-answer settlement must not interpret that `404` as "never created".
 
 ## Out of scope
 

@@ -63,9 +63,6 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for category input check
 
 ## Open questions
 
-- **Q3**: When renaming a category (especially if `STY-242` Q1 keeps DHCW's built-in keys on renamed categories), should the confirmation note that a built-in category's public-site icon, colour and description stay unchanged, or stay silent on public-site visuals? _Example: an Admin renames `"GP & Community Services"` to `"Primary & Community Care"`._
-  - (a) Keep confirmation focused on affected roadmaps and publication timing without technical key details (recommended) — aligns with [Tenant Admin persona](../personas/tenant-admin.md) ("plain English, never internal keys") and stays uniform across built-in and custom categories.
-  - (b) Add a plain-English line noting that the category's public-site icon and description stay as they are — reduces surprise if an Admin repurposes one of DHCW's six built-in categories.
 - **Q4**: How should category writes settle a lost network answer (`AppError("network")`)?
   - (a) Single idempotent replay via `sendReplayingOnce` (matching `Members`, `Assignments` and roadmap saves), falling back to a tenant-scoped `WriteHold` if the replay also fails (recommended) — uses the repo's newer standard replay helper without duplicating server name-folding rules in TypeScript.
   - (b) One `listCategories()` re-read with pure settlement helpers (matching `addFamily`/`changeFamily` in `STY-134`) — never resends a write, at the cost of bespoke settlement helpers.

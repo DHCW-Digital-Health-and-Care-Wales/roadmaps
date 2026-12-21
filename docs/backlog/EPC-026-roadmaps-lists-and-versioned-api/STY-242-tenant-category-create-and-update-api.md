@@ -73,9 +73,21 @@ API routes (`POST /categories`, `PATCH /categories/{categoryId}`, `GET /categori
 - Generic `FieldChange[T]` (supporting `str`, `str | None` and `bool` for `STY-243`), conflict planning and listed-or-`404` helpers live in a shared lists module reused by families, categories and organisations rather than duplicated across services
 - `PATCH /families/{familyId}` supports setting, changing and clearing `name_cy` (`value: null` clears, `""` refused `422`), checks per-field conflicts on `nameCy`, records `name_cy` in `change_summaries` and signs off the `'lists'` change set, while existing English-only callers stay backward-compatible
 
+### S6: `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage` reports draft and pinned-publication blast radius (owner, 2026-12-21)
+
+**Given** a signed-in member holding `Permission.LISTS_EDIT` in `{tenantSlug}`
+**When** they call `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage`
+**Then**:
+
+- The API first verifies `(tenant_id, familyId)` exists in `{tenantSlug}` and returns `404 request.not_found` before counting if missing or belonging to another tenant
+- For an existing family (active or retired), one advisory read-only query (taking no lock, returning `Cache-Control: no-store`) returns:
+  - the IDs of non-retired roadmaps whose current shared draft references `familyId` (`roadmaps.family_id`)
+  - the IDs of non-retired roadmaps whose active publication's pinned snapshot references `familyId` (`publications` where `ended_at IS NULL` joined to `snapshots.content->>'family_id'`)
+- Retired roadmaps and private scratches are excluded, and `CALL_SPECS` covers `GET /families/{familyId}/usage` alongside S3
+
 ## Tests
 
-Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation, generic `FieldChange[T]` conflict logic and wire validation, real-PostgreSQL 18 integration tests for `POST`/`PATCH /categories`, `PATCH /families` `nameCy`, `GET /categories/{id}/usage` (including a published roadmap whose shared draft moved to another category so only its pinned active publication still names `categoryId`, excluding soft-ended predecessor publications, retired roadmaps and private scratches), replay, retired-name reservation, `CHO-082`'s `200`-category active-plus-retired cap check (`409 category.limit_reached`), concurrent two-Admin races and concurrent membership-end/role-change races, `test_authorisation.py` matrix and sweeps, and `api-error.test.ts` in the editor.
+Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation, generic `FieldChange[T]` conflict logic and wire validation, real-PostgreSQL 18 integration tests for `POST`/`PATCH /categories`, `PATCH /families` `nameCy`, `GET /categories/{id}/usage` and `GET /families/{id}/usage` (including a published roadmap whose shared draft moved to another category or family so only its pinned active publication still names that ID, excluding soft-ended predecessor publications, retired roadmaps and private scratches), replay, retired-name reservation, `CHO-082`'s `200`-category active-plus-retired cap check (`409 category.limit_reached`), concurrent two-Admin races and concurrent membership-end/role-change races, `test_authorisation.py` matrix and sweeps, and `api-error.test.ts` in the editor.
 
 ## Open questions
 
@@ -83,9 +95,6 @@ Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation, generic `
   - (a) Fold Latin accents to ASCII like `short_name_slug` (`Ŵŷ` → `wy`, fallback `category`, base truncated to 54 chars), append `-2`, `-3`, … on tenant collision under the `'lists'` lock, and decide whether built-in keys are reserved away from new derived keys or accepted deliberately (recommended) — preserves readable Welsh/accented slugs and never blocks a distinct English name because of a retired key; no extra conflict code needed.
   - (b) Mirror migration `0015`'s ASCII-only regex (`[^a-z0-9]+` → `-`, fallback `category`, `-2`/`-3` suffix on collision) — matches the backfill verbatim, but drops accented letters (`Café` → `caf`).
   - (c) Refuse derived-key collisions with `409 category.key_taken` (or accept a caller-supplied `key`) — avoids numeric suffixes in public-site section anchors, at the cost of refusing some distinct names or exposing technical keys in Admin forms.
-- **Q4**: Should `GET /categories` and `RoadmapCategoryResponse` stay `{ id, name }` sorted alphabetically by `name_en`, or expose `position` (and `key`) and sort by `(position, key)` to match the public site? _Note: whether tenant reads expose `key` also binds `RoadmapOrganisationResponse` in [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (`DEF-065` D1). Example: an Admin views Categories on `/families` and compares their order with the public landing page._
-  - (a) Keep `{ id, name }` and `lower(btrim(name_en)), id` order until category reordering (`IDA-002`) is built (recommended) — avoids changing existing editor dropdown order and read tests before reordering exists.
-  - (b) Add `position` (and `key`) to `RoadmapCategoryResponse` and order `GET /categories` by `(position, key)` now — aligns editor category order with the public site immediately; updates existing `GET /categories` read tests and editor mapping.
 
 ## Decisions
 
@@ -94,7 +103,7 @@ Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation, generic `
 - **D3** (owner, 2026-12-18): Add `lists:edit`-gated `GET /categories/{categoryId}/usage` (`Cache-Control: no-store`, `404` before counting) covering both active drafts and pinned active-publication snapshots, excluding retired roadmaps and private scratches. Adds S4.
 - **D4** (owner, 2026-12-18): Sequence `CHO-101`, `CHO-080` and `CHO-082` ahead of `STY-242` as hard dependencies so `POST`/`PATCH` inherit membership `FOR SHARE` locking, `CHO-080`'s `wire.VISIBLE_TEXT` rule and `CHO-082`'s list cap; extract shared generic `FieldChange[T]` helpers instead of copying `services/families.py`. Adds S5.
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D1–D4 & R3 #1b): `POST /categories` enforces `CHO-082`'s `200`-entry active-plus-retired cap via the shared `refuse_past_cap` helper (`409 category.limit_reached`, `params = {}`), checked after `is_replay` and before key derivation/`INSERT`; `PATCH /categories` stays unblocked at or over cap; `'lists'` snapshots are `schema_version = 4` once `CHO-134` lands ahead of `CHO-082`.
-- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Add `lists:edit`-gated `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage` alongside S4 (`Cache-Control: no-store`, `404` before counting, returning separate non-retired shared-draft and pinned active-publication roadmap IDs, excluding retired roadmaps and private scratches, covered in `CALL_SPECS` and integration tests) so `STY-248`'s family rename confirmation reports published-only family references accurately. Also resolves Q4(a): keep `GET /categories` / `RoadmapCategoryResponse` as `{ id, name }` sorted alphabetically (with client locale sorting in Welsh) and keep internal `key` hidden from Admin UI until `IDA-002`.
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Add `lists:edit`-gated `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage` alongside S4 (`Cache-Control: no-store`, `404` before counting, returning separate non-retired shared-draft and pinned active-publication roadmap IDs, excluding retired roadmaps and private scratches, covered in `CALL_SPECS` and integration tests) so `STY-248`'s family rename confirmation reports published-only family references accurately. Adds S6. Resolves former Q4(a): keep `GET /categories` / `RoadmapCategoryResponse` as `{ id, name }` sorted alphabetically (with client locale sorting in Welsh) and keep internal `key` hidden from Admin UI until `IDA-002`.
 
 ## Starting point
 

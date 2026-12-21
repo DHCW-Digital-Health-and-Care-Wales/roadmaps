@@ -17,5 +17,6 @@ tokens, shell chrome, layout and component styles. Show desktop and phone views
 where layout matters, with working controls where I need to feel the interaction.
 
 Test designs against every agreed scenario, read/write and binding ADR. Compare
-trade-offs in `docs/analysis/`, recommend an approach, list decisions and missing
-reads/writes, link supporting epics, and deliver via `implement-story-slim`.
+trade-offs in `docs/analysis/`, recommend an approach, surface every decision and
+missing read or write, link it from supporting epics' _Related_, and deliver the
+page and analysis through `implement-story-slim`.

@@ -1,6 +1,6 @@
 # STY-248: Move family editing to the side panel and extract shared list-panel controls
 
-- **Status**: Needs grilling — UX choices (Q1–Q3) settled in `shared-lists-ux-analysis` (2026-12-21); story grilling confirms remaining delivery details
+- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream side-panel wrapper (`STY-078` Q1–Q2) and `STY-242` grilling before moving to `Proposed`
 - **Type**: Feature + Refactor + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -63,15 +63,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Q1**: When changing a family in use (or later a category or organisation), how should blast-radius confirmation present inside or alongside the side panel? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) A confirmation step inside the side panel itself (replacing the form body or revealing a clear confirmation view with Confirm / Back buttons) (recommended if prototype confirms calm flow) — avoids stacking a modal `AlertDialog` over a modal side panel on desktop and phone.
-  - (b) A modal `AlertDialog` opened on top of the side panel — matches existing `FamilyChangeDialog` behaviour, at the cost of nested modals.
-- **Q2**: How should per-field conflict review appear when `PATCH` returns `409 *.conflict` while saving from the side panel? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) Inline inside the side panel above or beside the conflicting fields with Keep mine / Use theirs choices (recommended) — keeps the user's draft and conflicting values in one surface without nested dialogs.
-  - (b) Replace the panel body with a dedicated conflict-review view reusing `FamilyConflictReview`'s layout — mirrors `ConflictReviewDialog` on roadmaps cleanly.
-- **Q3**: How should the English and optional Welsh inputs be arranged inside the side panel so the bilingual editing UX is intuitive across Families, Categories (one pair) and Organisations (three bilingual pairs: `Full name`, `Short name`, optional `Abbreviation`, per `DEF-065` D5)? _Settled visually in `shared-lists-ux-analysis` before grilling._
-  - (a) Stacked vertically (English name above optional Welsh name) (recommended) — fits a `32rem` side panel and phone viewports without cramping long NHS Wales organisation names.
-  - (b) Side by side on desktop, stacked on phone — visually pairs the two languages at wider widths, at the risk of truncating long titles inside a `32rem` panel.
+- **Upstream blockers**: None specific to `STY-248` remain after D3; promotion to `Proposed` waits on [STY-078 Q1–Q2](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions) (settled `FormDialog` panel wrapper) and [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) grilling (`GET /families/{id}/usage` and `PATCH /families` `nameCy`).
 
 ## Decisions
 

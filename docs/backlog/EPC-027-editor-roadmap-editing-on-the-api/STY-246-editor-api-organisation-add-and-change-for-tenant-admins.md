@@ -1,6 +1,6 @@
 # STY-246: Add and change organisations in API mode as a Tenant Admin
 
-- **Status**: Needs grilling — UX and Q3 settled in `shared-lists-ux-analysis` (2026-12-21; former Q4 closed as moot by DEF-065); story grilling confirms remaining delivery details
+- **Status**: Needs grilling — UX and Q3 settled in D7 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream lost-answer settlement (`STY-245` Q4) and key-derivation (`STY-243` Q2) decisions before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -10,7 +10,7 @@
 
 ## Summary
 
-Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag, and optional bilingual abbreviation if `STY-243` allows) in the settled side panel (`STY-248`) using the intuitive English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7; story grilling confirms remaining delivery details.
+Lets a Tenant Admin in API mode add new organisations and update their fields (bilingual full name, bilingual short name, national flag and optional bilingual abbreviation per `STY-243` D7) in the settled side panel (`STY-248`) using the English/Welsh editing pattern settled in `shared-lists-ux-analysis`, confirming affected draft and published roadmaps and items before saving. Product Leads and Viewers see organisations read-only with a quiet Admin-only note, and Google Sheets stays read-only (`ADR-014`). Retiring lives in `STY-247`; custom public-site groups are deferred (`IDA-006`). UX and Q3 are settled in D7; waits on `STY-245` Q4 and `STY-243` Q2 before moving to `Proposed`.
 
 ## Scope
 
@@ -67,9 +67,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 
 ## Open questions
 
-- **Q3**: How should the form label and explain the `national` checkbox so Admins understand what it controls? _Example: an Admin adds an all-Wales clinical network and wonders whether to tick National._
-  - (a) Label it `"National organisation"` with a short hint explaining that national organisations appear first in lists and under "All Wales" in the public site's filter (recommended) — plain English tied directly to observable user outcomes (`ADR-014`).
-  - (b) Show `"National organisation"` without mentioning the public site's filter group — shorter copy, less clear effect.
+- **Upstream blockers**: None specific to `STY-246` remain after D7; promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement shared with S2) and [STY-243 Q2](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md#open-questions) (immutable key derivation).
 
 ## Decisions
 

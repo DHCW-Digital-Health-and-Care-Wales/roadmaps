@@ -6,9 +6,10 @@
   **Organisations** (carrying [DEF-065](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s
   three bilingual pairs: `Full name`, `Short name` and optional `Abbreviation`) — in the
   settled right-hand side panel (`STY-078`), with clear draft-and-published impact
-  confirmation, per-field conflict review, calm read-only views for Product Leads, Viewers
-  and Google Sheets mode, and clean preservation of retired categories and organisations
-  on existing roadmaps and items?
+  confirmation, per-field conflict review, calm read-only views for Product Leads and
+  Viewers (with Google Sheets keeping Families editable per `ADR-013` while Categories
+  and Organisations stay read-only), and clean preservation of retired categories and
+  organisations on existing roadmaps and items?
 - **Scope**:
   - Editor stories in [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md):
     [STY-248](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md),
@@ -118,15 +119,50 @@ with an `ADR-008` amendment on `STY-248`):
   checking plans (V1–V3). Expects clean browsing screens without edit clutter or noisy
   badges on cards.
 
+## Journeys covered
+
+1. **Shared lists page layout, compact organisation rows and retired entries** (`1A`–`1C`):
+   scanning Families, Categories and 14+ bilingual NHS Wales Organisations across desktop
+   and phone, calm read-only states for Leads/Viewers and Google Sheets, and viewing or
+   reinstating retired entries (`STY-245`, `STY-246` D1, `STY-247` Q1).
+2. **Bilingual English/Welsh editing in the `512px` side panel** (`2A`–`2C`): adding and
+   changing Families (1 bilingual pair + colour), Categories (1 bilingual pair) and
+   Organisations (3 bilingual pairs + `National organisation` + display preview), plus
+   validation, retired-name collisions and the `200`-entry limit (`STY-248` Q3, `DEF-065`,
+   `STY-246` Q3, `CHO-082`).
+3. **Blast-radius confirmation, retire/reinstate and per-field conflict review** (`3A`–`3C`):
+   showing separate shared-draft and pinned-publication counts (including `GET /families/{id}/usage`),
+   confirming renames and retirements, and resolving concurrent `409 *.conflict` changes
+   without discarding unaffected fields (`STY-248` Q1–Q2, `STY-245` Q3, `STY-247` S1–S2).
+4. **Retired categories and organisations on roadmaps, item cards and edit forms**
+   (`4A`–`4C`): keeping browsing views calm while clearly labelling retired references
+   inside `Edit product details`, `Edit this item` and `ConflictReviewDialog` (`STY-247`
+   Q2, S3).
+
+## What every design shares
+
+- **Shell, tokens and panel geometry**: the shipped DHCW navy sidebar, `globals.css`
+  light/dark semantic tokens, `512px` right-hand side panel (`DialogContent position="right"`,
+  `STY-078`) on desktop, and `390px` bottom sheet on phones with pinned headers and footers.
+- **Permission and backend boundaries**: Admin-only (`lists:edit`) writes for Categories
+  and Organisations in API mode (`adminPort !== null && mayEdit`), calm read-only states
+  with zero disabled write buttons for Leads and Viewers, and Families remaining editable
+  in Google Sheets mode (English name and colour only, `ADR-013`).
+- **Identity, sorting and bilingual rules**: internal `key` hidden from Admin UI,
+  client-side locale-aware sorting (National organisations first, then full name on
+  `/families` and short name on item forms/cards; alphabetical categories), no
+  control-level `lang` attributes on editable `<input>` elements (`ADR-008`), and
+  reserved names/abbreviations across active and retired entries (`ADR-019`).
+
 ## Journey 1 — Shared lists page layout, compact organisation rows and retired entries
 
 Addresses `STY-245`, `STY-246` D1 and `STY-247` Q1.
 
-| Design                                                                                                                             | Layout & retired entries                                                                                                                                                                                                                                                                                                                                                  | Strengths                                                                                                                                                                                                                                                                                                                                                                                                                  | Trade-offs                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1A — Single page, quiet jump links, compact tables & collapsed retired disclosures** (`1A1D`–`1A3D`, `1A1M`) **_(Recommended)_** | Families keep swatch cards (showing roadmaps); Categories use a 2-column table; Organisations use a 4-column desktop table (`Full name`, `Short name`, `Abbreviation`, `Actions`) collapsing to compact stacked cards on phones; retired entries live in collapsed `<details>` disclosures (`Retired categories (2)`, `Retired organisations (1)`) shown only when `> 0`. | Matches the shipped `Members` directory pattern (`1B` in [members-and-assignments-ux-analysis.md](members-and-assignments-ux-analysis.md)); all 13+ NHS Wales bodies scan cleanly in one viewport height; keeps active lists uncluttered while keeping `Reinstate` one click away; calm read-only states for Leads/Viewers (`1A2D`) and Google Sheets (`1A3D`) with zero write controls (`adminPort !== null && mayEdit`). | Vertical page grows slightly as a tenant approaches `CHO-082`'s 200-entry cap (mitigated by the top in-page jump links `Families (3) · Categories (6) · Organisations (13)`).                               |
-| **1B — Section tabs + inline "Show retired" toggle** (`1B1D`)                                                                      | Three top tabs (`Families \| Categories \| Organisations`), 2-line compact list rows, and an inline `Show retired inline` checkbox (`STY-247` Q1(b)) mixing retired rows into active rows with a `Retired` badge.                                                                                                                                                         | Jumps straight to Organisations with minimal scrolling; scanning active + retired names together is one checkbox click.                                                                                                                                                                                                                                                                                                    | Breaks existing URL/section mental model (product leads browsing all three reference lists together must click three tabs); mixing retired rows inline adds visual noise to routine active lists.           |
-| **1C — Uniform stacked cards + Active/Retired segmented switch** (`1C1D`)                                                          | Uses `FamilyEntry`-style white bordered cards for Categories and Organisations with a 2-column metadata grid and an `Active \| Retired` segmented switch per section.                                                                                                                                                                                                     | Visually uniform across all three sections; clean separation between Active and Retired.                                                                                                                                                                                                                                                                                                                                   | Unwieldy for 13–200 NHS Wales organisations (just 5 organisations fill a whole desktop viewport); hides whether retired entries exist behind a switch that still renders when count is 0 unless suppressed. |
+| Design                                                                                                                             | Layout & retired entries                                                                                                                                                                                                                                                                                                                                                  | Strengths                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Trade-offs                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1A — Single page, quiet jump links, compact tables & collapsed retired disclosures** (`1A1D`–`1A3D`, `1A1M`) **_(Recommended)_** | Families keep swatch cards (showing roadmaps); Categories use a 2-column table; Organisations use a 4-column desktop table (`Full name`, `Short name`, `Abbreviation`, `Actions`) collapsing to compact stacked cards on phones; retired entries live in collapsed `<details>` disclosures (`Retired categories (2)`, `Retired organisations (1)`) shown only when `> 0`. | Matches the shipped `Members` directory pattern (`1B` in [members-and-assignments-ux-analysis.md](members-and-assignments-ux-analysis.md)); all 13+ NHS Wales bodies scan cleanly in one viewport height; keeps active lists uncluttered while keeping `Reinstate` one click away; calm read-only states for Leads/Viewers (`1A2D`), while Google Sheets (`1A3D`) keeps Families editable (`ADR-013`) and gates Category and Organisation writes on `adminPort !== null && mayEdit`. | Vertical page grows slightly as a tenant approaches `CHO-082`'s 200-entry cap (mitigated by the top in-page jump links `Families (3) · Categories (6) · Organisations (13)`).                               |
+| **1B — Section tabs + inline "Show retired" toggle** (`1B1D`)                                                                      | Three top tabs (`Families \| Categories \| Organisations`), 2-line compact list rows, and an inline `Show retired inline` checkbox (`STY-247` Q1(b)) mixing retired rows into active rows with a `Retired` badge.                                                                                                                                                         | Jumps straight to Organisations with minimal scrolling; scanning active + retired names together is one checkbox click.                                                                                                                                                                                                                                                                                                                                                              | Breaks existing URL/section mental model (product leads browsing all three reference lists together must click three tabs); mixing retired rows inline adds visual noise to routine active lists.           |
+| **1C — Uniform stacked cards + Active/Retired segmented switch** (`1C1D`)                                                          | Uses `FamilyEntry`-style white bordered cards for Categories and Organisations with a 2-column metadata grid and an `Active \| Retired` segmented switch per section.                                                                                                                                                                                                     | Visually uniform across all three sections; clean separation between Active and Retired.                                                                                                                                                                                                                                                                                                                                                                                             | Unwieldy for 13–200 NHS Wales organisations (just 5 organisations fill a whole desktop viewport); hides whether retired entries exist behind a switch that still renders when count is 0 unless suppressed. |
 
 **Recommendation for Journey 1**: **Design 1A**. Keeping Families as swatch cards (which own linked roadmap lists) while moving Categories and Organisations to compact bordered tables (stacked rows on phones) plus collapsed `<details>` retired disclosures (`STY-247` Q1(a)) gives Admins effortless scanning across all 14+ NHS Wales organisations without turning the page into a tabbed console or bloating vertical height.
 
@@ -220,6 +256,20 @@ This analysis decides nothing on its own; each choice below goes to its owning s
 - **Operational states**: initial loading skeletons, failed `GET …/usage` retry state, expired-session reconnect flow, mid-session `403` role loss, tenant-switch reset and tenant `WriteHold` banners (all follow shipped editor patterns and are verified by component/E2E tests in `STY-245`–`STY-248`).
 - **Blended final-assembly frames**: `shared-lists-ux-prototypes.html` preserves the three-way comparison artboards from the design review (with a top settled-design banner and `2A`/`5D` updated to demonstrate the settled `EN` Blue / `CY` Plum tags and separate-line `Display preview`). The combined toolbar (`1B` tabs + `1A` tables + `1C` `Active | Retired` filter hidden at 0 + right-aligned `+ Add …`) and standalone row `AlertDialog` for `Retire`/`Reinstate` are settled in `## Settled design` and `## Outcome` without a separate assembled artboard.
 - **Welsh UI copy**: draft Welsh strings in `5W` require pre-launch fluent Welsh speaker review per `ADR-008`.
+
+## What does not change
+
+- **Route and navigation**: the route remains `/#/$tenantSlug/families` under the existing
+  sidebar item (`Lists` / `Rhestrau` as settled by `STY-248`), with no new top-level route.
+- **Google Sheets mode**: Families keep their existing English name and colour editing via
+  `RoadmapRepository` (`ADR-013`); Categories and Organisations stay read-only in Sheets
+  mode with no write buttons or Sheets schema changes.
+- **Public-site identity and built-in groups**: immutable `categories.key` and
+  `organisations.key` (`DEF-065`), `?org=` URLs, built-in category icons/descriptions, and
+  built-in organisation public-site groups (`apps/public-site/src/lib/organisations.ts`)
+  remain untouched.
+- **Deferred roadmap features**: Welsh roadmap prose editing (`ADR-008`), manual category
+  reordering (`IDA-002`), and tag suggestions stay outside this slice.
 
 ## Outcome
 

@@ -171,7 +171,7 @@ describe("verify-gate.sh", () => {
       ["root", "repository", "site"],
     ],
   ])(
-    "lists the stages CI runs for %s, and runs none on a dry run",
+    "lists the local stages for %s, and runs none on a dry run",
     (_case, path, state, expected) => {
       if (state === "committed") commit(path)
       else write(path, "x\n")
@@ -181,9 +181,44 @@ describe("verify-gate.sh", () => {
 
       expect(run.status, run.stderr).toBe(0)
       expect(stages(run.stdout)).toEqual(expected)
+      expect(run.stdout).toMatch(/site-api: .*Lighthouse/)
+      expect(run.stdout).not.toContain("image-deps:")
       expect(run.calls).toEqual([])
     },
   )
+
+  it("keeps the API build visible even when a later delta only changes docs", () => {
+    commit("apps/api/tools/seed/data.py")
+    const passed = git("rev-parse", "HEAD")
+    commit("docs/a.md")
+
+    const run = gate(["--since", passed])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stdout).toMatch(/site-api: .*Lighthouse/)
+  })
+
+  it("reports the image checks omitted by --skip-container on a manifest change", () => {
+    commit("apps/editor/package.json")
+
+    const run = gate(["--skip-container", "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stdout).toContain("container images")
+    expect(run.stdout).toContain("image-deps: Trivy")
+    expect(run.stdout).not.toContain("site-api:")
+  })
+
+  it("reports only the unconditional CI checks for a docs change", () => {
+    commit("docs/a.md")
+
+    const run = gate([])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stdout).toContain("dependency-review")
+    expect(run.stdout).toContain("zizmor")
+    expect(run.stdout).not.toContain("site-api:")
+  })
 
   it("runs on a delta only the root's checks and the gates marked since the base and since the passed head", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
@@ -208,6 +243,8 @@ describe("verify-gate.sh", () => {
       /^ {2}editor: failed: pnpm editor:lint \(\d+ s\)$/m,
     )
     expect(run.stdout).toMatch(/^ {2}site: passed \(\d+ s\)$/m)
+    expect(run.stdout).toContain("container images")
+    expect(run.stdout).not.toContain("image-deps:")
   })
 
   it("keeps a command from reading the rest of its stage", () => {

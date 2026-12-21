@@ -15,7 +15,8 @@
 # passed, it runs the delta gate instead: the root's checks and only the gates marked both
 # since the base and since <sha>. With --skip-container, full-stack runs the editor's
 # full-stack suite from source rather than against the images, and image-deps does not
-# run. --dry-run prints each stage's commands and runs none.
+# run. --dry-run prints each stage's commands and runs none. Both the plan and the
+# summary name the PR checks outside the local gate.
 #
 # Before each Playwright suite it removes the image commands' containers, then stops what
 # listens on the preview ports, by port, since Playwright reuses a server already
@@ -101,7 +102,6 @@ stage() {
 
 stage root "pnpm format:check" "pnpm repo:typecheck" "pnpm repo:lint" "pnpm repo:test"
 if [ -z "$since" ]; then
-  # zizmor runs in CI alone, through its action.
   stage repository "pnpm repo:shellcheck" "pnpm repo:python:lint" "pnpm knip" \
     "pnpm repo:duplication" "pnpm api-types:typecheck" "pnpm api-types:lint" \
     "pnpm api-types:test" "pnpm api-types:check" "scripts/ci/actionlint.sh"
@@ -110,9 +110,6 @@ if gate editor; then
   stage editor "pnpm editor:typecheck" "pnpm editor:lint" "pnpm editor:test" \
     "pnpm editor:build" "@stop-preview-ports" "pnpm editor:test:e2e" "pnpm editor:test:e2e:api"
 fi
-# The public site built from the API, and the sync and build under product-roadmaps'
-# install, are CI's site-api job alone (STY-158 S4); apps/public-site/README.md gives the
-# first's commands.
 if gate site; then
   stage site "pnpm site:typecheck" "pnpm site:lint" "pnpm site:test" \
     "ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build" "@stop-preview-ports" \
@@ -216,6 +213,21 @@ run() {
   fi
 }
 
+# Use the whole PR even on a delta run: the earlier gate omitted site-api too.
+outside_gate() {
+  echo "PR checks outside the local gate:"
+  echo "  dependency-review and zizmor"
+  if marked "$outputs" site-api; then
+    echo "  site-api: public site built from the API, including Lighthouse (see apps/public-site/README.md)"
+  fi
+  if [ "$container" = false ] && marked "$outputs" full-stack; then
+    echo "  container images and full-stack tests against them (--skip-container)"
+    if marked "$outputs" image-deps; then
+      echo "  image-deps: Trivy image scans (--skip-container)"
+    fi
+  fi
+}
+
 echo "verify-gate: changes since $base${since:+, delta since $since}"
 printf '%s\n' "$outputs" | sed 's/^/  /'
 if [ "$dry_run" = true ]; then
@@ -224,6 +236,7 @@ if [ "$dry_run" = true ]; then
     printf '%s\n' "${commands[$i]}" \
       | sed -e "s/^@stop-preview-ports\$/# $stopping/" -e 's/^/  /'
   done
+  outside_gate
   exit 0
 fi
 
@@ -252,4 +265,5 @@ done
 echo "== verify-gate summary"
 printf '  %s\n' "${results[@]}"
 echo "  total: ${SECONDS} s"
+outside_gate
 [ "$failed" = false ]

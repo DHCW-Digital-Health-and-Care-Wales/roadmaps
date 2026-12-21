@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `STY-252` and `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-134` waits on standalone `DEF-065`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `CHO-101`/`CHO-080`/`CHO-134`/`CHO-082`, `STY-243` waits on `DEF-065`/`CHO-101`/`CHO-080`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `DEF-065`/`CHO-101`/`CHO-134`/`CHO-082`/`STY-242`/`STY-243`, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `STY-242`–`STY-244` are `Proposed`, while `STY-252` (`GET /tags`) and `CHO-141` (Welsh displayed-name uniqueness) await grilling (`DEF-065` is `Proposed`).
+- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-134` waits on standalone `DEF-065`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `CHO-101`/`CHO-080`/`CHO-134`/`CHO-082`, `STY-243` waits on `DEF-065`/`CHO-101`/`CHO-080`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `DEF-065`/`CHO-101`/`CHO-134`/`CHO-082`/`STY-242`/`STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242`–`STY-244` and `STY-252` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -29,9 +29,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
   scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
-- [STY-252 Q1–Q4](STY-252-tenant-tags-read-api.md#open-questions) — `GET /tags` usage
-  counts, whole-list vs filtered/paged reads, retired-entry parity and tag visibility vs
-  `ADR-019` (retired roadmaps and discarded private scratches).
 - [CHO-141 Q1–Q2](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md#open-questions)
   — Welsh displayed-name uniqueness (`coalesce(name_cy, name_en)`) scope across the four
   tenant lists and `409` error shape.
@@ -166,11 +163,14 @@ _Post-parity `EPC-026` Tenant Admin category and organisation stories opened (20
   (D7–D8) so existing items, private scratches and conflict review keep showing retired
   entries and Admins can reinstate them.
 
-_Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19, `Needs grilling`):_
+_Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19, `Proposed`):_
 
-- **`STY-252` (tenant tags read API)**: `tenant_member()`-gated `GET /tags` returning
-  active tenant tags (ordinary API growth bounded by `CHO-082`'s `10,000`-tag ceiling) so
-  `EPC-027`'s `STY-253` suggests tags across all roadmaps in the organisation and lays
+- **`STY-252` (tenant tags read API; `Proposed`)**: `tenant_member()`-gated `GET /tags`
+  returning active tags referenced by at least one item on a non-retired shared draft as
+  `RoadmapTagResponse { id, name }`, ordered by distinct non-retired roadmap count
+  descending then `lower(btrim(name_en)), id`, active-only with no query parameters
+  (ordinary API growth bounded by `CHO-082`'s `10,000`-tag ceiling), so `EPC-027`'s
+  `STY-253` suggests widely shared tags across all roadmaps in the organisation and lays
   groundwork for future tenant-wide tag search (`IDA-010`).
 
 _Reserved for later `EPC-026` stories:_
@@ -242,7 +242,7 @@ authorisation and error-envelope contracts of
 | [STY-242](STY-242-tenant-category-create-and-update-api.md)                                                                                               | Tenant category create and update API (`Proposed`)                                         | API + Infrastructure                                               | CHO-101, CHO-080, CHO-134, CHO-082, STY-128, STY-157, STY-175          |       |
 | [STY-243](STY-243-tenant-organisation-create-and-update-api.md)                                                                                           | Tenant organisation create and update API (`Proposed`)                                     | API + Infrastructure                                               | DEF-065, CHO-101, CHO-080, CHO-134, CHO-082, STY-242, STY-131, STY-175 |       |
 | [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md)                                                                               | Tenant category and organisation retire, reinstate and retired-entry read API (`Proposed`) | API + Infrastructure                                               | DEF-065, CHO-101, CHO-134, CHO-082, STY-242, STY-243                   |       |
-| [STY-252](STY-252-tenant-tags-read-api.md)                                                                                                                | Tenant tags read API (`Needs grilling`)                                                    | API + Infrastructure                                               | STY-144, CHO-082, STY-244                                              |       |
+| [STY-252](STY-252-tenant-tags-read-api.md)                                                                                                                | Tenant tags read API (`Proposed`)                                                          | API + Infrastructure                                               | STY-144, CHO-082                                                       |       |
 
 Follow-up chores:
 
@@ -328,8 +328,9 @@ and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories an
 organisations); `STY-243` also follows `STY-242` to reuse its generic `ListFieldChange[T]`,
 key-derivation and usage-query helpers. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
-`STY-252` (`GET /tags`, hard-dependent on `CHO-082` and preferably after `STY-244` for
-retired-read convention alignment) exposes active tenant tags for `EPC-027`'s `STY-253`.
+`STY-252` (`GET /tags`, hard-dependent on `CHO-082` alone, active-only) exposes active
+draft-referenced tenant tags ordered by distinct non-retired roadmap count then name for
+`EPC-027`'s `STY-253`.
 Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced

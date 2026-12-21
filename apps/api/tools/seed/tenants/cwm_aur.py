@@ -716,7 +716,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
             slug="paper-referrals",
             short_name="Referrals",
             title=Bilingual("Paper Referrals"),
-            family="Community Care",
+            family="Legacy Paper Referrals",
             items=(
                 RoadmapItemSpec(
                     key="retire-fax-inboxes",

@@ -206,6 +206,12 @@ TENANT_LISTS: Final[dict[str, TenantListsSpec]] = {
                 "Ystadau a Digidol Corfforaethol",
                 "#4b5d67",
             ),
+            FamilySpec(
+                "Legacy Paper Referrals",
+                "Atgyfeiriadau Papur Hŷn",
+                "#66707a",
+                retired=True,
+            ),
         ),
         categories=(
             *PUBLIC_SITE_CATEGORIES,

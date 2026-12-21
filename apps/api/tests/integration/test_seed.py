@@ -261,16 +261,35 @@ def _assert_access_and_list_coverage(session: Session) -> None:
         for entries in roles_by_person.values()
     )
 
+    families = list(session.scalars(select(Family)))
     families_by_tenant: dict[UUID, set[str]] = defaultdict(set)
-    for family in session.scalars(select(Family)):
+    for family in families:
         families_by_tenant[family.tenant_id].add(family.name_en)
     assert len(families_by_tenant) == len(TENANT_SPECS)
     family_sets = list(families_by_tenant.values())
     assert all(
         a.isdisjoint(b) for index, a in enumerate(family_sets) for b in family_sets[index + 1 :]
     )
-    assert session.scalars(select(Family).where(Family.retired_at.is_not(None))).first() is not None
-    assert session.scalars(select(Tag).where(Tag.retired_at.is_not(None))).first() is not None
+    active_roadmap_families = set(
+        session.scalars(
+            select(Roadmap.family_id).where(
+                Roadmap.retired_at.is_(None), Roadmap.family_id.is_not(None)
+            )
+        )
+    )
+    tenants_with_empty_active_family = {
+        f.tenant_id
+        for f in families
+        if f.retired_at is None and f.id not in active_roadmap_families
+    }
+    tenants_with_retired_family = {f.tenant_id for f in families if f.retired_at is not None}
+    tenants_with_retired_tag = set(
+        session.scalars(select(Tag.tenant_id).where(Tag.retired_at.is_not(None)))
+    )
+    all_tenant_ids = set(families_by_tenant)
+    assert tenants_with_empty_active_family == all_tenant_ids
+    assert tenants_with_retired_family == all_tenant_ids
+    assert tenants_with_retired_tag == all_tenant_ids
 
     # Every person-issued invitation's inviter matches its creating change set's actor.
     invitation_creators = dict(

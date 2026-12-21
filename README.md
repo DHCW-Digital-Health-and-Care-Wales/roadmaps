@@ -110,8 +110,9 @@ cd roadmaps
 pnpm install --frozen-lockfile
 ```
 
-Run the commands below from the repository root. If you use a worktree, check its
-ports with `pnpm worktree:info` instead of using the defaults below.
+Run the commands below from the repository root. In a linked Git worktree, run
+`pnpm worktree:claim` first to assign or confirm its ports. Use the addresses it
+prints instead of the defaults below.
 
 ### Run the public site
 

@@ -4,8 +4,9 @@ description: Interview me in rounds to settle a design, decision or plan. Use on
 ---
 
 Grill me until we both know what we're agreeing to. Look up the facts yourself and map
-out which decisions depend on others. In each round, ask all the questions we can
-settle now. Wait for my answers before following the branches they open up.
+out which decisions depend on others. In each round, use `consult-opus-slim` before
+asking me all the questions we can settle now. Wait for my answers before following
+the branches they open up.
 
 Ask numbered questions in chat. Put your recommendation first, explain the
 alternatives and make the consequences tangible with examples. Let me accept your

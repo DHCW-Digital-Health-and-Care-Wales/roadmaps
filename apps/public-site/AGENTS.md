@@ -54,6 +54,10 @@ apps share.
   show only at some widths, reflow at 320 px and 400% zoom, errors in the console, the
   axe scans (Playwright only, never jsdom `axe-core`) and the ARIA snapshots. Lighthouse
   holds performance.
+- JS-enabled Playwright tests open pages through `gotoReady` (or wait on `waitForApp`)
+  from `apps/public-site/e2e/page-checks.ts`, since `page.goto` can resolve before the
+  client finishes fetching the snapshot and mounting React; only `javaScriptEnabled: false`
+  tests (and gated snapshot-loading tests) use plain `page.goto`.
 - A Playwright test runs on desktop alone unless it is tagged: `{ tag: "@both" }` for
   what a phone changes (the menu button, the header's filter strip), `{ tag: "@mobile-only" }`
   for what only a phone has or holds best (the menu, 320 px reflow), as

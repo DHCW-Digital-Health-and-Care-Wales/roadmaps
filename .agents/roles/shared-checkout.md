@@ -21,4 +21,7 @@ and other reviewers read the same files. Leave it exactly as found:
 - Run Node binaries from `./node_modules/.bin/` inside the app that declares
   them, never through pnpm (`pnpm exec` or a `pnpm <script>`), which can
   reinstall the shared `node_modules`.
+- When recommending that a wrapper, hook, cast or annotation be removed without
+  running the app's linter or typechecker, say that the check wasn't run so the
+  author knows whether static rules still allow the cut.
 - Send your report as your final message; write no report files.

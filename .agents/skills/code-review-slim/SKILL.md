@@ -6,7 +6,9 @@ description: Review a change for correctness. Use only when the slim version is 
 Review the whole change against what it promises and what already works. Use the
 target I gave you, or compare this branch and my local work with origin/main. Read
 every changed file against its base, follow the behaviour through the surrounding code
-and test your conclusions against realistic cases.
+and test your conclusions against realistic cases. Judge defensive checks against real
+trust boundaries, separating untrusted external input from artifacts already validated
+by the build or schema.
 
 Tell me whether it works. Lead with the most consequential findings. For each, show me
 where it happens, how someone would trigger it, what goes wrong and how to fix and

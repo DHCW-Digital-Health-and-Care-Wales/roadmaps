@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../../fixtures/escape-regexp"
 import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 // The tenant's roadmaps, read from the real API (STY-117 S4): the seed's DHCW roadmaps
@@ -11,7 +12,7 @@ test("a Product Lead sees DHCW's roadmaps by family, and opens one (S4)", async 
   await page.goto("./#/dhcw/")
   await signInAs(page, LOWRI)
   const main = page.getByRole("main")
-  await expect(main.getByText("6 roadmaps, 2 not published")).toBeVisible()
+  await expect(main.getByText("15 roadmaps, 6 not published")).toBeVisible()
 
   const groups = []
   for (const heading of await main
@@ -24,30 +25,75 @@ test("a Product Lead sees DHCW's roadmaps by family, and opens one (S4)", async 
     groups.push({ heading, titles })
   }
   expect(groups).toEqual([
-    { heading: "Digital Services for the Public", titles: ["NHS Wales App"] },
+    {
+      heading: "Data & Analytics",
+      titles: ["Cancer Informatics Platform", "Population Health Analytics"],
+    },
+    {
+      heading: "Digital Services for the Public",
+      titles: [
+        "NHS Wales App",
+        "Outpatient Appointment Booking",
+        "Patient Messaging",
+      ],
+    },
     {
       heading: "Medicines & Diagnostics",
-      titles: ["Choose Pharmacy", "Laboratory Information Network"],
+      titles: [
+        "Choose Pharmacy",
+        "Electronic Prescribing and Medicines Administration",
+        "Laboratory Information Network",
+      ],
+    },
+    {
+      heading: "Primary & Community Care",
+      titles: [
+        "Community Pharmacy Referrals",
+        "GP Clinical Systems Modernisation",
+      ],
     },
     {
       heading: "Single Record",
-      titles: ["Welsh Clinical Portal", "Welsh Nursing Care Record"],
+      titles: [
+        "Shared Care Record",
+        "Welsh Clinical Portal",
+        "Welsh Nursing Care Record",
+      ],
+    },
+    {
+      heading: "Urgent & Clinical Platforms",
+      titles: ["Urgent Care Triage & Handover"],
     },
     { heading: "No product family", titles: ["National Data Resource"] },
   ])
-  await expect(main.getByText("Not published", { exact: true })).toHaveCount(2)
-  // Neither the retired roadmap nor Cwm Aur's.
-  for (const other of ["Welsh Patient Administration", "District Nursing"]) {
+  await expect(main.getByText("Not published", { exact: true })).toHaveCount(6)
+  // Neither retired roadmaps nor another tenant's.
+  for (const other of [
+    "Welsh Patient Administration",
+    "Fax Referral Gateway",
+    "District Nursing",
+    "Systemic Anti-Cancer Therapy Prescribing",
+  ]) {
     await expect(page.getByText(other)).toHaveCount(0)
   }
   const navigation = page.getByRole("navigation", { name: "Roadmaps" })
   for (const { titles } of groups) {
     for (const title of titles) {
       await expect(
-        navigation.getByRole("link", { name: title ?? "", exact: true }),
+        navigation.getByRole("link", {
+          name: new RegExp(
+            `^${escapeRegExp(title ?? "")}(?:, Unpublished draft changes)?$`,
+          ),
+        }),
       ).toBeVisible()
     }
   }
+  await expect(
+    navigation.getByRole("link", {
+      name: "Patient Messaging, Unpublished draft changes",
+      exact: true,
+    }),
+  ).toBeVisible()
 
   await main.getByRole("link", { name: "NHS Wales App" }).click()
 

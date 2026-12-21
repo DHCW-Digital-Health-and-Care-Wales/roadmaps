@@ -46,6 +46,7 @@ from roadmaps_api.models import (
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
+    RoadmapScratch,
     Role,
     RolePermission,
     SignInTransaction,
@@ -54,6 +55,7 @@ from roadmaps_api.models import (
     Tenant,
     TenantScope,
 )
+from roadmaps_api.services.roadmap_scratches import read_stored_scratch
 from roadmaps_api.settings import ENV, SettingsError
 from roadmaps_api.sheets_import.sources import DirectorySource
 from roadmaps_api.sheets_import.spreadsheet import read_spreadsheet
@@ -66,8 +68,11 @@ from tools.seed import (
     CWM_AUR_SLUG,
     DEFAULT_SEED,
     DHCW_SLUG,
+    GLAN_MOR_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
+    TENANT_INVITATIONS,
+    TENANT_SPECS,
     derive_invitation_token,
     hash_invitation_token,
     run_seed,
@@ -101,6 +106,7 @@ ORM_MODELS: tuple[type[Base], ...] = (
 )
 ALL_SEEDED_MODELS = (
     *ORM_MODELS,
+    RoadmapScratch,
     ChangeSet,
     ChangeSummary,
     ChangeSetSignoff,
@@ -119,6 +125,7 @@ class _ChangeSetRow:
 @dataclass(frozen=True)
 class _DatabaseSnapshot:
     orm_rows: dict[type[Base], list[tuple[Any, ...]]]
+    scratches: list[tuple[Any, ...]]
     change_sets: list[_ChangeSetRow]
     summaries: list[tuple[Any, ...]]
     snapshots: list[tuple[Any, ...]]
@@ -201,8 +208,12 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         "   ON pinned.tenant_id = sn.tenant_id AND pinned.id = sn.change_set_id"
         " ORDER BY p.id"
     ).fetchall()
+    scratches = connection.execute(
+        "SELECT * FROM public.roadmap_scratches ORDER BY tenant_id, roadmap_id, person_id"
+    ).fetchall()
     return _DatabaseSnapshot(
         orm_rows=orm_rows,
+        scratches=scratches,
         change_sets=change_sets,
         summaries=summaries,
         snapshots=snapshots,
@@ -246,7 +257,11 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
         assert harness.count_rows(worker_database, empty_model) == 0, empty_model.__tablename__
 
     with harness.admin_session(worker_database) as session:
-        assert set(session.scalars(select(Tenant.slug))) == {DHCW_SLUG, CWM_AUR_SLUG}
+        assert set(session.scalars(select(Tenant.slug))) == {
+            DHCW_SLUG,
+            CWM_AUR_SLUG,
+            GLAN_MOR_SLUG,
+        }
         dhcw_categories = session.execute(
             select(Category.key, Category.position)
             .join(Tenant, Tenant.id == Category.tenant_id)
@@ -256,6 +271,35 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
         # Every identity, named or generated, is the loopback mock's, on a reserved domain.
         identities = session.execute(select(Identity.issuer, Identity.email)).all()
         invitation_emails = list(session.scalars(select(Invitation.email)))
+        # Every seeded scratch must pass the API's own stored-scratch validator.
+        scratches = list(session.scalars(select(RoadmapScratch)))
+        for row in scratches:
+            read_stored_scratch(row)
+        # Every roadmap publication/draft state exists in the seeded database.
+        latest_rev = dict(
+            session.execute(
+                select(Snapshot.scope_id, Snapshot.id)
+                .join(
+                    ChangeSet,
+                    (ChangeSet.tenant_id == Snapshot.tenant_id)
+                    & (ChangeSet.id == Snapshot.change_set_id),
+                )
+                .where(Snapshot.scope == "roadmap")
+                .order_by(Snapshot.scope_id, ChangeSet.revision.asc())
+            ).all()
+        )
+        active_pubs = dict(
+            session.execute(
+                select(Publication.roadmap_id, Publication.snapshot_id).where(
+                    Publication.ended_at.is_(None)
+                )
+            ).all()
+        )
+        ended_pub_roadmaps = set(
+            session.scalars(select(Publication.roadmap_id).where(Publication.ended_at.is_not(None)))
+        )
+        active_roadmaps = list(session.scalars(select(Roadmap).where(Roadmap.retired_at.is_(None))))
+        item_counts = dict(session.execute(select(RoadmapItem.roadmap_id, RoadmapItem.id)).all())
     # DHCW's categories are the public site's, under its keys and in its order (STY-157 S7).
     assert dhcw_categories == [
         (key, position) for position, key in enumerate(public_site_category_ids(), start=1)
@@ -264,6 +308,15 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
     assert all(
         email.endswith(".example")
         for email in [*(email for _issuer, email in identities), *invitation_emails]
+    )
+    assert any(active_pubs.get(r.id) == latest_rev[r.id] for r in active_roadmaps)
+    assert any(
+        r.id in active_pubs and active_pubs[r.id] != latest_rev[r.id] for r in active_roadmaps
+    )
+    assert any(r.id not in active_pubs and r.id in ended_pub_roadmaps for r in active_roadmaps)
+    assert any(
+        r.id not in active_pubs and r.id not in ended_pub_roadmaps and r.id not in item_counts
+        for r in active_roadmaps
     )
 
 
@@ -285,6 +338,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
         assert first_snapshot.orm_rows[model] == second_snapshot.orm_rows[model], (
             model.__tablename__
         )
+    assert first_snapshot.scratches == second_snapshot.scratches
     assert first_snapshot.change_sets == second_snapshot.change_sets
     assert first_snapshot.summaries == second_snapshot.summaries
     assert first_snapshot.snapshots == second_snapshot.snapshots
@@ -298,6 +352,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
 
     assert other_result.tenants == first_result.tenants
     assert other_result.personas == first_result.personas
+    assert other_snapshot.scratches == first_snapshot.scratches
     for model in (RoadmapItem, ItemTag, ItemOrganisation):
         assert other_snapshot.orm_rows[model] == first_snapshot.orm_rows[model], model.__tablename__
     assert [inv.raw_token for inv in other_result.invitations] != [
@@ -348,20 +403,19 @@ def test_invitations_store_only_sha256_hashes_and_cli_prints_summary_without_log
     summary_text = "\n".join(stdout_lines[1:])
 
     # Inspect the rows the CLI subprocess itself wrote without reseeding.
+    all_templates = [t for templates in TENANT_INVITATIONS.values() for t in templates]
     pending_from_stdout = dict(PENDING_TOKEN_PATTERN.findall(summary_text))
-    assert set(pending_from_stdout) == {
-        "invite.pending@dhcw.example",
-        "invite.pending@cwm-aur.example",
-    }
-    revoked_token = derive_invitation_token(DEFAULT_SEED, "dhcw:revoked")
-    expired_token = derive_invitation_token(DEFAULT_SEED, "dhcw:expired")
+    expected_pending = {t.email for t in all_templates if t.status == "pending"}
+    assert set(pending_from_stdout) == expected_pending
     expected_tokens = {
-        **pending_from_stdout,
-        "invite.revoked@dhcw.example": revoked_token,
-        "invite.expired@dhcw.example": expired_token,
+        t.email: derive_invitation_token(DEFAULT_SEED, t.label) for t in all_templates
     }
-    assert revoked_token not in summary_text
-    assert expired_token not in summary_text
+    for template in all_templates:
+        token = expected_tokens[template.email]
+        if template.status == "pending":
+            assert pending_from_stdout[template.email] == token
+        else:
+            assert token not in summary_text
 
     with harness.admin_session(worker_database) as session:
         stored_hashes = dict(session.execute(select(Invitation.email, Invitation.token_hash)).all())
@@ -411,7 +465,7 @@ def test_non_superuser_refusal_leaves_data_untouched_and_pghostaddr_is_pinned(
     monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
     monkeypatch.setenv("PGCONNECT_TIMEOUT", "2")
     result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
-    assert {t.slug for t in result.tenants} == {DHCW_SLUG, CWM_AUR_SLUG}
+    assert {t.slug for t in result.tenants} == {spec.slug for spec in TENANT_SPECS}
 
 
 @pytest.mark.usefixtures("database_url")
@@ -466,6 +520,7 @@ def test_access_only_seeds_people_and_access_leaving_lists_and_roadmaps_for_an_i
         Roadmap,
         RoadmapItem,
         RoadmapAssignment,
+        RoadmapScratch,
         Publication,
         Snapshot,
     ):

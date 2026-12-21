@@ -162,6 +162,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-138](chores/CHO-138-remove-cho-119-refactoring-bloat-in-roadmap-pages-and-members.md)                                          | Remove `CHO-119` refactoring bloat (return-bag hooks, `cog 0` shells, prop-drilling chains, 5-file write split) in roadmap pages, history panel and members (`CHO-126`, `CHO-127`, `CHO-129`)             | Done     |
 | [CHO-139](chores/CHO-139-remove-cho-119-refactoring-bloat-in-roadmaps-api-infrastructure.md)                                        | Remove `CHO-119` refactoring bloat (single-caller sub-stores, stateless resource factories, facade/hydration return bags) in `apps/editor/src/infrastructure/roadmaps-api/` (`CHO-130`–`CHO-132`)         | Done     |
 | [CHO-140](chores/CHO-140-remove-cho-119-refactoring-bloat-in-test-fixtures-and-workspace-scripts.md)                                | Remove `CHO-119` refactoring bloat (`FakeApi` callback bags/sprawl, test helper bags/duplication, extra IPC round-trip and script wrappers) in test fixtures and workspace scripts (`CHO-096`, `CHO-133`) | Done     |
+| [CHO-142](chores/CHO-142-expand-editor-seeded-data-and-refactor-seeder.md)                                                          | Expand editor seeded test data across three tenants (`dhcw`, `cwm-aur`, `glan-mor`) with rich families, roadmaps, items, snapshots, scratches and multi-tenant users, and refactor the seeder             | Done     |
 
 ## Defects
 

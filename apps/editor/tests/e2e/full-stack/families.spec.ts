@@ -32,22 +32,61 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
       roadmaps: await entry.getByRole("link").allTextContents(),
     })
   }
-  // Not the retired Welsh Patient Administration System, though it is Single Record's.
+  // Active families only (not retired Legacy Hospital Records) and active roadmaps only.
   expect(entries).toEqual([
+    {
+      name: "Data & Analytics",
+      details: ["Welsh: Data a Dadansoddeg", "#005aa8"],
+      roadmaps: ["Cancer Informatics Platform", "Population Health Analytics"],
+    },
     {
       name: "Digital Services for the Public",
       details: ["Welsh: Gwasanaethau Digidol Cyhoeddus", "#7b2d8e"],
-      roadmaps: ["NHS Wales App"],
+      roadmaps: [
+        "Outpatient Appointment Booking",
+        "NHS Wales App",
+        "Patient Messaging",
+      ],
+    },
+    {
+      name: "Digital Standards & Interoperability",
+      details: [
+        "Welsh: Safonau Digidol a Rhyngweithrededd",
+        "#475569",
+        "No roadmaps",
+      ],
+      roadmaps: [],
     },
     {
       name: "Medicines & Diagnostics",
       details: ["Welsh: Meddyginiaethau a Diagnosteg", "#006747"],
-      roadmaps: ["Choose Pharmacy", "Laboratory Information Network"],
+      roadmaps: [
+        "Choose Pharmacy",
+        "Electronic Prescribing and Medicines Administration",
+        "Laboratory Information Network",
+      ],
+    },
+    {
+      name: "Primary & Community Care",
+      details: ["Welsh: Gofal Sylfaenol a Chymunedol", "#b85000"],
+      roadmaps: [
+        "Community Pharmacy Referrals",
+        "GP Clinical Systems Modernisation",
+      ],
     },
     {
       name: "Single Record",
       details: ["Welsh: Cofnod Sengl", "#12a3c9"],
-      roadmaps: ["Welsh Clinical Portal", "Welsh Nursing Care Record"],
+      roadmaps: [
+        "Shared Care Record",
+        "Welsh Clinical Portal",
+        "Welsh Nursing Care Record",
+      ],
+    },
+    {
+      name: "Urgent & Clinical Platforms",
+      details: ["Welsh: Llwyfannau Brys a Chlinigol", "#8c1d40"],
+      roadmaps: ["Urgent Care Triage & Handover"],
     },
   ])
   await expect(

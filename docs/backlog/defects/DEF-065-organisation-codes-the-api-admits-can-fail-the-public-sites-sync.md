@@ -73,11 +73,14 @@ Re-verified at `263eb5cc2` across the full refactor seam:
   `features/roadmaps/` (`sort-organisations.ts`, `components/item-fields.tsx`,
   `dialogs/item-form.tsx`, `families/organisations-section.tsx`,
   `editing/unlisted-names.ts`, `editing/conflicts.ts`,
-  `dialogs/conflict-review-dialog.tsx`) and `i18n/locales/` (`en.ts`, `cy.ts`).
+  `editing/conflict-review-dialog.tsx`) and `i18n/locales/` (`en.ts`, `cy.ts`).
 
 ## Acceptance criteria
 
 ### S1: The API refuses a code the public site could not tell apart
+
+_(Superseded by D1 and S2 below — immutable `organisations.key` lets both `PI` and `P&I`
+sync cleanly instead of refusing the pair.)_
 
 **Given** a tenant with an organisation coded `PI`
 **When** another organisation coded `P&I` is written for that tenant
@@ -122,8 +125,14 @@ into `apps/public-site` (in API or Google Sheets mode)
   refine in `roadmap-schema.ts` are deleted and replaced by one shared cross-roadmap
   key-consistency check covering both `categories` and `organisations` (plus unique keys
   within each roadmap and every `item.organisations` key present in the roadmap's
-  organisations); a unit test pins all 14 built-in keys to `BUILT_IN_GROUPS`; any two
-  distinct organisations the API holds sync cleanly by construction
+  organisations); a unit test pins all 14 built-in keys to `BUILT_IN_GROUPS`; a regression
+  test proves two organisations whose abbreviations fold alike (e.g. `PI` and `P&I`, with
+  distinct keys) both named by published roadmaps sync cleanly through
+  `ROADMAPS_SOURCE=api`, `?org=` tells them apart, and an unpublish still propagates
+  (unique keys eliminate filter-ID collisions by construction; non-ASCII whitespace /
+  invisible-character safety on future `STY-243` writes is held by hard prerequisite
+  `CHO-080`'s `wire.VISIBLE_TEXT`, since PostgreSQL `btrim()` strips ASCII spaces alone
+  whereas `roadmap-schema.ts`'s `nonEmpty` uses JavaScript `trim()`)
 - Google Sheets mode stays working with zero changes to live Google Sheets:
   `sheet-lists.ts`, `sheets_import/lists.py` and
   `apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts` retain an
@@ -215,34 +224,48 @@ Welsh
   2. WAST short name: `"Welsh Ambulance Services"` / `"Gwasanaethau Ambiwlans Cymru"`.
   3. HEIW short name: `"HEIW"` / `"AaGIC"`, with `ItemForm` checkboxes omitting the
      parenthesised abbreviation whenever the displayed abbreviation matches the displayed
-     short name (so HEIW renders `"HEIW"` / `"AaGIC"`, never `"HEIW (HEIW)"` /
-     `"AaGIC (AaGIC)"`).
+     short name (so English renders `"HEIW"` rather than `"HEIW (HEIW)"`, and Welsh
+     renders `"AaGIC"` when `"AaGIC"` is cited as `abbreviation_cy`, or `"AaGIC (HEIW)"`
+     if `abbreviation_cy` remains `NULL` and falls back to `"HEIW"`).
 
-### S5: Pre-launch `'lists'` snapshot v3 update ahead of `CHO-134`, contracts, ADRs, glossary and PR delivery stay in step
+### S5: Pre-launch `'lists'` snapshot routine update ahead of `CHO-134`, contracts, ADRs, glossary and PR delivery stay in step
 
 **Given** `DEF-065` landing ahead of `CHO-134` with zero production data
 **When** `DEF-065` is delivered
 **Then**:
 
-- The migration replaces `sign_off_lists_change_set_internal` (`schema_version = 3` in
-  place, before `CHO-134` defines `schema_version = 4` once without `tags`) and
-  `record_lists_change_summary`'s `organisations` allow-list (`key`, `abbreviation_en`,
-  `abbreviation_cy`, `short_name_en`, `short_name_cy`, `name_en`, `name_cy`, `national`,
-  `retired_at`), verified by real-PostgreSQL integration tests (`test_snapshots.py`,
-  `test_lists_change_sets.py`, `test_public_read.py`, `test_sheets_import.py`,
-  `test_schema_and_privileges.py`, `test_migrations.py`, `test_plpgsql_check.py`)
+- The migration replaces `sign_off_lists_change_set_internal` (keeping
+  `schema_version = 3` for new pre-launch snapshots without rewriting any stored immutable
+  `public.snapshots` rows, before `CHO-134` defines `schema_version = 4` once without
+  `tags`) and `record_lists_change_summary`'s `organisations` allow-list (`key`,
+  `abbreviation_en`, `abbreviation_cy`, `short_name_en`, `short_name_cy`, `name_en`,
+  `name_cy`, `national`, `retired_at`), verified by real-PostgreSQL integration tests
+  (`test_snapshots.py`, `test_lists_change_sets.py`, `test_public_read.py`,
+  `test_sheets_import.py`, `test_schema_and_privileges.py`, `test_migrations.py`,
+  `test_plpgsql_check.py`)
+- The migration's module docstring and PR _Operations_ section record the owner-accepted
+  pre-launch waiver of `ADR-017`'s N-1 migration-compatibility rule (dropping `code` and
+  replacing `short_name` in one revision rather than expand/contract, because no
+  production service or data exists yet and hosted `dev` is fake-data-only) together with
+  the required deploy order (migrate and deploy the API before building or syncing
+  `apps/public-site` with `ROADMAPS_SOURCE=api`)
 - `pnpm api:contract` regenerates `openapi.json`, `openapi-public.json` and
   `@roadmaps/api-types` with zero drift
 - Delivery updates:
+  - `ADR-008` (record the single-`lang` `<option>` exception for `org-filter-disclosure.tsx`
+    and editor option labels);
   - `ADR-014` (replace `code` and English-only `shortName` with immutable `key`, optional
     bilingual `abbreviation`, bilingual `shortName` and interface-language sorting);
   - `ADR-015` (immutable `organisations.key` beside `categories.key`, optional bilingual
     `abbreviation` with `en` and `coalesce(cy, en)` uniqueness across active and retired
-    rows, bilingual `short_name`, and updated `'lists'` organisation snapshot/summary
-    columns);
-  - `ADR-017` (`_STY-157 amendments_`: `organisation.code` → `organisation.key`);
+    rows, bilingual `short_name`, updated `'lists'` organisation snapshot/summary columns,
+    and the pre-launch two-shape v3 exception matching `CHO-134`'s v4-only rule);
+  - `ADR-017` (`_STY-157 amendments_`: `organisation.code` → `organisation.key`, plus the
+    pre-launch destructive-migration waiver);
   - `docs/GLOSSARY.md` (**Organisation**: full name, short name, optional abbreviation,
     immutable `key`; _Avoid_: `code`, since ODS codes are distinct);
+  - `docs/operations/replacing-google-sheets.md` (`listOrganisations` fields and
+    `unknownOrganisationCodes` → `unknownOrganisations`);
   - `apps/public-site/README.md` (document `<slug>/roadmap.json`'s `key` and
     `abbreviation` contract and remove the Welsh short-name limitation note).
 - The PR states all shared data-source contract changes (`PublicOrganisationResponse`,
@@ -273,10 +296,10 @@ None.
   Explicit built-in keys (`national`, `abuhb`, …, `pi`) preserve live `?org=` bookmarks
   and `BUILT_IN_GROUPS`; Google Sheets adapters hold sheet cell spellings (`sheetValue` /
   `sheet_code`) inside infrastructure (`ADR-002`) so live spreadsheets need zero changes.
-  Future `POST /organisations` (`STY-243`) derives `key` once following whatever rule
-  `STY-242` Q1 settles for `categories.key` (from `abbreviation.en` when set, else
-  `shortName.en` / `name.en`), and tenant `GET /organisations` exposes `key` only if
-  `STY-242` Q4 exposes category `key`.
+  Future `POST /organisations` (`STY-243`) derives `key` once per `STY-243` Q2 (paired
+  with `STY-242` Q1 to settle source-field order, separator folding, empty-derivation
+  fallback, 64-char suffix truncation and built-in key collisions together), and tenant
+  `GET /organisations` exposes `key` only if `STY-242` Q4 exposes category `key`.
 - **D2** (owner, 2026-12-20 & 2026-12-21, grilling R1 #2a, R2 #1a & #2b, R3 #1a & #3a,
   with Opus): Rename `organisations.code` everywhere to optional bilingual `abbreviation`
   (`abbreviation_en`, `abbreviation_cy` via `_optional_bilingual_checks({"abbreviation": 32})`,
@@ -311,10 +334,15 @@ None.
   duplicate parenthesised abbreviations in `ItemForm` checkboxes when displayed
   abbreviation equals displayed short name.
 - **D4** (owner, 2026-12-20 & 2026-12-21, grilling R1 #3a, R2 #3a, R3 #2a, with Opus):
-  Deliver D1–D3 as **one three-commit `DEF-065` PR** sequenced **ahead of `CHO-134`** so
-  `DEF-065` updates pre-launch v3 `'lists'` snapshots in place and `CHO-134` then freezes
-  `schema_version = 4` once with zero throwaway v5 bump; update `ADR-014`, `ADR-015`,
-  `ADR-017`, `docs/GLOSSARY.md` and `apps/public-site/README.md` on delivery.
+  Deliver D1–D3 as **one three-commit `DEF-065` PR** sequenced **ahead of `CHO-134`**,
+  accepting a pre-launch single-revision destructive migration waiver of `ADR-017`'s N-1
+  compatibility rule (dropping `code` and replacing `short_name` directly since no
+  production service or data exists, migrating/deploying the API before syncing the public
+  site) and updating `sign_off_lists_change_set_internal` at `schema_version = 3` without
+  rewriting stored `public.snapshots` rows so `CHO-134` freezes `schema_version = 4` once
+  with zero throwaway v5 bump; update `ADR-008`, `ADR-014`, `ADR-015`, `ADR-017`,
+  `docs/GLOSSARY.md`, `docs/operations/replacing-google-sheets.md` and
+  `apps/public-site/README.md` on delivery.
 - **D5** (owner, 2026-12-21, grilling R3, with Opus): Expand the shared-lists UX prototype
   (`shared-lists-ux-analysis`) to design an intuitive bilingual English/Welsh editing
   pattern for Organisations' three bilingual pairs (`Full name`, `Short name`, optional

@@ -30,12 +30,13 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
   scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
 - [STY-242 Q1, Q4](STY-242-tenant-category-create-and-update-api.md#open-questions) — category
-  key derivation (including built-in key collisions; also binds `organisations.key` in
-  `STY-243` per `DEF-065` D1) and read order / `key` exposure.
-- [STY-243 Q1](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
-  optional bilingual organisation `abbreviation` mutability on `PATCH` (deferred to story
-  grilling; recommended editable now that `DEF-065` adds immutable `organisations.key` and
-  closes former Q4 as moot).
+  key derivation (including built-in key collisions; paired with `STY-243` Q2 per
+  `DEF-065` D1) and read order / `key` exposure.
+- [STY-243 Q1–Q2](STY-243-tenant-organisation-create-and-update-api.md#open-questions) —
+  optional bilingual organisation `abbreviation` mutability on `PATCH` (recommended
+  editable now that `DEF-065` adds immutable `organisations.key` and closes former Q4 as
+  moot) and `organisations.key` derivation (paired with `STY-242` Q1, covering source
+  order, separator folding, empty fallback, truncation and `BUILT_IN_GROUPS` collisions).
 - [STY-244 Q1, Q3, Q4](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
   — retired-entry read contract, active-reference retirement and retired-entry `PATCH`.
 - [STY-252 Q1–Q4](STY-252-tenant-tags-read-api.md#open-questions) — `GET /tags` usage
@@ -159,10 +160,10 @@ _Post-parity `EPC-026` Tenant Admin category and organisation stories opened (20
   publications), generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`,
   guarded by `lists:edit`, `FOR SHARE` `hold_caller_membership`, `CHO-080`, `CHO-134` (`schema_version = 4` snapshots) and `CHO-082` (`200` cap).
 - **`STY-243` (organisation writes, after `DEF-065`)**: Admin-only
-  `POST`/`PATCH /organisations` (deriving immutable `organisations.key` per `STY-242` Q1,
-  bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation` with
-  `DEF-065`'s `en`/`cy` displayed uniqueness, per-field conflicts, `CHO-082`'s `200` cap
-  and `hold_caller_membership` guard) and `GET /organisations/{id}/usage` (draft and
+  `POST`/`PATCH /organisations` (deriving immutable `organisations.key` per `STY-243` Q2 /
+  `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`
+  with `DEF-065`'s `en`/`cy` displayed uniqueness, per-field conflicts, `CHO-082`'s `200`
+  cap and `hold_caller_membership` guard) and `GET /organisations/{id}/usage` (draft and
   pinned-publication roadmaps and items).
 - **`STY-244` (category & organisation retire/reinstate)**: Admin-only
   `POST …/retire` and `…/reinstate` for categories and organisations (keeping names, keys

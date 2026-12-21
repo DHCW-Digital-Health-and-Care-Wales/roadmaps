@@ -87,12 +87,13 @@ review):
 - **Organisation identity refactor before tag-history decoupling and list caps (`DEF-065`
   → `CHO-134` → `CHO-082`)**: `DEF-065` lands ahead of `CHO-134` to add immutable
   `organisations.key`, rename `code` to optional bilingual `abbreviation` and promote
-  `short_name` to bilingual (updating pre-launch v3 `'lists'` snapshots in place);
-  `CHO-134` then moves `tags` out of `'lists'` snapshots (`schema_version = 4` freezing
-  families, categories and `DEF-065`'s final organisation shape once, with tag history in
-  `change_summaries`) ahead of `CHO-082` so `CHO-082`'s `10,000`-tag ceiling carries no
-  `O(N²)` snapshot growth and `STY-242`–`STY-244` build directly against
-  `schema_version = 4`.
+  `short_name` to bilingual (updating `sign_off_lists_change_set_internal` at
+  `schema_version = 3` without rewriting stored snapshots, under an owner-accepted
+  pre-launch `ADR-017` migration waiver); `CHO-134` then moves `tags` out of `'lists'`
+  snapshots (`schema_version = 4` freezing families, categories and `DEF-065`'s final
+  organisation shape once, with tag history in `change_summaries`) ahead of `CHO-082` so
+  `CHO-082`'s `10,000`-tag ceiling carries no `O(N²)` snapshot growth and `STY-242`–
+  `STY-244` build directly against `schema_version = 4`.
 - **Welsh reference-list fields**: Families, Categories and Organisations edit short
   official English + optional Welsh pairs now (including Organisations' `Full name`,
   `Short name` and optional `Abbreviation` per `DEF-065` D2–D3; layout and intuitive
@@ -125,7 +126,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                             | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `DEF-065`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`). |
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                                                                    |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories`, `GET /categories/{id}/usage`, generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`.                                                                                                                                        |
-| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`, per-field conflicts) and `GET /organisations/{id}/usage`.                                                                           |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-243` Q2 / `STY-242` Q1, bilingual `name`, bilingual `shortName`, optional bilingual `abbreviation`, per-field conflicts) and `GET /organisations/{id}/usage`.                                                            |
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs and retired-entry reads.                                                                                                                                                      |
 | 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Grill and add `GET /tags` returning active tenant tags (`tenant_member()`, bounded by `CHO-082`) ahead of `STY-253` and future tenant-wide tag search (`IDA-010`).                                                                                                               |
 | 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Settle on the right-hand side panel in `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and dialog mode.                                                                                                                                                 |

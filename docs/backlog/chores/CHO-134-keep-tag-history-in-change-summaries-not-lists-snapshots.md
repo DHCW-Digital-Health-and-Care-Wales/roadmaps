@@ -44,8 +44,8 @@ Originally recorded at `1a1695dd2` and re-verified at `40a3e75ef`:
 
 ### S1: `'lists'` snapshots (`schema_version = 4`) exclude `tags`, tag-only and empty writes store no snapshot, and unused definer `tags` read access is revoked
 
-**Given** an upgraded PostgreSQL 18 database with a new upgrade-only Alembic migration
-(`0022_<slug>`, `<= 32` chars for `alembic_version.version_num`) that replaces
+**Given** an upgraded PostgreSQL 18 database with the next upgrade-only Alembic migration
+after `DEF-065` (e.g. `0023_<slug>`, `<= 32` chars for `alembic_version.version_num`) that replaces
 `sign_off_lists_change_set_internal` under `roadmaps_history_definer` (`ddl.as_definer`),
 never rewrites existing `public.snapshots` rows, and in the same migration transaction
 (after replacing the function, running as `roadmaps_owner` outside `ddl.as_definer` —
@@ -235,11 +235,12 @@ production data ahead of go-live
   existing `ORDER BY change_summaries.id`).
 - **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D4, with Opus): Sequence
   [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-  ahead of `CHO-134` so `DEF-065` updates pre-launch v3 `'lists'` snapshots in place with
-  immutable `organisations.key`, optional bilingual `abbreviation_{en,cy}` and bilingual
-  `short_name_{en,cy}`, and `CHO-134` then takes the next upgrade-only migration revision
-  after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4` once with those
-  final organisation columns and zero throwaway v5 bump.
+  ahead of `CHO-134` so `DEF-065` updates `sign_off_lists_change_set_internal` at
+  `schema_version = 3` (without rewriting any stored immutable `public.snapshots` rows)
+  with immutable `organisations.key`, optional bilingual `abbreviation_{en,cy}` and
+  bilingual `short_name_{en,cy}`, and `CHO-134` then takes the next upgrade-only
+  migration revision after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4`
+  once with those final organisation columns and zero throwaway v5 bump.
 
 ## Out of scope
 

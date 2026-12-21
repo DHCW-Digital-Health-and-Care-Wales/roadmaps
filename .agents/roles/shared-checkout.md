@@ -23,5 +23,5 @@ and other reviewers read the same files. Leave it exactly as found:
   reinstall the shared `node_modules`.
 - When recommending that a wrapper, hook, cast or annotation be removed without
   running the app's linter or typechecker, say that the check wasn't run so the
-  author knows whether static rules still allow the cut.
+  author verifies it before cutting.
 - Send your report as your final message; write no report files.

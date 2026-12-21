@@ -294,6 +294,29 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     assert "st-&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;" in picker.text
 
 
+def test_picker_groups_all_three_tenants_and_marks_ended_multi_tenant_roles() -> None:
+    with _hosted_client() as client:
+        html = client.get("/authorize", params=_auth_params()).text
+
+    dhcw_pos = html.index("Digital Health and Care Wales")
+    cwm_aur_pos = html.index("Cwm Aur Health Board")
+    glan_mor_pos = html.index("Glan Môr Specialist Care Trust")
+    multi_pos = html.index("Multiple tenants")
+    assert dhcw_pos < cwm_aur_pos < glan_mor_pos < multi_pos
+
+    # Ieuan (`cross_trust_lead`) is active in Glan Môr and DHCW but ended in Cwm Aur, so his
+    # button is not muted as a locked-out edge case and marks only the ended tenant.
+    match = re.search(
+        r'<button[^>]*value="cross_trust_lead"[^>]*>.*?</button>', html, flags=re.DOTALL
+    )
+    assert match is not None
+    button_html = match.group(0)
+    assert 'class="persona-btn"' in button_html
+    assert '<span class="badge">glan-mor: product_lead</span>' in button_html
+    assert '<span class="badge">dhcw: product_lead</span>' in button_html
+    assert '<span class="badge badge-warn">cwm-aur: viewer (ended)</span>' in button_html
+
+
 @pytest.mark.parametrize(
     "redirect_uri",
     [

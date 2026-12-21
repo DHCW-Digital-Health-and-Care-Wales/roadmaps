@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import TextClause, select, text
@@ -47,7 +47,6 @@ from roadmaps_api.models import (
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
-    RoadmapScratch,
     Role,
     RolePermission,
     SignInTransaction,
@@ -64,7 +63,6 @@ from roadmaps_api.repositories.change_set import (
     RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind
-from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION
 from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import request_hash_for
@@ -86,7 +84,7 @@ class _InternalRoutines:
 _ACCESS_INTERNAL = _InternalRoutines(
     open=text(
         "SELECT change_set_id FROM public.open_access_change_set_internal("
-        " :tenant_id, 'access_change', 'system', NULL, 'seed',"
+        " :tenant_id, 'access_change', :actor_kind, NULL, :actor_ref,"
         " :idempotency_key, :request_hash, :note, NULL)"
     ),
     sign_off=text("SELECT public.sign_off_access_change_set_internal(:tenant_id, :change_set_id)"),
@@ -326,21 +324,6 @@ class ItemOrganisationInput:
     item_organisation_id: UUID | None = None
 
 
-@dataclass(frozen=True, kw_only=True)
-class RoadmapScratchInput:
-    """A person's private scratch of a roadmap (never history, opens no change set)."""
-
-    tenant_id: UUID
-    roadmap_id: UUID
-    person_id: UUID
-    base_revision: int
-    version: UUID
-    payload: dict[str, Any]
-    created_at: datetime
-    schema_version: int = SCRATCH_SCHEMA_VERSION
-    warned_at: datetime | None = None
-
-
 @dataclass(frozen=True)
 class SessionInput:
     person_id: UUID
@@ -407,13 +390,17 @@ def system_access_change_set(
     session: Session,
     tenant_id: UUID,
     request: ChangeSetRequest,
+    *,
+    actor_kind: Literal["system", "platform_job"] = "system",
+    actor_ref: str = "seed",
 ) -> Generator[UUID]:
-    """Opens and signs off an internal `'system'` (`'seed'`) access change set around writes."""
+    """Opens and signs off an internal `'system'` or `'platform_job'` access change set."""
     with _system_change_set(
         session,
         tenant_id,
         request,
         _ACCESS_INTERNAL,
+        {"actor_kind": actor_kind, "actor_ref": actor_ref},
     ) as change_set_id:
         yield change_set_id
 
@@ -977,25 +964,6 @@ def create_item_organisation(session: Session, data: ItemOrganisationInput) -> I
     session.add(link)
     session.flush()
     return link
-
-
-def create_roadmap_scratch(session: Session, data: RoadmapScratchInput) -> RoadmapScratch:
-    """Creates and flushes a `RoadmapScratch` outside any change set."""
-    scratch = RoadmapScratch(
-        tenant_id=data.tenant_id,
-        roadmap_id=data.roadmap_id,
-        person_id=data.person_id,
-        schema_version=data.schema_version,
-        base_revision=data.base_revision,
-        version=data.version,
-        payload=data.payload,
-        warned_at=data.warned_at,
-        created_at=data.created_at,
-        updated_at=data.created_at,
-    )
-    session.add(scratch)
-    session.flush()
-    return scratch
 
 
 def create_session(session: Session, data: SessionInput) -> AuthSession:

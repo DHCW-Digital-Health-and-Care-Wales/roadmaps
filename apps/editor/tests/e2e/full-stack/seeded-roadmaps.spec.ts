@@ -2,7 +2,7 @@ import { escapeRegExp } from "../../fixtures/escape-regexp"
 import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 // The tenant's roadmaps, read from the real API (STY-117 S4): the seed's DHCW roadmaps
-// (`apps/api/tools/seed/roadmaps.py`), through the proxy and the API's tenant scope,
+// (`apps/api/tools/seed/tenants/dhcw.py`), through the proxy and the API's tenant scope,
 // none of them retired and none of another tenant's.
 
 test("a Product Lead sees DHCW's roadmaps by family, and opens one (S4)", async ({

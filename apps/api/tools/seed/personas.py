@@ -5,17 +5,18 @@
 never drift (`STY-093` D11, `STY-106` D3).
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal
+from types import MappingProxyType
+from typing import Final
 
 from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.identity import LOCAL_MOCK_ISSUER
+from roadmaps_api.services.invitations import InvitationStatus
 
 DHCW_SLUG: Final = "dhcw"
 CWM_AUR_SLUG: Final = "cwm-aur"
 GLAN_MOR_SLUG: Final = "glan-mor"
-
-type InvitationStatus = Literal["pending", "revoked", "expired", "redeemed"]
 
 __all__ = [
     "CWM_AUR_SLUG",
@@ -33,6 +34,7 @@ __all__ = [
     "InvitationTemplate",
     "PersonaSpec",
     "TenantSpec",
+    "active_tenant_roles",
 ]
 
 
@@ -81,8 +83,8 @@ class PersonaSpec:
 
 
 NAMED_PERSONAS: Final[tuple[PersonaSpec, ...]] = (
-    # First ten kept in their original order so earlier deterministic IDs never shift
-    # (`STY-127` D4).
+    # Append new personas at the end only so no earlier persona's deterministic IDs shift
+    # (`STY-127` D4 — IDs derive from list position). First ten keep their original order.
     PersonaSpec(
         key="dhcw_admin_primary",
         display_name="Rhiannon Davies",
@@ -384,8 +386,22 @@ class InvitationTemplate:
     status: InvitationStatus
     invited_by: str | None = None
     platform_execution_id: str | None = None
-    revoked_by: str | None = None
     redeemed_by: str | None = None
+
+
+def active_tenant_roles() -> Mapping[tuple[str, str], ShippedRoleKey]:
+    """Immutable `(tenant_slug, persona_key) -> role` map for every active seeded member."""
+    roles: dict[tuple[str, str], ShippedRoleKey] = {}
+    for persona in NAMED_PERSONAS:
+        if persona.disabled:
+            continue
+        for tenant_slug, role_key in persona.memberships:
+            if tenant_slug not in persona.ended_in_tenants:
+                roles[(tenant_slug, persona.key)] = role_key
+    for slot in GENERATED_MEMBER_SLOTS:
+        for tenant_slug, role_key in slot.memberships:
+            roles[(tenant_slug, slot.key)] = role_key
+    return MappingProxyType(roles)
 
 
 TENANT_INVITATIONS: Final[dict[str, tuple[InvitationTemplate, ...]]] = {
@@ -417,7 +433,6 @@ TENANT_INVITATIONS: Final[dict[str, tuple[InvitationTemplate, ...]]] = {
             role_key=ShippedRoleKey.VIEWER,
             status="revoked",
             invited_by="dhcw_admin_primary",
-            revoked_by="dhcw_admin_primary",
         ),
         InvitationTemplate(
             label="dhcw:expired",
@@ -449,7 +464,6 @@ TENANT_INVITATIONS: Final[dict[str, tuple[InvitationTemplate, ...]]] = {
             role_key=ShippedRoleKey.ADMIN,
             status="revoked",
             invited_by="cwm_aur_admin",
-            revoked_by="cwm_aur_admin",
         ),
         InvitationTemplate(
             label="cwm-aur:expired",

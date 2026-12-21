@@ -6,17 +6,17 @@ Private companion to `tools.seed.seeder`: owns `_SeededRoadmap` state tracking f
 """
 
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, assert_never
 from uuid import UUID
 
 from sqlalchemy import Integer, Text, Uuid, column, delete, update, values
 from sqlalchemy.orm import Session
 
-from roadmaps_api.authz import ShippedRoleKey
+from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey
 from roadmaps_api.models import (
     ItemOrganisation,
     ItemTag,
@@ -25,10 +25,12 @@ from roadmaps_api.models import (
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
+    RoadmapScratch,
     Tenant,
 )
 from roadmaps_api.repositories.change_set import PersonRoadmapChangeKind
-from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
+from roadmaps_api.short_name import short_name_slug
 from tools.seed.deterministic import ANCHOR_TIME, deterministic_uuidv7
 from tools.seed.factories import (
     ChangeSetRequest,
@@ -38,28 +40,26 @@ from tools.seed.factories import (
     RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
-    RoadmapScratchInput,
     create_item_organisation,
     create_item_tag,
     create_publication,
     create_roadmap,
     create_roadmap_assignment,
     create_roadmap_item,
-    create_roadmap_scratch,
     end_publication,
     latest_roadmap_snapshot_id,
     person_access_change_set,
     person_roadmap_change_set,
     system_roadmap_change_set,
 )
+from tools.seed.personas import TENANT_PRIMARY_ADMIN
 from tools.seed.roadmaps import (
-    UNSET,
     Bilingual,
     PublishEvent,
     RetireEvent,
+    RoadmapEvent,
     RoadmapItemEdit,
     RoadmapItemSpec,
-    RoadmapMetadataEdit,
     RoadmapScratchSpec,
     RoadmapSpec,
     SaveEvent,
@@ -91,7 +91,7 @@ class SeedContext:
     now: datetime
     tenants: dict[str, Tenant]
     people: dict[str, Person]
-    active_roles: dict[tuple[str, str], ShippedRoleKey] = field(default_factory=dict)
+    active_roles: Mapping[tuple[str, str], ShippedRoleKey]
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,39 @@ class _SeededRoadmap:
     snapshots: dict[str, UUID] = field(default_factory=dict)
     publication: Publication | None = None
     active_leads: set[str] = field(default_factory=set)
+
+
+def assert_can_create_roadmap(
+    active_roles: Mapping[tuple[str, str], ShippedRoleKey],
+    tenant_slug: str,
+    persona_key: str,
+) -> ShippedRoleKey:
+    """Verifies `persona_key` holds `roadmaps:create` in `tenant_slug`, returning their role."""
+    role = active_roles.get((tenant_slug, persona_key))
+    if role is None or Permission.ROADMAPS_CREATE not in SHIPPED_ROLES[role]:
+        msg = f"Persona {persona_key!r} cannot create roadmaps in {tenant_slug}"
+        raise ValueError(msg)
+    return role
+
+
+def assert_can_edit_roadmap(
+    active_roles: Mapping[tuple[str, str], ShippedRoleKey],
+    tenant_slug: str,
+    persona_key: str,
+    *,
+    slug: str,
+    active_leads: set[str],
+) -> ShippedRoleKey:
+    """Verifies `persona_key` may edit `tenant_slug/slug`, returning their active role."""
+    role = active_roles.get((tenant_slug, persona_key))
+    perms = frozenset() if role is None else SHIPPED_ROLES[role]
+    can_edit = Permission.ROADMAPS_EDIT_ANY in perms or (
+        Permission.ROADMAPS_EDIT in perms and persona_key in active_leads
+    )
+    if role is None or not can_edit:
+        msg = f"Persona {persona_key!r} cannot edit {tenant_slug}/{slug}"
+        raise ValueError(msg)
+    return role
 
 
 def _pair(value: Bilingual | None) -> tuple[str | None, str | None]:
@@ -253,12 +286,22 @@ def _seed_roadmap_items(
 def _event_change_set(
     scope: _TenantScope,
     seeded: _SeededRoadmap,
-    event: SaveEvent | PublishEvent | UnpublishEvent | RetireEvent,
+    event: RoadmapEvent,
     *,
     event_index: int,
     kind: PersonRoadmapChangeKind,
 ) -> Generator[UUID]:
     ctx, tenant, roadmap = scope.ctx, scope.tenant, seeded.row
+    role = assert_can_edit_roadmap(
+        ctx.active_roles,
+        tenant.slug,
+        event.persona_key,
+        slug=roadmap.slug,
+        active_leads=seeded.active_leads,
+    )
+    if kind in {"publish", "unpublish"} and Permission.ROADMAPS_PUBLISH not in SHIPPED_ROLES[role]:
+        msg = f"Persona {event.persona_key!r} cannot publish {tenant.slug}/{roadmap.slug}"
+        raise ValueError(msg)
     with person_roadmap_change_set(
         ctx.session,
         tenant.id,
@@ -287,30 +330,6 @@ def _end_active_publication(
         seeded.publication = None
 
 
-def _apply_roadmap_metadata_edit(
-    roadmap: Roadmap, edit: RoadmapMetadataEdit, lists: TenantListIds, *, at: datetime
-) -> None:
-    if not isinstance(edit.title, type(UNSET)):
-        roadmap.title_en, roadmap.title_cy = edit.title.en, edit.title.cy
-    if not isinstance(edit.family, type(UNSET)):
-        roadmap.family_id = None if edit.family is None else lists.families[edit.family]
-    if not isinstance(edit.category, type(UNSET)):
-        roadmap.category_id = None if edit.category is None else lists.categories[edit.category]
-    if not isinstance(edit.status_label, type(UNSET)):
-        roadmap.status_label_en, roadmap.status_label_cy = _pair(edit.status_label)
-    if not isinstance(edit.product_lead, type(UNSET)):
-        roadmap.product_lead = edit.product_lead
-    if not isinstance(edit.last_updated, type(UNSET)):
-        roadmap.last_updated = edit.last_updated
-    if not isinstance(edit.vision, type(UNSET)):
-        roadmap.vision_en, roadmap.vision_cy = _pair(edit.vision)
-    if not isinstance(edit.service_description, type(UNSET)):
-        roadmap.service_description_en, roadmap.service_description_cy = _pair(
-            edit.service_description
-        )
-    roadmap.updated_at = at
-
-
 def _apply_item_edit(
     scope: _TenantScope,
     seeded: _SeededRoadmap,
@@ -319,20 +338,16 @@ def _apply_item_edit(
     at: datetime,
 ) -> None:
     row = seeded.items[edit.key]
-    if not isinstance(edit.title, type(UNSET)):
-        row.title_en, row.title_cy = edit.title.en, edit.title.cy
-    if not isinstance(edit.description, type(UNSET)):
-        row.description_en, row.description_cy = _pair(edit.description)
-    if not isinstance(edit.expected_outcome, type(UNSET)):
+    if edit.expected_outcome is not None:
         row.expected_outcome_en, row.expected_outcome_cy = _pair(edit.expected_outcome)
-    if not isinstance(edit.phase, type(UNSET)):
+    if edit.phase is not None:
         row.phase_en, row.phase_cy = _pair(edit.phase)
-    if not isinstance(edit.details, type(UNSET)):
+    if edit.details is not None:
         row.details_en, row.details_cy = _pair(edit.details)
-    if not isinstance(edit.placement, type(UNSET)) and edit.placement != row.placement:
+    if edit.placement is not None and edit.placement != row.placement:
         seeded.placements[row.placement].remove(edit.key)
         seeded.placements[edit.placement].append(edit.key)
-    if not isinstance(edit.tags, type(UNSET)):
+    if edit.tags is not None:
         scope.ctx.session.execute(
             delete(ItemTag).where(
                 ItemTag.tenant_id == scope.tenant.id,
@@ -343,7 +358,7 @@ def _apply_item_edit(
         scope.ctx.session.flush()
         _link_item_tags(scope, seeded, edit.key, edit.tags, at=at)
         seeded.item_tags[edit.key] = list(edit.tags)
-    if not isinstance(edit.organisations, type(UNSET)):
+    if edit.organisations is not None:
         scope.ctx.session.execute(
             delete(ItemOrganisation).where(
                 ItemOrganisation.tenant_id == scope.tenant.id,
@@ -389,6 +404,21 @@ def _sync_item_positions(scope: _TenantScope, seeded: _SeededRoadmap, *, at: dat
         session.refresh(row)
 
 
+def _apply_save_metadata(roadmap: Roadmap, event: SaveEvent, *, at: datetime) -> None:
+    changed = False
+    if event.status_label is not None:
+        roadmap.status_label_en, roadmap.status_label_cy = _pair(event.status_label)
+        changed = True
+    if event.last_updated is not None:
+        roadmap.last_updated = event.last_updated
+        changed = True
+    if event.vision is not None:
+        roadmap.vision_en, roadmap.vision_cy = _pair(event.vision)
+        changed = True
+    if changed:
+        roadmap.updated_at = at
+
+
 def _apply_save_event(
     scope: _TenantScope,
     seeded: _SeededRoadmap,
@@ -399,8 +429,7 @@ def _apply_save_event(
 ) -> None:
     session, tenant, roadmap = scope.ctx.session, scope.tenant, seeded.row
     with _event_change_set(scope, seeded, event, event_index=event_index, kind="save"):
-        if event.roadmap is not None:
-            _apply_roadmap_metadata_edit(roadmap, event.roadmap, scope.lists, at=at)
+        _apply_save_metadata(roadmap, event, at=at)
         for key in event.removed_items:
             row = seeded.items.pop(key)
             seeded.placements[row.placement].remove(key)
@@ -501,7 +530,7 @@ def _seed_roadmap_assignments(
 ) -> None:
     """Assigns each lead, then ends any marked `ended` in a second access change set."""
     ctx, tenant = scope.ctx, scope.tenant
-    admin_id = ctx.people[spec.assigned_by].id
+    admin_id = ctx.people[TENANT_PRIMARY_ADMIN[tenant.slug]].id
     ended: list[RoadmapAssignment] = []
     with person_access_change_set(
         ctx.session,
@@ -514,6 +543,12 @@ def _seed_roadmap_assignments(
         for index, assignment in enumerate(spec.assignments):
             assigned_at = at + timedelta(seconds=index)
             seeded = roadmaps[assignment.slug]
+            if assignment.persona_key in seeded.active_leads:
+                msg = (
+                    f"{assignment.persona_key!r} is already assigned to "
+                    f"{tenant.slug}/{assignment.slug} (auto-assigned on create)"
+                )
+                raise ValueError(msg)
             row = create_roadmap_assignment(
                 ctx.session,
                 RoadmapAssignmentInput(
@@ -548,38 +583,19 @@ def _seed_roadmap_assignments(
             row.updated_at = ended_at
 
 
-def _scratch_roadmap_changes(
-    roadmap: Roadmap, edit: ScratchRoadmapEditSpec, lists: TenantListIds
-) -> dict[str, Any]:
+def _scratch_roadmap_changes(roadmap: Roadmap, edit: ScratchRoadmapEditSpec) -> dict[str, Any]:
     changes: dict[str, Any] = {}
-    if not isinstance(edit.title, type(UNSET)):
-        changes["title"] = {"base": roadmap.title_en, "value": edit.title}
-    if not isinstance(edit.status_label, type(UNSET)):
+    if edit.status_label is not None:
         changes["statusLabel"] = {"base": roadmap.status_label_en, "value": edit.status_label}
-    if not isinstance(edit.product_lead, type(UNSET)):
+    if edit.product_lead is not None:
         changes["productLead"] = {"base": roadmap.product_lead, "value": edit.product_lead}
-    if not isinstance(edit.vision, type(UNSET)):
+    if edit.vision is not None:
         changes["vision"] = {"base": roadmap.vision_en, "value": edit.vision}
-    if not isinstance(edit.service_description, type(UNSET)):
-        changes["serviceDescription"] = {
-            "base": roadmap.service_description_en,
-            "value": edit.service_description,
-        }
-    if not isinstance(edit.family, type(UNSET)):
-        changes["familyId"] = {
-            "base": None if roadmap.family_id is None else str(roadmap.family_id),
-            "value": None if edit.family is None else str(lists.families[edit.family]),
-        }
-    if not isinstance(edit.category, type(UNSET)):
-        changes["categoryId"] = {
-            "base": None if roadmap.category_id is None else str(roadmap.category_id),
-            "value": None if edit.category is None else str(lists.categories[edit.category]),
-        }
-    if not isinstance(edit.last_updated, type(UNSET)):
+    if edit.last_updated is not None:
         changes["lastUpdated"] = {
             "base": None if roadmap.last_updated is None else roadmap.last_updated.isoformat(),
-            "value": None if edit.last_updated is None else edit.last_updated.isoformat(),
-            "overwrite": edit.last_updated_overwrite,
+            "value": edit.last_updated.isoformat(),
+            "overwrite": False,
         }
     return changes
 
@@ -596,30 +612,21 @@ def _scratch_item_change(
 ) -> dict[str, Any]:
     item = seeded.items[edit.key]
     fields: dict[str, Any] = {}
-    if not isinstance(edit.title, type(UNSET)):
-        fields["title"] = {"base": item.title_en, "value": edit.title}
-    if not isinstance(edit.description, type(UNSET)):
+    if edit.description is not None:
         fields["description"] = {"base": item.description_en, "value": edit.description}
-    if not isinstance(edit.expected_outcome, type(UNSET)):
+    if edit.expected_outcome is not None:
         fields["expectedOutcome"] = {
             "base": item.expected_outcome_en,
             "value": edit.expected_outcome,
         }
-    if not isinstance(edit.phase, type(UNSET)):
+    if edit.phase is not None:
         fields["phase"] = {"base": item.phase_en, "value": edit.phase}
-    if not isinstance(edit.placement, type(UNSET)):
+    if edit.placement is not None:
         fields["placement"] = {"base": item.placement, "value": edit.placement}
-    if not isinstance(edit.details, type(UNSET)):
-        fields["details"] = {"base": item.details_en, "value": edit.details}
-    if not isinstance(edit.tags, type(UNSET)):
+    if edit.tags is not None:
         fields["tagIds"] = {
             "base": [str(lists.tags[name]) for name in seeded.item_tags[edit.key]],
             "value": [_resolve_tag_id(name, lists, pending_tags) for name in edit.tags],
-        }
-    if not isinstance(edit.organisations, type(UNSET)):
-        fields["organisationIds"] = {
-            "base": [str(lists.organisations[code]) for code in seeded.item_orgs[edit.key]],
-            "value": [str(lists.organisations[code]) for code in edit.organisations],
         }
     return {"itemId": str(item.id), "fields": fields}
 
@@ -663,9 +670,6 @@ def _scratch_new_item(
         "title": item.title,
         "placement": item.placement,
         "description": item.description,
-        "expectedOutcome": item.expected_outcome,
-        "phase": item.phase,
-        "details": item.details,
         "tagIds": [_resolve_tag_id(name, scope.lists, pending_tags) for name in item.tags],
         "organisationIds": [str(scope.lists.organisations[code]) for code in item.organisations],
     }
@@ -687,9 +691,7 @@ def _build_scratch_payload(
     }
     raw: dict[str, Any] = {
         "roadmap": (
-            {}
-            if spec.roadmap is None
-            else _scratch_roadmap_changes(seeded.row, spec.roadmap, scope.lists)
+            {} if spec.roadmap is None else _scratch_roadmap_changes(seeded.row, spec.roadmap)
         ),
         "items": [
             _scratch_item_change(seeded, edit, scope.lists, pending_tags)
@@ -733,33 +735,56 @@ def _seed_roadmap_scratches(
         if seeded.row.retired_at is not None:
             msg = f"Cannot seed scratch on retired roadmap {tenant.slug}/{scratch_spec.slug}"
             raise ValueError(msg)
-        role = ctx.active_roles.get((tenant.slug, scratch_spec.persona_key))
-        can_edit = role is ShippedRoleKey.ADMIN or (
-            role is ShippedRoleKey.PRODUCT_LEAD and scratch_spec.persona_key in seeded.active_leads
+        assert_can_edit_roadmap(
+            ctx.active_roles,
+            tenant.slug,
+            scratch_spec.persona_key,
+            slug=scratch_spec.slug,
+            active_leads=seeded.active_leads,
         )
-        if not can_edit:
-            msg = (
-                f"Persona {scratch_spec.persona_key!r} cannot edit "
-                f"{tenant.slug}/{scratch_spec.slug}"
-            )
-            raise ValueError(msg)
         scratch_at = at + timedelta(minutes=index)
         payload = _build_scratch_payload(scope, seeded, scratch_spec, at=scratch_at)
-        create_roadmap_scratch(
-            ctx.session,
-            RoadmapScratchInput(
+        ctx.session.add(
+            RoadmapScratch(
                 tenant_id=tenant.id,
                 roadmap_id=seeded.row.id,
                 person_id=ctx.people[scratch_spec.persona_key].id,
+                schema_version=SCRATCH_SCHEMA_VERSION,
                 base_revision=seeded.row.revision,
                 version=deterministic_uuidv7(
                     f"roadmap-scratch:{tenant.slug}:{scratch_spec.slug}:{scratch_spec.persona_key}",
                     scratch_at,
                 ),
                 payload=payload,
+                warned_at=None,
                 created_at=scratch_at,
-            ),
+                updated_at=scratch_at,
+            )
         )
+        ctx.session.flush()
+
+
+def _validate_person_created_roadmap(tenant_slug: str, spec: RoadmapSpec) -> None:
+    """Checks a `created_by` spec matches `services.roadmaps.NewRoadmap` (empty, slug matches)."""
+    expected_slug = short_name_slug(spec.short_name)
+    if spec.slug != expected_slug:
+        msg = (
+            f"Person-created roadmap {tenant_slug}/{spec.slug} must match "
+            f"short_name_slug({spec.short_name!r}) == {expected_slug!r}"
+        )
+        raise ValueError(msg)
+    if (
+        spec.items
+        or spec.status_label is not None
+        or spec.last_updated is not None
+        or spec.vision is not None
+        or spec.service_description is not None
+    ):
+        msg = (
+            f"Person-created roadmap {tenant_slug}/{spec.slug} cannot seed items or "
+            "post-create fields in its 'create' change set; move them to its first SaveEvent"
+        )
+        raise ValueError(msg)
 
 
 def _seed_initial_roadmap(
@@ -772,10 +797,15 @@ def _seed_initial_roadmap(
         f"seed:{tenant.slug}:roadmap:{roadmap_spec.slug}",
         note=f"Seed {tenant.slug} roadmap {roadmap_spec.slug}",
     )
-    change_set = (
-        system_roadmap_change_set(ctx.session, tenant.id, roadmap_id, request)
-        if roadmap_spec.created_by is None
-        else person_roadmap_change_set(
+    creator_role: ShippedRoleKey | None = None
+    if roadmap_spec.created_by is None:
+        change_set = system_roadmap_change_set(ctx.session, tenant.id, roadmap_id, request)
+    else:
+        creator_role = assert_can_create_roadmap(
+            ctx.active_roles, tenant.slug, roadmap_spec.created_by
+        )
+        _validate_person_created_roadmap(tenant.slug, roadmap_spec)
+        change_set = person_roadmap_change_set(
             ctx.session,
             tenant.id,
             ctx.people[roadmap_spec.created_by].id,
@@ -783,13 +813,45 @@ def _seed_initial_roadmap(
             request,
             kind="create",
         )
-    )
     with change_set:
         row = create_roadmap(
             ctx.session, _roadmap_input(scope, roadmap_spec, roadmap_id=roadmap_id, at=at)
         )
         seeded = _SeededRoadmap(row=row)
         _seed_roadmap_items(scope, seeded, roadmap_spec.items, at=at)
+    # Mirror `services.roadmaps.create_roadmap`: a Product Lead creator is auto-assigned
+    # in a follow-up access change set immediately after the `'create'` change set signs off.
+    if (
+        roadmap_spec.created_by is not None
+        and creator_role is not None
+        and Permission.ROADMAPS_EDIT in SHIPPED_ROLES[creator_role]
+    ):
+        creator_id = ctx.people[roadmap_spec.created_by].id
+        with person_access_change_set(
+            ctx.session,
+            tenant.id,
+            creator_id,
+            ChangeSetRequest.seeded(
+                ctx.seed,
+                f"seed:{tenant.slug}:roadmap:{roadmap_spec.slug}:access",
+                note=f"Auto-assign creator on {tenant.slug}/{roadmap_spec.slug}",
+            ),
+        ):
+            create_roadmap_assignment(
+                ctx.session,
+                RoadmapAssignmentInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=row.id,
+                    person_id=creator_id,
+                    created_at=at,
+                    assignment_id=deterministic_uuidv7(
+                        f"roadmap-assignment:{tenant.slug}:{roadmap_spec.slug}:"
+                        f"{roadmap_spec.created_by}",
+                        at,
+                    ),
+                ),
+            )
+            seeded.active_leads.add(roadmap_spec.created_by)
     initial_snapshot = latest_roadmap_snapshot_id(ctx.session, tenant.id, roadmap_id)
     seeded.snapshots["initial"] = initial_snapshot
     seeded.snapshots["latest"] = initial_snapshot
@@ -811,6 +873,8 @@ def seed_tenant_roadmaps(
 
     _seed_roadmap_assignments(scope, spec, roadmaps, at=created_at + timedelta(minutes=30))
 
+    # Timestamps stay strictly ordered and collision-free while each tenant has < 60 roadmaps
+    # and each roadmap has < 24 events (scratches start at `timeline_start + 1 day`).
     timeline_start = created_at + timedelta(hours=1)
     for roadmap_index, roadmap_spec in enumerate(spec.roadmaps):
         seeded = roadmaps[roadmap_spec.slug]
@@ -829,5 +893,7 @@ def seed_tenant_roadmaps(
                     )
                 case RetireEvent():
                     _apply_retire_event(scope, seeded, event, event_index=event_index, at=event_at)
+                case _:
+                    assert_never(event)
 
     _seed_roadmap_scratches(scope, spec, roadmaps, at=timeline_start + timedelta(days=1))

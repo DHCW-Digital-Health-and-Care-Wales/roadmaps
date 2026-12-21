@@ -464,20 +464,18 @@ def _persona_badges(persona: PersonaSpec, *, single_tenant: bool) -> list[tuple[
     else:
         for slug, role in persona.memberships:
             ended = not single_tenant and slug in persona.ended_in_tenants
-            label = (
-                role.value
-                if single_tenant
-                else f"{slug}: {role.value} (ended)"
-                if ended
-                else f"{slug}: {role.value}"
-            )
-            css_class = (
-                "badge badge-warn"
-                if ended
-                else "badge badge-admin"
-                if role is ShippedRoleKey.ADMIN
-                else "badge"
-            )
+            if single_tenant:
+                label = role.value
+            elif ended:
+                label = f"{slug}: {role.value} (ended)"
+            else:
+                label = f"{slug}: {role.value}"
+            if ended:
+                css_class = "badge badge-warn"
+            elif role is ShippedRoleKey.ADMIN:
+                css_class = "badge badge-admin"
+            else:
+                css_class = "badge"
             badges.append((label, css_class))
     return badges
 

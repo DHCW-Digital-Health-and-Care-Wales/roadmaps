@@ -15,7 +15,6 @@ from tools.seed.roadmaps import (
     RoadmapAssignmentSpec,
     RoadmapItemEdit,
     RoadmapItemSpec,
-    RoadmapMetadataEdit,
     RoadmapScratchSpec,
     RoadmapSpec,
     SaveEvent,
@@ -412,7 +411,7 @@ _PIFU_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
 
 CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
     roadmaps=(
-        # 1. Published & up-to-date (3 snapshots, 2 publications).
+        # Published & up-to-date.
         RoadmapSpec(
             slug="district-nursing",
             short_name="District Nursing",
@@ -435,7 +434,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="all_tenants_architect",
                     note="Added leg-ulcer pathway checklist and updated caseload board",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 12)),
+                    last_updated=date(2024, 12, 12),
                     added_items=(
                         RoadmapItemSpec(
                             key="leg-ulcer-checklist",
@@ -456,7 +455,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 2. Published with unpublished shared-draft changes + Carys's private scratch.
+        # Published with unpublished shared-draft changes + Carys's private scratch.
         RoadmapSpec(
             slug="virtual-wards",
             short_name="Virtual Wards",
@@ -477,7 +476,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cwm_aur_product_lead",
                     note="Promoted step-down referrals into Now for winter capacity",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 18)),
+                    last_updated=date(2024, 12, 18),
                     updated_items=(
                         RoadmapItemEdit(
                             key="step-down-referral",
@@ -489,7 +488,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="multi_tenant_member",
                     note="Added frail-elderly falls sensor discovery note",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 9)),
+                    last_updated=date(2025, 1, 9),
                     added_items=(
                         RoadmapItemSpec(
                             key="falls-sensor-pilot",
@@ -505,7 +504,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 3. Previously published, now unpublished; ended assignment for Carys.
+        # Previously published, now unpublished; ended assignment for Carys.
         RoadmapSpec(
             slug="theatre-scheduling",
             short_name="Theatres",
@@ -523,7 +522,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cwm_aur_product_lead_acute",
                     note="Added day-case cancellation list tracking",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 14)),
+                    last_updated=date(2024, 12, 14),
                     added_items=(
                         RoadmapItemSpec(
                             key="day-case-backfill",
@@ -540,7 +539,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 4. Published with unpublished shared-draft changes (4 snapshots, 2 publications).
+        # Published with unpublished shared-draft changes.
         RoadmapSpec(
             slug="ward-bed-management",
             short_name="Ward Beds",
@@ -559,7 +558,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cwm_aur_product_lead_acute",
                     note="Moved portering dispatch into Now",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 1)),
+                    last_updated=date(2024, 12, 1),
                     updated_items=(
                         RoadmapItemEdit(
                             key="portering-dispatch",
@@ -575,7 +574,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cwm_aur_product_lead_acute",
                     note="Drafted bed-cleaning SLA alerts for Q1",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 11)),
+                    last_updated=date(2025, 1, 11),
                     added_items=(
                         RoadmapItemSpec(
                             key="cleaning-sla-alerts",
@@ -590,7 +589,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 5. Published & up-to-date + Megan's private scratch.
+        # Published & up-to-date + Megan's private scratch.
         RoadmapSpec(
             slug="community-mental-health",
             short_name="Mental Health",
@@ -605,7 +604,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cwm_aur_product_lead",
                     note="Added peer-support worker directory item",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 16)),
+                    last_updated=date(2024, 12, 16),
                     added_items=(
                         RoadmapItemSpec(
                             key="peer-support-directory",
@@ -624,22 +623,26 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 6. Never published + Catrin's private scratch, created by person.
+        # Never published + Catrin's private scratch, created directly by a Product Lead.
         RoadmapSpec(
             slug="crisis-assessment-portal",
-            short_name="Crisis Portal",
+            short_name="Crisis Assessment Portal",
             title=Bilingual("Crisis Assessment Portal", "Porth Asesu Argyfwng"),
             created_by="all_tenants_architect",
             family="Mental Health & Wellbeing",
             category="Urgent & Emergency Care",
-            status_label=Bilingual("Alpha", "Alffa"),
-            last_updated=date(2024, 12, 22),
-            items=_CRISIS_PORTAL_ITEMS,
             events=(
                 SaveEvent(
                     persona_key="all_tenants_architect",
+                    note="Added initial crisis assessment portal items",
+                    status_label=Bilingual("Alpha", "Alffa"),
+                    last_updated=date(2024, 12, 22),
+                    added_items=_CRISIS_PORTAL_ITEMS,
+                ),
+                SaveEvent(
+                    persona_key="all_tenants_architect",
                     note="Added police liaison summary after joint workshop",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 6)),
+                    last_updated=date(2025, 1, 6),
                     added_items=(
                         RoadmapItemSpec(
                             key="police-liaison-summary",
@@ -655,7 +658,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 7. Published, rolled back to earlier snapshot, 0 assigned leads + Iwan (Admin) scratch.
+        # Published, rolled back to `initial`, 0 assigned leads + Iwan (Admin) scratch.
         RoadmapSpec(
             slug="outpatient-follow-up",
             short_name="PIFU Follow-up",
@@ -675,9 +678,8 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="multi_tenant_member",
-                    label="v2",
                     note="Added orthopaedics post-op pathway",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 5)),
+                    last_updated=date(2024, 12, 5),
                     added_items=(
                         RoadmapItemSpec(
                             key="orthopaedics-pifu",
@@ -699,17 +701,17 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 PublishEvent(
                     persona_key="cwm_aur_admin",
                     snapshot_label="initial",
-                    note="Rolled back to v1 while orthopaedics clinic staffing is confirmed",
+                    note="Rolled back to initial snapshot while orthopaedics staffing is confirmed",
                 ),
             ),
         ),
-        # 8. No product family, never published, empty (0 items), 0 leads.
+        # No product family, never published, empty (0 items), 0 leads.
         RoadmapSpec(
             slug="estates-energy-reporting",
             short_name="Estates Tracker",
             title=Bilingual("Estates Sustainability Tracker"),
         ),
-        # 9. Retired never published (`adding-a-roadmap.spec.ts` checks reserved `paper-referrals`).
+        # Retired never published (`adding-a-roadmap.spec.ts` checks reserved `paper-referrals`).
         RoadmapSpec(
             slug="paper-referrals",
             short_name="Referrals",
@@ -731,7 +733,7 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 10. Retired after publication.
+        # Retired after publication.
         RoadmapSpec(
             slug="legacy-clinic-letters",
             short_name="Legacy Letters",
@@ -758,8 +760,8 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
             ),
         ),
     ),
-    assigned_by="cwm_aur_admin",
     # `cwm_aur_co_lead` (Dafydd Owen) and `gen_cwm_aur_lead_2` hold 0 active assignments.
+    # `all_tenants_architect` is auto-assigned to `crisis-assessment-portal` on create.
     assignments=(
         RoadmapAssignmentSpec(slug="district-nursing", persona_key="cwm_aur_product_lead"),
         RoadmapAssignmentSpec(slug="district-nursing", persona_key="all_tenants_architect"),
@@ -774,7 +776,6 @@ CWM_AUR_ROADMAPS: Final = TenantRoadmapsSpec(
         RoadmapAssignmentSpec(
             slug="community-mental-health", persona_key="cwm_aur_product_lead_acute"
         ),
-        RoadmapAssignmentSpec(slug="crisis-assessment-portal", persona_key="all_tenants_architect"),
     ),
     scratches=(
         RoadmapScratchSpec(

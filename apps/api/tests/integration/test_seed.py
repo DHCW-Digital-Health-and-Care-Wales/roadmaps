@@ -15,16 +15,20 @@ import os
 import re
 import subprocess
 import sys
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
 from psycopg import sql
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
     AuthSession,
@@ -78,6 +82,7 @@ from tools.seed import (
     run_seed,
 )
 from tools.seed.cli import main as seed_main
+from tools.seed.personas import GENERATED_MEMBER_SLOTS
 
 API_DIR = Path(__file__).parent.parent.parent
 SHEET_FIXTURES = API_DIR.parents[1] / "fixtures" / "sheets"
@@ -235,6 +240,157 @@ def public_site_category_ids() -> list[str]:
     return re.findall(r'"([a-z0-9-]+)"', declared["ids"])
 
 
+def _assert_access_and_list_coverage(session: Session) -> None:
+    people = list(session.scalars(select(Person)))
+    assert len(people) == len(NAMED_PERSONAS) + len(GENERATED_MEMBER_SLOTS)
+    assert any(person.disabled_at is not None for person in people)
+
+    role_key_by_id = dict(session.execute(select(Role.id, Role.system_key)).all())
+    memberships = list(session.scalars(select(Membership)))
+    assert any(m.ended_at is not None for m in memberships)
+    roles_by_person: dict[UUID, set[tuple[UUID, str | None]]] = defaultdict(set)
+    for membership in memberships:
+        if membership.ended_at is None:
+            roles_by_person[membership.person_id].add(
+                (membership.tenant_id, role_key_by_id[membership.role_id])
+            )
+    # At least one multi-tenant person holds all three shipped roles across all three tenants.
+    assert any(
+        len({tenant_id for tenant_id, _role in entries}) == len(TENANT_SPECS)
+        and {role for _tenant_id, role in entries} == {role.value for role in ShippedRoleKey}
+        for entries in roles_by_person.values()
+    )
+
+    families_by_tenant: dict[UUID, set[str]] = defaultdict(set)
+    for family in session.scalars(select(Family)):
+        families_by_tenant[family.tenant_id].add(family.name_en)
+    assert len(families_by_tenant) == len(TENANT_SPECS)
+    family_sets = list(families_by_tenant.values())
+    assert all(
+        a.isdisjoint(b) for index, a in enumerate(family_sets) for b in family_sets[index + 1 :]
+    )
+    assert session.scalars(select(Family).where(Family.retired_at.is_not(None))).first() is not None
+    assert session.scalars(select(Tag).where(Tag.retired_at.is_not(None))).first() is not None
+
+    # Every person-issued invitation's inviter matches its creating change set's actor.
+    invitation_creators = dict(
+        session.execute(
+            select(ChangeSummary.entity_id, ChangeSet.actor_person_id)
+            .join(
+                ChangeSet,
+                (ChangeSet.tenant_id == ChangeSummary.tenant_id)
+                & (ChangeSet.id == ChangeSummary.change_set_id),
+            )
+            .where(ChangeSummary.entity_type == "invitation", ChangeSummary.action == "added")
+        ).all()
+    )
+    platform_audit_ids = set(
+        session.scalars(
+            select(PlatformAuditLog.target_id).where(
+                PlatformAuditLog.action == "invitation.issued",
+                PlatformAuditLog.actor_kind == "platform_job",
+            )
+        )
+    )
+    memberships_by_pair = {(m.tenant_id, m.person_id): m for m in memberships}
+    for invitation in session.scalars(select(Invitation)):
+        if invitation.invited_by_kind == "person":
+            assert invitation.invited_by_person_id == invitation_creators[invitation.id]
+        else:
+            assert invitation.id in platform_audit_ids
+        if invitation.redeemed_at is not None and invitation.redeemed_by_person_id is not None:
+            joined = memberships_by_pair[(invitation.tenant_id, invitation.redeemed_by_person_id)]
+            assert joined.created_at == invitation.redeemed_at
+            assert invitation.redeemed_at > invitation.created_at
+
+
+def _assert_roadmap_and_scratch_matrix(session: Session) -> None:
+    # Every seeded scratch must pass the API's own stored-scratch validator.
+    scratches = list(session.scalars(select(RoadmapScratch)))
+    parsed_scratches = [(row, read_stored_scratch(row)) for row in scratches]
+    scratches_per_roadmap: dict[UUID, int] = defaultdict(int)
+    for row, _payload in parsed_scratches:
+        scratches_per_roadmap[row.roadmap_id] += 1
+    assert any(count >= 2 for count in scratches_per_roadmap.values())
+    assert any(payload.new_tags for _row, payload in parsed_scratches)
+
+    active_assigned_roadmaps = set(
+        session.scalars(
+            select(RoadmapAssignment.roadmap_id).where(RoadmapAssignment.ended_at.is_(None))
+        )
+    )
+    admin_pairs = set(
+        session.execute(
+            select(Membership.tenant_id, Membership.person_id)
+            .join(Role, Role.id == Membership.role_id)
+            .where(Membership.ended_at.is_(None), Role.system_key == ShippedRoleKey.ADMIN.value)
+        ).all()
+    )
+    assert any(
+        (row.tenant_id, row.person_id) in admin_pairs
+        and row.roadmap_id not in active_assigned_roadmaps
+        for row, _payload in parsed_scratches
+    )
+
+    snapshot_revs: dict[UUID, int] = {}
+    latest_snapshot_by_roadmap: dict[UUID, tuple[int, UUID]] = {}
+    for roadmap_id, snapshot_id, revision in session.execute(
+        select(Snapshot.scope_id, Snapshot.id, ChangeSet.revision)
+        .join(
+            ChangeSet,
+            (ChangeSet.tenant_id == Snapshot.tenant_id) & (ChangeSet.id == Snapshot.change_set_id),
+        )
+        .where(Snapshot.scope == "roadmap")
+    ).all():
+        assert roadmap_id is not None
+        snapshot_revs[snapshot_id] = revision
+        current = latest_snapshot_by_roadmap.get(roadmap_id)
+        if current is None or revision > current[0]:
+            latest_snapshot_by_roadmap[roadmap_id] = (revision, snapshot_id)
+
+    active_pubs: dict[UUID, UUID] = {}
+    ended_pub_revs: dict[UUID, list[int]] = defaultdict(list)
+    for pub in session.scalars(select(Publication)):
+        if pub.ended_at is None:
+            active_pubs[pub.roadmap_id] = pub.snapshot_id
+        else:
+            ended_pub_revs[pub.roadmap_id].append(snapshot_revs[pub.snapshot_id])
+
+    roadmaps_with_items = set(session.scalars(select(RoadmapItem.roadmap_id).distinct()))
+    roadmaps_by_tenant: dict[UUID, list[Roadmap]] = defaultdict(list)
+    for roadmap in session.scalars(select(Roadmap)):
+        roadmaps_by_tenant[roadmap.tenant_id].append(roadmap)
+
+    assert len(roadmaps_by_tenant) == len(TENANT_SPECS)
+    # Every tenant covers all eight roadmap states.
+    for tenant_roadmaps in roadmaps_by_tenant.values():
+        active = [r for r in tenant_roadmaps if r.retired_at is None]
+        retired = [r for r in tenant_roadmaps if r.retired_at is not None]
+        assert any(active_pubs.get(r.id) == latest_snapshot_by_roadmap[r.id][1] for r in active)
+        assert any(
+            r.id in active_pubs
+            and active_pubs[r.id] != latest_snapshot_by_roadmap[r.id][1]
+            and snapshot_revs[active_pubs[r.id]] >= max(ended_pub_revs[r.id], default=0)
+            for r in active
+        )
+        assert any(
+            r.id in active_pubs
+            and snapshot_revs[active_pubs[r.id]] < max(ended_pub_revs[r.id], default=0)
+            for r in active
+        )
+        assert any(r.id not in active_pubs and ended_pub_revs[r.id] for r in active)
+        assert any(
+            r.id not in active_pubs and not ended_pub_revs[r.id] and r.id in roadmaps_with_items
+            for r in active
+        )
+        assert any(
+            r.id not in active_pubs and not ended_pub_revs[r.id] and r.id not in roadmaps_with_items
+            for r in active
+        )
+        assert any(r.id not in active_pubs and ended_pub_revs[r.id] for r in retired)
+        assert any(r.id not in active_pubs and not ended_pub_revs[r.id] for r in retired)
+
+
 @pytest.mark.usefixtures("database_url")
 def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_triggers(
     worker_database: str,
@@ -271,35 +427,8 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
         # Every identity, named or generated, is the loopback mock's, on a reserved domain.
         identities = session.execute(select(Identity.issuer, Identity.email)).all()
         invitation_emails = list(session.scalars(select(Invitation.email)))
-        # Every seeded scratch must pass the API's own stored-scratch validator.
-        scratches = list(session.scalars(select(RoadmapScratch)))
-        for row in scratches:
-            read_stored_scratch(row)
-        # Every roadmap publication/draft state exists in the seeded database.
-        latest_rev = dict(
-            session.execute(
-                select(Snapshot.scope_id, Snapshot.id)
-                .join(
-                    ChangeSet,
-                    (ChangeSet.tenant_id == Snapshot.tenant_id)
-                    & (ChangeSet.id == Snapshot.change_set_id),
-                )
-                .where(Snapshot.scope == "roadmap")
-                .order_by(Snapshot.scope_id, ChangeSet.revision.asc())
-            ).all()
-        )
-        active_pubs = dict(
-            session.execute(
-                select(Publication.roadmap_id, Publication.snapshot_id).where(
-                    Publication.ended_at.is_(None)
-                )
-            ).all()
-        )
-        ended_pub_roadmaps = set(
-            session.scalars(select(Publication.roadmap_id).where(Publication.ended_at.is_not(None)))
-        )
-        active_roadmaps = list(session.scalars(select(Roadmap).where(Roadmap.retired_at.is_(None))))
-        item_counts = dict(session.execute(select(RoadmapItem.roadmap_id, RoadmapItem.id)).all())
+        _assert_access_and_list_coverage(session)
+        _assert_roadmap_and_scratch_matrix(session)
     # DHCW's categories are the public site's, under its keys and in its order (STY-157 S7).
     assert dhcw_categories == [
         (key, position) for position, key in enumerate(public_site_category_ids(), start=1)
@@ -308,15 +437,6 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
     assert all(
         email.endswith(".example")
         for email in [*(email for _issuer, email in identities), *invitation_emails]
-    )
-    assert any(active_pubs.get(r.id) == latest_rev[r.id] for r in active_roadmaps)
-    assert any(
-        r.id in active_pubs and active_pubs[r.id] != latest_rev[r.id] for r in active_roadmaps
-    )
-    assert any(r.id not in active_pubs and r.id in ended_pub_roadmaps for r in active_roadmaps)
-    assert any(
-        r.id not in active_pubs and r.id not in ended_pub_roadmaps and r.id not in item_counts
-        for r in active_roadmaps
     )
 
 

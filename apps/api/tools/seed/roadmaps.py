@@ -13,19 +13,8 @@ publication, or retired — is produced honestly rather than fixed by one pipeli
 
 from dataclasses import dataclass
 from datetime import date
-from enum import Enum, auto
-from typing import Final
 
 from roadmaps_api.item_placements import RoadmapItemPlacement
-
-
-class _UnsetType(Enum):
-    UNSET = auto()
-
-
-# Sentinel distinguishing "field not edited" from "optional field cleared to None".
-UNSET: Final = _UnsetType.UNSET
-type Maybe[T] = T | _UnsetType
 
 
 @dataclass(frozen=True)
@@ -50,32 +39,16 @@ class RoadmapItemSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RoadmapMetadataEdit:
-    """Changes to a roadmap's own fields inside a `SaveEvent`; `UNSET` leaves a field alone."""
-
-    title: Maybe[Bilingual] = UNSET
-    family: Maybe[str | None] = UNSET
-    category: Maybe[str | None] = UNSET
-    status_label: Maybe[Bilingual | None] = UNSET
-    product_lead: Maybe[str | None] = UNSET
-    last_updated: Maybe[date | None] = UNSET
-    vision: Maybe[Bilingual | None] = UNSET
-    service_description: Maybe[Bilingual | None] = UNSET
-
-
-@dataclass(frozen=True, kw_only=True)
 class RoadmapItemEdit:
-    """Changes to one existing item (by `key`) in a `SaveEvent`; `UNSET` leaves a field alone."""
+    """Changes to one existing item (by `key`) in a `SaveEvent`; `None` leaves a field alone."""
 
     key: str
-    title: Maybe[Bilingual] = UNSET
-    description: Maybe[Bilingual | None] = UNSET
-    expected_outcome: Maybe[Bilingual | None] = UNSET
-    phase: Maybe[Bilingual | None] = UNSET
-    details: Maybe[Bilingual | None] = UNSET
-    placement: Maybe[RoadmapItemPlacement] = UNSET
-    tags: Maybe[tuple[str, ...]] = UNSET
-    organisations: Maybe[tuple[str, ...]] = UNSET
+    expected_outcome: Bilingual | None = None
+    phase: Bilingual | None = None
+    details: Bilingual | None = None
+    placement: RoadmapItemPlacement | None = None
+    tags: tuple[str, ...] | None = None
+    organisations: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -85,7 +58,9 @@ class SaveEvent:
     persona_key: str
     note: str | None = None
     label: str | None = None
-    roadmap: RoadmapMetadataEdit | None = None
+    status_label: Bilingual | None = None
+    last_updated: date | None = None
+    vision: Bilingual | None = None
     updated_items: tuple[RoadmapItemEdit, ...] = ()
     added_items: tuple[RoadmapItemSpec, ...] = ()
     removed_items: tuple[str, ...] = ()
@@ -152,15 +127,10 @@ class RoadmapAssignmentSpec:
 class ScratchRoadmapEditSpec:
     """Private unsaved edits to roadmap metadata; bases derive from the seeded draft."""
 
-    title: Maybe[str] = UNSET
-    status_label: Maybe[str | None] = UNSET
-    product_lead: Maybe[str | None] = UNSET
-    vision: Maybe[str | None] = UNSET
-    service_description: Maybe[str | None] = UNSET
-    family: Maybe[str | None] = UNSET
-    category: Maybe[str | None] = UNSET
-    last_updated: Maybe[date | None] = UNSET
-    last_updated_overwrite: bool = False
+    status_label: str | None = None
+    product_lead: str | None = None
+    vision: str | None = None
+    last_updated: date | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -168,14 +138,11 @@ class ScratchItemEditSpec:
     """Private unsaved edits to one item (by `key`); bases derive from the seeded draft."""
 
     key: str
-    title: Maybe[str] = UNSET
-    description: Maybe[str | None] = UNSET
-    expected_outcome: Maybe[str | None] = UNSET
-    phase: Maybe[str | None] = UNSET
-    placement: Maybe[RoadmapItemPlacement] = UNSET
-    details: Maybe[str | None] = UNSET
-    tags: Maybe[tuple[str, ...]] = UNSET
-    organisations: Maybe[tuple[str, ...]] = UNSET
+    description: str | None = None
+    expected_outcome: str | None = None
+    phase: str | None = None
+    placement: RoadmapItemPlacement | None = None
+    tags: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -186,9 +153,6 @@ class ScratchNewItemSpec:
     placement: RoadmapItemPlacement
     title: str
     description: str | None = None
-    expected_outcome: str | None = None
-    phase: str | None = None
-    details: str | None = None
     tags: tuple[str, ...] = ()
     organisations: tuple[str, ...] = ()
 
@@ -207,9 +171,8 @@ class RoadmapScratchSpec:
     new_tags: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class TenantRoadmapsSpec:
     roadmaps: tuple[RoadmapSpec, ...]
-    assigned_by: str
     assignments: tuple[RoadmapAssignmentSpec, ...]
     scratches: tuple[RoadmapScratchSpec, ...] = ()

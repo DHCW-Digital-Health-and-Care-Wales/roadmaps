@@ -9,7 +9,7 @@ import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -70,8 +70,10 @@ from tools.seed.personas import (
     TENANT_SPECS,
     InvitationStatus,
     InvitationTemplate,
+    active_tenant_roles,
 )
 from tools.seed.roadmap_seeding import SeedContext, TenantListIds, seed_tenant_roadmaps
+from tools.seed.tenants import TENANT_ROADMAPS
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 INVITATION_LIFETIME: Final = timedelta(days=7)
@@ -125,6 +127,21 @@ class _AuditEntry:
     reason: str | None
     details: dict[str, str]
     occurred_at: datetime
+    actor_kind: Literal["system", "platform_job"] = "system"
+    actor_ref: str = "seed"
+
+
+def _validate_tenant_registries() -> None:
+    expected = {spec.slug for spec in TENANT_SPECS}
+    for name, registry in (
+        ("TENANT_PRIMARY_ADMIN", TENANT_PRIMARY_ADMIN),
+        ("TENANT_INVITATIONS", TENANT_INVITATIONS),
+        ("TENANT_LISTS", TENANT_LISTS),
+        ("TENANT_ROADMAPS", TENANT_ROADMAPS),
+    ):
+        if set(registry) != expected:
+            msg = f"{name} keys {sorted(registry)!r} do not match TENANT_SPECS {sorted(expected)!r}"
+            raise ValueError(msg)
 
 
 def _seed_tenants(session: Session) -> dict[str, Tenant]:
@@ -195,6 +212,13 @@ def _seed_tenant_bootstrap(
 ) -> tuple[dict[ShippedRoleKey, Role], dict[str, Membership]]:
     tenant = ctx.tenants[tenant_slug]
     role_ts = ANCHOR_TIME + timedelta(minutes=70 + minute_offset)
+    # Personas joining via a redeemed invitation get their membership inside their own
+    # redemption change set (`_seed_tenant_access_actions`), mirroring `0019`.
+    redeemed_joiners = {
+        template.redeemed_by
+        for template in TENANT_INVITATIONS[tenant_slug]
+        if template.status == "redeemed" and template.redeemed_by is not None
+    }
     memberships_by_key: dict[str, Membership] = {}
     with system_access_change_set(
         ctx.session,
@@ -215,6 +239,8 @@ def _seed_tenant_bootstrap(
             ),
         )
         for index, spec in enumerate(NAMED_PERSONAS):
+            if spec.key in redeemed_joiners:
+                continue
             for membership_tenant, role_key in spec.memberships:
                 if membership_tenant != tenant.slug:
                     continue
@@ -231,8 +257,6 @@ def _seed_tenant_bootstrap(
                         ),
                     ),
                 )
-                if not spec.disabled and tenant.slug not in spec.ended_in_tenants:
-                    ctx.active_roles[(tenant.slug, spec.key)] = role_key
         for index, slot in enumerate(GENERATED_MEMBER_SLOTS, start=1):
             for membership_tenant, role_key in slot.memberships:
                 if membership_tenant != tenant.slug:
@@ -250,7 +274,6 @@ def _seed_tenant_bootstrap(
                         ),
                     ),
                 )
-                ctx.active_roles[(tenant.slug, slot.key)] = role_key
     return roles, memberships_by_key
 
 
@@ -298,27 +321,83 @@ def _seed_invitation_batch(
     return created, summaries
 
 
-def _apply_invitation_follow_up(
+def _issue_tenant_invitations(
     ctx: SeedContext,
-    tenant_slug: str,
-    template: InvitationTemplate,
-    invitation: Invitation,
+    tenant: Tenant,
+    roles: dict[ShippedRoleKey, Role],
+    templates: Sequence[InvitationTemplate],
     *,
-    action_ts: datetime,
-) -> None:
-    if template.status == "revoked":
-        revoker_key = template.revoked_by or TENANT_PRIMARY_ADMIN[tenant_slug]
-        invitation.revoked_at = action_ts
-        invitation.updated_at = action_ts
-        invitation.revoked_by_kind = "person"
-        invitation.revoked_by_person_id = ctx.people[revoker_key].id
-    elif template.status == "redeemed":
-        if template.redeemed_by is None:
-            msg = f"Redeemed invitation {template.label!r} requires redeemed_by"
+    base_anchor: datetime,
+) -> tuple[
+    list[tuple[InvitationTemplate, Invitation]],
+    list[SeededInvitation],
+    list[tuple[str, InvitationTemplate, Invitation]],
+]:
+    """Issues invitations with each change set attributed to its actual inviter or job."""
+    by_inviter: dict[str, list[InvitationTemplate]] = {}
+    platform_templates: list[InvitationTemplate] = []
+    for template in templates:
+        if template.platform_execution_id is not None:
+            platform_templates.append(template)
+        else:
+            if template.invited_by is None:
+                msg = f"Person invitation {template.label!r} requires invited_by"
+                raise ValueError(msg)
+            by_inviter.setdefault(template.invited_by, []).append(template)
+
+    created: list[tuple[InvitationTemplate, Invitation]] = []
+    summaries: list[SeededInvitation] = []
+    platform_issued: list[tuple[str, InvitationTemplate, Invitation]] = []
+
+    for inviter_index, (inviter_key, group) in enumerate(by_inviter.items()):
+        with person_access_change_set(
+            ctx.session,
+            tenant.id,
+            ctx.people[inviter_key].id,
+            ChangeSetRequest.seeded(
+                ctx.seed,
+                f"seed:{tenant.slug}:invitations:{inviter_key}",
+                note=f"Seed {tenant.slug} invitations issued by {inviter_key}",
+            ),
+        ):
+            batch, batch_summaries = _seed_invitation_batch(
+                ctx,
+                tenant,
+                roles,
+                group,
+                anchor=base_anchor + timedelta(minutes=inviter_index * 5),
+            )
+            created.extend(batch)
+            summaries.extend(batch_summaries)
+
+    for job_index, template in enumerate(platform_templates):
+        execution_id = template.platform_execution_id
+        if execution_id is None:
+            msg = f"Platform invitation {template.label!r} requires platform_execution_id"
             raise ValueError(msg)
-        invitation.redeemed_at = action_ts
-        invitation.updated_at = action_ts
-        invitation.redeemed_by_person_id = ctx.people[template.redeemed_by].id
+        with system_access_change_set(
+            ctx.session,
+            tenant.id,
+            ChangeSetRequest.seeded(
+                ctx.seed,
+                f"seed:{tenant.slug}:platform-invitation:{template.label}",
+                note=f"Seed {tenant.slug} platform-job invitation {template.label}",
+            ),
+            actor_kind="platform_job",
+            actor_ref=execution_id,
+        ):
+            batch, batch_summaries = _seed_invitation_batch(
+                ctx,
+                tenant,
+                roles,
+                (template,),
+                anchor=base_anchor + timedelta(minutes=20 + job_index),
+            )
+            created.extend(batch)
+            summaries.extend(batch_summaries)
+            platform_issued.append((tenant.slug, template, batch[0][1]))
+
+    return created, summaries, platform_issued
 
 
 def _seed_tenant_access_actions(
@@ -328,59 +407,55 @@ def _seed_tenant_access_actions(
     memberships: dict[str, Membership],
     *,
     minute_offset: int,
-) -> list[SeededInvitation]:
-    """Issues invitations (person- and platform-job-scoped), then revokes, redeems & ends."""
+) -> tuple[list[SeededInvitation], list[tuple[str, InvitationTemplate, Invitation]]]:
+    """Issues invitations, redeems accepted ones in the redeemer's change set, then revokes/ends."""
     tenant = ctx.tenants[tenant_slug]
     primary_admin = ctx.people[TENANT_PRIMARY_ADMIN[tenant_slug]]
-    templates = TENANT_INVITATIONS.get(tenant_slug, ())
     base_anchor = ANCHOR_TIME + timedelta(hours=2, minutes=minute_offset)
 
-    person_templates = [t for t in templates if t.platform_execution_id is None]
-    platform_templates = [t for t in templates if t.platform_execution_id is not None]
-    created: list[tuple[InvitationTemplate, Invitation]] = []
-    seeded: list[SeededInvitation] = []
+    created, seeded, platform_issued = _issue_tenant_invitations(
+        ctx, tenant, roles, TENANT_INVITATIONS[tenant_slug], base_anchor=base_anchor
+    )
 
-    if person_templates:
+    action_ts = base_anchor + timedelta(hours=2)
+    for index, (template, invitation) in enumerate(created):
+        if template.status != "redeemed":
+            continue
+        if template.redeemed_by is None:
+            msg = f"Redeemed invitation {template.label!r} requires redeemed_by"
+            raise ValueError(msg)
+        redeemer = ctx.people[template.redeemed_by]
+        redeem_ts = action_ts + timedelta(seconds=index)
         with person_access_change_set(
             ctx.session,
             tenant.id,
-            primary_admin.id,
+            redeemer.id,
             ChangeSetRequest.seeded(
                 ctx.seed,
-                f"seed:{tenant.slug}:invitations",
-                note=f"Seed {tenant.slug} sample invitations",
+                f"seed:{tenant.slug}:redeem:{template.label}",
+                note=f"Redeem invitation {template.label}",
             ),
         ):
-            batch, summaries = _seed_invitation_batch(
-                ctx, tenant, roles, person_templates, anchor=base_anchor
+            invitation.redeemed_at = redeem_ts
+            invitation.updated_at = redeem_ts
+            invitation.redeemed_by_person_id = redeemer.id
+            memberships[template.redeemed_by] = create_membership(
+                ctx.session,
+                MembershipInput(
+                    tenant_id=tenant.id,
+                    person_id=redeemer.id,
+                    role_id=roles[template.role_key].id,
+                    created_at=redeem_ts,
+                    membership_id=deterministic_uuidv7(
+                        f"membership:{tenant.slug}:{template.redeemed_by}", redeem_ts
+                    ),
+                ),
             )
-            created.extend(batch)
-            seeded.extend(summaries)
 
-    if platform_templates:
-        with system_access_change_set(
-            ctx.session,
-            tenant.id,
-            ChangeSetRequest.seeded(
-                ctx.seed,
-                f"seed:{tenant.slug}:platform-invitations",
-                note=f"Seed {tenant.slug} platform-job invitations",
-            ),
-        ):
-            batch, summaries = _seed_invitation_batch(
-                ctx,
-                tenant,
-                roles,
-                platform_templates,
-                anchor=base_anchor + timedelta(minutes=20),
-            )
-            created.extend(batch)
-            seeded.extend(summaries)
-
+    revoked = [pair for pair in created if pair[0].status == "revoked"]
     ended_personas = [p for p in NAMED_PERSONAS if tenant_slug in p.ended_in_tenants]
-    follow_ups = [pair for pair in created if pair[0].status in {"revoked", "redeemed"}]
-    if follow_ups or ended_personas:
-        action_ts = base_anchor + timedelta(hours=2)
+    if revoked or ended_personas:
+        follow_up_ts = action_ts + timedelta(minutes=10)
         with person_access_change_set(
             ctx.session,
             tenant.id,
@@ -388,29 +463,31 @@ def _seed_tenant_access_actions(
             ChangeSetRequest.seeded(
                 ctx.seed,
                 f"seed:{tenant.slug}:access-follow-up",
-                note=f"Revoke/redeem invitations and end sample memberships in {tenant.slug}",
+                note=f"Revoke invitations and end sample memberships in {tenant.slug}",
             ),
         ):
-            for template, invitation in follow_ups:
-                _apply_invitation_follow_up(
-                    ctx, tenant_slug, template, invitation, action_ts=action_ts
-                )
+            for _template, invitation in revoked:
+                invitation.revoked_at = follow_up_ts
+                invitation.updated_at = follow_up_ts
+                invitation.revoked_by_kind = "person"
+                invitation.revoked_by_person_id = primary_admin.id
             for persona in ended_personas:
                 membership = memberships[persona.key]
-                membership.ended_at = action_ts
-                membership.updated_at = action_ts
+                membership.ended_at = follow_up_ts
+                membership.updated_at = follow_up_ts
 
-    return seeded
+    return seeded, platform_issued
 
 
-def _seed_tenant_lists(ctx: SeedContext, tenant_slug: str, *, minute_offset: int) -> TenantListIds:
-    """Seeds the tenant's four lists active, then retires any marked `retired` by its admin."""
+def _seed_tenant_lists(
+    ctx: SeedContext, tenant_slug: str, *, minute_offset: int
+) -> tuple[TenantListIds, tuple[Family | Tag, ...]]:
+    """Seeds the tenant's four lists active; returns entries to retire after roadmap seeding."""
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_LISTS[tenant_slug]
     created_at = ANCHOR_TIME + timedelta(hours=1, minutes=minute_offset)
     ids = TenantListIds(families={}, categories={}, organisations={}, tags={})
-    retired_families: list[Family] = []
-    retired_tags: list[Tag] = []
+    to_retire: list[Family | Tag] = []
 
     with system_lists_change_set(
         ctx.session,
@@ -437,7 +514,7 @@ def _seed_tenant_lists(ctx: SeedContext, tenant_slug: str, *, minute_offset: int
             )
             ids.families[family.name_en] = row.id
             if family.retired:
-                retired_families.append(row)
+                to_retire.append(row)
         for index, category in enumerate(spec.categories):
             ids.categories[category.name_en] = create_category(
                 ctx.session,
@@ -485,28 +562,41 @@ def _seed_tenant_lists(ctx: SeedContext, tenant_slug: str, *, minute_offset: int
             )
             ids.tags[tag.name_en] = tag_row.id
             if tag.retired:
-                retired_tags.append(tag_row)
+                to_retire.append(tag_row)
 
-    if retired_families or retired_tags:
-        retired_at = created_at + timedelta(minutes=30)
-        admin = ctx.people[TENANT_PRIMARY_ADMIN[tenant_slug]]
-        with person_lists_change_set(
-            ctx.session,
-            tenant.id,
-            admin.id,
-            ChangeSetRequest.seeded(
-                ctx.seed,
-                f"seed:{tenant.slug}:retire-lists",
-                note=f"Retire legacy list entries in {tenant.slug}",
-            ),
-        ):
-            for entry in (*retired_families, *retired_tags):
-                entry.retired_at = retired_at
-                entry.updated_at = retired_at
-    return ids
+    return ids, tuple(to_retire)
 
 
-def _seed_platform_audit_log(ctx: SeedContext) -> None:
+def _retire_tenant_lists(
+    ctx: SeedContext,
+    tenant_slug: str,
+    entries: Sequence[Family | Tag],
+    *,
+    at: datetime,
+) -> None:
+    if not entries:
+        return
+    tenant = ctx.tenants[tenant_slug]
+    admin = ctx.people[TENANT_PRIMARY_ADMIN[tenant_slug]]
+    with person_lists_change_set(
+        ctx.session,
+        tenant.id,
+        admin.id,
+        ChangeSetRequest.seeded(
+            ctx.seed,
+            f"seed:{tenant.slug}:retire-lists",
+            note=f"Retire legacy list entries in {tenant.slug}",
+        ),
+    ):
+        for entry in entries:
+            entry.retired_at = at
+            entry.updated_at = at
+
+
+def _seed_platform_audit_log(
+    ctx: SeedContext,
+    platform_invitations: Sequence[tuple[str, InvitationTemplate, Invitation]],
+) -> None:
     entries = [
         _AuditEntry(
             key=f"audit:tenant:{spec.slug}",
@@ -533,15 +623,33 @@ def _seed_platform_audit_log(ctx: SeedContext) -> None:
                     occurred_at=person.disabled_at,
                 )
             )
+    for tenant_slug, template, invitation in platform_invitations:
+        execution_id = template.platform_execution_id
+        if execution_id is None:
+            msg = f"Platform invitation {template.label!r} requires platform_execution_id"
+            raise ValueError(msg)
+        entries.append(
+            _AuditEntry(
+                key=f"audit:invitation:{template.label}",
+                action="invitation.issued",
+                target_type="invitation",
+                target_id=invitation.id,
+                reason="Seeded platform-job admin invitation",
+                details={"tenant_slug": tenant_slug, "role": template.role_key.value},
+                occurred_at=invitation.created_at,
+                actor_kind="platform_job",
+                actor_ref=execution_id,
+            )
+        )
     for entry in entries:
         ctx.session.add(
             PlatformAuditLog(
                 id=deterministic_uuidv7(entry.key, entry.occurred_at),
                 occurred_at=entry.occurred_at,
                 action=entry.action,
-                actor_kind="system",
+                actor_kind=entry.actor_kind,
                 actor_person_id=None,
-                actor_ref="seed",
+                actor_ref=entry.actor_ref,
                 target_type=entry.target_type,
                 target_id=entry.target_id,
                 reason=entry.reason,
@@ -577,6 +685,7 @@ def seed_database(
     `access_only` leaves every tenant's lists, roadmaps and scratches empty, with lists at
     revision 0, for `roadmaps-import-sheets` to fill (`STY-165` S5).
     """
+    _validate_tenant_registries()
     effective_now = datetime.now(UTC) if now is None else now.astimezone(UTC)
     tenants = _seed_tenants(session)
     people = _seed_people(session, seed=seed)
@@ -586,22 +695,30 @@ def seed_database(
         now=effective_now,
         tenants=tenants,
         people=people,
+        active_roles=active_tenant_roles(),
     )
 
     all_invitations: list[SeededInvitation] = []
+    platform_invitations: list[tuple[str, InvitationTemplate, Invitation]] = []
     for index, tenant_spec in enumerate(TENANT_SPECS):
         offset = index * 5
         roles, memberships = _seed_tenant_bootstrap(ctx, tenant_spec.slug, minute_offset=offset)
-        all_invitations.extend(
-            _seed_tenant_access_actions(
-                ctx, tenant_spec.slug, roles, memberships, minute_offset=offset
-            )
+        tenant_invitations, tenant_platform = _seed_tenant_access_actions(
+            ctx, tenant_spec.slug, roles, memberships, minute_offset=offset
         )
+        all_invitations.extend(tenant_invitations)
+        platform_invitations.extend(tenant_platform)
         if not access_only:
-            lists = _seed_tenant_lists(ctx, tenant_spec.slug, minute_offset=offset)
+            lists, to_retire = _seed_tenant_lists(ctx, tenant_spec.slug, minute_offset=offset)
             seed_tenant_roadmaps(ctx, tenant_spec.slug, lists, minute_offset=offset)
+            _retire_tenant_lists(
+                ctx,
+                tenant_spec.slug,
+                to_retire,
+                at=ANCHOR_TIME + timedelta(days=2, minutes=offset),
+            )
 
-    _seed_platform_audit_log(ctx)
+    _seed_platform_audit_log(ctx, platform_invitations)
     session.flush()
 
     return SeedResult(

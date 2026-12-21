@@ -15,7 +15,6 @@ from tools.seed.roadmaps import (
     RoadmapAssignmentSpec,
     RoadmapItemEdit,
     RoadmapItemSpec,
-    RoadmapMetadataEdit,
     RoadmapScratchSpec,
     RoadmapSpec,
     SaveEvent,
@@ -443,7 +442,7 @@ _SURVIVORSHIP_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
 
 GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
     roadmaps=(
-        # 1. Published, draft ahead + TWO independent co-lead scratches (5 snapshots, 2 pubs).
+        # Published with unpublished shared-draft changes + two independent co-lead scratches.
         RoadmapSpec(
             slug="oncology-chemo-prescribing",
             short_name="SACT Prescribing",
@@ -464,9 +463,8 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
             events=(
                 SaveEvent(
                     persona_key="glan_mor_product_lead",
-                    label="v2",
                     note="Removed interim spreadsheet import after protocol library launch",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 11, 4)),
+                    last_updated=date(2024, 11, 4),
                     removed_items=("legacy-chemo-spreadsheets",),
                 ),
                 PublishEvent(
@@ -475,12 +473,9 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="cross_trust_lead",
-                    label="v3",
                     note="Updated infusion chair scheduling to Rolling out",
-                    roadmap=RoadmapMetadataEdit(
-                        status_label=Bilingual("Live", "Byw"),
-                        last_updated=date(2024, 12, 6),
-                    ),
+                    status_label=Bilingual("Live", "Byw"),
+                    last_updated=date(2024, 12, 6),
                     updated_items=(
                         RoadmapItemEdit(
                             key="chair-scheduling",
@@ -495,7 +490,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="glan_mor_product_lead",
                     note="Drafted immunotherapy card item for Q1 clinical board",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 10)),
+                    last_updated=date(2025, 1, 10),
                     added_items=(
                         RoadmapItemSpec(
                             key="immunotherapy-alert-card",
@@ -511,7 +506,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 2. Published & up-to-date (3 snapshots, 1 publication).
+        # Published & up-to-date.
         RoadmapSpec(
             slug="radiotherapy-planning",
             short_name="Radiotherapy",
@@ -528,7 +523,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="glan_mor_product_lead",
                     note="Added brachytherapy pathway tracking",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 13)),
+                    last_updated=date(2024, 12, 13),
                     added_items=(
                         RoadmapItemSpec(
                             key="brachytherapy-slot-board",
@@ -548,7 +543,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 3. Published, rolled back to earlier snapshot; ended assignment for Llio.
+        # Published, rolled back to `initial`; ended assignment for Llio.
         RoadmapSpec(
             slug="genomic-variant-portal",
             short_name="Genomics Portal",
@@ -569,9 +564,8 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="glan_mor_product_lead",
-                    label="v2",
                     note="Moved liquid biopsy viewer into Now for trial pilot",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 2)),
+                    last_updated=date(2024, 12, 2),
                     updated_items=(
                         RoadmapItemEdit(
                             key="liquid-biopsy-reports",
@@ -587,11 +581,11 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 PublishEvent(
                     persona_key="glan_mor_admin",
                     snapshot_label="initial",
-                    note="Reverted to v1 until ctDNA assay validation completes",
+                    note="Reverted to initial snapshot until ctDNA assay validation completes",
                 ),
             ),
         ),
-        # 4. Never published + Ieuan's private scratch, created by person.
+        # Never published + Ieuan's private scratch, created directly by a Product Lead.
         RoadmapSpec(
             slug="rare-disease-registry",
             short_name="Rare Disease Registry",
@@ -599,14 +593,18 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
             created_by="cross_trust_lead",
             family="Genomics & Precision Medicine",
             category="Clinical Research & Trials",
-            status_label=Bilingual("Discovery", "Darganfod"),
-            last_updated=date(2024, 12, 17),
-            items=_RARE_DISEASE_ITEMS,
             events=(
                 SaveEvent(
                     persona_key="cross_trust_lead",
+                    note="Added initial rare disease cohort registry items",
+                    status_label=Bilingual("Discovery", "Darganfod"),
+                    last_updated=date(2024, 12, 17),
+                    added_items=_RARE_DISEASE_ITEMS,
+                ),
+                SaveEvent(
+                    persona_key="cross_trust_lead",
                     note="Added biobank sample linkage following ethics workshop",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 5)),
+                    last_updated=date(2025, 1, 5),
                     added_items=(
                         RoadmapItemSpec(
                             key="biobank-linkage",
@@ -619,7 +617,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 5. Published with unpublished shared-draft changes, 0 leads + Siân (Admin) scratch.
+        # Published with unpublished shared-draft changes, 0 leads + Siân (Admin) scratch.
         RoadmapSpec(
             slug="rapid-diagnostic-centres",
             short_name="Rapid Diagnostics",
@@ -638,7 +636,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="glan_mor_admin_multi",
                     note="Added rural outreach clinic pilot to draft",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 8)),
+                    last_updated=date(2025, 1, 8),
                     added_items=(
                         RoadmapItemSpec(
                             key="rural-mobile-ct",
@@ -654,7 +652,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 6. Previously published, now unpublished + Harri's private scratch.
+        # Previously published, now unpublished + Harri's private scratch.
         RoadmapSpec(
             slug="digital-pathology-network",
             short_name="Digital Pathology",
@@ -672,7 +670,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="glan_mor_product_lead",
                     note="Added trainee pathology teaching slide deck",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 21)),
+                    last_updated=date(2024, 12, 21),
                     added_items=(
                         RoadmapItemSpec(
                             key="teaching-slide-library",
@@ -692,7 +690,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 7. Published & up-to-date.
+        # Published & up-to-date.
         RoadmapSpec(
             slug="cancer-survivorship-hub",
             short_name="Survivorship Hub",
@@ -710,7 +708,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cross_trust_lead",
                     note="Added Welsh peer-mentoring sign-up",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 19)),
+                    last_updated=date(2024, 12, 19),
                     added_items=(
                         RoadmapItemSpec(
                             key="peer-mentoring",
@@ -730,13 +728,13 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 8. No product family, never published, empty (0 items), 0 leads.
+        # No product family, never published, empty (0 items), 0 leads.
         RoadmapSpec(
             slug="clinical-trials-matching",
             short_name="Trials Matching",
             title=Bilingual("Clinical Trials Participant Matching"),
         ),
-        # 9. Retired after publication, using the retired family.
+        # Retired after publication, using the retired family.
         RoadmapSpec(
             slug="paper-mdt-packets",
             short_name="Paper MDT",
@@ -762,7 +760,7 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 10. Retired never published.
+        # Retired never published.
         RoadmapSpec(
             slug="legacy-biobank-index",
             short_name="Legacy Biobank",
@@ -785,9 +783,8 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
             ),
         ),
     ),
-    assigned_by="glan_mor_admin",
     # `glan_mor_unassigned_lead` (Llio Parry) holds only an ended assignment; `gen_glan_mor_lead_2`
-    # holds 0 assignments. `gen_multi_dhcw_glan_mor` is a multi-tenant generated Product Lead.
+    # holds 0 assignments. `cross_trust_lead` is auto-assigned to `rare-disease-registry` on create.
     assignments=(
         RoadmapAssignmentSpec(
             slug="oncology-chemo-prescribing", persona_key="glan_mor_product_lead"
@@ -799,7 +796,6 @@ GLAN_MOR_ROADMAPS: Final = TenantRoadmapsSpec(
         RoadmapAssignmentSpec(
             slug="genomic-variant-portal", persona_key="glan_mor_unassigned_lead", ended=True
         ),
-        RoadmapAssignmentSpec(slug="rare-disease-registry", persona_key="cross_trust_lead"),
         RoadmapAssignmentSpec(slug="rare-disease-registry", persona_key="gen_multi_dhcw_glan_mor"),
         RoadmapAssignmentSpec(
             slug="digital-pathology-network", persona_key="glan_mor_product_lead"

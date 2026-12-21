@@ -28,7 +28,6 @@ from tools.seed.roadmaps import (
     RoadmapAssignmentSpec,
     RoadmapItemEdit,
     RoadmapItemSpec,
-    RoadmapMetadataEdit,
     RoadmapScratchSpec,
     RoadmapSpec,
     SaveEvent,
@@ -1020,7 +1019,7 @@ _WELSH_PAS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
 
 DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
     roadmaps=(
-        # 1. Published & up-to-date (3 snapshots, 2 publications) + Nia's private scratch.
+        # Published & up-to-date + Nia's private scratch (invisible to Lowri & Huw).
         RoadmapSpec(
             slug="nhs-wales-app",
             short_name="NHS Wales App",
@@ -1042,12 +1041,9 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
             events=(
                 SaveEvent(
                     persona_key="multi_tenant_member",
-                    label="v2",
                     note="Added test results and wearable items ahead of autumn publication",
-                    roadmap=RoadmapMetadataEdit(
-                        status_label=Bilingual("Live", "Byw"),
-                        last_updated=date(2024, 11, 18),
-                    ),
+                    status_label=Bilingual("Live", "Byw"),
+                    last_updated=date(2024, 11, 18),
                     updated_items=(
                         RoadmapItemEdit(
                             key="repeat-prescriptions",
@@ -1066,9 +1062,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="dhcw_product_lead",
-                    label="v3",
                     note="Refined GP appointment details and recorded video consultations decision",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 2)),
+                    last_updated=date(2024, 12, 2),
                     updated_items=(
                         RoadmapItemEdit(
                             key="book-gp-appointments",
@@ -1097,7 +1092,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 2. Published with unpublished shared-draft changes + TWO independent co-lead scratches.
+        # Published with unpublished shared-draft changes + two independent co-lead scratches.
         RoadmapSpec(
             slug="patient-messaging",
             short_name="Patient Messaging",
@@ -1119,9 +1114,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
             events=(
                 SaveEvent(
                     persona_key="dhcw_product_lead_data",
-                    label="v2",
                     note="Removed legacy pager bridge and promoted two-way replies",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 11, 20)),
+                    last_updated=date(2024, 11, 20),
                     removed_items=("legacy-pager-bridge",),
                 ),
                 PublishEvent(
@@ -1130,9 +1124,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="cross_trust_lead",
-                    label="v3",
                     note="Moved screening invites into Now and added Welsh post-clinic feedback",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 12)),
+                    last_updated=date(2024, 12, 12),
                     updated_items=(
                         RoadmapItemEdit(
                             key="screening-invites",
@@ -1156,34 +1149,38 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_data",
                     note="Reordered Now items for January board review",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 9)),
+                    last_updated=date(2025, 1, 9),
                     reordered_placements=(("now", ("screening-invites", "clinic-reminders")),),
                 ),
             ),
         ),
-        # 3. Never published + private scratch, created directly by a Product Lead.
+        # Never published + private scratch, created directly by a Product Lead.
         RoadmapSpec(
             slug="digital-appointment-booking",
-            short_name="Appointment Booking",
+            short_name="Digital Appointment Booking",
             title=Bilingual(
                 "Outpatient Appointment Booking", "Trefnu Apwyntiadau Cleifion Allanol"
             ),
             created_by="dhcw_product_lead_data",
             family="Digital Services for the Public",
             category="Hospital & Specialist Care",
-            status_label=Bilingual("Alpha", "Alffa"),
             product_lead="Outpatients programme",
-            last_updated=date(2024, 12, 16),
-            vision=Bilingual(
-                "Patients choose outpatient times online without phone queues.",
-                "Cleifion yn dewis amseroedd cleifion allanol ar-lein heb giwiau ffôn.",
-            ),
-            items=_APPOINTMENT_BOOKING_ITEMS,
             events=(
                 SaveEvent(
                     persona_key="dhcw_product_lead_data",
+                    note="Added initial outpatient booking items and vision",
+                    status_label=Bilingual("Alpha", "Alffa"),
+                    last_updated=date(2024, 12, 16),
+                    vision=Bilingual(
+                        "Patients choose outpatient times online without phone queues.",
+                        "Cleifion yn dewis amseroedd cleifion allanol ar-lein heb giwiau ffôn.",
+                    ),
+                    added_items=_APPOINTMENT_BOOKING_ITEMS,
+                ),
+                SaveEvent(
+                    persona_key="dhcw_product_lead_data",
                     note="Added GP referral attachment preview ahead of discovery sign-off",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 6)),
+                    last_updated=date(2025, 1, 6),
                     added_items=(
                         RoadmapItemSpec(
                             key="referral-letter-preview",
@@ -1199,7 +1196,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 4. Published & up-to-date, 0 leads, 2 items (4 empty placements for roadmap-rights.spec).
+        # Published & up-to-date, 0 leads, 2 items (4 empty placements for roadmap-rights.spec).
         RoadmapSpec(
             slug="welsh-nursing-care-record",
             short_name="Nursing Care Record",
@@ -1214,9 +1211,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_admin_primary",
                     note="Updated ward observations rollout phase",
-                    roadmap=RoadmapMetadataEdit(
-                        status_label=Bilingual("Rolling out", "Wrthi'n cael ei gyflwyno")
-                    ),
+                    status_label=Bilingual("Rolling out", "Wrthi'n cael ei gyflwyno"),
                     updated_items=(
                         RoadmapItemEdit(
                             key="electronic-observations",
@@ -1230,7 +1225,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 5. Published, rolled back to an earlier snapshot (`v2`) with newer draft `v4` ahead.
+        # Published, rolled back to `q4-release` with newer draft snapshots ahead.
         RoadmapSpec(
             slug="welsh-clinical-portal",
             short_name="Clinical Portal",
@@ -1254,7 +1249,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                     persona_key="dhcw_product_lead_clinical",
                     label="q4-release",
                     note="Added cardiology ECG attachment viewer",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 11, 26)),
+                    last_updated=date(2024, 11, 26),
                     added_items=(
                         RoadmapItemSpec(
                             key="ecg-viewer",
@@ -1271,9 +1266,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="cross_trust_lead",
-                    label="winter-draft",
                     note="Drafted experimental maternity summary dates pending clinical sign-off",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 18)),
+                    last_updated=date(2024, 12, 18),
                     updated_items=(
                         RoadmapItemEdit(
                             key="maternity-summary",
@@ -1286,7 +1280,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                     persona_key="dhcw_admin_primary",
                     note="Published winter draft briefly",
                 ),
-                # Roll back publication to `q4-release`, keeping `winter-draft` & later edits.
+                # Roll back publication to `q4-release`, keeping later draft snapshots ahead.
                 PublishEvent(
                     persona_key="dhcw_admin_primary",
                     snapshot_label="q4-release",
@@ -1295,7 +1289,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
                     note="Added Welsh clinical inbox filter to draft after rollback",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 10)),
+                    last_updated=date(2025, 1, 10),
                     added_items=(
                         RoadmapItemSpec(
                             key="specialty-inbox-filter",
@@ -1308,7 +1302,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 6. Published with unpublished shared-draft changes + Bryn's private scratch (5 snapshots).
+        # Published with unpublished shared-draft changes + Bryn's private scratch.
         RoadmapSpec(
             slug="shared-care-record",
             short_name="Shared Care Record",
@@ -1331,9 +1325,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
             events=(
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
-                    label="v2",
                     note="Retired interim XML broker after FHIR R4 gateway cut-over",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 11, 5)),
+                    last_updated=date(2024, 11, 5),
                     removed_items=("legacy-xml-broker",),
                 ),
                 PublishEvent(
@@ -1342,12 +1335,9 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
-                    label="v3",
                     note="Moved community pharmacy view into Now and updated ReSPECT status",
-                    roadmap=RoadmapMetadataEdit(
-                        status_label=Bilingual("Live", "Byw"),
-                        last_updated=date(2024, 12, 3),
-                    ),
+                    status_label=Bilingual("Live", "Byw"),
+                    last_updated=date(2024, 12, 3),
                     updated_items=(
                         RoadmapItemEdit(
                             key="community-pharmacy-view",
@@ -1367,7 +1357,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
                     note="Drafted hospice palliative care feed for Q1 governance review",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 11)),
+                    last_updated=date(2025, 1, 11),
                     added_items=(
                         RoadmapItemSpec(
                             key="hospice-palliative-feed",
@@ -1388,7 +1378,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 7. Never published (3 snapshots with notes), led by Lowri alone (roadmap-rights.spec).
+        # Never published, led by Lowri alone (roadmap-rights.spec).
         RoadmapSpec(
             slug="choose-pharmacy",
             short_name="Choose Pharmacy",
@@ -1406,10 +1396,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead",
                     note="Added contraception service and updated common ailments outcome",
-                    roadmap=RoadmapMetadataEdit(
-                        status_label=Bilingual("In discovery", "Yn y cyfnod darganfod"),
-                        last_updated=date(2024, 12, 10),
-                    ),
+                    status_label=Bilingual("In discovery", "Yn y cyfnod darganfod"),
+                    last_updated=date(2024, 12, 10),
                     updated_items=(
                         RoadmapItemEdit(
                             key="common-ailments",
@@ -1438,7 +1426,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead",
                     note="Added sore-throat test-and-treat and discharge medicines follow-up",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 14)),
+                    last_updated=date(2025, 1, 14),
                     added_items=(
                         RoadmapItemSpec(
                             key="sore-throat-test",
@@ -1464,7 +1452,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 8. Published with unpublished shared-draft changes (no scratch); ended lead Nia.
+        # Published with unpublished shared-draft changes (no scratch); ended lead Nia.
         RoadmapSpec(
             slug="laboratory-information-network",
             short_name="LINC",
@@ -1487,7 +1475,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
                     note="Added digital specimen tracking draft ahead of board sign-off",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 8)),
+                    last_updated=date(2025, 1, 8),
                     added_items=(
                         RoadmapItemSpec(
                             key="specimen-barcode-tracking",
@@ -1503,7 +1491,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 9. Previously published, now unpublished + Bryn's private scratch.
+        # Previously published, now unpublished + Bryn's private scratch.
         RoadmapSpec(
             slug="electronic-prescribing",
             short_name="ePMA",
@@ -1529,7 +1517,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="multi_tenant_member",
                     note="Refined EPS primary care timeline with health board leads",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 19)),
+                    last_updated=date(2024, 12, 19),
                     updated_items=(
                         RoadmapItemEdit(
                             key="eps-primary-care",
@@ -1544,7 +1532,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 10. Published & up-to-date (3 snapshots, 2 publications).
+        # Published & up-to-date.
         RoadmapSpec(
             slug="cancer-informatics",
             short_name="Cancer Informatics",
@@ -1567,7 +1555,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_data",
                     note="Updated MDT outcomes rollout across all health boards",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 11)),
+                    last_updated=date(2024, 12, 11),
                     updated_items=(
                         RoadmapItemEdit(
                             key="mdt-outcomes",
@@ -1581,7 +1569,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 11. Previously published, now unpublished, 0 assigned leads + Rhiannon (Admin) scratch.
+        # Previously published, now unpublished, 0 assigned leads + Rhiannon (Admin) scratch.
         RoadmapSpec(
             slug="population-health-analytics",
             short_name="Population Health",
@@ -1600,7 +1588,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_admin_secondary",
                     note="Added diabetes prevention cohort item",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 20)),
+                    last_updated=date(2024, 12, 20),
                     added_items=(
                         RoadmapItemSpec(
                             key="diabetes-prevention-cohort",
@@ -1620,7 +1608,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 12. Published with unpublished shared-draft changes (4 snapshots, 2 publications).
+        # Published with unpublished shared-draft changes.
         RoadmapSpec(
             slug="gp-clinical-systems",
             short_name="GP Systems",
@@ -1642,7 +1630,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cross_trust_lead",
                     note="Updated GP2GP transfer rollout to Live",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 4)),
+                    last_updated=date(2024, 12, 4),
                     updated_items=(
                         RoadmapItemEdit(
                             key="gp2gp-welsh-transfers",
@@ -1657,7 +1645,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="cross_trust_lead",
                     note="Drafted voice-dictation accessibility spike for next quarter",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 7)),
+                    last_updated=date(2025, 1, 7),
                     added_items=(
                         RoadmapItemSpec(
                             key="bilingual-dictation-spike",
@@ -1673,22 +1661,26 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 13. Never published, clean, created by a person, 0 assigned leads.
+        # Never published, clean, created by an Admin, 0 assigned leads.
         RoadmapSpec(
             slug="community-pharmacy-referrals",
-            short_name="Pharmacy Referrals",
+            short_name="Community Pharmacy Referrals",
             title=Bilingual("Community Pharmacy Referrals", "Atgyfeiriadau Fferyllfeydd Cymunedol"),
             created_by="dhcw_admin_secondary",
             family="Primary & Community Care",
             category="GP & Community Services",
-            status_label=Bilingual("Discovery", "Darganfod"),
-            last_updated=date(2024, 12, 9),
-            items=_PHARMACY_REFERRALS_ITEMS,
             events=(
                 SaveEvent(
                     persona_key="dhcw_admin_secondary",
+                    note="Added initial discovery items for community pharmacy referrals",
+                    status_label=Bilingual("Discovery", "Darganfod"),
+                    last_updated=date(2024, 12, 9),
+                    added_items=_PHARMACY_REFERRALS_ITEMS,
+                ),
+                SaveEvent(
+                    persona_key="dhcw_admin_secondary",
                     note="Added optometry triage link from initial discovery workshop",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2025, 1, 3)),
+                    last_updated=date(2025, 1, 3),
                     added_items=(
                         RoadmapItemSpec(
                             key="optometry-triage-link",
@@ -1704,7 +1696,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 14. Published & up-to-date + Gareth (Admin) private scratch.
+        # Published & up-to-date + Gareth (Admin) private scratch.
         RoadmapSpec(
             slug="urgent-care-triage",
             short_name="Urgent Care Triage",
@@ -1724,7 +1716,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 SaveEvent(
                     persona_key="dhcw_product_lead_clinical",
                     note="Added mental health 111 option 2 routing",
-                    roadmap=RoadmapMetadataEdit(last_updated=date(2024, 12, 15)),
+                    last_updated=date(2024, 12, 15),
                     added_items=(
                         RoadmapItemSpec(
                             key="nhs111-option-2-handoff",
@@ -1744,13 +1736,13 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 15. No product family, never published, empty (0 items), 0 leads (roadmap-rights.spec).
+        # No product family, never published, empty (0 items), 0 leads (roadmap-rights.spec).
         RoadmapSpec(
             slug="national-data-resource",
             short_name="Data Resource",
             title=Bilingual("National Data Resource"),
         ),
-        # 16. Retired after publication (seeded-roadmaps.spec verifies hidden from active list).
+        # Retired after publication (seeded-roadmaps.spec verifies hidden from active list).
         RoadmapSpec(
             slug="welsh-patient-administration",
             short_name="Welsh PAS",
@@ -1771,7 +1763,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                 ),
             ),
         ),
-        # 17. Retired never published, referencing the retired legacy family.
+        # Retired never published, referencing the retired legacy family.
         RoadmapSpec(
             slug="fax-referral-gateway",
             short_name="Fax Gateway",
@@ -1794,9 +1786,9 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
             ),
         ),
     ),
-    assigned_by="dhcw_admin_primary",
     # Lowri leads only Choose Pharmacy & NHS Wales App (preserving members.spec & roadmap-rights).
     # Gethin (`dhcw_unassigned_lead`) and `gen_dhcw_lead_3` intentionally hold 0 assignments.
+    # `dhcw_product_lead_data` is auto-assigned to `digital-appointment-booking` on create.
     assignments=(
         RoadmapAssignmentSpec(slug="choose-pharmacy", persona_key="dhcw_product_lead"),
         RoadmapAssignmentSpec(slug="nhs-wales-app", persona_key="dhcw_product_lead"),
@@ -1822,9 +1814,6 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
         RoadmapAssignmentSpec(slug="urgent-care-triage", persona_key="dhcw_product_lead_clinical"),
         RoadmapAssignmentSpec(slug="patient-messaging", persona_key="dhcw_product_lead_data"),
         RoadmapAssignmentSpec(slug="patient-messaging", persona_key="cross_trust_lead"),
-        RoadmapAssignmentSpec(
-            slug="digital-appointment-booking", persona_key="dhcw_product_lead_data"
-        ),
         RoadmapAssignmentSpec(slug="digital-appointment-booking", persona_key="gen_dhcw_lead_2"),
         RoadmapAssignmentSpec(slug="cancer-informatics", persona_key="dhcw_product_lead_data"),
         RoadmapAssignmentSpec(slug="cancer-informatics", persona_key="gen_dhcw_lead_2"),
@@ -1872,7 +1861,8 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
             ),
             removed_items=("letter-archive",),
         ),
-        # Second co-lead (Ieuan) holds an independent scratch on the SAME roadmap (RLS proof).
+        # Second co-lead (Ieuan) holds an independent scratch on the same roadmap
+        # (fixture data for exercising multi-owner scratch isolation / RLS).
         RoadmapScratchSpec(
             slug="patient-messaging",
             persona_key="cross_trust_lead",

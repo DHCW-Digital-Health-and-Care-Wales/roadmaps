@@ -18,7 +18,6 @@ from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DOWN_DATABASE_URL, Lines
 from tools.local_db import ADMIN_DATABASE_URL
-from tools.mock_oidc.picker import _persona_badges, group_personas
 from tools.seed.cli import main
 from tools.seed.deterministic import (
     DEFAULT_SEED,
@@ -28,14 +27,13 @@ from tools.seed.deterministic import (
 )
 from tools.seed.guards import pinned_host
 from tools.seed.personas import (
-    CWM_AUR_SLUG,
     DHCW_SLUG,
-    GLAN_MOR_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
-    TENANT_SPECS,
     UNINVITED_PERSONA,
+    active_tenant_roles,
 )
+from tools.seed.roadmap_seeding import assert_can_create_roadmap, assert_can_edit_roadmap
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 API_DIR = Path(__file__).parent.parent
@@ -124,16 +122,31 @@ def test_every_persona_signs_in_through_the_loopback_mock_with_an_example_addres
     assert all(spec.issuer == LOCAL_MOCK_ISSUER for spec in all_specs)
     assert all(spec.email.endswith(".example") for spec in all_specs)
 
-    groups = group_personas(TENANT_SPECS, all_specs)
-    assert [group.slug for group in groups[:3]] == [DHCW_SLUG, CWM_AUR_SLUG, GLAN_MOR_SLUG]
-    multi = next(group for group in groups if group.heading == "Multiple tenants")
-    assert len(multi.personas) >= 3
-    cross_trust = next(p for p in multi.personas if p.key == "cross_trust_lead")
-    assert _persona_badges(cross_trust, single_tenant=False) == [
-        ("glan-mor: product_lead", "badge"),
-        ("dhcw: product_lead", "badge"),
-        ("cwm-aur: viewer (ended)", "badge badge-warn"),
-    ]
+
+def test_roadmap_author_guards_enforce_shipped_permissions() -> None:
+    roles = active_tenant_roles()
+    assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_admin_primary")
+    assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_product_lead")
+    with pytest.raises(ValueError, match="cannot create"):
+        assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_viewer")
+
+    assert_can_edit_roadmap(roles, DHCW_SLUG, "dhcw_admin_primary", slug="any", active_leads=set())
+    assert_can_edit_roadmap(
+        roles,
+        DHCW_SLUG,
+        "dhcw_product_lead",
+        slug="nhs-wales-app",
+        active_leads={"dhcw_product_lead"},
+    )
+    for forbidden_key in ("dhcw_viewer", "dhcw_unassigned_lead", "disabled_user", "cwm_aur_admin"):
+        with pytest.raises(ValueError, match="cannot edit"):
+            assert_can_edit_roadmap(
+                roles,
+                DHCW_SLUG,
+                forbidden_key,
+                slug="nhs-wales-app",
+                active_leads={"dhcw_product_lead"},
+            )
 
 
 def test_pinned_host_takes_a_loopback_url_and_refuses_a_query(lines: Lines) -> None:

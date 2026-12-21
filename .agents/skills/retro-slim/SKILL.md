@@ -5,7 +5,8 @@ description: Improve future deliveries using evidence from a session. Use only w
 
 Look back at the session I named, or this one, using its handoff, checks and review
 history. Find out what actually slowed us down or let mistakes through. Trace it to
-the cause and judge which improvements would repay their upkeep.
+the cause. Judge what a capable agent would still get wrong after the delivery's
+fixes, and whether preventing it would repay the upkeep.
 
 Use `docs/operations/authoring-agent-instructions-slim.md` to put each worthwhile
 change where it will prevent a repeat. If nothing earns a change, explain why and stop.

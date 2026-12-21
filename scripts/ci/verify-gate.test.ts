@@ -171,7 +171,7 @@ describe("verify-gate.sh", () => {
       ["root", "repository", "site"],
     ],
   ])(
-    "lists the stages CI runs for %s, and runs none on a dry run",
+    "lists the local stages for %s, and runs none on a dry run",
     (_case, path, state, expected) => {
       if (state === "committed") commit(path)
       else write(path, "x\n")
@@ -185,15 +185,27 @@ describe("verify-gate.sh", () => {
     },
   )
 
-  it("runs on a delta only the root's checks and the gates marked since the base and since the passed head", () => {
+  it("reports the image checks omitted by --skip-container on a manifest change", () => {
+    commit("apps/editor/package.json")
+
+    const run = gate(["--skip-container", "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stdout).toContain("container images")
+    expect(run.stdout).toContain("image-deps: Trivy")
+    expect(run.stdout).not.toContain("site-api:")
+  })
+
+  it("limits local stages to the delta but reports site-api for the whole PR", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
     const passed = git("rev-parse", "HEAD")
-    commit("apps/public-site/src/b.ts", "docs/a.md")
+    commit("apps/editor/src/b.ts", "docs/a.md")
 
     const run = gate(["--since", passed, "--dry-run"])
 
     expect(run.status, run.stderr).toBe(0)
-    expect(stages(run.stdout)).toEqual(["root", "site"])
+    expect(stages(run.stdout)).toEqual(["root", "editor", "full-stack"])
+    expect(run.stdout).toMatch(/site-api: .*install.*Lighthouse/)
   })
 
   it("stops a stage at its first failure, runs the next and fails with a summary", () => {
@@ -208,6 +220,9 @@ describe("verify-gate.sh", () => {
       /^ {2}editor: failed: pnpm editor:lint \(\d+ s\)$/m,
     )
     expect(run.stdout).toMatch(/^ {2}site: passed \(\d+ s\)$/m)
+    expect(run.stdout).toContain("dependency-review and zizmor")
+    expect(run.stdout).toContain("container images")
+    expect(run.stdout).not.toContain("image-deps:")
   })
 
   it("keeps a command from reading the rest of its stage", () => {

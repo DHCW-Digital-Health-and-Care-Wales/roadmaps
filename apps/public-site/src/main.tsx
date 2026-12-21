@@ -24,12 +24,29 @@ if (!rootElement) {
   throw new Error("Root element #root was not found in the document.")
 }
 
+interface PendingLink {
+  key: string
+  index: number
+}
+
 interface PendingInteraction {
   query: string
   searchFocused: boolean
   start: number | null
   end: number | null
-  focusedLinkPathname: string | null
+  focusedLink: PendingLink | null
+}
+
+/** Link identity ignoring query params, which filtered client renders add to prerendered hrefs. */
+function linkKey(anchor: HTMLAnchorElement): string {
+  const url = new URL(anchor.href)
+  return `${url.origin}${url.pathname}${url.hash}`
+}
+
+function matchingLinks(container: HTMLElement, key: string) {
+  return [...container.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(
+    (anchor) => linkKey(anchor) === key,
+  )
 }
 
 /** Captures any search input or link focus on prerendered markup during snapshot load. */
@@ -39,41 +56,41 @@ function capturePendingInteraction(container: HTMLElement): PendingInteraction {
   )
   const active = document.activeElement
   const searchFocused = input !== null && active === input
-  const focusedLinkPathname =
-    active instanceof HTMLAnchorElement && container.contains(active)
-      ? new URL(active.href).pathname
-      : null
+  let focusedLink: PendingLink | null = null
+  if (active instanceof HTMLAnchorElement && container.contains(active)) {
+    const key = linkKey(active)
+    focusedLink = { key, index: matchingLinks(container, key).indexOf(active) }
+  }
   return {
     query: input?.value ?? "",
     searchFocused,
     start: searchFocused ? input.selectionStart : null,
     end: searchFocused ? input.selectionEnd : null,
-    focusedLinkPathname,
+    focusedLink,
   }
 }
 
 function restorePendingInteraction(
   container: HTMLElement,
   pending: PendingInteraction,
-) {
+): boolean {
   if (pending.searchFocused) {
     const input = container.querySelector<HTMLInputElement>(
       'input[type="search"]',
     )
-    if (!input) return
-    input.focus({ preventScroll: true })
+    if (!input) return false
+    input.focus()
     if (pending.start !== null && pending.end !== null) {
       input.setSelectionRange(pending.start, pending.end)
     }
-    return
+    return true
   }
-  if (pending.focusedLinkPathname === null) return
-  const link = [
-    ...container.querySelectorAll<HTMLAnchorElement>("a[href]"),
-  ].find(
-    (anchor) => new URL(anchor.href).pathname === pending.focusedLinkPathname,
-  )
-  link?.focus({ preventScroll: true })
+  if (pending.focusedLink === null) return false
+  const same = matchingLinks(container, pending.focusedLink.key)
+  const link = same[pending.focusedLink.index] ?? same[0]
+  if (!link) return false
+  link.focus()
+  return true
 }
 
 async function boot(container: HTMLElement) {
@@ -122,9 +139,7 @@ async function boot(container: HTMLElement) {
     flushSync(() => {
       createRoot(container).render(app)
     })
-    restorePendingInteraction(container, pending)
-    const keptFocus =
-      pending.searchFocused || pending.focusedLinkPathname !== null
+    const keptFocus = restorePendingInteraction(container, pending)
     if (!keptFocus && hash.length > 1) {
       // Instant, like the browser's own jump; the page's smooth scrolling would animate from the top.
       document

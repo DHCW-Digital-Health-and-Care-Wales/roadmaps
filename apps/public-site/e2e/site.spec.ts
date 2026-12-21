@@ -400,15 +400,16 @@ test.describe("landing page", () => {
     })
   }
 
-  test("keeps focus on a surviving roadmap link tabbed to before snapshot load", async ({
+  test("keeps focus on a surviving roadmap link in view on narrow filtered load", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
     const snapshot = await gateSnapshot(page)
-    await page.goto("en/", { waitUntil: "commit" })
+    await page.goto("en/?org=cavuhb", { waitUntil: "commit" })
     await snapshot.requested
     const search = page.getByRole("searchbox")
     await search.click()
-    // Single-word family matches only the first roadmap (not the word "a" in both).
+    // Family name matches only the first roadmap (not the word "a" in both).
     await search.fill(first.meta.family.en)
     const link = page.getByRole("link", { name: title })
     await tabTo(page, link)
@@ -419,6 +420,30 @@ test.describe("landing page", () => {
     await expect(page.getByRole("heading", { level: 3 })).toHaveCount(1)
     await expect(search).toHaveValue(first.meta.family.en)
     await expect(link).toBeFocused()
+    await expect(link).toBeInViewport()
+  })
+
+  test("keeps focus on a same-page fragment link during pending search load", async ({
+    page,
+  }) => {
+    const category = roadmaps.find((r) => r.meta.category)?.meta.category
+    if (!category) throw new Error("The fixture needs a categorised roadmap")
+    const snapshot = await gateSnapshot(page)
+    await page.goto("en/", { waitUntil: "commit" })
+    await snapshot.requested
+    const search = page.getByRole("searchbox")
+    await search.click()
+    await search.fill(first.meta.family.en)
+    const tile = page
+      .getByRole("navigation", { name: "Browse by category" })
+      .getByRole("link", { name: new RegExp(category.name.en) })
+    await tile.focus()
+    await expect(tile).toBeFocused()
+
+    snapshot.release()
+    await waitForApp(page)
+    await expect(page.getByRole("heading", { level: 3 })).toHaveCount(1)
+    await expect(tile).toBeFocused()
   })
 })
 

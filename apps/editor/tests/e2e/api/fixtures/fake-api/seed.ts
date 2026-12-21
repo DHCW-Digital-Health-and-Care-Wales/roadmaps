@@ -327,7 +327,7 @@ function item(
 }
 
 /**
- * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): one
+ * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/tenants/dhcw.py`): one
  * in a family and one in none, published and not, Welsh beside English and English alone.
  */
 export const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
@@ -376,7 +376,7 @@ const PATIENT_SAFETY = {
 
 /**
  * The NHS Wales App's items, a shortened subset of the API's seeded ones
- * (`apps/api/tools/seed/roadmaps.py`) over this fake's organisations, in page order:
+ * (`apps/api/tools/seed/tenants/dhcw.py`) over this fake's organisations, in page order:
  * one in each placement, every field a card shows among them, details in Welsh beside
  * English and in English alone, and tags by English name. The full-stack suite reads the
  * seed's own.

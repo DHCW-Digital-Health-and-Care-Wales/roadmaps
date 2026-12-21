@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { gotoReady } from "./page-checks.ts"
 
 /** The fonts Chromium actually rendered an element's text with. */
 async function renderedFonts(page: Page, selector: string) {
@@ -25,7 +26,7 @@ test("text is the self-hosted variable Roboto, with Welsh ŵ and ŷ", async ({
   page.on("request", (request) => {
     if (request.resourceType() === "font") fontRequests.push(request.url())
   })
-  await page.goto("cy/")
+  await gotoReady(page, "cy/")
   // The example data has no ŵ or ŷ (U+0175, U+0177), which only the latin-ext subset
   // carries, so add them to the page.
   await page.evaluate(() => {

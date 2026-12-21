@@ -8,12 +8,12 @@ suggestion.
 | Lane                    | Model and effort                                                                            | Role brief                           |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Correctness, reviewer A | Claude Opus 5.5 (`claude-opus-5-5`), high                                                   | `.agents/roles/code-reviewer.md`     |
-| Correctness, reviewer B | Sol (`gpt-6.1-sol`), high, served by Codex or GitHub Copilot                                | `.agents/roles/code-reviewer.md`     |
+| Correctness, reviewer B | Astra (`gpt-6.3-astra`), high, served by Codex or GitHub Copilot                            | `.agents/roles/code-reviewer.md`     |
 | Quality                 | Claude Opus 5.5 (`claude-opus-5-5`), high                                                   | `.agents/roles/quality-reviewer.md`  |
 | Bloat                   | Gemini Neon (`gemini-4-neon`), high, served by Antigravity                                  | `.agents/roles/bloat-reviewer.md`    |
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
 | Orchestrator            | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
-| Delivery agent          | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | —                                    |
+| Delivery agent          | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
 | PR fix worker           | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | `.agents/roles/pr-fix-worker.md`     |
 
 Review lanes take no substitute without the owner's acceptance (below).
@@ -36,7 +36,7 @@ provider-specific settings through the delegation tool's supported options.
 ## When a lane's model is unavailable
 
 1. On a usage limit or a missing provider, rerun the lane with the same brief
-   on the same model through another provider that serves it (Sol: Codex or
+   on the same model through another provider that serves it (Astra: Codex or
    GitHub Copilot), and name that provider in the PR's Review record.
 2. When no provider you can reach serves it, including a runtime with no
    cross-provider delegation, run every lane you can, report the missing lane

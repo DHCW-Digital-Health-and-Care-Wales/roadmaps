@@ -5,6 +5,7 @@
  */
 import { StrictMode } from "react"
 import { prerender } from "react-dom/static"
+import serverRoadmaps from "virtual:roadmaps"
 import { App } from "./app"
 import { LanguageProvider } from "./components/language-provider"
 import {
@@ -17,8 +18,10 @@ import {
 import { INFO_PAGES } from "./lib/info-pages"
 import { roadmapSummary, titleWithFamily } from "./lib/roadmap-helpers"
 import { roadmapJson } from "./lib/roadmap-data"
-import { roadmaps } from "./lib/roadmaps"
+import { setRoadmaps } from "./lib/roadmaps"
 import { dataPathFor, INFO_PAGE_IDS, pathFor, type Route } from "./lib/router"
+
+setRoadmaps(serverRoadmaps)
 
 export interface Page {
   /** Output file relative to the build directory. */
@@ -155,7 +158,7 @@ export async function renderPages(siteUrl: string): Promise<Page[]> {
           const { heading, paragraphs } = INFO_PAGES[id](strings)
           return languagePage(lang, id, heading, paragraphs[0])
         }),
-        ...roadmaps.map(({ slug, meta }) => {
+        ...serverRoadmaps.map(({ slug, meta }) => {
           const summary = roadmapSummary(meta)
           return languagePage(
             lang,
@@ -213,7 +216,7 @@ export interface DataFile {
 
 /** The JSON behind each roadmap page, for viewing on the published site. */
 export function renderDataFiles(): DataFile[] {
-  return roadmaps.map((roadmap) => ({
+  return serverRoadmaps.map((roadmap) => ({
     file: `${roadmap.slug}/${JSON_FILE}`,
     content: roadmapJson(roadmap),
   }))

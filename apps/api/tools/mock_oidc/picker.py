@@ -399,7 +399,11 @@ class PersonaGroup:
 
 
 def _is_edge_case(persona: PersonaSpec) -> bool:
-    return persona.disabled or bool(persona.ended_in_tenants) or not persona.memberships
+    return (
+        persona.disabled
+        or not persona.memberships
+        or all(slug in persona.ended_in_tenants for slug, _ in persona.memberships)
+    )
 
 
 def group_personas(
@@ -453,14 +457,25 @@ def _persona_badges(persona: PersonaSpec, *, single_tenant: bool) -> list[tuple[
     badges: list[tuple[str, str]] = []
     if persona.disabled:
         badges.append(("disabled", "badge badge-danger"))
-    if persona.ended_in_tenants:
+    if single_tenant and persona.ended_in_tenants:
         badges.append(("ended", "badge badge-warn"))
     if not persona.memberships:
         badges.append(("uninvited", "badge badge-warn"))
     else:
         for slug, role in persona.memberships:
-            label = role.value if single_tenant else f"{slug}: {role.value}"
-            css_class = "badge badge-admin" if role is ShippedRoleKey.ADMIN else "badge"
+            ended = not single_tenant and slug in persona.ended_in_tenants
+            if single_tenant:
+                label = role.value
+            elif ended:
+                label = f"{slug}: {role.value} (ended)"
+            else:
+                label = f"{slug}: {role.value}"
+            if ended:
+                css_class = "badge badge-warn"
+            elif role is ShippedRoleKey.ADMIN:
+                css_class = "badge badge-admin"
+            else:
+                css_class = "badge"
             badges.append((label, css_class))
     return badges
 

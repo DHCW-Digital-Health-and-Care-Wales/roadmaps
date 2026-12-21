@@ -58,6 +58,7 @@ from roadmaps_api.models import (
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     ChangeSetRepository,
+    ListsChangeSetRepository,
     PersonRoadmapChangeKind,
     RoadmapChangeSetRepository,
 )
@@ -83,7 +84,7 @@ class _InternalRoutines:
 _ACCESS_INTERNAL = _InternalRoutines(
     open=text(
         "SELECT change_set_id FROM public.open_access_change_set_internal("
-        " :tenant_id, 'access_change', 'system', NULL, 'seed',"
+        " :tenant_id, 'access_change', :actor_kind, NULL, :actor_ref,"
         " :idempotency_key, :request_hash, :note, NULL)"
     ),
     sign_off=text("SELECT public.sign_off_access_change_set_internal(:tenant_id, :change_set_id)"),
@@ -389,13 +390,17 @@ def system_access_change_set(
     session: Session,
     tenant_id: UUID,
     request: ChangeSetRequest,
+    *,
+    actor_kind: Literal["system", "platform_job"] = "system",
+    actor_ref: str = "seed",
 ) -> Generator[UUID]:
-    """Opens and signs off an internal `'system'` (`'seed'`) access change set around writes."""
+    """Opens and signs off an internal `'system'` or `'platform_job'` access change set."""
     with _system_change_set(
         session,
         tenant_id,
         request,
         _ACCESS_INTERNAL,
+        {"actor_kind": actor_kind, "actor_ref": actor_ref},
     ) as change_set_id:
         yield change_set_id
 
@@ -514,6 +519,24 @@ def person_access_change_set(
         person_id,
         request,
         AccessChangeSetRepository(session, tenant_id),
+    ) as change_set_id:
+        yield change_set_id
+
+
+@contextmanager
+def person_lists_change_set(
+    session: Session,
+    tenant_id: UUID,
+    person_id: UUID,
+    request: ChangeSetRequest,
+) -> Generator[UUID]:
+    """Opens and signs off a `'person'` lists change set via `ListsChangeSetRepository`."""
+    with _person_change_set(
+        session,
+        tenant_id,
+        person_id,
+        request,
+        ListsChangeSetRepository(session, tenant_id),
     ) as change_set_id:
         yield change_set_id
 

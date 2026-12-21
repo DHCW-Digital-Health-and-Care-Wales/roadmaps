@@ -4,7 +4,7 @@ import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 // A roadmap's items, read from the real API (STY-138 S4): the seed's NHS Wales App
-// (`apps/api/tools/seed/roadmaps.py`), through the proxy, the tenant's scope and the
+// (`apps/api/tools/seed/tenants/dhcw.py`), through the proxy, the tenant's scope and the
 // slug's UUID, in both views. How each field shows, Welsh details beside English ones
 // included, is held by the page tests and `localise-details.test.ts`, and their mapping
 // by `api-roadmap-repository-items.test.ts`; here, that the API's items arrive whole. An empty

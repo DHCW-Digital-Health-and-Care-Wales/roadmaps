@@ -79,6 +79,26 @@ export default reactAppConfig(
     rules: { "react-refresh/only-export-components": "off" },
   },
   {
+    // Keep roadmap JSON out of the client JS bundle (100 KB script budget,
+    // ADR-008 / ADR-016); client code loads the snapshot via `virtual:roadmaps-url`.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/entry-server.tsx", "src/test-setup.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "virtual:roadmaps",
+              message:
+                "Import `virtual:roadmaps` only in src/entry-server.tsx and src/test-setup.ts; client code reads `virtual:roadmaps-url`.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["scripts/**/*.ts", "e2e/**/*.ts", "*.config.ts"],
     languageOptions: { globals: globals.node },
   },

@@ -3,7 +3,7 @@ import { ChevronDown, ListFilter } from "lucide-react"
 import { resolve, useLanguage, useStrings } from "../i18n"
 import { ContentText } from "./content-text"
 import { ORG_FILTER_ID, ORG_SELECT_ID } from "../lib/focus"
-import { findOrganisation, ORGANISATIONS } from "../lib/roadmaps"
+import { findOrganisation, getOrganisations } from "../lib/roadmaps"
 import { setOrgFilter, useHasJs } from "../lib/router"
 import {
   ORGANISATION_GROUP_IDS,
@@ -50,7 +50,7 @@ export function OrgFilterDisclosure({
   const selectRef = useRef<HTMLSelectElement>(null)
 
   const { org, includeNational } = filter
-  const options = ORGANISATIONS.filter(
+  const options = getOrganisations().filter(
     (o) => organisations.some((w) => w.id === o.id) || o.id === org?.id,
   )
   if (!hasJs || options.length === 0) return null

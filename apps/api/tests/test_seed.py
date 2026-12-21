@@ -27,10 +27,15 @@ from tools.seed.deterministic import (
 )
 from tools.seed.guards import pinned_host
 from tools.seed.personas import (
+    CWM_AUR_SLUG,
+    DHCW_SLUG,
+    GLAN_MOR_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
     UNINVITED_PERSONA,
+    active_tenant_roles,
 )
+from tools.seed.roadmap_seeding import assert_can_create_roadmap, assert_can_edit_roadmap
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 API_DIR = Path(__file__).parent.parent
@@ -118,6 +123,45 @@ def test_every_persona_signs_in_through_the_loopback_mock_with_an_example_addres
     assert len({spec.email for spec in all_specs}) == len(all_specs)
     assert all(spec.issuer == LOCAL_MOCK_ISSUER for spec in all_specs)
     assert all(spec.email.endswith(".example") for spec in all_specs)
+
+
+def test_roadmap_author_guards_enforce_shipped_permissions() -> None:
+    roles = active_tenant_roles()
+    assert (DHCW_SLUG, "dhcw_disabled_person") not in roles
+    assert (DHCW_SLUG, "dhcw_ended_member") not in roles
+    assert (CWM_AUR_SLUG, "cross_trust_lead") not in roles
+    assert (GLAN_MOR_SLUG, "glan_mor_ended_member") not in roles
+
+    assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_admin_primary")
+    assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_product_lead")
+    with pytest.raises(ValueError, match="cannot create"):
+        assert_can_create_roadmap(roles, DHCW_SLUG, "dhcw_viewer")
+    with pytest.raises(ValueError, match="cannot create"):
+        assert_can_create_roadmap(roles, GLAN_MOR_SLUG, "glan_mor_ended_member")
+
+    assert_can_edit_roadmap(roles, DHCW_SLUG, "dhcw_admin_primary", slug="any", active_leads=set())
+    assert_can_edit_roadmap(
+        roles,
+        DHCW_SLUG,
+        "dhcw_product_lead",
+        slug="nhs-wales-app",
+        active_leads={"dhcw_product_lead"},
+    )
+    for forbidden_key in (
+        "dhcw_viewer",
+        "dhcw_unassigned_lead",
+        "dhcw_disabled_person",
+        "dhcw_ended_member",
+        "cwm_aur_admin",
+    ):
+        with pytest.raises(ValueError, match="cannot edit"):
+            assert_can_edit_roadmap(
+                roles,
+                DHCW_SLUG,
+                forbidden_key,
+                slug="nhs-wales-app",
+                active_leads={"dhcw_product_lead"},
+            )
 
 
 def test_pinned_host_takes_a_loopback_url_and_refuses_a_query(lines: Lines) -> None:

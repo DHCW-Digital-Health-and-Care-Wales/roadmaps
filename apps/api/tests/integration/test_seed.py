@@ -15,16 +15,20 @@ import os
 import re
 import subprocess
 import sys
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
 from psycopg import sql
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
     AuthSession,
@@ -46,6 +50,7 @@ from roadmaps_api.models import (
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
+    RoadmapScratch,
     Role,
     RolePermission,
     SignInTransaction,
@@ -54,6 +59,7 @@ from roadmaps_api.models import (
     Tenant,
     TenantScope,
 )
+from roadmaps_api.services.roadmap_scratches import read_stored_scratch
 from roadmaps_api.settings import ENV, SettingsError
 from roadmaps_api.sheets_import.sources import DirectorySource
 from roadmaps_api.sheets_import.spreadsheet import read_spreadsheet
@@ -66,13 +72,17 @@ from tools.seed import (
     CWM_AUR_SLUG,
     DEFAULT_SEED,
     DHCW_SLUG,
+    GLAN_MOR_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
+    TENANT_INVITATIONS,
+    TENANT_SPECS,
     derive_invitation_token,
     hash_invitation_token,
     run_seed,
 )
 from tools.seed.cli import main as seed_main
+from tools.seed.personas import GENERATED_MEMBER_SLOTS
 
 API_DIR = Path(__file__).parent.parent.parent
 SHEET_FIXTURES = API_DIR.parents[1] / "fixtures" / "sheets"
@@ -101,6 +111,7 @@ ORM_MODELS: tuple[type[Base], ...] = (
 )
 ALL_SEEDED_MODELS = (
     *ORM_MODELS,
+    RoadmapScratch,
     ChangeSet,
     ChangeSummary,
     ChangeSetSignoff,
@@ -119,6 +130,7 @@ class _ChangeSetRow:
 @dataclass(frozen=True)
 class _DatabaseSnapshot:
     orm_rows: dict[type[Base], list[tuple[Any, ...]]]
+    scratches: list[tuple[Any, ...]]
     change_sets: list[_ChangeSetRow]
     summaries: list[tuple[Any, ...]]
     snapshots: list[tuple[Any, ...]]
@@ -201,8 +213,12 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         "   ON pinned.tenant_id = sn.tenant_id AND pinned.id = sn.change_set_id"
         " ORDER BY p.id"
     ).fetchall()
+    scratches = connection.execute(
+        "SELECT * FROM public.roadmap_scratches ORDER BY tenant_id, roadmap_id, person_id"
+    ).fetchall()
     return _DatabaseSnapshot(
         orm_rows=orm_rows,
+        scratches=scratches,
         change_sets=change_sets,
         summaries=summaries,
         snapshots=snapshots,
@@ -222,6 +238,210 @@ def public_site_category_ids() -> list[str]:
     )
     assert declared is not None, "the public site declares no BUILT_IN_CATEGORY_KEYS"
     return re.findall(r'"([a-z0-9-]+)"', declared["ids"])
+
+
+def _assert_access_and_list_coverage(session: Session) -> None:
+    people = list(session.scalars(select(Person)))
+    assert len(people) == len(NAMED_PERSONAS) + len(GENERATED_MEMBER_SLOTS)
+    assert any(person.disabled_at is not None for person in people)
+
+    role_key_by_id = dict(session.execute(select(Role.id, Role.system_key)).all())
+    memberships = list(session.scalars(select(Membership)))
+    assert any(m.ended_at is not None for m in memberships)
+    roles_by_person: dict[UUID, set[tuple[UUID, str | None]]] = defaultdict(set)
+    for membership in memberships:
+        if membership.ended_at is None:
+            roles_by_person[membership.person_id].add(
+                (membership.tenant_id, role_key_by_id[membership.role_id])
+            )
+    # At least one multi-tenant person holds all three shipped roles across all three tenants.
+    assert any(
+        len({tenant_id for tenant_id, _role in entries}) == len(TENANT_SPECS)
+        and {role for _tenant_id, role in entries} == {role.value for role in ShippedRoleKey}
+        for entries in roles_by_person.values()
+    )
+
+    families = list(session.scalars(select(Family)))
+    families_by_tenant: dict[UUID, set[str]] = defaultdict(set)
+    for family in families:
+        families_by_tenant[family.tenant_id].add(family.name_en)
+    assert len(families_by_tenant) == len(TENANT_SPECS)
+    family_sets = list(families_by_tenant.values())
+    assert all(
+        a.isdisjoint(b) for index, a in enumerate(family_sets) for b in family_sets[index + 1 :]
+    )
+    active_roadmap_families = set(
+        session.scalars(
+            select(Roadmap.family_id).where(
+                Roadmap.retired_at.is_(None), Roadmap.family_id.is_not(None)
+            )
+        )
+    )
+    tenants_with_empty_active_family = {
+        f.tenant_id
+        for f in families
+        if f.retired_at is None and f.id not in active_roadmap_families
+    }
+    tenants_with_retired_family = {f.tenant_id for f in families if f.retired_at is not None}
+    tenants_with_retired_tag = set(
+        session.scalars(select(Tag.tenant_id).where(Tag.retired_at.is_not(None)))
+    )
+    all_tenant_ids = set(families_by_tenant)
+    assert tenants_with_empty_active_family == all_tenant_ids
+    assert tenants_with_retired_family == all_tenant_ids
+    assert tenants_with_retired_tag == all_tenant_ids
+
+    # Every person-issued invitation's inviter matches its creating change set's actor.
+    invitation_creators = dict(
+        session.execute(
+            select(ChangeSummary.entity_id, ChangeSet.actor_person_id)
+            .join(
+                ChangeSet,
+                (ChangeSet.tenant_id == ChangeSummary.tenant_id)
+                & (ChangeSet.id == ChangeSummary.change_set_id),
+            )
+            .where(ChangeSummary.entity_type == "invitation", ChangeSummary.action == "added")
+        ).all()
+    )
+    platform_audit_ids = set(
+        session.scalars(
+            select(PlatformAuditLog.target_id).where(
+                PlatformAuditLog.action == "invitation.issued",
+                PlatformAuditLog.actor_kind == "platform_job",
+            )
+        )
+    )
+    memberships_by_pair = {(m.tenant_id, m.person_id): m for m in memberships}
+    tenant_slug_by_id = dict(session.execute(select(Tenant.id, Tenant.slug)).all())
+    expected_statuses = {
+        (tenant_slug, template.email): template.status
+        for tenant_slug, templates in TENANT_INVITATIONS.items()
+        for template in templates
+    }
+    observed_statuses: dict[tuple[str, str], str] = {}
+    redeemed_count = 0
+    for invitation in session.scalars(select(Invitation)):
+        if invitation.invited_by_kind == "person":
+            assert invitation.invited_by_person_id == invitation_creators[invitation.id]
+        else:
+            assert invitation.id in platform_audit_ids
+        if invitation.redeemed_at is not None and invitation.redeemed_by_person_id is not None:
+            redeemed_count += 1
+            joined = memberships_by_pair[(invitation.tenant_id, invitation.redeemed_by_person_id)]
+            assert joined.created_at == invitation.redeemed_at
+            assert invitation.redeemed_at > invitation.created_at
+            status = "redeemed"
+        elif invitation.revoked_at is not None:
+            status = "revoked"
+        elif invitation.expires_at <= FIXED_NOW:
+            status = "expired"
+        else:
+            status = "pending"
+        observed_statuses[(tenant_slug_by_id[invitation.tenant_id], invitation.email)] = status
+    assert observed_statuses == expected_statuses
+    assert redeemed_count >= 1
+
+
+def _assert_roadmap_and_scratch_matrix(session: Session) -> None:
+    # Every seeded scratch must pass the API's own stored-scratch validator.
+    scratches = list(session.scalars(select(RoadmapScratch)))
+    parsed_scratches = [(row, read_stored_scratch(row)) for row in scratches]
+    scratches_per_roadmap: dict[UUID, int] = defaultdict(int)
+    for row, _payload in parsed_scratches:
+        scratches_per_roadmap[row.roadmap_id] += 1
+    assert any(count >= 2 for count in scratches_per_roadmap.values())
+    assert any(payload.new_tags for _row, payload in parsed_scratches)
+
+    active_assigned_roadmaps = set(
+        session.scalars(
+            select(RoadmapAssignment.roadmap_id).where(RoadmapAssignment.ended_at.is_(None))
+        )
+    )
+    admin_pairs = set(
+        session.execute(
+            select(Membership.tenant_id, Membership.person_id)
+            .join(Role, Role.id == Membership.role_id)
+            .where(Membership.ended_at.is_(None), Role.system_key == ShippedRoleKey.ADMIN.value)
+        ).all()
+    )
+    assert any(
+        (row.tenant_id, row.person_id) in admin_pairs
+        and row.roadmap_id not in active_assigned_roadmaps
+        for row, _payload in parsed_scratches
+    )
+
+    snapshot_revs: dict[UUID, int] = {}
+    latest_snapshot_by_roadmap: dict[UUID, tuple[int, UUID]] = {}
+    for roadmap_id, snapshot_id, revision in session.execute(
+        select(Snapshot.scope_id, Snapshot.id, ChangeSet.revision)
+        .join(
+            ChangeSet,
+            (ChangeSet.tenant_id == Snapshot.tenant_id) & (ChangeSet.id == Snapshot.change_set_id),
+        )
+        .where(Snapshot.scope == "roadmap")
+    ).all():
+        assert roadmap_id is not None
+        snapshot_revs[snapshot_id] = revision
+        current = latest_snapshot_by_roadmap.get(roadmap_id)
+        if current is None or revision > current[0]:
+            latest_snapshot_by_roadmap[roadmap_id] = (revision, snapshot_id)
+
+    active_pubs: dict[UUID, UUID] = {}
+    ended_pub_revs: dict[UUID, list[int]] = defaultdict(list)
+    for pub in session.scalars(select(Publication)):
+        if pub.ended_at is None:
+            active_pubs[pub.roadmap_id] = pub.snapshot_id
+        else:
+            ended_pub_revs[pub.roadmap_id].append(snapshot_revs[pub.snapshot_id])
+
+    roadmaps_with_items = set(session.scalars(select(RoadmapItem.roadmap_id).distinct()))
+    tenant_slug_by_id = dict(session.execute(select(Tenant.id, Tenant.slug)).all())
+    roadmaps_by_tenant: dict[str, list[Roadmap]] = defaultdict(list)
+    for roadmap in session.scalars(select(Roadmap)):
+        roadmaps_by_tenant[tenant_slug_by_id[roadmap.tenant_id]].append(roadmap)
+
+    assert len(roadmaps_by_tenant) == len(TENANT_SPECS)
+    # Every tenant covers all eight roadmap states.
+    for tenant_slug, tenant_roadmaps in roadmaps_by_tenant.items():
+        active = [r for r in tenant_roadmaps if r.retired_at is None]
+        retired = [r for r in tenant_roadmaps if r.retired_at is not None]
+        state_checks = {
+            "published-current": any(
+                active_pubs.get(r.id) == latest_snapshot_by_roadmap[r.id][1] for r in active
+            ),
+            "published-draft-ahead": any(
+                r.id in active_pubs
+                and active_pubs[r.id] != latest_snapshot_by_roadmap[r.id][1]
+                and snapshot_revs[active_pubs[r.id]] >= max(ended_pub_revs[r.id], default=0)
+                for r in active
+            ),
+            "published-rolled-back": any(
+                r.id in active_pubs
+                and snapshot_revs[active_pubs[r.id]] < max(ended_pub_revs[r.id], default=0)
+                for r in active
+            ),
+            "unpublished-after-publish": any(
+                r.id not in active_pubs and ended_pub_revs[r.id] for r in active
+            ),
+            "never-published-with-items": any(
+                r.id not in active_pubs and not ended_pub_revs[r.id] and r.id in roadmaps_with_items
+                for r in active
+            ),
+            "never-published-empty": any(
+                r.id not in active_pubs
+                and not ended_pub_revs[r.id]
+                and r.id not in roadmaps_with_items
+                for r in active
+            ),
+            "retired-after-publish": any(
+                r.id not in active_pubs and ended_pub_revs[r.id] for r in retired
+            ),
+            "retired-never-published": any(
+                r.id not in active_pubs and not ended_pub_revs[r.id] for r in retired
+            ),
+        }
+        missing = [name for name, present in state_checks.items() if not present]
+        assert not missing, f"{tenant_slug} missing roadmap states: {missing}"
 
 
 @pytest.mark.usefixtures("database_url")
@@ -246,7 +466,11 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
         assert harness.count_rows(worker_database, empty_model) == 0, empty_model.__tablename__
 
     with harness.admin_session(worker_database) as session:
-        assert set(session.scalars(select(Tenant.slug))) == {DHCW_SLUG, CWM_AUR_SLUG}
+        assert set(session.scalars(select(Tenant.slug))) == {
+            DHCW_SLUG,
+            CWM_AUR_SLUG,
+            GLAN_MOR_SLUG,
+        }
         dhcw_categories = session.execute(
             select(Category.key, Category.position)
             .join(Tenant, Tenant.id == Category.tenant_id)
@@ -256,6 +480,8 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
         # Every identity, named or generated, is the loopback mock's, on a reserved domain.
         identities = session.execute(select(Identity.issuer, Identity.email)).all()
         invitation_emails = list(session.scalars(select(Invitation.email)))
+        _assert_access_and_list_coverage(session)
+        _assert_roadmap_and_scratch_matrix(session)
     # DHCW's categories are the public site's, under its keys and in its order (STY-157 S7).
     assert dhcw_categories == [
         (key, position) for position, key in enumerate(public_site_category_ids(), start=1)
@@ -285,6 +511,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
         assert first_snapshot.orm_rows[model] == second_snapshot.orm_rows[model], (
             model.__tablename__
         )
+    assert first_snapshot.scratches == second_snapshot.scratches
     assert first_snapshot.change_sets == second_snapshot.change_sets
     assert first_snapshot.summaries == second_snapshot.summaries
     assert first_snapshot.snapshots == second_snapshot.snapshots
@@ -298,6 +525,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
 
     assert other_result.tenants == first_result.tenants
     assert other_result.personas == first_result.personas
+    assert other_snapshot.scratches == first_snapshot.scratches
     for model in (RoadmapItem, ItemTag, ItemOrganisation):
         assert other_snapshot.orm_rows[model] == first_snapshot.orm_rows[model], model.__tablename__
     assert [inv.raw_token for inv in other_result.invitations] != [
@@ -348,20 +576,19 @@ def test_invitations_store_only_sha256_hashes_and_cli_prints_summary_without_log
     summary_text = "\n".join(stdout_lines[1:])
 
     # Inspect the rows the CLI subprocess itself wrote without reseeding.
+    all_templates = [t for templates in TENANT_INVITATIONS.values() for t in templates]
     pending_from_stdout = dict(PENDING_TOKEN_PATTERN.findall(summary_text))
-    assert set(pending_from_stdout) == {
-        "invite.pending@dhcw.example",
-        "invite.pending@cwm-aur.example",
-    }
-    revoked_token = derive_invitation_token(DEFAULT_SEED, "dhcw:revoked")
-    expired_token = derive_invitation_token(DEFAULT_SEED, "dhcw:expired")
+    expected_pending = {t.email for t in all_templates if t.status == "pending"}
+    assert set(pending_from_stdout) == expected_pending
     expected_tokens = {
-        **pending_from_stdout,
-        "invite.revoked@dhcw.example": revoked_token,
-        "invite.expired@dhcw.example": expired_token,
+        t.email: derive_invitation_token(DEFAULT_SEED, t.label) for t in all_templates
     }
-    assert revoked_token not in summary_text
-    assert expired_token not in summary_text
+    for template in all_templates:
+        token = expected_tokens[template.email]
+        if template.status == "pending":
+            assert pending_from_stdout[template.email] == token
+        else:
+            assert token not in summary_text
 
     with harness.admin_session(worker_database) as session:
         stored_hashes = dict(session.execute(select(Invitation.email, Invitation.token_hash)).all())
@@ -411,7 +638,7 @@ def test_non_superuser_refusal_leaves_data_untouched_and_pghostaddr_is_pinned(
     monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
     monkeypatch.setenv("PGCONNECT_TIMEOUT", "2")
     result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
-    assert {t.slug for t in result.tenants} == {DHCW_SLUG, CWM_AUR_SLUG}
+    assert {t.slug for t in result.tenants} == {spec.slug for spec in TENANT_SPECS}
 
 
 @pytest.mark.usefixtures("database_url")
@@ -466,6 +693,7 @@ def test_access_only_seeds_people_and_access_leaving_lists_and_roadmaps_for_an_i
         Roadmap,
         RoadmapItem,
         RoadmapAssignment,
+        RoadmapScratch,
         Publication,
         Snapshot,
     ):

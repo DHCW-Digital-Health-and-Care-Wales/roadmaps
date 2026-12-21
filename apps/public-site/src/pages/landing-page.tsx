@@ -29,13 +29,15 @@ import landingClasses from "./landing-page.module.css"
 export function LandingPage({
   roadmaps,
   filter,
+  initialQuery = "",
 }: {
   roadmaps: Roadmap[]
   filter: OrgFilter
+  initialQuery?: string
 }) {
   const { lang } = useLanguage()
   const strings = useStrings()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useState(initialQuery)
   const groups = filterGroups(roadmaps, query, lang, filter)
   const shown = groups.reduce((sum, group) => sum + group.roadmaps.length, 0)
 

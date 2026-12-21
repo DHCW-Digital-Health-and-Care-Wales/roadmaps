@@ -5,8 +5,8 @@ import {
   type MouseEvent,
 } from "react"
 import { isLanguage, type Language } from "../i18n"
-import { findOrganisation } from "./roadmaps"
-import { NO_ORG_FILTER, type OrgFilter } from "./types"
+import { findOrganisation, getOrganisations } from "./roadmaps"
+import { NO_ORG_FILTER, type Organisation, type OrgFilter } from "./types"
 
 /**
  * Path routing: every page sits under its language, `<base><lang>/` for the
@@ -140,11 +140,14 @@ const subscribePopState = (onChange: () => void) => {
 
 // useSyncExternalStore needs the same object until the filter changes.
 let lastSearch: string | null = null
+let lastOrganisations: readonly Organisation[] | null = null
 let lastFilter = NO_ORG_FILTER
 function currentOrgFilter(): OrgFilter {
   const { search } = window.location
-  if (search !== lastSearch) {
+  const organisations = getOrganisations()
+  if (search !== lastSearch || organisations !== lastOrganisations) {
     lastSearch = search
+    lastOrganisations = organisations
     const next = orgFilterFromSearch(search)
     if (!sameOrgFilter(next, lastFilter)) lastFilter = next
   }

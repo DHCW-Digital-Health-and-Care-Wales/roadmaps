@@ -11,7 +11,7 @@ import {
   type Category,
 } from "./content"
 import { organisationId } from "./organisations"
-import { ORGANISATIONS } from "./roadmaps"
+import { getOrganisations } from "./roadmaps"
 import { compareText, fold } from "./text"
 import {
   HORIZON_IDS,
@@ -99,7 +99,7 @@ export const showsPlacement = (id: Placement, total: number): boolean =>
 /** The organisations an item is for, in display order. */
 export function itemOrganisations(item: RoadmapItem): Organisation[] {
   const ids = new Set((item.organisations ?? []).map(organisationId))
-  return ORGANISATIONS.filter((o) => ids.has(o.id))
+  return getOrganisations().filter((o) => ids.has(o.id))
 }
 
 /**
@@ -195,7 +195,7 @@ export function organisationsWithWork(roadmaps: Roadmap[]): Organisation[] {
       ),
     ),
   )
-  return ORGANISATIONS.filter((o) => used.has(o.id))
+  return getOrganisations().filter((o) => used.has(o.id))
 }
 
 /**

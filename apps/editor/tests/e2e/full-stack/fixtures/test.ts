@@ -25,7 +25,7 @@ export interface SeededPerson {
 
 /**
  * The seeded Product Lead in DHCW, assigned to Choose Pharmacy and the NHS Wales App
- * alone (`apps/api/tools/seed/roadmaps.py`).
+ * alone (`apps/api/tools/seed/tenants/dhcw.py`).
  */
 export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
 

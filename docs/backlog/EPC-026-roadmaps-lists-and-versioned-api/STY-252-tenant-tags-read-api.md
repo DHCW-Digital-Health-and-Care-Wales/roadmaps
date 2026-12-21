@@ -103,12 +103,13 @@ sweeps.
     over-cap-import sizes, at the cost of round-trip typeahead latency and breaking
     client-side exact-spelling matching across unseen pages.
 - **Q3**: Should `GET /tags` stay active-only for now, or also support `?includeRetired=true`
-  and `retiredAt` matching `STY-244` Q1?
+  and `retiredAt` matching `STY-244` D7?
   - (a) Active-only for now (`RoadmapTagResponse` unchanged), adding retired reads when
     `IDA-005` introduces tag retirement (recommended) — avoids exposing an unused query
     parameter before any route can retire a tag.
-  - (b) Add `retiredAt` and `?includeRetired=true` now (matching `STY-244` Q1 if `(a)` is
-    chosen) — keeps all four list read endpoints uniform from day one.
+  - (b) Add `retiredAt` and `?includeRetired=true` now (matching `STY-244` D7) — aligns
+    `GET /tags` with `GET /categories` and `GET /organisations` (`GET /families` stays
+    active-only until `IDA-004`).
 - **Q4**: Should `GET /tags` return every active row in `public.tags`, or only active tags
   referenced by an item on at least one non-retired shared draft or pinned active
   publication? _Example: a Product Lead types an unannounced programme name as a tag,

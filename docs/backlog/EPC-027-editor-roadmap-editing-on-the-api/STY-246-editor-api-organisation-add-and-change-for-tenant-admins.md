@@ -88,6 +88,7 @@ Audited at `803f2b719` (updated for `DEF-065` `Proposed` at `263eb5cc2`):
 - Extend the API-only list administration port introduced by `STY-245` (`null` in Sheets mode), leaving `RoadmapRepository` and Sheets mode untouched; gate every write button on `adminPort !== null && mayEdit`.
 - `HoldRead` in `write-hold-store.ts` and `read-back.ts` already supports `"organisations"`, while `HeldWrite` needs a new `"organisation"` kind with en/cy hold titles.
 - Key `OrganisationsSection` on `tenantSlug` in `FamiliesPage` so open side panels and notices never cross tenant switches.
+- **`POST` create replay after concurrent retirement** (`STY-243` S1, `STY-244` D8): an exact replay of `POST /organisations` answers `404 request.not_found` if another Admin retired the newly created organisation before the retry arrives, so lost-answer settlement must not interpret that `404` as "never created".
 
 ## Out of scope
 

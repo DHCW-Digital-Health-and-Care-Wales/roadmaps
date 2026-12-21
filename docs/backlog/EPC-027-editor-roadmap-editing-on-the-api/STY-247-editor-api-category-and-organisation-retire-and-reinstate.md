@@ -1,6 +1,6 @@
 # STY-247: Retire and reinstate categories and organisations in API mode
 
-- **Status**: Needs grilling — UX choices settled in D4 (`shared-lists-ux-analysis`, 2026-12-21); awaits upstream retired-entry read contract (`STY-244` Q1) and lost-answer settlement (`STY-245` Q4) before moving to `Proposed`
+- **Status**: Needs grilling — UX choices settled in D4 (`shared-lists-ux-analysis`, 2026-12-21) and retired-entry read and replay contracts settled in D5–D6 (`STY-244` D7–D8); awaits upstream lost-answer settlement (`STY-245` Q4) before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -61,7 +61,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-refer
 
 ## Open questions
 
-- **Upstream blockers**: None specific to `STY-247` remain after D4; promotion to `Proposed` waits on [STY-244 Q1](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions) (retired-entry read contract for S2–S3) and [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement).
+- **Upstream blockers**: None specific to `STY-247` remain after D4–D6 (`STY-244` is `Proposed`); promotion to `Proposed` waits on [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions) (lost-answer settlement).
 
 ## Decisions
 
@@ -69,6 +69,8 @@ Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-refer
 - **D2** (owner, 2026-12-18): Back retire confirmation with `GET /categories/{id}/usage` and `GET /organisations/{id}/usage` (noting unsaved private edits aren't counted), and gate all Retire/Reinstate controls on `adminPort !== null && mayEdit` with a standing Sheets-mode test.
 - **D3** (owner, 2026-12-20 & 2026-12-21, settled by `DEF-065` D1–D2): Organisation retirement copy and retired-match guidance refer to reserved names, keys and optional bilingual abbreviations rather than codes.
 - **D4** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1 (left-aligned `Active (N) | Retired (N)` segmented filter in the section toolbar opposite `+ Add …`, hidden completely when 0 retired entries exist; standalone row `Retire` and `Reinstate` actions confirm in a centred `AlertDialog` focusing `Cancel` first) and Q2(a) (calm browsing cards and Product details; `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices). On `409` duplicate collision, refresh `?includeRetired=true` to guide Admins to the `Retired` view when a retired match exists, falling back to neutral inclusive copy if ambiguous.
+- **D5** (owner, 2026-12-21, settled by `STY-244` D7, with Opus): Adopts `GET /categories?includeRetired=true` and `GET /organisations?includeRetired=true` (`tenant_member()`, returning required-nullable `retiredAt: datetime | null` on `RoadmapCategoryResponse` and `RoadmapOrganisationResponse`) for item cards, edit forms, private scratches, conflict review, `unlistedNames` notices and Admin retired views.
+- **D6** (agent, 2026-12-21, aligned with `STY-244` D8, with Opus): Pins client replay and cache rules — because a `200 OK` replay after an intervening transition (`retire(K1)` → `reinstate(K2)` → replay `retire(K1)`) returns the entry's current state (`retiredAt: null`) without re-applying the older write, `STY-247`'s `sendReplayingOnce` wrapper must verify `retiredAt` matches the requested action (`!== null` for retire, `=== null` for reinstate) and settle any mismatch or replayed `403` as `unconfirmed` (matching `sendUnpublish` in `publish-snapshot.ts`); treat the list cache as authoritative over `RoadmapResponse.category.retiredAt` and invalidate both list and roadmap caches after retire or reinstate.
 
 ## Starting point
 

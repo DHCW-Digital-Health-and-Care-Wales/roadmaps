@@ -20,6 +20,7 @@ spec or plan outside `docs/`.
 | `backlog/personas/`   | Who the product is for, one file per persona; consult on demand for UX, copy or a new story                 |
 | `ideas/`              | Lightweight plain-English product and UX sparks `IDA-<nnn>-…`, indexed in `ideas/README.md`                 |
 | `analysis/`           | Investigations written to reach a decision, indexed in `analysis/README.md`; `delivery-runs/` has run notes |
+| `images/`             | Screenshots and visual assets embedded in documentation, such as the root `README.md`                       |
 | `operations/`         | Runbooks and authoring policy for what a person or agent does by hand                                       |
 
 Put nothing else in the root of `docs/`. A record's ID is a prefix, a dash and

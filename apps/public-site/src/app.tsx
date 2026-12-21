@@ -19,7 +19,7 @@ import { RoadmapPage } from "./pages/roadmap-page"
  * roadmap. The prerender uses an empty slug for the generic not-found page in
  * 404.html.
  */
-export function App() {
+export function App({ initialQuery = "" }: { initialQuery?: string } = {}) {
   const roadmaps = useRoadmaps()
   const { lang, route } = useLanguage()
   const strings = useStrings()
@@ -54,7 +54,13 @@ export function App() {
 
   let content
   if (slug === null) {
-    content = <LandingPage roadmaps={roadmaps} filter={filter} />
+    content = (
+      <LandingPage
+        roadmaps={roadmaps}
+        filter={filter}
+        initialQuery={initialQuery}
+      />
+    )
   } else if (infoPage) {
     content = <InfoPage page={infoPage} />
   } else if (!roadmap) {

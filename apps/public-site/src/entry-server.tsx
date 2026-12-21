@@ -5,6 +5,7 @@
  */
 import { StrictMode } from "react"
 import { prerender } from "react-dom/static"
+import serverRoadmaps from "virtual:roadmaps"
 import { App } from "./app"
 import { LanguageProvider } from "./components/language-provider"
 import {
@@ -15,11 +16,12 @@ import {
   type Language,
 } from "./i18n"
 import { INFO_PAGES } from "./lib/info-pages"
-import serverRoadmaps from "virtual:roadmaps"
 import { roadmapSummary, titleWithFamily } from "./lib/roadmap-helpers"
 import { roadmapJson } from "./lib/roadmap-data"
 import { setRoadmaps } from "./lib/roadmaps"
 import { dataPathFor, INFO_PAGE_IDS, pathFor, type Route } from "./lib/router"
+
+setRoadmaps(serverRoadmaps)
 
 export interface Page {
   /** Output file relative to the build directory. */
@@ -111,7 +113,6 @@ async function render(route: Route) {
 
 /** `siteUrl` is the deployed address of the site root, ending in `/`. */
 export async function renderPages(siteUrl: string): Promise<Page[]> {
-  setRoadmaps(serverRoadmaps)
   const urlFor = (path: string) =>
     new URL(path.slice(BASE.length), siteUrl).href
   const rootUrl = urlFor(BASE)

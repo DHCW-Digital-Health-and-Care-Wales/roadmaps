@@ -340,6 +340,41 @@ test.describe("landing page", () => {
       page.getByRole("heading", { level: 2, name: category.name.en }),
     ).toBeInViewport()
   })
+
+  for (const path of ["en/", "en/?org=cavuhb"]) {
+    test(`keeps a search typed while the snapshot loads on ${path}`, async ({
+      page,
+    }) => {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let markRequested: () => void = () => undefined
+      const snapshotRequested = new Promise<void>((resolve) => {
+        markRequested = resolve
+      })
+
+      await page.route("**/assets/roadmaps-*.json", async (route) => {
+        markRequested()
+        await gate
+        await route.continue()
+      })
+
+      await page.goto(path, { waitUntil: "commit" })
+      await snapshotRequested
+      const search = page.getByRole("searchbox")
+      await search.click()
+      await search.fill("zzzz")
+
+      release()
+      await page.waitForLoadState("load")
+      await expect(search).toHaveValue("zzzz")
+      await expect(search).toBeFocused()
+      await expect(
+        page.getByText(/No roadmaps match your search/),
+      ).toBeVisible()
+    })
+  }
 })
 
 test.describe("organisation filter", () => {

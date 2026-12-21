@@ -14,9 +14,14 @@ import {
   resolveDevPorts,
 } from "../../scripts/worktree/dev-ports.ts"
 
+// Project site is served from https://<org>.github.io/product-roadmaps/
+// so assets must be referenced from that absolute base. A relative base ('./')
+// 404s when the site is accessed without a trailing slash or on a client-side
+// deep link, because ./assets/... then resolves one directory too high.
 const BASE = "/product-roadmaps/"
 const CLIENT_DATA_PATH = `${BASE}roadmaps.json`
 const VIRTUAL_URL_ID = "\0virtual:roadmaps-url"
+const ROADMAP_JSON_ROUTE = new RegExp(`^${BASE}([^/]+)/roadmap\\.json$`)
 
 // The live data is made by `pnpm site:sync` and never committed. ROADMAPS_DATA
 // swaps in other data, so unit, end-to-end and visual tests use fixed example
@@ -69,7 +74,6 @@ function roadmapsData(file: string, command: "build" | "serve"): Plugin {
     },
     // The build writes these files (scripts/prerender.ts and the asset above); serve them in dev too.
     configureServer(server) {
-      const route = /^\/product-roadmaps\/([^/]+)\/roadmap\.json$/
       server.middlewares.use((req, res, next) => {
         const [path = ""] = (req.url ?? "").split("?")
         if (path === CLIENT_DATA_PATH && existsSync(file)) {
@@ -77,7 +81,7 @@ function roadmapsData(file: string, command: "build" | "serve"): Plugin {
           res.end(JSON.stringify(readValidatedSnapshot(file)))
           return
         }
-        const slug = route.exec(path)?.[1]
+        const slug = ROADMAP_JSON_ROUTE.exec(path)?.[1]
         if (!slug || !existsSync(file)) {
           next()
           return
@@ -133,10 +137,6 @@ function pagesNotFound(): Plugin {
   }
 }
 
-// Project site is served from https://<org>.github.io/product-roadmaps/
-// so assets must be referenced from that absolute base. A relative base ('./')
-// 404s when the site is accessed without a trailing slash or on a client-side
-// deep link, because ./assets/... then resolves one directory too high.
 export default defineConfig(({ command, mode }) => ({
   base: BASE,
   css: {

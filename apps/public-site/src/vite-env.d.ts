@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
-// Provided by the roadmaps-data plugin in vite.config.ts.
+// Build-time snapshot for prerendering (src/entry-server.tsx) and tests
+// (src/test-setup.ts) only. Never import from client code — use
+// `virtual:roadmaps-url` so roadmap JSON stays out of the client JS bundle.
 declare module "virtual:roadmaps" {
   const roadmaps: import("./lib/types").Roadmap[]
   export default roadmaps

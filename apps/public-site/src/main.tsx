@@ -24,9 +24,43 @@ if (!rootElement) {
   throw new Error("Root element #root was not found in the document.")
 }
 
+interface PendingSearch {
+  query: string
+  focused: boolean
+  start: number | null
+  end: number | null
+}
+
+/** Captures any query or focus entered into the prerendered search box during load. */
+function capturePendingSearch(container: HTMLElement): PendingSearch {
+  const input = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  )
+  if (!input) return { query: "", focused: false, start: null, end: null }
+  const focused = document.activeElement === input
+  return {
+    query: input.value,
+    focused,
+    start: focused ? input.selectionStart : null,
+    end: focused ? input.selectionEnd : null,
+  }
+}
+
+function restorePendingSearch(container: HTMLElement, pending: PendingSearch) {
+  if (!pending.focused) return
+  const input = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  )
+  if (!input) return
+  input.focus({ preventScroll: true })
+  if (pending.start !== null && pending.end !== null) {
+    input.setSelectionRange(pending.start, pending.end)
+  }
+}
+
 async function boot(container: HTMLElement) {
-  const initialRoute = routeFromPath(window.location.pathname)
-  if (initialRoute.lang === null && initialRoute.slug === null) {
+  const route = routeFromPath(window.location.pathname)
+  if (route.lang === null && route.slug === null) {
     const { search, hash } = window.location
     window.location.replace(
       `${pathFor(resolveLanguage(), null)}${search}${hash}`,
@@ -42,25 +76,26 @@ async function boot(container: HTMLElement) {
     return
   }
 
+  const pendingSearch = capturePendingSearch(container)
   const app = (
     <StrictMode>
       <LanguageProvider>
-        <App />
+        <App initialQuery={pendingSearch.query} />
       </LanguageProvider>
     </StrictMode>
   )
 
   // The build prerenders each page in each language (scripts/prerender.ts).
   // Reuse that HTML only when the first render will match it exactly; roadmap
-  // pages are always prerendered as cards, and every page without a filter.
-  const route = routeFromPath(window.location.pathname)
+  // pages are always prerendered as cards, and every page without a filter or search.
   const { lang, slug } = container.dataset
   const { search, hash } = window.location
   if (
     lang === route.lang &&
     slug === (route.slug ?? "") &&
     (route.slug === null || viewFromSearch(search) === "cards") &&
-    orgFilterFromSearch(search).org === null
+    orgFilterFromSearch(search).org === null &&
+    pendingSearch.query === ""
   ) {
     hydrateRoot(container, app)
   } else {
@@ -69,7 +104,8 @@ async function boot(container: HTMLElement) {
     flushSync(() => {
       createRoot(container).render(app)
     })
-    if (hash.length > 1) {
+    restorePendingSearch(container, pendingSearch)
+    if (!pendingSearch.focused && hash.length > 1) {
       // Instant, like the browser's own jump; the page's smooth scrolling would animate from the top.
       document
         .getElementById(hash.slice(1))
@@ -78,4 +114,6 @@ async function boot(container: HTMLElement) {
   }
 }
 
+// Top-level await keeps `DOMContentLoaded` and `load` after hydration and filtered
+// renders settle, while module deferral still lets prerendered HTML paint first.
 await boot(rootElement)

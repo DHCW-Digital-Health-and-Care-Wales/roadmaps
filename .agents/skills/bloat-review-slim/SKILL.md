@@ -12,12 +12,11 @@ this out?
 For each test, ask what plausible bug in our code would make it fail. Look for
 assertions that would survive a broken implementation, tests that only confirm a
 mock, library or framework behaves as expected, implausible cases and repeated
-paths that catch no new failure. Compare existing coverage at the most appropriate
-seam using `docs/operations/testing-standards.md`. Keep checks that verify distinct
-wiring or contracts or guard against serious risks, even when paths overlap.
+paths that catch no new failure. Use `docs/operations/testing-standards-slim.md`
+to compare coverage across seams. Keep checks that prove distinct contracts,
+verify wiring or guard against serious risks, even when paths overlap.
 
 Give me a read-only verdict in chat. Recommend the largest safe cuts first.
 For each, cite file and line, explain what we save and show what still protects
-the behaviour.
-Separate substantive findings from nits, revisit earlier findings on recheck and
-flag anything you couldn't assess.
+the behaviour. Separate substantive findings from nits, revisit earlier findings
+on recheck and flag anything you couldn't assess.

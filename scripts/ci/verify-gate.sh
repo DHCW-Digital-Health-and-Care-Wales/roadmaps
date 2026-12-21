@@ -213,12 +213,12 @@ run() {
   fi
 }
 
-# Use the whole PR even on a delta run: the earlier gate omitted site-api too.
+# Show what a full gate with the current options leaves out, even on a delta run.
 outside_gate() {
   echo "PR checks outside the local gate:"
   echo "  dependency-review and zizmor"
   if marked "$outputs" site-api; then
-    echo "  site-api: public site built from the API, including Lighthouse (see apps/public-site/README.md)"
+    echo "  site-api: deploy install check and API-built site with Lighthouse (see apps/public-site/README.md)"
   fi
   if [ "$container" = false ] && marked "$outputs" full-stack; then
     echo "  container images and full-stack tests against them (--skip-container)"

@@ -17,9 +17,10 @@ Compose. From the repository root, install the Python dependencies:
 (cd apps/api && uv sync --locked)
 ```
 
-On first use, run `pnpm api:seed` for example accounts and roadmaps.
-**Seeding replaces all local API data in this checkout.** Starting the API applies
-migrations but keeps your data.
+**Seeding replaces the local API data.** Clones using the same Docker daemon
+share the default database. Each worktree slot has its own database.
+Run `pnpm api:seed` once for example accounts and roadmaps. Starting the API
+applies migrations but keeps your data.
 
 Choose one mode at a time. Both use <http://127.0.0.1:8000> by default. In a linked
 worktree, use the API and editor addresses from `pnpm worktree:info` instead.
@@ -33,9 +34,9 @@ worktree, use the API and editor addresses from `pnpm worktree:info` instead.
 API log for a database connection, migration or role problem.
 
 Stop the API with Ctrl+C. `pnpm api:db:down` stops PostgreSQL and keeps its data.
-`pnpm worktree:teardown` deletes the worktree’s database. Idle databases stop after
-six hours by default and can be deleted when `pnpm worktree:reap` reclaims a slot
-after three days.
+`pnpm worktree:teardown` deletes the worktree’s database. By default, when
+`pnpm worktree:reap` runs, it can stop a worktree database after six idle hours
+and delete it when reclaiming a slot after three idle days.
 
 ### Test accounts
 
@@ -93,6 +94,11 @@ Quarantined rows stop the whole import unless you explicitly choose
 writes everything in one transaction and publishes only roadmaps with `Enabled`
 set to `Yes`. Check for exit status `0` to confirm success. The
 [import command](src/roadmaps_api/sheets_import/cli.py) lists the failure codes.
+
+At [switch-over](../../docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
+run `roadmaps-import-sheets` once per organisation as a Cloud Run Job from the
+production image. Use the migration service account with `ROADMAPS_MIGRATION_DATABASE_URL`
+set. Rehearse with `--dry-run` and a private `--report-path` before writing.
 
 ## Develop and diagnose
 

@@ -50,6 +50,11 @@ doesn’t apply. Leave `ROADMAPS_DATA` unset so the build uses the new snapshot.
 Both sources write to the same file. A failed sync leaves the previous snapshot
 in place. Fix the error before building.
 
+Run `pnpm site:test:e2e:api` and `pnpm site:lighthouse:built` before changing
+the snapshot or rebuilding. The browser tests read the same snapshot as the build,
+so keep `ROADMAPS_DATA` unset for both. On Welsh pages, expect English short
+names for organisations: the API doesn’t supply Welsh short names yet.
+
 ## Check the built site
 
 The dev server needs JavaScript. To check the pages readers get, build and preview
@@ -68,10 +73,9 @@ languages, keyboard navigation, focus, 320-pixel layouts and 400% zoom.
 `apps/public-site/node_modules/.bin/playwright install chromium`. Stop any preview
 server first.
 
-| Data                               | Accessibility and navigation | [Performance budgets](lighthouserc.json) |
-| ---------------------------------- | ---------------------------- | ---------------------------------------- |
-| Example data (rebuilds the site)   | `pnpm site:test:e2e`         | `pnpm site:lighthouse`                   |
-| Last build, including an API build | `pnpm site:test:e2e:api`     | `pnpm site:lighthouse:built`             |
+`pnpm site:test:e2e` checks navigation and accessibility. `pnpm site:lighthouse`
+checks [performance budgets](lighthouserc.json). Both rebuild with example data.
+To check a build from the API instead, use the [API build commands](#build-from-the-api).
 
 ## Roadmap links and data
 

@@ -78,11 +78,14 @@ and the [domain interfaces](src/domain/) rather than calling a data source direc
 [Composition](src/app/composition.ts) selects the [adapters](src/infrastructure/)
 from `VITE_DATA_SOURCE`: `sheets` by default, or `api` for a repository per organisation.
 
+The [theme](src/styles/globals.css) maps shared DHCW values to Tailwind utilities.
+The [logo and icon](src/assets/dhcw/README.md) have separate usage restrictions.
+
+## Languages
+
 The [English](src/i18n/locales/en.ts) and [Welsh](src/i18n/locales/cy.ts) catalogues
 hold interface text. A fluent Welsh speaker must review the machine-assisted Welsh
-before public launch. The [theme](src/styles/globals.css) maps shared DHCW values
-to Tailwind utilities. The [logo and icon](src/assets/dhcw/README.md) have separate
-usage restrictions.
+before public launch.
 
 ## Testing and deployment
 

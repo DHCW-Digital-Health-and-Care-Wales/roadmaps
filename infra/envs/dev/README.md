@@ -31,9 +31,9 @@ before investigating the app.
 
 ## Change the stack
 
-- `infra-apply` reads `dev.tfvars.json` from the private config bucket. Use
-  lowercase primary addresses for `iap_members`. The same list controls both
-  services and `policy-check` verifies it.
+- `infra-apply` reads `dev.tfvars.json` from the private config bucket. List each
+  primary address in `iap_members` as `user:<name>@wales.nhs.uk`, in lowercase.
+  The same list controls both services and `policy-check` verifies it.
 - `deploy-dev` sets the images, commands and arguments in the [service manifests](containers/)
   and labels each deployment with its commit. [Terraform](service.tf) ignores
   these fields by container index. Update `ignore_changes` if the order changes.

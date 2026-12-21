@@ -3,9 +3,11 @@ name: writing-for-agents
 description: Writing documents for agents. Use when creating or editing a skill, an AGENTS.md or CLAUDE.md, an agent definition, or a doc an agent reaches by pointer.
 ---
 
-Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
+Write for a highly intelligent agent that may know more than we do. Assume it can extrapolate and apply common sense. Give it the context, decisions and constraints it couldn't infer for itself.
 
-When the document you're writing is a skill, read `SKILL-MECHANICS.md` for frontmatter, invocation choice, and router skills.
+Write a skill as if the user were prompting the agent directly. Describe the broad workflow and what a good result looks like. Trust the agent to choose the steps and decide what deserves attention. Prescribe an order only when the outcome depends on it.
+
+For skills, read `SKILL-MECHANICS.md` for frontmatter, invocation choice and router skills.
 
 ## Context pointers
 
@@ -28,9 +30,9 @@ Material reached only through a pointer escapes context load at the price of the
 
 ## Information hierarchy
 
-A document is built from two content types: **steps** (the ordered actions the agent performs) and **reference** (definitions, rules, facts consulted on demand). The two mix freely: all steps (a recipe), all reference (a review's rules, this skill), or both. The core decision is where each piece sits on the **information hierarchy**, a ladder ranked by how immediately the agent needs the material:
+A document can describe a workflow, provide reference material or do both. Place each piece according to how soon the agent needs it.
 
-1. **In-file step** is the primary tier: what the agent does, in order.
+1. **In-file workflow** gives the agent its goal, the work to do and how to recognise completion.
 2. **In-file reference** is consulted on demand. Often a legitimately flat peer-set (every rule of a review on one rung), which is a fine arrangement, not a smell.
 3. **Disclosed reference** is pushed out into a separate file, reached by a context pointer, loaded only when the pointer fires. Spans a sibling file in the same folder through fully external reference that lives anywhere and any document can point at.
 
@@ -44,7 +46,7 @@ Push too little down and the top bloats; push too much and you hide material the
 
 ## Steps and completion criteria
 
-Every step ends on a **completion criterion**, the condition that tells the agent the work is done. Two properties make it a lever:
+A **completion criterion** tells the agent when the work is done. Give a step its own criterion when later work depends on its result. Two properties matter:
 
 - **Clarity**: can the agent tell done from not-done? A vague bound ("understanding reached") invites **premature completion**: ending the step before it is genuinely done, attention slipping to _being done_. The visible steps still ahead (the **post-completion steps**) supply the pull; the criterion's clarity is the resistance. Defend in order: **sharpen the bound first** (local and cheap); only if it is irreducibly fuzzy _and_ you observe the rush, hide the later steps by splitting the sequence. Hiding only works across a real context boundary (a hand-off or a subagent dispatch; an inline call leaves the later steps in context and clears nothing).
 - **Demand**: how much it requires. "Every modified model accounted for" forces thorough work where "produce a change list" does not. Demand drives **legwork** (the digging the agent does within the work, latent in the wording rather than written as its own step), and it is not step-bound: "every rule applied" binds a body of flat reference just as "every step done" binds a sequence, which is how an all-reference document still carries an exhaustiveness bar.

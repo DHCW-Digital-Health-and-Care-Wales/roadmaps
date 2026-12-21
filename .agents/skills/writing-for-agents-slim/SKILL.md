@@ -3,9 +3,13 @@ name: writing-for-agents-slim
 description: Write or refine a skill, agent guide or other instruction for agents. Use only when the slim version is requested.
 ---
 
-Write this for a capable agent arriving with fresh context. Work out when it needs the
-guidance, what it should accomplish and how it will know it's done. Give it the
-decisions and constraints it couldn't reasonably infer for itself.
+Write for a highly intelligent agent that may know more than we do. Assume it can
+extrapolate and apply common sense. Give it the context and constraints it couldn't
+infer.
+
+Write a skill as if I were prompting the agent directly. Describe the broad workflow
+and what a good result looks like. Trust the agent to choose the steps and decide
+what deserves attention.
 
 Use `docs/operations/authoring-agent-instructions-slim.md` to decide what belongs
 in the guide and where it should live. For a skill, make the invocation choice clear.

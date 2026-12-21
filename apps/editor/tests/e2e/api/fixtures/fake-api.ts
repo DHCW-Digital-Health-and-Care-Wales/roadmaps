@@ -1,76 +1,96 @@
-import type {
-  InvitationLookupResponse,
-  ListedInvitationResponse,
-  MeResponse,
-  RoadmapResponse,
+import {
+  zAuthProvidersResponse,
+  zCategoriesResponse,
+  zFamiliesResponse,
+  zGetRoadmapScratchResponse,
+  zInvitationLookupRequest,
+  zInvitationLookupResponse,
+  zInvitationsResponse,
+  zMeResponse,
+  zMembersResponse,
+  zOrganisationsResponse,
+  zRoadmapAssignmentsResponse,
+  zRoadmapItemsResponse,
+  zRoadmapsResponse,
+  zRolesResponse,
+  zSignInStartRequest,
+  zSignInStartResponse,
+  type InvitationLookupResponse,
+  type ListedInvitationResponse,
+  type MeResponse,
+  type RoadmapResponse,
 } from "@roadmaps/api-types"
-import type { BrowserContext, Request, Route } from "@playwright/test"
+import type { BrowserContext, Route } from "@playwright/test"
 
 import {
   assertNoPersonHeader,
   isReadRefusal,
   MINUTE,
+  readRefusal,
+  redirect,
   refuse,
 } from "./fake-api/http"
-import {
-  readCategoriesList,
-  readFamiliesList,
-  readOrganisationsList,
-} from "./fake-api/lists"
-import {
-  managesMembers,
-  readInvitationsList,
-  readMembersList,
-  readRolesList,
-} from "./fake-api/members"
 import {
   CARYS,
   DHCW_INVITATIONS,
   DHCW_MEMBERS,
   DHCW_MEMBERSHIP,
+  DHCW_ORGANISATIONS,
+  DHCW_ROADMAPS,
+  DHCW_ROLES,
   GARETH,
+  listed,
+  NHS_WALES_APP,
+  NHS_WALES_APP_DRAFT_SNAPSHOT,
+  NHS_WALES_APP_ITEMS,
   NIA,
   NIA_MEMBER,
+  PUBLIC_HEALTH,
+  PUBLIC_SERVICES,
   type FakeMember,
   type FakePerson,
-} from "./fake-api/people"
-import {
-  appendMoreRoadmaps,
-  DHCW_ROADMAPS,
-  markRoadmapDraftAhead,
-  markRoadmapHasScratch,
-  markRoadmapReadOnly,
-  readRoadmapAssignments,
-  readRoadmapItems,
-  readRoadmapScratch,
-  readRoadmapsList,
-  renamePublicServicesFamily,
-  type ScratchOverride,
-} from "./fake-api/roadmaps"
-import {
-  buildMeResponse,
-  buildPendingInvitation,
-  listProvidersRoute,
-  lookUpInvitationRoute,
-  PROVIDER_ORIGIN,
-  providerCallbackRoute,
-  startSignInRoute,
-  type Refusal,
-} from "./fake-api/session"
+} from "./fake-api/seed"
 import {
   listRoadmapSnapshots,
   parseSnapshotsQuery,
   readRoadmapSnapshotDetail,
 } from "./fake-api/snapshots"
 
-export { BETHAN, CARYS, GARETH, type FakePerson } from "./fake-api/people"
 export {
+  BETHAN,
+  CARYS,
+  GARETH,
+  type FakePerson,
   NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_EARLIER_SNAPSHOT,
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
-} from "./fake-api/roadmaps"
-export { INVITATION_TOKEN, type Refusal } from "./fake-api/session"
+} from "./fake-api/seed"
+
+/** The fake provider's origin: loopback http, as the local mock provider's (STY-106). */
+const PROVIDER_ORIGIN = "http://127.0.0.1:9"
+
+/** The refusals the API's callback sends back to sign-in (`STY-106` D9). */
+export type Refusal =
+  | "not_invited"
+  | "person_disabled"
+  | "entra_required"
+  | "sign_in_cancelled"
+  | "sign_in_failed"
+
+/** The token of the one invitation this fake holds (`FakeApi.invite`). */
+export const INVITATION_TOKEN = "fake-invitation-token-0123456789abcdefghijk"
+
+/** The sign-in providers the API enables (STY-123): the local mock provider, as the API's own E2E setup enables. */
+const PROVIDERS = zAuthProvidersResponse.parse({
+  providers: [{ id: "local_mock", allowedEmailDomains: ["*.example"] }],
+})
+
+/** A session's idle limit, from each answer that sets it. */
+const IDLE_MS = 60 * MINUTE
+
+type Permissions = MeResponse["memberships"][number]["permissions"]
+type ScratchOverride = "present" | "failed"
 
 const SNAPSHOTS_LIST_ROUTE =
   /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/snapshots$/
@@ -121,6 +141,52 @@ export class FakeApi {
   private extraSnapshots = 0
   /** Per-slug read-only stub override for `GET …/scratch` (`STY-218` S4, S8). */
   private readonly scratchOverrides = new Map<string, ScratchOverride>()
+  /** Tenant-collection read dispatch table, keyed by route segment. */
+  private readonly collections = new Map<
+    string,
+    (permissions: Permissions) => unknown
+  >([
+    ["roadmaps", () => zRoadmapsResponse.parse({ roadmaps: this.roadmaps })],
+    ["roadmap-assignments", (permissions) => this.assignments(permissions)],
+    [
+      "members",
+      (permissions) => {
+        const manages = permissions.includes("members:manage")
+        return zMembersResponse.parse({
+          members: this.members.map(({ managed, ...member }) => ({
+            ...member,
+            management: manages ? managed : null,
+          })),
+        })
+      },
+    ],
+    [
+      "invitations",
+      (permissions) =>
+        this.managed(permissions, () =>
+          zInvitationsResponse.parse({ invitations: this.invitations }),
+        ),
+    ],
+    [
+      "roles",
+      (permissions) =>
+        this.managed(permissions, () =>
+          zRolesResponse.parse({ roles: DHCW_ROLES }),
+        ),
+    ],
+    [
+      "families",
+      () => zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] }),
+    ],
+    [
+      "categories",
+      () => zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] }),
+    ],
+    [
+      "organisations",
+      () => zOrganisationsResponse.parse({ organisations: DHCW_ORGANISATIONS }),
+    ],
+  ])
 
   private readonly appUrl: string
 
@@ -141,7 +207,15 @@ export class FakeApi {
    * provider unless `overrides` say otherwise. Any other token is unavailable.
    */
   invite(overrides: Partial<InvitationLookupResponse> = {}): void {
-    this.invitation = buildPendingInvitation(overrides)
+    this.invitation = zInvitationLookupResponse.parse({
+      tenant: { slug: DHCW_MEMBERSHIP.tenantSlug, name: DHCW_MEMBERSHIP.name },
+      invitedByKind: "person",
+      invitedByDisplayName: GARETH.displayName,
+      role: { name: "Product Lead", systemKey: "product_lead" },
+      provider: "local_mock",
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * MINUTE).toISOString(),
+      ...overrides,
+    })
   }
 
   async install(context: BrowserContext): Promise<void> {
@@ -166,7 +240,17 @@ export class FakeApi {
    * shows `Show all`). A read's answer only: nothing is written.
    */
   moreRoadmaps(count: number, name = "Clinical service"): void {
-    this.roadmaps = appendMoreRoadmaps(this.roadmaps, count, name)
+    this.roadmaps = [
+      ...this.roadmaps,
+      ...Array.from({ length: count }, (_, index) => {
+        const number = String(index + 1)
+        return listed({
+          id: `c0ffee00-0000-4000-8000-${number.padStart(12, "9")}`,
+          slug: `service-${number}`,
+          title: { en: `${name} ${number}`, cy: null },
+        })
+      }),
+    ]
   }
 
   /**
@@ -175,7 +259,14 @@ export class FakeApi {
    * read's answer only: nothing is written.
    */
   familyNamed(name: string): void {
-    this.roadmaps = renamePublicServicesFamily(this.roadmaps, name)
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.family?.id === PUBLIC_SERVICES.id
+        ? {
+            ...roadmap,
+            family: { ...roadmap.family, name: { en: name, cy: name } },
+          }
+        : roadmap,
+    )
   }
 
   /**
@@ -183,7 +274,11 @@ export class FakeApi {
    * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
    */
   readOnly(slug: string): void {
-    this.roadmaps = markRoadmapReadOnly(this.roadmaps, slug)
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug
+        ? { ...roadmap, canEdit: false, canPublish: false, hasScratch: false }
+        : roadmap,
+    )
   }
 
   /**
@@ -191,7 +286,19 @@ export class FakeApi {
    * its active publication (STY-228 `3A2`/`3A3`). Read-only stub: nothing is written.
    */
   draftAhead(slug: string): void {
-    this.roadmaps = markRoadmapDraftAhead(this.roadmaps, slug)
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug && roadmap.publication !== null
+        ? {
+            ...roadmap,
+            revision: roadmap.revision + 1,
+            latestSnapshot: {
+              id: NHS_WALES_APP_DRAFT_SNAPSHOT,
+              revision: roadmap.revision + 1,
+            },
+            hasUnpublishedChanges: true,
+          }
+        : roadmap,
+    )
   }
 
   /**
@@ -210,7 +317,9 @@ export class FakeApi {
    */
   withPrivateScratch(slug: string): void {
     this.scratchOverrides.set(slug, "present")
-    this.roadmaps = markRoadmapHasScratch(this.roadmaps, slug)
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug ? { ...roadmap, hasScratch: true } : roadmap,
+    )
   }
 
   /**
@@ -223,7 +332,27 @@ export class FakeApi {
 
   /** `/me`'s answer for `person`, as the API would give it now. */
   me(person: FakePerson): MeResponse {
-    return buildMeResponse(person, this.signInAt, Date.now())
+    const { signInAt } = this
+    return zMeResponse.parse({
+      personId: person.personId,
+      displayName: person.displayName,
+      identities: [
+        {
+          id: `${person.personId.slice(0, 8)}-0000-4000-8000-000000000001`,
+          provider: "local_mock",
+          email: person.email,
+          lastSignInAt: new Date(signInAt).toISOString(),
+          linkedAt: new Date(signInAt - 100 * MINUTE).toISOString(),
+        },
+      ],
+      memberships: person.memberships ?? [DHCW_MEMBERSHIP],
+      session: {
+        idleExpiresAt: new Date(Date.now() + IDLE_MS).toISOString(),
+        absoluteExpiresAt: new Date(signInAt + 600 * MINUTE).toISOString(),
+        signedInAt: new Date(signInAt).toISOString(),
+        provider: "local_mock",
+      },
+    })
   }
 
   private answer(route: Route): Promise<void> {
@@ -231,7 +360,7 @@ export class FakeApi {
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, "")
     const call = `${request.method()} ${path}`
     const handled =
-      this.answerPublicRoute(route, request, call) ??
+      this.answerPublicRoute(route, call) ??
       this.answerSnapshotRoute(route, call) ??
       this.answerTenantResourceRoute(route, call)
     if (handled !== null) return handled
@@ -239,38 +368,99 @@ export class FakeApi {
     return refuse(route, 404, "request.not_found")
   }
 
-  private answerPublicRoute(
-    route: Route,
-    request: Request,
-    call: string,
-  ): Promise<void> | null {
+  private answerPublicRoute(route: Route, call: string): Promise<void> | null {
     switch (call) {
       case "GET /me":
         return this.signedIn
           ? route.fulfill({ json: this.me(this.signedIn) })
           : refuse(route, 401, "auth.unauthenticated")
       case "GET /auth/providers":
-        return listProvidersRoute(route, this.violations)
+        return this.listProviders(route)
       case "POST /auth/sign-in":
-        return startSignInRoute(route, request, {
-          pending: this.pending,
-          returnPaths: this.returnPaths,
-          nextState: () => {
-            this.signIns += 1
-            return String(this.signIns)
-          },
-          violations: this.violations,
-        })
+        return this.startSignIn(route)
       case "POST /invitations/lookup":
-        return lookUpInvitationRoute(
-          route,
-          request,
-          this.invitation,
-          this.violations,
-        )
+        return this.lookUpInvitation(route)
       default:
         return null
     }
+  }
+
+  private async listProviders(route: Route): Promise<void> {
+    await assertNoPersonHeader(
+      route.request(),
+      this.violations,
+      "a GET asserted a person",
+    )
+    return route.fulfill({ json: PROVIDERS })
+  }
+
+  private async lookUpInvitation(route: Route): Promise<void> {
+    const request = route.request()
+    const body = zInvitationLookupRequest.safeParse(request.postDataJSON())
+    if (!body.success) {
+      this.violations.push(`lookup body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    await assertNoPersonHeader(
+      request,
+      this.violations,
+      "a lookup asserted a person",
+    )
+    return this.invitation && body.data.token === INVITATION_TOKEN
+      ? route.fulfill({ json: this.invitation })
+      : refuse(route, 404, "invitation.unavailable")
+  }
+
+  private async startSignIn(route: Route): Promise<void> {
+    const request = route.request()
+    const body = zSignInStartRequest.safeParse(request.postDataJSON())
+    if (
+      !body.success ||
+      !PROVIDERS.providers.some(({ id }) => id === body.data.provider)
+    ) {
+      this.violations.push(`sign-in body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    await assertNoPersonHeader(
+      request,
+      this.violations,
+      "a sign-in asserted a person",
+    )
+    if (body.data.purpose === "redeem") {
+      this.violations.push(
+        "a redeeming sign-in, which runs only in full-stack/",
+      )
+      return refuse(route, 422, "request.invalid")
+    }
+    this.signIns += 1
+    const state = String(this.signIns)
+    const { returnPath } = body.data
+    this.pending.set(state, returnPath)
+    this.returnPaths.push(returnPath)
+    return route.fulfill({
+      json: zSignInStartResponse.parse({
+        authorizationUrl: `${PROVIDER_ORIGIN}/authorize?state=${state}`,
+      }),
+    })
+  }
+
+  private provider(route: Route): Promise<void> {
+    const state = new URL(route.request().url()).searchParams.get("state") ?? ""
+    const returnPath = this.pending.get(state)
+    if (returnPath === undefined) {
+      this.violations.push("the provider was reached with no sign-in started")
+      return route.abort()
+    }
+    this.pending.delete(state)
+    const refusal = this.nextRefusal
+    this.nextRefusal = null
+    if (refusal) {
+      return redirect(route, `${this.appUrl}#/sign-in?error=${refusal}`)
+    }
+    this.signIn(this.nextPerson)
+    const query =
+      returnPath === "/" ? "" : `?returnTo=${encodeURIComponent(returnPath)}`
+    return redirect(route, `${this.appUrl}#/auth/callback${query}`)
   }
 
   private answerSnapshotRoute(
@@ -312,88 +502,85 @@ export class FakeApi {
     if (subResource) {
       const [, slug = "", roadmapId = "", kind] = subResource
       const id = decodeURIComponent(roadmapId)
-      return this.read(route, decodeURIComponent(slug), () =>
-        kind === "scratch"
-          ? readRoadmapScratch(
-              this.roadmaps,
-              this.scratchOverrides,
-              id,
-              this.violations,
-            )
-          : readRoadmapItems(this.roadmaps, id),
-      )
+      return this.read(route, decodeURIComponent(slug), () => {
+        const roadmap = this.roadmaps.find((entry) => entry.id === id)
+        if (!roadmap) return null
+        if (kind === "scratch") return this.scratch(roadmap)
+        return zRoadmapItemsResponse.parse({
+          items: id === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
+          revision: roadmap.revision,
+        })
+      })
     }
     const collection = TENANT_COLLECTION_ROUTE.exec(call)
     if (!collection) return null
     const [, slug = "", resource = ""] = collection
-    return this.answerTenantCollection(
-      route,
-      decodeURIComponent(slug),
-      resource,
-    )
+    const answer = this.collections.get(resource)
+    return answer ? this.read(route, decodeURIComponent(slug), answer) : null
   }
 
-  private answerTenantCollection(
-    route: Route,
-    tenantSlug: string,
-    resource: string,
-  ): Promise<void> | null {
-    switch (resource) {
-      case "roadmaps":
-        return this.read(route, tenantSlug, () =>
-          readRoadmapsList(this.roadmaps),
-        )
-      case "roadmap-assignments":
-        return this.read(route, tenantSlug, (memberships) =>
-          readRoadmapAssignments(
-            this.roadmaps,
-            this.leads,
-            memberships,
-            tenantSlug,
-          ),
-        )
-      case "members":
-        return this.read(route, tenantSlug, (memberships) =>
-          readMembersList(
-            this.members,
-            managesMembers(memberships, tenantSlug),
-          ),
-        )
-      case "invitations":
-        return this.read(route, tenantSlug, (memberships) =>
-          readInvitationsList(
-            this.invitations,
-            managesMembers(memberships, tenantSlug),
-            this.violations,
-          ),
-        )
-      case "roles":
-        return this.read(route, tenantSlug, (memberships) =>
-          readRolesList(
-            managesMembers(memberships, tenantSlug),
-            this.violations,
-          ),
-        )
-      case "families":
-        return this.read(route, tenantSlug, readFamiliesList)
-      case "categories":
-        return this.read(route, tenantSlug, readCategoriesList)
-      case "organisations":
-        return this.read(route, tenantSlug, readOrganisationsList)
-      default:
-        return null
+  private scratch(roadmap: RoadmapResponse) {
+    if (!roadmap.canEdit) {
+      this.violations.push(
+        `GET …/scratch called for read-only roadmap ${roadmap.slug}`,
+      )
     }
+    const override = this.scratchOverrides.get(roadmap.slug)
+    if (override === "failed") {
+      return readRefusal(503, "service.unavailable")
+    }
+    if (override === "present") {
+      return privateScratchResponse(roadmap)
+    }
+    return zGetRoadmapScratchResponse.parse({ scratch: null })
+  }
+
+  /** Serves a member-management read only when the tenant membership grants `members:manage`. */
+  private managed(permissions: Permissions, build: () => unknown) {
+    if (!permissions.includes("members:manage")) {
+      this.violations.push("a management read without permission")
+      return null
+    }
+    return build()
+  }
+
+  /** Carys leads each editable roadmap, Gareth the NHS Wales App. */
+  private assignments(permissions: Permissions) {
+    return zRoadmapAssignmentsResponse.parse({
+      assignments: [...this.roadmaps]
+        .sort((a, b) => a.slug.localeCompare(b.slug))
+        .flatMap((roadmap) =>
+          [CARYS, GARETH]
+            .filter((lead) =>
+              lead === CARYS ? roadmap.canEdit : roadmap.id === NHS_WALES_APP,
+            )
+            .map(({ personId, displayName }) => ({
+              roadmapId: roadmap.id,
+              personId,
+              displayName,
+            })),
+        ),
+      assignableMembers:
+        permissions.includes("assignments:manage") ||
+        permissions.includes("roadmaps:edit")
+          ? this.leads.map(({ personId, displayName }) => ({
+              personId,
+              displayName,
+            }))
+          : null,
+    })
   }
 
   /**
    * A tenant's read, to a member, as a signed-in GET, which asserts no person (STY-107
-   * D4): `answer`'s, or `request.not_found` when it finds nothing. Only DHCW is seeded,
-   * so a read from another tenant a person holds is a violation, not DHCW's answer.
+   * D4): `answer`'s, given the signed-in person's permissions in `tenantSlug`, or
+   * `request.not_found` when it finds nothing. Only DHCW is seeded, so a read from
+   * another tenant a person holds is a violation, not DHCW's answer.
    */
   private async read(
     route: Route,
     tenantSlug: string,
-    answer: (memberships: MeResponse["memberships"]) => unknown,
+    answer: (permissions: Permissions) => unknown,
   ): Promise<void> {
     await assertNoPersonHeader(
       route.request(),
@@ -401,11 +588,10 @@ export class FakeApi {
       "a GET asserted a person",
     )
     if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    const { memberships } = this.me(this.signedIn)
-    const held = memberships.some(
-      (membership) => membership.tenantSlug === tenantSlug,
+    const membership = this.me(this.signedIn).memberships.find(
+      (entry) => entry.tenantSlug === tenantSlug,
     )
-    if (!held) {
+    if (!membership) {
       this.violations.push(`a read from a tenant not held: ${tenantSlug}`)
       return refuse(route, 404, "request.not_found")
     }
@@ -415,27 +601,42 @@ export class FakeApi {
       )
       return refuse(route, 404, "request.not_found")
     }
-    const json = answer(memberships)
+    const json = answer(membership.permissions)
     if (json === null) return refuse(route, 404, "request.not_found")
     if (isReadRefusal(json)) {
       return refuse(route, json.status, json.code)
     }
     return route.fulfill({ json })
   }
+}
 
-  private provider(route: Route): Promise<void> {
-    return providerCallbackRoute(route, {
-      appUrl: this.appUrl,
-      pending: this.pending,
-      takeRefusal: () => {
-        const refusal = this.nextRefusal
-        this.nextRefusal = null
-        return refusal
+function privateScratchResponse(roadmap: RoadmapResponse) {
+  return zGetRoadmapScratchResponse.parse({
+    scratch: {
+      version: "0190f1c2-0000-7000-8000-0000000000b1",
+      baseRevision: roadmap.revision,
+      updatedAt: "2026-12-18T09:30:00Z",
+      payload: {
+        roadmap: {
+          title: null,
+          statusLabel: {
+            base: roadmap.statusLabel?.en ?? null,
+            value: "Private draft status",
+          },
+          productLead: null,
+          vision: null,
+          serviceDescription: null,
+          familyId: null,
+          categoryId: null,
+          lastUpdated: null,
+        },
+        items: [],
+        newItems: [],
+        orders: [],
+        removals: [],
+        newTags: [],
       },
-      signInNextPerson: () => {
-        this.signIn(this.nextPerson)
-      },
-      violations: this.violations,
-    })
-  }
+      tags: [],
+    },
+  })
 }

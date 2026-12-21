@@ -4,50 +4,24 @@
 const DYNAMIC_PSEUDO =
   /^:(?:hover|focus-visible|focus-within|focus|active|target)(?![\w-])/i
 
-function consumeQuotedChar(selector, state, onVerbatim) {
-  const char = selector[state.i]
-  if (char === "\\" && state.i + 1 < selector.length) {
-    state.i += 1
-    onVerbatim?.(char + selector[state.i])
-    return
-  }
-  if (char === state.quote) state.quote = ""
-  onVerbatim?.(char)
-}
-
 function consumeLexicalToken(selector, state, onVerbatim) {
-  if (state.quote) {
-    consumeQuotedChar(selector, state, onVerbatim)
-    return true
-  }
   const char = selector[state.i]
   if (char === "\\" && state.i + 1 < selector.length) {
     state.i += 1
     onVerbatim?.(char + selector[state.i])
     return true
   }
-  if (char === '"' || char === "'") {
+  if (state.quote) {
+    if (char === state.quote) state.quote = ""
+  } else if (char === '"' || char === "'") {
     state.quote = char
-    onVerbatim?.(char)
-    return true
-  }
-  if (char === "[") {
+  } else if (char === "[") {
     state.bracket += 1
-    onVerbatim?.(char)
-    return true
-  }
-  if (char === "]") {
+  } else if (char === "]") {
     state.bracket = Math.max(0, state.bracket - 1)
-    onVerbatim?.(char)
-    return true
-  }
-  return false
-}
-
-function updateParenDepth(char, state) {
-  if (state.bracket !== 0) return
-  if (char === "(") state.paren += 1
-  else if (char === ")") state.paren = Math.max(0, state.paren - 1)
+  } else return false
+  onVerbatim?.(char)
+  return true
 }
 
 /**
@@ -63,7 +37,10 @@ function walkSelector(selector, startIndex, onChar, onVerbatim) {
   for (; state.i < selector.length; state.i += 1) {
     if (consumeLexicalToken(selector, state, onVerbatim)) continue
     const char = selector[state.i]
-    updateParenDepth(char, state)
+    if (state.bracket === 0) {
+      if (char === "(") state.paren += 1
+      else if (char === ")") state.paren = Math.max(0, state.paren - 1)
+    }
     const result = onChar(char, state.i, {
       paren: state.paren,
       bracket: state.bracket,

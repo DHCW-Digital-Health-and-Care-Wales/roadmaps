@@ -6,17 +6,18 @@ import {
 } from "@roadmaps/api-types"
 
 import { MINUTE, readRefusal } from "./http"
-import { DHCW_ORGANISATIONS } from "./lists"
-import { CARYS, GARETH } from "./people"
 import {
+  CARYS,
   DEFAULT_PUBLISHED_AT,
+  DHCW_ORGANISATIONS,
+  GARETH,
   NHS_WALES_APP,
   NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_EARLIER_SNAPSHOT,
   NHS_WALES_APP_ITEMS,
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
-} from "./roadmaps"
+} from "./seed"
 
 type SnapshotRow = RoadmapSnapshotsResponse["snapshots"][number]
 

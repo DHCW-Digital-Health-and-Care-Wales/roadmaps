@@ -28,10 +28,8 @@ import {
   heldPublishedState,
   needsItems,
   planPublishedStateWrite,
-  type PublishedStateChange,
   type PublishedStateOutcome,
   type PublishedStateRow,
-  type PublishedStateWrite,
   type PublishProblem,
 } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -342,62 +340,30 @@ export function createInMemoryRoadmapRepository(
     return lists.families
   }
 
-  const applyPublishedState = (
-    row: Roadmap,
-    change: PublishedStateChange,
-    plan: PublishedStateWrite,
-  ) => {
-    if (plan.writeState) {
-      row.published = change.published
-      writtenOver.delete(row)
-    }
-    if (plan.writes) apply(row, plan.writes)
-  }
-
-  const overwritePublishedState = (row: Roadmap, plan: PublishedStateWrite) => {
-    // A co-lead's text over the state, the first value written.
-    if (plan.writeState) {
-      row.published = false
-      writtenOver.set(row, null)
-    } else if (plan.writes) {
-      overwriteFirst(row, plan.writes)
-    }
-  }
-
-  const settlePublishedStateWrite = ({
-    loaded,
-    change,
-    row,
-    plan,
-    rowsOf,
-  }: {
-    loaded: Roadmap
-    change: PublishedStateChange
-    row: Roadmap
-    plan: PublishedStateWrite
-    rowsOf: () => Roadmap[]
-  }): PublishedStateOutcome => {
-    if (write !== undefined && "fails" in write) {
-      throw new AppError(write.fails)
-    }
-    if (write?.lost !== "not-applied") applyPublishedState(row, change, plan)
-    if (write === undefined) return { status: "set" }
-    if (write.lost === "partly-applied") overwritePublishedState(row, plan)
+  /**
+   * Settles a write under the configured fault injection: throws on `fails`, applies
+   * unless `not-applied`, runs `overwrite` on `partly-applied`, and reads back to return
+   * `status` (`all`), `unconfirmed` (`some` or `reread-fails`), or throw `network` (`none`).
+   */
+  const settleWrite = <S extends "published" | "set">(
+    status: S,
+    steps: {
+      apply: () => void
+      overwrite: () => void
+      readBack: () => "all" | "none" | "some"
+    },
+  ): { status: S | "unconfirmed" } => {
+    if (write !== undefined && "fails" in write) throw new AppError(write.fails)
+    if (write?.lost !== "not-applied") steps.apply()
+    if (write === undefined) return { status }
+    if (write.lost === "partly-applied") steps.overwrite()
     if (write.lost === "reread-fails") {
       rereadFails = true
       return { status: "unconfirmed" }
     }
-    const again = rowsOf()
-    const at = again[findLoadedRow(loaded, change, again.map(stateRow))]
-    return settleHeldWrite(
-      heldPublishedState(
-        change,
-        plan,
-        at && stateRow(at),
-        plan.writes ? snapshotOf(at) : null,
-      ),
-      "set",
-    )
+    const result = steps.readBack()
+    if (result === "none") throw new AppError("network")
+    return { status: result === "all" ? status : "unconfirmed" }
   }
 
   return {
@@ -442,21 +408,16 @@ export function createInMemoryRoadmapRepository(
         if (roadmap === undefined) throw new AppError("unknown")
         signal?.throwIfAborted()
 
-        if (write !== undefined && "fails" in write) {
-          throw new AppError(write.fails)
-        }
-        if (write?.lost !== "not-applied") apply(roadmap, plan.writes)
-        if (write === undefined) return { status: "published" as const }
-        if (write.lost === "partly-applied")
-          overwriteFirst(roadmap, plan.writes)
-        if (write.lost === "reread-fails") {
-          rereadFails = true
-          return { status: "unconfirmed" as const }
-        }
-        return settleHeldWrite(
-          heldWrites(plan.writes, snapshotOf(kept(list, roadmapId))),
-          "published",
-        )
+        return settleWrite("published", {
+          apply: () => {
+            apply(roadmap, plan.writes)
+          },
+          overwrite: () => {
+            overwriteFirst(roadmap, plan.writes)
+          },
+          readBack: () =>
+            heldWrites(plan.writes, snapshotOf(kept(list, roadmapId))),
+        })
       }),
     addRoadmap: (input, { signal } = {}) =>
       respond(signal, (list): NewRoadmapOutcome => {
@@ -566,7 +527,32 @@ export function createInMemoryRoadmapRepository(
         )
         if (plan.kind === "settled") return plan.outcome
         signal?.throwIfAborted()
-        return settlePublishedStateWrite({ loaded, change, row, plan, rowsOf })
+        return settleWrite("set", {
+          apply: () => {
+            if (plan.writeState) {
+              row.published = change.published
+              writtenOver.delete(row)
+            }
+            if (plan.writes) apply(row, plan.writes)
+          },
+          overwrite: () => {
+            // A co-lead writes over the state first when the plan changes it.
+            if (plan.writeState) {
+              row.published = false
+              writtenOver.set(row, null)
+            } else if (plan.writes) overwriteFirst(row, plan.writes)
+          },
+          readBack: () => {
+            const again = rowsOf()
+            const at = again[findLoadedRow(loaded, change, again.map(stateRow))]
+            return heldPublishedState(
+              change,
+              plan,
+              at && stateRow(at),
+              plan.writes ? snapshotOf(at) : null,
+            )
+          },
+        })
       }),
   }
 }
@@ -673,20 +659,6 @@ function setItemValue(
     item.title = { ...item.title, en: value }
   } else {
     item[field] = value === "" ? null : { en: value, cy: item[field]?.cy ?? "" }
-  }
-}
-
-function settleHeldWrite<S extends "published" | "set">(
-  held: "all" | "none" | "some",
-  okStatus: S,
-): { status: S | "unconfirmed" } {
-  switch (held) {
-    case "all":
-      return { status: okStatus }
-    case "none":
-      throw new AppError("network")
-    case "some":
-      return { status: "unconfirmed" }
   }
 }
 

@@ -144,8 +144,8 @@ async function checkInertChoices(desk) {
 // .dev/.ph/[data-device] frame directly) carries a unique screen code on
 // its .lbl and one matching .fid badge. Note columns (only .lbl prose) and
 // working-component pages (no .ab artboards) are left alone.
-async function findMissingFrameCodes(desk) {
-  return desk.evaluate((knownFrameSelector) => {
+async function checkFrameCodes(desk) {
+  const { missing, duplicates } = await desk.evaluate((knownFrameSelector) => {
     const isFrameColumn = (col) =>
       (col.querySelector(":scope > .lbl") !== null &&
         col.querySelector(":scope > :not(.lbl)") !== null) ||
@@ -174,12 +174,7 @@ async function findMissingFrameCodes(desk) {
         }
       }
     }
-    return [...new Set(missing)]
-  }, KNOWN_FRAME_SELECTOR)
-}
 
-async function findDuplicateFrameCodes(desk) {
-  return desk.evaluate(() => {
     const seen = new Map()
     for (const el of document.querySelectorAll("[data-frame-id]")) {
       const code = el.getAttribute("data-frame-id")?.trim() ?? ""
@@ -187,15 +182,11 @@ async function findDuplicateFrameCodes(desk) {
       const place = el.closest("figure[id]")?.id ?? "the page"
       seen.set(code, [...(seen.get(code) ?? []), place])
     }
-    return [...seen]
+    const duplicates = [...seen]
       .filter(([, places]) => places.length > 1)
       .map(([code, places]) => `${code} in ${[...new Set(places)].join(", ")}`)
-  })
-}
-
-async function checkFrameCodes(desk) {
-  const missing = await findMissingFrameCodes(desk)
-  const duplicates = await findDuplicateFrameCodes(desk)
+    return { missing: [...new Set(missing)], duplicates }
+  }, KNOWN_FRAME_SELECTOR)
   const issues = []
   if (missing.length > 0) {
     issues.push(
@@ -277,21 +268,6 @@ async function checkLoadedImages(desk, phone) {
   ]
 }
 
-async function collectPageFailures(desk, phone, ids, failures) {
-  const checks = [
-    () => checkReviewBarLinks(desk, ids),
-    () => checkNavigationControls(desk),
-    () => checkDuplicateIds(desk),
-    () => checkInertChoices(desk),
-    () => checkFrameCodes(desk),
-    () => checkSvgUses(desk),
-    () => checkLoadedImages(desk, phone),
-  ]
-  for (const runCheck of checks) {
-    failures.push(...(await runCheck()))
-  }
-}
-
 async function captureDesigns(desk, ids, out, failures) {
   let captured = 0
   let artboards = 0
@@ -355,7 +331,13 @@ async function checkPage(source, out) {
     const ids = await desk.$$eval("figure[id]", (fs) =>
       fs.filter((f) => !f.parentElement.closest("figure[id]")).map((f) => f.id),
     )
-    await collectPageFailures(desk, phone, ids, failures)
+    failures.push(...(await checkReviewBarLinks(desk, ids)))
+    failures.push(...(await checkNavigationControls(desk)))
+    failures.push(...(await checkDuplicateIds(desk)))
+    failures.push(...(await checkInertChoices(desk)))
+    failures.push(...(await checkFrameCodes(desk)))
+    failures.push(...(await checkSvgUses(desk)))
+    failures.push(...(await checkLoadedImages(desk, phone)))
     const { captured, artboards } = await captureDesigns(
       desk,
       ids,

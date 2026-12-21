@@ -1,6 +1,6 @@
 # CHO-140: Remove `CHO-119` refactoring bloat in test fixtures, helpers and workspace scripts
 
-- **Status**: Proposed — owner-accepted cleanup of callback bags, single-caller wrappers and over-split fixtures audited across `CHO-096` and `CHO-133`
+- **Status**: Done — removed ~460 LOC of `CHO-119` refactoring bloat and 4 single-caller fixture modules across `FakeApi`, editor test helpers, design-token generation and skill scripts behind unchanged public seams, and passed the workspace verification gates
 - **Type**: Refactor
 - **Area**: E2E + Features/UI + CI/CD + Docs
 - **Epic**: standalone
@@ -41,19 +41,19 @@ wc -l \
 
 ### S1: `FakeApi` drops callback option bags, pass-through mutators and unnecessary submodule sprawl
 
-**Given** the API E2E fake refactored by [CHO-133](../_archive/chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
+**Given** the API E2E fake refactored by [CHO-133](CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
 **When** stateless session routes, trivial `.map()` mutators, `readRoadmapsList`, and trivial member/list Zod wrappers are consolidated back onto `FakeApi` (or, for session, into a stateful collaborator owning its fields), static seed fixtures are consolidated beside `fake-api/snapshots.ts`, and `answerTenantCollection` deduplicates `this.read(...)` dispatch while keeping prototype-safe `Map` lookup
 **Then** `FakeApi` preserves its public API and `ADR-006` read-only violation recording with materially fewer files and lower LOC, and `pnpm editor:test:e2e:api` passes in full.
 
 ### S2: Editor test helpers drop single-use parameter bags and duplicated write settlement
 
-**Given** `catalogue-syntax.ts` and `in-memory-roadmap-repository.ts` refactored by [CHO-133](../_archive/chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
+**Given** `catalogue-syntax.ts` and `in-memory-roadmap-repository.ts` refactored by [CHO-133](CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)
 **When** `catalogue-syntax.ts` removes `PluralParts`, `SourceCatalogue`, `CountPlaceholders`, `resolveSourceKey` and `pushCountMismatch` (computing `isWordedCategory` once in `parityMismatches`), and `in-memory-roadmap-repository.ts` replaces `applyPublishedState`, `overwritePublishedState`, `settlePublishedStateWrite` and `settleHeldWrite` with one shared `settleWrite` helper used by both `publishRoadmapChanges` and `setRoadmapPublished`
 **Then** both helpers preserve exact behaviour and error reporting with lower LOC, and all catalogue-parity and `describeRoadmapRepositoryContract` tests pass.
 
 ### S3: Design-token generator and skill scripts drop return bags, duplicate branches and extra IPC round-trips
 
-**Given** the five root-linted files refactored by [CHO-096](../_archive/chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) listed in Measurement
+**Given** the five root-linted files refactored by [CHO-096](CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) listed in Measurement
 **When** `compact-page.mjs` owns rollback inside `swapGroupSvgs` and deletes `nextSpriteId`, `check-page.mjs` runs frame-code checks in one `desk.evaluate` and deletes `collectPageFailures`, `css-selectors.mjs` hoists backslash-escape handling and inlines `updateParenDepth`, `session-timeline.mjs` inlines `recordBashMilestones` and `recordRunnerDurations`, and `packages/design-tokens/generate.ts` finishes token alias/literal validation inside `readValidatedToken`
 **Then** every file stays within root ESLint limits (`sonarjs/cognitive-complexity <= 15`, `max-depth <= 4`), `packages/design-tokens/generate.ts` produces byte-identical generated tokens, and observed CLI runs of the modified skill scripts succeed cleanly (preserving clean `themes.ts` and `review-chrome.js`).
 
@@ -72,3 +72,25 @@ wc -l \
 
 - Any user-visible UI, token output or E2E contract change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+- S3 renamed `readValidatedToken` to `declareToken` in `packages/design-tokens/generate.ts` (since it now records types, aliases and primitives as well as validating) and `swapGroupSvgs` to `trySpriteGroup` in `compact-page.mjs` (since it now owns pre-checks, rollback and its boolean outcome).
+
+### Contract for dependents
+
+`FakeApi` keeps its exports, shared browser session and read-only routes. Unsupported requests still fail the test through `violations`. Catalogue diagnostics, repository write outcomes and faults, prototype output, session reports and generated CSS stay unchanged.
+
+### Scenario evidence
+
+The measured files fell from 15 files and 4,571 lines (identical at `0bda9019a` and pickup `592973b93`) to 11 files and 4,115 lines.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | API Playwright suite, including deep-link return and refusal in `sign-in.spec.ts`, `read-only-roadmap.spec.ts` and the violation check in `api/fixtures/test.ts`.                                                                                                                                                               |
+| S2       | `catalogue-syntax.test.ts` checks exact diagnostics and `catalogue.test.ts` compares Welsh with English. Both the Sheets and in-memory suites run `describeRoadmapRepositoryContract`.                                                                                                                                          |
+| S3       | Observed `compact-page.mjs` roll back SVG swaps under `:has()` and reuse the next free ID. `check-page.mjs` captured the valid artboard and reported both mismatched and duplicate codes on the invalid one. A Node import of `css-selectors.mjs` preserved escaped commas and quotes and neutralised nested dynamic selectors. |
+| S3       | Observed `session-timeline.mjs` count a successful commit, omit a failed push from milestones and report both test runners. Generated `tokens.css` matched the original byte for byte, also checked by `generate.test.ts`.                                                                                                      |
+| S4       | Workspace lint, type, unused-code, duplication, formatting and documentation checks, editor Vitest, production build and API Playwright suite.                                                                                                                                                                                  |

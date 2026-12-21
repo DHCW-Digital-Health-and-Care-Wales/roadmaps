@@ -326,7 +326,7 @@ For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CH
 `organisations.key`, optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
-organisations); `STY-243` also follows `STY-242` to reuse its generic `FieldChange[T]`,
+organisations); `STY-243` also follows `STY-242` to reuse its generic `ListFieldChange[T]`,
 key-derivation and usage-query helpers. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
 `STY-252` (`GET /tags`, hard-dependent on `CHO-082` and preferably after `STY-244` for

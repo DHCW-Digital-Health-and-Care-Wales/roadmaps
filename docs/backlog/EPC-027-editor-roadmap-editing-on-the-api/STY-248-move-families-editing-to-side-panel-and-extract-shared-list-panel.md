@@ -76,10 +76,10 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 Audited at `803f2b719` (updated at `d609287cf` for `STY-242` D9):
 
-- `FamiliesSection` (`features/roadmaps/families/families-section.tsx`) writes through `RoadmapRepository.addFamily` and `changeFamily` in **both** Google Sheets and API modes (`ApiRoadmapRepository.addFamily` currently hardcodes `name: { en: input.name, cy: null }` at `api-roadmap-repository.ts:431`, while `POST /families` already accepts `name.cy`).
+- `FamiliesSection` (`features/roadmaps/families/families-section.tsx`) writes through `RoadmapRepository.addFamily` and `changeFamily` in **both** Google Sheets and API modes (`api-roadmap/lists.ts:178` currently hardcodes `name: { en: input.name, cy: null }`, while `POST /families` already accepts `name.cy`).
 - Because `RoadmapRepository` is shared with Sheets (`describeRoadmapRepositoryContract`), optional Welsh editing on `FamilyInput` / `FamilyEdit` must preserve Sheets's read-only `Name (cy)` rule (`ADR-013`) — e.g. Sheets ignores/omits Welsh changes and `FamiliesSection` renders the Welsh input only in API mode.
 - `ADR-008` (_DEF-041/DEF-042 amendments_) requires **no control-level `lang` attribute** on editable `<input>` controls (so the Welsh/English accessible label language is never overridden); mark displayed Welsh names with `<WrittenText written="cy">`.
-- `FamilyEntry` already displays `family.name.cy` or `"No Welsh name"`, and `family.name.cy` in the domain model uses `""` when absent (`api-roadmap-repository.ts` maps `null` ↔ `""`).
+- `FamilyEntry` already displays `family.name.cy` or `"No Welsh name"`, and `family.name.cy` in the domain model uses `""` when absent (`to-localised-text.ts:6-11` maps `null` → `""`).
 - `STY-242` D9 replaces `nameEn` with paired `name: { base: { en, cy }, value: { en, cy } }` on `PATCH /families/{familyId}` and updates `apps/editor/src/infrastructure/roadmaps-api/api-roadmap/lists.ts` to parse 2-field `family.conflict` (`name` with `current: { en, cy }`, `colour` with `current: string`) in its own PR; `STY-248` exposes the Welsh input and renders both `EN`/`CY` lines inside the paired Name conflict card.
 
 ## Out of scope

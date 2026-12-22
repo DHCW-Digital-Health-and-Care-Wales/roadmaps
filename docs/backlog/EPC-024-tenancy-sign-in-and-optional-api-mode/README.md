@@ -171,13 +171,13 @@ flowchart LR
   sessions, `/me` and the local mock provider (importing `STY-093`'s `local_mock` persona
   specs; cyber review of `STY-102` proceeds in parallel and gates hosted deployment,
   ADR-018 _EPC-024 amendments_).
-- **After `STY-106` (and `EPC-023`'s `STY-254` for Cloud SQL IAM DB auth)**: `STY-104`
-  (platform CLI foundation, `create-tenant`, `invite-admin` with member promotion, and
-  `revoke-invitation`), followed by `STY-259` (`lookup-person`, `disable-person` with real
-  session & multi-tenant invitation revocation, `enable-person`, and `remove-identity`),
-  and `STY-107` (editor API mode + stub) run in parallel, and `EPC-025`'s `STY-171`
-  (provider domains) unblocks. `STY-110` follows without waiting for `STY-104` (D6).
-  `STY-111` also needs `STY-176` and `EPC-026`'s `STY-166` and `STY-175`.
+- **After `STY-106`**: `STY-107` (editor API mode + stub, Done) runs in parallel, and
+  `EPC-025`'s `STY-171` (provider domains) unblocks. `STY-110` follows without waiting for
+  `STY-104` (D6). `STY-111` also needs `STY-176` and `EPC-026`'s `STY-166` and `STY-175`.
+- **After `STY-106` and `EPC-023`'s `STY-254`**: `STY-104` (platform CLI foundation,
+  `create-tenant`, `invite-admin` with member promotion, and `revoke-invitation`),
+  followed by `STY-259` (`lookup-person`, `disable-person` with real session &
+  multi-tenant invitation revocation, `enable-person`, and `remove-identity`).
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
   session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
   stories (`STY-112`, `STY-178`, `STY-179`, `STY-113`) on that side.

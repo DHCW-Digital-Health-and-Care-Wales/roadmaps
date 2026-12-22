@@ -9,7 +9,8 @@
   [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
-  [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard)
+  [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
+  [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard — transitively covering `STY-104` and `STY-254` so the copied digest already holds all seven platform CLIs)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -151,14 +152,16 @@ for `pre-prod`) and verified threat-model rows are updated without touching §7.
   `redeem_invitation`, nullable `sessions.identity_id` and audited `lookup-person`) are
   not material to the 2026-12-15 Phase 1 sign-off and do not reopen it (`identity-threat-model.md`
   §7 remains owner-only).
-- **D4** (owner, 2026-12-22, with Opus; refines S2, S4): within S2's single Data API /
+- **D4** (owner, 2026-12-22, with Opus; refines S2, S3, S4): within S2's single Data API /
   `bootstrap.sql` admin session, also grant `roadmaps_platform` and `roadmaps_purge` to
   `STY-256`'s dormant platform and purge IAM logins (and verify all five logins in S4's
   SQL user inventory); immediately after removing the temporary admin login and confirming
   `DISALLOW_DATA_API` — and **before** running `api:migrate` — take one on-demand
   `europe-west2` Cloud SQL clean-empty baseline backup (`--location=europe-west2`) for
   `STY-261`'s `pre-prod` reset; copy a provenance-verified `main` digest that already
-  includes `STY-104` and `STY-259` so `STY-261` reuses the same migrated image.
+  includes `STY-104` and `STY-259` (declared via `Depends on` on `STY-259`) so `STY-261`
+  reuses the same migrated image; move S3's deferred live `200` Cloud CDN cache-hit and
+  `?x=1`/`?x=2` query-string normalisation proof from `STY-122` to `STY-261`.
 
 ## Out of scope
 

@@ -76,18 +76,21 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
   denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`), creating Cloud
-  SQL users, any `cloudsql.instances.restoreBackup` call in `prod`, plus routing
-  `STY-121`'s project IAM policy and Cloud DNS zone/record-set change alerts to DHCW
-  security monitoring.
-- **First real sign-in and live person-command success proof**: after retiring `pre-prod`'s
+  SQL users, any `cloudsql.instances.restoreBackup` call in `prod`, any
+  `AddSecretVersion` or IAM change on the `/run/roadmaps/platform.json` config secret,
+  plus routing `STY-121`'s project IAM policy and Cloud DNS zone/record-set change alerts
+  to DHCW security monitoring.
+- **First real sign-in and live Phase 1 person-command proof**: after retiring `pre-prod`'s
   `STY-258`/`STY-261` clean-empty baseline backup and `pre-prod` reset custom IAM role
-  (`STY-121` D11), once purges, the ~24-hour Secret Manager backstop, 2-year export and
-  alerting run in `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW
-  Google Workspace sign-in (`STY-121` stops short of it), and prove live platform-Admin
-  member promotion (`STY-104` S5), `lookup-person` hit, `disable-person`, `enable-person`
-  and `remove-identity` success paths against real identities (live `200` Cloud CDN
-  cache-hit and `?x=1`/`?x=2` query-string normalisation are already proven on a
-  disposable tenant in `STY-261`).
+  (`STY-121` D11) and confirming DPIA coverage of `lookup-person` Secret Manager output,
+  once purges, the ~24-hour Secret Manager backstop, 2-year export and alerting run in
+  `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW Google Workspace
+  sign-in (`STY-121` stops short of it), and prove live platform-Admin member promotion
+  (`STY-104` S5), `lookup-person` hit, `disable-person`, `enable-person`, and
+  `remove-identity` last-identity refusal against real Phase 1 single-identity accounts
+  (live multi-identity `remove-identity` success runs in `EPC-028` once Phase 2 Entra
+  linking is live; live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` query-string
+  normalisation are already proven on a disposable tenant in `STY-261`).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in

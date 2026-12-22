@@ -5,12 +5,13 @@
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159` and
   `STY-240` are Done (`STY-124`–`STY-126` superseding `STY-119`), `STY-254`–`STY-258`
   (superseding `STY-120`) and `CHO-069` are `Proposed`, `CHO-115` is `Needs grilling`,
-  and remaining story-level decisions for placeholder stories `STY-121`–`STY-122` stay
-  open below
-- **Progress**: 11 of 20 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  and remaining story-level decisions for placeholder stories `STY-260`–`STY-261` and
+  `STY-121`–`STY-122` stay open below
+- **Progress**: 11 of 22 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240` Done; `STY-119` Superseded by
   `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-254`–`STY-258`
-  and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-121`–`STY-122` Placeholder).
+  and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-260`–`STY-261` and
+  `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
   gates any hosted API deployment or Google Workspace client, except isolated fake-data
@@ -546,7 +547,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                                       | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                        |              |
 | STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)                        | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                                        |              |
 | STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)                  | Infrastructure + CI/CD + Docs            | `STY-256`                                                                   |              |
-| STY-258 | [Live `pre-prod` bootstrap, provenance-verified digest copy and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                          | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`                                              |              |
+| STY-258 | [Live `pre-prod` bootstrap, provenance-verified digest copy and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                          | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`                                   |              |
 | STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                  | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-259`                       |              |
 | STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                           | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`                                                        |              |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`                        |              |
@@ -573,9 +574,11 @@ flowchart LR
   S254["STY-254: Direct Cloud SQL IAM auth & bootstrap exemption"] --> S256["STY-256: pre-prod foundation Terraform"]
   S255 --> S256
   S256 --> S257["STY-257: Reusable edge module & restricted logs"]
-  S257 --> S260["STY-260: pre-prod platform jobs Terraform & wrapper"]
+  S259["STY-259 (EPC-024): Platform operator CLIs"] --> S260["STY-260: pre-prod platform jobs Terraform & wrapper"]
+  S257 --> S260
   S126 --> S258["STY-258: Live pre-prod bootstrap & edge proof"]
   S257 --> S258
+  S259 --> S258
   S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
   S260 --> S261
   S240 --> S121
@@ -643,11 +646,15 @@ flowchart LR
     Certificate Manager DNS-01 + Cloud DNS records, decoded-path per-IP Cloud Armor
     throttles, Cloud CDN, restricted `europe-west2` bucket for LB + Cloud Run request logs)
     wired into `pre-prod`.
-  - **`STY-258`** runs the operator-assisted live `pre-prod` bootstrap, org-policy and
-    `dig +trace` checks, passwordless IAM `bootstrap.sql`, provenance-verified digest
-    copy, `pre-prod` OAuth client/secret (gated on owner's §7 Phase 1 sign-off),
-    `api:migrate`, and end-to-end edge proofs (holding zero real data and zero
-    invitations).
+  - **`STY-258`** (also hard-depending on `EPC-024`'s `STY-259`, transitively covering
+    `STY-104`) runs the operator-assisted live `pre-prod` bootstrap, org-policy and
+    `dig +trace` checks, passwordless IAM `bootstrap.sql` granting all five caller roles
+    (`roadmaps_app`, `roadmaps_site_reader`, `roadmaps_migrator`, `roadmaps_platform`,
+    `roadmaps_purge`), takes the on-demand `europe-west2` clean-empty baseline backup
+    before `api:migrate`, copies a provenance-verified digest containing all seven
+    platform CLIs, wires the `pre-prod` OAuth client/secret (gated on owner's §7 Phase 1
+    sign-off), runs `api:migrate`, and runs end-to-end edge proofs (holding zero real data
+    and zero invitations; the live `200` CDN proof moves to `STY-261`).
 - **`STY-254`–`STY-258`, `STY-121` and `STY-122` before any real data**: real data and
   DHCW Google Workspace sign-in in any environment require the custom domain, HTTPS Load
   Balancer and Cloud Armor (`STY-257`–`STY-258`, ADR-020), owner-recorded Phase 1 cyber

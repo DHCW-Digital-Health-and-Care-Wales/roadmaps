@@ -891,7 +891,7 @@ rest stands.
   a revocation by overlapping `FOR SHARE` writes from the departing member is bounded by
   short write transactions (`ADR-017`'s `statement_timeout`), each blocked access write
   failing closed at `lock_timeout` for retry, `EPC-023`'s global per-address ceiling
-  (`STY-257`, superseding `STY-120`), and platform `disable-person` (`STY-104`, which
+  (`STY-257`, superseding `STY-120`), and platform `disable-person` (`STY-259`, which
   revokes sessions without touching `memberships`). Any future custom-role permission editor must lock `roles` or
   sweep affected members' scratches.
 

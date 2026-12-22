@@ -31,12 +31,13 @@ set, and the operator runbook commands in `docs/operations/google-cloud-hosting.
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- **Apply & time-bound operator proof (`STY-121` D2 host isolation)**: apply `STY-260` on
-  `pre-prod` with `platform_image` set to the `STY-258` provenance-verified digest
-  containing `STY-104` and `STY-259` (repeating provenance verification, Trivy scan,
-  digest copy and `api:migrate` only if `STY-258` shipped an earlier digest), populate
-  `/run/roadmaps/platform.json` out of band, and grant a time-bound operator role (removed
-  at clean-up, leaving zero standing start rights and not pre-empting `STY-122`'s PAM
+- **Apply & time-bound operator proof (`STY-121` D2 host isolation)**: populate
+  `/run/roadmaps/platform.json` out of band, apply `STY-260` on `pre-prod` pinning its
+  exact numeric Secret Manager version (never `latest`) and setting `platform_image` to
+  `STY-258`'s provenance-verified digest containing `STY-104` and `STY-259`, and grant a
+  minimal time-bound custom operator role (`run.jobs.runWithOverrides` with no
+  `run.jobs.update` — never `roles/run.developer`, asserted in the IAM diff; removed at
+  clean-up, leaving zero standing start rights and not pre-empting `STY-122`'s PAM
   decision).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
   - Run `roadmaps-create-tenant` via `infra/scripts/run-platform-job.sh` with a clearly
@@ -51,11 +52,14 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
     `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity` on an
     unknown UUID (proving IAM DB auth, `EXECUTE` and fail-closed no-match refusals —
     real-person success paths stay in `STY-122` with the first real Google sign-in).
-  - Prove one `ROADMAPS_*` `RunJob` override refusal live on Cloud Run, confirm the
-    `platform` SA cannot read `platform-operator-output` and an ungranted principal cannot
-    start a job, and join the post-commit JSON log `execution_id` to Cloud Run's `RunJob`
-    Data Access audit log (recording whether `--email` appears in audit logs or execution
-    details for the DPIA).
+  - Prove live `RunJob` negative overrides on Cloud Run: one `ROADMAPS_*` refusal, plus
+    attempts to override `CLOUD_RUN_EXECUTION`, `CLOUD_RUN_JOB` and
+    `CLOUD_RUN_TASK_COUNT` (recording whether Cloud Run rejects them or platform values
+    win). Confirm the `platform` SA cannot read `platform-operator-output`, an ungranted
+    principal cannot start a job, and the post-commit JSON log `execution_id` equals the
+    execution name in Cloud Run's `RunJob` Data Access audit log (recording whether
+    `--email` appears in audit logs or Cloud Run Execution resource details for the DPIA,
+    and adding execution deletion to the runbook after the audit join if confirmed).
 - **`pre-prod`-only clean reset & verification**:
   - Define the `pre-prod`-only custom IAM reset role (time-bound, bound only in `pre-prod`,
     zero `prod` Cloud SQL grant held during a reset: `cloudsql.instances.restoreBackup`,
@@ -80,6 +84,10 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
   `pre-prod` back to empty afterwards via `STY-258`'s on-demand `europe-west2` Cloud SQL
   clean-empty baseline backup (`gcloud sql backups restore` + `api:migrate` + `terraform
 plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and runbook
-  commands with no wipe script). Retire the baseline backup and reset custom role
+  commands with no wipe script). Under `ADR-019` _STY-104 / STY-259 amendments_, this
+  pre-real-data `pre-prod` restore is an explicit exception to permanent database
+  `platform_audit_log` retention for synthetic smoke runs only: GCP Cloud Audit Logs in
+  `STY-257`'s restricted bucket and the recorded pre-reset `execution_id` join evidence
+  survive and are checked after restore. Retire the baseline backup and reset custom role
   immediately before the first real staff sign-in enters `pre-prod` (`STY-121` D11,
   `STY-122`).

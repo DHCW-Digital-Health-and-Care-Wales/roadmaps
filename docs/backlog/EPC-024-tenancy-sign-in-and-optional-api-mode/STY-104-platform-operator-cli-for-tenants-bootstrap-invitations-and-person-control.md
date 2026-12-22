@@ -7,8 +7,8 @@
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
-  amendments_), STY-103 (hard), STY-106 (hard — real `sessions` table for
-  `disable-person` session revocation),
+  amendments_), STY-103 (hard), STY-106 (hard — OIDC provider config, session creation in
+  `redeem_invitation` and purge-CLI env refusal precedent),
   [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
   (hard — shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token
   helper and connect-only cold-VPC retry)
@@ -148,14 +148,22 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   tenant with zero enabled Admins (including concurrently with another Admin's
   demotion/removal), recovery runs through `invite-admin` (`ADR-019` Option 10).
 - **D8** (owner, 2026-12-22, grilling R1 #1a, with Opus; refines S4): under production
-  rules (including any Cloud Run marker or unset `ROADMAPS_ENV`), platform jobs refuse
-  all `ROADMAPS_*` env vars, allow-list only the exact Cloud Run runtime env vars
-  (blocking `PG*`, proxy, CA and `PYTHON*` overrides), and read one shared Terraform-mounted
-  Secret Manager JSON file at `/run/roadmaps/platform.json` (strict known keys
+  rules (including whenever `/run/roadmaps/platform.json` or any Cloud Run marker is
+  present, or `ROADMAPS_ENV` is unset), platform jobs run isolated (`python -I`), check
+  the environment before third-party imports, refuse all `ROADMAPS_*` env vars, allow-list
+  only the exact Cloud Run runtime env vars plus the production image's baked env vars
+  (`PATH`, `HOME`, `LANG`, `PYTHON_VERSION`, `PYTHON_SHA256`, `PYTHONDONTWRITEBYTECODE=1`,
+  `PYTHONUNBUFFERED=1`, blocking `PG*`, proxy, CA and any other `PYTHON*`/`LD_*`
+  overrides), and read one shared Terraform-mounted Secret Manager JSON file at
+  `/run/roadmaps/platform.json` (pinned to a numeric secret version, strict known keys
   `database_url`, `editor_origin`, `operator_output_secret`, `google_allowed_hd`; required
-  keys enforced per command), since `RunJob` overrides cannot alter mounted volumes. Off
-  Cloud Run in `local`/`test`, they read `ROADMAPS_*` env vars (refusing unexpected
-  `ROADMAPS_*` and `PG*`). `load_settings()` refuses `ROADMAPS_PLATFORM_DATABASE_URL`.
+  keys enforced per command; validating `editor_origin` is a bare `https` origin and
+  `operator_output_secret` sits in the job's own GCP project under its fixed name,
+  unit-tested for foreign-project refusal), since `RunJob` overrides cannot alter mounted
+  volumes. `verify-image.sh` runs a hosted-mode startup check past environment validation
+  in the built image (not just `--help`). Off Cloud Run in `local`/`test`, they read
+  `ROADMAPS_*` env vars (refusing unexpected `ROADMAPS_*` and `PG*`). `load_settings()`
+  refuses `ROADMAPS_PLATFORM_DATABASE_URL`.
 - **D9** (owner, 2026-12-22, grilling R1 #2a, settles Q1–Q3, with Opus; refines S1, S2):
   expose dedicated single-command console scripts (`roadmaps-create-tenant`,
   `roadmaps-invite-admin`, `roadmaps-revoke-invitation` here; four person commands in
@@ -174,9 +182,12 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   verified ASCII lower-cased email before the membership branch and promotes an existing
   active member to Admin (skipping a no-op membership `UPDATE` if already Admin),
   soft-ending active `roadmap_assignments` in ADR-015 lock order while keeping scratches,
-  with narrow `roadmaps_auth_definer` `UPDATE (role_id, updated_at)` on `memberships`,
-  column-scoped `SELECT` + `UPDATE (ended_at, updated_at)` on `roadmap_assignments` and
-  `ended_at IS NULL` policies. Person-issued invitations keep refusing active members.
+  with narrow `roadmaps_auth_definer` `UPDATE (role_id, updated_at)` on `memberships`
+  (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (true)`) and column-scoped `SELECT`
+  (`USING (true)`, since PostgreSQL checks `SELECT` policies against updated rows) +
+  `UPDATE (ended_at, updated_at)` (`USING (ended_at IS NULL) WITH CHECK (true)`) on
+  `roadmap_assignments`, asserted in `test_schema_and_privileges.py`. Person-issued
+  invitations keep refusing active members.
 - **D11** (owner, 2026-12-22, grilling R1 #4a & R2 #2a, with Opus; adds S6, amends
   `ADR-019`): add `roadmaps-revoke-invitation` accepting `--tenant-slug` and mutually
   exclusive `--invitation-id` or `--email` (plus optional `--reason`) to revoke any open
@@ -190,8 +201,9 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   `--reason` (max `NOTE_MAX_LENGTH`, no NUL, help text asking for a ticket ref and no PII)
   stored in `platform_audit_log.reason`. Omit invited emails from `platform_audit_log.details`
   (recording `invitation_id`, `tenant_id`, `tenant_slug`, `provider`); accept that
-  `--email` CLI overrides may reach Cloud Run Data Access audit logs (noted for the DPIA
-  and checked against a real entry in `STY-122`). Emit one allow-listed JSON audit event
+  `--email` CLI overrides may reach Cloud Run Data Access audit logs and Execution
+  resources (noted for the DPIA and checked against a real entry in `STY-261` / `STY-122`).
+  Emit one allow-listed JSON audit event
   after commit (`execution_id`, `identity_id`, `secret_version` added to
   `ALLOWED_EXTRA_FIELDS`).
 - **D13** (owner, 2026-12-22, grilling R1 #7a, with Opus): refuse `provider = 'entra'`
@@ -227,8 +239,9 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 - Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,
   `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`):
   [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
-- Cloud Run job definitions, IAM bindings, Secret Manager provisioning, `gcloud` operator
-  wrapper script (`infra/scripts/run-platform-job.sh`), ~24-hour unread secret-version
-  cleanup/alerting and Cloud Audit Log export (`EPC-023`, `STY-122`).
+- `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
+  `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
+  (`STY-260`, live proof in `STY-261`); `prod` jobs, ~24-hour unread secret-version
+  cleanup/alerting and 2-year Cloud Audit Log export: `EPC-023` (`STY-122`).
 - Redaction escalation job (`EPC-026`).
 - Per-tenant list-limit overrides ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md), which would plug into `CHO-082`'s `refuse_past_cap` seam once multi-tenant hosting needs per-organisation limits).

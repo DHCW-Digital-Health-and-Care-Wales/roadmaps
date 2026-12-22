@@ -45,11 +45,12 @@ _Synced through: STY-104 / STY-259 amendments (2026-12-22); sections below are a
   `enable-person`, `remove-identity` and redaction escalations are single-command
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
-  Hosted jobs refuse all `ROADMAPS_*` env vars, allow-list exact Cloud Run runtime vars
-  and read one immutable mounted Secret Manager config file
+  Hosted jobs run isolated (`python -I`), refuse all `ROADMAPS_*` env vars, allow-list
+  only exact Cloud Run runtime vars plus the image's baked env vars, write `'access'`
+  change sets per execution, read one pinned-version mounted Secret Manager config file
   (`/run/roadmaps/platform.json`), derive execution IDs strictly from
   `CLOUD_RUN_EXECUTION` (never a CLI flag), deliver Admin links and `lookup-person`
-  identity metadata out of band via one `europe-west2` Secret Manager secret
+  identity metadata out of band via one same-project `europe-west2` Secret Manager secret
   (`platform-operator-output`, write-only adder IAM, never `stdout`/`stderr`, tested),
   omit emails from `platform_audit_log.details`, and log execution IDs joined to
   retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
@@ -243,7 +244,8 @@ From the owner's STY-102 review follow-up answers (2026-11-26, STY-102 D14 and D
 - **Hosted platform jobs deliver invitation links out of band** (_Platform operators_):
   hosted `create-tenant` and `invite-admin` Cloud Run jobs never emit raw Admin
   invitation tokens to `stdout` or `stderr` (proven by a standing test); the exact
-  out-of-band delivery mechanism is settled when `STY-104` is grilled.
+  out-of-band Secret Manager delivery mechanism is settled in _STY-104 / STY-259
+  amendments_ below.
 
 ### STY-103 amendments
 
@@ -370,23 +372,35 @@ hold; every other rule stands.
   `--tenant-slug --email`, returning only `personId`, `displayName`, `disabledAt`,
   last-seen identity `provider`/`email`/`linkedAt`/`lastSignInAt` without raw `subject`,
   and cross-tenant `memberships` — never roadmap content, scratches or session tokens).
-- **Immutable mounted config and out-of-band Secret Manager output**: under production
-  rules (and on Cloud Run), platform jobs refuse all `ROADMAPS_*` env vars, allow-list
-  only exact Cloud Run runtime env vars (blocking `PG*`, proxy, CA and `PYTHON*`), read
-  one shared Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json`
-  (since `RunJob` overrides cover env values but not volume mounts), and read their
-  execution ID strictly from `CLOUD_RUN_EXECUTION` (no `--execution-id` CLI flag). Hosted
-  `create-tenant`, `invite-admin` (delivering before `COMMIT`) and `lookup-person`
-  (committing its audit row before delivery) write output to one pre-provisioned
-  `europe-west2` Secret Manager secret (`platform-operator-output`, write-only
-  `roles/secretmanager.secretVersionAdder` on the platform SA), logging only
+- **Pinned mounted config and out-of-band Secret Manager output**: under production
+  rules (and whenever `/run/roadmaps/platform.json` or any Cloud Run marker is present),
+  platform jobs run isolated (`python -I`), check the environment before third-party
+  imports, refuse all `ROADMAPS_*` env vars, allow-list only exact Cloud Run runtime env
+  vars plus the production image's baked env vars (`PATH`, `HOME`, `LANG`,
+  `PYTHON_VERSION`, `PYTHON_SHA256`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`,
+  blocking `PG*`, proxy, CA and any other `PYTHON*`/`LD_*` override), read one shared
+  Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json` pinned to a
+  numeric secret version (never `latest`; zero standing `secretVersionAdder`, alerted on
+  version/IAM changes), validate `editor_origin` is a bare `https` origin and
+  `operator_output_secret` sits in the job's own GCP project under its fixed name, and
+  read their execution ID strictly from `CLOUD_RUN_EXECUTION` (no `--execution-id` CLI
+  flag). Hosted `create-tenant`, `invite-admin` (delivering before `COMMIT`) and
+  `lookup-person` (committing its audit row before delivery) write output to one
+  pre-provisioned `europe-west2` Secret Manager secret (`platform-operator-output`,
+  write-only `roles/secretmanager.secretVersionAdder` on the platform SA), logging only
   `secret_version` and never emitting tokens or returned person details to `stdout` or
   `stderr` outside local mode.
-- **No emails in `platform_audit_log.details`**: refining _Platform operators_'s
-  argument logging so permanent, never-purged `platform_audit_log` rows hold IDs, slugs,
-  providers, issuers and counts rather than typed emails (accepting for the DPIA that
-  `--email` `RunJob` override arguments may appear in Cloud Run Data Access audit logs,
-  verified on a real entry in `STY-122`).
+- **No emails in `platform_audit_log.details` and pre-real-data `pre-prod` reset
+  exception**: refining _Platform operators_'s argument logging so permanent,
+  never-purged `platform_audit_log` rows hold IDs, slugs, providers, issuers and counts
+  rather than typed emails (accepting for the DPIA that `--email` `RunJob` override
+  arguments may appear in Cloud Run Data Access audit logs and on Cloud Run Execution
+  resources, verified on a real entry in `STY-261` and recorded for `STY-122`). While
+  `pre-prod` holds synthetic test data only (retired immediately before the first real
+  staff sign-in enters `pre-prod`, `STY-121` D11), restoring `STY-258`'s clean-empty
+  baseline backup (`STY-261` D1) resets `pre-prod`'s PostgreSQL tables including
+  synthetic `platform_audit_log` rows; permanent GCP Cloud Audit Logs and recorded
+  pre-reset `execution_id` join evidence survive in `STY-257`'s restricted bucket.
 
 ## Consequences
 

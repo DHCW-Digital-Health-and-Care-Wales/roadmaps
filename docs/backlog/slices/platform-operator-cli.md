@@ -71,7 +71,10 @@ Slice rules settled on 2026-12-22 (owner R1–R2, with Opus):
   version cleanup/alert backstop (hard gate before real invitations or lookup hits),
   scheduled retention purges, 2-year audit log export, DHCW security alerting (including
   `prod` `cloudsql.instances.restoreBackup`), first real Google Workspace sign-in, live
-  person-command success paths and `prod` platform jobs remain in `STY-122`.
+  `lookup-person`/`disable-person`/`enable-person` success + `remove-identity`
+  last-identity refusal proofs and `prod` platform jobs remain in `STY-122` (with live
+  multi-identity `remove-identity` success moving to `EPC-028` once Phase 2 Entra linking
+  is live).
 
 API records follow
 [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);

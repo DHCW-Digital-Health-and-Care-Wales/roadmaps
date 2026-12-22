@@ -52,7 +52,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   from the app-deployer SA) with per-secret `roles/secretmanager.secretAccessor` on the
   Cloud SQL CA secret (mounted in its own directory separate from
   `/run/roadmaps/platform.json`) and on the shared `/run/roadmaps/platform.json` config
-  secret.
+  secret mounted at a **pinned numeric secret version** (never `latest`), with zero
+  standing `roles/secretmanager.secretVersionAdder` on that config secret (writes and IAM
+  changes alerted in `STY-122`).
 - **Out-of-band delivery secret**: one standard `europe-west2` `user_managed` Secret
   Manager secret (`platform-operator-output`, with no `version_destroy_ttl`) granting
   write-only `roles/secretmanager.secretVersionAdder` to the `platform` SA (never read)
@@ -65,15 +67,23 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `secretmanager.googleapis.com`; enable `run.googleapis.com` `DATA_WRITE` audit logging
   and route to `STY-257`'s restricted `europe-west2` bucket.
 - **Operator wrapper (`infra/scripts/run-platform-job.sh`)**: shellchecked bash script
-  using the operator's `gcloud` session to execute a named job with `--wait`, poll Cloud
-  Logging with a bounded retry for that exact `execution_id`'s post-commit
-  `secret_version` (never `latest`), print the payload once to stdout (never a temp file),
-  `trap`-destroy that exact version, and warn on any leftover enabled versions before and
-  after each run (beside raw `gcloud` commands in `docs/operations/google-cloud-hosting.md`).
+  using the operator's `gcloud` session to execute a named job with `--wait`. For the
+  three output-producing commands (`roadmaps-create-tenant`, `roadmaps-invite-admin`, and
+  successful `roadmaps-lookup-person`), it polls Cloud Logging with a bounded retry using
+  a strict filter on `resource.type="cloud_run_job"` plus the exact job and execution
+  labels for that execution's post-commit `secret_version` (never `latest`), validates
+  `^[0-9]+$` and passes the version after `--`, prints the payload once to stdout (never
+  a temp file), and `trap`-destroys that exact version; for the four audit-only commands
+  (`roadmaps-revoke-invitation`, `roadmaps-disable-person`, `roadmaps-enable-person`,
+  `roadmaps-remove-identity`), it exits directly without polling for a secret version.
+  Before and after each run it warns on any leftover enabled versions (documented beside
+  raw `gcloud` commands in `docs/operations/google-cloud-hosting.md`).
 - **Tests**: mocked `terraform test` suites covering ADR-018/ADR-019 guards, nullable
-  `platform_image`, mount-path separation, write-only `platform-operator-output` IAM,
-  subnet/DNS isolation and `run.googleapis.com` `DATA_WRITE` log routing, plus
-  `pnpm repo:shellcheck`, `pnpm infra:verify` and `pnpm test:docs`.
+  `platform_image`, mount-path separation, pinned numeric config secret version,
+  write-only `platform-operator-output` IAM, subnet/DNS isolation and `run.googleapis.com`
+  `DATA_WRITE` log routing, plus wrapper shell tests covering both output-producing and
+  audit-only success paths, `pnpm repo:shellcheck`, `pnpm infra:verify` and
+  `pnpm test:docs`.
 
 ## Decisions
 

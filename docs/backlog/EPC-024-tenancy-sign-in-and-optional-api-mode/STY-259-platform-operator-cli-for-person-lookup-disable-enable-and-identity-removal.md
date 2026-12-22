@@ -123,8 +123,11 @@ table grants
   `tenant_scopes('access')` in deterministic `tenant_id` order before locking `people` to
   avoid deadlocks with `redeem_invitation`, leaving expired invitations and tenant
   memberships intact per `STY-111` D8 & D10), succeeds idempotently when already disabled,
-  applies no last-admin guard (`STY-104` D7), and adds `Person.disabled_at.is_(None)` to
-  `TenantAuthorisationRepository._active_role_id` to close the queued-write race.
+  applies no last-admin guard (`STY-104` D7), and adds an `EXISTS` enabled-person check
+  (`Person.disabled_at.is_(None)`, never joining `people` into the `FOR SHARE` query so
+  `hold_active_role_id` never attempts to lock `people`, on which `roadmaps_app` holds no
+  `UPDATE` grant) to `TenantAuthorisationRepository._active_role_id` to close the
+  queued-write race.
 - **D3** (owner, 2026-12-22, `STY-104` grilling R1 #6a, with Opus): `roadmaps-remove-identity`
   makes `sessions.identity_id` nullable (`ON DELETE SET NULL`) with
   `CHECK (revoked_at IS NOT NULL OR identity_id IS NOT NULL)` (preserving 30-day session
@@ -148,7 +151,8 @@ table grants
 - **D6** (owner, 2026-12-22, `STY-104` grilling R3 #2a, with Opus): omit typed emails from
   `platform_audit_log.details` (same rule as `STY-104` D12); accept for now that `--email`
   arguments passed via Cloud Run `RunJob` overrides may be captured in Cloud Run Data
-  Access audit logs (noted for the DPIA and verified on a real entry in `STY-122`).
+  Access audit logs and on Cloud Run Execution resources (noted for the DPIA and verified
+  on a real entry in `STY-261` / `STY-122`).
 - **D7** (agent, 2026-12-22, Opus consulted): add explicit `TO roadmaps_platform_definer`
   forced-RLS policies (`SELECT` on `people`, `identities`, `memberships`, `roles`,
   `tenants` and `INSERT` on `platform_audit_log`, plus the narrow write policies each
@@ -157,7 +161,8 @@ table grants
 
 ## Out of scope
 
-- Cloud Run job definitions, IAM bindings, Secret Manager provisioning, `gcloud` operator
-  wrapper script (`infra/scripts/run-platform-job.sh`), ~24-hour unread secret-version
-  cleanup/alerting and Cloud Audit Log export (`EPC-023`, `STY-122`).
+- `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
+  `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
+  (`STY-260`, live proof in `STY-261`); `prod` jobs, ~24-hour unread secret-version
+  cleanup/alerting and 2-year Cloud Audit Log export: `EPC-023` (`STY-122`).
 - Self-service identity linking and unlinking (`EPC-028`).

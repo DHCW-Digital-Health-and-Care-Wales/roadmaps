@@ -122,7 +122,8 @@ function repoRootPathsIn(markdown: string): string[] {
 
 /**
  * Every `AGENTS.md` has a sibling `CLAUDE.md` that only imports it (`@AGENTS.md`), and
- * no orphan `CLAUDE.md` sits without an `AGENTS.md` (AGENTS.md, Working conventions).
+ * no orphan `CLAUDE.md` sits without an `AGENTS.md`
+ * (docs/operations/authoring-agent-instructions.md).
  * Guards against retiring or adding a nested guide without updating its shim.
  * Review by 2027-02-24.
  */

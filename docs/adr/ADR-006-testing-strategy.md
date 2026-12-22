@@ -64,10 +64,10 @@ Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-
   the floor's slack below 100% is undirected across `src/roadmaps_api`, and an
   unexecuted branch added under `tools/` is caught by review and standing tests rather
   than coverage.
-- **Lowest seam and built-in mechanics**: test our own logic at the lowest seam (root
-  `AGENTS.md`), preserving the runtime proofs ADR-015 and ADR-019 require while
-  relying on built-in framework, PostgreSQL and Tailwind mechanics for declarative
-  constraints and primitive styles.
+- **Lowest seam and built-in mechanics**: test our own logic at the lowest seam
+  (`docs/operations/testing-standards.md`), preserving the runtime proofs ADR-015 and
+  ADR-019 require while relying on built-in framework, PostgreSQL and Tailwind mechanics
+  for declarative constraints and primitive styles.
 
 ### STY-112 amendments
 

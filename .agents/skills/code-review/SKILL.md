@@ -245,9 +245,9 @@ Requirements findings
   Trigger → failure: <concrete path and impact>
   Evidence: <code trace or actual check>
   Fix/test: <smallest useful correction and one regression case at the lowest seam
-  that holds it (root AGENTS.md); in a hand-written parser or scanner, first whether
-  a structured tool (a Zod schema, a type, an existing linter, a parsed config)
-  covering the same cases replaces it>
+  that holds it (docs/operations/testing-standards.md); in a hand-written parser or
+  scanner, first whether a structured tool (a Zod schema, a type, an existing linter,
+  a parsed config) covering the same cases replaces it>
 
 Regression findings
 - <same evidence format, or None>

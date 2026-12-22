@@ -101,7 +101,7 @@ report in the conversation only.
    - **Dead or false text.** No-op assignments, unused parameters, exports or
      branches, suppressions whose reason is missing or does not hold, comments
      that went stale,
-     including "left for S0n" or "TODO" after the story closed. Beyond the
+     including "left for STY-<nnn>" or "TODO" after the story closed. Beyond the
      diff: README, ADRs, `AGENTS.md` guides, `delivery-notes.md`, workflows,
      scripts and config that a changed command, key, route or default now
      makes false; grep for the old form. In a delivery PR, a guide file made

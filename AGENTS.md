@@ -65,8 +65,6 @@ writes_).
 
 ## Working conventions
 
-- A `CLAUDE.md` beside each guide only imports it (`@AGENTS.md`); add one with each
-  new nested guide.
 - Use the existing isolated checkout and preserve unrelated work; create a
   worktree only when asked. Start a session with `pnpm agent:preflight`
   (`pnpm agent:preflight --bootstrap` in a cloud session) unless your runtime's

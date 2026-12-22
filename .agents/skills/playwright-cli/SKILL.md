@@ -308,10 +308,10 @@ playwright-cli kill-all
 ## Installation
 
 The CLI is not a dependency of this repository (only `@playwright/test`, pinned
-exactly; see `apps/editor/tests/e2e/AGENTS.md`), and `pnpm exec playwright-cli` finds nothing.
+exactly in `pnpm-workspace.yaml`), and `pnpm exec playwright-cli` finds nothing.
 Without a global `playwright-cli`, run it ad hoc with a pinned version and no install
 into the repo: `pnpm dlx @playwright/cli@0.1.24 <command>` (0.1.24 was current when
-this was written). Do not add it to `package.json`. Examples below say
+this was written). Do not add it to `package.json`. The examples above say
 `playwright-cli`; substitute the `pnpm dlx` form.
 
 ## Specific tasks

@@ -30,28 +30,22 @@ build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
 
 Under `apps/editor/src/`:
 
-- `domain/` is framework-free: types and the `RoadmapRepository`,
-  `RoadmapScratchRepository`, `RoadmapSnapshotsRepository`, `MembersRepository`,
-  `RoadmapAssignmentsRepository` and `AuthClient` ports.
+- `domain/` holds the types and ports, framework-free.
 - `infrastructure/` holds the adapters (Google Sheets and Google Identity Services, and
-  the API's in `roadmaps-api/`); it depends on `domain` and `lib` only.
-- `features/<name>/` holds one feature's hooks, components and pages; it never imports
-  `infrastructure`, `app` or `routes`.
-- `app/` is the composition root, the only place that wires concrete adapters to the
-  ports; `routes/` stay thin and delegate to feature pages.
-- Only `infrastructure/` imports `@roadmaps/api-types`, the types and `zod/mini`
-  schemas generated from the API's contract (`packages/api-types/`, ADR-017); parse the
-  API's answers with them rather than a hand-written schema.
-- `apps/editor/eslint.config.ts` enforces these imports and keeps HTTP in
-  `infrastructure/`; its message names the rule.
+  the API's in `roadmaps-api/`).
+- `features/<name>/` holds one feature's hooks, components and pages.
+- `app/` is the composition root; `routes/` stay thin and delegate to feature pages.
 
 Rules no lint catches:
 
+- Only `app/` wires concrete adapters to the ports; a route never imports
+  `infrastructure/`.
 - UI code speaks `Roadmap`, `RoadmapItem` and `AppError`, never spreadsheets, sheets,
   tabs, cell ranges or Google response types.
-- Call the API only through `createApiHttpClient`, passing it a generated schema and encoding each
-  path segment built from an ID or slug: it asserts the signed-in person and signs the
-  tab out on a mismatch.
+- Call the API only through `createApiHttpClient`, passing it a schema generated in
+  `@roadmaps/api-types` (ADR-017), never a hand-written one, and encoding each path
+  segment built from an ID or slug: it asserts the signed-in person and signs the tab out
+  on a mismatch.
 - Parse untrusted external data with Zod (`zod/mini`) at the infrastructure boundary.
 - Access tokens live in memory only: never in storage, URLs or logs.
 - Key everything held for a tenant by its tenant: React subtrees and forms, query and
@@ -97,13 +91,13 @@ apps share, and these, the editor's own:
 
 - E2E lives in `apps/editor/tests/e2e/`; commit the generated
   `apps/editor/src/routeTree.gen.ts` when routes change.
-- The seams of the root guide's test rule, lowest first: a domain, editing-state or
-  pure helper/hook module, a component, a page, the app. Extract and unit-test pure
-  logic or stateful hooks directly rather than booting a full page per case; test
-  shared HTTP client headers, path guards and Zod boundary parsing once on
+- Test seams, lowest first (`docs/operations/testing-standards-slim.md`): a domain,
+  editing-state or pure helper/hook module, a component, a page, the app. Extract and
+  unit-test pure logic or stateful hooks directly rather than booting a full page per
+  case; test shared HTTP client headers, path guards and Zod boundary parsing once on
   `createApiHttpClient` (and `sheets-client`), error/retryable mapping once on
-  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once
-  on `sendReplayingOnce`, and query retry policy once on
+  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once on
+  `sendReplayingOnce`, and query retry policy once on
   `apps/editor/src/lib/query-client.ts` rather than per repository method.
 - Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
   `apps/editor/build/primitive-restyle-lint.ts`, `apps/editor/src/styles/tokens.test.ts`

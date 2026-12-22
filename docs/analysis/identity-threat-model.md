@@ -703,7 +703,7 @@ settled by the owner before those stories are implemented:
 - **Reopen rule**: Any material change to a signed-off phase's flows or controls returns
   that phase to `Pending` until the owner records it as reviewed or not material.
 
-| Phase                     | Status  | Date | Disposition | Reviewed revision |
-| ------------------------- | ------- | ---- | ----------- | ----------------- |
-| Phase 1: Google Workspace | Pending | —    | —           | —                 |
-| Phase 2: Entra & linking  | Pending | —    | —           | —                 |
+| Phase                     | Status     | Date       | Disposition | Reviewed revision                        |
+| ------------------------- | ---------- | ---------- | ----------- | ---------------------------------------- |
+| Phase 1: Google Workspace | Signed off | 2026-12-15 | Approved    | ff8dc24e602f60d1d5cbe8b57a1cd32b06b26d56 |
+| Phase 2: Entra & linking  | Pending    | —          | —           | —                                        |

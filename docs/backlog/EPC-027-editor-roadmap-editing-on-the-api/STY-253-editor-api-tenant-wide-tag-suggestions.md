@@ -73,11 +73,12 @@ and phone viewports and English and Welsh locales
 
 Follow `apps/editor/AGENTS.md` seams: pure unit tests in `item-tags.test.ts` for merging
 roadmap and organisation tags, ranking, canonical spelling adoption and preserving the
-identity of an imported tag carrying uncollapsed internal whitespace (e.g.
-`"Clinical  Safety"` so Save references its existing UUID rather than creating a second
-tag); stateless MSW tests for the API read adapter; jsdom component/page tests for
-fallback-on-error, tenant-switch isolation and Sheets-mode parity; and a parallel-safe
-full-stack Playwright test in `cwm-aur`.
+spelling of an imported tag carrying uncollapsed internal whitespace (e.g.
+`"Clinical  Safety"`), paired with a scratch-serialisation or `ScratchSyncController`
+test proving that picking such a suggested tag places its existing UUID in `tagIds`
+without triggering a new `POST /tags` resolution; stateless MSW tests for the API read
+adapter; jsdom component/page tests for fallback-on-error, tenant-switch isolation and
+Sheets-mode parity; and a parallel-safe full-stack Playwright test in `cwm-aur`.
 
 ## Open questions
 
@@ -116,11 +117,11 @@ full-stack Playwright test in `cwm-aur`.
   count descending then name. Invalidate the tenant tags cache after any committed Save
   or Save and publish that may change item tags (including reconciled saves), never on
   `resolveTags` (which runs before Save commits). Client-side `spelt()` covers visible
-  tags (hidden orphan tags still match server-side on Save via `POST /tags`), and picking
-  an imported suggested tag with uncollapsed internal whitespace (e.g.
-  `"Clinical  Safety"`, preserved by `sheets_import/cells.py`) must preserve its existing
-  UUID on Save rather than collapsing it into a duplicate `POST /tags` creation.
-  Changes: S1.
+  tags (hidden orphan tags with normalised names still match server-side on Save via
+  `POST /tags`), and picking an imported suggested tag with uncollapsed internal
+  whitespace (e.g. `"Clinical  Safety"`, preserved by `sheets_import/cells.py`) must
+  preserve its existing UUID in scratch `tagIds` on Save rather than collapsing it into a
+  duplicate `POST /tags` creation. Changes: S1.
 
 ## Out of scope
 

@@ -93,9 +93,11 @@ revision-sensitive fixtures stay untouched) proving:
   reading Tenant A and Tenant B (each with distinct active attached tags in test-local
   fixtures) receives the exact expected tags for each tenant (failing both an always-empty
   `[]` response and any foreign-tag leak, under explicit `tenant_id` predicates plus
-  forced RLS); `test_authorisation.py` `CALL_SPECS` covers `Admin`/`Product Lead`/`Viewer`
-  `200`, ended/non-member/unknown `404`, anonymous `401`, read-only `GET` zero-write and
-  cross-tenant `404` sweeps without mutating `ROADMAP_A_ID`
+  forced RLS), plus an explicit unknown-tenant slug `404` check (alongside
+  `test_authorisation.py`'s tenant dependency test); `test_authorisation.py` `CALL_SPECS`
+  covers `Admin`/`Product Lead`/`Viewer` `200`, ended/non-member `404`, anonymous `401`,
+  read-only `GET` zero-write and cross-tenant `404` sweeps without mutating
+  `ROADMAP_A_ID`
 
 ## Decisions
 

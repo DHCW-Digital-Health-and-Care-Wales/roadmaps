@@ -162,7 +162,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
 _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18, `Needs grilling`, following `shared-lists-ux-analysis`):_
 
 - **`STY-248` (Families side panel & shared list primitives)**: move `FamiliesSection` add/change
-  onto `FormDialog`'s settled side panel (`STY-078`) across Google Sheets and API modes, extract
+  onto the settled `SidePanel` shell (`STY-078`) across Google Sheets and API modes, extract
   reusable list-panel, confirmation and conflict-review primitives for Categories and
   Organisations, add optional Welsh family name editing in API mode (keeping Sheets Welsh
   read-only per `ADR-013`) and record the `ADR-008` reference-list naming rule.

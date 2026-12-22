@@ -63,8 +63,15 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Q4**: Should the top section tabs (`Families | Categories | Organisations`, `shared-lists-ux-analysis` D3) and right-aligned `+ Add a family` toolbar ship in `STY-248` across both Sheets and API modes (leaving Categories and Organisations read-only until `STY-245`/`STY-246`), or wait until `STY-245` adds the first second editable list?
-- **Q5**: On saving or cancelling a family side panel, how should focus return (`finalFocus` to the opener vs section notice / updated row), and how should Google Sheets mode present blast-radius confirmation without `GET /families/{familyId}/usage`?
+- **Q4**: Delivery sequencing for the settled D3 layout (the layout itself is settled; only which story ships it is open): should `STY-248` introduce the top section tabs (`Families | Categories | Organisations`) and right-aligned `+ Add a family` toolbar across Sheets and API modes now, or keep the single-page layout until `STY-245`?
+  - (a) Ship the tabs and toolbar in `STY-248` (recommended) — lands the shared page frame once so `STY-245` and `STY-246` only wire their editable sections.
+  - (b) Keep the single-page layout in `STY-248` and move tabs/toolbar to `STY-245` — keeps `STY-248` focused on side-panel extraction, deferring the page-layout shift.
+- **Q5**: How should Google Sheets mode populate the in-panel blast-radius confirmation step (D3) when `GET /families/{familyId}/usage` exists only in API mode?
+  - (a) Derive affected roadmaps from the already-loaded `roadmaps` list in Sheets mode while using `GET /families/{familyId}/usage` in API mode (recommended) — preserves Sheets's current confirmation accuracy with no extra spreadsheet read.
+  - (b) Show a generic confirmation warning without roadmap counts in Sheets mode — simpler Sheets branch, less informative than today's `FamilyChangeDialog`.
+- **Q6**: After saving a family change or addition in `SidePanel`, where should focus land (S1 mentions opener or updated row; today's `FamiliesSection` moves focus to the outcome notice)?
+  - (a) Move focus to the section outcome notice on save, and return to the opener (or heading if removed) on cancel/close (recommended) — matches existing `FamiliesSection` and `STY-134` focus announcements.
+  - (b) Always return focus to the opener (or updated row's Change button) via `SidePanel`'s `finalFocus` and rely on a polite live region for the notice — simpler `SidePanel` wiring, changes existing family-save focus order.
 - **Upstream blockers**: None — `shared-lists-ux-analysis` (D3), `STY-242` (`Proposed`, D7–D9) and `STY-078` (`Proposed`, D3–D5) are all settled.
 
 ## Decisions

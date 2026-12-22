@@ -44,6 +44,10 @@ stays working until
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
+- [STY-248 Q4–Q6](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md#open-questions)
+  — delivery sequencing for the D3 top section tabs and toolbar, Google Sheets
+  blast-radius confirmation without `GET /families/{familyId}/usage`, and post-save
+  focus target.
 - [STY-245 Q4](STY-245-editor-api-category-add-and-change-for-tenant-admins.md#open-questions)
   — lost-answer recovery (`STY-248` Q1–Q3, `STY-245` Q3, `STY-246` Q3 and `STY-247`
   Q1–Q2 settled in
@@ -162,7 +166,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
 _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18, `Needs grilling`, following `shared-lists-ux-analysis`):_
 
 - **`STY-248` (Families side panel & shared list primitives)**: move `FamiliesSection` add/change
-  onto `FormDialog`'s settled side panel (`STY-078`) across Google Sheets and API modes, extract
+  onto the settled `SidePanel` shell (`STY-078`) across Google Sheets and API modes, extract
   reusable list-panel, confirmation and conflict-review primitives for Categories and
   Organisations, add optional Welsh family name editing in API mode (keeping Sheets Welsh
   read-only per `ADR-013`) and record the `ADR-008` reference-list naming rule.

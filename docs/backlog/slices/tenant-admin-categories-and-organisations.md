@@ -12,9 +12,9 @@
   tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags, and sequenced
   2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; Steps 1–9 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
-  `STY-242`, `STY-243`, `STY-244`, `STY-252`) are `Proposed`, remaining records
-  (`STY-078`, `STY-245`–`STY-248`, `STY-253`) await story grilling with the settled UX
+  bypasses agreed; Steps 1–10 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
+  `STY-242`, `STY-243`, `STY-244`, `STY-252`, `STY-078`) are `Proposed`, remaining records
+  (`STY-245`–`STY-248`, `STY-253`) await story grilling with the settled UX
   analysis in hand
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
@@ -125,6 +125,12 @@ review):
   non-retired roadmap count descending then `lower(btrim(name_en)), id` (`STY-252`
   D2–D6); among `STY-242`–`STY-247` only `STY-245` Q4 (lost-answer replay) remains open
   for story grilling.
+- **Settled in `STY-078` grilling (owner, 2026-12-22)**: extract one shared `SidePanel`
+  shell (`components/layout/side-panel.tsx`, composing `DialogContent position="right"`
+  with uniform `disablePointerDismissal` including Version history and required
+  `finalFocus`), migrate all six existing side panels onto it, delete `FormDialog`, and
+  remove `roadmaps.edit.surface` from production code and tests while leaving any
+  previously stored browser value unread (`STY-078` D3–D5).
 
 API records follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -144,7 +150,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)                          | `POST`/`PATCH /organisations` (immutable `key` per `STY-243` D8 / `STY-242` D7, paired bilingual `name`, `shortName` & optional `abbreviation` with `COLLAPSED_TEXT`, `StrictBool` `national`, per-field conflicts) and `GET /organisations/{id}/usage` (`Proposed`).            |
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | Bodyless `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs, `retiredAt` and `?includeRetired=true` (`tenant_member()`) (`Proposed`).                                                                                            |
 | 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Add `GET /tags` returning active tags on non-retired shared drafts as `{ id, name }`, ordered by distinct roadmap count then name (`tenant_member()`, active-only, bounded by `CHO-082`) ahead of `STY-253` and `IDA-010` (`Proposed`).                                          |
-| 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Settle on the right-hand side panel in `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and dialog mode.                                                                                                                                                 |
+| 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Extract the shared `SidePanel` shell (`DialogContent position="right"`, uniform `disablePointerDismissal`), migrate all six side panels onto it, delete `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and storage key (`Proposed`).                   |
 | 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Move `FamiliesSection` onto the settled side panel across Sheets and API modes, extract shared list-panel primitives and add API-mode Welsh name.                                                                                                                                |
 | 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | API-only list admin port (`adminPort !== null && mayEdit`), Admin category side-panel forms, usage-backed confirmation, write holds and E2E.                                                                                                                                     |
 | 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows and side-panel forms on the shared port (three bilingual pairs per `shared-lists-ux-analysis`, `DEF-065` abbreviation/short-name checks, usage-backed confirmation, write holds and E2E).                                                                |

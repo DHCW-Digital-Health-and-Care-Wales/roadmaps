@@ -1,8 +1,7 @@
 # EPC-019: Edit panels that keep their buttons in view — a long form scrolls its buttons away
 
 - **Status**: Active — raised and grilled by the owner on 2026-11-19
-- **Progress**: 3 of 4 terminal (STY-076, STY-077, STY-083); next selectable: none; STY-078
-  awaits story grilling after the owner chose the side panel (2026-12-18)
+- **Progress**: 3 of 4 terminal (STY-076, STY-077, STY-083); next selectable: STY-078 (`Proposed`, 2026-12-22)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 
 ## Summary
@@ -19,9 +18,7 @@ owner chose to keep the side panel and remove the dialog option (STY-078).
 
 ## Owner decisions waiting
 
-- [STY-078 Q1–Q2](STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions): owner
-  chose the side panel and removing the dialog option (2026-12-18); minor cleanup details await
-  story grilling.
+None — [STY-078](STY-078-settle-on-one-way-to-edit-after-the-trial.md) is `Proposed` (2026-12-22).
 
 ## Findings
 
@@ -77,15 +74,25 @@ They differ only in where the popup sits and how it animates. A side panel is th
    in force and the screen is at least 640px wide, it is full height, 32rem wide, page
    dimmed, sliding in, and follows the same pinning rule (F3; STY-077, whose first version
    was off by default and named the preference "Edit in a side panel"; STY-083 flipped it).
+   _Superseded by `STY-078` (D2, D5):_ the side panel is permanent, the account-menu
+   preference and its `localStorage` key are removed, and forms always open as the side
+   panel from 640px wide.
 4. A side panel is `DialogContent` with a position, not a new component: `FormDialog`
    chooses the position from the preference and nothing else changes (F3; STY-077 D7,
    which named the prop `placement` before it was built as `position`).
+   _Refined by `STY-078` (D3):_ `DialogContent` keeps `position?: "center" | "right"`,
+   while one shared `SidePanel` shell (`components/layout/side-panel.tsx`) composes
+   `Dialog` + `DialogContent position="right"` for every side panel across features and
+   replaces `FormDialog`.
 5. **Unchanged:** alert dialogs. They are short and are left by their answers.
 6. **Unchanged:** closing (EPC-011, _The dialogs_, _Closing_). Cancel, Escape and the X
    drop what was typed, a click outside does nothing, and a dialog stays while its
    write is under way. Focus opens on the first field and returns to the opener.
+   _`STY-078` (D4):_ `SidePanel` enforces `disablePointerDismissal` uniformly across every
+   side panel, including `SnapshotHistoryPanel` (Version history).
 7. **Unchanged:** a phone (under 640px). The dialog rises from the foot of the screen
    at full width and scrolls as one piece, whichever way of editing is chosen.
+   _(`STY-078` removes the trial choice; phones keep the same full-width bottom sheet.)_
 
 ## Shared assumptions and contracts
 
@@ -94,7 +101,7 @@ They differ only in where the popup sits and how it animates. A side panel is th
 "Large enough to pin" is `sm` (640px) wide and at least 500px tall, one media query
 both stories use, so a dialog and a side panel change together.
 
-### The preference lives below the features
+### The preference lives below the features _(retired by `STY-078` D2, D5)_
 
 The account menu (`features/auth`) writes the preference and `FormDialog`
 (`features/roadmaps`) reads it. Neither may import the other, so it lives where the
@@ -122,7 +129,7 @@ glossary keeps "sheet" away from the Product Lead's words.
 STY-076 first: it builds the three-part layout that STY-077's side panel reuses. STY-083, which the
 owner asked for once the trial had begun, made the side panel the default after STY-077. STY-078
 was promoted from Placeholder to `Needs grilling` on 2026-12-18 once the owner settled on keeping
-the side panel and removing the dialog option.
+the side panel and removing the dialog option, and grilled to `Proposed` on 2026-12-22.
 
 ## Out of scope
 

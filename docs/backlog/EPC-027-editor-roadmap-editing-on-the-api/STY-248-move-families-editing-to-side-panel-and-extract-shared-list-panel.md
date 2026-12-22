@@ -1,6 +1,6 @@
 # STY-248: Move family editing to the side panel and extract shared list-panel controls
 
-- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21) and `STY-242` is `Proposed`; awaits upstream side-panel wrapper (`STY-078` Q1–Q2) before moving to `Proposed`
+- **Status**: Needs grilling — UX choices settled in D3 (`shared-lists-ux-analysis`, 2026-12-21), `STY-242` is `Proposed` and `STY-078` settled `SidePanel` (D5, 2026-12-22); awaits its own story grilling before moving to `Proposed`
 - **Type**: Feature + Refactor + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -14,7 +14,7 @@ Moves Product Family add and change editing from inline cards into the settled r
 
 ## Scope
 
-Domain family input/edit types and `ApiRoadmapRepository` support for optional Welsh family names (`domain/`, `infrastructure/roadmaps-api/`, keeping Google Sheets Welsh values untouched per `ADR-013`), refactoring `FamiliesSection` add/change flows onto `FormDialog`'s settled side panel across both Sheets and API modes (`features/roadmaps/`), extracting reusable shared-list panel, blast-radius confirmation and per-field conflict-review components for `STY-245`–`STY-247`, bilingual English and Welsh copy reviewed with the `copywriter` skill (`i18n/`), an `ADR-008` amendment note clarifying that reference-list names are edited as English + optional Welsh pairs distinct from future Welsh roadmap-prose editing, and unit, MSW, jsdom, Sheets E2E and full-stack Playwright tests.
+Domain family input/edit types and `ApiRoadmapRepository` support for optional Welsh family names (`domain/`, `infrastructure/roadmaps-api/`, keeping Google Sheets Welsh values untouched per `ADR-013`), refactoring `FamiliesSection` add/change flows onto the settled `SidePanel` shell (`components/layout/side-panel.tsx`, `DialogContent position="right"`) across both Sheets and API modes (`features/roadmaps/`), extracting reusable shared-list panel, blast-radius confirmation and per-field conflict-review components for `STY-245`–`STY-247`, bilingual English and Welsh copy reviewed with the `copywriter` skill (`i18n/`), an `ADR-008` amendment note clarifying that reference-list names are edited as English + optional Welsh pairs distinct from future Welsh roadmap-prose editing, and unit, MSW, jsdom, Sheets E2E and full-stack Playwright tests.
 
 ## Acceptance criteria
 
@@ -63,7 +63,16 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Upstream blockers**: None specific to `STY-248` remain after D3 and `STY-242` D7–D8 (`Proposed`); promotion to `Proposed` waits on [STY-078 Q1–Q2](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions) (settled `FormDialog` panel wrapper).
+- **Q4**: Delivery sequencing for the settled D3 layout (the layout itself is settled; only which story ships it is open): should `STY-248` introduce the top section tabs (`Families | Categories | Organisations`) and right-aligned `+ Add a family` toolbar across Sheets and API modes now, or keep the single-page layout until `STY-245`?
+  - (a) Ship the tabs and toolbar in `STY-248` (recommended) — lands the shared page frame once so `STY-245` and `STY-246` only wire their editable sections.
+  - (b) Keep the single-page layout in `STY-248` and move tabs/toolbar to `STY-245` — keeps `STY-248` focused on side-panel extraction, deferring the page-layout shift.
+- **Q5**: How should Google Sheets mode populate the in-panel blast-radius confirmation step (D3) when `GET /families/{familyId}/usage` exists only in API mode?
+  - (a) Derive affected roadmaps from the already-loaded `roadmaps` list in Sheets mode while using `GET /families/{familyId}/usage` in API mode (recommended) — preserves Sheets's current confirmation accuracy with no extra spreadsheet read.
+  - (b) Show a generic confirmation warning without roadmap counts in Sheets mode — simpler Sheets branch, less informative than today's `FamilyChangeDialog`.
+- **Q6**: After saving a family change or addition in `SidePanel`, where should focus land (S1 mentions opener or updated row; today's `FamiliesSection` moves focus to the outcome notice)?
+  - (a) Move focus to the section outcome notice on save, and return to the opener (or heading if removed) on cancel/close (recommended) — matches existing `FamiliesSection` and `STY-134` focus announcements.
+  - (b) Always return focus to the opener (or updated row's Change button) via `SidePanel`'s `finalFocus` and rely on a polite live region for the notice — simpler `SidePanel` wiring, changes existing family-save focus order.
+- **Upstream blockers**: None — `shared-lists-ux-analysis` (D3), `STY-242` (`Proposed`, D7–D9) and `STY-078` (`Proposed`, D3–D5) are all settled.
 
 ## Decisions
 
@@ -71,6 +80,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 - **D2** (owner, 2026-12-18): Moving `FamiliesSection` from inline forms onto the settled side panel (`STY-078`) is delivered as its own cross-mode story ahead of `STY-245` so Sheets-mode refactors and reusable list-panel primitives stay cleanly separated from API-only Category and Organisation features.
 - **D3** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1(a) (in-panel blast-radius confirmation step when `Change` panel is open and `usage > 0`, backed in API mode by `STY-242`'s `GET /families/{familyId}/usage` for accurate draft + pinned-publication impact), Q2(b) (dedicated conflict-only step inside the side panel reusing `FamilyConflictReview`'s `DismissibleNotice variant="warning"` + `Yours`/`Theirs` cards), and Q3(a) (stacked concept `<fieldset>` English/Welsh pairs with `EN` DHCW Blue `--status-info-*` and `CY` DHCW Plum `--dhcw-nhsw-colour-tag-pink-*` tags, inverted in dark theme). Also introduces top section tabs (`Families | Categories | Organisations`) and right-aligned `+ Add a family` on the section toolbar.
 - **D4** (owner, 2026-12-21, `STY-243` grilling R2 #1a, with Opus): Adopts `STY-242` D9 — `PATCH /families/{familyId}` uses paired `name: { base: { en, cy }, value: { en, cy } }` beside `colour` (with `STY-242` updating `lists.ts`'s `zFamilyConflictParams` to 2 fields `name` (`{ en, cy }`) and `colour` (`string`) in its PR), so `STY-248` wires API-mode Welsh family editing and one paired Name conflict card in `FamilyConflictReview` rather than expanding to 3 split conflict fields. Changes: S2.
+- **D5** (owner, 2026-12-22, `STY-078` grilling R2 #1a–#2a, with Opus): Builds `STY-248`'s shared list-entry panel shell on `STY-078`'s app-wide `SidePanel` (`apps/editor/src/components/layout/side-panel.tsx`, composing `DialogContent position="right"` with uniform `disablePointerDismissal`, `busy`-guarded close and required `finalFocus`), composing `<DialogHeader>` / `<DialogTitle ref={titleRef} tabIndex={-1}>` / `<DialogBody>` / `<DialogForm>` / `<DialogFooter>` directly for its three-step edit / confirmation / conflict flow (`FormDialog` is deleted in `STY-078`). Changes: Scope, S1.
 
 ## Starting point
 

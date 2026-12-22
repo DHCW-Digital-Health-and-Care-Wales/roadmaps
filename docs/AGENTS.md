@@ -77,8 +77,6 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   narrowest home (`docs/operations/authoring-agent-instructions-slim.md`),
   handing one whose home is a guide file to its retrospective, and
   archives the file with the epic.
-- The bootstrap stories in `docs/backlog/_archive/EPC-001-bootstrap/` predate the
-  templates and keep their legacy format.
 
 ## Slices
 

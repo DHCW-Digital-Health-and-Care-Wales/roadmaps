@@ -45,9 +45,10 @@ apps share.
 
 ## Tests
 
-- The seams of the root guide's test rule, lowest first: a parsing or schema script in
-  `apps/public-site/scripts/` or a helper in `apps/public-site/src/lib/`, a component, a
-  page, `App`, then `entry-server` for the prerendered HTML.
+- Test seams, lowest first (`docs/operations/testing-standards.md`, _Lowest seam,
+  once_): a parsing or schema script in `apps/public-site/scripts/` or a helper in
+  `apps/public-site/src/lib/`, a component, a page, `App`, then `entry-server` for the
+  prerendered HTML.
 - A Playwright spec holds only what a built site in a browser shows: pages with
   JavaScript off, navigation and the base path, the fonts rendered, focus and its ring,
   what is in view and what stays in place as the page scrolls or filters, controls that

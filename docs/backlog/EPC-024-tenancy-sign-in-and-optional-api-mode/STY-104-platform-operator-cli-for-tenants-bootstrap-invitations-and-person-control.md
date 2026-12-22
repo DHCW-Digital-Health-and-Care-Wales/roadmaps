@@ -149,21 +149,29 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   demotion/removal), recovery runs through `invite-admin` (`ADR-019` Option 10).
 - **D8** (owner, 2026-12-22, grilling R1 #1a, with Opus; refines S4): under production
   rules (including whenever `/run/roadmaps/platform.json` or any Cloud Run marker is
-  present, or `ROADMAPS_ENV` is unset), platform jobs run isolated (`python -I`), check
-  the environment before third-party imports, refuse all `ROADMAPS_*` env vars, allow-list
-  only the exact Cloud Run runtime env vars plus the production image's baked env vars
-  (`PATH`, `HOME`, `LANG`, `PYTHON_VERSION`, `PYTHON_SHA256`, `PYTHONDONTWRITEBYTECODE=1`,
-  `PYTHONUNBUFFERED=1`, blocking `PG*`, proxy, CA and any other `PYTHON*`/`LD_*`
-  overrides), and read one shared Terraform-mounted Secret Manager JSON file at
+  present, or `ROADMAPS_ENV` is unset), hosted Cloud Run Jobs invoke each fixed command
+  in isolated mode via Cloud Run's immutable `command` field with `args` unset
+  (`["/app/.venv/bin/python", "-I", "/app/.venv/bin/roadmaps-<cmd>"]`), and the runner
+  refuses unless `sys.flags.isolated` is `True` (unit-tested), checks the environment
+  before third-party imports, refuses all `ROADMAPS_*` env vars, allow-lists only the
+  exact Cloud Run runtime env vars plus the production image's baked env vars (`PATH` and
+  `LANG` pinned to the image's exact baked values alongside `PYTHONDONTWRITEBYTECODE=1`
+  and `PYTHONUNBUFFERED=1`, plus `HOME`, `PYTHON_VERSION`, `PYTHON_SHA256`, blocking
+  `PG*`, proxy, CA and any other `PYTHON*`/`LD_*` overrides; the hosted URL validator sets
+  `sslrootcert` explicitly and disables libpq `~/.pgpass`/service-file lookups so `HOME`
+  cannot steer libpq), and reads one shared Terraform-mounted Secret Manager JSON file at
   `/run/roadmaps/platform.json` (pinned to a numeric secret version, strict known keys
   `database_url`, `editor_origin`, `operator_output_secret`, `google_allowed_hd`; required
   keys enforced per command; validating `editor_origin` is a bare `https` origin and
-  `operator_output_secret` sits in the job's own GCP project under its fixed name,
-  unit-tested for foreign-project refusal), since `RunJob` overrides cannot alter mounted
-  volumes. `verify-image.sh` runs a hosted-mode startup check past environment validation
-  in the built image (not just `--help`). Off Cloud Run in `local`/`test`, they read
-  `ROADMAPS_*` env vars (refusing unexpected `ROADMAPS_*` and `PG*`). `load_settings()`
-  refuses `ROADMAPS_PLATFORM_DATABASE_URL`.
+  `operator_output_secret` sits in the job's own GCP project — read from the metadata
+  server, never env/config — under its fixed name, unit-tested for foreign-project
+  refusal), since `RunJob` overrides cannot alter mounted volumes or `command`.
+  `verify-image.sh` runs a hosted-mode startup check with `env -u HOSTNAME` (since
+  `docker run` injects `HOSTNAME`) proving isolated-mode startup past environment
+  validation in the built image, alongside `--help` checks (which exit 0 off Cloud Run
+  without DB or network access). Off Cloud Run in `local`/`test`, they read `ROADMAPS_*`
+  env vars (refusing unexpected `ROADMAPS_*` and `PG*`). `load_settings()` refuses
+  `ROADMAPS_PLATFORM_DATABASE_URL`.
 - **D9** (owner, 2026-12-22, grilling R1 #2a, settles Q1–Q3, with Opus; refines S1, S2):
   expose dedicated single-command console scripts (`roadmaps-create-tenant`,
   `roadmaps-invite-admin`, `roadmaps-revoke-invitation` here; four person commands in
@@ -171,8 +179,10 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   `--help` checks; format links as `<editor_origin>/#/invitations/accept?token=<token>`
   (`api.sh` sets `http://localhost:$DEV_PORT` locally); deliver hosted links out of band
   via one pre-provisioned `europe-west2` Secret Manager secret (`platform-operator-output`,
-  write-only `roles/secretmanager.secretVersionAdder` on the job SA), calling `:addVersion`
-  via `requests` (`trust_env=False`, `allow_redirects=False`, ~10 s timeout, under
+  write-only `roles/secretmanager.secretVersionAdder` on the job SA) as a JSON payload
+  carrying `execution_id`, `command` and `invitation_url` (so the operator wrapper verifies
+  the secret version matches the execution it started), calling `:addVersion` via
+  `requests` (amended to stdlib `urllib.request` in D16; ~10 s timeout, under
   `ROUTE_DEADLINES`) inside the transaction **before `COMMIT`** and logging only
   `secret_version`, while printing as a bare final line on `stdout` only when
   `is_local_machine` holds (proved by a standing fd 1/2 capture test on success and failure).
@@ -183,8 +193,9 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   active member to Admin (skipping a no-op membership `UPDATE` if already Admin),
   soft-ending active `roadmap_assignments` in ADR-015 lock order while keeping scratches,
   with narrow `roadmaps_auth_definer` `UPDATE (role_id, updated_at)` on `memberships`
-  (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (true)`) and column-scoped `SELECT`
-  (`USING (true)`, since PostgreSQL checks `SELECT` policies against updated rows) +
+  (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (true)`) and column-scoped
+  `SELECT (id, tenant_id, roadmap_id, person_id, ended_at, updated_at)` (`USING (true)`,
+  since PostgreSQL checks `SELECT` policies against updated rows) +
   `UPDATE (ended_at, updated_at)` (`USING (ended_at IS NULL) WITH CHECK (true)`) on
   `roadmap_assignments`, asserted in `test_schema_and_privileges.py`. Person-issued
   invitations keep refusing active members.

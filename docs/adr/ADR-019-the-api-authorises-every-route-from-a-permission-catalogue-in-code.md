@@ -45,15 +45,18 @@ _Synced through: STY-104 / STY-259 amendments (2026-12-22); sections below are a
   `enable-person`, `remove-identity` and redaction escalations are single-command
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
-  Hosted jobs run isolated (`python -I`), refuse all `ROADMAPS_*` env vars, allow-list
-  only exact Cloud Run runtime vars plus the image's baked env vars, write `'access'`
-  change sets per execution, read one pinned-version mounted Secret Manager config file
-  (`/run/roadmaps/platform.json`), derive execution IDs strictly from
-  `CLOUD_RUN_EXECUTION` (never a CLI flag), deliver Admin links and `lookup-person`
-  identity metadata out of band via one same-project `europe-west2` Secret Manager secret
-  (`platform-operator-output`, write-only adder IAM, never `stdout`/`stderr`, tested),
-  omit emails from `platform_audit_log.details`, and log execution IDs joined to
-  retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
+  Hosted jobs run isolated (`python -I` in Cloud Run's immutable `command` with `args`
+  unset, refusing unless `sys.flags.isolated` is `True`), refuse all `ROADMAPS_*` env
+  vars, allow-list only exact Cloud Run runtime vars plus the image's baked env vars,
+  write `'access'` change sets on tenant-access mutations (`create-tenant`,
+  `invite-admin`, `revoke-invitation`, `disable-person`), read one pinned-version mounted
+  Secret Manager config file (`/run/roadmaps/platform.json`), derive execution IDs
+  strictly from `CLOUD_RUN_EXECUTION` (never a CLI flag), deliver Admin links and
+  `lookup-person` identity metadata out of band via one same-project `europe-west2`
+  Secret Manager secret (`platform-operator-output`, carrying `execution_id` and
+  `command`, write-only adder IAM, never `stdout`/`stderr`, tested), omit emails from
+  `platform_audit_log.details`, and log execution IDs joined to retention-locked Cloud
+  Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
   audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
@@ -374,18 +377,25 @@ hold; every other rule stands.
   and cross-tenant `memberships` — never roadmap content, scratches or session tokens).
 - **Pinned mounted config and out-of-band Secret Manager output**: under production
   rules (and whenever `/run/roadmaps/platform.json` or any Cloud Run marker is present),
-  platform jobs run isolated (`python -I`), check the environment before third-party
-  imports, refuse all `ROADMAPS_*` env vars, allow-list only exact Cloud Run runtime env
-  vars plus the production image's baked env vars (`PATH`, `HOME`, `LANG`,
-  `PYTHON_VERSION`, `PYTHON_SHA256`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`,
-  blocking `PG*`, proxy, CA and any other `PYTHON*`/`LD_*` override), read one shared
-  Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json` pinned to a
-  numeric secret version (never `latest`; zero standing `secretVersionAdder`, alerted on
-  version/IAM changes), validate `editor_origin` is a bare `https` origin and
-  `operator_output_secret` sits in the job's own GCP project under its fixed name, and
-  read their execution ID strictly from `CLOUD_RUN_EXECUTION` (no `--execution-id` CLI
-  flag). Hosted `create-tenant`, `invite-admin` (delivering before `COMMIT`) and
-  `lookup-person` (committing its audit row before delivery) write output to one
+  hosted Cloud Run Jobs invoke each fixed command in isolated mode via Cloud Run's
+  immutable `command` field with `args` unset
+  (`["/app/.venv/bin/python", "-I", "/app/.venv/bin/roadmaps-<cmd>"]`), refuse unless
+  `sys.flags.isolated` is `True`, check the environment before third-party imports,
+  refuse all `ROADMAPS_*` env vars, allow-list only exact Cloud Run runtime env vars plus
+  the production image's baked env vars (`PATH` and `LANG` pinned to the image's baked
+  values alongside `PYTHONDONTWRITEBYTECODE=1` and `PYTHONUNBUFFERED=1`, plus `HOME`,
+  `PYTHON_VERSION`, `PYTHON_SHA256`, blocking `PG*`, proxy, CA and any other
+  `PYTHON*`/`LD_*` override; the hosted URL validator sets `sslrootcert` explicitly and
+  disables libpq `~/.pgpass`/service-file lookups), read one shared Terraform-mounted
+  Secret Manager JSON file at `/run/roadmaps/platform.json` pinned to a numeric secret
+  version (never `latest`; zero standing `secretVersionAdder`, alerted on version/IAM
+  changes), validate `editor_origin` is a bare `https` origin and
+  `operator_output_secret` sits in the job's own GCP project (read from the metadata
+  server) under its fixed name, and read their execution ID strictly from
+  `CLOUD_RUN_EXECUTION` (no `--execution-id` CLI flag). Hosted `create-tenant`,
+  `invite-admin` (delivering before `COMMIT`) and `lookup-person` (committing its audit
+  row before delivery, refusing payloads past Secret Manager's 64 KiB quota without
+  truncation) write JSON payloads carrying `execution_id` and `command` to one
   pre-provisioned `europe-west2` Secret Manager secret (`platform-operator-output`,
   write-only `roles/secretmanager.secretVersionAdder` on the platform SA), logging only
   `secret_version` and never emitting tokens or returned person details to `stdout` or
@@ -399,8 +409,10 @@ hold; every other rule stands.
   `pre-prod` holds synthetic test data only (retired immediately before the first real
   staff sign-in enters `pre-prod`, `STY-121` D11), restoring `STY-258`'s clean-empty
   baseline backup (`STY-261` D1) resets `pre-prod`'s PostgreSQL tables including
-  synthetic `platform_audit_log` rows; permanent GCP Cloud Audit Logs and recorded
-  pre-reset `execution_id` join evidence survive in `STY-257`'s restricted bucket.
+  synthetic `platform_audit_log` rows: before `STY-122`'s 2-year retention-locked audit
+  log export lands, Cloud Audit Logs remain in `STY-257`'s 30-day unlocked restricted
+  bucket and the privately recorded pre-reset `execution_id` join evidence is the lasting
+  record across the reset.
 
 ## Consequences
 

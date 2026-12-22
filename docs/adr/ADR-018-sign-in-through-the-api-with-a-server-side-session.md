@@ -627,9 +627,10 @@ Entra_, _Records and retention_ and _STY-110 amendments_, they hold; the rest st
   Admin) and soft-ends their active `roadmap_assignments` in ADR-015 lock order while
   preserving their scratches. `roadmaps_auth_definer` gains only `UPDATE (role_id,
 updated_at)` on `memberships` (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (true)`)
-  and column-scoped `SELECT` (`USING (true)`, since PostgreSQL checks `SELECT` policies
-  against updated rows) + `UPDATE (ended_at, updated_at)` (`USING (ended_at IS NULL) WITH
-CHECK (true)`) on `roadmap_assignments`, asserted in `test_schema_and_privileges.py`.
+  and column-scoped `SELECT (id, tenant_id, roadmap_id, person_id, ended_at, updated_at)`
+  (`USING (true)`, since PostgreSQL checks `SELECT` policies against updated rows) +
+  `UPDATE (ended_at, updated_at)` (`USING (ended_at IS NULL) WITH CHECK (true)`) on
+  `roadmap_assignments`, asserted in `test_schema_and_privileges.py`.
   Person-issued invitations keep refusing existing active members unchanged.
 - **Nullable `sessions.identity_id` and no last-identity removal** (`STY-259` D3):
   `sessions.identity_id` becomes nullable with `ON DELETE SET NULL` and

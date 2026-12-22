@@ -177,6 +177,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   clean-empty baseline backup and `pre-prod` reset custom IAM role immediately before the
   first real staff sign-in enters `pre-prod` (after one final clean reset), so real
   sign-in history and `platform_audit_log` rows are never wiped; `STY-261`'s clean
-  baseline restore rehearsal does not replace `STY-121`'s HA/PITR restore drill over real
-  history. Optionally consider an IAM Deny policy on `cloudsql.instances.restoreBackup` in
-  `prod` with a DR break-glass exception.
+  baseline restore rehearsal does not replace `STY-121`'s HA/PITR restore drill over
+  representative synthetic history (repeated over real history once real data enters via
+  `STY-122` before cut-over). Optionally consider an IAM Deny policy on
+  `cloudsql.instances.restoreBackup` in `prod` with a DR break-glass exception (with
+  `STY-122` alerting on `restoreBackup` in every real-data environment: `pre-prod` and
+  `prod`).

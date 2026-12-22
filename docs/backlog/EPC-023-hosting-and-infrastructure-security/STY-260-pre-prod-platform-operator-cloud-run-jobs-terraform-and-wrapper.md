@@ -48,13 +48,16 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Platform Cloud Run Jobs (`infra/envs/pre-prod/`)**: seven single-command Cloud Run
   Jobs (`max_retries = 0`, single task) guarded by a nullable `platform_image` variable
   (requiring a provenance-verified digest from `pre-prod`'s own Artifact Registry, zero
-  `ROADMAPS_*` env vars), running under `STY-256`'s `platform` service account (isolated
-  from the app-deployer SA) with per-secret `roles/secretmanager.secretAccessor` on the
-  Cloud SQL CA secret (mounted in its own directory separate from
-  `/run/roadmaps/platform.json`) and on the shared `/run/roadmaps/platform.json` config
-  secret mounted at a **pinned numeric secret version** (never `latest`), with zero
-  standing `roles/secretmanager.secretVersionAdder` on that config secret (writes and IAM
-  changes alerted in `STY-122`).
+  `ROADMAPS_*` env vars), each placing its entire fixed isolated-mode argv in Cloud Run's
+  immutable `command` field with `args` unset
+  (`["/app/.venv/bin/python", "-I", "/app/.venv/bin/roadmaps-<cmd>"]`) so `RunJob`
+  `ContainerOverride.args` can only supply CLI flags and never inject `-c`, running under
+  `STY-256`'s `platform` service account (isolated from the app-deployer SA) with
+  per-secret `roles/secretmanager.secretAccessor` on the Cloud SQL CA secret (mounted in
+  its own directory separate from `/run/roadmaps/platform.json`) and on the shared
+  `/run/roadmaps/platform.json` config secret mounted at a **pinned numeric secret
+  version** (never `latest`), with zero standing `roles/secretmanager.secretVersionAdder`
+  on that config secret (writes and IAM changes alerted in `STY-122`).
 - **Out-of-band delivery secret**: one standard `europe-west2` `user_managed` Secret
   Manager secret (`platform-operator-output`, with no `version_destroy_ttl`) granting
   write-only `roles/secretmanager.secretVersionAdder` to the `platform` SA (never read)
@@ -72,18 +75,22 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   successful `roadmaps-lookup-person`), it polls Cloud Logging with a bounded retry using
   a strict filter on `resource.type="cloud_run_job"` plus the exact job and execution
   labels for that execution's post-commit `secret_version` (never `latest`), validates
-  `^[0-9]+$` and passes the version after `--`, prints the payload once to stdout (never
-  a temp file), and `trap`-destroys that exact version; for the four audit-only commands
-  (`roadmaps-revoke-invitation`, `roadmaps-disable-person`, `roadmaps-enable-person`,
-  `roadmaps-remove-identity`), it exits directly without polling for a secret version.
-  Before and after each run it warns on any leftover enabled versions (documented beside
-  raw `gcloud` commands in `docs/operations/google-cloud-hosting.md`).
-- **Tests**: mocked `terraform test` suites covering ADR-018/ADR-019 guards, nullable
-  `platform_image`, mount-path separation, pinned numeric config secret version,
-  write-only `platform-operator-output` IAM, subnet/DNS isolation and `run.googleapis.com`
-  `DATA_WRITE` log routing, plus wrapper shell tests covering both output-producing and
-  audit-only success paths, `pnpm repo:shellcheck`, `pnpm infra:verify` and
-  `pnpm test:docs`.
+  `^[0-9]+$` and passes the version after `--`, verifies that the fetched JSON payload's
+  `execution_id` and `command` match the execution it started (so a forged project log
+  entry cannot steer the wrapper to print or destroy another secret version), prints the
+  payload once to stdout (never a temp file), and `trap`-destroys that exact version; for
+  the four audit-only commands (`roadmaps-revoke-invitation`, `roadmaps-disable-person`,
+  `roadmaps-enable-person`, `roadmaps-remove-identity`), it exits directly without
+  polling for a secret version. Before and after each run it warns on any leftover
+  enabled versions (documented beside raw `gcloud` commands in
+  `docs/operations/google-cloud-hosting.md`).
+- **Tests**: mocked `terraform test` suites covering ADR-018/ADR-019 guards, immutable
+  absolute-path `python -I` `command` with `args` unset, nullable `platform_image`,
+  mount-path separation, pinned numeric config secret version, write-only
+  `platform-operator-output` IAM, subnet/DNS isolation and `run.googleapis.com`
+  `DATA_WRITE` log routing, plus wrapper shell tests covering output-producing,
+  mismatched-payload refusal and audit-only success paths, `pnpm repo:shellcheck`,
+  `pnpm infra:verify` and `pnpm test:docs`.
 
 ## Decisions
 

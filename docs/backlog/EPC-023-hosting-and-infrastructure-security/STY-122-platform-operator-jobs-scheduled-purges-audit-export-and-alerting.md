@@ -76,13 +76,15 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
   denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`), creating Cloud
-  SQL users, any `cloudsql.instances.restoreBackup` call in `prod`, any
-  `AddSecretVersion` or IAM change on the `/run/roadmaps/platform.json` config secret,
-  plus routing `STY-121`'s project IAM policy and Cloud DNS zone/record-set change alerts
-  to DHCW security monitoring.
+  SQL users, any `cloudsql.instances.restoreBackup` call in any environment holding real
+  data (`pre-prod` once real sign-ins begin and `prod`), any `AddSecretVersion` or IAM
+  change on the `/run/roadmaps/platform.json` config secret, plus routing `STY-121`'s
+  project IAM policy and Cloud DNS zone/record-set change alerts to DHCW security
+  monitoring.
 - **First real sign-in and live Phase 1 person-command proof**: after retiring `pre-prod`'s
   `STY-258`/`STY-261` clean-empty baseline backup and `pre-prod` reset custom IAM role
-  (`STY-121` D11) and confirming DPIA coverage of `lookup-person` Secret Manager output,
+  (`STY-121` D11, asserting both are absent in `STY-122`'s pre-real-data inventory check)
+  and confirming DPIA coverage of `lookup-person` Secret Manager output,
   once purges, the ~24-hour Secret Manager backstop, 2-year export and alerting run in
   `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW Google Workspace
   sign-in (`STY-121` stops short of it), and prove live platform-Admin member promotion

@@ -28,9 +28,10 @@ affected sessions). No HTTP routes or operator web UI.
 `apps/api/src/roadmaps_api/platform/` (`lookup-person`, `disable-person`, `enable-person`
 and `remove-identity` entrypoints and repositories), platform definer procedures and
 `sessions.identity_id` nullable `ON DELETE SET NULL` schema change (in an incremental
-migration), `TenantAuthorisationRepository._active_role_id` enabled-person guard, local
-`api.sh` wrappers, `verify-image.sh` `--help` checks, and real-PostgreSQL integration
-tests running as `roadmaps_platform`.
+migration), caller-only enabled-person revalidation in `TenantAuthorisationRepository`
+(`open_access_change` and `hold_caller_membership`, leaving assignment-target eligibility
+unchanged), local `api.sh` wrappers, `verify-image.sh` `--help` checks, and
+real-PostgreSQL integration tests running as `roadmaps_platform`.
 
 ## Acceptance criteria
 
@@ -42,12 +43,15 @@ tests running as `roadmaps_platform`.
 **Then** the procedure reads matching people (current or former members of the named
 tenant by ASCII lower-cased `identities.email` when looking up by email), writes
 `platform_audit_log` (`action = 'person.looked_up'`) and **commits before delivery**
-**And** delivers a uniform JSON list of matching people (`personId`, `displayName`,
-`disabledAt`, `identities` with `provider`, last-seen `email`, `linkedAt`,
-`lastSignInAt` and no raw `subject`, and `memberships` across **all** tenants with
-`tenantSlug`, `roleName`, `roleSystemKey`, `createdAt`, `endedAt`) via `STY-104`'s Secret
-Manager `platform-operator-output` secret on Cloud Run (logging only `secret_version`,
-never person details to `stdout`/`stderr`) or to `stdout` in local mode alone
+**And** delivers a uniform JSON envelope (`execution_id`, `command`, and `people` list
+with `personId`, `displayName`, `disabledAt`, `identities` carrying `provider`,
+last-seen `email`, `linkedAt`, `lastSignInAt` and no raw `subject`, and `memberships`
+across **all** tenants with `tenantSlug`, `roleName`, `roleSystemKey`, `createdAt`,
+`endedAt`) via `STY-104`'s Secret Manager `platform-operator-output` secret on Cloud Run
+(checking encoded payload size against Secret Manager's 64 KiB quota before delivery and
+failing closed non-zero on oversized output with zero silent truncation, logging only
+`secret_version`, never person details to `stdout`/`stderr`) or to `stdout` in local mode
+alone
 **And** when a valid UUID or known tenant matches zero people, commits the miss audit row
 (`found: false` / `matched_person_ids: []`) and exits non-zero without echoing the email
 (while invalid arguments or an unknown tenant slug exit non-zero writing nothing)
@@ -68,9 +72,11 @@ revoke (`revoked_by_kind = 'platform_job'`, `revoked_by_platform_execution_id =
 execution_id`) leaving already-expired invitations and tenant memberships untouched,
 writes `platform_audit_log` (`action = 'person.disabled'`) and emits an allow-listed
 post-commit audit event
-**And** `TenantAuthorisationRepository._active_role_id` requires `people.disabled_at IS
-NULL`, so a tenant write already queued on the access lock fails once `disable-person`
-commits
+**And** caller revalidation on the access lock (`open_access_change` and
+`hold_caller_membership`) requires `people.disabled_at IS NULL` via an `EXISTS` check
+(leaving assignment-target eligibility checks unchanged per `STY-167` D7–D8 so assigning
+a disabled active Viewer still returns `409 assignment.not_eligible`), so a tenant write
+already queued on the access lock fails once `disable-person` commits
 **And** no last-admin guard blocks disabling (recovery runs through `roadmaps-invite-admin`)
 
 ### S3: Re-enable a disabled person
@@ -123,11 +129,15 @@ table grants
   `tenant_scopes('access')` in deterministic `tenant_id` order before locking `people` to
   avoid deadlocks with `redeem_invitation`, leaving expired invitations and tenant
   memberships intact per `STY-111` D8 & D10), succeeds idempotently when already disabled,
-  applies no last-admin guard (`STY-104` D7), and adds an `EXISTS` enabled-person check
+  applies no last-admin guard (`STY-104` D7), and scopes an `EXISTS` enabled-person check
   (`Person.disabled_at.is_(None)`, never joining `people` into the `FOR SHARE` query so
   `hold_active_role_id` never attempts to lock `people`, on which `roadmaps_app` holds no
-  `UPDATE` grant) to `TenantAuthorisationRepository._active_role_id` to close the
-  queued-write race.
+  `UPDATE` grant) strictly to **caller** revalidation (`open_access_change` and
+  `hold_caller_membership`) — never to `_refuse_unless_eligible`'s assignment-target
+  lookup, preserving `STY-167` D7–D8 (`409 assignment.not_eligible` for an ineligible
+  active disabled target), narrowing `test_a_lead_can_assign_a_disabled_co_lead…`'s SQL
+  assertion to the target eligibility query, and adding tests for both a disabled Viewer
+  target (`409`) and a queued disabled caller.
 - **D3** (owner, 2026-12-22, `STY-104` grilling R1 #6a, with Opus): `roadmaps-remove-identity`
   makes `sessions.identity_id` nullable (`ON DELETE SET NULL`) with
   `CHECK (revoked_at IS NOT NULL OR identity_id IS NOT NULL)` (preserving 30-day session
@@ -142,9 +152,12 @@ table grants
   `enable-person` and `remove-identity`, and add `roadmaps-enable-person` so a mistaken
   disable has an audited undo without manual SQL.
 - **D5** (owner, 2026-12-22, `STY-104` grilling R2 #3 & R3 #1a, with Opus; amends `ADR-018`
-  and `ADR-019`): add `roadmaps-lookup-person` returning a uniform JSON list of matching
-  people (with cross-tenant memberships, last-seen identity emails, and no raw `subject`),
-  reusing `STY-104`'s Secret Manager `platform-operator-output` secret on Cloud Run (local
+  and `ADR-019`): add `roadmaps-lookup-person` returning a uniform JSON envelope
+  (`execution_id`, `command` for wrapper verification, and `people` list with
+  cross-tenant memberships, last-seen identity emails, and no raw `subject`), reusing
+  `STY-104`'s Secret Manager `platform-operator-output` secret on Cloud Run (checking
+  encoded payload size against Secret Manager's 64 KiB quota before delivery and failing
+  closed non-zero on oversized output with a boundary test and no silent truncation; local
   `stdout` only when `is_local_machine` holds), **committing the `platform_audit_log` row
   before delivery** (including zero-match misses on valid UUIDs or known tenants) so no
   person details are disclosed without a committed audit trail and probing raises alerts.

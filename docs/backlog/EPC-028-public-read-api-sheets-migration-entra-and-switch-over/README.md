@@ -89,7 +89,10 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    image proof and runbook. Hosted `dev` is excluded (`STY-164` D1).
 3. **Microsoft Entra ID, identity linking and Google retirement**: Entra spike, Entra OIDC
    provider, guarded `link` flow (under-10-minute session, 7-day removal hold, revoking
-   other sessions, refusing Google once Entra is linked), Account page linking UI, step-up
+   other sessions, refusing Google once Entra is linked), Account page linking UI, live
+   hosted multi-identity `roadmaps-remove-identity` (`STY-259` S4) success proof once a
+   linked account holds two identities (moved from `STY-122`, where Phase 1 Google-only
+   users hold a single identity and only last-identity refusal is exercised), step-up
    amendment to ADR-018, and cut-over revoking Google sessions and disabling Google sign-in.
 4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
    independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`

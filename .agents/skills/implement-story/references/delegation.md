@@ -109,15 +109,17 @@ notifications, use this lifecycle at every nesting level:
    duration only from observed runs.
 4. On notification, consume the result, match it to the saved task and
    reviewed head, and update the handoff. Act on findings. If another required
-   review is pending, yield again; continue once every required review has
-   passed the required head.
+   review is pending, read its status once, then yield again; continue once
+   every required review has passed the required head.
 5. Treat failed, cancelled or interrupted workers, pending questions and
    approvals, and any part of the pinned diff a reviewer reports unread, as
    unresolved work, never a passing review. Surface the exact blocker; route a
    child's question to the user. Give an unread part to a fresh reviewer on the
    same model, in the same round; a generated file read as _Generated files_
-   sets is not unread. On a reported usage limit, follow `.agents/lanes.md`
-   (_When a lane's model is unavailable_); for any other worker, or when no
+   sets is not unread. On a usage limit, follow `.agents/lanes.md`
+   (_When a lane's model is unavailable_); a provider at its limit may report
+   nothing, so take a reviewer that has still not started when another of its
+   round has reported as limited too. For any other worker, or when no
    provider can take the lane, save its reset time (or unknown), pending tasks
    and next action. Once the worker is terminal, resume it by messaging it where
    the runtime can, since it keeps its context; a message the limit still

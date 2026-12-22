@@ -328,7 +328,7 @@ and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories an
 organisations); `STY-243` also follows `STY-242` to reuse its generic `ListFieldChange[T]`,
 key-derivation and usage-query helpers. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
-`STY-252` (`GET /tags`, hard-dependent on `CHO-082` alone, active-only) exposes active
+`STY-252` (`GET /tags`, whose sole outstanding hard dependency is `CHO-082`, active-only) exposes active
 draft-referenced tenant tags ordered by distinct non-retired roadmap count then name for
 `EPC-027`'s `STY-253`.
 Remaining `EPC-026` stories follow

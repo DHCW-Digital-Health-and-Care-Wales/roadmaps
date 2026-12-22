@@ -72,10 +72,12 @@ and phone viewports and English and Welsh locales
 ## Tests
 
 Follow `apps/editor/AGENTS.md` seams: pure unit tests in `item-tags.test.ts` for merging
-roadmap and organisation tags, ranking and canonical spelling adoption; stateless MSW
-tests for the API read adapter; jsdom component/page tests for fallback-on-error,
-tenant-switch isolation and Sheets-mode parity; and a parallel-safe full-stack Playwright
-test in `cwm-aur`.
+roadmap and organisation tags, ranking, canonical spelling adoption and preserving the
+identity of an imported tag carrying uncollapsed internal whitespace (e.g.
+`"Clinical  Safety"` so Save references its existing UUID rather than creating a second
+tag); stateless MSW tests for the API read adapter; jsdom component/page tests for
+fallback-on-error, tenant-switch isolation and Sheets-mode parity; and a parallel-safe
+full-stack Playwright test in `cwm-aur`.
 
 ## Open questions
 
@@ -110,14 +112,15 @@ test in `cwm-aur`.
   tag suggestions so Product Leads reuse shared tags across roadmaps, cutting tag churn
   and preparing clean vocabularies for future organisation-wide tag search (`IDA-010`).
 - **D2** (agent, 2026-12-21, aligned with `STY-252` D2, D3 and D6): `GET /tags` returns
-  `RoadmapTagResponse { id, name }` for active tags on at least one non-retired shared
-  draft, ordered by distinct non-retired roadmap count descending then
-  `lower(btrim(name_en)), id`. Because `ScratchSyncController` (`save.ts`) calls
-  `resolveTags` (`POST /tags`) before `saveDraft`/`saveAndPublish`, newly minted tags do
-  not appear in `GET /tags` until the save commits (and a save can also expose a hidden
-  tag via a `200` match or drop a tag's last reference); therefore invalidate the tenant
-  tags query cache after any committed Save or Save and publish that may change item tags
-  (including saves confirmed by reconciliation), never on `resolveTags`. Changes: S1.
+  `{ id, name }` for active tags on non-retired shared drafts ordered by distinct roadmap
+  count descending then name. Invalidate the tenant tags cache after any committed Save
+  or Save and publish that may change item tags (including reconciled saves), never on
+  `resolveTags` (which runs before Save commits). Client-side `spelt()` covers visible
+  tags (hidden orphan tags still match server-side on Save via `POST /tags`), and picking
+  an imported suggested tag with uncollapsed internal whitespace (e.g.
+  `"Clinical  Safety"`, preserved by `sheets_import/cells.py`) must preserve its existing
+  UUID on Save rather than collapsing it into a duplicate `POST /tags` creation.
+  Changes: S1.
 
 ## Out of scope
 

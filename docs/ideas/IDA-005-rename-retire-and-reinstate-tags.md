@@ -24,4 +24,4 @@ Provide a calm Tag management view where Product Leads (for renaming) and Tenant
 - Should tags live as a fourth section on the shared lists page or on their own tab/page, given a tenant may eventually have hundreds of tags?
 - Should Product Leads also be able to merge two duplicate tags (reassigning items from one tag to another), or is rename + retire enough at first?
 - Should Welsh names for tags be editable in the same view alongside English names?
-- Because `STY-252`'s `GET /tags` lists only active tags used on non-retired drafts (and tags are retired, never hard-deleted, per `ADR-015` Option 15 so past snapshots stay readable while all rows count toward `CHO-082`'s `10,000` cap), should the Admin tag-management view (`lists:edit`) expose a dedicated read that also lists unused and retired tags?
+- Should the tag management view also show unused and retired tags so Tenant Admins can tidy mistakes and see what counts towards their organisation's tag limit, even while item suggestions show only tags currently in use?

@@ -15,11 +15,14 @@ same choice in briefs and handoffs.
 
 In the slim workflow, use the matching `-slim` skill or
 `docs/operations/<name>-slim.md` wherever one exists (including when a guide
-names the full skill or `implement-story` reference), and follow only that
-version. In a full workflow, use the non-`-slim` skill and full guide instead
-(`.agents/skills/<name>/SKILL.md`, its `references/`, or
-`docs/operations/<name>.md`; `bloat-review-slim` applies in both). Keep all
-other guidance, model lanes and permissions unchanged.
+names the full skill or an `implement-story` or `orchestrate` reference), and
+follow only that workflow version (a code comment or guide naming a specific
+format or convention in a full skill may still be consulted for that fact). In a
+full workflow, use the non-`-slim` skill and full guide instead
+(`.agents/skills/<name>/SKILL.md`, `.agents/skills/implement-story/references/`,
+`.agents/skills/orchestrate/references/`, or `docs/operations/<name>.md`;
+`bloat-review-slim` applies in both). Keep all other guidance, model lanes and
+permissions unchanged.
 
 ## What this is
 

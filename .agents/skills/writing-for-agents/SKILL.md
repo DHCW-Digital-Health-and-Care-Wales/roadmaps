@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: Writing documents for agents: skills, AGENTS.md, CLAUDE.md, role briefs and pointer docs. Full version; use only when requested.
+description: Writing documents for agents (skills, AGENTS.md, CLAUDE.md, role briefs and pointer docs). Full version; use only when requested.
 disable-model-invocation: true
 ---
 

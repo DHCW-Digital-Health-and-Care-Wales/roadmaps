@@ -8,7 +8,8 @@ components in `apps/editor/src/components/ui/`, the editor's configuration and t
 upstream Base UI examples for this setup. Compose the existing parts and variants
 wherever they fit.
 
-If something is missing, use the repository's pnpm workflow to bring it in. Preserve
-local changes and ask before overwriting them. Keep generated code close to upstream
-and explain any necessary departures. Check the result in context against the editor's
-design and accessibility conventions.
+If something is missing, run `pnpm dlx shadcn <subcommand> --cwd apps/editor`
+from the repo root (never `npx` or `@latest`) to bring it in. Preserve local
+changes and ask before overwriting them. Keep generated code close to upstream
+and explain any necessary departures. Check the result in context against the
+editor's design and accessibility conventions.

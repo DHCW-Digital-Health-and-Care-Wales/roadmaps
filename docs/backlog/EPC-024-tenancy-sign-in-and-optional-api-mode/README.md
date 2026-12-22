@@ -2,7 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 10 of 11 terminal; next selectable: none (`STY-104` still awaits grilling)
+- **Progress**: 10 of 12 terminal; next selectable: `STY-104` (after `EPC-023`'s `STY-254`),
+  followed by `STY-259`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -25,8 +26,7 @@ roadmap and family screens fail cleanly against a stub repository until
 
 ## Owner decisions waiting
 
-- [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md#open-questions) —
-  CLI entrypoints, local link format and hosted Cloud Run out-of-band link mechanism
+None — all remaining `EPC-024` stories (`STY-104`, `STY-259`) are grilled and `Proposed`.
 
 ## Findings
 
@@ -132,7 +132,8 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | STY-103 | [Tenancy, people, roles, memberships and access-history schema](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-103-tenancy-people-roles-memberships-and-access-history-schema.md)                                        | API                                                           | —                                  | ✅    |
 | STY-093 | [A deterministic seeder](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-093-a-deterministic-seeder.md)                                                                                                                   | API                                                           | STY-103                            | ✅    |
 | CHO-049 | [Every route's database wait has a deadline](../_archive/chores/CHO-049-every-routes-database-wait-has-a-deadline.md)                                                                                                                   | API + Infrastructure + Docs                                   | —                                  | ✅    |
-| STY-104 | [Platform operator CLI for tenants, bootstrap invitations and person control](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)                                                                    | API                                                           | STY-102, STY-103, STY-106          |       |
+| STY-104 | [Platform operator CLI for tenants, bootstrap invitations and person control](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)                                                                    | API                                                           | STY-102, STY-103, STY-106, STY-254 |       |
+| STY-259 | [Platform operator CLI for person lookup, disable/enable and identity removal](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)                                                                  | API                                                           | STY-104                            |       |
 | STY-105 | [Route authorisation policy, tenant dependency and same-origin guard](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-105-route-authorisation-policy-tenant-dependency-and-same-origin-guard.md)                          | API                                                           | STY-103                            | ✅    |
 | STY-106 | [OIDC sign-in, server-side sessions, local mock provider and `/me`](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-106-oidc-sign-in-server-side-sessions-local-mock-provider-and-me.md)                                  | API + Infrastructure + CI/CD                                  | STY-093, STY-102, STY-103, STY-105 | ✅    |
 | STY-107 | [Editor optional API mode, reshaped AuthClient and stub roadmap repository](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-107-editor-optional-api-mode-reshaped-auth-client-and-stub-roadmap-repository.md)             | Domain + Infrastructure + Features/UI + i18n (en + cy)        | STY-106                            | ✅    |
@@ -152,6 +153,7 @@ flowchart LR
   STY093 --> STY106
   STY105 --> STY106
   STY106 --> STY104
+  STY104 --> STY259["STY-259 Person lookup, disable/enable & remove-identity"]
   STY106 --> STY107["STY-107 Editor API mode & stub"]
   STY107 --> STY109["STY-109 Editor sign-in & account UI"]
   STY108["STY-108 App shell & STY-109 UX prototypes"] --> STY109
@@ -169,11 +171,13 @@ flowchart LR
   sessions, `/me` and the local mock provider (importing `STY-093`'s `local_mock` persona
   specs; cyber review of `STY-102` proceeds in parallel and gates hosted deployment,
   ADR-018 _EPC-024 amendments_).
-- **After `STY-106`**: `STY-104` (platform CLI, implementing and proving `disable-person`
-  session revocation directly against real sessions) and `STY-107` (editor API mode +
-  stub) run in parallel, and `EPC-025`'s `STY-171` (provider domains) unblocks.
-  `STY-110` follows without waiting for `STY-104` (D6). `STY-111` also needs `STY-176`
-  and `EPC-026`'s `STY-166` and `STY-175`.
+- **After `STY-106`**: `STY-107` (editor API mode + stub, Done) runs in parallel, and
+  `EPC-025`'s `STY-171` (provider domains) unblocks. `STY-110` follows without waiting for
+  `STY-104` (D6). `STY-111` also needs `STY-176` and `EPC-026`'s `STY-166` and `STY-175`.
+- **After `STY-106` and `EPC-023`'s `STY-254`**: `STY-104` (platform CLI foundation,
+  `create-tenant`, `invite-admin` with member promotion, and `revoke-invitation`),
+  followed by `STY-259` (`lookup-person`, `disable-person` with real session &
+  multi-tenant invitation revocation, `enable-person`, and `remove-identity`).
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
   session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
   stories (`STY-112`, `STY-178`, `STY-179`, `STY-113`) on that side.

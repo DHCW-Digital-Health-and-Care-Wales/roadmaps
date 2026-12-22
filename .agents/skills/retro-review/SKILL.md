@@ -17,7 +17,7 @@ sceptically against root `AGENTS.md` (_Working conventions_),
 piece of meta-code must earn its ongoing context and maintenance cost — keeping
 `AGENTS.md` and `SKILL.md` lean under the authoring guide's sharpen, prune or disclose
 rule and _Where it goes_ ladder, and holding tooling, hooks, skill scripts, and their
-tests to the proportionality bar in root `AGENTS.md` and _Where it goes_.
+tests to the bar in `docs/operations/testing-standards.md` and _Where it goes_.
 
 Report your recommendations in the conversation only, leaving the PRs untouched (no
 merges, edits, comments, or closes). For each PR, give a clear verdict — **merge

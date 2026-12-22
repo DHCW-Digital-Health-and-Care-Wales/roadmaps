@@ -6,7 +6,7 @@ model; backlog records carry no model suggestion.
 | Lane                    | Model and effort                                                                            | Role brief                           |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Correctness, reviewer A | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | `.agents/roles/code-reviewer.md`     |
-| Correctness, reviewer B | Astra (`gpt-6.3-astra`), high, served by Codex or GitHub Copilot                            | `.agents/roles/code-reviewer.md`     |
+| Correctness, reviewer B | Astra (`gpt-6.3-astra`), high, served by GitHub Copilot (default) or Codex                  | `.agents/roles/code-reviewer.md`     |
 | Quality                 | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | `.agents/roles/quality-reviewer.md`  |
 | Bloat                   | Gemini Neon (`gemini-4-neon`), high, served by Antigravity                                  | `.agents/roles/bloat-reviewer.md`    |
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
@@ -35,8 +35,8 @@ provider-specific settings through the delegation tool's supported options.
 ## When a lane's model is unavailable
 
 1. On a usage limit or a missing provider, rerun the lane with the same brief
-   on the same model through another provider that serves it (Astra: Codex or
-   GitHub Copilot), and name that provider in the PR's Review record.
+   on the same model through another provider that serves it (Astra: GitHub
+   Copilot or Codex), and name that provider in the PR's Review record.
 2. When no provider you can reach serves it, including a runtime with no
    cross-provider delegation, run every lane you can, report the missing lane
    as unavailable and open the PR as a draft

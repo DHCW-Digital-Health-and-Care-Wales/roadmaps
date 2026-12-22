@@ -90,22 +90,25 @@ Manager shells and audit logs) is planned; `api:migrate` is created once `migrat
 is set, and `roadmaps` / `roadmaps-public` only once `service_image` is also set (after a
 verified `api:migrate` execution)
 **And** `roadmaps`, `roadmaps-public` and `api:migrate` receive their complete startup
-configuration: URL-encoded IAM service-account usernames (`%40`, `.gserviceaccount.com`
+configuration with URL-encoded IAM service-account usernames (`%40`, `.gserviceaccount.com`
 omitted) and Cloud SQL private IP with `?sslmode=verify-ca&sslrootcert=<mounted CA path>`
-matching the mounted CA Secret Manager volume; `roadmaps` receives `ROADMAPS_EDITOR_ORIGIN`,
-`ROADMAPS_ALLOWED_HOSTS`, private untracked `ROADMAPS_GOOGLE_CLIENT_ID` and
-`ROADMAPS_GOOGLE_ALLOWED_HD`, and `ROADMAPS_GOOGLE_CLIENT_SECRET` mounted from its
-standard Secret Manager secret (`user_managed` replication exclusively in `europe-west2`,
-version created out of band, never in Terraform state, per-secret
-`roles/secretmanager.secretAccessor` to `pre-prod`'s editor runtime SA alone, Secret
-Manager Data Access audit logs enabled); and `roadmaps-public` receives only
-`PUBLIC_SETTINGS` (`ROADMAPS_SERVE_MODE=public`, `ROADMAPS_DATABASE_URL`,
-`ROADMAPS_ALLOWED_HOSTS`)
+matching the mounted CA Secret Manager volume: `roadmaps` receives
+`ROADMAPS_DATABASE_URL`, `ROADMAPS_EDITOR_ORIGIN`, `ROADMAPS_ALLOWED_HOSTS`, private
+untracked `ROADMAPS_GOOGLE_CLIENT_ID` and `ROADMAPS_GOOGLE_ALLOWED_HD`, and
+`ROADMAPS_GOOGLE_CLIENT_SECRET` mounted from its standard Secret Manager secret
+(`user_managed` replication exclusively in `europe-west2`, version created out of band,
+never in Terraform state, per-secret `roles/secretmanager.secretAccessor` to `pre-prod`'s
+editor runtime SA alone, Secret Manager Data Access audit logs enabled); `roadmaps-public`
+receives only `PUBLIC_SETTINGS` (`ROADMAPS_SERVE_MODE=public`, `ROADMAPS_DATABASE_URL`,
+`ROADMAPS_ALLOWED_HOSTS`); and `api:migrate` alone receives
+`ROADMAPS_MIGRATION_DATABASE_URL` (never set on `roadmaps` or `roadmaps-public`)
 **And** `docs/operations/google-cloud-hosting.md` documents the passwordless IAM
 `bootstrap.sql` procedure (`SET ROLE cloudsqlsuperuser` via Data API, granting caller
-roles before removing the temporary user and disabling Data API, naming the admin holder
-and audit trail, plus ephemeral rotated `postgres` password and IAP-tunnelled private VM
-fallbacks) and the Google OAuth secret rotation runbook.
+roles before removing the temporary user and confirming `DISALLOW_DATA_API`, naming the
+admin holder and audit trail, plus the ephemeral `postgres` password fallback requiring
+re-rotation of `postgres` to a discarded random password after deleting the secret and
+confirming `DISALLOW_DATA_API`, and the IAP-tunnelled private VM fallback) and the Google
+OAuth secret rotation runbook.
 
 ## Tests
 

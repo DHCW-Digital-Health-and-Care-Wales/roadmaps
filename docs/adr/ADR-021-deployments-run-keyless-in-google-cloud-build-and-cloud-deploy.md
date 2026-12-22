@@ -281,10 +281,13 @@ amendments above stands.
 - **Passwordless IAM `bootstrap.sql` via Cloud SQL Data API** (D11): hosted
   `bootstrap.sql` runs passwordlessly via Cloud SQL Data API (`--auto-iam-authn`) as a
   temporary operator `CLOUD_IAM_USER` granted `cloudsqlsuperuser` (`SET ROLE
-cloudsqlsuperuser`), removing the temporary user and disabling Data API (`DISALLOW_DATA_API`)
-  immediately afterwards; an ephemeral rotated `postgres` password (deleted after the run)
-  is the fallback if live proof shows Data API or `cloudsqlsuperuser` cannot complete it,
-  and an IAP-tunnelled private VM only if DHCW blocks Data API.
+cloudsqlsuperuser`, granting caller roles within that session before removing the
+  temporary user and confirming `DISALLOW_DATA_API`); an ephemeral `postgres` password
+  held in a regional secret for the run — followed by deleting the secret, re-rotating
+  `postgres` to a discarded random password, and confirming `DISALLOW_DATA_API` — is the
+  fallback if live proof shows Data API or `cloudsqlsuperuser` cannot complete it, and an
+  IAP-tunnelled private VM (deleted afterwards with its firewall rules and tunnel IAM
+  inventoried) only if DHCW blocks Data API.
 
 ## Consequences
 

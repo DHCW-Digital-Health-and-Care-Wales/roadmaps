@@ -24,8 +24,10 @@ Database engine and connection-hook layer shared across the HTTP API, Alembic mi
 runner and retention purge CLIs (the temporary `sheets_import` CLI uses
 `create_database_engine` and inherits the hook automatically, with no extra retry scope
 here ahead of its `EPC-028` retirement); database role bootstrap SQL; API response-header
-middleware comment; and unit plus real-PostgreSQL integration tests. No new `ROADMAPS_*`
-environment variables and no HTTP wire-contract changes.
+middleware comment; container image verification scripts (`scripts/container/verify-image.sh`
+and `apps/api/scripts/api.sh` `image-smoke`); and unit plus real-PostgreSQL integration
+tests. No new `ROADMAPS_*` environment variables, no test-only bypasses, and no HTTP
+wire-contract changes.
 
 ## Acceptance criteria
 
@@ -33,11 +35,12 @@ environment variables and no HTTP wire-contract changes.
 
 **Given** the API (`editor` or `public` mode), `roadmaps_api.migrate`, or any retention
 purge CLI running on Cloud Run (`K_SERVICE`, `CLOUD_RUN_JOB`, or `CLOUD_RUN_WORKER_POOL`
-set) with a non-loopback database host
+set) with `ROADMAPS_ENV` other than `dev` and a database URL validated by S2
 **When** SQLAlchemy opens a physical `psycopg` 3 TCP connection
 **Then** the shared `do_connect` hook requests a short-lived OAuth2 access token from the
 GCE metadata server (`169.254.169.254`) using `Metadata-Flavor: Google`, a short timeout
-and no HTTP proxy (`ProxyHandler({})`), and injects it as the connection password
+and no HTTP proxy (`ProxyHandler({})`), and injects it as the connection password (never
+injecting a token for any URL that did not pass S2's TLS and query validation)
 **And** libpq connects directly over TCP preserving `ADR-017` `CHO-049`'s deadlines per
 workload (route `connect_timeout`, `tcp_user_timeout`, TCP keepalives, `statement_timeout`
 and `lock_timeout` on the HTTP API; network/keepalive job deadlines on retention purges;
@@ -56,6 +59,9 @@ allow-list `{sslmode, sslrootcert}` (refusing `host`, `hostaddr`, `service`, `pa
 is set in the environment
 **Then** startup refuses immediately via the existing fail-closed settings path, naming
 the bad setting and never its value
+**And** `roadmaps_api.migrate` and retention purge CLIs running on Cloud Run with
+`ROADMAPS_ENV=dev` also refuse any non-loopback database URL, so no CLI can ever inject a
+metadata-server token without S2's TLS validation
 **And** `PUBLIC_SETTINGS` and `purge/runner.py` require no extra allow-listed environment
 variables.
 
@@ -94,11 +100,20 @@ topology (`ADR-020` _STY-120 amendments_), with no stale "until `STY-120`" note.
 ## Tests
 
 - Unit tests covering IAM-mode derivation (Cloud Run markers vs local/test/hosted `dev`,
-  plus Cloud Run production refusing loopback), exact URL query-key allow-list
-  (`{sslmode, sslrootcert}` only), TLS/password/`PGHOSTADDR`/`PGSERVICE` refusals,
-  metadata-server token injection, `ProxyHandler({})`, `psycopg.OperationalError`
-  translation and `/ready` `503` response, and bounded CLI-job retry behaviour without
-  sleeping (`apps/api/pyproject.toml` bans `time.sleep`).
+  Cloud Run production refusing loopback, and Cloud Run `dev` CLIs refusing non-loopback),
+  exact URL query-key allow-list (`{sslmode, sslrootcert}` only),
+  TLS/password/`PGHOSTADDR`/`PGSERVICE` refusals, metadata-server token injection (only
+  for S2-validated URLs), `ProxyHandler({})`, `psycopg.OperationalError` translation and
+  `/ready` `503` response, bounded CLI-job retry behaviour without sleeping
+  (`apps/api/pyproject.toml` bans `time.sleep`), and any existing unit test setting
+  `K_SERVICE` with a synthetic URL (such as `apps/api/tests/test_editor_files.py`).
+- Container image proofs updated with zero test-only bypasses:
+  - `scripts/container/verify-image.sh`: pass a compliant unreachable non-loopback
+    `sslmode=verify-ca&sslrootcert=…` URL (where `/ready` still answers `503`), and add
+    explicit refusal assertions for loopback, embedded password, disallowed query keys
+    and missing TLS args;
+  - `apps/api/scripts/api.sh` (`image-smoke`): drop `K_SERVICE` (keeping
+    `ROADMAPS_ENV=production`, which still enforces production rules).
 - Real-PostgreSQL integration test in the bootstrap suite proving S4 (`SET ROLE` under a
   non-superuser admin group role with a pure admin member passes, while both a non-admin
   two-role overlap and a mixed member holding the admin group plus a direct caller role

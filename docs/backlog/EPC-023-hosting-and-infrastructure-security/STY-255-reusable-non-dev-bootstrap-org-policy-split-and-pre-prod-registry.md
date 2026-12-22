@@ -58,22 +58,25 @@ avoiding cross-project pulls from `dev`), and creates least-privilege user-manag
 accounts for editor runtime, public-read runtime and migrations (with zero service-account
 keys and zero IAP/GitHub-push/auto-apply resources).
 
-### S3: Public-repository hygiene, operator preflight check and hosting runbook cover non-`dev` bootstrap
+### S3: Operator org-policy preflight, public-repository hygiene and non-`dev` bootstrap runbook (STY-120 D5)
 
-**Given** `docs/operations/google-cloud-hosting.md` and `infra/bootstrap-env/`
-**When** `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
+**Given** `docs/operations/google-cloud-hosting.md`, `infra/bootstrap-env/` and a
+read-only operator preflight on `pre-prod` completed before authoring `STY-255`–`STY-257`
+Terraform
+**When** the operator confirms `pre-prod`'s effective organisation policies (checking
+`constraints/run.managed.requireInvokerIam`, legacy `constraints/run.requireInvokerIam`,
+`constraints/iam.allowedPolicyMemberDomains`, `constraints/run.allowedIngress`, and
+confirming UK-only `constraints/gcp.resourceLocations` admits global External Application
+Load Balancer, Certificate Manager and Cloud Armor resources — surfacing any org-admin
+request before Terraform authoring proceeds, with public-safe outcome recorded in
+Delivery and full policy JSON retained privately), and `pnpm infra:verify`,
+`pnpm repo:test` and `pnpm test:docs` run
 **Then** zero private identifiers appear in committed files or fixtures, and the runbook
-documents an operator read-only preflight on `pre-prod` ahead of Terraform apply
-(checking effective `constraints/run.managed.requireInvokerIam`, legacy
-`constraints/run.requireInvokerIam`, `constraints/iam.allowedPolicyMemberDomains`,
-`constraints/run.allowedIngress`, and confirming UK-only `constraints/gcp.resourceLocations`
-admits global External Application Load Balancer, Certificate Manager and Cloud Armor
-resources — surfacing any org-admin request before `STY-257`/`STY-258`), importing
-`$PROJECT_ID-bootstrap-state` (skipping bucket creation where `STY-240` already created
-it), applying `infra/bootstrap-env/` from a clean checkout of `main` with a reviewed saved
-plan under `STY-121` D2 host isolation, and copying a SLSA v1.0 provenance-verified,
-Trivy-scanned digest into `<env>`'s Artifact Registry repository under a time-bound
-operator grant.
+documents that read-only preflight, importing `$PROJECT_ID-bootstrap-state` (skipping
+bucket creation where `STY-240` already created it), applying `infra/bootstrap-env/` from
+a clean checkout of `main` with a reviewed saved plan under `STY-121` D2 host isolation,
+and copying a SLSA v1.0 provenance-verified, Trivy-scanned digest into `<env>`'s Artifact
+Registry repository under a time-bound operator grant.
 
 ## Tests
 

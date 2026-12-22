@@ -62,9 +62,10 @@ complete it), **grants each IAM service account its single caller role within th
 admin session before** removing the temporary admin login, disabling Data API
 (`DISALLOW_DATA_API`) and (if the fallback ran) rotating `postgres` to a discarded random
 password and deleting the temporary secret; then — acting directly as the owner under
-`STY-121` D2 host isolation (independent of GitHub and out of agent reach) — verifies a
-`main` production image digest's SLSA v1.0 DSSE signature and payload against
-`infra/cloudbuild/provenance-key.json`, runs a fail-closed Trivy vulnerability scan
+`STY-121` D2 host isolation (independent of GitHub and out of agent reach) — cross-checks
+`infra/cloudbuild/provenance-key.json` against Cloud KMS per the runbook's pin procedure,
+verifies a `main` production image digest's SLSA v1.0 DSSE signature and payload against
+that pinned key, runs a fail-closed Trivy vulnerability scan
 matching `STY-121` D5 (refusing any fixable `HIGH`/`CRITICAL` findings under
 `.trivyignore.yaml`), copies the digest into `pre-prod`'s `--immutable-tags` Artifact
 Registry under a time-bound operator grant, populates `pre-prod`'s Internal Google
@@ -92,12 +93,11 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
   `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`/`preload`) and
   `GET /api/v1/auth/providers` lists `google` only;
 - public-read host returns `404` (`Cache-Control: no-store`,
-  `Access-Control-Allow-Origin: *`) for an unknown tenant slug, **and** using a temporary
-  synthetic smoke tenant row (zero invitations, zero personal/staff data, zero roadmaps,
-  deleted immediately after the check so `pre-prod` closes empty) proves `200` with
-  `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`, observed Cloud
-  CDN cache hit, query-string normalisation (`?x=1` and `?x=2` hit the same cached entry)
-  and `serve_while_stale = 0`;
+  `Access-Control-Allow-Origin: *`) for an unknown tenant slug, and live Cloud CDN
+  backend configuration is confirmed (`USE_ORIGIN_HEADERS`, `serve_while_stale = 0`,
+  `include_query_string = false`, deferring the live `200` cache-hit and `?x=1`/`?x=2`
+  query-string normalisation proof to `STY-122` once `create-tenant` creates the first
+  tenant through the supported ADR-019 path);
 - direct `*.run.app` addresses are disabled, both unknown `Host` with valid SNI and an
   IP-literal `Host` return `404` at the edge, and `/health`, `/ready` and their
   URL-encoded forms return `404` at the edge;
@@ -110,26 +110,27 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
 
 ### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8)
 
-**Given** S1–S3 complete (including removal of the temporary synthetic smoke tenant)
+**Given** S1–S3 complete
 **When** temporary operator roles are removed and before/after inventories are compared
 **Then** full project IAM policies, service accounts, user-managed keys (`0`), state and
 config bucket IAM, Artifact Registry repository IAM, restricted log-bucket IAM, Secret
 Manager IAM, Cloud DNS zone IAM, Cloud SQL user list (`cloudsqlsuperuser` memberships
-empty of temporary accounts, `postgres` password rotated to a discarded value if the
-fallback ran) and `data_api_access = DISALLOW_DATA_API` confirm zero unexpected or
-lingering grants (recorded privately), private temp dirs/plans are deleted, `gcloud` and
-ADC credentials are revoked, `pre-prod` holds zero real user data, zero invitations and
-zero synthetic rows, and any live runbook lessons (including striking the `STY-240`
-hand-made `$PROJECT_ID-bootstrap-state` entry for `pre-prod`) and verified threat-model
-rows are updated without touching §7.
+equal to the expected built-in set alone, `postgres` password rotated to a discarded
+value if the fallback ran), `data_api_access = DISALLOW_DATA_API`, and (if the
+IAP-tunnelled private-VM fallback ran) Compute Engine instances (`0`), VPC firewall rules
+and IAP tunnel IAM confirm zero unexpected or lingering resources or grants (recorded
+privately), private temp dirs/plans are deleted, `gcloud` and ADC credentials are
+revoked, `pre-prod` holds zero real user data and zero invitations, and any live runbook
+lessons (including striking the `STY-240` hand-made `$PROJECT_ID-bootstrap-state` entry
+for `pre-prod`) and verified threat-model rows are updated without touching §7.
 
 ## Tests
 
 - Live operator verification commands (TLS, `dig +trace`, HTTP headers, valid-SNI unknown
-  `Host` `404`, decoded-path `/api/v1/auth/sign%2Din` `429`, CDN cache-hit and
-  query-string normalisation, Cloud Logging restricted-bucket vs `_Default` queries, and
-  before/after IAM/key diffs), with only public-safe summaries recorded in Delivery and
-  the PR body (`infra/AGENTS.md`).
+  `Host` and IP-literal `Host` `404`, decoded-path `/api/v1/auth/sign%2Din` `429`, public
+  `404`/`no-store` and CDN backend-service config check, Cloud Logging restricted-bucket
+  vs `_Default` queries, and before/after IAM/key/SQL/compute diffs), with only
+  public-safe summaries recorded in Delivery and the PR body (`infra/AGENTS.md`).
 - `pnpm repo:test` and `pnpm test:docs` (plus `pnpm infra:verify` if live proof prompts
   any Terraform/runbook adjustment).
 
@@ -151,9 +152,11 @@ rows are updated without touching §7.
 - `prod` project bootstrap, foundation and edge (`STY-121`).
 - Automated Cloud Deploy / promotion pipeline, `pre-prod`/`prod` `policy-check` and
   `infra/dns/` bounded re-apply (`STY-121`, `CHO-115`).
-- First real human Google Workspace sign-in, platform operator jobs, scheduled retention
-  purges, 2-year security-event export and security alerting (`STY-122`; note that while
-  `pre-prod` awaits `STY-122`'s 1-day `sign_in_transactions` purge, anonymous sign-in
-  starts remain bounded by Cloud Armor `throttle` and zero real data, and the operator may
-  optionally restrict editor source ranges if `pre-prod` sits idle between `STY-258` and
-  `STY-122`).
+- First real human Google Workspace sign-in, live `200` Cloud CDN cache-hit and
+  query-string normalisation proof (once `create-tenant` creates a tenant through the
+  supported ADR-019 path without bypassing `tenants` RLS), platform operator jobs,
+  scheduled retention purges, 2-year security-event export and security alerting
+  (`STY-122`; note that while `pre-prod` awaits `STY-122`'s 1-day `sign_in_transactions`
+  purge, anonymous sign-in starts remain bounded by Cloud Armor `throttle` and zero real
+  data, and the operator may optionally restrict editor source ranges if `pre-prod` sits
+  idle between `STY-258` and `STY-122`).

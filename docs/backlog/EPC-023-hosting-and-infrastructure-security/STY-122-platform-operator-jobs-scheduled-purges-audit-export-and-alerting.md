@@ -69,8 +69,12 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`) or creating Cloud
   SQL users, plus routing `STY-121`'s project IAM policy and Cloud DNS zone/record-set
   change alerts to DHCW security monitoring.
-- **First real sign-in**: once purges, export and alerting run in an environment, prove
-  the first real DHCW Google Workspace sign-in there (`STY-121` stops short of it).
+- **First real sign-in and live `200` Cloud CDN cache-hit proof**: once purges, export,
+  alerting and `create-tenant` run in `pre-prod`, prove the first real DHCW Google
+  Workspace sign-in (`STY-121` stops short of it) and prove the live public-read `200`
+  (`Cache-Control: public, max-age=300`), Cloud CDN cache hit and `?x=1`/`?x=2`
+  query-string normalisation on the created tenant (deferred from `STY-258` so no
+  ad-hoc `tenants` RLS bypass is needed).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in

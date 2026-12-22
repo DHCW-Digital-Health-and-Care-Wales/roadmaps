@@ -91,13 +91,13 @@ apps share, and these, the editor's own:
 
 - E2E lives in `apps/editor/tests/e2e/`; commit the generated
   `apps/editor/src/routeTree.gen.ts` when routes change.
-- Test seams, lowest first (`docs/operations/testing-standards.md`, _Lowest seam,
-  once_): a domain, editing-state or pure helper/hook module, a component, a page, the
-  app. Extract and unit-test pure logic or stateful hooks directly rather than booting a
-  full page per case; test shared HTTP client headers, path guards and Zod boundary
-  parsing once on `createApiHttpClient` (and `sheets-client`), error/retryable mapping
-  once on `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay
-  once on `sendReplayingOnce`, and query retry policy once on
+- Test seams, lowest first (`docs/operations/testing-standards-slim.md`): a domain,
+  editing-state or pure helper/hook module, a component, a page, the app. Extract and
+  unit-test pure logic or stateful hooks directly rather than booting a full page per
+  case; test shared HTTP client headers, path guards and Zod boundary parsing once on
+  `createApiHttpClient` (and `sheets-client`), error/retryable mapping once on
+  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once on
+  `sendReplayingOnce`, and query retry policy once on
   `apps/editor/src/lib/query-client.ts` rather than per repository method.
 - Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
   `apps/editor/build/primitive-restyle-lint.ts`, `apps/editor/src/styles/tokens.test.ts`

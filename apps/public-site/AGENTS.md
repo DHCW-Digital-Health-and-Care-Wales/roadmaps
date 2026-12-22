@@ -45,8 +45,8 @@ apps share.
 
 ## Tests
 
-- Test seams, lowest first (`docs/operations/testing-standards.md`, _Lowest seam,
-  once_): a parsing or schema script in `apps/public-site/scripts/` or a helper in
+- Test seams, lowest first (`docs/operations/testing-standards-slim.md`): a parsing or
+  schema script in `apps/public-site/scripts/` or a helper in
   `apps/public-site/src/lib/`, a component, a page, `App`, then `entry-server` for the
   prerendered HTML.
 - A Playwright spec holds only what a built site in a browser shows: pages with

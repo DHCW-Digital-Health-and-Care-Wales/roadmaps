@@ -127,11 +127,11 @@ the root, unversioned (ADR-017's amendments).
   `pnpm api:dev` migrates it first.
 - Run Python through uv from `apps/api` (`uv run --locked …`); add a dependency with
   `uv add`, which resolves only releases a week old.
-- Test seams, lowest first (`docs/operations/testing-standards.md`, _Lowest seam,
-  once_): a pure helper, custom Pydantic validator or pure authorisation guard (no DB or
-  HTTP), a repository or service, FastAPI's `TestClient` (`apps/api/tests/support.py`)
-  for route wiring, then the real uvicorn server (`apps/api/tests/test_server.py`) only
-  for server-level behaviour such as its own logging.
+- Test seams, lowest first (`docs/operations/testing-standards-slim.md`): a pure helper,
+  custom Pydantic validator or pure authorisation guard (no DB or HTTP), a repository or
+  service, FastAPI's `TestClient` (`apps/api/tests/support.py`) for route wiring, then
+  the real uvicorn server (`apps/api/tests/test_server.py`) only for server-level
+  behaviour such as its own logging.
 - Mark genuinely unreachable defensive branches in `src/roadmaps_api` with
   `# pragma: no cover` and a short reason rather than manufacturing mock tests.
 - Send a non-`GET` `TestClient` call `SAME_ORIGIN_HEADERS`, or `SAME_ORIGIN_JSON_HEADERS`

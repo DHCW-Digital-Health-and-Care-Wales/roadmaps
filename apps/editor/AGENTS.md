@@ -128,10 +128,10 @@ apps share, and these, the editor's own:
   with `useWorkspaceLinks()` and key roadmap reads with `useRoadmapKeys()`, never a flat
   path or a module's own keys. The session warning, reconnect dialog and write hold
   render above the router, so they use no router `Link` or hook.
-- Add shadcn components with the shadcn CLI (read `.agents/skills/shadcn/SKILL.md`), Base
-  UI flavour; never Radix or a hand-rolled competing primitive.
+- Add shadcn components with the shadcn CLI (read `.agents/skills/shadcn-slim/SKILL.md`),
+  Base UI flavour; never Radix or a hand-rolled competing primitive.
 - Route every user-facing string (text, aria-labels, notices, titles) through `t()`, in
-  English and Welsh (ADR-008); invoke the `copywriter` skill before writing copy.
+  English and Welsh (ADR-008); invoke the `copywriter-slim` skill before writing copy.
   Domain and infrastructure emit codes, never copy.
 - Mark English shown in place of Welsh (ADR-008): show roadmap content through
   `<ContentText>` (`apps/editor/src/features/roadmaps/components/content-text.tsx`), or

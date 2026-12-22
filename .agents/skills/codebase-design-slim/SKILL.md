@@ -1,6 +1,6 @@
 ---
 name: codebase-design-slim
-description: Design deep modules and compare possible interfaces. Use only when the slim version is requested.
+description: Design deep modules and compare possible interfaces.
 ---
 
 Help me design this code so a small interface gives callers a lot of useful behaviour.

@@ -1,6 +1,6 @@
 ---
 name: implement-story-slim
-description: Deliver one backlog item or take a change through review and a PR. Use only when the slim version is requested.
+description: Deliver a backlog story, defect, chore or next epic item, or take any change through review and a PR.
 ---
 
 Deliver the item I named, or choose the next ready item from the epic I gave you.

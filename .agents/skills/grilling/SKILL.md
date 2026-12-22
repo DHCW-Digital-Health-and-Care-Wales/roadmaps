@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: Grill the user about a plan, decision or idea, a round of questions at a time.
+description: Grill the user about a plan, decision or idea, a round of questions at a time. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

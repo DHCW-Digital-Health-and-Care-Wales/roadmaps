@@ -27,7 +27,9 @@ and the per-item and orchestration retro checks); children never watch PRs or
 launch successor sessions, and end their report with
 `PR <full URL>, head <SHA>, checks and reviews <state>` when a PR exists.
 
-Carry into `brief-common.md` the runtime's delegation facts (no inherited
+Carry into `brief-common.md` "Use the full workflow" (so delegated sessions and
+handoffs stay on the full workflow rather than the slim default), the runtime's
+delegation facts (no inherited
 conversation, reviewers under `.agents/roles/shared-checkout.md`, async
 notifications vs foreground waits, no parent polling) and require a current
 handoff at `<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions,

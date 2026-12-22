@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Run a session retrospective and deliver evidence-based improvements in one separate PR.
+description: Run a session retrospective and deliver evidence-based improvements in one separate PR. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Implement Story"
+  short_description: "Full story, defect or chore delivery workflow"
+policy:
+  allow_implicit_invocation: false

@@ -1,6 +1,6 @@
 ---
 name: domain-modeling-slim
-description: Develop the domain model and record shared terminology and decisions. Use only when the slim version is requested.
+description: Develop the domain model and record shared terminology and decisions. Use when discussing terminology, editing docs/GLOSSARY.md or writing an ADR.
 ---
 
 Help me sharpen the model as we design. Challenge vague or conflicting terms against

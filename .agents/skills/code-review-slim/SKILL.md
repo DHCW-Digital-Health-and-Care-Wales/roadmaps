@@ -1,6 +1,6 @@
 ---
 name: code-review-slim
-description: Review a change for correctness. Use only when the slim version is requested.
+description: Review a diff, branch or PR for correctness before raising a PR.
 ---
 
 Review the whole change against what it promises and what already works. Use the

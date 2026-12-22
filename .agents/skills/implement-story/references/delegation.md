@@ -4,14 +4,14 @@ Skills define procedures; agents provide execution boundaries. A persona file
 alone creates neither independence nor expertise. Use a worker when its bounded
 output saves the main agent context or improves verification.
 
-| Work                                                      | Lane (`.agents/lanes.md`)      | Context and handoff                                              |
-| --------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| File inventory, search, bounded exploration               | Read-only exploration subagent | Read-only; paths, evidence, uncertainties and short conclusion   |
-| Architecture, auth/token handling, ambiguous requirements | Delivery agent                 | Relevant domain context and trade-offs; main retains decision    |
-| Correctness review                                        | Correctness, reviewers A and B | Fresh pinned scope; `code-review` skill; two independent reviews |
-| Maintainability and conventions review                    | Quality                        | Fresh pinned scope; `quality-review` skill                       |
-| Unnecessary work and low-value tests                      | Bloat                          | Fresh pinned scope; `bloat-review-slim` skill                    |
-| Security review, on a security-relevant PR                | Security                       | Fresh pinned scope; `threat-review` skill                        |
+| Work                                                      | Lane (`.agents/lanes.md`)      | Context and handoff                                                                |
+| --------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------- |
+| File inventory, search, bounded exploration               | Read-only exploration subagent | Read-only; paths, evidence, uncertainties and short conclusion                     |
+| Architecture, auth/token handling, ambiguous requirements | Delivery agent                 | Relevant domain context and trade-offs; main retains decision                      |
+| Correctness review                                        | Correctness, reviewers A and B | Fresh pinned scope; `.agents/skills/code-review/SKILL.md`; two independent reviews |
+| Maintainability and conventions review                    | Quality                        | Fresh pinned scope; `.agents/skills/quality-review/SKILL.md`                       |
+| Unnecessary work and low-value tests                      | Bloat                          | Fresh pinned scope; `.agents/skills/bloat-review-slim/SKILL.md`                    |
+| Security review, on a security-relevant PR                | Security                       | Fresh pinned scope; `.agents/skills/threat-review/SKILL.md`                        |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
 and what to do when its model is unavailable.
@@ -20,7 +20,9 @@ and what to do when its model is unavailable.
 
 Supply the objective, exact file/search boundary, applicable guides, allowed
 edits, shared-checkout constraint, output location, verification and stop
-condition. Workers read their own scoped rules. A child receives only its
+condition. State "Use the full workflow" in every brief and handoff, including
+re-checks and successor sessions, so delegated workers do not fall back to the
+slim default. Workers read their own scoped rules. A child receives only its
 brief, so name its role brief from `.agents/roles/` as the first thing it
 reads; a read-only worker's or reviewer's role brief carries the
 shared-checkout constraint (`.agents/roles/shared-checkout.md`). Assign one

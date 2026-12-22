@@ -74,8 +74,8 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   reads it. Keep each note a short bullet, current, not a story's history
   (that is the record's Delivery and its PR). When the epic closes, the
   delivery that archives it moves each note that holds repo-wide to its
-  narrowest home (`docs/operations/authoring-agent-instructions.md`, _Where it
-  goes_), handing one whose home is a guide file to its retrospective, and
+  narrowest home (`docs/operations/authoring-agent-instructions-slim.md`),
+  handing one whose home is a guide file to its retrospective, and
   archives the file with the epic.
 - The bootstrap stories in `docs/backlog/_archive/EPC-001-bootstrap/` predate the
   templates and keep their legacy format.

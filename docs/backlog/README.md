@@ -4,7 +4,7 @@ The index of live work. Terminal epics, slices, chores and defects are indexed i
 **[Archived backlog](_archive/README.md)**.
 
 New records start from `_templates/`, statuses follow `_templates/status-lifecycle.md`,
-and delivery follows `.agents/skills/implement-story/SKILL.md`: one record, one reviewed
+and delivery follows `.agents/skills/implement-story-slim/SKILL.md`: one record, one reviewed
 PR. `docs/AGENTS.md` has the layout and ID rules. A record in a terminal status moves to
 `_archive/`, and its row here moves to the archived backlog's index in the same change.
 

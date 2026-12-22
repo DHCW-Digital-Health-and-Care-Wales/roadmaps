@@ -1,6 +1,6 @@
 ---
 name: playwright-cli-slim
-description: Drive a browser or investigate Playwright tests. Use only when the slim version is requested.
+description: Drive a browser or investigate Playwright tests.
 ---
 
 Use Playwright CLI to exercise the journey I described or investigate the failing

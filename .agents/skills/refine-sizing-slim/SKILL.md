@@ -1,6 +1,6 @@
 ---
 name: refine-sizing-slim
-description: Assess backlog item sizes and propose independent splits. Use only when the slim version is requested.
+description: Assess backlog item sizes and propose independent splits.
 ---
 
 Tell me whether each item fits comfortably in one delivery session and whether a

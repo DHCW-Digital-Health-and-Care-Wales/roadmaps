@@ -1,6 +1,6 @@
 ---
 name: retro-review-slim
-description: Review retrospective PRs or agent guidance changes in other PRs. Use only when the slim version is requested.
+description: Review retrospective PRs or agent guidance changes in other PRs.
 ---
 
 Review the PRs I name. For a PR that isn't a retrospective, limit your review

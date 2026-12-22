@@ -1,6 +1,6 @@
 ---
 name: retro-slim
-description: Improve future deliveries using evidence from a session. Use only when the slim version is requested.
+description: Improve future deliveries using evidence from a session.
 ---
 
 Look back at the session I named, or this one, using its handoff, checks and review

@@ -1,6 +1,7 @@
 ---
 name: implement-story
-description: Deliver a named backlog story, defect or chore, or the next logical story of an epic, through validation, independent review, a PR and, when a trigger fires, a retrospective. Steps 3–6 also deliver any other change that ends in a PR.
+description: Deliver a named backlog story, defect or chore, or the next logical story of an epic, through validation, independent review, a PR and retrospective. Full version; use only when requested.
+disable-model-invocation: true
 ---
 
 # Deliver a story

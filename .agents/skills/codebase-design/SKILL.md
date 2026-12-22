@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary (module, interface, depth, seam, adapter) for designing deep modules.
+description: Shared vocabulary (module, interface, depth, seam, adapter) for designing deep modules. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

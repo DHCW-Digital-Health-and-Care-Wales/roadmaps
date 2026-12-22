@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { basename, dirname, extname, join, posix } from "node:path"
 
 import { describe, expect, it } from "vitest"
+import { parse as parseYaml } from "yaml"
 
 import {
   checkoutMembership,
@@ -209,6 +210,9 @@ function invocationPolicyMismatches(
 }
 
 const repositoryFiles = listRepositoryFiles()
+const skillManifests = repositoryFiles.filter((path) =>
+  /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(path),
+)
 const slimGuides = repositoryFiles.filter(
   (path) =>
     posix.matchesGlob(path, ".agents/skills/*-slim/SKILL.md") ||
@@ -394,5 +398,20 @@ describe("agent guides", () => {
 
   it("matches disable-model-invocation in SKILL.md with sibling openai.yaml policy", () => {
     expect(invocationPolicyMismatches(repositoryFiles, read)).toEqual([])
+  })
+
+  it.each(skillManifests)("%s has valid YAML front matter", (path) => {
+    const frontmatter = /^---\n([\s\S]*?)\n---/.exec(read(path))?.[1]
+    expect(
+      frontmatter,
+      `${path} must start with YAML front matter`,
+    ).toBeTruthy()
+    const parsed: unknown = parseYaml(frontmatter ?? "")
+    expect(parsed).toEqual(
+      expect.objectContaining({
+        name: expect.any(String) as unknown,
+        description: expect.any(String) as unknown,
+      }),
+    )
   })
 })

@@ -1,6 +1,6 @@
 ---
 name: consult-opus
-description: Get an independent Claude Opus view on open questions, options or a plan.
+description: Get an independent Claude Opus view on open questions, options or a plan. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

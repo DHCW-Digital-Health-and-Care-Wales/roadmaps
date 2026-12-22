@@ -1,6 +1,6 @@
 ---
 name: quality-review-slim
-description: Review code for maintainability. Use only when the slim version is requested.
+description: Review a diff, branch or PR for maintainability and repository conventions before raising a PR.
 ---
 
 Review the requested change or area as if you were going to maintain it. If I give you

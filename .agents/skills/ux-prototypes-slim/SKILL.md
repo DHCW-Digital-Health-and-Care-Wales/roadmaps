@@ -1,6 +1,6 @@
 ---
 name: ux-prototypes-slim
-description: Compare UX designs for the editor or public site with mock-ups or working controls. Use only when the slim version is requested.
+description: Compare UX designs for the editor or public site with mock-ups or working controls.
 ---
 
 Use the `Prototype author` lane (`.agents/lanes.md`).

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Orchestrate"
+  short_description: "Full sequential delivery orchestration for several backlog items"
+policy:
+  allow_implicit_invocation: false

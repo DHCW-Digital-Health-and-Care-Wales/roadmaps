@@ -24,7 +24,9 @@ grilling (Q1–Q2).
 API-only tenant tags read port or read method (`domain/`, `infrastructure/roadmaps-api/`,
 returning `null` / empty in Sheets mode so `GoogleSheetsRoadmapRepository` stays
 untouched), auth- and tenant-scoped TanStack Query hook (`useRoadmapKeys()`, invalidated
-after Save when new tags resolve), pure suggestion merging and spelling-match helpers in
+after any committed Save or Save and publish that may change item tags, including saves
+confirmed by reconciliation — never when `resolveTags` runs, per `STY-252` D2/D6), pure
+suggestion merging and spelling-match helpers in
 `features/roadmaps/editing/item-tags.ts`, `useItemDialog` / `TagsField` wiring in API mode,
 any needed `copywriter`-reviewed English and Welsh labels/hints, and unit, component, MSW
 and full-stack Playwright tests.
@@ -70,10 +72,13 @@ and phone viewports and English and Welsh locales
 ## Tests
 
 Follow `apps/editor/AGENTS.md` seams: pure unit tests in `item-tags.test.ts` for merging
-roadmap and organisation tags, ranking and canonical spelling adoption; stateless MSW
-tests for the API read adapter; jsdom component/page tests for fallback-on-error,
-tenant-switch isolation and Sheets-mode parity; and a parallel-safe full-stack Playwright
-test in `cwm-aur`.
+roadmap and organisation tags, ranking, canonical spelling adoption and preserving the
+spelling of an imported tag carrying uncollapsed internal whitespace (e.g.
+`"Clinical  Safety"`), paired with a scratch-serialisation or `ScratchSyncController`
+test proving that picking such a suggested tag places its existing UUID in `tagIds`
+without triggering a new `POST /tags` resolution; stateless MSW tests for the API read
+adapter; jsdom component/page tests for fallback-on-error, tenant-switch isolation and
+Sheets-mode parity; and a parallel-safe full-stack Playwright test in `cwm-aur`.
 
 ## Open questions
 
@@ -86,9 +91,9 @@ test in `cwm-aur`.
     confusing local `0` count — or clearly separated under a subtle group label when
     filtering) (recommended) — keeps a roadmap's own conventions front and centre while
     making organisation-wide tags immediately discoverable.
-  - (b) Merge all tags into one flat list ordered by organisation-wide usage (requires
-    `STY-252` Q1(b)) or alphabetically — treats every tag in the organisation equally, at
-    the cost of pushing roadmap-specific tags down when a tenant has many roadmaps.
+  - (b) Merge all tags into one flat list ordered in `STY-252`'s roadmap-popularity order
+    or alphabetically — treats every tag in the organisation equally, at the cost of
+    pushing roadmap-specific tags down when a tenant has many roadmaps.
 - **Q2**: When an organisation holds hundreds of tags, how should the Tags field keep the
   list scannable before the Lead types a filter query? _Example: a tenant has 600 active
   tags across 30 roadmaps; rendering 600 buttons inside the item side panel would push
@@ -107,6 +112,16 @@ test in `cwm-aur`.
 - **D1** (owner, 2026-12-19, `CHO-082` grilling R3 #1b, with Opus): Deliver tenant-wide
   tag suggestions so Product Leads reuse shared tags across roadmaps, cutting tag churn
   and preparing clean vocabularies for future organisation-wide tag search (`IDA-010`).
+- **D2** (agent, 2026-12-21, aligned with `STY-252` D2, D3 and D6): `GET /tags` returns
+  `{ id, name }` for active tags on non-retired shared drafts ordered by distinct roadmap
+  count descending then name. Invalidate the tenant tags cache after any committed Save
+  or Save and publish that may change item tags (including reconciled saves), never on
+  `resolveTags` (which runs before Save commits). Client-side `spelt()` covers visible
+  tags (hidden orphan tags with normalised names still match server-side on Save via
+  `POST /tags`), and picking an imported suggested tag with uncollapsed internal
+  whitespace (e.g. `"Clinical  Safety"`, preserved by `sheets_import/cells.py`) must
+  preserve its existing UUID in scratch `tagIds` on Save rather than collapsing it into a
+  duplicate `POST /tags` creation. Changes: S1.
 
 ## Out of scope
 

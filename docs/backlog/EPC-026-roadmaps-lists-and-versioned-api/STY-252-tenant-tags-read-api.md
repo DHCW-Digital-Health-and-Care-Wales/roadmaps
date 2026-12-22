@@ -1,32 +1,40 @@
 # STY-252: Tenant tags read API
 
-- **Status**: Needs grilling — usage counts, whole-list vs filtered/paged reads, retired-entry parity and tag visibility vs `ADR-019` await owner answers (Q1–Q4)
+- **Status**: Proposed — active non-retired draft-referenced visibility (Q4(a) narrowed to drafts only, D2), `{ id, name }` ordered by distinct roadmap count descending then name (Q1(c) / Q2(a), D3–D4), active-only reads (Q3(a), D5) and S1–S2 SQL/test pins (D6) settled; starts once `CHO-082` lands
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7), [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (preferred order — aligns optional retired-entry read query contract if Q3 adopts it)
+- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Lets any active member of a tenant read the organisation's shared tags through
-`GET /api/v1/tenants/{tenantSlug}/tags` (`tenant_member()`), so the editor can suggest
-existing tags across every roadmap in the organisation (`STY-253`) instead of only the
-current roadmap — reducing accidental near-duplicates and laying the read-API foundation
-for future tenant-wide tag search (`IDA-010`). Ordinary API tag growth is bounded by
-`CHO-082`'s `10,000`-tag ceiling (an over-cap `roadmaps-import-sheets` migration can start
-higher under `CHO-082` D7). Tag renaming, retiring and cross-roadmap item search stay out
-of scope (`IDA-005`, `IDA-010`). Usage counts, whole-list vs paged/filtered reads,
-retired-tag parity and visibility against `ADR-019` await grilling (Q1–Q4).
+Lets any active member of a tenant read the organisation's shared active tags currently
+used on non-retired shared drafts through `GET /api/v1/tenants/{tenantSlug}/tags`
+(`tenant_member()`), returning `{ "tags": [{ id, name }, ...] }` (`RoadmapTagResponse`,
+active-only, no query parameters) ordered by how many distinct non-retired roadmaps use
+each tag (descending), then `lower(btrim(name_en)), id` (D2–D5). This lets the editor
+suggest existing tags across every roadmap in the organisation (`STY-253`) with widely
+shared themes ranked first — reducing accidental near-duplicates and laying the read-API
+foundation for future tenant-wide tag search (`IDA-010`). Ordinary API tag growth is
+bounded by `CHO-082`'s `10,000`-tag ceiling (an over-cap `roadmaps-import-sheets`
+migration can start higher under `CHO-082` D7). Tag renaming, retiring and cross-roadmap
+item search stay out of scope (`IDA-005`, `IDA-010`).
 
 ## Scope
 
-API route `GET /api/v1/tenants/{tenantSlug}/tags` (`PolicyAPIRoute`, `tenant_member()`),
-read service and `TenantListsRepository` method under forced tenant RLS with explicit
-`tenant_id` filtering, regenerated OpenAPI (`apps/api/openapi.json`) and
-`@roadmaps/api-types`, and real-PostgreSQL integration, ordering, cross-tenant isolation
-and `test_authorisation.py` matrix tests. No editor UI wiring
+API route `GET /api/v1/tenants/{tenantSlug}/tags` (`PolicyAPIRoute`, `tenant_member()`,
+no query parameters) in `routes/lists.py` (`TagsResponse { tags: list[RoadmapTagResponse] }`),
+`ListsService.list_tags` in `services/lists.py`, and a single relational query in
+`TenantListsRepository` (`repositories/lists.py`) under forced tenant RLS with explicit
+`tenant_id` filtering across `tags`, `item_tags` and `roadmaps` (no `begin_one_snapshot`,
+no new database index, zero new `ErrorCode`s so `api-error.ts` stays unchanged, and zero
+Alembic migration), regenerated OpenAPI (`apps/api/openapi.json`) and
+`@roadmaps/api-types`, and real-PostgreSQL integration, ordering, visibility, dual-tenant
+response-body isolation and `test_authorisation.py` matrix tests. Strictly read-only:
+writes nothing to the shared data source and leaves `PublicReadService` and the public
+site unchanged (`README.md`). No editor UI wiring
 ([STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
 
 ## Acceptance criteria
@@ -57,82 +65,39 @@ tags by default, and returning `{ "tags": [] }` when no active tags match
 
 ## Tests
 
-Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for active
-filtering, deterministic ordering (plus usage counts excluding retired roadmaps and
-private scratches if Q1 chooses (b), and if Q4 chooses (a) a `Viewer` visibility test
-asserting orphan tags from discarded scratches and retired-roadmap-only tags are absent
-while a tag referenced only by a pinned active publication's snapshot JSONB is returned),
-empty tenant, cross-tenant isolation and `test_authorisation.py` `CALL_SPECS` matrix and
-sweeps.
+Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests (extending
+`test_tenant_lists_read.py` or a sibling suite, using test-local fixtures so existing
+revision-sensitive fixtures stay untouched) proving:
 
-## Open questions
-
-- **Q1**: Should each entry in `GET /tags` carry only `{ id, name }` (`RoadmapTagResponse`),
-  or also a tenant-wide active-draft item count (`usageCount`)? _Example: when a Product
-  Lead opens Tags on a new roadmap, `"Accessibility"` (used on 42 items across the
-  organisation) could rank above `"Legacy pilot 2024"` (used once)._
-  - (a) Return `{ id, name }` (`RoadmapTagResponse`, matching `GET /families`,
-    `GET /categories` and `GET /organisations`) (recommended) — reuses the existing wire
-    model with a single cheap index scan on `tags`, letting the editor show the current
-    roadmap's counts first and alphabetise other tenant tags.
-  - (b) Include `usageCount` (count of items on non-retired shared drafts referencing the
-    tag, excluding private scratches) — enables organisation-wide popularity ranking now
-    and anticipates `IDA-005` / `IDA-010`, at the cost of a join over `item_tags` +
-    `roadmaps` on every read.
-- **Q2**: With `CHO-082` capping ordinary API growth at `10,000` tags (and an over-cap
-  `roadmaps-import-sheets` migration able to start higher under `CHO-082` D7), should
-  `GET /tags` return all matching active tags in one response or add server-side
-  query/pagination parameters (`?q=`, `?limit=`)? _Example: a tenant with 800 short active
-  tags sends ~80 kB JSON once; at the 10,000 ceiling with max-length 100-code-point
-  English and Welsh names (`0008_organisations_and_tags.py`), a full response is roughly
-  3 MB in ASCII and up to ~9 MB with 4-byte UTF-8 characters, and `GET /tags` is
-  `no-store` and refetched after saves that create tags._
-  - (a) Return matching active tags in one response, sorted by
-    `lower(btrim(name_en)), id` (matching `GET /families` and `GET /categories`)
-    (recommended) — simplest contract for instant client-side filtering and exact
-    case-insensitive spelling matching in `TagsField` (`addTags` / `spelt`), small in
-    normal use (hundreds to low thousands of short tags); pagination/search can be added
-    backward-compatibly if a tenant approaches worst-case sizes or when `IDA-010`
-    arrives.
-  - (b) Add optional `?q=` substring search (bounded query length and `LIKE` wildcards
-    escaped; note that while the application access log names only the route template per
-    `ADR-018` / `apps/api/AGENTS.md`, edge request logs retain URL query strings, so
-    choosing `(b)` requires either recording `q` as a bounded exception in `ADR-018` or
-    carrying the search text outside the URL) and bounded cursor/`limit` pagination from
-    the start — bounds every response payload even at worst-case 10,000-entry or
-    over-cap-import sizes, at the cost of round-trip typeahead latency and breaking
-    client-side exact-spelling matching across unseen pages.
-- **Q3**: Should `GET /tags` stay active-only for now, or also support `?includeRetired=true`
-  and `retiredAt` matching `STY-244` D7?
-  - (a) Active-only for now (`RoadmapTagResponse` unchanged), adding retired reads when
-    `IDA-005` introduces tag retirement (recommended) — avoids exposing an unused query
-    parameter before any route can retire a tag.
-  - (b) Add `retiredAt` and `?includeRetired=true` now (matching `STY-244` D7) — aligns
-    `GET /tags` with `GET /categories` and `GET /organisations` (`GET /families` stays
-    active-only until `IDA-004`).
-- **Q4**: Should `GET /tags` return every active row in `public.tags`, or only active tags
-  referenced by an item on at least one non-retired shared draft or pinned active
-  publication? _Example: a Product Lead types an unannounced programme name as a tag,
-  Save resolves it via `POST /tags`, a co-lead's save conflicts, and the Lead discards
-  their scratch; or a tag is used only on a retired roadmap (`ADR-019` restricts retired
-  roadmaps to assigned leads and `roadmaps:edit-any` and keeps private scratches
-  owner-only). Because no route retires or renames tags yet (`IDA-005`), returning every
-  `tags` row exposes those labels permanently to Viewers and unassigned Leads, and lets
-  any `tags:edit` holder inject up to 10,000 arbitrary strings into every Lead's Tags
-  field via direct `POST /tags`._
-  - (a) Return only active tags referenced by an item on at least one non-retired shared
-    draft (`roadmaps.retired_at IS NULL` via `roadmap_items` + `item_tags`) or pinned
-    active publication (reading referenced tag IDs from the pinned snapshot JSONB)
-    (recommended) — closes tag-list enumeration for every member and all access for
-    Viewers, prevents discarded scratch labels and retired-only roadmap tags from leaking
-    or polluting other Leads' Tags fields via unassigned `POST /tags`, while `POST /tags`
-    match-or-create still prevents exact-spelling duplicates on Save (accepted residual:
-    existing `STY-144` `POST /tags` still lets a `tags:edit` holder confirm a guessed
-    exact name).
-  - (b) Return every active row in `public.tags` — simpler single-table scan and lets
-    newly minted tags appear immediately, at the cost of explicitly recording "every
-    tenant tag name is visible to every tenant member from creation" as a named residual
-    in `STY-252` Decisions and an `ADR-015`/`ADR-019` note.
+- **Deduplication & ordering**: an active tag on several items across one or more
+  non-retired roadmaps appears once; results order by distinct non-retired roadmap count
+  descending (a tag on many items of 1 roadmap ranks _below_ a tag on 1 item across 2
+  roadmaps), breaking equal roadmap counts by `lower(btrim(name_en))` (case- and
+  outer-space-insensitive; `tags.id` stays in SQL `ORDER BY` as a defensive total-order
+  tie-breaker even though `uq_tags_tenant_id_name_en_key` prevents folded-name ties on
+  valid rows), returning Welsh `name.cy` when set and `null` when absent
+- **Drafts-only visibility & `ADR-019`**: prove retired roadmaps are excluded from the
+  rank count by placing tag `"Alpha"` on 1 non-retired + 2 retired roadmaps and tag
+  `"Beta"` on 2 non-retired roadmaps and asserting `"Beta"` ranks above `"Alpha"`; a tag
+  referenced only by a retired roadmap is absent for `Viewer`, unassigned `Product Lead`,
+  assigned `Product Lead` and `Admin`; orphan active tags (e.g. from an abandoned or
+  conflicted save), tags referenced only in the caller's own or another person's private
+  scratch, retired tags (`retired_at IS NOT NULL`) still attached to a non-retired item,
+  and active tags removed from every non-retired shared draft even while still named by a
+  pinned active publication are all absent
+- **Empty tenant, headers & queryless parity**: empty tenant (and tenant holding only
+  orphan or retired tags) answers `200 OK` `{ "tags": [] }` with strict `RESPONSE_HEADERS`
+  and no `access-control-*` headers; unknown query parameters such as
+  `?includeRetired=true` are ignored (matching `GET /families`)
+- **Response-body cross-tenant isolation & authorisation matrix**: a dual-tenant member
+  reading Tenant A and Tenant B (each with distinct active attached tags in test-local
+  fixtures) receives the exact expected tags for each tenant (failing both an always-empty
+  `[]` response and any foreign-tag leak, under explicit `tenant_id` predicates plus
+  forced RLS), plus an explicit unknown-tenant slug `404` check (alongside
+  `test_authorisation.py`'s tenant dependency test); `test_authorisation.py` `CALL_SPECS`
+  covers `Admin`/`Product Lead`/`Viewer` `200`, ended/non-member `404`, anonymous `401`,
+  read-only `GET` zero-write and cross-tenant `404` sweeps without mutating
+  `ROADMAP_A_ID`
 
 ## Decisions
 
@@ -140,6 +105,70 @@ sweeps.
   read endpoint so Product Leads see and reuse existing tags across all roadmaps in the
   organisation (`STY-253`), reducing tag proliferation and laying groundwork for future
   tenant-wide tag search (`IDA-010`).
+- **D2** (owner, 2026-12-21, grilling R1 #1 & R2 #1a, with Opus): Return only active
+  (`retired_at IS NULL`) tags referenced by at least one item on a non-retired shared
+  draft (`item_tags` + `roadmaps` where `retired_at IS NULL`), identically for every
+  `tenant_member()` — dropping pinned-publication JSONB reads so fixed draft typos vanish
+  immediately and keeping `ADR-019` intact with no ADR amendment. _Accepted residuals:_
+  (1) abandoned/removed tags stay in `public.tags` (retired, never hard-deleted per
+  `ADR-015` Option 15 so past snapshots stay readable), so a Lead typing a hidden tag in
+  different case adopts its stored casing on Save via `POST /tags` (`200`) until
+  `IDA-005` adds rename; (2) unreferenced rows still count toward `CHO-082`'s `10,000`
+  cap (so `IDA-005`'s Admin view will need unused and retired tags); (3) existing
+  `STY-144` `POST /tags` reveals an exact matched tag's `{ id, name }` (`200`) or
+  `tag.retired` to `tags:edit` holders, and a `roadmaps:create` Lead can still attach
+  many tags or inflate a tag's rank across created roadmaps (`SCRATCH_MAX_ITEMS = 500`,
+  `SCRATCH_MAX_LINKS = 100`), attributable via `change_sets` and removable on the
+  roadmaps. Changes: S1.
+- **D3** (owner, 2026-12-21, grilling R2 #2c, with Opus): Keep `RoadmapTagResponse { id, name }`
+  unchanged (no `usageCount` field) and order `GET /tags` by distinct non-retired
+  roadmaps descending, then `lower(btrim(name_en))`, then `id`
+  (`COUNT(DISTINCT it.roadmap_id) DESC, lower(btrim(t.name_en)), t.id`). Surfaces widely
+  shared themes above rare near-duplicates without letting one item-heavy roadmap
+  outrank cross-organisation tags or mixing unsaved local counts with saved org counts in
+  `TagsField`, fitting `STY-253` Q1(a) (_"in `STY-252`'s order"_). Changes: S1.
+- **D4** (owner, 2026-12-21, grilling R1 #3a & R2 #2c, with Opus): Return all matching
+  active tags in one unpaged response with no query parameters, ordered per D3. Preserves
+  synchronous client-side `spelt()` matching for normalised tags in `TagsField`
+  (imported uncollapsed-whitespace tags are handled by `STY-253` D2), keeps over-cap
+  `roadmaps-import-sheets` imports readable (`CHO-082` D7), and keeps search text out of
+  URLs and edge logs (`ADR-018`, analogous to `TM-15`). Uncompressed JSON is ~5–80 kB for
+  50–800 short tags (~2.7 MB ASCII / ~8.7 MB unescaped 4-byte UTF-8, higher with JSON
+  escaping, at `CHO-082`'s 10,000 cap); server-side optimisation stays additive later.
+  Changes: S1.
+- **D5** (owner, 2026-12-21, grilling R1 #4a, with Opus): Stay active-only
+  (`retired_at IS NULL`) with `RoadmapTagResponse` unchanged (no `retiredAt`, no
+  `?includeRetired=true`), matching `STY-244` D7 and `GET /families`; items, scratches,
+  snapshots and `roadmap.conflict` already embed full tags inline, and `IDA-005` needs
+  unreferenced retired tags too. Unknown query parameters are ignored (matching
+  `GET /families`); `STY-244` is dropped from `Depends on`. Changes: S1.
+- **D6** (agent, 2026-12-21, grilling R1–R2 audit with Opus): Mount `GET /tags`
+  (`TagsResponse { tags: list[RoadmapTagResponse] }`) in `routes/lists.py` (`ListsService`
+  - `TenantListsRepository`), running one relational SQL query with explicit `tenant_id`
+    predicates on every table (`t.tenant_id = :tenant_id`, `it.tenant_id = :tenant_id`,
+    `r.tenant_id = :tenant_id`, joining `roadmaps` `ON r.tenant_id = it.tenant_id AND r.id = it.roadmap_id AND r.retired_at IS NULL`,
+    omitting `roadmap_items` via `item_tags`'s composite FK). No `begin_one_snapshot`
+    (single statement), no new `item_tags` index (revisit if tenant `item_tags` volume
+    grows; accepted availability residual: aggregate work scales with tenant `item_tags`
+    rows rather than the 10,000-tag output cap, bounded by the 10 s `statement_timeout` —
+    record an `EXPLAIN` check in Delivery), zero new `ErrorCode`s, zero Alembic migration,
+    strictly read-only (`README.md`). Cache invalidation after committed saves (not
+    `resolveTags`) is pinned in `STY-253` D2.
+
+## Starting point
+
+Audited at `26cd610bf`:
+
+- `routes/lists.py`, `services/lists.py` and `repositories/lists.py` already hold
+  `RoadmapTagResponse` / `RoadmapTag` / `tag_response` / `tag_entry` and the three
+  existing list `GET` routes.
+- `ItemTag` (`models.py:1248`, composite FK helper `:1209`; `0010_roadmap_items.py:199-232`)
+  carries `roadmap_id` directly, and `roadmaps_app` holds `SELECT` on `tags`, `item_tags`
+  and `roadmaps` (`test_schema_and_privileges.py:110-118`), so zero migration is needed.
+- Extend `test_tenant_lists_read.py` (or a sibling test file) with test-local fixtures
+  for ordering, visibility and dual-tenant response-body isolation; add `GET /tags` to
+  `test_authorisation.py` `CALL_SPECS` without modifying `ROADMAP_A_ID` (which existing
+  scratch and snapshot-revision tests depend on).
 
 ## Out of scope
 

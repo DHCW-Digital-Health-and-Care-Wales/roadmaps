@@ -1,0 +1,5 @@
+interface:
+  display_name: "Merge It"
+  short_description: "Raise a PR for the current change and babysit it through merge"
+policy:
+  allow_implicit_invocation: false

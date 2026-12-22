@@ -1,0 +1,5 @@
+interface:
+  display_name: "Merge It Without Review"
+  short_description: "Raise and merge a PR without the independent review lanes"
+policy:
+  allow_implicit_invocation: false

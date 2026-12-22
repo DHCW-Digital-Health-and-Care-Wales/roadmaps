@@ -120,14 +120,17 @@ review):
   whitespace (`COLLAPSED_TEXT` + `VISIBLE_TEXT`, `CHO-080` D8), and retired categories and
   organisations are read via `?includeRetired=true` (`tenant_member()`, default `false`)
   with required-nullable `retiredAt` on `RoadmapCategoryResponse`/`RoadmapOrganisationResponse`
-  (`STY-244` D7–D8), `GET /tags` returns active tags on at least one non-retired
+  (`STY-244` D7–D8), and `GET /tags` returns active tags on at least one non-retired
   shared draft as `{ id, name }`, active-only with no query params, ordered by distinct
   non-retired roadmap count descending then `lower(btrim(name_en)), id` (`STY-252`
-  D2–D6), and `STY-078` extracts one shared `SidePanel` shell (`components/layout/side-panel.tsx`,
-  composing `DialogContent position="right"` with uniform `disablePointerDismissal` and
-  required `finalFocus`), migrates all six existing side panels onto it, deletes `FormDialog`
-  and deletes `roadmaps.edit.surface` completely (`STY-078` D3–D5); among `STY-242`–`STY-247`
-  only `STY-245` Q4 (lost-answer replay) remains open for story grilling.
+  D2–D6); among `STY-242`–`STY-247` only `STY-245` Q4 (lost-answer replay) remains open
+  for story grilling.
+- **Settled in `STY-078` grilling (owner, 2026-12-22)**: extract one shared `SidePanel`
+  shell (`components/layout/side-panel.tsx`, composing `DialogContent position="right"`
+  with uniform `disablePointerDismissal` including Version history and required
+  `finalFocus`), migrate all six existing side panels onto it, delete `FormDialog`, and
+  remove `roadmaps.edit.surface` from production code and tests while leaving any
+  previously stored browser value unread (`STY-078` D3–D5).
 
 API records follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and

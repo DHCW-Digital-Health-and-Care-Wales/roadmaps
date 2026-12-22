@@ -24,7 +24,7 @@ Domain family input/edit types and `ApiRoadmapRepository` support for optional W
 **When** they choose Add a family or Change on an existing family
 **Then**:
 
-- The form opens in the settled `SidePanel` right-hand side panel (`DialogContent position="right"`) on desktop/tablet (and bottom sheet on phones) rather than inline inside the list or card, keeping pinned header/footer actions, Escape/close behaviour and opener focus return (`STY-078`, `EPC-011`)
+- The form opens in `FormDialog`'s settled right-hand side panel on desktop/tablet (and bottom sheet on phones) rather than inline inside the list or card, keeping pinned header/footer actions, Escape/close behaviour and opener focus return (`STY-078`, `EPC-011`)
 - The list-entry panel shell, blast-radius confirmation and per-field conflict-review primitives are extracted cleanly so `STY-245`, `STY-246` and `STY-247` reuse them without duplicating dialog, confirmation or conflict scaffolding
 - Cancelling, closing or saving returns focus cleanly to the opener or updated row with zero regressions in Google Sheets mode (including copied-cell atomic rewrites and `members-changed` / `row-changed` conflict recovery)
 
@@ -63,7 +63,9 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for optional Welsh famil
 
 ## Open questions
 
-- **Upstream blockers**: None — `shared-lists-ux-analysis` (D3), `STY-242` (`Proposed`, D7–D9) and `STY-078` (`Proposed`, D3–D5) are all settled. `STY-248` awaits its own story grilling pass to confirm remaining delivery details before moving to `Proposed`.
+- **Q4**: Should the top section tabs (`Families | Categories | Organisations`, `shared-lists-ux-analysis` D3) and right-aligned `+ Add a family` toolbar ship in `STY-248` across both Sheets and API modes (leaving Categories and Organisations read-only until `STY-245`/`STY-246`), or wait until `STY-245` adds the first second editable list?
+- **Q5**: On saving or cancelling a family side panel, how should focus return (`finalFocus` to the opener vs section notice / updated row), and how should Google Sheets mode present blast-radius confirmation without `GET /families/{familyId}/usage`?
+- **Upstream blockers**: None — `shared-lists-ux-analysis` (D3), `STY-242` (`Proposed`, D7–D9) and `STY-078` (`Proposed`, D3–D5) are all settled.
 
 ## Decisions
 

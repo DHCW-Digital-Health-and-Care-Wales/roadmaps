@@ -92,6 +92,7 @@ They differ only in where the popup sits and how it animates. A side panel is th
    side panel, including `SnapshotHistoryPanel` (Version history).
 7. **Unchanged:** a phone (under 640px). The dialog rises from the foot of the screen
    at full width and scrolls as one piece, whichever way of editing is chosen.
+   _(`STY-078` removes the trial choice; phones keep the same full-width bottom sheet.)_
 
 ## Shared assumptions and contracts
 

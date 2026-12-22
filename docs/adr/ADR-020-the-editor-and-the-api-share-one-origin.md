@@ -1,7 +1,7 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-17, STY-120)
+- Date: 2026-11-21 (last amended 2026-12-21, STY-120)
 
 ## Binding rules
 
@@ -43,9 +43,11 @@ _Synced through: STY-120 amendments; sections below are authoritative on conflic
   - _Public (`200`)_: `public, max-age=300` (5-minute window after publish, unpublish,
     redaction or list rename), `Access-Control-Allow-Origin: *`,
     `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
-    `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (until `STY-120`). Public
-    `404`/`5xx` send `Access-Control-Allow-Origin: *` and `no-store`; `OPTIONS` returns
-    `405` (_STY-157_).
+    `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (`STY-120` D7). Cloud CDN
+    uses `USE_ORIGIN_HEADERS`, `serve_while_stale = 0`, excludes query strings from cache
+    keys, and runs no runtime API invalidation (manual operator purge for emergency
+    redaction). Public `404`/`5xx` send `Access-Control-Allow-Origin: *` and `no-store`;
+    `OPTIONS` returns `405` (_STY-157_, _STY-120_).
 - **Bounded 422s**: 422s use ADR-017's envelope without submitted input (`input`, `msg`,
   `ctx`, `url`, forbidden key), keeping `{loc, type}`, trimming trailing `extra_forbidden`
   keys, never walking private internals. `params.errors` caps at 25 (`"truncated": true`
@@ -61,13 +63,16 @@ _Synced through: STY-120 amendments; sections below are authoritative on conflic
   per object and requires one string alias per field (no by-name, `AliasChoices`,
   `AliasPath`) when forbidding extras; nested `list` items and JSON parsing stay within
   the 1 MiB limit (_DEF-040_, _DEF-043_, _CHO-094_, _Consequences_).
-- **Rate limits and invitation cap**: Edge Cloud Armor enforces per-address limits on
-  sign-in and public read alongside a public CDN and capped instances (`EPC-023`); non-LB
-  environments hold no real data; unauthenticated failures write no PostgreSQL counters.
-  Per-admin caps wait until emailed; creates and expired `reissue` immediately cap valid
-  pending invitations at 100 per tenant under `'access'` lock
-  (`409 invitation.pending_limit_reached`), allowing 1-for-1 valid `reissue` at 100
-  (_Decision_, _STY-110_).
+- **Rate limits and invitation cap**: Edge Cloud Armor enforces decoded-path
+  (`request.path.urlDecode()`) per-`IP` limits (`throttle` on editor routes for shared
+  NAT; origin limits on public CDN cache misses, accepted `STY-120` D15; no preconfigured
+  ModSecurity body WAF, OWASP ASVS/API Top 10/NCSC TLS mapped) alongside a public CDN,
+  restricted `europe-west2` LB + Cloud Run request-log isolation (`_Default` excluded)
+  and capped instances (`EPC-023`, `STY-120`); non-LB environments hold no real data;
+  unauthenticated failures write no PostgreSQL counters. Per-admin caps wait until
+  emailed; creates and expired `reissue` immediately cap valid pending invitations at 100
+  per tenant under `'access'` lock (`409 invitation.pending_limit_reached`), allowing
+  1-for-1 valid `reissue` at 100 (_Decision_, _STY-110_, _STY-120_).
 
 ## Context
 
@@ -289,15 +294,34 @@ a per-admin invitation creation rate cap remains deferred until invitations are 
 
 ### STY-120 amendments
 
-From the owner's `STY-120` grilling (2026-12-17, Q2; `STY-120` D4, `STY-240` D2). Where
-this retires _STY-118 amendments_'s pending DNS-boundary condition for HSTS, it holds; the
-rest stands.
+From the owner's `STY-120` grilling (2026-12-17 Q2 and 2026-12-21 Rounds 1–2, with Opus;
+`STY-120` D4, D6, D7, D12, D14, D15; `STY-240` D2; split into `STY-254`–`STY-258`). Where
+this retires _STY-118 amendments_'s pending DNS-boundary condition for HSTS and _STY-157
+amendments_'s `ETag` deferral, and pins the Cloud CDN and Cloud Armor contract, it holds;
+the rest stands.
 
-- **HSTS stays `max-age=31536000` without `includeSubDomains` or `preload`**: the editor
-  and public-read hosts live as separate subdomains under a delegated subdomain of a
-  shared parent registrable domain (`STY-240`), so HSTS `preload` cannot apply and every
+- **HSTS stays `max-age=31536000` without `includeSubDomains` or `preload`** (D4): the
+  editor and public-read hosts live as separate subdomains under a delegated subdomain of
+  a shared parent registrable domain (`STY-240`), so HSTS `preload` cannot apply and every
   HTTPS response keeps `Strict-Transport-Security: max-age=31536000` permanently (already
   emitted by `apps/api/src/roadmaps_api/middleware.py`).
+- **Public-read Cloud CDN uses 5-minute TTL only, with no `ETag` and no runtime API
+  invalidation** (D7): Cloud CDN runs with `USE_ORIGIN_HEADERS` (keeping
+  `Cache-Control: public, max-age=300`), `serve_while_stale = 0` (overriding Google's
+  86,400 s default), and query strings excluded from the cache key. `ETag`/`304` stays
+  omitted (closing _STY-157 amendments_'s deferral), and the editor API makes no runtime
+  `invalidateCache` calls (manual `gcloud compute url-maps invalidate-cdn-cache` is
+  documented for emergency PII redaction, noting it does not clear end-user browsers).
+- **Cloud Armor rate limits, OWASP/NCSC mapping and request-log isolation** (D6, D12,
+  D14, D15): backend policies match routes on `request.path.urlDecode()`, key on `IP`
+  (never `XFF_IP`), use `throttle` on the editor host (shared corporate NAT), place
+  `/health` and `/ready` `deny(404)` rules ahead of throttles, use a separate `deny`
+  catch-all `404` backend service, provision IPv4 only (`A` records), map OWASP ASVS /
+  OWASP API Security Top 10 / NCSC TLS controls across code and edge with no preconfigured
+  ModSecurity WAF rules, and accept that backend policies evaluate only on Cloud CDN cache
+  misses. Both Load Balancer and Cloud Run `run.googleapis.com/requests` logs route to a
+  restricted `europe-west2` log bucket excluded from `_Default` (30-day unlocked retention
+  in `STY-257`; final retention reconsidered in `STY-122`).
 
 ## Consequences
 

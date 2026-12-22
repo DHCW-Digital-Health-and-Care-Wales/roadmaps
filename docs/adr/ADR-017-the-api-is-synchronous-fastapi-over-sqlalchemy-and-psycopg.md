@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-18, STY-221)
+- Date: 2026-11-21 (last amended 2026-12-21, STY-120)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-120 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -31,7 +31,9 @@ _Synced through: STY-221 amendments; sections below are authoritative on conflic
 - **Database waits**: engine deadlines bound route waits except frozen DB processes
   (unbounded on routes; only `/ready`'s thread bounds them, `503 service.not_ready`);
   failed waits: `503 service.unavailable`. Jobs drop statement/lock limits; migrations
-  keep libpq defaults; TCP limits exclude Unix sockets.
+  keep libpq defaults; TCP limits hold on hosted Cloud SQL via direct Private-IP TCP with
+  `psycopg` 3, `sslmode=verify-ca` and metadata-server IAM tokens (no Unix-socket proxy
+  connector; `STY-120` D10).
 - **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`
   (`<key>:<scope>` shares hash); `'lists'`/`'access'` bind `"op"`/path ID.
   `POST /roadmaps` takes client `UUID7` `id`, replays `201` (retired-row visibility).
@@ -46,8 +48,8 @@ _Synced through: STY-221 amendments; sections below are authoritative on conflic
   non-public `no-store`; all send `nosniff`, CSP, same-origin policy and body limit.
 - **Public read**: keyless `/api/v1/public/{tenantSlug}/roadmaps` (`*` CORS,
   credential-free), publications/lists in one `REPEATABLE READ READ ONLY` tx: natural
-  keys (no UUIDv7s), `COLLATE "C"`, bilingual OGL v3.0/`Link`, `max-age=300` (no
-  `ETag`, `STY-120`), `404 request.not_found` on unknown/malformed slugs (malformed
+  keys (no UUIDv7s), `COLLATE "C"`, bilingual OGL v3.0/`Link`, `max-age=300` (no `ETag`,
+  closed `STY-120` D7), `404 request.not_found` on unknown/malformed slugs (malformed
   pre-DB), empty `200` `roadmaps: []`.
 - **Migrations and roles**: upgrade-only `0001_<slug>` Alembic runs as `roadmaps_owner`
   before serving (backward-compatible, explicit grants, CI checks). `bootstrap.sql`
@@ -611,6 +613,22 @@ amendments_ above, it holds; the rest stands.
   `roadmap_scratch.unreadable` with `tenant_id`, `person_id`, `roadmap_id` (added to
   `logs.py`'s `ALLOWED_EXTRA_FIELDS` for parsed row UUIDs alone, never raw path text) and
   `reason`, never payload text.
+
+### STY-120 amendments
+
+From the owner's `STY-120` grilling (2026-12-21 Rounds 1–2, with Opus; `STY-120` D7, D10,
+split into `STY-254`–`STY-258`). Where this refines _CHO-049 amendments_ and closes
+_STY-157 amendments_'s `ETag` deferral, it holds; the rest stands.
+
+- **Direct Private-IP TCP IAM auth preserves `CHO-049` deadlines** (D10): on Cloud Run
+  with a non-loopback database host, the API, `migrate` and `purge` connect directly over
+  private-IP TCP using `psycopg` 3 with `sslmode=verify-ca` (`GOOGLE_MANAGED_INTERNAL_CA`)
+  and short-lived GCE metadata-server OAuth2 tokens in one shared SQLAlchemy `do_connect`
+  hook, rejecting `cloud-sql-python-connector[psycopg]` whose local Unix-domain socket
+  proxy thread defeats `tcp_user_timeout`, TCP keepalives and `connect_timeout`.
+- **No `ETag`/`304` on the public read** (D7): closes _STY-157 amendments_'s deferral;
+  Cloud CDN serves `Cache-Control: public, max-age=300` with `serve_while_stale = 0` and
+  query strings excluded from the cache key (`ADR-020` _STY-120 amendments_).
 
 ## Consequences
 

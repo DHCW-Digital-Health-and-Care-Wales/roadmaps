@@ -1,11 +1,11 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
 - Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
-- Date: 2026-12-01 (last amended 2026-12-08, STY-162)
+- Date: 2026-12-01 (last amended 2026-12-21, STY-120)
 
 ## Binding rules
 
-_Synced through: STY-159 amendments, STY-162; sections below are authoritative on conflict._
+_Synced through: STY-159 amendments, STY-162, STY-120 amendments; sections below are authoritative on conflict._
 
 - **Keyless GCP, zero GitHub creds**: Cloud Build builds and Cloud Build/Deploy promotes
   under keyless user-managed SAs (Terraform under `infra/`). GitHub Actions runs CI only
@@ -61,9 +61,16 @@ _Synced through: STY-159 amendments, STY-162; sections below are authoritative o
   stays closed until scheduled `policy-check`, `DEF-047` D5). Public checks expose `dev`
   project ID/trigger name (`STY-119` D6); Cloud-Build-only regions go unread
   (`STY-126`); token outcomes stay in DHCW's private governance record (`STY-126` D8).
-  `pre-prod` awaits Phase 1 sign-off before API deploy (`STY-120` D2) and `STY-122`
-  (purges, security-event export, alerting) before real data; ADR-007 serves GitHub Pages
-  until EPC-028.
+  `pre-prod` and `prod` use `infra/bootstrap-env/`, per-environment `infra/org-policies.json`
+  (`run.allowedIngress = internal-and-cloud-load-balancing` with `invoker_iam_disabled = true`,
+  leaving `run.managed.requireInvokerIam` on `dev` alone and zero waivers on
+  `pre-prod`/`prod`), provenance-verified digest copies into each project's own immutable
+  Artifact Registry, split VPC egress (`roadmaps-public` and `api:migrate` sealed off
+  from the internet; editor `PRIVATE_RANGES_ONLY` accepted as a named residual risk until
+  `prod` real data/Entra), and passwordless IAM Data API `bootstrap.sql` (ephemeral
+  `postgres` password fallback; `STY-120` D5, D10, D11, D13). `pre-prod` awaits Phase 1
+  sign-off before API deploy (`STY-120` D2) and `STY-122` (purges, security-event export,
+  alerting) before real data; ADR-007 serves GitHub Pages until EPC-028.
 
 ## Context
 
@@ -115,8 +122,9 @@ chose to release.
 
 The controls that carry this out (separate build and deploy identities, the provenance
 check, the approval account kept out of agents' reach, the GitHub connection's token)
-are EPC-023's stories: `STY-124`–`STY-126` (superseding `STY-119`) for `dev`, `STY-120`
-for the edge, `STY-121` for `pre-prod` and `prod`.
+are EPC-023's stories: `STY-124`–`STY-126` (superseding `STY-119`) for `dev`,
+`STY-254`–`STY-258` (superseding `STY-120`) for the edge and `pre-prod`, and `STY-121`
+for `prod` and promotion.
 
 ### STY-119 amendments
 
@@ -242,6 +250,41 @@ From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulti
   set `["DATA_WRITE"]` only (excluding `ADMIN_READ` and `DATA_READ`) to feed the seventh
   guard alert in `infra/bootstrap/alerts.tf` (matching `serviceName` and `methodName` with no
   `logName` clause).
+
+### STY-120 amendments
+
+From the owner's `STY-120` grilling (2026-12-21 Rounds 1–2, with Opus; `STY-120` D5,
+D8–D11, D13, D16, split into `STY-254`–`STY-258`); the rest of _Decision_ and the
+amendments above stands.
+
+- **Per-environment organisation policies and LB-fronted backend auth** (D5):
+  `infra/org-policies.json` splits per environment without adding waivers to `pre-prod`
+  or `prod` (`STY-121` D6). `dev` keeps `constraints/run.managed.requireInvokerIam`;
+  `pre-prod` and `prod` set `invoker_iam_disabled = true` on their two LB-fronted Cloud
+  Run services (leaving `constraints/iam.allowedPolicyMemberDomains` untouched everywhere
+  with zero `allUsers` exceptions), paired with `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`,
+  `default_uri_disabled = true`, and project-enforced `constraints/run.allowedIngress` =
+  `internal-and-cloud-load-balancing`.
+- **Reusable `infra/bootstrap-env/` and project-local immutable Artifact Registry** (D10,
+  D16): non-`dev` projects bootstrap from `infra/bootstrap-env/` (adopting `STY-240`'s
+  `$PROJECT_ID-bootstrap-state` without `dev`'s IAP or auto-apply triggers) and hold their
+  own `--immutable-tags` Artifact Registry repository; promotion copies provenance-verified
+  digests into the target project's registry rather than granting cross-project pull access
+  on `dev`.
+- **Split VPC egress and named editor residual risk** (D13): `roadmaps-public` and
+  `api:migrate` run on an isolated `/26`+ subnet with Direct VPC Egress `ALL_TRAFFIC`, no
+  Cloud NAT, Private Google Access OFF and a firewall allowing only `tcp:5432` to the
+  Cloud SQL PSA range (zero internet egress); `roadmaps` (editor) uses
+  `PRIVATE_RANGES_ONLY` with unrestricted outbound internet egress accepted as a named
+  residual risk until `prod` real data or Entra (when Cloud NGFW Standard FQDN rules +
+  Cloud NAT are revisited).
+- **Passwordless IAM `bootstrap.sql` via Cloud SQL Data API** (D11): hosted
+  `bootstrap.sql` runs passwordlessly via Cloud SQL Data API (`--auto-iam-authn`) as a
+  temporary operator `CLOUD_IAM_USER` granted `cloudsqlsuperuser` (`SET ROLE
+cloudsqlsuperuser`), removing the temporary user and disabling Data API (`DISALLOW_DATA_API`)
+  immediately afterwards; an ephemeral rotated `postgres` password (deleted after the run)
+  is the fallback if live proof shows Data API or `cloudsqlsuperuser` cannot complete it,
+  and an IAP-tunnelled private VM only if DHCW blocks Data API.
 
 ## Consequences
 

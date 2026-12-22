@@ -1,0 +1,134 @@
+# STY-256: `pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret
+
+- **Status**: Proposed — split from `STY-120` (D3, D5, D8–D11, D13, D16) after Round 1–2 grilling with Opus
+- **Type**: Feature + Docs
+- **Area**: Infrastructure + CI/CD + Docs
+- **Epic**: EPC-023-hosting-and-infrastructure-security
+- **Depends on**:
+  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard)
+- **Binding ADRs**: ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-023 amendments, ADR-020, ADR-021 §STY-120 amendments
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Defines the `pre-prod` foundation Terraform stack and updates the single-container Cloud
+Run service module: standalone VPC with two isolated subnets and Private Service Access,
+private-IP Cloud SQL for PostgreSQL 18 (`ENTERPRISE`, dedicated core, zonal, per-instance
+CA, Data API off by default), `roadmaps` and `roadmaps-public` Cloud Run services behind
+nullable apply-order image guards, the permanent `api:migrate` Cloud Run Job, and
+`pre-prod`'s Google Workspace OAuth Secret Manager shell with Data Access audit logging.
+Runs zero live GCP changes; edge and live proof follow in `STY-257` and `STY-258`.
+
+## Scope
+
+Updated `infra/modules/cloud-run-service/`, new `infra/envs/pre-prod/` foundation files
+(networking, Cloud SQL, IAM DB users, Secret Manager shells, audit logging, Cloud Run
+services and migration job, effective org-policy and ADR-018 checks), mocked `terraform
+test` suites, and hosting runbook procedures for `bootstrap.sql` and OAuth secret
+rotation.
+
+## Acceptance criteria
+
+### S1: Single-container Cloud Run module enforces LB-only ingress, disabled `run.app`, wider probes and ADR-018 guards (STY-120 D5, D10)
+
+**Given** `infra/modules/cloud-run-service/`
+**When** `infra/ci/verify.sh` runs
+**Then** the module defines exactly one container, sets `invoker_iam_disabled = true`,
+`ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` and `default_uri_disabled = true`
+(removing the unused `invokers` variable and binding), configures Direct VPC Egress,
+mounts the Cloud SQL server CA via a regional Secret Manager volume and optional Secret
+Manager env secrets, sets the `/ready` startup probe to `timeout_seconds = 3`,
+`period_seconds = 5`, `failure_threshold = 48` with explicit `Host`, and fails Terraform
+validation on `ROADMAPS_ENV` other than `production` or unset, on
+`ROADMAPS_LOCAL_MOCK_OIDC_URL`, or on any non-digest image reference.
+
+### S2: Standalone VPC and two subnets isolate `roadmaps-public` and `api:migrate` from the internet (STY-120 D13)
+
+**Given** `infra/envs/pre-prod/`
+**When** `infra/ci/verify.sh` runs
+**Then** Terraform declares a custom VPC (no default network, `EPC-023` F3), Private
+Service Access peering for Cloud SQL, and two `/26` or larger `europe-west2` subnets:
+
+- an editor subnet for `roadmaps` using Direct VPC Egress `PRIVATE_RANGES_ONLY` (accepting
+  unrestricted outbound internet egress as a named residual risk until `prod` real data /
+  Entra); and
+- an isolated subnet for `roadmaps-public` and `api:migrate` with Private Google Access
+  OFF, no Cloud NAT, Direct VPC Egress `ALL_TRAFFIC`, and VPC egress firewall rules
+  denying all egress except `tcp:5432` to the Cloud SQL Private Service Access range.
+
+### S3: Private-IP Cloud SQL PostgreSQL 18 enforces Enterprise edition, dedicated core, verified CA and IAM logins (STY-120 D9, D10, D11)
+
+**Given** `infra/envs/pre-prod/`
+**When** `infra/ci/verify.sh` runs
+**Then** Cloud SQL is configured as `POSTGRES_18` in `europe-west2` with explicit
+`edition = "ENTERPRISE"`, `tier = "db-custom-1-3840"`, `availability_type = "ZONAL"`,
+private IP only (public IP disabled, `EPC-023` F3), `ssl_mode = "ENCRYPTED_ONLY"`,
+`server_ca_mode = "GOOGLE_MANAGED_INTERNAL_CA"`, `cloudsql.iam_authentication = on`,
+`data_api_access = "DISALLOW_DATA_API"`, Google-managed encryption (no CMEK, `STY-121`
+D4), and `CLOUD_IAM_SERVICE_ACCOUNT` users for editor runtime, public-read runtime and
+migrations (each SA holding `roles/cloudsql.instanceUser` and zero password secrets), with
+the instance's server CA certificate provisioned into its own `europe-west2` Secret
+Manager secret readable by those three SAs alone.
+
+### S4: Nullable image guards, `api:migrate` job, OAuth secret shell and org-policy precondition enforce D2 and apply order (STY-120 D2, D8, D10)
+
+**Given** `infra/envs/pre-prod/`
+**When** `migration_image` and `service_image` are `null` (pre-sign-off / pre-bootstrap
+apply) versus set to provenance-verified digests from `pre-prod`'s Artifact Registry
+**Then** the stack fails closed if any `pre-prod` policy in `infra/org-policies.json`
+(`iam.disableServiceAccountKeyCreation`, UK-only `gcp.resourceLocations`,
+`run.allowedIngress = internal-and-cloud-load-balancing`) is not enforced (zero waivers,
+`STY-121` D6)
+**And** with both digests `null`, only non-API infrastructure (VPC, Cloud SQL, Secret
+Manager shells and audit logs) is planned; `api:migrate` is created only once
+`migration_image` is set, and `roadmaps` / `roadmaps-public` only once `service_image` is
+set
+**And** the Google Workspace OAuth client secret is a `europe-west2` Secret Manager shell
+(version created out of band, never in Terraform state) with per-secret
+`roles/secretmanager.secretAccessor` granted to `pre-prod`'s editor runtime SA alone and
+Secret Manager Data Access audit logs enabled
+**And** `docs/operations/google-cloud-hosting.md` documents the passwordless IAM
+`bootstrap.sql` procedure (`SET ROLE cloudsqlsuperuser` via Data API, temporary user
+removal and Data API disable, plus ephemeral `postgres` password and IAP-tunnelled private
+VM fallbacks) and the Google OAuth secret rotation runbook.
+
+## Tests
+
+- Mocked `terraform test` suites in `infra/modules/cloud-run-service/tests/` and
+  `infra/envs/pre-prod/tests/` covering ADR-018 env/image validation refusals, nullable
+  `migration_image`/`service_image` staging, two-subnet firewall isolation and `pre-prod`
+  org-policy precondition evaluation (no literal-attribute copy tests per `infra/AGENTS.md`).
+- `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`.
+
+## Decisions
+
+- **D1** (owner, 2026-12-21, `STY-120` D8, D9, D11, D13, Opus consulted): bring `pre-prod`'s
+  Google OAuth secret shell, per-secret IAM, Secret Manager Data Access logs and rotation
+  runbook forward from `STY-121`; size Cloud SQL as `ENTERPRISE` / `db-custom-1-3840` /
+  `ZONAL`; seal `roadmaps-public` and `api:migrate` off from the internet while accepting
+  editor `PRIVATE_RANGES_ONLY` egress as a named residual risk until `prod` real data /
+  Entra.
+- **D2** (agent, 2026-12-21, `STY-120` D10, Opus consulted): mount the per-instance Cloud
+  SQL CA cert via its own regional Secret Manager volume (Cloud Run cannot mount plain env
+  vars as files); use nullable `migration_image` and `service_image` digest variables to
+  enforce D2's Phase 1 gate and the bootstrap → migrate → serve apply order; remove unused
+  `invokers` from `infra/modules/cloud-run-service/`.
+
+## Starting point
+
+Audited at `26cd610bf`:
+
+- `infra/modules/cloud-run-service/` has zero callers in `infra/` today, so removing
+  `invokers` and updating its defaults breaks no existing stack.
+- PostgreSQL 16+ defaults `google_sql_database_instance.edition` to `ENTERPRISE_PLUS` if
+  omitted, which rejects `db-custom-*` tiers at apply time — `edition = "ENTERPRISE"` must
+  be set explicitly.
+
+## Out of scope
+
+- Load balancer, Certificate Manager, Cloud Armor, Cloud CDN and restricted edge/Cloud Run
+  request logging (`STY-257`).
+- Live `pre-prod` apply and proof (`STY-258`).
+- Regional HA, PITR, restore drill, `prod` stack, Cloud Deploy promotion and `policy-check`
+  automation (`STY-121`, `CHO-115`).

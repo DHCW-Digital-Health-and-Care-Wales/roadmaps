@@ -51,11 +51,15 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   with overrides via JIT/two-person approval, an alert on any modification to job
   definitions, and a written break-glass runbook.
 - **Audit and security log export**: enable Cloud Run Data Access audit logs and Cloud SQL /
-  Secret Manager Data Access audit logs; export API structured security events, edge request
-  logs (restricted access) and audit logs to a retention-locked log bucket (2-year default
-  until the data protection assessment confirms retention); demonstrate the
-  `platform_audit_log.execution_id` → Cloud Audit Logs IAM principal join on a real job
-  execution before real data (ADR-019 precondition).
+  Secret Manager Data Access audit logs; export API structured security events and Cloud
+  Audit Logs to a retention-locked log bucket (2-year default until the data protection
+  assessment confirms retention); confirm during grilling whether raw Load Balancer and
+  Cloud Run `run.googleapis.com/requests` logs — which carry client IP addresses and OIDC
+  callback `code`/`state` and are already routed to a restricted 30-day unlocked
+  `europe-west2` bucket excluded from `_Default` in `STY-257` (`STY-120` D14) — should
+  keep a shorter retention window rather than joining ADR-018's 2-year security-event
+  export; demonstrate the `platform_audit_log.execution_id` → Cloud Audit Logs IAM
+  principal join on a real job execution before real data (ADR-019 precondition).
 - **Scheduled retention jobs**: Cloud Scheduler triggering single-purpose Cloud Run Jobs
   (`roadmaps-purge-transactions`, `roadmaps-purge-sessions`, `roadmaps-purge-invitations`
   and future scratch expiry) under the purge SA, whose IAM DB login is granted the

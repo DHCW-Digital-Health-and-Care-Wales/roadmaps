@@ -327,7 +327,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 - Custom domain, HTTPS Load Balancer, Cloud Armor, HSTS `includeSubDomains`/`preload` and
   Cloud CDN:
-  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 - Public read API endpoints themselves:
   [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 

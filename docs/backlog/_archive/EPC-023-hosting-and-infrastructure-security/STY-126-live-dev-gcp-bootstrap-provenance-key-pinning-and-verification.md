@@ -319,7 +319,7 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - `pre-prod` and `prod` environments, Cloud SQL, VPC, custom domain, Load Balancer, Cloud
   Armor, CDN and Google Workspace OIDC:
-  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),
   [STY-121](../../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
 - Platform operator jobs, scheduled purges, 2-year audit export and DHCW security
   alerting:

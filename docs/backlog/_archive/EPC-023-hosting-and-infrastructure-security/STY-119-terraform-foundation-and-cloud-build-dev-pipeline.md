@@ -651,7 +651,7 @@ or any cookie but the API's own auth cookies
   D4).
 - Cloud SQL, the VPC and Private Service Access, the migration job, the `pre-prod` project,
   custom domain, External HTTPS Load Balancer, Cloud Armor and Cloud CDN:
-  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 - The `prod` GCP project, Cloud Deploy promotion pipeline and Google Workspace
   OIDC client/Secret Manager:
   [STY-121](../../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).

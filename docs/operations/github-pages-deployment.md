@@ -191,8 +191,10 @@ the live site until the next deploy, so a take-down is:
      description; it is in none of them.
 4. If the check fails, run the deploy again after 5 minutes: the API lets a shared cache
    keep its answer for 300 seconds, and the sync may have read one from before the
-   change. The CDN in front of the public read (STY-120) must purge or bypass its cache
-   on a take-down.
+   change. On an urgent take-down once the public-read CDN (`STY-257`) is live, run the
+   manual `gcloud compute url-maps invalidate-cdn-cache` step from
+   `docs/operations/google-cloud-hosting.md` (with `serve_while_stale = 0`, any unpurged
+   edge entry also expires within 300 seconds; `STY-120` D7).
 
 The deploy fails closed rather than publish what it cannot check: when the API or the
 sync fails, or the take-down leaves the tenant no published roadmap, the site stays as it

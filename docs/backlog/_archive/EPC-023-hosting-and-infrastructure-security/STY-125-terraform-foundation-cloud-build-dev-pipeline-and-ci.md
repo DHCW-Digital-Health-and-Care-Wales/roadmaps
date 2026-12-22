@@ -267,7 +267,7 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
   `STY-119` D16, D23).
 - Cloud SQL, VPC, Private Service Access, migration job, `pre-prod`, custom domain, HTTPS
   Load Balancer, Cloud Armor and Cloud CDN:
-  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 - `prod`, Cloud Deploy promotion and Google Workspace OIDC:
   [STY-121](../../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
 - Platform operator jobs, scheduled purges, 2-year audit export, hosted tracing and DHCW

@@ -3,17 +3,19 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159` and
-  `STY-240` are Done (`STY-124`–`STY-126` superseding `STY-119`), `CHO-069` is
-  `Proposed`, `CHO-115` is `Needs grilling`, and remaining story-level decisions for
-  placeholder stories `STY-120`–`STY-122` stay open below
-- **Progress**: 10 of 15 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-240` are Done (`STY-124`–`STY-126` superseding `STY-119`), `STY-254`–`STY-258`
+  (superseding `STY-120`) and `CHO-069` are `Proposed`, `CHO-115` is `Needs grilling`,
+  and remaining story-level decisions for placeholder stories `STY-121`–`STY-122` stay
+  open below
+- **Progress**: 11 of 20 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240` Done; `STY-119` Superseded by
-  `STY-124`–`STY-126`; `CHO-069` Proposed; `CHO-115` Needs grilling;
-  `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
-  security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
-  §7 gates any hosted API deployment or Google Workspace client, except isolated
-  fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
-  Entra registration or credential.
+  `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-254`–`STY-258`
+  and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-121`–`STY-122` Placeholder).
+  Owner-recorded DHCW cyber security Phase 1 sign-off in
+  [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
+  gates any hosted API deployment or Google Workspace client, except isolated fake-data
+  `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted Entra
+  registration or credential.
 - **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
@@ -41,13 +43,6 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — DHCW's
-  pattern for public/unauthenticated Cloud Run backends under
-  `constraints/iam.allowedPolicyMemberDomains` (custom-domain delegation topology settled
-  in [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md))
-- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — Whether
-  Cloud Armor includes preconfigured WAF rules or Adaptive Protection beside per-address
-  rate limits
 - [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) —
   Cross-environment promotion topology (per-project Cloud Build/Deploy vs dedicated
   higher-trust Cloud Deploy project) and release trigger mechanism (all options requiring
@@ -130,11 +125,12 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   binding, so the constraint alone does not keep a service private.
 - For **`pre-prod` and `prod`**, both the public read host (ADR-017/ADR-020) and the editor
   host behind the External HTTPS Load Balancer + Cloud Armor (ADR-018/ADR-020, where the
-  API runs its own OIDC auth rather than GCP IAM) require clarifying DHCW's approved pattern
-  (e.g. a tag-based conditional org-policy exception on `allowedPolicyMemberDomains`, or
-  Cloud Run's `invoker_iam_disabled` where org policy permits, paired with Cloud Run ingress
-  restricted to `Internal and Cloud Load Balancing` and `default_uri_disabled = true`, or an
-  internet-facing folder).
+  API runs its own OIDC auth rather than GCP IAM) use Cloud Run's
+  `invoker_iam_disabled = true` paired with `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`,
+  `default_uri_disabled = true` and project-enforced `constraints/run.allowedIngress` =
+  `internal-and-cloud-load-balancing` (`STY-120` D5; leaving `allowedPolicyMemberDomains`
+  untouched everywhere and scoping `constraints/run.managed.requireInvokerIam` to `dev`
+  alone).
 
 ### F5 — Existing ADR constraints that bind infrastructure and deployment
 
@@ -359,64 +355,98 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      `workers=1`) relying on GFE/LB for malformed HTTP `400` with explicit `httpHeaders`
      `Host` on Cloud Run probes (`STY-090` S5) and allow-listed JSON logging (`STY-090` S7).
 
-### The edge (`STY-120`)
+### The edge (`STY-254`–`STY-258`, superseding `STY-120`)
 
-- **First proven on `pre-prod`** (ADR-021, `STY-120` D1): `STY-120` provisions the
-  `pre-prod` environment stack, holding no real data, and its edge; `STY-121` adds `prod`,
-  promotion and sign-in. `dev` keeps no load balancer.
+- **First proven on `pre-prod`** (ADR-021, `STY-120` D1, D16): `STY-254`–`STY-258`
+  deliver the API's direct Private-IP Cloud SQL IAM auth, `infra/bootstrap-env/`, the
+  `pre-prod` environment stack (holding zero real data and zero invitations),
+  `infra/modules/edge/`, and live edge proof on `pre-prod`; `STY-121` adds `prod`,
+  promotion and real-data hardening. `dev` keeps no load balancer.
+- **The editor's custom domain**, with IPv4-only global static IP (`A` records, `STY-120`
+  D4, D6), Certificate Manager DNS-01 Google-managed certificates, TLS 1.2 or later under
+  a modern NCSC-aligned SSL policy, HTTP redirected to HTTPS, and HSTS (`max-age=31536000`,
+  omitting `includeSubDomains` and `preload` on the shared parent registrable domain;
+  `STY-120` D4, `ADR-020`). Delegated Cloud DNS zones with explicit CAA records (`STY-240`
+  D1, D2); DNSSEC signing deferred until a parent `DS` chain of trust is available
+  (`STY-240` D4, owner-accepted).
+- **The services and the load balancer** ADR-020 describes: two separate single-container
+  Cloud Run services (`roadmaps` in `editor` mode and `roadmaps-public` in `public` mode)
+  behind the load balancer, whose URL map routes only the named editor and public-read
+  hosts, sends unknown hosts to a separate `deny` backend service with Cloud Armor
+  `deny(404)`, blocks `/health` and `/ready` via decoded-path `deny(404)` ahead of rate
+  limits, and disables `*.run.app` addresses (`default_uri_disabled = true`, `STY-120` D5,
+  D10). **The public read's host** sits behind Cloud CDN (`USE_ORIGIN_HEADERS`, existing
+  `Cache-Control: public, max-age=300`, `serve_while_stale = 0`, query strings excluded
+  from cache key, no `ETag`, no runtime API `invalidateCache`; manual operator
+  `gcloud compute url-maps invalidate-cdn-cache` documented for emergency redaction,
+  `STY-120` D7).
+- **Cloud Armor & restricted request logs**: decoded-path (`request.path.urlDecode()`)
+  per-`IP` (`enforce_on_key = "IP"`) `throttle` rate limits on the editor's sign-in start,
+  callback and invitation-lookup routes plus a global ceiling, and per-`IP` origin rate
+  limits on the public-read host (evaluating on CDN cache misses, accepted in `STY-120`
+  D15), with concrete thresholds strictly in untracked private config; OWASP ASVS / API
+  Security Top 10 / NCSC TLS mapped without preconfigured ModSecurity WAF rules
+  (emergency virtual-patch hook documented in the runbook, `STY-120` D12). Both Load
+  Balancer request logs and Cloud Run `run.googleapis.com/requests` logs route to a single
+  restricted `europe-west2` log bucket excluded from `_Default` (30-day unlocked retention
+  in `STY-257`; final retention reconsidered in `STY-122`, `STY-120` D14).
+- **Cloud Run ingress & backend auth**: `invoker_iam_disabled = true`,
+  `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`, `default_uri_disabled = true`, and
+  project-enforced `constraints/run.allowedIngress` = `internal-and-cloud-load-balancing`
+  (`STY-120` D5); capped instance count; budget alerts.
+- **Egress** (`STY-120` D13): `roadmaps-public` and `api:migrate` run on their own `/26`+
+  subnet with Direct VPC Egress `ALL_TRAFFIC`, no Cloud NAT, Private Google Access OFF and
+  a VPC firewall permitting only `tcp:5432` to the Cloud SQL PSA range (zero internet
+  egress); `roadmaps` (editor) runs on `PRIVATE_RANGES_ONLY` with unrestricted outbound
+  internet egress accepted as a named residual risk (mitigated by `EndpointPin` in code;
+  Cloud NGFW Standard FQDN rules + Cloud NAT revisited before any environment holds real
+  data or Entra is added).
 
-- **The editor's custom domain**, with a Google-managed certificate (Certificate Manager
-  DNS-01), TLS 1.2 or later under a modern SSL policy, HTTP redirected to HTTPS, and HSTS
-  (`max-age=31536000`, omitting `includeSubDomains` and `preload` on the shared parent
-  registrable domain; `STY-120` D4, `ADR-020`). Delegated Cloud DNS zones with explicit
-  CAA records (`STY-240` D1, D2); DNSSEC signing deferred until a parent `DS` chain of
-  trust is available (`STY-240` D4, owner-accepted).
-- **The services and the load balancer** ADR-020 describes: one Cloud Run service per
-  environment for the editor and the API, and a public-only service for the public read
-  until the load balancer exists; then the load balancer fronts them, names its hosts with
-  no default backend, and the services' `run.app` addresses are disabled. **The public
-  read's host** sits behind Cloud CDN that caches current publications, purged on publish,
-  unpublish, redaction and any change to a tenant's lists (ADR-015 Option 2).
-- **Cloud Armor**: per-address rate limits on the API's sign-in routes and on the public
-  read, with a global per-address ceiling; request logging on. Preconfigured WAF rules and
-  Adaptive Protection evaluated in preview only if proportionate for a JSON API at this
-  scale, with path normalisation tested.
-- **Cloud Run ingress** limited to internal traffic and the load balancer once there is
-  one; capped instance count; budget alerts.
-- **Egress**: the API calls only pinned provider URLs and Google Cloud; VPC routing or
-  accepted risk settled as proportionate.
-
-### Identity providers (`STY-121` and EPC-028)
+### Identity providers (`STY-256`/`STY-258`, `STY-121` and EPC-028)
 
 - **The Google OAuth client for sign-in**, Internal to DHCW's Workspace and separate from
   ADR-003's Sheets client; redirect URIs only for real environments, never `localhost` in
-  production; client secret in Secret Manager, with per-secret IAM read access for the
-  API's service account only, rotation documented and Data Access audit logs on.
+  production; client secret in Secret Manager (`user_managed` replication exclusively in
+  `europe-west2`, created out of band, never in Terraform state), with per-secret IAM read
+  access for the editor API's runtime SA only, rotation documented and Secret Manager Data
+  Access audit logs on (`pre-prod`'s client provisioned in `STY-256`/`STY-258` once Phase
+  1 §7 is recorded, `STY-120` D8; `prod`'s in `STY-121`; first real staff sign-in proven
+  in `STY-122`).
 - **The Entra app registration in the NHS Wales directory** (Phase 2, after EPC-028 spike),
   single-tenant, admitting any valid user (no group assignment or app-specific Conditional
   Access, ADR-018); federated credential or certificate in place of a client secret;
   redirect URIs only for real environments; authentication context once ADR-018 is amended
   for step-up.
 
-### The database and secrets (`STY-120` and `STY-121`)
+### The database and secrets (`STY-254`–`STY-258` and `STY-121`)
 
 `dev` holds no Cloud SQL (`STY-119` D7); `pre-prod` is the first environment with it.
 
-- **Cloud SQL for PostgreSQL 18 on a private IP only** (`europe-west2`, F3), SSL required,
-  IAM database authentication so no database password exists, with separate user-managed
-  service accounts for migration, API runtime, public-mode runtime, platform jobs and
-  retention purges, whose IAM database logins are each granted one no-login caller role
-  (`roadmaps_migrator`, `roadmaps_app`, `roadmaps_site_reader`, `roadmaps_platform`,
-  `roadmaps_purge`; `STY-157`), never `cloudsqlsuperuser` (which `/ready` refuses).
-- **Bootstrap and migrations** (`STY-091` D3, D11, D24, D26, D30; `STY-103` D6, D7): run
-  `bootstrap.sql` once per database under the non-superuser Cloud SQL administrator (whose
-  holder and audit trail are documented in the runbook) to create the roles, definer owner
-  roles, memberships and database ownership, and again before the first migration that
-  grants to a role it adds (revision `0015` grants to `roadmaps_site_reader`, `STY-157`;
-  `STY-166`'s migration grants to `roadmaps_scratch_definer`).
-  Each deploy runs `api:migrate` via a Cloud Run
-  Job as the migration IAM login before the new revision takes traffic, while the old
-  revision keeps serving; `/ready` is the service's startup and readiness probe.
+- **Cloud SQL for PostgreSQL 18 on a private IP only** (`europe-west2`, F3), explicit
+  `edition = "ENTERPRISE"`, smallest dedicated core (`db-custom-1-3840`, `ZONAL` in
+  `STY-256`, HA/PITR in `STY-121`; `STY-120` D9), `ENCRYPTED_ONLY` SSL with per-instance
+  `GOOGLE_MANAGED_INTERNAL_CA` mounted via Secret Manager volume, `DISALLOW_DATA_API` by
+  default, and IAM database authentication over direct Private-IP TCP with `psycopg` 3 +
+  `sslmode=verify-ca` + GCE metadata-server OAuth2 tokens (preserving `ADR-017` `CHO-049`
+  libpq TCP deadlines without a sidecar or Unix-socket proxy connector, `STY-120` D10).
+  Separate user-managed service accounts for migration, API runtime, public-mode runtime,
+  platform jobs and retention purges each hold `roles/cloudsql.instanceUser` and one
+  no-login caller role (`roadmaps_migrator`, `roadmaps_app`, `roadmaps_site_reader`,
+  `roadmaps_platform`, `roadmaps_purge`; `STY-157`), never `cloudsqlsuperuser` (which
+  `/ready` refuses).
+- **Bootstrap and migrations** (`STY-091` D3, D11, D24, D26, D30; `STY-103` D6, D7;
+  `STY-120` D11): run `bootstrap.sql` passwordlessly via Cloud SQL Data API
+  (`--auto-iam-authn`) as a temporary operator `CLOUD_IAM_USER` granted
+  `cloudsqlsuperuser` (whose holder and audit trail are documented in the runbook;
+  `SET ROLE cloudsqlsuperuser`, granting caller roles within that session before removing
+  the temporary user and disabling Data API; ephemeral rotated `postgres` password or
+  IAP-tunnelled private VM only as fallback) to create the roles, definer owner roles,
+  memberships and database ownership, and again before any migration that grants to a new
+  role (revision `0015` grants to `roadmaps_site_reader`, `STY-157`; `STY-166`'s migration
+  grants to `roadmaps_scratch_definer`). Each deploy runs the permanent `api:migrate`
+  Cloud Run Job as the migration IAM login before the new revision takes traffic, while
+  the old revision keeps serving; `/ready` is the service's startup probe (`timeout=3s`,
+  `period=5s`, `failure_threshold=48`).
 - **Backups and restore drill** (`STY-121`): point-in-time recovery in every environment
   holding real data, backups verified in UK location (ADR-015), Data Access audit logs on,
   request-log access restricted (callback URLs carry OIDC codes), Google-managed encryption
@@ -511,8 +541,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)     | API + CI/CD                              | `STY-124`, `STY-161`                                  | ✅           |
 | STY-159 | [Scale-to-zero `dev` public-read service (`roadmaps-public`)](../_archive/EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                           | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`, `STY-161`, `STY-162`, `STY-163` | ✅           |
 | STY-240 | [Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md)                                 | Infrastructure + CI/CD + Docs            | `STY-125`                                             | ✅           |
-| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                      | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                       |              |
-| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-120`            |              |
+| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](../_archive/EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)              | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                       | ✗ Superseded |
+| STY-254 | [Direct private-IP Cloud SQL IAM authentication, `bootstrap.sql` runner exemption and HSTS cleanup](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)                                 | API                                      | —                                                     |              |
+| STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                                       | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                  |              |
+| STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)                        | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                  |              |
+| STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)                  | Infrastructure + CI/CD + Docs            | `STY-256`                                             |              |
+| STY-258 | [Live `pre-prod` bootstrap, provenance-verified digest copy and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                          | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`                        |              |
+| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`  |              |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-125`, `STY-126`, `STY-121`            |              |
 | CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070`            |              |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)                                          | Infrastructure + Docs                    | `STY-121`                                             |              |
@@ -531,11 +566,16 @@ flowchart LR
   S162 --> S159["STY-159: dev public-read service (roadmaps-public)"]
   S163 --> S159
   S125 --> S240["STY-240: Delegated Cloud DNS zones (prod & pre-prod)"]
-  S126 --> S120["STY-120: Custom domain, LB, Cloud Armor & CDN"]
-  S240 --> S120
+  S125 --> S255["STY-255: Reusable non-dev bootstrap & org policies"]
+  S240 --> S255
+  S254["STY-254: Direct Cloud SQL IAM auth & bootstrap exemption"] --> S256["STY-256: pre-prod foundation Terraform"]
+  S255 --> S256
+  S256 --> S257["STY-257: Reusable edge module & restricted logs"]
+  S126 --> S258["STY-258: Live pre-prod bootstrap & edge proof"]
+  S257 --> S258
   S240 --> S121
   S126 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
-  S120 --> S121
+  S258 --> S121
   S121 --> S122["STY-122: Operator jobs, purges, audit export & alerting"]
   S121 --> C115["CHO-115: Non-service-account IAM allow-list in pre-prod & prod"]
   S122 --> C069["CHO-069: Enforce Trusted Types"]
@@ -574,20 +614,41 @@ flowchart LR
     `["roadmaps", "roadmaps-public"]` and updates `deploy-dev` for both services (no static
     public site in `dev`; CI proves the API-built site in `STY-158`); holds fake data only, so
     it does not wait on `STY-120` or Phase 1 cyber sign-off.
-- **`STY-240` ahead of `STY-120`**: provisions the delegated `prod` root Cloud DNS zone,
-  its apex `CAA` records, and the child `NS` delegation to `pre-prod`'s Cloud DNS zone in a
-  standalone `infra/dns/` stack (running zero API code) so `prod`'s four Google-assigned
-  nameservers can be handed to DHCW's DNS team immediately while the rest of `STY-120` is
-  grilled and built.
-- **`STY-120` provisions `pre-prod`'s stack**, holding no real data, with the first hosted Cloud SQL,
-  private network and migration job, and proves the edge there.
-- **`STY-120`, `STY-121` and `STY-122` before any real data**: real data and DHCW Google
-  Workspace sign-in in any environment require the custom domain, HTTPS Load Balancer and
-  Cloud Armor (`STY-120`, ADR-020), owner-recorded Phase 1 cyber security sign-off
-  (`STY-102` §7), and `STY-122`'s retention purges, security-event export and alerting
-  running in that environment (ADR-018). So `STY-121` proves everything short of a real
-  sign-in, and the first real Google Workspace sign-in in an environment is proven in
-  `STY-122`, once those run there.
+- **`STY-240` ahead of `STY-254`–`STY-258`**: provisions the delegated `prod` root Cloud
+  DNS zone, its apex `CAA` records, and the child `NS` delegation to `pre-prod`'s Cloud
+  DNS zone in a standalone `infra/dns/` stack (running zero API code) so `prod`'s four
+  Google-assigned nameservers can be handed to DHCW's DNS team immediately while the rest
+  of the edge work is grilled and built.
+- **`STY-254`–`STY-258` (superseding `STY-120`) provision and prove `pre-prod` and the
+  reusable edge**:
+  - **`STY-254`** delivers direct Private-IP Cloud SQL IAM token + verified-CA TLS support
+    across the API, `migrate` and `purge`, adapts `bootstrap.sql`'s mutual-exclusivity
+    check for `SET ROLE cloudsqlsuperuser`, and cleans up the stale HSTS comment (zero GCP
+    dependencies; can run in parallel with `STY-255`).
+  - **`STY-255`** adds the reusable non-`dev` bootstrap stack (`infra/bootstrap-env/`),
+    splits `infra/org-policies.json` per environment (`run.allowedIngress` on
+    `pre-prod`/`prod`; `run.managed.requireInvokerIam` on `dev`), and declares
+    `pre-prod`'s `--immutable-tags` Artifact Registry.
+  - **`STY-256`** adds `infra/envs/pre-prod/`'s VPC, two subnets, private-IP Cloud SQL
+    PG18, updated single-container `cloud-run-service` module with ADR-018 checks and
+    nullable apply-order image guards, `api:migrate` job, and OAuth secret shell + audit
+    logs.
+  - **`STY-257`** adds the reusable `infra/modules/edge/` module (IPv4 HTTPS LB,
+    Certificate Manager DNS-01 + Cloud DNS records, decoded-path per-IP Cloud Armor
+    throttles, Cloud CDN, restricted `europe-west2` bucket for LB + Cloud Run request logs)
+    wired into `pre-prod`.
+  - **`STY-258`** runs the operator-assisted live `pre-prod` bootstrap, org-policy and
+    `dig +trace` checks, passwordless IAM `bootstrap.sql`, provenance-verified digest
+    copy, `pre-prod` OAuth client/secret (gated on owner's §7 Phase 1 sign-off),
+    `api:migrate`, and end-to-end edge proofs (holding zero real data and zero
+    invitations).
+- **`STY-254`–`STY-258`, `STY-121` and `STY-122` before any real data**: real data and
+  DHCW Google Workspace sign-in in any environment require the custom domain, HTTPS Load
+  Balancer and Cloud Armor (`STY-257`–`STY-258`, ADR-020), owner-recorded Phase 1 cyber
+  security sign-off (`STY-102` §7), and `STY-122`'s retention purges, security-event
+  export and alerting running in that environment (ADR-018). So `STY-121` proves
+  everything short of a real sign-in, and the first real Google Workspace sign-in in an
+  environment is proven in `STY-122`, once those run there.
 - **`STY-122` before real data and production cut-over**: carries a cross-epic hard dependency on
   `STY-104` ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform
   operator CLI), and delivers ADR-019's audited platform operator jobs, scheduled retention
@@ -606,9 +667,9 @@ flowchart LR
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
-  external `NS` propagation (`STY-240`, submitted), the DHCW `allowedPolicyMemberDomains`
-  edge pattern and the Entra registration request can progress in parallel because external
-  approvals carry their own lead time.
+  external `NS` propagation (`STY-240`, submitted), the DHCW `run.allowedIngress`
+  org-policy update (`STY-255` / `STY-258`) and the Entra registration request can
+  progress in parallel because external approvals carry their own lead time.
 
 ## Out of scope
 

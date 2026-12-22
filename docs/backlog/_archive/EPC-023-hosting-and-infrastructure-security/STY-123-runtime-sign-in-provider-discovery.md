@@ -110,7 +110,7 @@ headers to `STY-118`.
   packaging, same-origin static editor serving and ADR-020 document headers:
   [STY-118](STY-118-production-container-image-and-api-static-serving.md).
 - Cloud Armor rate-limit classification for `GET /api/v1/auth/providers` (global ceiling
-  only): [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  only): [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 
 ## Delivery
 

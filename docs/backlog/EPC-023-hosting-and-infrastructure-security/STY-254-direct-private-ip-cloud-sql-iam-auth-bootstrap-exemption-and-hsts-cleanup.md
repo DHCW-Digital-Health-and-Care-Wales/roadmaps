@@ -138,6 +138,13 @@ topology (`ADR-020` _STY-120 amendments_), with no stale "until `STY-120`" note.
 - **D3** (owner, 2026-12-21, `STY-120` D11, Opus consulted): adapt `bootstrap.sql`'s
   mutual-exclusivity check for `SET ROLE cloudsqlsuperuser` so hosted `bootstrap.sql` runs
   passwordlessly via Data API IAM authentication first.
+- **D4** (owner, 2026-12-22, with Opus; refines S1–S3 for `STY-104` reuse): accept
+  `(url, mode)` directly in the hosted URL validator and `do_connect` hook rather than
+  reading `os.environ` alone (so `STY-104`'s JSON-loaded platform URL passes through
+  unchanged), parameterise the metadata-server token helper by OAuth scope (so `STY-104`
+  can reuse it for Secret Manager), and scope S3's CLI cold-VPC connect retry strictly to
+  the physical DB connect (never wrapping a transaction, with a retry budget exceeding
+  Cloud Run Direct VPC cold-start delays).
 
 ## Starting point
 

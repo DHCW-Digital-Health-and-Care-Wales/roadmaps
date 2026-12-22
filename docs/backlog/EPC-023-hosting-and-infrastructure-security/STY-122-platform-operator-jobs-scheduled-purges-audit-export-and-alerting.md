@@ -1,12 +1,14 @@
 # STY-122: Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting
 
-- **Status**: Placeholder — waits on `STY-104`, `STY-121`, and owner
-  confirmation of DHCW's security monitoring alert destination and JIT/two-person operator
-  procedure
+- **Status**: Placeholder — waits on `STY-104`, `STY-259`, `STY-260`, `STY-261`, `STY-121`,
+  and owner confirmation of DHCW's security monitoring alert destination and JIT/two-person
+  operator procedure
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: `STY-104` (hard),
+- **Depends on**: `STY-104` (hard), `STY-259` (hard),
+  [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
+  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
@@ -28,8 +30,9 @@ second-layer redaction, DHCW security alerting and `security.txt`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-104` (platform CLI), `STY-125`, `STY-126` and `STY-121` are
-settled and DHCW confirms:
+Promotes to `Needs grilling` once `STY-104`, `STY-259` (platform CLIs), `STY-260`,
+`STY-261` (`pre-prod` platform jobs and live zero-real-data proof), `STY-125`, `STY-126`
+and `STY-121` are settled and DHCW confirms:
 
 1. **Security alert routing**: which DHCW security monitoring system/team receives alerts
    and who responds.
@@ -44,14 +47,20 @@ settled and DHCW confirms:
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- **Platform operator Cloud Run Jobs** (`create-tenant`, `invite-admin`, `disable-person`,
-  `remove-identity`) running under a dedicated platform SA whose IAM DB login is granted
-  the `roadmaps_platform` caller role (isolated from the app-deployer SA, which holds no Cloud Run or
-  `serviceAccountUser` rights on platform jobs); operators granted only job-execution rights
-  with overrides via JIT/two-person approval, an alert on any modification to job
-  definitions, and a written break-glass runbook.
+- **Platform operator Cloud Run Jobs (`prod` rollout, PAM/two-person IAM & ~24-hour
+  Secret Manager backstop)**: replicate `STY-260`'s seven single-command Cloud Run Jobs,
+  dedicated subnet / `secretmanager.googleapis.com` private DNS, `/run/roadmaps/platform.json`
+  mount and `platform-operator-output` Secret Manager secret into `prod` (extending
+  `STY-260`'s `pre-prod` Terraform); replace `STY-261`'s temporary operator grants with
+  DHCW's settled JIT/two-person IAM approval model; add the ~24-hour unread Secret Manager
+  version cleanup/alert backstop (hard gate before real invitations or lookup hits,
+  recording that `platform-operator-output` must split if lookup rights ever widen beyond
+  full platform operators); add job-modification alerts and finalise the break-glass
+  runbook alongside `STY-260`'s `infra/scripts/run-platform-job.sh` wrapper.
 - **Audit and security log export**: enable Cloud Run Data Access audit logs and Cloud SQL /
-  Secret Manager Data Access audit logs; export API structured security events and Cloud
+  Secret Manager Data Access audit logs across `pre-prod` and `prod` (extending `STY-260`'s
+  `pre-prod` `run.googleapis.com` `DATA_WRITE` config and carrying forward `STY-261`'s
+  `--email` capture finding for the DPIA); export API structured security events and Cloud
   Audit Logs to a retention-locked log bucket (2-year default until the data protection
   assessment confirms retention); confirm during grilling whether raw Load Balancer and
   Cloud Run `run.googleapis.com/requests` logs — which carry client IP addresses and OIDC
@@ -66,15 +75,19 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `roadmaps_purge` caller role.
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
-  denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`) or creating Cloud
-  SQL users, plus routing `STY-121`'s project IAM policy and Cloud DNS zone/record-set
-  change alerts to DHCW security monitoring.
-- **First real sign-in and live `200` Cloud CDN cache-hit proof**: once purges, export,
-  alerting and `create-tenant` run in `pre-prod`, prove the first real DHCW Google
-  Workspace sign-in (`STY-121` stops short of it) and prove the live public-read `200`
-  (`Cache-Control: public, max-age=300`), Cloud CDN cache hit and `?x=1`/`?x=2`
-  query-string normalisation on the created tenant (deferred from `STY-258` so no
-  ad-hoc `tenants` RLS bypass is needed).
+  denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`), creating Cloud
+  SQL users, any `cloudsql.instances.restoreBackup` call in `prod`, plus routing
+  `STY-121`'s project IAM policy and Cloud DNS zone/record-set change alerts to DHCW
+  security monitoring.
+- **First real sign-in and live person-command success proof**: after retiring `pre-prod`'s
+  `STY-258`/`STY-261` clean-empty baseline backup and `pre-prod` reset custom IAM role
+  (`STY-121` D11), once purges, the ~24-hour Secret Manager backstop, 2-year export and
+  alerting run in `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW
+  Google Workspace sign-in (`STY-121` stops short of it), and prove live platform-Admin
+  member promotion (`STY-104` S5), `lookup-person` hit, `disable-person`, `enable-person`
+  and `remove-identity` success paths against real identities (live `200` Cloud CDN
+  cache-hit and `?x=1`/`?x=2` query-string normalisation are already proven on a
+  disposable tenant in `STY-261`).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in

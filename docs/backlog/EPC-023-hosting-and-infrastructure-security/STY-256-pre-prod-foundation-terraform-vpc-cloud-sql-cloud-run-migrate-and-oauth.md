@@ -135,6 +135,14 @@ OAuth secret rotation runbook.
   before `service_image` via Terraform validation to uphold D2's Phase 1 gate and the
   bootstrap → migrate → serve apply order; remove unused `invokers` from
   `infra/modules/cloud-run-service/`.
+- **D3** (owner, 2026-12-22, with Opus; refines S3): also declare the dormant `platform`
+  and `purge` service accounts and their `CLOUD_IAM_SERVICE_ACCOUNT` Cloud SQL users here
+  (with `roles/cloudsql.instanceUser`, zero jobs and zero start rights; CA secret access
+  stays with `STY-260` and `STY-122`) so `STY-258` can grant all five caller roles in one
+  Data API session without reopening Data API later; pin
+  `backup_configuration.location = "europe-west2"` (leaving automated backups off until
+  `STY-121`) so `STY-258`'s on-demand clean-empty baseline backup stays in the UK per
+  ADR-015.
 
 ## Starting point
 

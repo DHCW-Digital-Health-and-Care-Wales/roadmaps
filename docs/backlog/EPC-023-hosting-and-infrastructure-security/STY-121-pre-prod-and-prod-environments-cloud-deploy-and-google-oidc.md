@@ -173,3 +173,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `run.allowedIngress` on `pre-prod`/`prod` with zero waivers under D6), and `STY-121`
   revisits Cloud NGFW Standard FQDN editor egress before any environment (`pre-prod` or
   `prod`) holds real data.
+- **D11** (owner, 2026-12-22, with Opus): retire `STY-258`/`STY-261`'s `pre-prod`
+  clean-empty baseline backup and `pre-prod` reset custom IAM role immediately before the
+  first real staff sign-in enters `pre-prod` (after one final clean reset), so real
+  sign-in history and `platform_audit_log` rows are never wiped; `STY-261`'s clean
+  baseline restore rehearsal does not replace `STY-121`'s HA/PITR restore drill over real
+  history. Optionally consider an IAM Deny policy on `cloudsql.instances.restoreBackup` in
+  `prod` with a DR break-glass exception.

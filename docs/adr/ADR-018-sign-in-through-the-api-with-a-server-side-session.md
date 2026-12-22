@@ -2,11 +2,11 @@
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling); supersedes
   ADR-003 for the API data source (ADR-003 stands for Sheets until switch-over)
-- Date: 2026-11-21 (last amended 2026-12-11, STY-112)
+- Date: 2026-11-21 (last amended 2026-12-22, STY-104 / STY-259)
 
 ## Binding rules
 
-_Synced through: STY-110 amendments, STY-112; sections below are authoritative on conflict._
+_Synced through: STY-104 / STY-259 amendments; sections below are authoritative on conflict._
 
 - **OIDC client**: Confidential client (PKCE `S256`, `state`, `nonce`, top-level
   `response_mode=query`, `openid email profile`), no stored tokens; fixed issuer
@@ -28,11 +28,15 @@ _Synced through: STY-110 amendments, STY-112; sections below are authoritative o
   raw tokens: `create_sign_in_transaction` binds hash (no `p_invitation_id`); redemption
   definer takes consumed `transaction_id` (`<=5m`), locks `(issuer, subject)`, checks
   availability, inviter `members:manage`, exact ASCII lower-case verified email (Entra
-  awaits spike). Summaries and create/reissue `request_hash` omit email.
+  awaits spike). Platform-issued Admin invitations (`invited_by_kind = 'platform_job'`,
+  `system_key = 'admin'`) check email before membership and promote an existing active
+  member (ending `roadmap_assignments`, keeping scratches); person-issued invitations
+  refuse active members. Summaries and create/reissue `request_hash` omit email.
 - **Linking**: Only the person links Entra (`<10m` session, one/issuer, no move/merge,
   revokes others, rotates ID); only they (never last, `<7d`, or newer session) or
-  operator removes one, never tenant admins. Linked users use Entra only; cut-over ends
-  Google and its sessions.
+  operator (never last, revoking its sessions; `sessions.identity_id` nullable
+  `ON DELETE SET NULL`) removes one, never tenant admins. Linked users use Entra only;
+  cut-over ends Google and its sessions.
 - **Sessions and editor**: Opaque PostgreSQL sessions (hashed ID, no IP/UA, 60m idle/10h
   absolute) use `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no-expiry
   cookies; only local plain-HTTP loopback off Cloud Run drops `__Host-`/`Secure`
@@ -49,10 +53,11 @@ _Synced through: STY-110 amendments, STY-112; sections below are authoritative o
 - **Records and logging**: `sessions`/`sign_in_transactions` enforce RLS via no-login
   definers (pinned `search_path`, `PUBLIC` revoked); `roles`/`role_permissions` grant
   `person_select` RLS when `app.tenant_id IS NULL`. Append-only platform audit logs
-  person create/disable, identity link/remove, platform-job invites; security events to
-  stdout (2y). Logs allow-list IDs, exception types, SQLSTATE/constraint names, frames
-  (no DB diagnostic values; messages local off Cloud Run). Per-table purges
-  (1d/30d/90d, `roadmaps_purge`) fail closed on unexpected `ROADMAPS_*`.
+  person create/disable/enable/lookup, identity link/remove, platform-job invites and
+  revocations (never storing invitee emails in `details`); security events to stdout
+  (2y). Logs allow-list IDs, exception types, SQLSTATE/constraint names, frames (no DB
+  diagnostic values; messages local off Cloud Run). Per-table purges (1d/30d/90d,
+  `roadmaps_purge`) fail closed on unexpected `ROADMAPS_*`.
 - **Assurance**: Threat model (`STY-102`) precedes identity code; owner cyber sign-off
   gates hosted deployment/real data (including staff), not local/dev coding (reopens on
   material change). Phase 1 gates hosted API, Google client, real data except fake-data
@@ -606,6 +611,37 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
   `change_sets.request_hash` hashes `{ op, provider, roleId }` on create (checking the
   stored row's `email` on replay) and `{ op, sourceId }` on reissue, so no
   brute-forceable email hash outlives the 90-day invitation purge.
+
+### STY-104 / STY-259 amendments
+
+From the owner's `STY-104` grilling (2026-12-22, `STY-104` D10, D12; `STY-259` D3–D6,
+with Opus). Where these bullets refine _Getting in_, _Linking identities and the move to
+Entra_, _Records and retention_ and _STY-110 amendments_, they hold; the rest stands.
+
+- **Platform-issued Admin invitations promote existing active members on redemption**
+  (`STY-104` D10): when `redeem_invitation` redeems an invitation with
+  `invited_by_kind = 'platform_job'` whose role has `system_key = 'admin'`, it checks
+  exact ASCII lower-cased verified email _before_ the active-membership branch (refining
+  `STY-110` D9 and D10) and, when the person already holds an active membership in that
+  tenant, updates `memberships.role_id` to Admin (skipping a no-op `UPDATE` when already
+  Admin) and soft-ends their active `roadmap_assignments` in ADR-015 lock order while
+  preserving their scratches. `roadmaps_auth_definer` gains only `UPDATE (role_id,
+updated_at)` on `memberships` and column-scoped `SELECT` + `UPDATE (ended_at,
+updated_at)` on `roadmap_assignments` under `ended_at IS NULL` policies. Person-issued
+  invitations keep refusing existing active members unchanged.
+- **Nullable `sessions.identity_id` and no last-identity removal** (`STY-259` D3):
+  `sessions.identity_id` becomes nullable with `ON DELETE SET NULL` and
+  `CHECK (revoked_at IS NOT NULL OR identity_id IS NOT NULL)` so deleting an identity
+  preserves 30-day session retention and `sign_in_transactions.initiating_session_id`
+  foreign keys; `remove-identity` locks `people` first, refuses removing a person's sole
+  remaining identity (pointing to `disable-person`), revokes every unrevoked session for
+  that identity and records the revoked `session_ids` and `issuer` in
+  `platform_audit_log.details` before deleting the `identities` row.
+- **Audited cross-tenant person lookup and enable** (`STY-259` D4–D5): `platform_audit_log`
+  also records `person.enabled` and the audited read `person.looked_up` (including valid
+  zero-match misses, committed _before_ out-of-band Secret Manager delivery so no person
+  details are disclosed without a committed audit row and none reach `stdout`, `stderr`
+  or application logs).
 
 ## Consequences
 

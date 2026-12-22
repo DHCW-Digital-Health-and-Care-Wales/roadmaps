@@ -113,11 +113,14 @@ the root, unversioned (ADR-017's amendments).
 
 ## Settings
 
-- Read settings from environment variables only
+- Read API settings from environment variables only
   (`apps/api/src/roadmaps_api/settings.py`), never a `.env` file; give each of the
-  API's own the `ROADMAPS_` prefix. Fail closed on an invalid or missing required
-  value, naming the setting and never its value; an unset `ROADMAPS_ENV` takes
-  production rules.
+  API's own the `ROADMAPS_` prefix. Hosted platform operator jobs (ADR-019) are the sole
+  exception: under production rules they refuse all `ROADMAPS_*` env vars and read one
+  immutable Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json`
+  so Cloud Run `RunJob` overrides cannot alter settings. Fail closed on an invalid or
+  missing required value, naming the setting and never its value; an unset `ROADMAPS_ENV`
+  takes production rules.
 
 ## Commands and checks
 

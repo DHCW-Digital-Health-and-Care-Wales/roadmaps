@@ -1,33 +1,42 @@
 # STY-104: Platform operator CLI for tenants, bootstrap invitations and person control
 
-- **Status**: Needs grilling — implements ADR-019's platform operator CLI jobs and
-  definer procedures for bootstrapping tenants and managing cross-tenant person actions
+- **Status**: Proposed — grilled (2026-12-22); delivers shared platform CLI runner,
+  Secret Manager output delivery, `create-tenant`, `invite-admin` (with member promotion)
+  and `revoke-invitation`
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_), STY-103 (hard), STY-106 (hard — real `sessions` table for
-  `disable-person` session revocation)
+  `disable-person` session revocation),
+  [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
+  (hard — shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token
+  helper and connect-only cold-VPC retry)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §Linking identities and the move to Entra; ADR-019 §Platform operators
 
 ## Summary
 
-Provides the platform operator CLI commands that create a tenant (with its three shipped
-roles) and issue its first Admin invitation, issue a replacement Admin invitation when a
-tenant's only Admin is locked out, disable a person across all tenants (revoking all of
-their active sessions), and remove a sign-in identity. Each command is a single-purpose
-entrypoint running under the platform database role, writes exclusively through platform
-definer procedures, records its execution ID and arguments in the append-only
-`platform_audit_log`, and refuses unexpected environment variables. Gives local
-developers and future Cloud Run jobs the one supported way to bootstrap a tenant.
+Provides the shared fail-closed platform operator CLI runner, out-of-band Secret Manager
+output delivery, and the tenant/invitation operator commands: creating a tenant (with its
+three shipped roles) and its first Admin invitation, issuing a replacement Admin
+invitation (whose redemption can also promote an existing active member), and revoking any
+open invitation in a tenant. Each command is a single-purpose console script running under
+`roadmaps_platform` via `roadmaps_platform_definer` procedures, reading an immutable
+mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides), and writing
+`platform_audit_log`. Person lookup, disable/enable and identity removal move to
+[STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
+(D14).
 
 ## Scope
 
-`apps/api/src/roadmaps_api/platform/` (CLI entrypoints + platform service/repositories),
-platform definer procedures (in an incremental migration), root scripts for
-local running, and real-PostgreSQL integration tests running as the platform login role.
-No HTTP routes and no operator web UI.
+`apps/api/src/roadmaps_api/platform/` (shared runner, mounted/local config loader, Secret
+Manager REST delivery adapter, `create-tenant`, `invite-admin` and `revoke-invitation`
+entrypoints and repositories), platform definer procedures plus the reserved-slug `CHECK`
+constraint and `redeem_invitation` platform-Admin promotion extension (in an incremental
+migration), `load_settings()` refusal of `ROADMAPS_PLATFORM_DATABASE_URL`, local `api.sh`
+wrappers, `verify-image.sh` `--help` checks, and real-PostgreSQL integration tests running
+as the platform login role. No HTTP routes and no operator web UI.
 
 ## Acceptance criteria
 
@@ -72,45 +81,29 @@ invalid email/slug, or duplicate tenant slug
 **Then** it exits non-zero, writes nothing to the database, and logs only allow-listed
 fields without echoing submitted values
 
-## Open questions
+### S5: Promote an existing active member on platform Admin invitation redemption (D10)
 
-- **Q1**: Should each platform command be exposed as its own console script entrypoint in
-  `apps/api/pyproject.toml` (e.g. `roadmaps-create-tenant`, `roadmaps-invite-admin`,
-  `roadmaps-disable-person`, `roadmaps-remove-identity`) so Cloud Run jobs bind one
-  entrypoint per job as ADR-019 requires?
-  - (a) Four dedicated console-script entrypoints (recommended) — matches ADR-019 ("each
-    job is one command: its entrypoint is that command, so overriding its arguments at
-    run time cannot run another").
-  - (b) One CLI binary with subcommands — simpler locally, does not satisfy ADR-019's
-    single-command entrypoint guarantee without wrapper scripts in EPC-023.
-- **Q2**: How should `create-tenant` / `invite-admin` format the invitation link locally
-  before a custom domain exists?
-  - (a) Take the editor's base URL from a baked/configured setting (defaulting locally to
-    the slot's editor URL) and output `<base>/#/invitations/accept?token=<token>`
-    (matching `STY-112` D5 — still inside the URL fragment per RFC 9110, so never sent on
-    HTTP requests or `Referer`) (recommended) — copy-pasteable directly into a local
-    browser.
-  - (b) Output only the raw token and let operators assemble the URL — harder to use
-    locally and more error-prone for operators.
-- **Q3**: On Cloud Run, stdout and stderr are forwarded automatically to Cloud Logging
-  (exported to a retention-locked bucket for two years), so D1 requires hosted
-  `create-tenant` and `invite-admin` jobs to deliver the one-time Admin invitation link
-  outside stdout and stderr (with a standing no-stdout test outside local mode). Which
-  out-of-band mechanism should hosted jobs use?
-  - (a) A short-lived Secret Manager secret version readable only by the job's named
-    operator principals (`EPC-023` IAM) and destroyed after first read (recommended) —
-    native to Google Cloud IAM and audit logging, no operator keypair management.
-  - (b) Encrypt the one-time link to a recipient public key supplied by the starting
-    operator so only ciphertext is emitted — avoids creating per-invitation secrets,
-    requires operator public-key tooling.
-- **Q4**: When `disable-person` (`S3`) disables a person across all tenants, should it also
-  revoke any unexpired person-issued pending invitations created by that person?
-  - (a) Revoke the disabled person's unexpired pending invitations across tenants in the
-    same operation (recommended) — prevents dormant invitations hidden while disabled from
-    reviving if the person is ever re-enabled within their 7-day window.
-  - (b) Leave them hidden and unredeemable while disabled (per `STY-110` D9) and accept
-    7-day-bounded revival on re-enable — smaller `disable-person` scope (`STY-104` D6 and
-    `STY-110` D9 still clear same-email rows on re-invite).
+**Given** a tenant with an existing active member (e.g. a Product Lead with active roadmap
+assignments and a scratch, or an existing Admin) and a pending platform-issued Admin
+invitation to their verified email
+**When** that member redeems the invitation through OIDC sign-in
+**Then** `redeem_invitation` checks the verified ASCII lower-cased email before the
+membership branch, promotes their active membership to Admin in the redemption `'access'`
+change set (skipping a no-op `UPDATE` when already Admin), soft-ends their active
+`roadmap_assignments` in ADR-015 lock order (`memberships`, then `roadmap_assignments`)
+while keeping their scratches, marks the invitation redeemed, and issues a new session
+**And** person-issued invitations continue to refuse existing active members unchanged
+
+### S6: Revoke any open invitation in a tenant (D11)
+
+**Given** an existing tenant holding an unrevoked, unredeemed, unexpired invitation
+(platform-issued or person-issued)
+**When** an operator runs `roadmaps-revoke-invitation` naming `--tenant-slug` and either
+`--invitation-id` or `--email` (plus optional `--reason`)
+**Then** the procedure revokes the matching open invitation(s) in an `'access'` change set
+(`revoked_by_kind = 'platform_job'`, `revoked_by_platform_execution_id = execution_id`),
+writes `platform_audit_log`, and emits an allow-listed post-commit audit event
+**And** a subsequent `roadmaps-invite-admin` for that email succeeds
 
 ## Decisions
 
@@ -154,9 +147,88 @@ fields without echoing submitted values
   `disable-person` applies no last-admin guard by design; if disabling a person leaves a
   tenant with zero enabled Admins (including concurrently with another Admin's
   demotion/removal), recovery runs through `invite-admin` (`ADR-019` Option 10).
+- **D8** (owner, 2026-12-22, grilling R1 #1a, with Opus; refines S4): under production
+  rules (including any Cloud Run marker or unset `ROADMAPS_ENV`), platform jobs refuse
+  all `ROADMAPS_*` env vars, allow-list only the exact Cloud Run runtime env vars
+  (blocking `PG*`, proxy, CA and `PYTHON*` overrides), and read one shared Terraform-mounted
+  Secret Manager JSON file at `/run/roadmaps/platform.json` (strict known keys
+  `database_url`, `editor_origin`, `operator_output_secret`, `google_allowed_hd`; required
+  keys enforced per command), since `RunJob` overrides cannot alter mounted volumes. Off
+  Cloud Run in `local`/`test`, they read `ROADMAPS_*` env vars (refusing unexpected
+  `ROADMAPS_*` and `PG*`). `load_settings()` refuses `ROADMAPS_PLATFORM_DATABASE_URL`.
+- **D9** (owner, 2026-12-22, grilling R1 #2a, settles Q1–Q3, with Opus; refines S1, S2):
+  expose dedicated single-command console scripts (`roadmaps-create-tenant`,
+  `roadmaps-invite-admin`, `roadmaps-revoke-invitation` here; four person commands in
+  `STY-259`) with custom non-echoing `argparse` (`allow_abbrev=False`) and `verify-image.sh`
+  `--help` checks; format links as `<editor_origin>/#/invitations/accept?token=<token>`
+  (`api.sh` sets `http://localhost:$DEV_PORT` locally); deliver hosted links out of band
+  via one pre-provisioned `europe-west2` Secret Manager secret (`platform-operator-output`,
+  write-only `roles/secretmanager.secretVersionAdder` on the job SA), calling `:addVersion`
+  via `requests` (`trust_env=False`, `allow_redirects=False`, ~10 s timeout, under
+  `ROUTE_DEADLINES`) inside the transaction **before `COMMIT`** and logging only
+  `secret_version`, while printing as a bare final line on `stdout` only when
+  `is_local_machine` holds (proved by a standing fd 1/2 capture test on success and failure).
+- **D10** (owner, 2026-12-22, grilling R1 #3a & R2 #1a, with Opus; adds S5, amends
+  `ADR-018`): extend `redeem_invitation` so redeeming a **platform-issued Admin
+  invitation** (`invited_by_kind = 'platform_job'` and role `system_key = 'admin'`) checks
+  verified ASCII lower-cased email before the membership branch and promotes an existing
+  active member to Admin (skipping a no-op membership `UPDATE` if already Admin),
+  soft-ending active `roadmap_assignments` in ADR-015 lock order while keeping scratches,
+  with narrow `roadmaps_auth_definer` `UPDATE (role_id, updated_at)` on `memberships`,
+  column-scoped `SELECT` + `UPDATE (ended_at, updated_at)` on `roadmap_assignments` and
+  `ended_at IS NULL` policies. Person-issued invitations keep refusing active members.
+- **D11** (owner, 2026-12-22, grilling R1 #4a & R2 #2a, with Opus; adds S6, amends
+  `ADR-019`): add `roadmaps-revoke-invitation` accepting `--tenant-slug` and mutually
+  exclusive `--invitation-id` or `--email` (plus optional `--reason`) to revoke any open
+  (unrevoked, unredeemed, unexpired) invitation in the tenant — platform- or person-issued —
+  so a wrong/leaked platform invite or a locked-out sole Admin's pending Viewer invite can
+  be cleared without weakening D6's duplicate-pending refusal.
+- **D12** (owner, 2026-12-22, grilling R1 #7a & R3 #2a, with Opus; refines S1, S2, S4,
+  amends `ADR-019`): drop `--execution-id` from the CLI — on Cloud Run require validated
+  `CLOUD_RUN_EXECUTION`, refuse production rules off Cloud Run, and generate a UUIDv7
+  locally (sharing a hardened `run_id` helper with `sheets_import`); accept optional
+  `--reason` (max `NOTE_MAX_LENGTH`, no NUL, help text asking for a ticket ref and no PII)
+  stored in `platform_audit_log.reason`. Omit invited emails from `platform_audit_log.details`
+  (recording `invitation_id`, `tenant_id`, `tenant_slug`, `provider`); accept that
+  `--email` CLI overrides may reach Cloud Run Data Access audit logs (noted for the DPIA
+  and checked against a real entry in `STY-122`). Emit one allow-listed JSON audit event
+  after commit (`execution_id`, `identity_id`, `secret_version` added to
+  `ALLOWED_EXTRA_FIELDS`).
+- **D13** (owner, 2026-12-22, grilling R1 #7a, with Opus): refuse `provider = 'entra'`
+  until `EPC-028` settles the Entra verified-email spike, and refuse `provider = 'local_mock'`
+  outside `local`/`test` off Cloud Run (D2); enforce `*.example` for `'local_mock'` and
+  `google_allowed_hd` (required for `'google'` in hosted config, optional locally) via
+  `parse_ascii_address` / `domain_admitted`; bypass the 100-invitation `PENDING_LIMIT` in
+  `invite-admin`; keep D5's exact seven reserved tenant slugs (`sign-in`, `auth`,
+  `account`, `invitations`, `families`, `roadmaps`, `api`).
+- **D14** (owner, 2026-12-22, grilling R1 #7a, with Opus; moves S3): split person control
+  (`S3`: `disable-person` and `remove-identity`, plus `lookup-person` and `enable-person`)
+  into [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
+  (hard-depending on `STY-104`), keeping `STY-104` focused on the shared platform runner,
+  Secret Manager delivery, tenant creation, Admin invitation and revocation.
+- **D15** (agent, 2026-12-22, Opus consulted): pass `SHIPPED_ROLES` and `SHIPPED_ROLE_NAMES`
+  from Python into `create-tenant`'s definer as JSONB (requiring the exact three shipped
+  `system_key`s in SQL) rather than duplicating role permissions as SQL literals; reuse
+  `public.lookup_invitation` (granting `EXECUTE` to `roadmaps_platform_definer`) for D6's
+  valid-pending test rather than writing a third SQL copy; leave tenant lists empty on
+  `create-tenant` so `roadmaps-import-sheets` can import into a freshly created tenant;
+  exit non-zero ("already applied") if an execution replays an existing idempotency key.
+- **D16** (owner, 2026-12-22, with Opus; refines D8, D9, S4): hard-depend on `STY-254` to
+  reuse its Cloud SQL IAM `do_connect` hook, hosted URL TLS validator, scoped metadata
+  token helper and connect-only cold-VPC retry; call Secret Manager `:addVersion` via
+  stdlib `urllib.request` with `ProxyHandler({})` and an explicit no-redirect handler
+  instead of `requests` (honouring `import-linter`'s confinement of `requests` to
+  `roadmaps_api.identity`); refuse `CLOUD_RUN_TASK_COUNT != 1` (since `RunJob` overrides
+  can alter `taskCount`); and mount the Cloud SQL server CA in its own directory separate
+  from `/run/roadmaps/platform.json`.
 
 ## Out of scope
 
-- Cloud Run job definitions, IAM bindings and Cloud Audit Log export (`EPC-023`).
+- Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,
+  `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`):
+  [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
+- Cloud Run job definitions, IAM bindings, Secret Manager provisioning, `gcloud` operator
+  wrapper script (`infra/scripts/run-platform-job.sh`), ~24-hour unread secret-version
+  cleanup/alerting and Cloud Audit Log export (`EPC-023`, `STY-122`).
 - Redaction escalation job (`EPC-026`).
 - Per-tenant list-limit overrides ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md), which would plug into `CHO-082`'s `refuse_past_cap` seam once multi-tenant hosting needs per-organisation limits).

@@ -146,17 +146,31 @@ for `pre-prod`) and verified threat-model rows are updated without touching §7.
   `bootstrap.sql` via Data API first, checking `cloudsqlsuperuser` attributes and
   single-transaction execution before falling back to an ephemeral `postgres` password or
   IAP private VM.
+- **D3** (owner, 2026-12-22, with Opus; refines D1): owner confirmed that `STY-104` and
+  `STY-259`'s platform CLI additions (including platform-Admin member promotion in
+  `redeem_invitation`, nullable `sessions.identity_id` and audited `lookup-person`) are
+  not material to the 2026-12-15 Phase 1 sign-off and do not reopen it (`identity-threat-model.md`
+  §7 remains owner-only).
+- **D4** (owner, 2026-12-22, with Opus; refines S2, S4): within S2's single Data API /
+  `bootstrap.sql` admin session, also grant `roadmaps_platform` and `roadmaps_purge` to
+  `STY-256`'s dormant platform and purge IAM logins (and verify all five logins in S4's
+  SQL user inventory); immediately after removing the temporary admin login and confirming
+  `DISALLOW_DATA_API` — and **before** running `api:migrate` — take one on-demand
+  `europe-west2` Cloud SQL clean-empty baseline backup (`--location=europe-west2`) for
+  `STY-261`'s `pre-prod` reset; copy a provenance-verified `main` digest that already
+  includes `STY-104` and `STY-259` so `STY-261` reuses the same migrated image.
 
 ## Out of scope
 
 - `prod` project bootstrap, foundation and edge (`STY-121`).
 - Automated Cloud Deploy / promotion pipeline, `pre-prod`/`prod` `policy-check` and
   `infra/dns/` bounded re-apply (`STY-121`, `CHO-115`).
-- First real human Google Workspace sign-in, live `200` Cloud CDN cache-hit and
-  query-string normalisation proof (once `create-tenant` creates a tenant through the
-  supported ADR-019 path without bypassing `tenants` RLS), platform operator jobs,
-  scheduled retention purges, 2-year security-event export and security alerting
-  (`STY-122`; note that while `pre-prod` awaits `STY-122`'s 1-day `sign_in_transactions`
-  purge, anonymous sign-in starts remain bounded by Cloud Armor `throttle` and zero real
-  data, and the operator may optionally restrict editor source ranges if `pre-prod` sits
-  idle between `STY-258` and `STY-122`).
+- `pre-prod` platform operator Cloud Run Jobs Terraform/wrapper (`STY-260`) and live
+  zero-real-data platform CLI proof, live `200` Cloud CDN cache-hit and query-string
+  normalisation proof, and clean baseline reset (`STY-261`).
+- First real human Google Workspace sign-in, scheduled retention purges, ~24-hour unread
+  Secret Manager version backstop, 2-year security-event export, security alerting and
+  `prod` platform jobs (`STY-122`; note that while `pre-prod` awaits `STY-122`'s 1-day
+  `sign_in_transactions` purge, anonymous sign-in starts remain bounded by Cloud Armor
+  `throttle` and zero real data, and the operator may optionally restrict editor source
+  ranges if `pre-prod` sits idle between `STY-258` and `STY-122`).

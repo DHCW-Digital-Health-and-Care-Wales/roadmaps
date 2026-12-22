@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-11, STY-111 / STY-167)
+- Date: 2026-11-21 (last amended 2026-12-22, STY-104 / STY-259)
 
 ## Binding rules
 
-_Synced through: STY-111 / STY-167 amendments (2026-12-10); sections below are authoritative on conflict._
+_Synced through: STY-104 / STY-259 amendments (2026-12-22); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -40,15 +40,20 @@ _Synced through: STY-111 / STY-167 amendments (2026-12-10); sections below are a
 - **Access hygiene**: removing or demoting the last admin fails under lock (platform job
   replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
   confirmations.
-- **Platform operators (_STY-102_)**: tenant creation, replacement-admin invites, person
-  disable/session revocation, identity removal and redaction escalations are single-command
-  IAM-gated Cloud Run jobs (no web UI, impersonation or uninvited access) with dedicated
-  service accounts, DB roles and definer procedures. Jobs refuse unexpected env vars, write
-  `'access'` change sets per execution, deliver Admin invite tokens out of band (never
-  `stdout`/`stderr`, tested), logging args and execution ID to `platform_audit_log`
-  joined to retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`;
-  JIT/two-person IAM, audit logs and `EPC-023` alerts (`platform_audit_log`, job changes)
-  bound abuse.
+- **Platform operators (_STY-102_, _STY-104 / STY-259_)**: `create-tenant`,
+  `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
+  `enable-person`, `remove-identity` and redaction escalations are single-command
+  IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
+  dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
+  Hosted jobs refuse all `ROADMAPS_*` env vars, allow-list exact Cloud Run runtime vars
+  and read one immutable mounted Secret Manager config file
+  (`/run/roadmaps/platform.json`), derive execution IDs strictly from
+  `CLOUD_RUN_EXECUTION` (never a CLI flag), deliver Admin links and `lookup-person`
+  identity metadata out of band via one `europe-west2` Secret Manager secret
+  (`platform-operator-output`, write-only adder IAM, never `stdout`/`stderr`, tested),
+  omit emails from `platform_audit_log.details`, and log execution IDs joined to
+  retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
+  audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -349,6 +354,39 @@ grilling R2 #1 & R3 #1a) and _Enforcement_ (owner, `STY-167` grilling R1 #5 & R2
   assignment for Product Leads, `roadmaps:edit-any` for Admins without assignments, and
   permission-based authorisation checks (never role names), with `STY-167` keeping the
   `roadmaps:edit` filter on reads as defence in depth.
+
+### STY-104 / STY-259 amendments (2026-12-22)
+
+From the owner's `STY-104` grilling (2026-12-22, `STY-104` D8–D14; `STY-259` D1–D6, with
+Opus). Where these bullets refine _Platform operators_ and _STY-102 amendments_, they
+hold; every other rule stands.
+
+- **Seven single-command platform jobs**: beside `create-tenant`, `invite-admin`,
+  `disable-person` and `remove-identity`, the closed operator command set adds
+  `revoke-invitation` (revoking any open tenant invitation — platform- or person-issued —
+  so wrong/leaked links or a locked-out Admin's pending Viewer invite can be cleared),
+  `enable-person` (audited undo of a mistaken disable, restoring no sessions or
+  invitations), and `lookup-person` (audited identity-metadata lookup by `--person-id` or
+  `--tenant-slug --email`, returning only `personId`, `displayName`, `disabledAt`,
+  last-seen identity `provider`/`email`/`linkedAt`/`lastSignInAt` without raw `subject`,
+  and cross-tenant `memberships` — never roadmap content, scratches or session tokens).
+- **Immutable mounted config and out-of-band Secret Manager output**: under production
+  rules (and on Cloud Run), platform jobs refuse all `ROADMAPS_*` env vars, allow-list
+  only exact Cloud Run runtime env vars (blocking `PG*`, proxy, CA and `PYTHON*`), read
+  one shared Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json`
+  (since `RunJob` overrides cover env values but not volume mounts), and read their
+  execution ID strictly from `CLOUD_RUN_EXECUTION` (no `--execution-id` CLI flag). Hosted
+  `create-tenant`, `invite-admin` (delivering before `COMMIT`) and `lookup-person`
+  (committing its audit row before delivery) write output to one pre-provisioned
+  `europe-west2` Secret Manager secret (`platform-operator-output`, write-only
+  `roles/secretmanager.secretVersionAdder` on the platform SA), logging only
+  `secret_version` and never emitting tokens or returned person details to `stdout` or
+  `stderr` outside local mode.
+- **No emails in `platform_audit_log.details`**: refining _Platform operators_'s
+  argument logging so permanent, never-purged `platform_audit_log` rows hold IDs, slugs,
+  providers, issuers and counts rather than typed emails (accepting for the DPIA that
+  `--email` `RunJob` override arguments may appear in Cloud Run Data Access audit logs,
+  verified on a real entry in `STY-122`).
 
 ## Consequences
 

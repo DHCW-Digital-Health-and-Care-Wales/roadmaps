@@ -705,5 +705,5 @@ settled by the owner before those stories are implemented:
 
 | Phase                     | Status     | Date       | Disposition | Reviewed revision                        |
 | ------------------------- | ---------- | ---------- | ----------- | ---------------------------------------- |
-| Phase 1: Google Workspace | Signed off | 2026-12-16 | Approved    | ff8dc24e602f60d1d5cbe8b57a1cd32b06b26d56 |
+| Phase 1: Google Workspace | Signed off | 2026-12-15 | Approved    | ff8dc24e602f60d1d5cbe8b57a1cd32b06b26d56 |
 | Phase 2: Entra & linking  | Pending    | —          | —           | —                                        |

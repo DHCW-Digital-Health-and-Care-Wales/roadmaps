@@ -72,11 +72,12 @@ revoke (`revoked_by_kind = 'platform_job'`, `revoked_by_platform_execution_id =
 execution_id`) leaving already-expired invitations and tenant memberships untouched,
 writes `platform_audit_log` (`action = 'person.disabled'`) and emits an allow-listed
 post-commit audit event
-**And** caller revalidation on the access lock (`open_access_change` and
-`hold_caller_membership`) requires `people.disabled_at IS NULL` via an `EXISTS` check
-(leaving assignment-target eligibility checks unchanged per `STY-167` D7–D8 so assigning
-a disabled active Viewer still returns `409 assignment.not_eligible`), so a tenant write
-already queued on the access lock fails once `disable-person` commits
+**And** caller revalidation (`open_access_change` on the access lock and
+`hold_caller_membership` on roadmap/list writes) requires `people.disabled_at IS NULL`
+via an `EXISTS` check (leaving assignment-target eligibility checks unchanged per
+`STY-167` D7–D8 so assigning a disabled active Viewer still returns
+`409 assignment.not_eligible`), so an access write already queued on the access lock
+fails once `disable-person` commits and subsequent roadmap/list writes fail once disabled
 **And** no last-admin guard blocks disabling (recovery runs through `roadmaps-invite-admin`)
 
 ### S3: Re-enable a disabled person

@@ -92,7 +92,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `remove-identity` last-identity refusal against real Phase 1 single-identity accounts
   (live multi-identity `remove-identity` success runs in `EPC-028` once Phase 2 Entra
   linking is live; live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` query-string
-  normalisation are already proven on a disposable tenant in `STY-261`).
+  normalisation are already proven on a disposable tenant in `STY-261`), and repeat
+  `STY-121`'s HA/PITR restore drill over real history before production cut-over
+  (`STY-121` D11).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in

@@ -50,8 +50,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (requiring a provenance-verified digest from `pre-prod`'s own Artifact Registry, zero
   `ROADMAPS_*` env vars), each placing its entire fixed isolated-mode argv in Cloud Run's
   immutable `command` field with `args` unset
-  (`["/app/.venv/bin/python", "-I", "/app/.venv/bin/roadmaps-<cmd>"]`) so `RunJob`
-  `ContainerOverride.args` can only supply CLI flags and never inject `-c`, running under
+  (`["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]`) so
+  `RunJob` `ContainerOverride.args` can only supply CLI flags and never inject `-c`, running under
   `STY-256`'s `platform` service account (isolated from the app-deployer SA) with
   per-secret `roles/secretmanager.secretAccessor` on the Cloud SQL CA secret (mounted in
   its own directory separate from `/run/roadmaps/platform.json`) and on the shared

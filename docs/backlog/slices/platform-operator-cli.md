@@ -7,8 +7,10 @@
   Cloud Run Jobs live in `pre-prod` inside its zero-real-data boundary (including Secret
   Manager output delivery, `infra/scripts/run-platform-job.sh`, Cloud Audit Log
   `execution_id` join, live `200` Cloud CDN proof on a disposable smoke tenant, and a
-  verified `pre-prod`-only clean baseline reset), leaving real-person sign-in/promotion/
-  disable/remove-identity live proofs to `STY-122`.
+  verified `pre-prod`-only clean baseline reset), leaving real-person sign-in, promotion,
+  `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
+  last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
+  success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus); 8-step path, `STY-254`
   first, `STY-260`/`STY-261` split out of `STY-122`, zero-real-data smoke tenant +
   `pre-prod`-only clean baseline reset and `STY-121` bypass accepted; Steps 1–5 & 7

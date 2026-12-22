@@ -151,27 +151,28 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   rules (including whenever `/run/roadmaps/platform.json` or any Cloud Run marker is
   present, or `ROADMAPS_ENV` is unset), hosted Cloud Run Jobs invoke each fixed command
   in isolated mode via Cloud Run's immutable `command` field with `args` unset
-  (`["/app/.venv/bin/python", "-I", "/app/.venv/bin/roadmaps-<cmd>"]`), and the runner
-  refuses unless `sys.flags.isolated` is `True` (unit-tested), checks the environment
-  before third-party imports, refuses all `ROADMAPS_*` env vars, allow-lists only the
-  exact Cloud Run runtime env vars plus the production image's baked env vars (`PATH` and
-  `LANG` pinned to the image's exact baked values alongside `PYTHONDONTWRITEBYTECODE=1`
-  and `PYTHONUNBUFFERED=1`, plus `HOME`, `PYTHON_VERSION`, `PYTHON_SHA256`, blocking
-  `PG*`, proxy, CA and any other `PYTHON*`/`LD_*` overrides; the hosted URL validator sets
-  `sslrootcert` explicitly and disables libpq `~/.pgpass`/service-file lookups so `HOME`
-  cannot steer libpq), and reads one shared Terraform-mounted Secret Manager JSON file at
-  `/run/roadmaps/platform.json` (pinned to a numeric secret version, strict known keys
-  `database_url`, `editor_origin`, `operator_output_secret`, `google_allowed_hd`; required
-  keys enforced per command; validating `editor_origin` is a bare `https` origin and
-  `operator_output_secret` sits in the job's own GCP project — read from the metadata
-  server, never env/config — under its fixed name, unit-tested for foreign-project
-  refusal), since `RunJob` overrides cannot alter mounted volumes or `command`.
-  `verify-image.sh` runs a hosted-mode startup check with `env -u HOSTNAME` (since
-  `docker run` injects `HOSTNAME`) proving isolated-mode startup past environment
-  validation in the built image, alongside `--help` checks (which exit 0 off Cloud Run
-  without DB or network access). Off Cloud Run in `local`/`test`, they read `ROADMAPS_*`
-  env vars (refusing unexpected `ROADMAPS_*` and `PG*`). `load_settings()` refuses
-  `ROADMAPS_PLATFORM_DATABASE_URL`.
+  (`["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]`),
+  and the runner refuses unless `sys.flags.isolated == 1` (unit-tested), checks the
+  environment and pins `HOME=/nonexistent` before third-party imports, refuses all
+  `ROADMAPS_*` env vars, allow-lists only the exact Cloud Run runtime env vars (plus
+  runtime-supplied `HOME`) and the production image's baked env vars (`PATH` and `LANG`
+  pinned to the image's exact baked values alongside `PYTHONDONTWRITEBYTECODE=1` and
+  `PYTHONUNBUFFERED=1`, plus `PYTHON_VERSION`, `PYTHON_SHA256`, blocking `PG*`, proxy, CA
+  and any other `PYTHON*`/`LD_*` overrides; the hosted URL validator sets `sslrootcert`
+  explicitly and disables libpq `~/.pgpass`/service-file lookups), and reads one shared
+  Terraform-mounted Secret Manager JSON file at `/run/roadmaps/platform.json` (pinned to
+  a numeric secret version, strict known keys `database_url`, `editor_origin`,
+  `operator_output_secret`, `google_allowed_hd`; required keys enforced per command;
+  validating `editor_origin` is a bare `https` origin and `operator_output_secret` sits
+  in the job's own GCP project — read from the metadata server, never env/config — under
+  its fixed name, unit-tested for foreign-project refusal), since `RunJob` overrides
+  cannot alter mounted volumes or `command`. `verify-image.sh` runs that exact
+  `["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]` argv
+  with `env -u HOSTNAME` (since `docker run` injects `HOSTNAME`) proving isolated-mode
+  startup past environment validation in the built image, alongside `--help` checks
+  (which exit 0 off Cloud Run without DB or network access). Off Cloud Run in
+  `local`/`test`, they read `ROADMAPS_*` env vars (refusing unexpected `ROADMAPS_*` and
+  `PG*`). `load_settings()` refuses `ROADMAPS_PLATFORM_DATABASE_URL`.
 - **D9** (owner, 2026-12-22, grilling R1 #2a, settles Q1–Q3, with Opus; refines S1, S2):
   expose dedicated single-command console scripts (`roadmaps-create-tenant`,
   `roadmaps-invite-admin`, `roadmaps-revoke-invitation` here; four person commands in

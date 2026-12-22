@@ -32,6 +32,13 @@ Start each lane on its own model, whatever yours is:
 A role name alone does not select a model or its effort. Pass
 provider-specific settings through the delegation tool's supported options.
 
+A provider at its usage limit may leave a reviewer queued and report nothing.
+When one reviewer's result arrives, read the status of each still pending once
+and act on what it shows, since reading a finished result can use up its
+notification. Treat a reviewer as limited when it has not started by the time
+one started with or after it has reported: cancel it and follow the next
+section.
+
 ## When a lane's model is unavailable
 
 1. On a usage limit or a missing provider, rerun the lane with the same brief

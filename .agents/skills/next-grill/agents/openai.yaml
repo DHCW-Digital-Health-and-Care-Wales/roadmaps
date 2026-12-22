@@ -1,0 +1,5 @@
+interface:
+  display_name: "Next Grill"
+  short_description: "Merge the agreed decisions and start the next grill in a new thread"
+policy:
+  allow_implicit_invocation: false

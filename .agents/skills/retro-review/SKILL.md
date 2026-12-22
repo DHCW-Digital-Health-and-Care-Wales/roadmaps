@@ -1,6 +1,6 @@
 ---
 name: retro-review
-description: Critically evaluate open retrospective PRs and recommend whether to merge, refine, combine, or close them.
+description: Critically evaluate open retrospective PRs and recommend whether to merge, refine, combine, or close them. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

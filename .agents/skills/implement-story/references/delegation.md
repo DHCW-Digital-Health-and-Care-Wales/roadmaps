@@ -20,7 +20,9 @@ and what to do when its model is unavailable.
 
 Supply the objective, exact file/search boundary, applicable guides, allowed
 edits, shared-checkout constraint, output location, verification and stop
-condition. Workers read their own scoped rules. A child receives only its
+condition. State "Use the full workflow" in every brief and handoff, including
+re-checks and successor sessions, so delegated workers do not fall back to the
+slim default. Workers read their own scoped rules. A child receives only its
 brief, so name its role brief from `.agents/roles/` as the first thing it
 reads; a read-only worker's or reviewer's role brief carries the
 shared-checkout constraint (`.agents/roles/shared-checkout.md`). Assign one

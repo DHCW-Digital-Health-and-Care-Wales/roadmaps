@@ -9,14 +9,17 @@ when changing a mechanism or resolving a conflict.
 
 ## Choosing a workflow
 
-Use the full workflow by default. An explicit request for a slim workflow or
-`-slim` skill applies to that task and its delegated work. Honour the same
-choice in briefs and handoffs.
+Use the slim workflow by default. An explicit request for the full workflow or a
+full (non-`-slim`) skill applies to that task and its delegated work. Honour the
+same choice in briefs and handoffs.
 
-In a slim workflow, resolve pointers in all guides (including this one) to
-the matching `-slim` skill or `docs/operations/<name>-slim.md` when available.
-Follow only that version, even for pointers to steps in the full version.
-Keep all other guidance, model lanes and permissions unchanged.
+In the slim workflow, use the matching `-slim` skill or
+`docs/operations/<name>-slim.md` wherever one exists (including when a guide
+names the full skill or `implement-story` reference), and follow only that
+version. In a full workflow, use the non-`-slim` skill and full guide instead
+(`.agents/skills/<name>/SKILL.md`, its `references/`, or
+`docs/operations/<name>.md`; `bloat-review-slim` applies in both). Keep all
+other guidance, model lanes and permissions unchanged.
 
 ## What this is
 
@@ -28,16 +31,16 @@ public through it. The data source's format is a contract with the public site: 
 what is written, or how, is stated in its record and its PR (`README.md`, _What the editor
 writes_).
 
-| Area                                         | Its guide                                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                 |
-| `apps/public-site/`                          | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`            |
-| `apps/api/`                                  | `apps/api/AGENTS.md`                                                                 |
-| `packages/api-types/`                        | `apps/api/AGENTS.md`, _The contract_                                                 |
-| `infra/`, `Dockerfile`, `scripts/container/` | `infra/AGENTS.md`                                                                    |
-| `docs/`                                      | `docs/AGENTS.md`                                                                     |
-| `.agents/`, `.claude/`                       | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
-| Anything else                                | This file                                                                            |
+| Area                                         | Its guide                                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                           |
+| `apps/public-site/`                          | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`                      |
+| `apps/api/`                                  | `apps/api/AGENTS.md`                                                                           |
+| `packages/api-types/`                        | `apps/api/AGENTS.md`, _The contract_                                                           |
+| `infra/`, `Dockerfile`, `scripts/container/` | `infra/AGENTS.md`                                                                              |
+| `docs/`                                      | `docs/AGENTS.md`                                                                               |
+| `.agents/`, `.claude/`                       | The `writing-for-agents-slim` skill and `docs/operations/authoring-agent-instructions-slim.md` |
+| Anything else                                | This file                                                                                      |
 
 ## Commands
 
@@ -46,7 +49,7 @@ writes_).
   `typecheck`, `test`, `build`, `format:check` and `test:docs` run across the
   workspace, as `pnpm knip` (unused files, exports and dependencies) does from the
   root alone. Each app's guide gives its preconditions.
-- Before a PR, run the checks implement-story's `references/validation.md` sets
+- Before a PR, run the checks `docs/operations/validation-slim.md` sets
   for the kind of change.
 - In a shared checkout, or a scratch directory whose `node_modules` links to it, run
   binaries from the `node_modules/.bin/` of the package that declares them (the editor's
@@ -71,31 +74,32 @@ writes_).
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
-- Follow `docs/operations/testing-standards.md` for what earns a test and where
+- Follow `docs/operations/testing-standards-slim.md` for what earns a test and where
   it lives; each app's guide names its seams and what earns an E2E test.
 
 ## Delivery
 
-- Deliver a story, defect or chore with the `implement-story` skill, several with
-  `orchestrate`; any other change that ends in a PR follows implement-story's steps 3–6.
-  Read its `references/delegation.md` before delegating any work; it sets the review
-  lanes and rounds each PR takes.
-- Invoking `orchestrate` is the user's request for the new top-level thread it starts
-  per item, overriding runtime guidance to start threads only when asked.
+- Deliver a story, defect or chore with the `implement-story-slim` skill, several with
+  `orchestrate-slim`; any other change that ends in a PR follows `implement-story-slim`
+  through review and a PR. Read `docs/operations/delegation-slim.md` before delegating
+  any work; it sets the review lanes and rounds each PR takes.
+- Invoking `orchestrate-slim` (or `orchestrate`) is the user's request for the new
+  top-level thread it starts per item, overriding runtime guidance to start threads only
+  when asked.
 - A PR is raised and left for the owner; babysit it only when asked. Merge only a PR
   the owner authorised, through the owner's bypass, once _CI result_ has passed on the
-  head you inspected (implement-story's `references/pr-watch.md`).
+  head you inspected (`docs/operations/pr-watch-slim.md`).
 - Rulesets, branch protections and repository settings are owner steps: never change
   them.
-- A change to visible UI publishes before/after screenshots (implement-story's
-  `references/screenshots.md`).
-- What a delivery learned goes to its narrowest home, by the ladder in
-  `docs/operations/authoring-agent-instructions.md` (_Where it goes_); its history goes
-  in the record's Delivery section. This file holds only rules that recur across most
-  work.
+- A change to visible UI publishes before/after screenshots
+  (`docs/operations/screenshots-slim.md`).
+- What a delivery learned goes to its narrowest home
+  (`docs/operations/authoring-agent-instructions-slim.md`); its history goes in the
+  record's Delivery section. This file holds only rules that recur across most work.
 - Stories, chores, defects, epics, ADRs and analyses follow `docs/AGENTS.md`. Before
-  editing an agent guide, a skill or an agent definition, read the `writing-for-agents`
-  skill and `docs/operations/authoring-agent-instructions.md`.
+  editing an agent guide, a skill or an agent definition, read the
+  `writing-for-agents-slim` skill and
+  `docs/operations/authoring-agent-instructions-slim.md`.
 - Skills live in `.agents/skills/` (`.claude/skills` links to it); if your runtime's
   catalogue lacks one, read its `SKILL.md`. `.agents/roles/` holds the briefs for
   fresh reviewers and workers, and `.agents/lanes.md` the model each runs on.

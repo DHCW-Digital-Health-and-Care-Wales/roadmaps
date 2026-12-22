@@ -1,6 +1,6 @@
 ---
 name: threat-review-slim
-description: Review a design or change for security risks. Use only when the slim version is requested.
+description: Review a design, diff, branch or PR for security risks from the attacker's side.
 ---
 
 Give me an independent, read-only security review of the proposed design or change.

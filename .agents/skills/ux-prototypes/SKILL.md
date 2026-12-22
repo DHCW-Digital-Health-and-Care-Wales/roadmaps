@@ -1,6 +1,6 @@
 ---
 name: ux-prototypes
-description: Prototype alternative UX designs before a feature is built, as static screen frames or a working component.
+description: Prototype alternative UX designs before a feature is built, as static screen frames or a working component. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

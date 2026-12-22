@@ -7,8 +7,8 @@ Handle only the investigation or fix in your brief. Read its handoff and
 verify the PR's expected head before editing. If the head changed, stop and
 report the new head.
 
-If the brief selects the slim workflow, use `docs/operations/pr-watch-slim.md`
-and `docs/operations/delegation-slim.md`. Otherwise follow
+Use `docs/operations/pr-watch-slim.md` and `docs/operations/delegation-slim.md`
+by default; if the brief selects the full workflow, follow
 `.agents/skills/implement-story/references/pr-watch.md` (_Delegate actionable
 work_) and `.agents/skills/implement-story/references/delegation.md`.
 

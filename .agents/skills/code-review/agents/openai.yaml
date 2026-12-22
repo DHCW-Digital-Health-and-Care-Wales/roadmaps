@@ -1,0 +1,5 @@
+interface:
+  display_name: "Code Review (Full)"
+  short_description: "Full correctness review of a diff, branch or PR"
+policy:
+  allow_implicit_invocation: false

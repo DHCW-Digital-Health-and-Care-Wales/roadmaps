@@ -1,0 +1,5 @@
+interface:
+  display_name: "Copywriter (Full)"
+  short_description: "Full English and Welsh product copy rules"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Threat Review (Full)"
+  short_description: "Full attacker-side security review"
+policy:
+  allow_implicit_invocation: false

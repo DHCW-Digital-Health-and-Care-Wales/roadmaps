@@ -1,6 +1,6 @@
 ---
 name: copywriter-slim
-description: Write or review English and Welsh product copy. Use only when the slim version is requested.
+description: Write or review English and Welsh product copy. Use when adding or editing strings in src/i18n/locales/en.ts or cy.ts or reviewing wording.
 ---
 
 Help me get this wording right in both English and Welsh. Read it where it appears and

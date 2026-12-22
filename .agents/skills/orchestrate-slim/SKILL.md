@@ -1,6 +1,6 @@
 ---
 name: orchestrate-slim
-description: Coordinate sequential delivery of an epic or several backlog items. Use only when the slim version is requested.
+description: Coordinate sequential delivery of an epic or several backlog items.
 ---
 
 Own the delivery queue for the work I named. Establish the order, dependencies and

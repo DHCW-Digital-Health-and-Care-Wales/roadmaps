@@ -1,6 +1,6 @@
 ---
 name: logic-prototype
-description: Build a throwaway click-through HTML prototype of a state model, business rule or data shape.
+description: Build a throwaway click-through HTML prototype of a state model, business rule or data shape. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

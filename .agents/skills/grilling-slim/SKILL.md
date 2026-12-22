@@ -1,6 +1,6 @@
 ---
 name: grilling-slim
-description: Interview me in rounds to settle a design, decision or plan. Use only when the slim version is requested.
+description: Interview me in rounds to settle a design, decision or plan.
 ---
 
 Grill me until we both know what we're agreeing to. Look up the facts yourself and map

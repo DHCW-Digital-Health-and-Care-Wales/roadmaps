@@ -1,6 +1,6 @@
 ---
 name: consult-opus-slim
-description: Get an independent Claude Opus opinion on a plan or open questions. Use only when the slim version is requested.
+description: Get an independent Claude Opus opinion on a plan or open questions.
 ---
 
 Give a fresh, read-only agent on the latest available Claude Opus the context, open

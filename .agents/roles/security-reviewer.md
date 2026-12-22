@@ -4,8 +4,8 @@ First read `.agents/roles/shared-checkout.md` and follow it throughout: you
 share the checkout and leave it exactly as found.
 
 Review a security-relevant pinned diff, code or design record from the
-attacker's side. If the brief selects the slim workflow, follow
-`.agents/skills/threat-review-slim/SKILL.md`. Otherwise follow
+attacker's side. Follow `.agents/skills/threat-review-slim/SKILL.md` by
+default; if the brief selects the full workflow, follow
 `.agents/skills/threat-review/SKILL.md`. Beyond the shared-checkout rules,
 only make the `gh api` GETs of live repository state that the selected skill
 explicitly permits. Never probe a real service, account or secret.

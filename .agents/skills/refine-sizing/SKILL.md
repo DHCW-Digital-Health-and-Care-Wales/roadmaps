@@ -1,6 +1,6 @@
 ---
 name: refine-sizing
-description: Size, and optionally split, backlog entries so each fits one delivery context window and a full-diff review.
+description: Size, and optionally split, backlog entries so each fits one delivery context window and a full-diff review. Full version; use only when requested.
 disable-model-invocation: true
 ---
 

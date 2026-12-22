@@ -1,6 +1,6 @@
 ---
 name: shadcn-slim
-description: Build or restyle editor UI with shadcn and Base UI. Use only when the slim version is requested.
+description: Build or restyle editor UI with shadcn and Base UI. Use when adding, composing or restyling components under apps/editor/src/components/ui/.
 ---
 
 Build the requested interaction so it feels native to the editor. Start with the

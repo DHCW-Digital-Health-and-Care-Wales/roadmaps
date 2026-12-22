@@ -40,7 +40,7 @@ provider-specific settings through the delegation tool's supported options.
 2. When no provider you can reach serves it, including a runtime with no
    cross-provider delegation, run every lane you can, report the missing lane
    as unavailable and open the PR as a draft
-   (`.agents/skills/implement-story/references/pull-requests.md`, step 5),
+   (`docs/operations/pull-requests-slim.md`),
    unless the owner accepts a named substitute for that PR.
 
 Never substitute another model silently, claim an unavailable model ran, or

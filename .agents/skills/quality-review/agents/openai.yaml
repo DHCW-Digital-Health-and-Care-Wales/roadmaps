@@ -1,0 +1,5 @@
+interface:
+  display_name: "Quality Review (Full)"
+  short_description: "Full maintainability and conventions review"
+policy:
+  allow_implicit_invocation: false

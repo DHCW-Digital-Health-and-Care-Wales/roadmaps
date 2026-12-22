@@ -1,6 +1,7 @@
 ---
 name: shadcn
-description: Adding, composing or restyling editor UI components (forms, dialogs, menus, Base UI parts) under `apps/editor/src/components/ui/`.
+description: Adding, composing or restyling editor UI components (forms, dialogs, menus, Base UI parts) under `apps/editor/src/components/ui/`. Full version; use only when requested.
+disable-model-invocation: true
 ---
 
 # shadcn/ui in the editor

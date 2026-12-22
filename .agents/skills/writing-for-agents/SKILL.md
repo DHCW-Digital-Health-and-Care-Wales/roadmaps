@@ -1,6 +1,7 @@
 ---
 name: writing-for-agents
-description: Writing documents for agents. Use when creating or editing a skill, an AGENTS.md or CLAUDE.md, an agent definition, or a doc an agent reaches by pointer.
+description: Writing documents for agents: skills, AGENTS.md, CLAUDE.md, role briefs and pointer docs. Full version; use only when requested.
+disable-model-invocation: true
 ---
 
 Write for a highly intelligent agent that may know more than we do. Assume it can extrapolate and apply common sense. Give it the context, decisions and constraints it couldn't infer for itself.

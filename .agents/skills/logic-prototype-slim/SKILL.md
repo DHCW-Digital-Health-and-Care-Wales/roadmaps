@@ -1,6 +1,6 @@
 ---
 name: logic-prototype-slim
-description: Build a click-through prototype to test a rule, state model or data shape. Use only when the slim version is requested.
+description: Build a click-through prototype to test a rule, state model or data shape.
 ---
 
 Use the `Prototype author` lane (`.agents/lanes.md`).

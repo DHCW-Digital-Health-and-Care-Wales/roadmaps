@@ -2,8 +2,9 @@
 name: code-review
 description: >-
   Review a diff, branch or PR for correctness: requirements coverage, regressions,
-  async state, security, untrusted data and runtime contracts. Use for a code review
-  and before raising a PR; maintainability belongs to quality-review.
+  async state, security, untrusted data and runtime contracts. Full version; use only
+  when requested.
+disable-model-invocation: true
 ---
 
 # Code review

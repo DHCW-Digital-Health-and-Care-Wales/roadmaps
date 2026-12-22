@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents-slim
-description: Write or refine a skill, agent guide or other instruction for agents. Use only when the slim version is requested.
+description: Write or refine a skill, agent guide or other instruction for agents. Use when creating or editing a skill, AGENTS.md, CLAUDE.md, role brief or agent doc.
 ---
 
 Write for a highly intelligent agent that may know more than we do. Assume it can

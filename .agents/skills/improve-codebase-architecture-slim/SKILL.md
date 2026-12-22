@@ -1,6 +1,6 @@
 ---
 name: improve-codebase-architecture-slim
-description: Find architectural improvements and explore the one I choose. Use only when the slim version is requested.
+description: Find architectural improvements and explore the one I choose.
 ---
 
 Find where a deeper module would make this code easier to understand, change and test.

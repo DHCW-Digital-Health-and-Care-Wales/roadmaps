@@ -67,7 +67,7 @@ _Synced through: STY-159 amendments, STY-162, STY-120 amendments; sections below
   `pre-prod`/`prod`), provenance-verified digest copies into each project's own immutable
   Artifact Registry, split VPC egress (`roadmaps-public` and `api:migrate` sealed off
   from the internet; editor `PRIVATE_RANGES_ONLY` accepted as a named residual risk until
-  `prod` real data/Entra), and passwordless IAM Data API `bootstrap.sql` (ephemeral
+  any environment holds real data or Entra is added), and passwordless IAM Data API `bootstrap.sql` (ephemeral
   `postgres` password fallback; `STY-120` D5, D10, D11, D13). `pre-prod` awaits Phase 1
   sign-off before API deploy (`STY-120` D2) and `STY-122` (purges, security-event export,
   alerting) before real data; ADR-007 serves GitHub Pages until EPC-028.
@@ -276,8 +276,8 @@ amendments above stands.
   Cloud NAT, Private Google Access OFF and a firewall allowing only `tcp:5432` to the
   Cloud SQL PSA range (zero internet egress); `roadmaps` (editor) uses
   `PRIVATE_RANGES_ONLY` with unrestricted outbound internet egress accepted as a named
-  residual risk until `prod` real data or Entra (when Cloud NGFW Standard FQDN rules +
-  Cloud NAT are revisited).
+  residual risk until any environment (`pre-prod` or `prod`) holds real data or Entra is
+  added (when Cloud NGFW Standard FQDN rules + Cloud NAT are revisited).
 - **Passwordless IAM `bootstrap.sql` via Cloud SQL Data API** (D11): hosted
   `bootstrap.sql` runs passwordlessly via Cloud SQL Data API (`--auto-iam-authn`) as a
   temporary operator `CLOUD_IAM_USER` granted `cloudsqlsuperuser` (`SET ROLE

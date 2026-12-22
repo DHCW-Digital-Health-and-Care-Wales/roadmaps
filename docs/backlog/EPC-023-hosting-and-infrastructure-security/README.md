@@ -399,17 +399,19 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   a VPC firewall permitting only `tcp:5432` to the Cloud SQL PSA range (zero internet
   egress); `roadmaps` (editor) runs on `PRIVATE_RANGES_ONLY` with unrestricted outbound
   internet egress accepted as a named residual risk (mitigated by `EndpointPin` in code;
-  Cloud NGFW Standard FQDN rules + Cloud NAT revisited before `prod` real data or Entra).
+  Cloud NGFW Standard FQDN rules + Cloud NAT revisited before any environment holds real
+  data or Entra is added).
 
 ### Identity providers (`STY-256`/`STY-258`, `STY-121` and EPC-028)
 
 - **The Google OAuth client for sign-in**, Internal to DHCW's Workspace and separate from
   ADR-003's Sheets client; redirect URIs only for real environments, never `localhost` in
-  production; client secret in `europe-west2` Secret Manager (created out of band, never
-  in Terraform state), with per-secret IAM read access for the editor API's runtime SA
-  only, rotation documented and Secret Manager Data Access audit logs on (`pre-prod`'s
-  client provisioned in `STY-256`/`STY-258` once Phase 1 §7 is recorded, `STY-120` D8;
-  `prod`'s in `STY-121`; first real staff sign-in proven in `STY-122`).
+  production; client secret in Secret Manager (`user_managed` replication exclusively in
+  `europe-west2`, created out of band, never in Terraform state), with per-secret IAM read
+  access for the editor API's runtime SA only, rotation documented and Secret Manager Data
+  Access audit logs on (`pre-prod`'s client provisioned in `STY-256`/`STY-258` once Phase
+  1 §7 is recorded, `STY-120` D8; `prod`'s in `STY-121`; first real staff sign-in proven
+  in `STY-122`).
 - **The Entra app registration in the NHS Wales directory** (Phase 2, after EPC-028 spike),
   single-tenant, admitting any valid user (no group assignment or app-specific Conditional
   Access, ADR-018); federated credential or certificate in place of a client secret;
@@ -435,8 +437,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - **Bootstrap and migrations** (`STY-091` D3, D11, D24, D26, D30; `STY-103` D6, D7;
   `STY-120` D11): run `bootstrap.sql` passwordlessly via Cloud SQL Data API
   (`--auto-iam-authn`) as a temporary operator `CLOUD_IAM_USER` granted
-  `cloudsqlsuperuser` (`SET ROLE cloudsqlsuperuser`, removing the temporary user and
-  disabling Data API immediately afterwards; ephemeral rotated `postgres` password or
+  `cloudsqlsuperuser` (whose holder and audit trail are documented in the runbook;
+  `SET ROLE cloudsqlsuperuser`, granting caller roles within that session before removing
+  the temporary user and disabling Data API; ephemeral rotated `postgres` password or
   IAP-tunnelled private VM only as fallback) to create the roles, definer owner roles,
   memberships and database ownership, and again before any migration that grants to a new
   role (revision `0015` grants to `roadmaps_site_reader`, `STY-157`; `STY-166`'s migration

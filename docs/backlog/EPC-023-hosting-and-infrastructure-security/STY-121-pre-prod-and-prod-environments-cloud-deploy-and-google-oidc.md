@@ -71,7 +71,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
   roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and
   the platform and purge SAs). Also revisit destination-pinned editor egress (Cloud NGFW
-  Standard FQDN rules + Cloud NAT) before `prod` holds real data (`STY-120` D13).
+  Standard FQDN rules + Cloud NAT) before any environment (`pre-prod` or `prod`) holds
+  real data (`STY-120` D13).
 - Bounded `terraform apply`: a dedicated infra-apply SA reached only by a just-in-time or
   two-person grant, applying a reviewed saved plan from a commit on `main` (or in Cloud
   Build behind the promotion approval gate) — covering re-applies of `STY-240`'s
@@ -103,9 +104,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   IAM, Secret Manager Data Access logs and rotation runbook land in `STY-256` and
   `STY-258`, `STY-120` D8), separate from ADR-003's Sheets client, redirect URIs for real
   environments only, never `localhost` in production, with the client secret stored in
-  `europe-west2` Secret Manager using per-secret IAM bindings (read only by the editor API
-  runtime SA; `gcp-sa-cloudbuild` never holds `roles/secretmanager.admin`), Data Access
-  audit logs on and rotation runbook documented.
+  Secret Manager (`user_managed` replication exclusively in `europe-west2`) using
+  per-secret IAM bindings (read only by the editor API runtime SA; `gcp-sa-cloudbuild`
+  never holds `roles/secretmanager.admin`), Data Access audit logs on and rotation runbook
+  documented.
 - Cloud SQL PostgreSQL 18 UK backups, regional HA and point-in-time recovery verified in
   `europe-west2` (ADR-015, upgrading `pre-prod`'s `STY-256` `ZONAL` instance before real
   data), Google-managed encryption with no CMEK (D4), and a documented restore drill
@@ -169,4 +171,5 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   Google OAuth client, Secret Manager Data Access logs and rotation runbook move forward to
   `STY-256`/`STY-258`, `infra/org-policies.json` splits per environment (enforcing
   `run.allowedIngress` on `pre-prod`/`prod` with zero waivers under D6), and `STY-121`
-  revisits Cloud NGFW Standard FQDN editor egress before `prod` holds real data.
+  revisits Cloud NGFW Standard FQDN editor egress before any environment (`pre-prod` or
+  `prod`) holds real data.

@@ -12,7 +12,9 @@ _Synced through: STY-120 amendments; sections below are authoritative on conflic
   load balancer afterward, `run.app` disabled; `ADR-016` custom domain gates leaving
   GitHub Pages). `ROADMAPS_SERVE_MODE=editor` and `public` run as separate Cloud Run
   services behind the load balancer too (no OAuth secrets or session routes on `public`;
-  dual-host routing deferred), with no default backend (_Decision_, _STY-118_,
+  dual-host routing deferred), with no default serving backend (unknown hosts hit a
+  dedicated `deny` backend service under an enforcing Cloud Armor `deny(404)` policy,
+  with the API's `Host` allow-list as defence in depth) (_Decision_, _STY-118_, _STY-120_,
   _Consequences_).
 - **`Host` allow-list and body limit**: Starlette middleware (`create_app`) holds the
   `Host` allow-list (`Host` only, never `X-Forwarded-Host`; no wildcards or `www.`
@@ -312,16 +314,19 @@ the rest stands.
   omitted (closing _STY-157 amendments_'s deferral), and the editor API makes no runtime
   `invalidateCache` calls (manual `gcloud compute url-maps invalidate-cdn-cache` is
   documented for emergency PII redaction, noting it does not clear end-user browsers).
-- **Cloud Armor rate limits, OWASP/NCSC mapping and request-log isolation** (D6, D12,
-  D14, D15): backend policies match routes on `request.path.urlDecode()`, key on `IP`
-  (never `XFF_IP`), use `throttle` on the editor host (shared corporate NAT), place
-  `/health` and `/ready` `deny(404)` rules ahead of throttles, use a separate `deny`
-  catch-all `404` backend service, provision IPv4 only (`A` records), map OWASP ASVS /
-  OWASP API Security Top 10 / NCSC TLS controls across code and edge with no preconfigured
-  ModSecurity WAF rules, and accept that backend policies evaluate only on Cloud CDN cache
-  misses. Both Load Balancer and Cloud Run `run.googleapis.com/requests` logs route to a
-  restricted `europe-west2` log bucket excluded from `_Default` (30-day unlocked retention
-  in `STY-257`; final retention reconsidered in `STY-122`).
+- **Cloud Armor rate limits, catch-all `deny(404)`, OWASP/NCSC mapping and request-log
+  isolation** (D6, D10, D12, D14, D15): refining _Decision_'s "no default backend" wording
+  (GCP URL maps require a default backend service), unknown hosts route to a separate
+  `deny` backend service on the public-read NEG under an enforcing (`preview = false`)
+  Cloud Armor default `deny(404)` policy, with the API's `Host` allow-list as defence in
+  depth. Backend policies match routes on `request.path.urlDecode()`, key on `IP` (never
+  `XFF_IP`), use `throttle` on the editor host (shared corporate NAT), place `/health` and
+  `/ready` `deny(404)` rules ahead of throttles, provision IPv4 only (`A` records), map
+  OWASP ASVS / OWASP API Security Top 10 / NCSC TLS controls across code and edge with no
+  preconfigured ModSecurity WAF rules, and accept that backend policies evaluate only on
+  Cloud CDN cache misses. Both Load Balancer and Cloud Run `run.googleapis.com/requests`
+  logs route to a restricted `europe-west2` log bucket excluded from `_Default` (30-day
+  unlocked retention in `STY-257`; final retention reconsidered in `STY-122`).
 
 ## Consequences
 

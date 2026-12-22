@@ -162,17 +162,21 @@ _Historical candidate scope from before grilling; superseded by
 - **D10** (agent, 2026-12-21, Round 1–2 technical design, Opus consulted): Cloud SQL
   Private IP + IAM database auth in the single container uses direct Private-IP TCP with
   `psycopg` 3, `GOOGLE_MANAGED_INTERNAL_CA` + `sslmode=verify-ca` (per-instance 10-year
-  CA mounted via a dedicated regional Secret Manager volume) and short-lived IAM OAuth2
+  CA mounted via a standard Secret Manager volume with `user_managed` replication
+  exclusively in `europe-west2` — never a regional secret, which Cloud Run does not
+  support) and short-lived IAM OAuth2
   tokens from `169.254.169.254` via stdlib `urllib.request` with `ProxyHandler({})` in one
   shared SQLAlchemy `do_connect` hook across API, `migrate` and `purge` (derived when on
-  Cloud Run with a non-loopback DB host, zero new `ROADMAPS_*` variables, refusing
-  missing TLS args, embedded passwords and `PGHOSTADDR`/`PGSERVICE`, raising
-  `psycopg.OperationalError` on token failure so `/ready` returns `503`), plus wider
-  startup probe (`timeout_seconds = 3`, `period_seconds = 5`, `failure_threshold = 48`),
-  bounded connect retry in CLI jobs only, nullable `migration_image`/`service_image`
-  apply-order guards, catch-all `deny(404)` backend service on the `roadmaps-public` NEG,
-  and copying the provenance-verified digest into `pre-prod`'s own `--immutable-tags`
-  Artifact Registry repo rather than granting cross-project pull access on `dev`'s repo.
+  Cloud Run with a non-loopback DB host, zero new `ROADMAPS_*` variables, exact
+  `{sslmode, sslrootcert}` query allow-list, refusing missing TLS args, embedded passwords
+  and `PGHOSTADDR`/`PGSERVICE`, raising `psycopg.OperationalError` on token failure so
+  `/ready` returns `503`), plus wider startup probe (`timeout_seconds = 3`,
+  `period_seconds = 5`, `failure_threshold = 48`), bounded connect retry in CLI jobs only,
+  `migration_image`-before-`service_image` apply-order guards pinned to `pre-prod`'s own
+  registry, enforcing catch-all `deny(404)` backend service on the `roadmaps-public` NEG,
+  and copying the provenance-verified, Trivy-scanned digest into `pre-prod`'s own
+  `--immutable-tags` Artifact Registry repo rather than granting cross-project pull access
+  on `dev`'s repo.
 - **D11** (owner, 2026-12-21, grilling Round 2 Q1, Opus consulted): `bootstrap.sql`
   execution on private-IP-only Cloud SQL → try passwordless IAM first via Cloud SQL Data
   API (`--auto-iam-authn`) as a temporary operator `CLOUD_IAM_USER` granted
@@ -194,8 +198,8 @@ _Historical candidate scope from before grilling; superseded by
   `tcp:5432` to the Cloud SQL PSA range (zero internet egress; metadata-server IP
   reachability verified live); `roadmaps` (editor) stays on `PRIVATE_RANGES_ONLY` with
   unrestricted outbound internet egress accepted as a named residual risk, revisiting
-  destination-pinned egress (Cloud NGFW Standard FQDN rules + Cloud NAT) before `prod`
-  holds real data or when Entra is added.
+  destination-pinned egress (Cloud NGFW Standard FQDN rules + Cloud NAT) before any
+  environment (`pre-prod` or `prod`) holds real data or when Entra is added.
 - **D14** (owner, 2026-12-21, grilling Round 2 Q4, Opus consulted): restricted request-log
   bucket → route both Load Balancer request logs and Cloud Run
   `run.googleapis.com/requests` logs (both log OIDC callback `code`/`state`) to a single

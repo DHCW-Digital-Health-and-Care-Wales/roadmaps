@@ -37,11 +37,13 @@ rotation.
 **Then** the module defines exactly one container, sets `invoker_iam_disabled = true`,
 `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` and `default_uri_disabled = true`
 (removing the unused `invokers` variable and binding), configures Direct VPC Egress,
-mounts the Cloud SQL server CA via a regional Secret Manager volume and optional Secret
-Manager env secrets, sets the `/ready` startup probe to `timeout_seconds = 3`,
-`period_seconds = 5`, `failure_threshold = 48` with explicit `Host`, and fails Terraform
-validation on `ROADMAPS_ENV` other than `production` or unset, on
-`ROADMAPS_LOCAL_MOCK_OIDC_URL`, or on any non-digest image reference.
+mounts the Cloud SQL server CA via a standard Secret Manager volume (`user_managed`
+replication in `europe-west2` — never a regional secret, which Cloud Run does not
+support) and optional Secret Manager env secrets, sets the `/ready` startup probe to
+`timeout_seconds = 3`, `period_seconds = 5`, `failure_threshold = 48` with explicit
+`Host`, and fails Terraform validation on `ROADMAPS_ENV` other than `production` or unset,
+on `ROADMAPS_LOCAL_MOCK_OIDC_URL`, or on any non-digest image reference or image outside
+the project's own Artifact Registry repository prefix.
 
 ### S2: Standalone VPC and two subnets isolate `roadmaps-public` and `api:migrate` from the internet (STY-120 D13)
 
@@ -51,8 +53,8 @@ validation on `ROADMAPS_ENV` other than `production` or unset, on
 Service Access peering for Cloud SQL, and two `/26` or larger `europe-west2` subnets:
 
 - an editor subnet for `roadmaps` using Direct VPC Egress `PRIVATE_RANGES_ONLY` (accepting
-  unrestricted outbound internet egress as a named residual risk until `prod` real data /
-  Entra); and
+  unrestricted outbound internet egress as a named residual risk until any environment
+  holds real data or Entra is added); and
 - an isolated subnet for `roadmaps-public` and `api:migrate` with Private Google Access
   OFF, no Cloud NAT, Direct VPC Egress `ALL_TRAFFIC`, and VPC egress firewall rules
   denying all egress except `tcp:5432` to the Cloud SQL Private Service Access range.
@@ -68,37 +70,51 @@ private IP only (public IP disabled, `EPC-023` F3), `ssl_mode = "ENCRYPTED_ONLY"
 `data_api_access = "DISALLOW_DATA_API"`, Google-managed encryption (no CMEK, `STY-121`
 D4), and `CLOUD_IAM_SERVICE_ACCOUNT` users for editor runtime, public-read runtime and
 migrations (each SA holding `roles/cloudsql.instanceUser` and zero password secrets), with
-the instance's server CA certificate provisioned into its own `europe-west2` Secret
-Manager secret readable by those three SAs alone.
+the instance's server CA certificate provisioned into its own standard Secret Manager
+secret (`user_managed` replication exclusively in `europe-west2`) readable by those three
+SAs alone.
 
-### S4: Nullable image guards, `api:migrate` job, OAuth secret shell and org-policy precondition enforce D2 and apply order (STY-120 D2, D8, D10)
+### S4: Apply-order image guards, runtime env/secret wiring, `api:migrate` job and org-policy precondition enforce D2 and startup contracts (STY-120 D2, D8, D10)
 
 **Given** `infra/envs/pre-prod/`
 **When** `migration_image` and `service_image` are `null` (pre-sign-off / pre-bootstrap
-apply) versus set to provenance-verified digests from `pre-prod`'s Artifact Registry
+apply), only `migration_image` is set, or both are set to provenance-verified digests from
+`pre-prod`'s own Artifact Registry repository
 **Then** the stack fails closed if any `pre-prod` policy in `infra/org-policies.json`
 (`iam.disableServiceAccountKeyCreation`, UK-only `gcp.resourceLocations`,
 `run.allowedIngress = internal-and-cloud-load-balancing`) is not enforced (zero waivers,
-`STY-121` D6)
+`STY-121` D6), and fails Terraform validation if `service_image != null && migration_image == null`
+or if either digest does not name `pre-prod`'s own Artifact Registry repository
 **And** with both digests `null`, only non-API infrastructure (VPC, Cloud SQL, Secret
-Manager shells and audit logs) is planned; `api:migrate` is created only once
-`migration_image` is set, and `roadmaps` / `roadmaps-public` only once `service_image` is
-set
-**And** the Google Workspace OAuth client secret is a `europe-west2` Secret Manager shell
-(version created out of band, never in Terraform state) with per-secret
-`roles/secretmanager.secretAccessor` granted to `pre-prod`'s editor runtime SA alone and
-Secret Manager Data Access audit logs enabled
+Manager shells and audit logs) is planned; `api:migrate` is created once `migration_image`
+is set, and `roadmaps` / `roadmaps-public` only once `service_image` is also set (after a
+verified `api:migrate` execution)
+**And** `roadmaps`, `roadmaps-public` and `api:migrate` receive their complete startup
+configuration: URL-encoded IAM service-account usernames (`%40`, `.gserviceaccount.com`
+omitted) and Cloud SQL private IP with `?sslmode=verify-ca&sslrootcert=<mounted CA path>`
+matching the mounted CA Secret Manager volume; `roadmaps` receives `ROADMAPS_EDITOR_ORIGIN`,
+`ROADMAPS_ALLOWED_HOSTS`, private untracked `ROADMAPS_GOOGLE_CLIENT_ID` and
+`ROADMAPS_GOOGLE_ALLOWED_HD`, and `ROADMAPS_GOOGLE_CLIENT_SECRET` mounted from its
+standard Secret Manager secret (`user_managed` replication exclusively in `europe-west2`,
+version created out of band, never in Terraform state, per-secret
+`roles/secretmanager.secretAccessor` to `pre-prod`'s editor runtime SA alone, Secret
+Manager Data Access audit logs enabled); and `roadmaps-public` receives only
+`PUBLIC_SETTINGS` (`ROADMAPS_SERVE_MODE=public`, `ROADMAPS_DATABASE_URL`,
+`ROADMAPS_ALLOWED_HOSTS`)
 **And** `docs/operations/google-cloud-hosting.md` documents the passwordless IAM
-`bootstrap.sql` procedure (`SET ROLE cloudsqlsuperuser` via Data API, temporary user
-removal and Data API disable, plus ephemeral `postgres` password and IAP-tunnelled private
-VM fallbacks) and the Google OAuth secret rotation runbook.
+`bootstrap.sql` procedure (`SET ROLE cloudsqlsuperuser` via Data API, granting caller
+roles before removing the temporary user and disabling Data API, naming the admin holder
+and audit trail, plus ephemeral rotated `postgres` password and IAP-tunnelled private VM
+fallbacks) and the Google OAuth secret rotation runbook.
 
 ## Tests
 
 - Mocked `terraform test` suites in `infra/modules/cloud-run-service/tests/` and
-  `infra/envs/pre-prod/tests/` covering ADR-018 env/image validation refusals, nullable
-  `migration_image`/`service_image` staging, two-subnet firewall isolation and `pre-prod`
-  org-policy precondition evaluation (no literal-attribute copy tests per `infra/AGENTS.md`).
+  `infra/envs/pre-prod/tests/` covering ADR-018 env/image/registry-prefix validation
+  refusals, `service_image`-without-`migration_image` refusal, nullable staging, editor/public/migrate
+  runtime env and Secret Manager secret/CA-volume wiring, two-subnet firewall isolation
+  and `pre-prod` org-policy precondition evaluation (no literal-attribute copy tests per
+  `infra/AGENTS.md`).
 - `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`.
 
 ## Decisions
@@ -107,13 +123,15 @@ VM fallbacks) and the Google OAuth secret rotation runbook.
   Google OAuth secret shell, per-secret IAM, Secret Manager Data Access logs and rotation
   runbook forward from `STY-121`; size Cloud SQL as `ENTERPRISE` / `db-custom-1-3840` /
   `ZONAL`; seal `roadmaps-public` and `api:migrate` off from the internet while accepting
-  editor `PRIVATE_RANGES_ONLY` egress as a named residual risk until `prod` real data /
-  Entra.
+  editor `PRIVATE_RANGES_ONLY` egress as a named residual risk until any environment holds
+  real data or Entra is added.
 - **D2** (agent, 2026-12-21, `STY-120` D10, Opus consulted): mount the per-instance Cloud
-  SQL CA cert via its own regional Secret Manager volume (Cloud Run cannot mount plain env
-  vars as files); use nullable `migration_image` and `service_image` digest variables to
-  enforce D2's Phase 1 gate and the bootstrap → migrate → serve apply order; remove unused
-  `invokers` from `infra/modules/cloud-run-service/`.
+  SQL CA cert via a standard Secret Manager secret (`user_managed` replication exclusively
+  in `europe-west2`, matching `infra/bootstrap/github.tf`, because Cloud Run cannot mount
+  plain env vars as files or Secret Manager regional secrets); enforce `migration_image`
+  before `service_image` via Terraform validation to uphold D2's Phase 1 gate and the
+  bootstrap → migrate → serve apply order; remove unused `invokers` from
+  `infra/modules/cloud-run-service/`.
 
 ## Starting point
 
@@ -124,6 +142,10 @@ Audited at `26cd610bf`:
 - PostgreSQL 16+ defaults `google_sql_database_instance.edition` to `ENTERPRISE_PLUS` if
   omitted, which rejects `db-custom-*` tiers at apply time — `edition = "ENTERPRISE"` must
   be set explicitly.
+- Cloud Run does not support mounting Secret Manager regional secrets
+  (`google_secret_manager_regional_secret`); both the CA secret and the OAuth secret must
+  be standard `google_secret_manager_secret` resources with `user_managed` replication
+  restricted exclusively to `europe-west2` (as `infra/bootstrap/github.tf` already uses).
 
 ## Out of scope
 

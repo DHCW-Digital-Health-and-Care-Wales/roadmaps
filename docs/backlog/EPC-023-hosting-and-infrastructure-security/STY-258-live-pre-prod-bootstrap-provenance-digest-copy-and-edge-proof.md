@@ -50,27 +50,37 @@ delegated zone cleanly from the public root, and VPC, Private Service Access, pr
 Cloud SQL PG18, IAM DB users, CA secret and OAuth secret shell exist with zero API code
 running.
 
-### S2: Passwordless IAM `bootstrap.sql`, provenance-verified digest copy, OAuth secret and `api:migrate` succeed (STY-120 D2, D8, D10, D11)
+### S2: Passwordless IAM `bootstrap.sql`, provenance-verified & scanned digest copy, OAuth secret and `api:migrate` succeed (STY-120 D2, D8, D10, D11; STY-121 D2, D5)
 
 **Given** owner-recorded Phase 1 sign-off in `docs/analysis/identity-threat-model.md` §7
 (never edited by an agent) and S1's non-API foundation
 **When** the operator runs `bootstrap.sql` via Cloud SQL Data API (`--auto-iam-authn`
 under a temporary operator `CLOUD_IAM_USER` with `SET ROLE cloudsqlsuperuser`, falling
-back to an ephemeral rotated `postgres` password or IAP-tunnelled private VM only if live
-proof shows Data API or `cloudsqlsuperuser` cannot complete it), removes the temporary
-admin login and disables Data API, grants each IAM service account its single caller role,
-verifies a `main` production image digest's SLSA v1.0 DSSE signature and payload against
-`infra/cloudbuild/provenance-key.json` and copies it into `pre-prod`'s `--immutable-tags`
-Artifact Registry, populates `pre-prod`'s Internal Google Workspace OAuth client secret
-out of band, and applies `migration_image` to run `api:migrate`
-**Then** `bootstrap.sql` and `api:migrate` succeed cleanly over private IP with verified
-`GOOGLE_MANAGED_INTERNAL_CA` TLS and IAM OAuth2 tokens (proving metadata-server IP
-reachability on the isolated zero-egress subnet) and zero passwords or real data exist in
-Cloud SQL.
+back to built-in `postgres` with an ephemeral regional Secret Manager password or an
+IAP-tunnelled private VM only if live proof shows Data API or `cloudsqlsuperuser` cannot
+complete it), **grants each IAM service account its single caller role within that same
+admin session before** removing the temporary admin login, disabling Data API
+(`DISALLOW_DATA_API`) and (if the fallback ran) rotating `postgres` to a discarded random
+password and deleting the temporary secret; then — acting directly as the owner under
+`STY-121` D2 host isolation (independent of GitHub and out of agent reach) — verifies a
+`main` production image digest's SLSA v1.0 DSSE signature and payload against
+`infra/cloudbuild/provenance-key.json`, runs a fail-closed Trivy vulnerability scan
+matching `STY-121` D5 (refusing any fixable `HIGH`/`CRITICAL` findings under
+`.trivyignore.yaml`), copies the digest into `pre-prod`'s `--immutable-tags` Artifact
+Registry under a time-bound operator grant, populates `pre-prod`'s Internal Google
+Workspace OAuth client secret out of band (`user_managed` replication exclusively in
+`europe-west2`), and applies `migration_image` (with `service_image = null`) to run
+`api:migrate`
+**Then** `bootstrap.sql` and caller-role grants succeed atomically with zero lingering
+admin users, Data API disabled and zero usable passwords, **and** `api:migrate` succeeds
+cleanly over direct private-IP TCP with `GOOGLE_MANAGED_INTERNAL_CA` `sslmode=verify-ca`
+and GCE metadata-server IAM OAuth2 tokens (proving metadata-server IP reachability on the
+isolated zero-egress subnet) with zero real data in Cloud SQL.
 
 ### S3: Live edge proof confirms TLS, host isolation, headers, decoded-path rate limits, CDN and restricted logs (STY-120 D4, D6, D7, D12–D15)
 
-**Given** `service_image` applied with `infra/modules/edge/` active on `pre-prod`
+**Given** S2's verified `api:migrate` execution and `service_image` applied with
+`infra/modules/edge/` active on `pre-prod`
 **When** the operator runs the live edge verification suite against `pre-prod`'s editor
 and public-read custom hosts
 **Then** all of the following are observed live (recording only public-safe proof, zero
@@ -78,32 +88,40 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
 
 - Certificate Manager DNS-01 certificates are `ACTIVE` with TLS 1.2+ modern cipher policy
   and HTTP→HTTPS redirect;
-- editor `/` serves strict CSP, `frame-ancestors 'none'`, `Strict-Transport-Security:
-max-age=31536000` (no `includeSubDomains`/`preload`) and `GET /api/v1/auth/providers`
-  lists `google` only;
-- public-read host serves `GET /api/v1/public/{tenantSlug}/roadmaps` with `404` for an
-  unknown slug, `Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=300` on
-  `200` (verified on an empty/synthetic or 404 check without introducing real staff data),
-  Cloud CDN cache hit with query strings normalised (`?x=1` / `?x=2` hit the same cache
-  entry) and `serve_while_stale = 0`;
-- direct `*.run.app` addresses are disabled, unknown `Host` with valid SNI returns `404`,
-  and `/health`, `/ready` and their URL-encoded forms return `404` at the edge;
+- editor `/` serves strict CSP, `frame-ancestors 'none'`,
+  `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`/`preload`) and
+  `GET /api/v1/auth/providers` lists `google` only;
+- public-read host returns `404` (`Cache-Control: no-store`,
+  `Access-Control-Allow-Origin: *`) for an unknown tenant slug, **and** using a temporary
+  synthetic smoke tenant row (zero invitations, zero personal/staff data, zero roadmaps,
+  deleted immediately after the check so `pre-prod` closes empty) proves `200` with
+  `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`, observed Cloud
+  CDN cache hit, query-string normalisation (`?x=1` and `?x=2` hit the same cached entry)
+  and `serve_while_stale = 0`;
+- direct `*.run.app` addresses are disabled, both unknown `Host` with valid SNI and an
+  IP-literal `Host` return `404` at the edge, and `/health`, `/ready` and their
+  URL-encoded forms return `404` at the edge;
 - Cloud Armor `throttle` returns `429` on uncached bursts against `/api/v1/auth/sign-in`,
   its URL-encoded form `/api/v1/auth/sign%2Din`, `/api/v1/auth/callback/google`,
   `/api/v1/invitations/lookup`, and uncached public-read requests;
 - both Load Balancer and Cloud Run `run.googleapis.com/requests` logs land in the
-  restricted `europe-west2` log bucket and are confirmed absent from `_Default`.
+  restricted `europe-west2` log bucket and are confirmed absent from `_Default` (and
+  checked against any inherited folder/organisation aggregated log sinks).
 
-### S4: Operator clean-up, IAM/key diff and host-isolation compliance (STY-121 D2, D8)
+### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8)
 
-**Given** S1–S3 complete
+**Given** S1–S3 complete (including removal of the temporary synthetic smoke tenant)
 **When** temporary operator roles are removed and before/after inventories are compared
 **Then** full project IAM policies, service accounts, user-managed keys (`0`), state and
-config bucket IAM, Secret Manager IAM and Cloud DNS zone IAM confirm zero lingering
-grants (recorded privately), private temp dirs/plans are deleted, `gcloud` and ADC
-credentials are revoked, `pre-prod` holds zero real user data or invitations, and any
-live runbook lessons (including striking the `STY-240` hand-made `$PROJECT_ID-bootstrap-state`
-entry for `pre-prod`) and verified threat-model rows are updated without touching §7.
+config bucket IAM, Artifact Registry repository IAM, restricted log-bucket IAM, Secret
+Manager IAM, Cloud DNS zone IAM, Cloud SQL user list (`cloudsqlsuperuser` memberships
+empty of temporary accounts, `postgres` password rotated to a discarded value if the
+fallback ran) and `data_api_access = DISALLOW_DATA_API` confirm zero unexpected or
+lingering grants (recorded privately), private temp dirs/plans are deleted, `gcloud` and
+ADC credentials are revoked, `pre-prod` holds zero real user data, zero invitations and
+zero synthetic rows, and any live runbook lessons (including striking the `STY-240`
+hand-made `$PROJECT_ID-bootstrap-state` entry for `pre-prod`) and verified threat-model
+rows are updated without touching §7.
 
 ## Tests
 
@@ -134,4 +152,8 @@ entry for `pre-prod`) and verified threat-model rows are updated without touchin
 - Automated Cloud Deploy / promotion pipeline, `pre-prod`/`prod` `policy-check` and
   `infra/dns/` bounded re-apply (`STY-121`, `CHO-115`).
 - First real human Google Workspace sign-in, platform operator jobs, scheduled retention
-  purges, 2-year security-event export and security alerting (`STY-122`).
+  purges, 2-year security-event export and security alerting (`STY-122`; note that while
+  `pre-prod` awaits `STY-122`'s 1-day `sign_in_transactions` purge, anonymous sign-in
+  starts remain bounded by Cloud Armor `throttle` and zero real data, and the operator may
+  optionally restrict editor source ranges if `pre-prod` sits idle between `STY-258` and
+  `STY-122`).

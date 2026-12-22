@@ -48,9 +48,9 @@ a modern TLS 1.2+ SSL policy aligned with NCSC TLS guidance.
 **Then** the URL map routes only the named editor host to the editor Serverless NEG and
 the named public-read host to the public-read Serverless NEG
 **And** its default backend is a separate `deny` backend service pointing at the
-public-read NEG under a Cloud Armor policy whose default rule is `deny(404)` (so unknown
-hosts return `404` at the edge, and still fail the API's `Host` allow-list even if Cloud
-Armor is detached)
+public-read NEG under a Cloud Armor policy whose default rule is enforcing `deny(404)`
+(`preview = false`, so unknown hosts return `404` at the edge, and still fail the API's
+`Host` allow-list even if Cloud Armor is detached)
 **And** both editor and public backend Cloud Armor policies place `deny(404)` rules
 matching `request.path.urlDecode()` for `/health` and `/ready` ahead of every rate-limit
 rule (`STY-118` D2).
@@ -92,15 +92,17 @@ and restricted reader IAM, with matching exclusion filters on `_Default` so neit
 stream lands in `_Default`
 **And** `docs/operations/google-cloud-hosting.md` documents the OWASP ASVS / API Security
 Top 10 / NCSC TLS control mapping, the manual `gcloud compute url-maps invalidate-cdn-cache`
-emergency redaction command (noting it does not clear end-user browser caches), and
+emergency redaction command purging `/*` on the public-read host (so percent-encoded path
+variants cannot survive, while noting it does not clear end-user browser caches), and
 emergency virtual-patch WAF procedure.
 
 ## Tests
 
 - Mocked `terraform test` suites in `infra/modules/edge/tests/` and
   `infra/envs/pre-prod/tests/` covering input validation (rejecting non-positive or missing
-  rate-limit thresholds, invalid hosts, wildcard hosts), decoded-path rule priority
-  ordering (`/health` & `/ready` ahead of throttles), `serve_while_stale = 0` +
+  rate-limit thresholds, invalid hosts, wildcard hosts), enforcing (`preview = false`)
+  default `deny(404)` catch-all attachment, decoded-path rule priority ordering (`/health`
+  & `/ready` ahead of throttles), `serve_while_stale = 0` +
   `include_query_string = false`, and log-sink + `_Default` exclusion pairing.
 - `pnpm infra:verify`, `pnpm repo:test` (including public-identifier / zero-threshold
   hygiene checks) and `pnpm test:docs`.

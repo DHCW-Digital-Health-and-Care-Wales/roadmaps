@@ -53,20 +53,27 @@ import` over `STY-240`'s existing bucket without touching prefix `dns`), creates
 `$PROJECT_ID-<env>-state` and `$PROJECT_ID-config` (versioned, uniform bucket-level
 access, public access prevention, `prevent_destroy = true`, Google-managed encryption),
 provisions an `--immutable-tags` Artifact Registry repository for promoted production
-image digests (avoiding cross-project pulls from `dev`), and creates least-privilege
-user-managed service accounts for editor runtime, public-read runtime and migrations (with
-zero service-account keys and zero IAP/GitHub-push/auto-apply resources).
+image digests (with zero standing writer IAM until `STY-121` adds its promotion identity,
+avoiding cross-project pulls from `dev`), and creates least-privilege user-managed service
+accounts for editor runtime, public-read runtime and migrations (with zero service-account
+keys and zero IAP/GitHub-push/auto-apply resources).
 
-### S3: Public-repository hygiene and hosting runbook cover non-`dev` bootstrap
+### S3: Public-repository hygiene, operator preflight check and hosting runbook cover non-`dev` bootstrap
 
 **Given** `docs/operations/google-cloud-hosting.md` and `infra/bootstrap-env/`
 **When** `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
 **Then** zero private identifiers appear in committed files or fixtures, and the runbook
-documents importing `$PROJECT_ID-bootstrap-state` (skipping bucket creation where
-`STY-240` already created it), applying `infra/bootstrap-env/` from a clean checkout of
-`main` with a reviewed saved plan under `STY-121` D2 host isolation, verifying effective
-organisation policies (including legacy `constraints/run.requireInvokerIam`), and copying
-a SLSA v1.0 provenance-verified digest into `<env>`'s Artifact Registry repository.
+documents an operator read-only preflight on `pre-prod` ahead of Terraform apply
+(checking effective `constraints/run.managed.requireInvokerIam`, legacy
+`constraints/run.requireInvokerIam`, `constraints/iam.allowedPolicyMemberDomains`,
+`constraints/run.allowedIngress`, and confirming UK-only `constraints/gcp.resourceLocations`
+admits global External Application Load Balancer, Certificate Manager and Cloud Armor
+resources — surfacing any org-admin request before `STY-257`/`STY-258`), importing
+`$PROJECT_ID-bootstrap-state` (skipping bucket creation where `STY-240` already created
+it), applying `infra/bootstrap-env/` from a clean checkout of `main` with a reviewed saved
+plan under `STY-121` D2 host isolation, and copying a SLSA v1.0 provenance-verified,
+Trivy-scanned digest into `<env>`'s Artifact Registry repository under a time-bound
+operator grant.
 
 ## Tests
 

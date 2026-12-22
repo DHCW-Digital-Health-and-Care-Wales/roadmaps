@@ -66,8 +66,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `roadmaps_purge` caller role.
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
-  denials and 429 spikes, plus routing `STY-121`'s project IAM policy and Cloud DNS
-  zone/record-set change alerts to DHCW security monitoring.
+  denials and 429 spikes, enabling Cloud SQL Data API (`ALLOW_DATA_API`) or creating Cloud
+  SQL users, plus routing `STY-121`'s project IAM policy and Cloud DNS zone/record-set
+  change alerts to DHCW security monitoring.
 - **First real sign-in**: once purges, export and alerting run in an environment, prove
   the first real DHCW Google Workspace sign-in there (`STY-121` stops short of it).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and

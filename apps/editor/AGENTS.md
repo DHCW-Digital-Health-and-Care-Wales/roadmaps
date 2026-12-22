@@ -28,17 +28,18 @@ build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
 
 ## Layering (ADR-002)
 
-Under `apps/editor/src/`, where lint holds the imports between layers:
+Under `apps/editor/src/`:
 
 - `domain/` holds the types and ports, framework-free.
 - `infrastructure/` holds the adapters (Google Sheets and Google Identity Services, and
   the API's in `roadmaps-api/`).
 - `features/<name>/` holds one feature's hooks, components and pages.
-- `app/` is the composition root, the only place that wires concrete adapters to the
-  ports; `routes/` stay thin and delegate to feature pages.
+- `app/` is the composition root; `routes/` stay thin and delegate to feature pages.
 
 Rules no lint catches:
 
+- Only `app/` wires concrete adapters to the ports; a route never imports
+  `infrastructure/`.
 - UI code speaks `Roadmap`, `RoadmapItem` and `AppError`, never spreadsheets, sheets,
   tabs, cell ranges or Google response types.
 - Call the API only through `createApiHttpClient`, passing it a schema generated in

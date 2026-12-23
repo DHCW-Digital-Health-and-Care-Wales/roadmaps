@@ -10,7 +10,7 @@ import pytest
 from roadmaps_api import google_metadata
 from roadmaps_api.google_metadata import MetadataError, project_id
 from roadmaps_api.platform import delivery
-from roadmaps_api.platform.delivery import DeliveryError, add_secret_version
+from roadmaps_api.platform.delivery import DeliveryError, add_output_version
 from tests.google_stub import StubServer, serving_stub
 from tests.platform.support import OUTPUT_SECRET, PROJECT
 from tests.support import PLANTED, free_port
@@ -42,7 +42,7 @@ def test_output_is_added_as_a_version_past_any_proxy(
     monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{free_port()}")
     monkeypatch.delenv("no_proxy", raising=False)
 
-    assert add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED}) == "7"
+    assert add_output_version(OUTPUT_SECRET, {"invitation_url": PLANTED}) == "7"
 
     [sent] = secrets.requests
     assert sent.path == f"/v1/{OUTPUT_SECRET}:addVersion"
@@ -68,7 +68,7 @@ def test_any_other_answer_fails_and_repeats_nothing(
     secrets.status, secrets.body = status, body
 
     with pytest.raises(DeliveryError) as raised:
-        add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
+        add_output_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
 
     assert PLANTED not in "".join(traceback.format_exception(raised.value))
 
@@ -80,7 +80,7 @@ def test_a_redirect_is_never_followed(secrets: StubServer) -> None:
         secrets.status, secrets.headers = 302, {"Location": f"{origin}/v1"}
 
         with pytest.raises(DeliveryError):
-            add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
+            add_output_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
 
     assert elsewhere.requests == []
 

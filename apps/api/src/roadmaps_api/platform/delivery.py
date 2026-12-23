@@ -34,7 +34,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def add_secret_version(secret: str, output: Mapping[str, str]) -> str:
+def add_output_version(secret: str, output: Mapping[str, str]) -> str:
     """Adds `output`, as JSON, as the secret's next version, and answers its number."""
     data = base64.b64encode(json.dumps(output).encode()).decode()
     request = urllib.request.Request(  # noqa: S310 - the fixed address above

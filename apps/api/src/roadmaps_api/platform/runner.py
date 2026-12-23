@@ -17,7 +17,7 @@ from sqlalchemy import Connection
 from roadmaps_api.database import ROUTE_DEADLINES, create_database_engine
 from roadmaps_api.logs import log_config
 from roadmaps_api.platform.config import PlatformConfig, load_config
-from roadmaps_api.platform.delivery import add_secret_version
+from roadmaps_api.platform.delivery import add_output_version
 from roadmaps_api.platform.launch import EXIT_REFUSED, EXIT_USAGE, Launch
 from roadmaps_api.settings import SettingsError
 
@@ -74,7 +74,7 @@ class Job:
         """
         if not self.launch.hosted:
             return None
-        return add_secret_version(
+        return add_output_version(
             self.config.operator_output_secret,
             {**output, "execution_id": self.launch.execution_id, "command": self.launch.command},
         )

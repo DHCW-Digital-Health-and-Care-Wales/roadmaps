@@ -59,7 +59,7 @@ def create_tenant(job: Job) -> None:
             tenant_id, invitation_id = _created(
                 connection, tenant, execution_id, hash_invitation_token(token)
             )
-            secret_version = job.deliver(invitation_url=link)
+            output_version = job.deliver(invitation_url=link)
     except IntegrityError as error:
         if _is_slug_taken(error):
             code = "tenant.slug_taken"
@@ -72,7 +72,7 @@ def create_tenant(job: Job) -> None:
             "tenant_id": tenant_id,
             "invitation_id": invitation_id,
             "provider": tenant.provider,
-            "secret_version": secret_version,
+            "secret_version": output_version,
         },
     )
     job.print_locally(link)

@@ -1,7 +1,7 @@
 # STY-259: Platform operator CLI for person lookup, disable/enable and identity removal
 
 - **Status**: Proposed — split from `STY-104` during grilling (2026-12-22); ready once
-  `STY-104` is delivered
+  `STY-104` and `STY-263` are delivered
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)

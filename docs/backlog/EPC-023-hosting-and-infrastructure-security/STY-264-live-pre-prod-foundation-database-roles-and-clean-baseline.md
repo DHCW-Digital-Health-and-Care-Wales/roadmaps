@@ -107,9 +107,9 @@ for `pre-prod`) are updated without touching §7.
 - **D3** (owner, `STY-258` D1 and D2): zero real data and zero invitations; full `STY-121`
   D2 host isolation applies; passwordless Data API is tried first, checking
   `cloudsqlsuperuser` attributes and single-transaction execution before any fallback.
-- **D4** (agent, 2026-12-23, security review): S4 records its after-inventory privately, the
-  baseline backup's identity, time and location included, and Delivery names the `main`
-  commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
+- **D4** (agent, 2026-12-23, security review): S4 records its before- and after-inventories
+  privately, the baseline backup's identity, time and location included, and Delivery names
+  the `main` commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
 
 ## Out of scope
 

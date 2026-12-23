@@ -148,13 +148,13 @@ lessons and verified threat-model rows are updated without touching §7.
 - **D6** (agent, 2026-12-23, security review): before any apply, compare live `pre-prod` with
   `STY-264`'s privately recorded after-inventory (IAM, service accounts, keys, SQL users and
   `cloudsqlsuperuser` members, `DISALLOW_DATA_API`, and the baseline backup's identity, time
-  and location) and stop on any difference. S4 compares against `STY-264`'s "before", so
-  nothing changed while `pre-prod` stood idle passes as the baseline.
+  and location) and stop on any difference. S4 compares against `STY-264`'s "before", so no
+  change made while `pre-prod` stood idle is absorbed into the comparison.
 - **D7** (agent, 2026-12-23, security review): if `bootstrap.sql` or a database login changed
   since the commit `STY-264` recorded, repeat `STY-264` S2 and S3 whole and in order before
-  `api:migrate`, while the database is still empty, then delete the superseded backup and
-  confirm its absence in S4. The retaken backup is then `STY-264`'s baseline wherever a
-  record names it.
+  `api:migrate`, while the database is still empty, then delete the superseded backup. S4
+  confirms its absence and privately records the new backup's identity, time and location.
+  The retaken backup is then `STY-264`'s baseline wherever a record names it.
 
 ## Out of scope
 

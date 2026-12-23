@@ -121,8 +121,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D3** (owner, 2026-12-23, `STY-260` D4 & D6): `pre-prod`'s bounded `terraform apply`
   identity will need version add, get and destroy (and access if drift detection is chosen
   at grilling) on `platform-config` alone — `secretVersionAdder` alone cannot refresh or
-  destroy rotated versions — and adding Cloud NAT for editor egress will add a custom
-  `0.0.0.0/0` route since `google_compute_network.this` sets
+  destroy rotated versions — plus `roles/iam.roleAdmin` (for `roadmapsPlatformOutputReader`)
+  and `roles/iam.serviceAccountUser` on the `platform` account; adding Cloud NAT for editor
+  egress will add a custom `0.0.0.0/0` route since `google_compute_network.this` sets
   `delete_default_routes_on_create = true`.
 
 ## Out of scope

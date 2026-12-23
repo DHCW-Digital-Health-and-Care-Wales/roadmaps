@@ -144,19 +144,24 @@ single-command `google_cloud_run_v2_job` resources (`roadmaps-create-tenant`,
 **When** `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
 **Then** every check passes with zero Google credentials and zero internal identifiers
 **And** `docs/operations/google-cloud-hosting.md` updates `pre-prod`'s stage table and
-apply procedure to add Stage 5 (`platform_image`), adds `roles/logging.admin` to Stage 1
-(keeping `roles/dns.admin` out of Stage 1 and in Stages 4–5), splits Stage 2's Data API
-audit read-back into two queries — Admin Activity (`cloudsql.instances.update`) and Data
-Access (`cloudsql.instances.executeSql`, `cloudsql.users.*` with `--bucket=audit-logs
---location="$REGION" --view=_AllLogs`) so Data API toggles, user changes and SQL requests
-all remain visible — updates resource counts, documents verifying zero `0.0.0.0/0` routes
-on `roadmaps` (and deleting an existing default route by hand if `STY-264` created the VPC
-before `STY-260` merged), documents the direct/project/ancestor secret-reader check for
-`platform-config` and `platform-operator-output` and the `logging.views.access` reader
-check for `audit-logs` (matching `google-client-secret`'s and `request-logs`'s patterns),
-notes the expected `create_before_destroy` replacement of `platform-config`'s version when
-inputs intentionally change, notes that `platform_image` must not require a newer database
-schema than `migration_image` has applied, notes safe re-apply on first-apply IAM eventual
+apply procedure to add Stage 5 (`platform_image`), adds `roles/logging.admin` to Stage 1,
+grants Stage 5 time-bound `roles/iam.roleAdmin` (for `roadmapsPlatformOutputReader`) and
+`roles/iam.serviceAccountUser` on the `platform` service account (keeping `roles/dns.admin`
+out of Stage 1 and in Stages 4–5, and removing apply grants before testing the restricted
+operator identity), splits Stage 2's Data API audit read-back into two queries — Admin
+Activity (`cloudsql.instances.update`) and Data Access (`cloudsql.instances.executeSql`,
+`cloudsql.users.*` with `--bucket=audit-logs --location="$REGION" --view=_AllLogs`) so
+Data API toggles, user changes and SQL requests all remain visible — updates the
+"If a secret may have leaked" step to read Secret Manager Data Access audit logs from
+`--bucket=audit-logs --location="$REGION" --view=_AllLogs`, updates resource counts,
+documents verifying zero `0.0.0.0/0` routes on `roadmaps` (and deleting an existing
+default route by hand if `STY-264` created the VPC before `STY-260` merged), documents the
+direct/project/ancestor secret-reader check for `platform-config` and
+`platform-operator-output` and the `logging.views.access` reader check for `audit-logs`
+(matching `google-client-secret`'s and `request-logs`'s patterns), notes the expected
+`create_before_destroy` replacement of `platform-config`'s version when inputs
+intentionally change, notes that `platform_image` must not require a newer database schema
+than `migration_image` has applied, notes safe re-apply on first-apply IAM eventual
 consistency, and states that revoking start rights (not setting `platform_image = null`,
 which `deletion_protection` refuses) is the off-switch.
 

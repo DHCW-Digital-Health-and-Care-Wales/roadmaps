@@ -44,7 +44,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Operator alerts**: every `platform_audit_log` entry, every `platform.refused` event from
   a platform operator job (consider grouping by `execution_id` when grilling: a zero-match
   `lookup-person` commits an audit row too, but `platform.refused` is its only log event),
-  any change to a platform job or its IAM, any new version of or IAM change on the
+  any change to a platform job or its IAM, any `UpdateRole` change to the custom operator
+  roles (`roadmapsPlatformOutputReader` and `STY-261`'s job-runner role, whose permission
+  sets `policy-check` also asserts), any new version of or IAM change on the
   `/run/roadmaps/platform.json` secret (`platform-config`; note a reviewed `terraform apply`
   legitimately adds a version when config inputs change per `STY-260` D6), and any grant of
   a start right.

@@ -50,7 +50,7 @@ _Synced through: STY-260 / STY-270 amendments (2026-12-23); sections below are a
   Run runtime vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change
   sets on tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-managed pinned-version `/run/roadmaps/platform.json`
-  (never `latest`; zero runtime/operator `secretVersionAdder`), read `CLOUD_RUN_EXECUTION`
+  (never `latest`; zero standing runtime/operator write rights), read `CLOUD_RUN_EXECUTION`
   strictly (no CLI flag), deliver Admin links and `lookup-person` metadata via same-project
   `europe-west2` `platform-operator-output` (`execution_id`, `command`, write-only adder
   IAM, never `stdout`/`stderr`, tested), omit emails from `platform_audit_log.details`,

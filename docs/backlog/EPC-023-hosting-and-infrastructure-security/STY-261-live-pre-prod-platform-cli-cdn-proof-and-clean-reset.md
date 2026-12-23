@@ -37,7 +37,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `pre-prod` in a single Stage 5 step setting `platform_image` to `STY-258`'s
   provenance-verified digest containing `STY-104`, `STY-263` and `STY-259` (Terraform
   manages `platform-config` under the operator's time-bound `roles/secretmanager.admin`
-  until `STY-265` and pins its exact numeric Secret Manager version per `STY-260` D6;
+  until `STY-265`, creates `roadmapsPlatformOutputReader` under time-bound
+  `roles/iam.roleAdmin`, attaches `platform` under time-bound `roles/iam.serviceAccountUser`
+  on `platform` alone, and pins `platform-config`'s exact numeric Secret Manager version per
+  `STY-260` D6; remove Stage 5 apply grants before testing the restricted operator identity;
   verify zero `0.0.0.0/0` routes on `roadmaps` after apply; re-apply once if first-apply
   secret IAM eventual consistency fails). Grant a minimal time-bound custom operator role
   (exact execution/read/scoped-log-view permissions and separate execution-cleanup grant

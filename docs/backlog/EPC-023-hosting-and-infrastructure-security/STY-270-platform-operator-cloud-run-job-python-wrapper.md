@@ -96,7 +96,8 @@ uncertain failure it reports **outcome unknown** on stderr, lists bounded candid
 version **metadata only** (version numbers and creation timestamps within the execution
 window), and prints the explicit `--resume <execution> --version <number>` recovery
 command
-**And** `--resume` observes and retrieves only (never re-executes a job), verifies the
+**And** `--resume` strictly validates the supplied execution name before using it in any
+Cloud Logging filter, observes and retrieves only (never re-executes a job), verifies the
 execution's actual parent job, project and region from `gcloud run jobs executions describe`
 (never inferring job ownership from a name prefix), refuses `--version` and makes **zero**
 Secret Manager calls when the execution's parent job is an audit-only command, applies
@@ -114,19 +115,28 @@ job that exits non-zero
 **Then** the four audit-only commands make **zero** Secret Manager calls across every
 outcome (success, refusal, `settings.invalid`, `platform.failed` or interruption), so
 operators running them need zero Secret Manager IAM
-**And** the three output-producing commands warn on stderr before and after each run with
-metadata only (version numbers) of any leftover `ENABLED` versions of
-`platform-operator-output`, without accessing their payloads (still running the after-run
-leftover warning on certain refusals)
-**And** on a non-zero execution, the wrapper queries Cloud Logging with S2's same strict
-`cloud_run_job` filter and conflicting-hint refusal, classifies certain refusals
+**And** the three output-producing commands warn on stderr before and after every
+completed run (including certain refusals and uncertain outcomes alongside S3's
+execution-window candidate listing, omitting the after-run check only when interrupted
+before completion) with metadata only (version numbers) of any leftover `ENABLED` versions
+of `platform-operator-output`, without accessing their payloads
+**And** on a non-zero execution, the wrapper queries Cloud Logging with a strict filter on
+`resource.type="cloud_run_job"`, project, location, `job_name`,
+`labels."run.googleapis.com/execution_name"` and `log_id("run.googleapis.com/stdout")`
+with conflicting-hint refusal — requiring `jsonPayload.execution_id` to equal the
+execution whenever present (rejecting any mismatched ID) and permitting it to be absent
+**only** for early `settings.invalid` and `platform.invalid_arguments` lines (`launch.py`
+and `settings.py` emit those before `runner.run`, while S2 keeps `jsonPayload.execution_id`
+mandatory on success events and `secret_version`) — classifies certain refusals
 (`platform.refused`, `platform.invalid_arguments`, `settings.invalid`) separately from
 uncertain failures (`platform.failed` or missing log per D5's matrix), and prints only
 strictly value-validated, ASCII-escaped fields to stderr: `message` from the closed set of
 known `platform.*` / `settings.invalid` events, `code` matching a strict identifier
-pattern, `instead` strictly from the seven allow-listed job names, and `invalid_settings`
-/ `exception_type` matching strict identifier patterns (never printing raw unvalidated
-strings).
+pattern, `instead` strictly from the seven allow-listed job names, `exception_type`
+matching a strict dotted-identifier pattern, and `invalid_settings` entries matching
+either a known CLI `--*` option name, the fixed literals `python -I` or
+`/run/roadmaps/platform.json`, or an identifier-shaped setting/variable name (never
+printing raw unvalidated strings).
 
 ### S5: Operator invocation runbook, raw `gcloud` equivalents and direct-data tests (D1–D5)
 
@@ -136,14 +146,17 @@ strings).
 (`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1`, `CLOUDSDK_CORE_LOG_HTTP=false`, prompts off,
 fixed verbosity), argument encoding (`--flags-file=-` UTF-8 JSON payload, including commas
 and non-BMP characters, and validation), execution status classification across D5's
-matrix (including `settings.invalid` as a certain refusal and audit-only failure /
-interruption making zero Secret Manager calls), strict log filtering and ambiguous-hint
-refusal, envelope verification (match, mismatched `execution_id`, mismatched `command`,
-malformed JSON), lost-commit metadata candidate selection, `--resume` parent-job
-verification (including refusing `--version` on audit-only jobs), strict allow-listed
-refusal extraction (rejecting control characters and off-list `instead` values),
-leftover-version warning formatting and cleanup failure exit codes without subprocess
-mock-patch suites (per `infra/AGENTS.md`)
+matrix (including real early-refusal `launch.py` / `settings.py` lines without
+`execution_id` as certain refusals, and audit-only failure / interruption making zero
+Secret Manager calls), strict log filtering and ambiguous-hint refusal, envelope
+verification (match, mismatched `execution_id`, mismatched `command`, malformed JSON),
+lost-commit metadata candidate selection (including an unrelated leftover version outside
+the execution window), `--resume` execution-name validation and parent-job verification
+(including refusing `--version` on audit-only jobs), strict allow-listed refusal
+extraction (accepting `--email`, `python -I` and `/run/roadmaps/platform.json` while
+rejecting control characters and off-list `instead` values), leftover-version warning
+formatting and cleanup failure exit codes without subprocess mock-patch suites (per
+`infra/AGENTS.md`)
 **And** `docs/operations/google-cloud-hosting.md` documents wrapper usage (including
 interactive `--email` prompting, `--resume` recovery, manual destroy, and interpreting
 refusal codes) beside the raw `gcloud` commands for all seven jobs, with zero internal
@@ -187,13 +200,13 @@ identifiers.
 - **D5** (agent, 2026-12-23, review alignment of S2–S4): terminal outcome matrix governing
   Secret Manager calls, output and exit status:
 
-  | Command type     | Terminal event                                                                | Secret Manager calls                                   | Output & exit status                                                    |
-  | ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
-  | Output-producing | `success` + logged `secret_version`                                           | Before/after leftover list; exact access + destroy     | Escaped JSON on stdout; `0` (distinct non-zero if destroy fails)        |
-  | Output-producing | Certain refusal (`platform.refused`, `invalid_arguments`, `settings.invalid`) | Before/after leftover list only (no output access)     | Allow-listed refusal fields on stderr; non-zero                         |
-  | Output-producing | Uncertain (`platform.failed`, missing log, or `success` with no version)      | Before list + candidate metadata list (no auto-access) | "Outcome unknown" + `--resume <exec> --version <n>` on stderr; non-zero |
-  | Output-producing | Interrupted before match                                                      | Before list only (no destroy before envelope match)    | Execution name + `--resume <exec>` on stderr; non-zero                  |
-  | Audit-only       | Any (`success`, refusal, `settings.invalid`, `platform.failed`, interrupted)  | **None** (including `--resume`)                        | Allow-listed event/status on stderr (`0` on success, non-zero else)     |
+  | Command type     | Terminal event                                                                | Secret Manager calls                                                              | Output & exit status                                                    |
+  | ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | Output-producing | `success` + logged `secret_version`                                           | Before/after leftover list; exact access + destroy                                | Escaped JSON on stdout; `0` (distinct non-zero if destroy fails)        |
+  | Output-producing | Certain refusal (`platform.refused`, `invalid_arguments`, `settings.invalid`) | Before/after leftover list only (no output access)                                | Allow-listed refusal fields on stderr; non-zero                         |
+  | Output-producing | Uncertain (`platform.failed`, missing log, or `success` with no version)      | Before/after leftover list + execution-window candidate metadata (no auto-access) | "Outcome unknown" + `--resume <exec> --version <n>` on stderr; non-zero |
+  | Output-producing | Interrupted before match                                                      | Before list only (after-list omitted on interrupt; no destroy before match)       | Execution name + `--resume <exec>` on stderr; non-zero                  |
+  | Audit-only       | Any (`success`, refusal, `settings.invalid`, `platform.failed`, interrupted)  | **None** (including `--resume`)                                                   | Allow-listed event/status on stderr (`0` on success, non-zero else)     |
 
 ## Starting point
 

@@ -1,12 +1,12 @@
 # STY-255: Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry
 
-- **Status**: Proposed — split from `STY-120` (D3, D5, D10, D16) after Round 1–2 grilling with Opus
+- **Status**: Done — delivered in code; first applied live by `STY-264`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
-  [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard)
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
+  [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard)
 - **Binding ADRs**: ADR-021 §STY-120 amendments, ADR-018 §EPC-023 amendments, ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -99,6 +99,20 @@ Registry repository under a time-bound operator grant.
   for provenance-verified digest copies rather than granting cross-project pulls on `dev`.
 - **D3** (owner, 2026-12-23): the promotion identity S2 leaves out comes from `STY-265` for
   `pre-prod`, split from `STY-121`, which keeps `prod`'s.
+- **D4** (owner, 2026-12-23): S3's organisation-policy check on `pre-prod` before authoring
+  is cleared without being run, while the owner alone deploys and tests there. The runbook
+  keeps the read-only check: `STY-264` runs it before the first apply, and it runs again
+  before the service opens to more staff.
+- **D5** (agent, 2026-12-23): the judging of policies moves out of `infra/envs/dev/` into
+  `infra/modules/org-policies/`, which `dev` now calls, over a second copy for `pre-prod`.
+  `infra/bootstrap-env/` does not judge them itself: as in `dev`, the environment's stack
+  fails closed (`STY-256` S4), after the operator's check.
+- **D6** (agent, 2026-12-23): `infra/bootstrap-env/` grants no IAM at all. The environment's
+  stack grants each account what its own resources need, so the bootstrap names no member
+  and no variable can admit one.
+- **D7** (agent, 2026-12-23): the operator's provenance check is a small tested command on
+  `deploy-dev`'s own verifier, over shell typed into the runbook, because its exit code is
+  what stops an unverified copy.
 
 ## Out of scope
 
@@ -108,3 +122,53 @@ Registry repository under a time-bound operator grant.
   (`STY-257`).
 - Live `pre-prod` apply (`STY-264`); `pre-prod` Cloud Deploy promotion and `policy-check`
   automation (`STY-265`); `prod` environment (`STY-121`); strict IAM allow-list (`CHO-115`).
+
+## Delivery
+
+### Departures
+
+- **S3's check before authoring was not run** (owner, D4). The policies it asks about are
+  still to be read, in `STY-264`, before the first apply.
+- **Data Access audit logs are on for Cloud Storage and Artifact Registry** (agent): S2 does
+  not list them, but the runbook promises them for every project's config and state buckets,
+  and without them nothing records an image pushed. Setting them needs the operator to hold
+  `roles/resourcemanager.projectIamAdmin` for the apply.
+- **`deploy-dev` reads an image's provenance through a function it now shares** (agent) with
+  the operator's command (`provenance.py`'s `verify_described`). It accepts and refuses the
+  same images as before.
+- **The config bucket has no standing writer** (agent): `dev`'s bootstrap names some; here
+  operators write it under their time-bound roles.
+
+### Contract for dependents
+
+- `STY-256`:
+  - Call `infra/modules/org-policies/` with `infra/org-policies.json`'s `pre-prod` object as
+    `required` and each effective policy's JSON as `effective`, as
+    `infra/envs/dev/org-policies.tf` does. Read every one of its `constraints`, and refuse to
+    go on unless every value of `enforced` **and** `restricted` is true. A new kind of
+    policy needs its key in the module's `required` too: a test fails until it has one.
+  - The accounts are `<env>-editor-runtime`, `<env>-public-runtime` and `<env>-migrate`, with
+    no role yet: that stack grants `roles/cloudsql.instanceUser` and the secrets' access.
+  - Its state goes in `$PROJECT_ID-<env>-state` and its variables in `$PROJECT_ID-config`.
+    The APIs it and `STY-257` need are already on; `infra/dns/` declares Cloud DNS's.
+  - Images live at `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps`, tagged by commit.
+    Refer to one only by the digest the runbook's copy printed, never by its tag.
+  - `dev`'s reading of each policy (`infra/envs/dev/scripts/effective-org-policy.sh` and
+    `google.sh`) is still its own: move it somewhere both stacks can use, over copying it.
+- `STY-264`: the runbook's _Bootstrap `pre-prod` or `prod`_ has not been run. Its first plan
+  should create everything but the imported bucket.
+- `STY-258`: the runbook's image copy has not been run against Google. Only
+  `docker buildx imagetools create --prefer-index=false` was seen to keep a digest, between
+  two local registries. Nor has a grant with an expiry been tried on a repository, which
+  Google's documentation does not plainly say it accepts.
+- `STY-265`, `STY-121`: the image repository has no writer. Pass the promotion identity as
+  `writers` in `infra/bootstrap-env/registry.tf`. `policy_check.py` judges `enforced` and
+  `locations` alone: teach it `ingress` before it checks `pre-prod` or `prod`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/modules/org-policies/tests/org_policies.tftest.hcl`; `infra/envs/dev/tests/dev.tftest.hcl` and `infra/bootstrap/tests/bootstrap.tftest.hcl` (`dev`'s refusals and waivers, unchanged); `infra/tests/test_policy_check.py` |
+| S2 ✅    | `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl`, with `infra/ci/verify.sh`'s validation, TFLint and Trivy                                                                                                                   |
+| S3 ✅    | The runbook's _Bootstrap `pre-prod` or `prod`_; `infra/tests/test_provenance.py` (`VerifyDescribedTest`, `VerifyProductionImageTest`); `build/public-identifiers.test.ts`; the check before authoring cleared by D4              |

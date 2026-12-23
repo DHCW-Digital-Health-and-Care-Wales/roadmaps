@@ -1028,16 +1028,15 @@ class VerifyImagesTest(unittest.TestCase):
 
     def test_each_image_is_verified_against_its_own_build(self) -> None:
         # prod's provenance verifies and the dev-tools image's does not: the second is refused.
-        def verify(envelope: Any, key: Any, expected: Expectation) -> Mapping[str, Any]:
+        def verify(described: Any, key: Any, expected: Expectation) -> None:
             if expected.digest != TARGET.digests["prod"]:
                 raise ProvenanceError("the verified provenance names another image")
-            return {}
 
-        described = {"provenance_summary": {"provenance": [{"envelope": {"payload": "p"}}]}}
+        described = {"provenance_summary": {"provenance": []}}
         key = load_pinned_key()
         with (
             mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
-            mock.patch.object(deploy_dev, "verify", side_effect=verify) as verified,
+            mock.patch.object(deploy_dev, "verify_described", side_effect=verify) as verified,
             contextlib.redirect_stdout(io.StringIO()),
             self.assertRaises(Refused) as caught,
         ):
@@ -1050,7 +1049,7 @@ class VerifyImagesTest(unittest.TestCase):
             verified.call_args_list,
             [
                 mock.call(
-                    {"payload": "p"},
+                    described,
                     key,
                     Expectation(
                         digest=TARGET.digests[kind],

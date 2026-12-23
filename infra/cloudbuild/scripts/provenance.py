@@ -1,4 +1,5 @@
-"""Verifies an image's SLSA v1.0 provenance before deploy-dev deploys it (STY-119 D18).
+"""Verifies an image's SLSA v1.0 provenance before deploy-dev deploys it (STY-119 D18), and
+before an operator copies it into another project (verify_production_image.py).
 
 Cloud Build signs each VERIFIED image's provenance as a DSSE envelope. This checks the
 envelope's signature against the verifying public key pinned in this repository
@@ -37,7 +38,7 @@ Verifier = Callable[[bytes, bytes, bytes], bool]
 
 
 class ProvenanceError(Exception):
-    """The image's provenance does not prove what deploy-dev requires."""
+    """The image's provenance does not prove what is expected of it."""
 
 
 @dataclass(frozen=True)
@@ -191,3 +192,28 @@ def verify(
 ) -> Mapping[str, Any]:
     """Verifies the envelope's signature, then asserts from that same payload."""
     return check_statement(verify_envelope(envelope, key, verifier), expected)
+
+
+def verify_described(described: Any, key: PinnedKey, expected: Expectation) -> None:
+    """Returns once one provenance in `gcloud artifacts docker images describe
+    --show-provenance`'s JSON verifies. ProvenanceError when none does; ValueError when it is
+    not that command's answer."""
+    if not isinstance(described, Mapping):
+        raise ValueError("expected a JSON object")
+    summary = described.get("provenance_summary")
+    if summary is None:
+        summary = {}
+    if not isinstance(summary, Mapping):
+        raise ValueError("expected a provenance_summary object")
+    provenances = summary.get("provenance", [])
+    if not isinstance(provenances, list):
+        raise ValueError("expected a provenance list")
+    failures = []
+    for provenance in provenances:
+        envelope = provenance.get("envelope") if isinstance(provenance, Mapping) else None
+        try:
+            verify(envelope if isinstance(envelope, Mapping) else {}, key, expected)
+            return
+        except ProvenanceError as error:
+            failures.append(str(error))
+    raise ProvenanceError("; ".join(failures) or "none found")

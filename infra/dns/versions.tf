@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-  # Pass the bootstrap bucket at init. Only infra/bootstrap/ imports and owns it.
+  # Pass the bootstrap bucket at init. Only infra/bootstrap-env/ imports and owns it.
   backend "gcs" {
     prefix = "dns"
   }

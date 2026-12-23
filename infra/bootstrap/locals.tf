@@ -8,7 +8,7 @@ locals {
 
   # The organisation policies `dev` requires enforced, less any the owner waived for
   # this project (STY-126 D3): what policy-check reads and judges.
-  org_policies           = jsondecode(file("${path.module}/../org-policies.json"))
+  org_policies           = jsondecode(file("${path.module}/../org-policies.json")).dev
   org_policy_constraints = concat(local.org_policies.enforced, [local.org_policies.locations.constraint])
   required_org_policies = {
     enforced  = [for c in local.org_policies.enforced : c if !contains(var.waived_org_policies, c)]

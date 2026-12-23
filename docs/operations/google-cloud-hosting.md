@@ -33,7 +33,8 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   private config bucket (`STY-119` D17, D26): `bootstrap.tfvars.json` (the project's ID
   and number, who writes the config bucket, the operators' own grants, where alerts go,
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
-  the people IAP admits). For `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's
+  the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds only the
+  project's ID and the environment's name. For `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's
   private governance record until bootstrap creates that project's config bucket, then
   transfer it there with operator-only access. Operators write the config bucket;
   `dev-infra-apply` and `dev-policy-checker`
@@ -48,7 +49,9 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
 `iap_members` decides who reaches `dev` on the next apply, so only the operators who run
 this bootstrap, DHCW platform engineers, write it. The bootstrap's `config_writers` grants
 them `objectAdmin` on that bucket alone, and DHCW's private governance record names each
-account; `policy-check` refuses any IAP accessor the file does not list.
+account; `policy-check` refuses any IAP accessor the file does not list. In `pre-prod` and
+`prod` the bootstrap grants no one that access: operators write under their time-bound
+roles.
 
 CI fails a pull request whose `infra/` or this runbook holds an internal identifier
 (`build/public-identifiers.test.ts`). Before committing, run the same patterns over the
@@ -75,6 +78,7 @@ too.
 | `$REGION`         | `europe-west2`, the region every project uses                                                       |
 | `$SERVICE`        | A Cloud Run service's name, in `dev` `roadmaps` (the editor) or `roadmaps-public` (the public read) |
 | `$SERVICE_URL`    | The service's URL, `https://…` with no trailing slash                                               |
+| `$ENV`            | The environment being bootstrapped: `pre-prod` or `prod`                                            |
 | `$SA`             | A service account's email address                                                                   |
 | `$ZONE`           | The managed zone name (`roadmaps`) within the current project                                       |
 | `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
@@ -311,14 +315,17 @@ verify and submit its newly assigned nameservers, never reuse the old set on tru
 
 ## Bootstrap a project
 
-1. **Enable Cloud Run, Eventarc, Workflows and Organization Policy** (every project), and
-   IAP in `dev` alone, which IAP fronts. Eventarc and Workflows carry the relay of Cloud
-   Build's notifications (`DEF-047`), whose service agents step 2 creates, and
-   `orgpolicy.googleapis.com` lets step 3 read managed organisation policies:
+These steps set up `dev`. `pre-prod` and `prod` have [their own
+stack](#bootstrap-pre-prod-or-prod), which takes only step 4 and the checks it names from
+here.
+
+1. **Enable Cloud Run, Eventarc, Workflows, Organization Policy and IAP**, which fronts
+   `dev`. Eventarc and Workflows carry the relay of Cloud Build's notifications
+   (`DEF-047`), whose service agents step 2 creates, and `orgpolicy.googleapis.com` lets
+   step 3 read managed organisation policies:
 
    ```sh
-   gcloud services enable run.googleapis.com eventarc.googleapis.com workflows.googleapis.com orgpolicy.googleapis.com --project=$PROJECT_ID
-   gcloud services enable iap.googleapis.com --project=$PROJECT_ID   # dev only
+   gcloud services enable run.googleapis.com eventarc.googleapis.com workflows.googleapis.com orgpolicy.googleapis.com iap.googleapis.com --project=$PROJECT_ID
    ```
 
    The default compute service account appeared in `dev` during this bootstrap.
@@ -337,14 +344,13 @@ verify and submit its newly assigned nameservers, never reuse the old set on tru
 
 2. **Check that the service agents Terraform cannot create exist, and create them if
    not**: Eventarc's, Workflows' and Pub/Sub's, which the relay needs (Workflows will not
-   deploy a workflow before its agent exists), and IAP's in `dev`. Each command is safe to
+   deploy a workflow before its agent exists), and IAP's. Each command is safe to
    repeat and prints the agent's address:
 
    ```sh
-   for api in eventarc workflows pubsub; do
+   for api in eventarc workflows pubsub iap; do
      gcloud beta services identity create --service=$api.googleapis.com --project=$PROJECT_ID
    done
-   gcloud beta services identity create --service=iap.googleapis.com --project=$PROJECT_ID   # dev only
    ```
 
 3. **Have the organisation policies enforced** (`dev`; EPC-023 F1). DHCW's
@@ -352,17 +358,16 @@ verify and submit its newly assigned nameservers, never reuse the old set on tru
    `constraints/iam.disableServiceAccountKeyCreation` and UK-only
    `constraints/gcp.resourceLocations` on the project, whatever it inherits. Check each
    with `gcloud org-policies describe <constraint> --project=$PROJECT_ID --effective`.
-   The `dev` stack and `policy-check` read the same three
-   ([`infra/org-policies.json`](../../infra/org-policies.json)) and refuse to go on while
+   The `dev` stack and `policy-check` read the same three (`dev`'s part of
+   [`infra/org-policies.json`](../../infra/org-policies.json)) and refuse to go on while
    one is not enforced. The owner may waive one for `dev` alone (`STY-126` D3): list it
    in `waived_org_policies` in both `bootstrap.tfvars.json` and `dev.tfvars.json`, and
    record the decision and its compensating controls in DHCW's private governance record,
    never here. Both then leave it unread and unjudged. `pre-prod` and `prod` waive none.
 
 4. **Create the bootstrap stack's state bucket by hand**, the one resource Terraform
-   cannot make before it has state, then let Terraform adopt it. **Skip creation in
-   step 4** if delegated DNS already created and verified the bucket; still import
-   it in step 5 under the `bootstrap` prefix:
+   cannot make before it has state, then let Terraform adopt it under the `bootstrap`
+   prefix (step 5 here):
 
    ```sh
    gcloud storage buckets create "gs://$PROJECT_ID-bootstrap-state" --project=$PROJECT_ID \
@@ -593,6 +598,210 @@ verify and submit its newly assigned nameservers, never reuse the old set on tru
    startup probe sends `roadmaps-public`'s own host, the one `ROADMAPS_ALLOWED_HOSTS`
    admits there; if the first deployed revision does not become ready, read the probe's
    answer in the revision's log before changing either.
+
+## Bootstrap `pre-prod` or `prod`
+
+[`infra/bootstrap-env/`](../../infra/bootstrap-env/) sets up each project that is not
+`dev`: its APIs, state and config buckets, image repository and runtime accounts. It
+makes no IAP, GitHub connection, build trigger or service account key, and grants no one
+access. An operator applies it, never a pipeline, on a host and from an account that no
+agent session can reach (`STY-121` D2), from a clean checkout of `main`. `$ENV` is
+`pre-prod` or `prod`; start every command block with `$PROJECT_ID` set to that project.
+
+### Check the organisation policies first
+
+This step changes no policy. Run it before the first apply (`STY-264` for `pre-prod`), and
+again before the project opens to more staff:
+
+1. **Take the baseline** as [the DNS comparison](#compare-access-before-and-after-dns)
+   does, before any grant below.
+2. **Turn on the Organization Policy API if it is off**, the one change this step may make
+   to the project:
+   `gcloud services enable orgpolicy.googleapis.com --project="$PROJECT_ID"`. An operator
+   who cannot is first granted `roles/serviceusage.serviceUsageAdmin`, expiring within two
+   hours. Log it under [Changes made by hand](#changes-made-by-hand); the stack adopts it.
+3. **Grant the operator `roles/orgpolicy.policyViewer`** on the project, expiring within
+   two hours, and read each policy:
+
+   ```sh
+   for constraint in run.managed.requireInvokerIam run.requireInvokerIam run.allowedIngress \
+     iam.allowedPolicyMemberDomains iam.disableServiceAccountKeyCreation gcp.resourceLocations; do
+     echo "== $constraint"
+     gcloud org-policies describe "$constraint" --project="$PROJECT_ID" --effective --format=json
+   done
+   ```
+
+4. **Unless you go straight on to the apply**, whatever the answers, remove every
+   grant, repeat the baseline, explain every difference and revoke the credentials.
+
+Compare the answers with this list and `$ENV`'s part of
+[`infra/org-policies.json`](../../infra/org-policies.json), which the environment's stack
+will refuse to run without (`STY-256`):
+
+- `run.managed.requireInvokerIam` and the older `run.requireInvokerIam` are **not**
+  enforced, or do not exist. Services behind the load balancer turn Cloud Run's own
+  invoker check off, which either would refuse (`STY-120` D5).
+- `run.allowedIngress` allows `internal-and-cloud-load-balancing` alone, written without
+  a prefix.
+- `iam.disableServiceAccountKeyCreation` is enforced, and `gcp.resourceLocations` allows
+  only the two UK values the file lists.
+- `iam.allowedPolicyMemberDomains` stays as DHCW set it. Ask for no exception to it.
+
+Google documents that `gcp.resourceLocations` [does not affect global
+resources](https://docs.cloud.google.com/resource-manager/docs/organization-policy/defining-locations),
+which the load balancer and its Cloud Armor policies are. It does not say so of Certificate
+Manager's global certificates and maps, so ask the organisation-policy administrators to
+confirm those before `STY-257`'s stack is applied.
+
+If an answer differs, ask the administrators for the change and stop until it is made:
+neither project may waive a policy (`STY-121` D6). Keep every answer in DHCW's private
+governance record. Only that the check was done, and when, may be public.
+
+### Apply `infra/bootstrap-env/`
+
+1. **Create `$PROJECT_ID-bootstrap-state` only if it does not exist**, with step 4 of
+   [Bootstrap a project](#bootstrap-a-project). Skip it where the DNS stack's setup already
+   made the bucket (`STY-240`, both projects): this stack imports it. The DNS stack's state
+   stays in the same bucket under its own prefix, `dns`.
+2. **Grant the operator**, after the policy check's baseline and each expiring within two
+   hours, `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
+   `roles/iam.serviceAccountAdmin` and `roles/artifactregistry.admin`. The audit
+   configuration also needs `roles/resourcemanager.projectIamAdmin`; grant it the same way
+   if the operator does not already hold it. Never grant `roles/owner`.
+3. **Review and apply one saved plan.** Sign in with `gcloud auth login` and
+   `gcloud auth application-default login`. Write `bootstrap.tfvars.json` with `project_id`
+   and `environment` (`$ENV`). In a Bash session at the checkout's root:
+
+   ```bash
+   (
+     set -eu
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     export TF_DATA_DIR="$work/data"
+     vars="$work/bootstrap.tfvars.json"
+     printf 'Copy the private variables to %s, then press Enter.\n' "$vars"
+     read -r
+     terraform -chdir=infra/bootstrap-env init -input=false -lockfile=readonly \
+       -backend-config="bucket=$PROJECT_ID-bootstrap-state"
+     # Until it has succeeded once: leave this command out of every later run.
+     terraform -chdir=infra/bootstrap-env import -input=false -var-file="$vars" \
+       'google_storage_bucket.this["bootstrap-state"]' "$PROJECT_ID-bootstrap-state"
+     terraform -chdir=infra/bootstrap-env plan -input=false -var-file="$vars" \
+       -out="$work/bootstrap.tfplan"
+     terraform -chdir=infra/bootstrap-env show "$work/bootstrap.tfplan"
+     read -r -p 'Type apply only after reviewing this plan: ' decision
+     test "$decision" = apply
+     terraform -chdir=infra/bootstrap-env apply "$work/bootstrap.tfplan"
+     gcloud storage cp "$vars" "gs://$PROJECT_ID-config/bootstrap.tfvars.json"
+   )
+   ```
+
+   Before typing `apply`, check that every name carries this project's ID and `$ENV`. A
+   first plan creates the APIs, `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, three
+   service accounts, one image repository, and Cloud Storage's and Artifact Registry's
+   audit configurations. It updates `$PROJECT_ID-bootstrap-state` in place at most. Refuse
+   a deletion, a replacement, any IAM member or binding, a key or anything else. The
+   import changes Terraform's state alone, so stopping here leaves the project as it was.
+
+   If the block stops at any point after the import, run it again without the import:
+   Terraform goes on from its state. If it could not write that state, secure any local
+   recovery file outside the checkout and reconcile it privately first.
+
+4. **Check the result.** `gcloud storage ls "gs://$PROJECT_ID-bootstrap-state/**"` lists
+   the `dns` state beside the new `bootstrap` one. Enabling Compute Engine and Cloud Run may
+   make the default compute service account: check that it holds no role, with step 1 of
+   [Bootstrap a project](#bootstrap-a-project), and return any it holds to the owner.
+5. **Hand over what now exists.** If the apply created the config bucket, move
+   `dns.tfvars.json` there from the private governance record. If the import succeeded,
+   strike the hand-made bucket under [Changes made by hand](#changes-made-by-hand).
+6. **Close access even on failure.** Remove every temporary grant, repeat the baseline
+   with whatever buckets and repository now exist, and explain every difference. Google
+   lets whoever holds a basic role on the project (`roles/viewer`, `roles/editor` or
+   `roles/owner`, inherited ones included) into each new bucket, so report any such holder
+   to the owner privately. Then revoke both credentials, as [the DNS
+   steps](#delegate-cloud-dns-for-pre-prod-and-prod-sty-240) do.
+
+### Copy a verified image into the project
+
+Each project runs only images from its own repository, so none reads `dev`'s. Until a
+promotion pipeline exists (`STY-265` for `pre-prod`, `STY-121` for `prod`), an operator
+copies one by hand under the same host and account rules. The copy deploys nothing: the
+first deployment still waits for Phase 1 sign-off.
+
+1. **Grant the operator, each expiring within two hours**: on `$ENV`'s `roadmaps`
+   repository alone, `roles/artifactregistry.writer`; on `dev`'s, `roles/artifactregistry.reader`;
+   and on the `dev` project, `roles/containeranalysis.occurrences.viewer` and
+   `roles/cloudbuild.builds.viewer`. For the first:
+
+   ```sh
+   gcloud artifacts repositories add-iam-policy-binding roadmaps --project="$PROJECT_ID" \
+     --location="$REGION" --member="<operator-member>" --role=roles/artifactregistry.writer \
+     --condition='title=image-copy,expression=request.time < timestamp("<within two hours>")'
+   ```
+
+   No one has yet seen a condition hold on a repository. If Google refuses it on either,
+   grant the same role on that repository's project with the same expiry, and never a role
+   with no expiry.
+
+2. **Verify, scan and copy**, from a clean checkout of `main`. `$COMMIT` is the full
+   commit `dev`'s services run, which someone who can read them confirms ([Roll out
+   `roadmaps-public`](#roll-out-roadmaps-public-sty-159), step 4); `$DEV_PROJECT_ID` and
+   `$DEV_PROJECT_NUMBER` are `dev`'s. The block stops at the first check that fails, so
+   nothing unverified is copied:
+
+   ```bash
+   (
+     set -euo pipefail
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     git merge-base --is-ancestor "$COMMIT" HEAD
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     source="$REGION-docker.pkg.dev/$DEV_PROJECT_ID/roadmaps/roadmaps"
+     target="$REGION-docker.pkg.dev/$PROJECT_ID/roadmaps/roadmaps"
+     gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+     # The pinned key is the one Google serves (Bootstrap a project, step 8).
+     gcloud kms keys versions get-public-key 1 --key=google-hosted-worker --keyring=attestor \
+       --location=global --project=verified-builder --output-file="$work/google.pem"
+     python3 -c 'import json; print(json.load(open("infra/cloudbuild/provenance-key.json"))["public_key_pem"], end="")' \
+       | diff - "$work/google.pem"
+
+     digest=$(gcloud artifacts docker images describe "$source:$COMMIT" \
+       --format='value(image_summary.digest)')
+     trigger=$(gcloud builds triggers describe build-prod --region="$REGION" \
+       --project="$DEV_PROJECT_ID" --format='value(id)')
+     gcloud artifacts docker images describe "$source@$digest" --show-provenance \
+       --format=json > "$work/image.json"
+     python3 infra/cloudbuild/scripts/verify_production_image.py --digest "$digest" \
+       --commit "$COMMIT" \
+       --trigger-uri "projects/$DEV_PROJECT_NUMBER/locations/$REGION/triggers/$trigger" \
+       < "$work/image.json"
+     scripts/container/trivy-scan.sh "$source@$digest"
+
+     # Without --prefer-index=false, a single-platform image is copied under a new digest.
+     docker buildx imagetools create --prefer-index=false --tag "$target:$COMMIT" "$source@$digest"
+     test "$(gcloud artifacts docker images describe "$target:$COMMIT" \
+       --format='value(image_summary.digest)')" = "$digest"
+     echo "copied $digest"
+   )
+   ```
+
+   `VERIFIED` means the image's SLSA v1.0 provenance, signed by that key, names this digest,
+   this repository, `main`, `build-prod`'s config and trigger, and `$COMMIT`. The scan
+   refuses any `HIGH` or `CRITICAL` finding that has a fix, and any scan it cannot finish
+   (`STY-121` D5). Tags are immutable, so a commit already copied keeps its image for good.
+   Deploy only the digest the block printed as `copied`, never the tag: if the last check
+   fails, the tag names an unverified image, so record it privately and return to the owner.
+
+3. **Remove all four grants**, whether or not the copy succeeded, confirm they are gone from
+   both projects and both repositories, and revoke both credentials.
 
 ## Roll out `roadmaps-public` (`STY-159`)
 

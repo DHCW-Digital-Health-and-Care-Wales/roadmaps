@@ -2,14 +2,14 @@
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
-  `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`
-  and `STY-254` are Done (`STY-124`–`STY-126` superseding `STY-119`), `STY-255`–`STY-258`
-  and `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`, `CHO-115` is `Needs
-grilling`, and remaining story-level decisions for placeholder stories
+  `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
+  `STY-254` and `STY-255` are Done (`STY-124`–`STY-126` superseding `STY-119`),
+  `STY-256`–`STY-258` and `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`,
+  `CHO-115` is `Needs grilling`, and remaining story-level decisions for placeholder stories
   `STY-260`–`STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 12 of 28 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254` Done; `STY-119` Superseded by
-  `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-255`–`STY-258`,
+- **Progress**: 13 of 28 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`, `STY-255` Done; `STY-119` Superseded by
+  `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-256`–`STY-258`,
   `STY-264` and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-260`–`STY-261`,
   `STY-265`–`STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
@@ -326,8 +326,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      alerts.
 3. **Terraform infrastructure as code (`infra/`)** (F2, F3):
    - Reusable Terraform modules under `infra/modules/` with per-environment root stacks
-     (`infra/envs/dev/`, later `pre-prod/` and `prod/`) and a minimal one-time
-     `infra/bootstrap/` root per project (run interactively via authenticated `gcloud` /
+     (`infra/envs/dev/`, later `pre-prod/` and `prod/`) and a minimal bootstrap root
+     (`infra/bootstrap/` for `dev`, `infra/bootstrap-env/` for the others, run
+     interactively via authenticated `gcloud` /
      Cloud Shell) that enables required APIs and creates the versioned, uniform-access
      `europe-west2` GCS Terraform state bucket and initial user-managed service accounts.
    - **Bounded `terraform apply` on real-data projects** (`STY-265`, `STY-121`): apply runs
@@ -562,7 +563,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-240 | [Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md)                                                         | Infrastructure + CI/CD + Docs            | `STY-125`                                                                                                   | ✅           |
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](../_archive/EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                      | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                                                                             | ✗ Superseded |
 | STY-254 | [Direct private-IP Cloud SQL IAM authentication, `bootstrap.sql` runner exemption and HSTS cleanup](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) | API                                      | —                                                                                                           | ✅           |
-| STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                                                               | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                                                        |              |
+| STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)       | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                                                        | ✅           |
 | STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)                                                | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                                                                        |              |
 | STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)                                          | Infrastructure + CI/CD + Docs            | `STY-256`                                                                                                   |              |
 | STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                                                     | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`                                                                              |              |
@@ -674,7 +675,7 @@ flowchart LR
     across the API, `migrate` and `purge`, adapts `bootstrap.sql`'s mutual-exclusivity
     check for `SET ROLE cloudsqlsuperuser`, and cleans up the stale HSTS comment (zero GCP
     dependencies; can run in parallel with `STY-255`).
-  - **`STY-255`** adds the reusable non-`dev` bootstrap stack (`infra/bootstrap-env/`),
+  - **`STY-255`** (Done) adds the reusable non-`dev` bootstrap stack (`infra/bootstrap-env/`),
     splits `infra/org-policies.json` per environment (`run.allowedIngress` on
     `pre-prod`/`prod`; `run.managed.requireInvokerIam` on `dev`), and declares
     `pre-prod`'s `--immutable-tags` Artifact Registry.
@@ -754,7 +755,7 @@ flowchart LR
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`, submitted), the DHCW `run.allowedIngress`
-  org-policy update (`STY-255` / `STY-264`) and the Entra registration request can
+  org-policy update (`STY-264`) and the Entra registration request can
   progress in parallel because external approvals carry their own lead time.
 
 ## Out of scope

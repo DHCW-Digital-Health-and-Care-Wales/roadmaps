@@ -4,9 +4,9 @@
   HTTPS, accept their invitation with their DHCW Google account and work in a temporary test
   tenant, behind the load balancer and the protections real staff data needs.
 - **Status**: Active — owner answered every slice question (2026-12-23); 13-step path;
-  `STY-254` (Step 1), `STY-262`, `STY-104` and `STY-263` (Step 5) are Done, the rest of Steps 1–6 is
-  `Proposed` with `STY-255` and `STY-259` ready now, and Steps 7–13 are `Placeholder`
-  awaiting story grilling
+  `STY-254` (Step 1), `STY-262`, `STY-104` and `STY-263` (Step 5) are Done, the rest of
+  Steps 1–6 is `Proposed` with `STY-255` and `STY-259` ready now, and Steps 7–13 are
+  `Placeholder` awaiting story grilling
 - **Spans**:
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md),
   [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)

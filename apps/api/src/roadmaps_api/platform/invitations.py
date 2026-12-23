@@ -6,6 +6,7 @@ before the commit: the database holds only its token's hash.
 """
 
 import logging
+from collections.abc import Sequence
 from typing import Any, Final
 from uuid import UUID
 
@@ -37,11 +38,11 @@ ISSUING_REQUIRES: Final = (
 REVOKING_REQUIRES: Final = ("database_url",)
 
 _INVITE_ADMIN: Final = text(
-    "SELECT refusal, tenant_id, invitation_id FROM public.invite_admin("
+    "SELECT refusal, tenant_id, invitation_id, revoked_invitation_ids FROM public.invite_admin("
     " :execution_id, :slug, :email, :provider, :token_hash, :request_hash, :reason)"
 )
 _REVOKE_INVITATION: Final = text(
-    "SELECT refusal, tenant_id, invitation_ids FROM public.revoke_invitation("
+    "SELECT refusal, tenant_id, revoked_invitation_ids FROM public.revoke_invitation("
     " :execution_id, :slug, :invitation_id, :email, :request_hash, :reason)"
 )
 
@@ -92,6 +93,7 @@ def invite_admin(job: Job) -> None:
             "execution_id": job.launch.execution_id,
             "tenant_id": issued.tenant_id,
             "invitation_id": issued.invitation_id,
+            "revoked_invitation_ids": _logged(issued.revoked_invitation_ids),
             "provider": provider,
             "secret_version": output_version,
         },
@@ -139,7 +141,7 @@ def revoke_invitation(job: Job) -> None:
         extra={
             "execution_id": job.launch.execution_id,
             "tenant_id": revoked.tenant_id,
-            "invitation_ids": [str(revoked_id) for revoked_id in revoked.invitation_ids],
+            "revoked_invitation_ids": _logged(revoked.revoked_invitation_ids),
         },
     )
 
@@ -149,6 +151,10 @@ def _parse_id(value: str) -> UUID | None:
         return UUID(value)
     except ValueError:
         return None
+
+
+def _logged(invitation_ids: Sequence[UUID]) -> list[str]:
+    return [str(invitation_id) for invitation_id in invitation_ids]
 
 
 def _applied(row: Row[Any]) -> Row[Any]:

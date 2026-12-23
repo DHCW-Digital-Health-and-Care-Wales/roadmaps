@@ -622,6 +622,12 @@ PLATFORM_CALLABLE_ROUTINES = frozenset(
 )
 
 
+# What the platform's own routines share, and nothing else may call.
+INTERNAL_PLATFORM_ROUTINES = frozenset(
+    {"revoke_open_invitations_internal(text,uuid,text,uuid,text,text)"}
+)
+
+
 def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, frozenset[str]]:
     rows = connection.execute(
         "SELECT c.relname, g.privilege_type"
@@ -835,12 +841,13 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         | OWNER_CALLABLE_INTERNAL_ROUTINES
         | DEFINER_TRIGGER_ROUTINES
     )
+    expected_platform_routines = PLATFORM_CALLABLE_ROUTINES | INTERNAL_PLATFORM_ROUTINES
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
     assert {name for _oid, name, *_ in routine_rows} == (
         expected_history_routines
         | expected_auth_routines
         | APP_CALLABLE_SCRATCH_ROUTINES
-        | PLATFORM_CALLABLE_ROUTINES
+        | expected_platform_routines
         | INVOKER_TRIGGER_ROUTINES
     )
     for _oid, name, owner, secdef, config, grantees in routine_rows:
@@ -865,9 +872,10 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         elif name in APP_CALLABLE_SCRATCH_ROUTINES:
             assert owner == SCRATCH_DEFINER_ROLE, f"{name} owned by {owner}"
             assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
-        elif name in PLATFORM_CALLABLE_ROUTINES:
+        elif name in expected_platform_routines:
             assert owner == PLATFORM_DEFINER_ROLE, f"{name} owned by {owner}"
-            assert grantee_set == {PLATFORM_ROLE}, f"{name} grantees={grantee_set}"
+            callers = {PLATFORM_ROLE} if name in PLATFORM_CALLABLE_ROUTINES else set()
+            assert grantee_set == callers, f"{name} grantees={grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
             if name in APP_CALLABLE_AUTH_ROUTINES:
@@ -880,7 +888,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         HISTORY_DEFINER_ROLE: expected_history_routines,
         AUTH_DEFINER_ROLE: expected_auth_routines,
         SCRATCH_DEFINER_ROLE: APP_CALLABLE_SCRATCH_ROUTINES,
-        PLATFORM_DEFINER_ROLE: PLATFORM_CALLABLE_ROUTINES,
+        PLATFORM_DEFINER_ROLE: expected_platform_routines,
     }
     return {
         role: {oid for oid, name, *_ in routine_rows if name in routines}

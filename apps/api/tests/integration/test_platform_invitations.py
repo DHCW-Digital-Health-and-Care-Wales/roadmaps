@@ -80,18 +80,12 @@ def offers(database_url: str, worker_database: str) -> Offers:  # noqa: ARG001 -
     return Offers(worker_database, tenant, roles, admin, co_admin)
 
 
-def _invitation(database: str, invitation_id: UUID) -> Invitation:
-    with harness.admin_session(database) as session:
-        invitation = session.get_one(Invitation, invitation_id)
-        session.expunge(invitation)
-        return invitation
-
-
 def _revoker(database: str, invitation_id: UUID) -> tuple[str | None, str | None]:
     """The job that revoked it, or nothing."""
-    invitation = _invitation(database, invitation_id)
-    assert (invitation.revoked_at is None) == (invitation.revoked_by_kind is None)
-    return invitation.revoked_by_kind, invitation.revoked_by_platform_execution_id
+    with harness.admin_session(database) as session:
+        invitation = session.get_one(Invitation, invitation_id)
+        assert (invitation.revoked_at is None) == (invitation.revoked_by_kind is None)
+        return invitation.revoked_by_kind, invitation.revoked_by_platform_execution_id
 
 
 BY_THIS_JOB = ("platform_job", EXECUTION)
@@ -228,7 +222,7 @@ def test_an_email_with_a_valid_pending_invitation_is_refused_another(
 
 
 def test_an_invitation_its_inviter_may_no_longer_make_is_revoked_and_never_revives(
-    hosted: Hosted, offers: Offers
+    hosted: Hosted, offers: Offers, lines: Lines
 ) -> None:
     """D6: demote, `invite-admin`, restore."""
     first = offers.seed()
@@ -256,7 +250,14 @@ def test_an_invitation_its_inviter_may_no_longer_make_is_revoked_and_never_reviv
             ).one()
             for entity, action in ((first, "changed"), (issued, "added"))
         )
+        audited = session.execute(select(PlatformAuditLog.action, PlatformAuditLog.target_id))
+        assert {(action, target) for action, target in audited} == {
+            ("invitation.revoked", first),
+            ("invitation.issued", issued),
+        }
     assert revoked_in == added_in
+    [event] = lines.read()
+    assert event["revoked_invitation_ids"] == [str(first)]
 
 
 def test_a_job_applies_once_for_each_execution_and_only_to_a_known_tenant(
@@ -279,54 +280,54 @@ def test_a_job_applies_once_for_each_execution_and_only_to_a_known_tenant(
     assert len(hosted.delivered()) == 1
 
 
-# Who issued the invitation, and whether they still may.
-ISSUERS = {"a person": (False, False), "a demoted person": (False, True), "a job": (True, False)}
-
-
 @pytest.mark.parametrize("by_email", [True, False], ids=["email", "id"])
-@pytest.mark.parametrize(("platform", "demoted"), ISSUERS.values(), ids=ISSUERS)
-def test_a_job_revokes_an_open_invitation_whoever_issued_it(  # noqa: PLR0913 - one per dimension
-    hosted: Hosted, offers: Offers, lines: Lines, *, platform: bool, demoted: bool, by_email: bool
+def test_a_job_revokes_open_invitations_whoever_issued_them(
+    hosted: Hosted, offers: Offers, lines: Lines, *, by_email: bool
 ) -> None:
-    """S6, D11: its email may then be invited again."""
-    issuer = {"platform_execution_id": AN_EARLIER_JOB} if platform else {}
-    offer = offers.seed(**issuer)
+    """S6, D11: the email may then be invited again."""
+    open_offers = {offers.seed()}
     another = offers.seed("another@dhcw.example")
-    if demoted:
+    if by_email:
+        # Its inviter may no longer make the first, so a job could issue a second.
         offers.set_co_admin(ShippedRoleKey.VIEWER)
-    chosen = ["--email", EMAIL.upper()] if by_email else ["--invitation-id", str(offer)]
+        open_offers.add(offers.seed(platform_execution_id=AN_EARLIER_JOB))
+        chosen = ["--email", EMAIL.upper()]
+    else:
+        chosen = ["--invitation-id", *map(str, open_offers)]
 
     argv = ["--tenant-slug", "dhcw", *chosen, "--reason", "OPS-2"]
     assert hosted.run(revoke_invitation.main, argv) == 0
 
-    assert _revoker(offers.database, offer) == BY_THIS_JOB
+    assert {_revoker(offers.database, offer) for offer in open_offers} == {BY_THIS_JOB}
     assert _revoker(offers.database, another) == NOT_REVOKED
     with harness.admin_session(offers.database) as session:
         change_set = session.scalars(
             select(ChangeSet).where(ChangeSet.actor_ref == EXECUTION)
         ).one()
         assert (change_set.scope, change_set.actor_kind) == ("access", "platform_job")
-        audit = session.scalars(select(PlatformAuditLog)).one()
-        assert (audit.action, audit.actor_ref, audit.target_id, audit.reason) == (
-            "invitation.revoked",
-            EXECUTION,
-            offer,
-            "OPS-2",
-        )
-        assert audit.details == {
-            "tenant_id": str(offers.tenant),
-            "tenant_slug": "dhcw",
-            "invitation_id": str(offer),
-            "provider": "local_mock",
-        }
+        audits = session.scalars(select(PlatformAuditLog)).all()
+        assert len(audits) == len(open_offers)
+        assert {audit.target_id for audit in audits} == open_offers
+        for audit in audits:
+            assert (audit.action, audit.actor_ref, audit.reason) == (
+                "invitation.revoked",
+                EXECUTION,
+                "OPS-2",
+            )
+            assert audit.details == {
+                "tenant_id": str(offers.tenant),
+                "tenant_slug": "dhcw",
+                "invitation_id": str(audit.target_id),
+                "provider": "local_mock",
+            }
     [event] = lines.read()
-    logged = ("message", "execution_id", "tenant_id", "invitation_ids")
+    logged = ("message", "execution_id", "tenant_id")
     assert [event[name] for name in logged] == [
         "platform.invitations_revoked",
         EXECUTION,
         str(offers.tenant),
-        [str(offer)],
     ]
+    assert sorted(event["revoked_invitation_ids"]) == sorted(map(str, open_offers))
     assert hosted.delivered() == []
 
     assert hosted.run(invite_admin.main, ISSUING) == 0

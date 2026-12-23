@@ -2,7 +2,8 @@
 
 `public.invite_admin` and `public.revoke_invitation`, in `0024_platform_invitations.sql`,
 join `create_tenant` as routines of `roadmaps_platform_definer`, which `roadmaps_platform`
-alone may execute. The definer gains the reads they need and one write: revoking an open
+alone may execute; `revoke_open_invitations_internal`, which both call, is the definer's
+alone. The definer gains the reads they need and one write: revoking an open
 invitation as a platform job. It may also execute `public.lookup_invitation`, so the
 valid-pending test stays in one place in SQL (STY-104 D15).
 
@@ -23,6 +24,9 @@ down_revision: str | None = "0023_create_tenant"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+REVOKE_INTERNAL: Final = (
+    "public.revoke_open_invitations_internal(text, uuid, text, uuid, text, text)"
+)
 ROUTINES: Final = (
     "public.invite_admin(text, text, text, text, bytea, bytea, text)",
     "public.revoke_invitation(text, text, uuid, text, bytea, text)",
@@ -68,9 +72,9 @@ def upgrade() -> None:
             f"GRANT EXECUTE ON FUNCTION public.lookup_invitation(bytea) TO {PLATFORM_DEFINER_ROLE}"
         )
     ddl.create_routines(revision)
-    ddl.revoke_from_public(*ROUTINES)
+    ddl.revoke_from_public(REVOKE_INTERNAL, *ROUTINES)
     op.execute(f"GRANT EXECUTE ON FUNCTION {', '.join(ROUTINES)} TO {PLATFORM_ROLE}")
-    ddl.hand_over(PLATFORM_DEFINER_ROLE, *ROUTINES)
+    ddl.hand_over(PLATFORM_DEFINER_ROLE, REVOKE_INTERNAL, *ROUTINES)
 
 
 def downgrade() -> None:

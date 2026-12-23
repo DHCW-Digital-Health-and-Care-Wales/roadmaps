@@ -189,6 +189,11 @@ class InvitationsService:
             raise ApiError(ErrorCode.INVITATION_EMAIL_DOMAIN_NOT_ALLOWED)
 
     @staticmethod
+    def _refuse_at_cap(invitations: InvitationsRepository) -> None:
+        if invitations.count_valid_pending() >= PENDING_LIMIT:
+            raise ApiError(ErrorCode.INVITATION_PENDING_LIMIT_REACHED)
+
+    @staticmethod
     def _issue(
         invitations: InvitationsRepository,
         tenant: TenantContext,
@@ -197,13 +202,11 @@ class InvitationsService:
         provider: InvitationProvider,
         role_id: UUID,
     ) -> IssuedInvitation:
-        """Revokes the email's inviter-invalidated invitations, then issues one under the cap.
+        """Revokes the email's inviter-invalidated invitations, then issues one.
 
-        Called once every refusal particular to the write has passed, under the lock.
+        Called once every refusal has passed, under the lock.
         """
         invitations.revoke_inviter_invalidated(email, by=tenant.person_id)
-        if invitations.count_valid_pending() >= PENDING_LIMIT:
-            raise ApiError(ErrorCode.INVITATION_PENDING_LIMIT_REACHED)
         token = new_invitation_token()
         invitation_id = invitations.add(
             email=email,
@@ -242,6 +245,7 @@ class InvitationsService:
                 raise ApiError(ErrorCode.INVITATION_ROLE_NOT_FOUND)
             if invitations.has_valid_pending(invitation.email):
                 raise ApiError(ErrorCode.INVITATION_ALREADY_PENDING)
+            self._refuse_at_cap(invitations)
             issued = self._issue(
                 invitations,
                 tenant,
@@ -300,8 +304,9 @@ class InvitationsService:
         change set. In order, after the caller's re-check: a replay; a platform job's
         invitation; one redeemed, revoked or inviter-invalidated; a provider not enabled or
         an email outside its domains; for an expired one, another valid pending invitation
-        to the email; the tenant at its cap, which a pending one's 1-for-1 swap never
-        meets (D8, D11, D13).
+        to the email, then the tenant at its cap. A pending one's 1-for-1 swap adds none,
+        so it meets no cap, even past it, where a platform job may take the tenant (D8, D11,
+        D13; STY-104 D13).
         """
         with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
             change_sets, opened = open_access_change(
@@ -331,6 +336,8 @@ class InvitationsService:
             self._refuse_unless_admitted(source.provider, address)
             if invitations.has_valid_pending(source.email, other_than=source.id):
                 raise ApiError(ErrorCode.INVITATION_ALREADY_PENDING)
+            if source.expired:
+                self._refuse_at_cap(invitations)
             invitations.revoke(source.id, by=tenant.person_id)
             issued = self._issue(
                 invitations,

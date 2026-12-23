@@ -12,9 +12,9 @@
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
-  11-step path; Steps 1 to 4 (`STY-254`, `STY-262`, `STY-104`, `STY-263`) are Done and every other step is
-  `Proposed` except Steps 9 and 11 (`STY-260`, `STY-261`), which are `Placeholder`
-  awaiting story grilling
+  11-step path; Steps 1 to 4 (`STY-254`, `STY-262`, `STY-104`, `STY-263`) are Done and
+  every other step is `Proposed` except Steps 9 and 11 (`STY-260`, `STY-261`), which are
+  `Placeholder` awaiting story grilling
 - **Spans**:
   [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)

@@ -69,7 +69,7 @@ ALLOWED_EXTRA_FIELDS: Final = frozenset(
         "execution_id",
         "identity_id",
         "secret_version",
-        "invitation_ids",
+        "revoked_invitation_ids",
     }
 )
 

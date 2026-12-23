@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 11 of 14 terminal; next selectable: `STY-104` (ready now, `EPC-023`'s
-  `STY-254` being Done), followed by `STY-263`, then `STY-259`
+- **Progress**: 12 of 14 terminal; next selectable: `STY-263` (ready now, `STY-104` and
+  `STY-262` being Done), followed by `STY-259`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -26,8 +26,8 @@ roadmap and family screens fail cleanly against a stub repository until
 
 ## Owner decisions waiting
 
-None — all remaining `EPC-024` stories (`STY-104`, `STY-259`, `STY-263`) are
-grilled and `Proposed`.
+None — both remaining `EPC-024` stories (`STY-259`, `STY-263`) are grilled and
+`Proposed`.
 
 ## Findings
 
@@ -133,7 +133,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | STY-103 | [Tenancy, people, roles, memberships and access-history schema](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-103-tenancy-people-roles-memberships-and-access-history-schema.md)                                        | API                                                           | —                                  | ✅    |
 | STY-093 | [A deterministic seeder](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-093-a-deterministic-seeder.md)                                                                                                                   | API                                                           | STY-103                            | ✅    |
 | CHO-049 | [Every route's database wait has a deadline](../_archive/chores/CHO-049-every-routes-database-wait-has-a-deadline.md)                                                                                                                   | API + Infrastructure + Docs                                   | —                                  | ✅    |
-| STY-104 | [Platform operator CLI runner, out-of-band link delivery and tenant creation](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)                                                                    | API                                                           | STY-102, STY-103, STY-106, STY-254 |       |
+| STY-104 | [Platform operator CLI runner, out-of-band link delivery and tenant creation](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)          | API                                                           | STY-102, STY-103, STY-106, STY-254 | ✅    |
 | STY-262 | [Promote an existing member who redeems a platform Admin invitation](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)                           | API                                                           | STY-173                            | ✅    |
 | STY-263 | [Platform operator CLI to reissue Admin invitations and revoke open ones](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                                                                                           | API                                                           | STY-104, STY-262                   |       |
 | STY-259 | [Platform operator CLI for person lookup, disable/enable and identity removal](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)                                                                  | API                                                           | STY-104, STY-263                   |       |
@@ -149,7 +149,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 ```mermaid
 flowchart LR
   STY102["STY-102 Threat model"] --> STY106["STY-106 OIDC sign-in & /me"]
-  STY102 --> STY104["STY-104 Platform CLI"]
+  STY102 --> STY104["STY-104 Platform CLI (Done)"]
   STY103["STY-103 Tenancy & access schema"] --> STY093["STY-093 Seeder"]
   STY103 --> STY105["STY-105 Authz & CSRF"]
   STY103 --> STY106
@@ -182,7 +182,7 @@ flowchart LR
   `EPC-025`'s `STY-171` (provider domains) unblocks. `STY-110` follows without waiting for
   `STY-104` (D6). `STY-111` also needs `STY-176` and `EPC-026`'s `STY-166` and `STY-175`.
 - **After `STY-106` and `EPC-023`'s `STY-254`**: `STY-104` (platform CLI foundation
-  and `create-tenant`), then `STY-263` (`invite-admin` and `revoke-invitation`, also after
+  and `create-tenant`, Done), then `STY-263` (`invite-admin` and `revoke-invitation`, also after
   `STY-262`'s member promotion, Done), followed by `STY-259`
   (`lookup-person`, `disable-person` with real session & multi-tenant invitation
   revocation, `enable-person`, and `remove-identity`).

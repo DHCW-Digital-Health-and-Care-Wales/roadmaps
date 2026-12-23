@@ -55,6 +55,11 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   shared zero-arg, fail-closed runner for retention CLIs (`roadmaps-purge-transactions`,
   `roadmaps-purge-sessions`, `roadmaps-purge-invitations`); reuse it for any new one.
   `ROADMAPS_PURGE_DATABASE_URL` is refused by the API's `load_settings()`.
+- **Platform operator command (`STY-104`)**: build one as `STY-104`'s _Contract for
+  dependents_ says, from `apps/api/src/roadmaps_api/platform/create_tenant.py`. A
+  third-party import at the top of its entry module, or in `launch.py` or
+  `environment.py`, would run before the environment is checked; `test_launch.py` fails on
+  one in `create_tenant`, so give a new entry module the same test.
 - **`sessions.identity_id` uses `ON DELETE RESTRICT` (`STY-106`)**: future identity
   unlinking (`EPC-028`) must account for `fk_sessions_identity_id_identities` rather than
   expecting cascading session deletion.

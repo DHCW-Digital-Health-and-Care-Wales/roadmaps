@@ -48,6 +48,18 @@ To test an invitation, invite a made-up address such as `alex@team.example`.
 Follow the invitation link and enter that address under **Invited test account**.
 Entering a new address alone doesn’t give it access.
 
+### Create another organisation
+
+With the database running, create an organisation and invite its first Admin:
+
+```sh
+pnpm api:create-tenant -- --tenant-slug example-trust --name-en "Example Trust" \
+  --email alex@team.example --provider local_mock
+```
+
+The last line printed is the invitation link, which works once and for seven days.
+`pnpm api:create-tenant -- --help` lists the options.
+
 ## The contract
 
 The two modes have separate OpenAPI documents:

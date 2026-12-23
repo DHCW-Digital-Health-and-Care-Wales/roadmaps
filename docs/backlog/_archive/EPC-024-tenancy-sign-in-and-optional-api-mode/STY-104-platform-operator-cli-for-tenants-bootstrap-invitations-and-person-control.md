@@ -1,18 +1,19 @@
 # STY-104: Platform operator CLI runner, out-of-band link delivery and tenant creation
 
-- **Status**: Proposed — grilled (2026-12-22) and split by size (2026-12-23, D17); delivers
-  the shared runner, Secret Manager delivery and `create-tenant`
+- **Status**: Done — the shared fail-closed runner, out-of-band Secret Manager delivery and
+  `roadmaps-create-tenant` (S1 and S4; D14 and D17 moved the rest)
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_), STY-103 (hard), STY-106 (hard — OIDC provider config, session creation in
   `redeem_invitation` and purge-CLI env refusal precedent),
-  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
+  [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
   (hard — shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token
   helper and connect-only cold-VPC retry)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §Linking identities and the move to Entra; ADR-019 §Platform operators
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -22,9 +23,9 @@ roles and its first Admin invitation. Each command is a single-purpose console s
 running under `roadmaps_platform` via `roadmaps_platform_definer` procedures, reading an
 immutable mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides) and writing
 `platform_audit_log`. Replacement Admin invitations and revocation follow in
-[STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
+[STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
 commands in
-[STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
+[STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 
 ## Scope
 
@@ -191,7 +192,7 @@ fields without echoing submitted values
   `account`, `invitations`, `families`, `roadmaps`, `api`).
 - **D14** (owner, 2026-12-22, grilling R1 #7a, with Opus; moves S3): split person control
   (`S3`: `disable-person` and `remove-identity`, plus `lookup-person` and `enable-person`)
-  into [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
+  into [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
   (hard-depending on `STY-104`), keeping `STY-104` focused on the shared platform runner,
   Secret Manager delivery, tenant creation, Admin invitation and revocation.
 - **D15** (agent, 2026-12-22, Opus consulted): pass `SHIPPED_ROLES` and `SHIPPED_ROLE_NAMES`
@@ -211,9 +212,9 @@ fields without echoing submitted values
   from `/run/roadmaps/platform.json`.
 - **D17** (owner, 2026-12-23, refine-sizing 1a): split by size, with every scenario moved
   verbatim. S5 moves to
-  [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
+  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (building D10); S2 and S6 move to
-  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
+  [STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
   D11 and the `invite-admin` parts of D6, D13 and D15). S1 and S4 stay (D14 already
   moved S3), with the shared runner and delivery of D8, D9, D12 and D16 proven through
   `create-tenant`. Where D9 and D14 place `invite-admin` and `revoke-invitation` here, this
@@ -226,15 +227,84 @@ fields without echoing submitted values
 
 - Replacement Admin invitations and revocation (`roadmaps-invite-admin`,
   `roadmaps-revoke-invitation`):
-  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md); promoting
+  [STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md); promoting
   an existing member on redemption:
-  [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md).
+  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md).
 - Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,
   `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`):
-  [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
+  [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 - `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
   `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
   (`STY-260`, live proof in `STY-261`); ~24-hour unread secret-version cleanup/alerting and
   2-year Cloud Audit Log export: `EPC-023` (`STY-267`; `prod`'s, with its jobs, `STY-122`).
 - Redaction escalation job (`EPC-026`).
-- Per-tenant list-limit overrides ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md), which would plug into `CHO-082`'s `refuse_past_cap` seam once multi-tenant hosting needs per-organisation limits).
+- Per-tenant list-limit overrides ([IDA-008](../../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md), which would plug into `CHO-082`'s `refuse_past_cap` seam once multi-tenant hosting needs per-organisation limits).
+
+## Delivery
+
+### Departures
+
+- D9 names `ROUTE_DEADLINES` and `STY-254`'s contract gives `JOB_DEADLINES` as its example;
+  D9 holds, so a statement or lock wait past its deadline ends the command.
+- Off Cloud Run under `ROADMAPS_ENV=test` a command neither prints nor delivers its link:
+  D9 prints only where `is_local_machine` holds.
+- `MetadataTokenError`, which `STY-254` names to its dependents, is now `MetadataError`,
+  since `google_metadata` also answers the project's ID.
+- `--help` answers 0 before the environment is checked, on Cloud Run too: it prints fixed
+  text, reads nothing and imports no third-party code.
+- `parse_origin` now refuses a backslash, which a browser reads as a path's start, and a
+  host that is neither an IP address nor an ASCII DNS name (an international name is given
+  in its `xn--` form), for every caller: whatever reads `ROADMAPS_EDITOR_ORIGIN`, a hosted
+  job's mounted `editor_origin`, the local mock provider's URL, and the discovery endpoints
+  the API uses to sign a person in.
+
+### Contract for dependents
+
+- **A new command (`STY-263`, `STY-259`)** is a console script whose module imports only
+  the standard library and `platform.launch` at the top, calls `launch(command,
+description, options, argv, environ)`, then imports its work and returns
+  `run(started, work, requires=…)`, as `platform/create_tenant.py` does. `launch` knows
+  only `--name value` options: a mutually exclusive pair is optional there and checked in
+  the work, which raises `InvalidArgumentsError` with the options' names, or
+  `PlatformRefusedError` with a code.
+- The work writes inside `job.transaction()` and calls `job.deliver(name=value, …)` inside
+  it, before its commit, then logs one event and calls `job.print_locally(line)`.
+  `lookup-person`, which commits its audit row first (`STY-259` D5), calls `deliver` after
+  the block.
+- Add the command to `platform_commands` in `scripts/container/verify-image.sh`, its
+  routine to `PLATFORM_CALLABLE_ROUTINES` and its grants to
+  `EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES` in `test_schema_and_privileges.py`, and a
+  run of it to a capture test like `test_create_tenant.py`'s. The first command to need
+  that test's `hosted` fixture moves it, with `Hosted`, to a shared module, giving it the
+  command's `main` and building on `tests/platform/conftest.py`'s `mount` and `isolated`; `invite-admin` shares `platform/tenants.py`'s provider and address
+  rules, not a copy.
+- `roadmaps_platform_definer` now holds `INSERT` on named columns of `tenants`,
+  `tenant_scopes`, `roles`, `role_permissions`, `invitations` and `platform_audit_log`, and
+  `SELECT (action, actor_ref)` on `platform_audit_log`, each with its own policy.
+- **`STY-260`**: the mounted file holds the four keys of D8, each a string, with
+  `google_allowed_hd` separated by commas. `operator_output_secret` is
+  `projects/<project ID>/secrets/platform-operator-output`, with the ID the metadata server
+  gives, not the project's number, and no version, so the secret is a global one with
+  user-managed replication in `europe-west2`, reached at `secretmanager.googleapis.com`.
+  A job sets one task and none of its own environment variables, and its name is short
+  enough that its executions' names stay within 63 characters. One more variable set by
+  Cloud Run than its documentation lists, or an image built on another `PATH` or `LANG`,
+  stops every command, naming the variable (`STY-261` proves it live).
+- An operator reads the version whose number the `platform.tenant_created` line holds, not
+  the newest: an execution that failed after delivery leaves a version of its own.
+- **An execution that ends in `platform.failed`, or with no last line, may still have
+  committed**, if the connection or the process was lost as the commit was answered. A
+  later run then answers `execution.already_applied` or `tenant.slug_taken`, and the link
+  is in the version whose payload holds the first run's `execution_id`; if it did not
+  commit, that link opens nothing. `STY-260` sets each job's retries to none, so that one
+  execution delivers once, and its wrapper looks for the version this way.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_create_tenant.py` (the rows, the replay, the duplicate slug, a failed delivery, the standing capture test of D1)                         |
+| S1       | `apps/api/tests/integration/test_schema_and_privileges.py` (`roadmaps_app` refused, the definer's exact grants and policies)                                              |
+| S1, S4   | `apps/api/tests/platform/test_delivery.py` (no proxy or redirect, an answer that names no version)                                                                        |
+| S4       | `apps/api/tests/platform/test_launch.py`, `test_config.py`, `test_tenants.py` (the environment, isolated mode, the mounted file, another project's secret, the arguments) |
+| S4       | `scripts/container/verify-image.sh` (each command by its job's exact argv in the built image)                                                                             |

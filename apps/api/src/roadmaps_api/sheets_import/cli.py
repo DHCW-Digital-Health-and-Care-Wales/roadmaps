@@ -26,6 +26,7 @@ from typing import Final, TextIO
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from roadmaps_api.authz.policies import is_tenant_slug
+from roadmaps_api.environment import run_id
 from roadmaps_api.settings import (
     MIGRATION_DATABASE_URL,
     DatabaseMode,
@@ -55,7 +56,6 @@ from roadmaps_api.sheets_import.writer import (
     Refusal,
     Written,
     import_engine,
-    run_id,
     write_plan,
 )
 

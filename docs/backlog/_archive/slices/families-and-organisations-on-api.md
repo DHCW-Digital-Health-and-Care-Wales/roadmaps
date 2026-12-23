@@ -56,7 +56,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 
 - **Epic-order bypass (accepted by owner, 2026-12-05, parity planning)**: skips remaining
   `EPC-024` work
-  ([STY-104](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md))
+  ([STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md))
   and all of [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md) (`STY-094`,
   `STY-110`–`STY-114`) ahead of `EPC-026` and `EPC-027`'s stated epic sequencing. None are
   technical prerequisites because the seeder already supplies tenants, shipped roles and

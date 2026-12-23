@@ -1,9 +1,12 @@
 # The production image (STY-118, ADR-020): the API, with the editor's API-mode build that
 # it serves on its own origin. One immutable image serves `dev`, `pre-prod` and `prod`, a
 # Cloud Run service per serving mode (`ROADMAPS_SERVE_MODE`), and the Cloud Run Jobs that
-# migrate and purge (`python -m roadmaps_api.migrate`, `roadmaps-purge-*`) and, until
-# cut-over, import the Google Sheet (`roadmaps-import-sheets`, STY-165), which override
-# the command; no restrictive ENTRYPOINT stands in their way.
+# migrate and purge (`python -m roadmaps_api.migrate`, `roadmaps-purge-*`), run a platform
+# operator command (`python -I /opt/roadmaps/venv/bin/roadmaps-create-tenant`, STY-104)
+# and, until cut-over, import the Google Sheet (`roadmaps-import-sheets`, STY-165), which
+# override the command; no restrictive ENTRYPOINT stands in their way. A platform command
+# holds PATH, LANG and the PYTHON* variables below to their values here
+# (`roadmaps_api.platform.launch`), so a change to one changes both.
 #
 # It holds none of the API's dev dependencies and none of `apps/api/tools/` (the mock
 # provider, the seeder and the local tools: STY-118 S3), and runs as an unprivileged user

@@ -110,7 +110,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 ## Bypassed by this slice
 
 - **Epic-order bypass (accepted by owner, 2026-12-12, slice grilling R1 #7a)**: skips
-  [STY-104](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+  [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (platform operator CLI — remains a prerequisite of production switch-over only),
   [STY-094](../../EPC-025-tenant-members-and-invitations/STY-094-ask-for-access-to-a-tenant.md)
   (ask for access to a tenant),

@@ -22,9 +22,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
+from roadmaps_api.environment import CLOUD_RUN_MARKERS, ENV, Environment, is_on_cloud_run
+
 logger = logging.getLogger(__name__)
 
-ENV: Final = "ROADMAPS_ENV"
 # What the process serves: `editor` (the editor's files and the session routes) or
 # `public` (the public read's host); unset is `editor` (STY-118 D3).
 SERVE_MODE: Final = "ROADMAPS_SERVE_MODE"
@@ -39,6 +40,9 @@ MIGRATION_DATABASE_URL: Final = "ROADMAPS_MIGRATION_DATABASE_URL"
 # Only the retention purge CLIs read it (`purge.runner`): an API process that holds it
 # refuses to start, in every environment (STY-106 D15).
 PURGE_DATABASE_URL: Final = "ROADMAPS_PURGE_DATABASE_URL"
+# Only a platform operator command run off Cloud Run reads it (`platform.config`): an API
+# process that holds it refuses to start, in every environment (STY-104 D8).
+PLATFORM_DATABASE_URL: Final = "ROADMAPS_PLATFORM_DATABASE_URL"
 # Google Workspace OIDC settings: required wherever production's rules hold but hosted
 # `dev`, which refuses them, and all-or-nothing optional in local and test (STY-106 D8).
 GOOGLE_CLIENT_ID: Final = "ROADMAPS_GOOGLE_CLIENT_ID"
@@ -67,10 +71,6 @@ DOMAIN_FORM = re.compile(
 _DEFAULT_PORTS: Final = {"http": 80, "https": 443}
 _ASCII_SPACE: Final = 0x20
 
-# Set by Cloud Run in a service, a job and a worker pool: a local environment there still
-# writes no message to the log and refuses local mock OIDC (ADR-018, STY-106 S4).
-CLOUD_RUN_MARKERS: Final = ("K_SERVICE", "CLOUD_RUN_JOB", "CLOUD_RUN_WORKER_POOL")
-
 DATABASE_URL_SCHEME: Final = "postgresql+psycopg://"
 # Where the instance's own certificate authority is mounted, and the two queries, in any
 # order, a Cloud SQL IAM URL may have (STY-254 S2). The one path, since the image also
@@ -81,17 +81,12 @@ CLOUD_SQL_QUERIES: Final = tuple(
 )
 # A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
 _NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+# The same for an origin, where one label is enough (`localhost`).
+_ORIGIN_HOST = re.compile(r"(?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*")
 # Never a connection string, which libpq can expand a database's name from.
 _DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 # ADR-020's request body limit, one value for every route.
 MAX_BODY_BYTES: Final = 1024 * 1024
-
-
-class Environment(StrEnum):
-    LOCAL = "local"
-    TEST = "test"
-    DEV = "dev"
-    PRODUCTION = "production"
 
 
 class ServeMode(StrEnum):
@@ -387,17 +382,13 @@ def _load_environment(environ: Mapping[str, str], invalid: list[str]) -> Environ
         return Environment.PRODUCTION
 
 
-def _is_on_cloud_run(environ: Mapping[str, str]) -> bool:
-    return any(marker in environ for marker in CLOUD_RUN_MARKERS)
-
-
 def cli_database_mode(environ: Mapping[str, str]) -> DatabaseMode:
     """How a command-line job reaches its database, which reads no other API setting.
 
     An invalid `ROADMAPS_ENV` takes production's rules, as an unset one does.
     """
     return database_mode(
-        _load_environment(environ, invalid=[]), on_cloud_run=_is_on_cloud_run(environ)
+        _load_environment(environ, invalid=[]), on_cloud_run=is_on_cloud_run(environ)
     )
 
 
@@ -439,7 +430,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     environment = _load_environment(environ, invalid)
     mode = _load_serve_mode(environ, invalid)
 
-    on_cloud_run = _is_on_cloud_run(environ)
+    on_cloud_run = is_on_cloud_run(environ)
     production_rules = takes_production_rules(environment, on_cloud_run=on_cloud_run)
     hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
 
@@ -450,7 +441,11 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
         invalid=invalid,
     )
 
-    invalid.extend(key for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL) if key in environ)
+    invalid.extend(
+        key
+        for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL, PLATFORM_DATABASE_URL)
+        if key in environ
+    )
 
     hosts = tuple(host.strip().lower() for host in environ.get(ALLOWED_HOSTS, "").split(","))
     hosts_valid = bool(all(hosts) and not any("*" in host for host in hosts))
@@ -681,15 +676,16 @@ def has_space_or_control(raw: str) -> bool:
 def parse_origin(raw: str) -> ParsedOrigin | None:
     """Parses a bare `scheme://host[:port]` origin into `ParsedOrigin`.
 
-    Refuses any path (including a trailing slash), query, fragment, userinfo, wildcard,
-    whitespace, control character or malformed/zero port. Lowercases scheme and host and
+    Refuses any path (including a trailing slash, or a backslash, which a browser reads as
+    one), query, fragment, userinfo, whitespace, control character, malformed/zero port, or
+    host that is neither an IP literal nor an ASCII DNS name. Lowercases scheme and host and
     strips default `:80`/`:443` ports for exact string matching (STY-105 D7).
     """
     if not raw or "://" not in raw or "?" in raw or "#" in raw or has_space_or_control(raw):
         return None
     raw_scheme, rest = raw.split("://", 1)
     scheme = raw_scheme.lower()
-    if scheme not in _DEFAULT_PORTS or not rest or "/" in rest or "@" in rest or "*" in rest:
+    if scheme not in _DEFAULT_PORTS or not rest or any(ch in rest for ch in "/\\@"):
         return None
     try:
         parts = urlsplit(f"{scheme}://{rest}")
@@ -697,7 +693,7 @@ def parse_origin(raw: str) -> ParsedOrigin | None:
     except ValueError:
         return None
     hostname = parts.hostname
-    if not hostname:
+    if not hostname or (_ip_address(hostname) is None and not _ORIGIN_HOST.fullmatch(hostname)):
         return None
     host_token = f"[{hostname}]" if ":" in hostname else hostname
     expected_netloc = host_token if port is None else f"{host_token}:{port}"

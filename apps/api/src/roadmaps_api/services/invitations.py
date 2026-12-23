@@ -54,6 +54,11 @@ def submitted_invitation_hash(token: str) -> bytes:
     return hash_invitation_token(token)
 
 
+def new_invitation_token() -> str:
+    """A raw token: 256 random bits, for whoever is sent the invitation's link alone."""
+    return secrets.token_urlsafe(_TOKEN_BYTES)
+
+
 def hash_invitation_token(raw_token: str) -> bytes:
     """The 32-byte SHA-256 digest `invitations.token_hash` holds for a raw token."""
     return hashlib.sha256(raw_token.encode("ascii")).digest()
@@ -199,7 +204,7 @@ class InvitationsService:
         invitations.revoke_inviter_invalidated(email, by=tenant.person_id)
         if invitations.count_valid_pending() >= PENDING_LIMIT:
             raise ApiError(ErrorCode.INVITATION_PENDING_LIMIT_REACHED)
-        token = secrets.token_urlsafe(_TOKEN_BYTES)
+        token = new_invitation_token()
         invitation_id = invitations.add(
             email=email,
             provider=provider,

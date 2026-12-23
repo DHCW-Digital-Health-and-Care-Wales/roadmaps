@@ -235,8 +235,8 @@ fields without echoing submitted values
   [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 - `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
   `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
-  (`STY-260`, live proof in `STY-261`); `prod` jobs, ~24-hour unread secret-version
-  cleanup/alerting and 2-year Cloud Audit Log export: `EPC-023` (`STY-122`).
+  (`STY-260`, live proof in `STY-261`); ~24-hour unread secret-version cleanup/alerting and
+  2-year Cloud Audit Log export: `EPC-023` (`STY-267`; `prod`'s, with its jobs, `STY-122`).
 - Redaction escalation job (`EPC-026`).
 - Per-tenant list-limit overrides ([IDA-008](../../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md), which would plug into `CHO-082`'s `refuse_past_cap` seam once multi-tenant hosting needs per-organisation limits).
 

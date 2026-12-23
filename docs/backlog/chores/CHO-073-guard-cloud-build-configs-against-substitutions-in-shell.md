@@ -1,7 +1,7 @@
 # CHO-073: No Cloud Build config puts a substitution into shell text
 
 - **Status**: Needs grilling — from STY-125's retrospective: a standing guard for a slip
-  seen once, which that delivery's review caught; worth it before STY-121 adds the
+  seen once, which that delivery's review caught; worth it before STY-265 adds the
   promotion configs that run against real data?
 - **Type**: Chore
 - **Area**: Infrastructure + CI/CD
@@ -21,7 +21,7 @@ account. STY-125's security review found exactly this in `policy-check`'s inline
 (PR 413, round 1, P2): a merged commit could have run shell as `dev-policy-checker`. The
 fix passes such values through the step's `env` and validates them, and a
 `terraform test` assertion holds `policy-check` alone. Done makes it a standing check over
-every Cloud Build config under `infra/`, so `STY-121`'s promotion configs, which run
+every Cloud Build config under `infra/`, so `STY-265`'s promotion configs, which run
 under identities that touch real data, cannot repeat it.
 
 ## Measurement
@@ -29,7 +29,7 @@ under identities that touch real data, cannot repeat it.
 At STY-125's PR 413 head `c209c187`: four repo-tracked configs under `infra/cloudbuild/`
 and `policy-check`'s inline config under `infra/bootstrap/policy-check/`. One shell step
 took substitutions into its script before review; none does now. The check would have
-caught that finding before review, and STY-121 adds the next configs.
+caught that finding before review, and STY-265 adds the next configs.
 
 ## Acceptance criteria
 

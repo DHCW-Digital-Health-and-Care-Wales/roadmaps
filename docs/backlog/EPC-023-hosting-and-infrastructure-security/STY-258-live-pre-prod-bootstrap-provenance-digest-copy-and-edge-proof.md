@@ -162,14 +162,16 @@ lessons and verified threat-model rows are updated without touching §7.
 ## Out of scope
 
 - `prod` project bootstrap, foundation and edge (`STY-121`).
-- Automated Cloud Deploy / promotion pipeline, `pre-prod`/`prod` `policy-check` and
-  `infra/dns/` bounded re-apply (`STY-121`, `CHO-115`).
+- Automated Cloud Deploy / promotion pipeline, `pre-prod` `policy-check` and `infra/dns/`
+  bounded re-apply (`STY-265`), `prod`'s (`STY-121`) and the strict IAM allow-list
+  (`CHO-115`).
 - `pre-prod` platform operator Cloud Run Jobs Terraform/wrapper (`STY-260`) and live
   zero-real-data platform CLI proof, live `200` Cloud CDN cache-hit and query-string
   normalisation proof, and clean baseline reset (`STY-261`).
-- First real human Google Workspace sign-in, scheduled retention purges, ~24-hour unread
-  Secret Manager version backstop, 2-year security-event export, security alerting and
-  `prod` platform jobs (`STY-122`; note that while `pre-prod` awaits `STY-122`'s 1-day
+- First real human Google Workspace sign-in (`STY-269`), scheduled retention purges, ~24-hour
+  unread Secret Manager version backstop and 2-year security-event export (`STY-267`),
+  security alerting (`STY-268`) and `prod` platform jobs (`STY-122`). While `pre-prod` awaits
+  `STY-267`'s 1-day
   `sign_in_transactions` purge, anonymous sign-in starts remain bounded by Cloud Armor
   `throttle` and zero real data, and the operator may optionally restrict editor source
-  ranges if `pre-prod` sits idle between `STY-258` and `STY-122`).
+  ranges if `pre-prod` sits idle between `STY-258` and `STY-267`.

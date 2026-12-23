@@ -181,6 +181,6 @@ table grants
 
 - `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
   `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
-  (`STY-260`, live proof in `STY-261`); `prod` jobs, ~24-hour unread secret-version
-  cleanup/alerting and 2-year Cloud Audit Log export: `EPC-023` (`STY-122`).
+  (`STY-260`, live proof in `STY-261`); ~24-hour unread secret-version cleanup/alerting and
+  2-year Cloud Audit Log export: `EPC-023` (`STY-267`; `prod`'s, with its jobs, `STY-122`).
 - Self-service identity linking and unlinking (`EPC-028`).

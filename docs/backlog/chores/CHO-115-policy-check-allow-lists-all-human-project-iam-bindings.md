@@ -7,8 +7,8 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-121](../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)
-  (hard — provisions `pre-prod` and `prod` and settles their bootstrap and `policy-check`
-  topology)
+  (hard — provisions `prod` and settles its bootstrap and `policy-check` topology;
+  `pre-prod`'s `policy-check` comes first, in `STY-265`)
 - **Binding ADRs**: ADR-021
 - **Delivered**: _(PR link in merge history)_
 
@@ -139,6 +139,9 @@ ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` r
 
 - **D1** (owner, 2026-12-16, delivery chat): log as a backlog chore to consider for
   `pre-prod` and `prod`, where project access is more stable and restricted than `dev`.
+- **D2** (owner, 2026-12-23): `STY-121`'s `pre-prod` half moved to `STY-265`, so where this
+  record says `STY-121` settles or records `pre-prod`'s bootstrap and `policy-check` rules,
+  read `STY-265`.
 
 ## Out of scope
 

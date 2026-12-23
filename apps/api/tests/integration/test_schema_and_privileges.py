@@ -401,6 +401,40 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
 }
 
+# `create_tenant` writes only these columns, and reads which execution made a tenant
+# (STY-104 S1, D15).
+EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("tenants", "INSERT"): frozenset({"id", "slug", "name_en", "name_cy"}),
+    ("tenant_scopes", "INSERT"): frozenset({"tenant_id", "scope"}),
+    ("roles", "INSERT"): frozenset({"id", "tenant_id", "name", "system_key"}),
+    ("role_permissions", "INSERT"): frozenset({"tenant_id", "role_id", "permission"}),
+    ("invitations", "INSERT"): frozenset(
+        {
+            "id",
+            "tenant_id",
+            "email",
+            "provider",
+            "role_id",
+            "token_hash",
+            "invited_by_kind",
+            "issued_by_platform_execution_id",
+            "expires_at",
+        }
+    ),
+    ("platform_audit_log", "INSERT"): frozenset(
+        {
+            "action",
+            "actor_kind",
+            "actor_ref",
+            "target_type",
+            "target_id",
+            "reason",
+            "details",
+        }
+    ),
+    ("platform_audit_log", "SELECT"): frozenset({"action", "actor_ref"}),
+}
+
 # A scratch's keys, never its payload, and what the deletion routines check: the caller's
 # open access change set and the person's edit right (STY-166 D2).
 EXPECTED_SCRATCH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -560,6 +594,11 @@ APP_CALLABLE_SCRATCH_ROUTINES = frozenset(
 )
 
 INVOKER_TRIGGER_ROUTINES = frozenset({"forbid_immutable_history_mutation()"})
+
+
+PLATFORM_CALLABLE_ROUTINES = frozenset(
+    {"create_tenant(text,text,text,text,jsonb,text,text,bytea,bytea,text)"}
+)
 
 
 def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, frozenset[str]]:
@@ -780,6 +819,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         expected_history_routines
         | expected_auth_routines
         | APP_CALLABLE_SCRATCH_ROUTINES
+        | PLATFORM_CALLABLE_ROUTINES
         | INVOKER_TRIGGER_ROUTINES
     )
     for _oid, name, owner, secdef, config, grantees in routine_rows:
@@ -804,6 +844,9 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         elif name in APP_CALLABLE_SCRATCH_ROUTINES:
             assert owner == SCRATCH_DEFINER_ROLE, f"{name} owned by {owner}"
             assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
+        elif name in PLATFORM_CALLABLE_ROUTINES:
+            assert owner == PLATFORM_DEFINER_ROLE, f"{name} owned by {owner}"
+            assert grantee_set == {PLATFORM_ROLE}, f"{name} grantees={grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
             if name in APP_CALLABLE_AUTH_ROUTINES:
@@ -814,6 +857,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         HISTORY_DEFINER_ROLE: expected_history_routines,
         AUTH_DEFINER_ROLE: expected_auth_routines,
         SCRATCH_DEFINER_ROLE: APP_CALLABLE_SCRATCH_ROUTINES,
+        PLATFORM_DEFINER_ROLE: PLATFORM_CALLABLE_ROUTINES,
     }
     return {
         role: {oid for oid, name, *_ in routine_rows if name in routines}
@@ -843,6 +887,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         HISTORY_DEFINER_ROLE,
         AUTH_DEFINER_ROLE,
         SCRATCH_DEFINER_ROLE,
+        PLATFORM_DEFINER_ROLE,
         SITE_READER_ROLE,
     }
 
@@ -903,8 +948,15 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         == EXPECTED_SITE_READER_COLUMN_PRIVILEGES
     )
 
-    # Platform definer and platform/purge caller roles hold zero table grants.
-    for role in (PLATFORM_DEFINER_ROLE, PLATFORM_ROLE, PURGE_ROLE):
+    # roadmaps_platform_definer holds no whole-table grant, and each column its routine writes.
+    assert _table_privileges(worker_admin, PLATFORM_DEFINER_ROLE) == {}
+    assert (
+        _column_privileges(worker_admin, PLATFORM_DEFINER_ROLE, {})
+        == EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES
+    )
+
+    # The platform and purge caller roles hold zero table grants.
+    for role in (PLATFORM_ROLE, PURGE_ROLE):
         assert _table_privileges(worker_admin, role) == {}, f"{role} has unexpected table grants"
         assert _column_privileges(worker_admin, role, {}) == {}, (
             f"{role} has unexpected column grants"
@@ -922,7 +974,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         " AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))"
         " AND refobjid = %s::regrole"
     )
-    for role in (*CALLER_ROLES, PLATFORM_DEFINER_ROLE):
+    for role in CALLER_ROLES:
         owned_objects = worker_admin.execute(owned_query, (role,)).fetchall()
         assert owned_objects == [], f"{role} owns objects {owned_objects}"
 
@@ -998,6 +1050,13 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
+        (PLATFORM_DEFINER_ROLE, "invitations", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "platform_audit_log", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "platform_audit_log", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "role_permissions", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "roles", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "tenant_scopes", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "tenants", "INSERT"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "DELETE"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "SELECT"),
     ]
@@ -1057,6 +1116,17 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                     pytest.raises(psycopg.errors.InsufficientPrivilege),
                 ):
                     conn.execute(stmt.encode())
+
+    # Neither roadmaps_app nor roadmaps_purge may call a platform routine (STY-104 S1).
+    for url in (harness.app_url(worker_database), harness.purge_url(worker_database)):
+        with (
+            psycopg.connect(libpq_url(url)) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute(
+                "SELECT * FROM public.create_tenant("
+                "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+            )
 
     # Neither roadmaps_app nor roadmaps_platform may call retention purge routines,
     # and roadmaps_app cannot read sessions or sign_in_transactions directly.

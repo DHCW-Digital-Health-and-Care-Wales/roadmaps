@@ -24,6 +24,10 @@
 #   value from the request.
 # - STY-165 S5: the temporary Sheets import's console script answers --help with no
 #   network, so the image is ready to run it as a one-off Cloud Run Job.
+# - STY-104 S4: a platform operator command answers --help with no network, and, by the
+#   command its Cloud Run Job fixes, takes the image's own environment beside Cloud Run's
+#   as far as its mounted configuration, and refuses any other variable, a changed one
+#   and Python out of isolated mode, naming each, never its value.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -95,6 +99,69 @@ grep -qF -- "--skip-quarantined" <<< "$import_help" \
   || fail "roadmaps-import-sheets --help: $import_help"
 echo "ok: roadmaps-import-sheets --help runs with no network"
 
+# Expects output $2 to log `settings.invalid` naming $1 and to hold no planted value; $3
+# says how the command was run.
+names_refusal() {
+  local named="$1" output="$2" run="$3"
+  if grep -qF "$planted" <<< "$output"; then
+    fail "a log line holds a value ($run)"
+  fi
+  grep -F '"settings.invalid"' <<< "$output" | grep -qF "\"$named\"" \
+    || fail "no settings.invalid naming $named ($run): $output"
+  echo "ok: refused, naming $named ($run)"
+}
+
+echo "== STY-104 S4: the platform operator commands"
+platform_commands=(create-tenant)
+for command in "${platform_commands[@]}"; do
+  command_help="$(docker run --rm --network none "$image" "roadmaps-$command" --help)" \
+    || fail "roadmaps-$command --help failed"
+  grep -qF "usage: roadmaps-$command" <<< "$command_help" \
+    || fail "roadmaps-$command --help: $command_help"
+  echo "ok: roadmaps-$command --help runs with no network"
+done
+
+# The command each job fixes. Docker sets HOSTNAME and Cloud Run documents no such
+# variable, so `env` takes it out.
+venv=/opt/roadmaps/venv/bin
+job=(env -u HOSTNAME "$venv/python" -I "$venv/roadmaps-create-tenant")
+job_env=(
+  --env CLOUD_RUN_JOB=roadmaps-create-tenant
+  --env CLOUD_RUN_EXECUTION=roadmaps-create-tenant-x7k2p
+  --env CLOUD_RUN_TASK_INDEX=0
+  --env CLOUD_RUN_TASK_ATTEMPT=0
+  --env CLOUD_RUN_TASK_COUNT=1
+)
+tenant=(--tenant-slug verify --name-en "$planted" --email "$planted@dhcw.example" --provider google)
+
+# Runs command $3 onwards, up to `--`, as a job with the Docker options after it, with
+# no network, and expects it to stop with exit status 1, naming $1; $2 says what is wrong.
+job_refuses() {
+  local named="$1" run="$2" output status=0
+  shift 2
+  local command=()
+  while [ "$1" != -- ]; do
+    command+=("$1")
+    shift
+  done
+  shift
+  output="$(docker run --rm --network none "${job_env[@]}" "$@" "$image" \
+    "${command[@]}" "${tenant[@]}" 2>&1)" || status=$?
+  [ "$status" = 1 ] || fail "a platform command ended with exit status $status ($run): $output"
+  names_refusal "$named" "$output" "$run"
+}
+
+# Past every check of its environment, and through the import of its own code, to the
+# file nothing mounts here.
+job_refuses /run/roadmaps/platform.json "with no file mounted" "${job[@]}" --
+job_refuses "python -I" "out of isolated mode" \
+  env -u HOSTNAME "$venv/python" "$venv/roadmaps-create-tenant" --
+job_refuses HOSTNAME "with a variable Cloud Run does not document" "${job[@]:3}" --
+job_refuses ROADMAPS_PLATFORM_DATABASE_URL "with a setting" "${job[@]}" -- \
+  --env "ROADMAPS_PLATFORM_DATABASE_URL=$planted"
+job_refuses PATH "with another PATH" "${job[@]:3}" -- --env "PATH=$planted"
+job_refuses CLOUD_RUN_TASK_COUNT "with two tasks" "${job[@]}" -- --env CLOUD_RUN_TASK_COUNT=2
+
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and
 # no planted value.
@@ -108,12 +175,7 @@ refuses() {
   output="$(timeout 60 docker run --rm --name "$name" "${base_env[@]}" "$@" "$image" 2>&1)" \
     || status=$?
   [ "$status" = 1 ] || fail "started with exit status $status ($*)"
-  if grep -qF "$planted" <<< "$output"; then
-    fail "a log line holds a value ($*)"
-  fi
-  grep -F '"settings.invalid"' <<< "$output" | grep -qF "\"$named\"" \
-    || fail "no settings.invalid naming $named ($*): $output"
-  echo "ok: refused, naming $named ($*)"
+  names_refusal "$named" "$output" "$*"
 }
 
 echo "== S4: Cloud Run refuses the mock provider and a missing Google setting"

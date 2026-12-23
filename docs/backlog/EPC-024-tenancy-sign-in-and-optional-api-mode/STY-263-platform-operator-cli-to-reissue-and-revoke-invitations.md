@@ -1,11 +1,11 @@
 # STY-263: Platform operator CLI to reissue Admin invitations and revoke open ones
 
-- **Status**: Proposed — split from `STY-104` S2 and S6 (owner, 2026-12-23); follows
-  `STY-104` and `STY-262`
+- **Status**: Proposed — split from `STY-104` S2 and S6 (owner, 2026-12-23); ready now,
+  `STY-104` and `STY-262` being Done
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
-- **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+- **Depends on**: [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared runner, config loader, Secret Manager delivery and platform audit),
   [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (hard — an existing member can redeem what `invite-admin` issues)

@@ -45,6 +45,7 @@
     "api:migrate": "pnpm --filter @roadmaps/api migrate",
     "api:seed": "pnpm --filter @roadmaps/api seed",
     "api:import-sheets": "pnpm --filter @roadmaps/api import-sheets",
+    "api:create-tenant": "pnpm --filter @roadmaps/api create-tenant",
     "api:jaeger": "pnpm --filter @roadmaps/api jaeger",
     "api:jaeger:stop": "pnpm --filter @roadmaps/api jaeger:stop",
     "api:format": "pnpm --filter @roadmaps/api format",

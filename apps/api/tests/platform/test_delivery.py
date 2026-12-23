@@ -1,0 +1,96 @@
+"""STY-104 D9, D16: a job's output reaches its secret alone, or the command fails."""
+
+import base64
+import json
+import traceback
+from collections.abc import Iterator
+
+import pytest
+
+from roadmaps_api import google_metadata
+from roadmaps_api.google_metadata import MetadataError, project_id
+from roadmaps_api.platform import delivery
+from roadmaps_api.platform.delivery import DeliveryError, add_secret_version
+from tests.google_stub import StubServer, serving_stub
+from tests.platform.support import OUTPUT_SECRET, PROJECT
+from tests.support import PLANTED, free_port
+
+VERSION_NAME = "projects/123/secrets/platform-operator-output/versions/7"
+
+
+@pytest.fixture
+def metadata(monkeypatch: pytest.MonkeyPatch) -> Iterator[StubServer]:
+    stub = StubServer(json.dumps({"access_token": "a-token"}).encode())
+    with serving_stub(stub) as origin:
+        monkeypatch.setattr(google_metadata, "TOKEN_URL", f"{origin}/token")
+        monkeypatch.setattr(google_metadata, "PROJECT_ID_URL", f"{origin}/project")
+        yield stub
+
+
+@pytest.fixture
+def secrets(monkeypatch: pytest.MonkeyPatch) -> Iterator[StubServer]:
+    stub = StubServer(json.dumps({"name": VERSION_NAME}).encode())
+    with serving_stub(stub) as origin:
+        monkeypatch.setattr(delivery, "SECRET_MANAGER_URL", f"{origin}/v1")
+        yield stub
+
+
+@pytest.mark.usefixtures("metadata")
+def test_output_is_added_as_a_version_past_any_proxy(
+    secrets: StubServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{free_port()}")
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    assert add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED}) == "7"
+
+    [sent] = secrets.requests
+    assert sent.path == f"/v1/{OUTPUT_SECRET}:addVersion"
+    assert sent.headers["Authorization"] == "Bearer a-token"
+    data = json.loads(sent.body)["payload"]["data"]
+    assert json.loads(base64.b64decode(data)) == {"invitation_url": PLANTED}
+
+
+BAD_ANSWERS = {
+    "an error": (403, PLANTED.encode()),
+    "no JSON": (200, PLANTED.encode()),
+    "not an object": (200, b"[]"),
+    "no name": (200, b"{}"),
+    "no version's name": (200, json.dumps({"name": f"{VERSION_NAME}/{PLANTED}"}).encode()),
+}
+
+
+@pytest.mark.usefixtures("metadata")
+@pytest.mark.parametrize(("status", "body"), BAD_ANSWERS.values(), ids=BAD_ANSWERS)
+def test_any_other_answer_fails_and_repeats_nothing(
+    secrets: StubServer, status: int, body: bytes
+) -> None:
+    secrets.status, secrets.body = status, body
+
+    with pytest.raises(DeliveryError) as raised:
+        add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
+
+    assert PLANTED not in "".join(traceback.format_exception(raised.value))
+
+
+@pytest.mark.usefixtures("metadata")
+def test_a_redirect_is_never_followed(secrets: StubServer) -> None:
+    elsewhere = StubServer(json.dumps({"name": VERSION_NAME}).encode())
+    with serving_stub(elsewhere) as origin:
+        secrets.status, secrets.headers = 302, {"Location": f"{origin}/v1"}
+
+        with pytest.raises(DeliveryError):
+            add_secret_version(OUTPUT_SECRET, {"invitation_url": PLANTED})
+
+    assert elsewhere.requests == []
+
+
+def test_the_project_is_the_metadata_server_s(metadata: StubServer) -> None:
+    metadata.body = PROJECT.encode()
+    assert project_id() == PROJECT
+    assert metadata.requests[0].headers["Metadata-Flavor"] == "Google"
+
+    metadata.body = f"{PLANTED}/x".encode()
+    with pytest.raises(MetadataError) as raised:
+        project_id()
+    assert PLANTED not in str(raised.value)

@@ -255,8 +255,8 @@ BAD = {
         {"ROADMAPS_ENV": "local", "ROADMAPS_ALLOWED_HOSTS": "localhost,*.example"},
         ["ROADMAPS_ALLOWED_HOSTS"],
     ),
-    # No API process holds the migration or the purge login, in any environment, even
-    # empty (STY-091 S3, D31; STY-106 D15).
+    # No API process holds the migration, purge or platform login, in any environment, even
+    # empty (STY-091 S3, D31; STY-106 D15; STY-104 D8).
     "the migration login's URL, even in local": (
         {"ROADMAPS_ENV": "local", "ROADMAPS_MIGRATION_DATABASE_URL": URL},
         ["ROADMAPS_MIGRATION_DATABASE_URL"],
@@ -264,6 +264,10 @@ BAD = {
     "an empty purge login's URL": (
         {"ROADMAPS_PURGE_DATABASE_URL": ""},
         ["ROADMAPS_PURGE_DATABASE_URL"],
+    ),
+    "the platform login's URL, even in local": (
+        {"ROADMAPS_ENV": "local", "ROADMAPS_PLATFORM_DATABASE_URL": URL},
+        ["ROADMAPS_PLATFORM_DATABASE_URL"],
     ),
     # Google OIDC settings required wherever production's rules hold, and all or none in
     # local and test (D8).

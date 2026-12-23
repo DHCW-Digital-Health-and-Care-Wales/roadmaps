@@ -20,7 +20,6 @@ transaction back.
 """
 
 import hashlib
-import re
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -56,11 +55,7 @@ from roadmaps_api.roles import MIGRATION_ROLE, OWNER_ROLE
 from roadmaps_api.settings import DatabaseMode
 from roadmaps_api.sheets_import.plan import ImportPlan, PlannedItem, PlannedRoadmap
 
-# Cloud Run sets it in a job's task to the execution's name.
-CLOUD_RUN_EXECUTION: Final = "CLOUD_RUN_EXECUTION"
 ACTOR_REF_PREFIX: Final = "sheets-import:"
-# A Cloud Run resource name: lower-case letters, digits and inner hyphens, at most 63.
-_EXECUTION_NAME: Final = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 
 _SET_LOCAL: Final = text("SELECT set_config(:setting, :value, true)")
 # The login itself, not the role it switches to: not a superuser, not bypassing row-level
@@ -110,21 +105,6 @@ class Written:
     items: int
     families: int
     tags: int
-
-
-def run_id(environ: Mapping[str, str]) -> str:
-    """The Cloud Run execution the job runs as, or a fresh UUIDv7 outside Cloud Run.
-
-    An execution name Cloud Run never gives is refused, never cleaned: it is written into
-    every change set's `actor_ref` and printed.
-    """
-    execution = environ.get(CLOUD_RUN_EXECUTION)
-    if execution is None:
-        return str(uuid7())
-    if _EXECUTION_NAME.fullmatch(execution) is None:
-        msg = f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name"
-        raise ValueError(msg)
-    return execution
 
 
 def import_engine(url: str, mode: DatabaseMode) -> Engine:

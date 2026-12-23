@@ -85,7 +85,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 ## Bypassed by this slice
 
 - **Epic-order bypass (accepted by owner, 2026-12-09, slice grilling R1 #1a)**: skips
-  [STY-104](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+  [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (platform operator CLI — `invitations` already supports `invited_by_kind = 'platform_job'`
   and `STY-093` seeds invitation fixtures, so `STY-172` and `STY-173` prove platform-issued lookup and
   redemption without `STY-104`; `STY-104` alone stays a prerequisite of production

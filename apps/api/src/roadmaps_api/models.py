@@ -92,6 +92,18 @@ XID_MAX_LENGTH: Final = 32
 TENANT_SLUG_MIN_LENGTH: Final = 2
 TENANT_SLUG_MAX_LENGTH: Final = 63
 TENANT_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+# The first path segments of the editor's own routes, and the API's: no tenant takes one,
+# or `/#/<slug>/…` would open that page. A new root route in `apps/editor/src/routes/`
+# joins them, in a revision that replaces the constraint (STY-104 D5, D13).
+RESERVED_TENANT_SLUGS: Final = (
+    "account",
+    "api",
+    "auth",
+    "families",
+    "invitations",
+    "roadmaps",
+    "sign-in",
+)
 
 
 class Tenant(Base):
@@ -102,6 +114,10 @@ class Tenant(Base):
             f"length(slug) >= {TENANT_SLUG_MIN_LENGTH} AND length(slug) <= {TENANT_SLUG_MAX_LENGTH}"
             f" AND slug ~ '{TENANT_SLUG_PATTERN}'",
             name="slug_format",
+        ),
+        CheckConstraint(
+            f"slug NOT IN ({', '.join(f"'{slug}'" for slug in RESERVED_TENANT_SLUGS)})",
+            name="slug_not_reserved",
         ),
         CheckConstraint("btrim(name_en) <> ''", name="name_en_non_blank"),
         CheckConstraint("name_cy IS NULL OR btrim(name_cy) <> ''", name="name_cy_non_blank"),

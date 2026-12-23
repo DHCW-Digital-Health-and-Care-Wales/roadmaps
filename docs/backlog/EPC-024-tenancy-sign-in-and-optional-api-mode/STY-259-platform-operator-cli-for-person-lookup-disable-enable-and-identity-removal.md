@@ -1,11 +1,11 @@
 # STY-259: Platform operator CLI for person lookup, disable/enable and identity removal
 
 - **Status**: Proposed — split from `STY-104` during grilling (2026-12-22); ready once
-  `STY-104` and `STY-263` are delivered
+  `STY-263` is delivered, `STY-104` being Done
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
-- **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+- **Depends on**: [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared platform CLI runner, mounted config loader, audit logging and Secret
   Manager output delivery), [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — `invite-admin` recovers a tenant whose last Admin is disabled, `STY-104` D7)

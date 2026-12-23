@@ -29,7 +29,7 @@ from sqlalchemy.orm import (
     with_loader_criteria,
 )
 
-from roadmaps_api.google_metadata import MetadataTokenError, access_token
+from roadmaps_api.google_metadata import MetadataError, access_token
 from roadmaps_api.models import SoftEndMixin
 from roadmaps_api.settings import DatabaseMode, admits_database_url
 
@@ -162,7 +162,7 @@ def authenticate(engine: Engine, url: str, mode: DatabaseMode, *, retry_connect:
         def attempt() -> DBAPIConnection:
             try:
                 cparams["password"] = access_token(CLOUD_SQL_LOGIN_SCOPE)
-            except MetadataTokenError as error:
+            except MetadataError as error:
                 # A connection that could not be made, as SQLAlchemy and `/ready` know it.
                 msg = "No token for the database."
                 raise DbapiOperationalError(msg) from error

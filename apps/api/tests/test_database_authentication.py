@@ -6,13 +6,10 @@ hold what is sent where; no Cloud SQL server is reached.
 
 import json
 import traceback
-from collections.abc import Callable, Generator, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
 from types import SimpleNamespace
-from typing import Any, override
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
@@ -28,7 +25,7 @@ from roadmaps_api.database import (
     ROUTE_DEADLINES,
     create_database_engine,
 )
-from roadmaps_api.google_metadata import MetadataTokenError, access_token
+from roadmaps_api.google_metadata import MetadataError, access_token
 from roadmaps_api.purge import runner
 from roadmaps_api.settings import (
     ENV,
@@ -38,6 +35,7 @@ from roadmaps_api.settings import (
     Environment,
     PublicSettings,
 )
+from tests.google_stub import StubServer, serving_stub
 from tests.support import CLOUD_SQL_URL, DOWN_DATABASE_URL, PLANTED, Lines, free_port, serving
 from tools.bootstrap_database import libpq_url
 
@@ -45,43 +43,11 @@ LOGIN_SCOPE = "https://www.googleapis.com/auth/sqlservice.login"
 IAM = DatabaseMode.CLOUD_SQL_IAM
 
 
-class MetadataServer:
-    """What the stub answers, and each request it was sent."""
-
-    def __init__(self) -> None:
-        self.status = 200
-        self.body = json.dumps({"access_token": PLANTED, "expires_in": 3599}).encode()
-        self.requests: list[tuple[str, str | None]] = []
-
-
-@contextmanager
-def _serving(stub: MetadataServer) -> Generator[str]:
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            stub.requests.append((self.path, self.headers["Metadata-Flavor"]))
-            self.send_response(stub.status)
-            self.end_headers()
-            self.wfile.write(stub.body)
-
-        @override
-        def log_message(self, format: str, *args: object) -> None:
-            pass
-
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
-        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}/token"
-        finally:
-            server.shutdown()
-            thread.join()
-
-
 @pytest.fixture
-def metadata(monkeypatch: pytest.MonkeyPatch) -> Iterator[MetadataServer]:
-    stub = MetadataServer()
-    with _serving(stub) as url:
-        monkeypatch.setattr(google_metadata, "TOKEN_URL", url)
+def metadata(monkeypatch: pytest.MonkeyPatch) -> Iterator[StubServer]:
+    stub = StubServer(json.dumps({"access_token": PLANTED, "expires_in": 3599}).encode())
+    with serving_stub(stub) as origin:
+        monkeypatch.setattr(google_metadata, "TOKEN_URL", f"{origin}/token")
         yield stub
 
 
@@ -109,7 +75,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 def test_a_token_is_asked_of_the_metadata_server_itself_for_one_scope(
-    metadata: MetadataServer, monkeypatch: pytest.MonkeyPatch
+    metadata: StubServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # No proxy the environment names sees the request, or the token.
     monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{free_port()}")
@@ -117,9 +83,9 @@ def test_a_token_is_asked_of_the_metadata_server_itself_for_one_scope(
 
     assert access_token("scope-a") == PLANTED
 
-    [(path, flavor)] = metadata.requests
-    assert parse_qs(urlsplit(path).query) == {"scopes": ["scope-a"]}
-    assert flavor == "Google"
+    [asked] = metadata.requests
+    assert parse_qs(urlsplit(asked.path).query) == {"scopes": ["scope-a"]}
+    assert asked.headers["Metadata-Flavor"] == "Google"
 
 
 BAD_ANSWERS = {
@@ -135,18 +101,18 @@ BAD_ANSWERS = {
 
 @pytest.mark.parametrize(("status", "body"), BAD_ANSWERS.values(), ids=BAD_ANSWERS)
 def test_an_answer_without_a_token_is_refused_and_never_repeated(
-    metadata: MetadataServer, status: int, body: bytes
+    metadata: StubServer, status: int, body: bytes
 ) -> None:
     metadata.status, metadata.body = status, body
 
-    with pytest.raises(MetadataTokenError) as raised:
+    with pytest.raises(MetadataError) as raised:
         access_token(LOGIN_SCOPE)
 
     assert PLANTED not in "".join(traceback.format_exception(raised.value))
 
 
 def test_each_new_cloud_sql_connection_carries_a_token_and_keeps_its_deadlines(
-    metadata: MetadataServer, connects: list[dict[str, Any]]
+    metadata: StubServer, connects: list[dict[str, Any]]
 ) -> None:
     engine = create_database_engine(CLOUD_SQL_URL, mode=IAM)
 
@@ -154,7 +120,7 @@ def test_each_new_cloud_sql_connection_carries_a_token_and_keeps_its_deadlines(
         with pytest.raises(OperationalError):
             engine.connect()
 
-    assert [parse_qs(urlsplit(path).query)["scopes"] for path, _ in metadata.requests] == [
+    assert [parse_qs(urlsplit(asked.path).query)["scopes"] for asked in metadata.requests] == [
         [LOGIN_SCOPE]
     ] * 2
     # One attempt each: a service leaves trying again to its startup probe.
@@ -174,7 +140,7 @@ def test_each_new_cloud_sql_connection_carries_a_token_and_keeps_its_deadlines(
 
 @pytest.mark.parametrize("mode", [DatabaseMode.PASSWORD, DatabaseMode.LOOPBACK])
 def test_any_other_connection_keeps_its_url_s_password_and_asks_for_no_token(
-    metadata: MetadataServer, connects: list[dict[str, Any]], mode: DatabaseMode
+    metadata: StubServer, connects: list[dict[str, Any]], mode: DatabaseMode
 ) -> None:
     with pytest.raises(OperationalError):
         create_database_engine(DOWN_DATABASE_URL, mode=mode).connect()
@@ -191,7 +157,7 @@ def test_no_engine_sends_a_token_to_a_url_the_settings_would_refuse() -> None:
 
 
 def test_ready_answers_503_when_the_metadata_server_gives_no_token(
-    metadata: MetadataServer, connects: list[dict[str, Any]], lines: Lines
+    metadata: StubServer, connects: list[dict[str, Any]], lines: Lines
 ) -> None:
     metadata.body = PLANTED.encode()
     settings = PublicSettings(
@@ -208,7 +174,7 @@ def test_ready_answers_503_when_the_metadata_server_gives_no_token(
     [failed] = [line for line in lines.read() if line.get("message") == "readiness.failed"]
     assert failed["cause"] == "readiness.no_connection"
     assert failed["exception_type"] == "sqlalchemy.exc.OperationalError"
-    assert "roadmaps_api.google_metadata.MetadataTokenError" in failed["exception_causes"]
+    assert "roadmaps_api.google_metadata.MetadataError" in failed["exception_causes"]
     assert connects == []
 
 

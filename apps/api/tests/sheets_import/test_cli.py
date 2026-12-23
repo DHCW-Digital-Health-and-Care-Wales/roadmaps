@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from roadmaps_api.environment import CLOUD_RUN_EXECUTION
 from roadmaps_api.settings import MIGRATION_DATABASE_URL
 from roadmaps_api.sheets_import import cli
 from roadmaps_api.sheets_import.cli import (
@@ -22,7 +23,6 @@ from roadmaps_api.sheets_import.cli import (
 )
 from roadmaps_api.sheets_import.failures import MESSAGES, ReadFailure
 from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
-from roadmaps_api.sheets_import.writer import CLOUD_RUN_EXECUTION
 from tests.sheets_import.support import FakeOpener, FakeResponse
 
 FIXTURES: Final = str(Path(__file__).parents[4] / "fixtures" / "sheets")

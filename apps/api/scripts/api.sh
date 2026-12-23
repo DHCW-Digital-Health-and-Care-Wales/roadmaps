@@ -13,6 +13,10 @@
 #            the slot's database, as the migration login, run from where pnpm was run so
 #            --input-dir and --report-path resolve there; it neither starts nor migrates
 #            the database (pnpm api:seed -- --access-only does both)
+#   create-tenant
+#            roadmaps-create-tenant (STY-104) against the slot's database, as the platform
+#            login, which prints the first Admin's invitation link for the editor pnpm dev
+#            serves; it neither starts nor migrates the database
 #   dev      migrate, then the local mock OIDC server on OIDC_PORT and the API
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
@@ -176,6 +180,7 @@ E2E_DATABASE=roadmaps_e2e
 admin_url() { echo "postgresql+psycopg://roadmaps:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 migration_url() { echo "postgresql+psycopg://roadmaps_migrator_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 app_url() { echo "postgresql+psycopg://roadmaps_app_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
+platform_url() { echo "postgresql+psycopg://roadmaps_platform_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 site_reader_url() { echo "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 
 compose() {
@@ -312,8 +317,10 @@ serve() {
   local database="$1" editor_origin="$2"
   shift 2
   echo "==> API on http://127.0.0.1:$API_PORT, mock OIDC on http://127.0.0.1:$OIDC_PORT, database $database on 127.0.0.1:$DB_PORT, for the editor at $editor_origin" >&2
-  # The API refuses to start with the migration or purge login in its environment.
-  unset ROADMAPS_MIGRATION_DATABASE_URL ROADMAPS_ADMIN_DATABASE_URL ROADMAPS_PURGE_DATABASE_URL
+  # The API refuses to start with the migration, purge or platform login in its
+  # environment.
+  unset ROADMAPS_MIGRATION_DATABASE_URL ROADMAPS_ADMIN_DATABASE_URL ROADMAPS_PURGE_DATABASE_URL \
+    ROADMAPS_PLATFORM_DATABASE_URL
   export ROADMAPS_ENV=local
   ROADMAPS_DATABASE_URL="$(app_url "$database")"
   export ROADMAPS_DATABASE_URL
@@ -336,13 +343,19 @@ serve() {
   wait "$API_PID"
 }
 
-# Public mode refuses to start with any other ROADMAPS_ setting, so none a developer
-# exported reaches it (STY-118 D3).
-prepare_public_env() {
-  local database="$1" allowed_hosts="$2" service_name="$3" name
+# Takes every ROADMAPS_ setting a developer exported out of this shell, for a command that
+# refuses to start with one it does not read.
+unset_settings() {
+  local name
   while IFS= read -r name; do
     unset "$name"
   done < <(compgen -e | grep '^ROADMAPS_' || true)
+}
+
+# Public mode refuses to start with any other ROADMAPS_ setting (STY-118 D3).
+prepare_public_env() {
+  local database="$1" allowed_hosts="$2" service_name="$3"
+  unset_settings
   export ROADMAPS_ENV=local
   export ROADMAPS_SERVE_MODE=public
   ROADMAPS_DATABASE_URL="$(site_reader_url "$database")"
@@ -510,6 +523,18 @@ case "${1:-}" in
     ROADMAPS_MIGRATION_DATABASE_URL="$(migration_url "$DEV_DATABASE")" \
       uv run --project "$API_DIR" --locked roadmaps-import-sheets "$@"
     ;;
+  create-tenant)
+    shift
+    if [ "${1:-}" = "--" ]; then
+      shift
+    fi
+    unset_settings
+    cd "$API_DIR"
+    # Only this command's environment holds the platform login (STY-104 D8).
+    ROADMAPS_ENV=local ROADMAPS_PLATFORM_DATABASE_URL="$(platform_url "$DEV_DATABASE")" \
+      ROADMAPS_EDITOR_ORIGIN="http://localhost:$DEV_PORT" \
+      uv run --locked roadmaps-create-tenant "$@"
+    ;;
   dev)
     require_port OIDC_PORT "$OIDC_PORT"
     migrate
@@ -572,7 +597,8 @@ case "${1:-}" in
     shift
     db_up
     # Privileged logins a developer exported stay out of the test run.
-    unset ROADMAPS_MIGRATION_DATABASE_URL ROADMAPS_PURGE_DATABASE_URL
+    unset ROADMAPS_MIGRATION_DATABASE_URL ROADMAPS_PURGE_DATABASE_URL \
+      ROADMAPS_PLATFORM_DATABASE_URL
     # The harness builds a template database from it, then one per worker
     # (tests/integration/AGENTS.md).
     ROADMAPS_ADMIN_DATABASE_URL="$(admin_url "$DEV_DATABASE")"
@@ -590,7 +616,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|public-read-e2e <tenant-slug>|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|create-tenant <args>|dev|public|e2e|public-read-e2e <tenant-slug>|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

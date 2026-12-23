@@ -5,10 +5,10 @@
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
   `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-246`, `STY-247`, `STY-253` and `DEF-056` need grilling (`CHO-143`, `STY-248` and `STY-245` are `Proposed`).
+  `STY-247`, `STY-253` and `DEF-056` need grilling (`CHO-143`, `STY-248`, `STY-245` and `STY-246` are `Proposed`).
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 36 of 44 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21), `CHO-143`, `STY-248` and `STY-245` are `Proposed` ahead of final grilling on `STY-246`–`STY-247`, and `STY-252` is `Proposed` ahead of grilling `STY-253` (tenant-wide tag suggestions).
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21), `CHO-143`, `STY-248`, `STY-245` and `STY-246` are `Proposed` ahead of final grilling on `STY-247`, and `STY-252` is `Proposed` ahead of grilling `STY-253` (tenant-wide tag suggestions).
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -44,12 +44,10 @@ stays working until
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
-- [STY-246 Q5–Q6](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
-  — aggregate organisation usage item-count presentation and blank optional field placeholders.
 - [STY-247 Q4–Q5](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md#open-questions)
   — focus/filter reset on reinstating the last retired entry and `?includeRetired=true` cache layout.
 - [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)
-  — ranking and display cap for organisation-wide tag suggestions in `TagsField`. (`CHO-143`, `STY-248` and `STY-245` are `Proposed` with `STY-248` Q1–Q7 and `STY-245` Q3–Q4 settled.)
+  — ranking and display cap for organisation-wide tag suggestions in `TagsField`. (`CHO-143`, `STY-248`, `STY-245` and `STY-246` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4 and `STY-246` Q5–Q7 settled.)
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
   tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
   redaction UI and Welsh content editing UI.
@@ -158,7 +156,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
   `STY-193` (discard shared draft) and `STY-194` (scratch expiry warning).
 
-_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248` and `STY-245` `Proposed`, `STY-246`–`STY-247` ready for final story-grilling audit, following `shared-lists-ux-analysis`):_
+_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245` and `STY-246` `Proposed`, `STY-247` ready for final story-grilling audit, following `shared-lists-ux-analysis`):_
 
 - **`CHO-143` (unified replay-allowlist lost-answer recovery & mutation `networkMode`)**:
   prerequisite chore (zero API dependency) upgrading `settleWrite` into one strict
@@ -257,7 +255,7 @@ keeping the Sheets adapter unaffected until
 | [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md)                                                                                    | Cross-roadmap "Save all" sharing a batch reference (`Placeholder`)                                       | API + Infrastructure + Features/UI + i18n (en + cy) + E2E                     | `STY-183`, `STY-186`, `STY-187`                                                                         |       |
 | [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)                                                              | Move family editing to the side panel and extract shared list-panel controls (`Proposed`)                | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-078`, `STY-242`, `STY-134`, `shared-lists-ux-analysis`                                  |       |
 | [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md)                                                                           | Add and change categories in API mode as a Tenant Admin (`Proposed`)                                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-242`, `STY-248`, `STY-134`, `shared-lists-ux-analysis`                                  |       |
-| [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)                                                                       | Add and change organisations in API mode as a Tenant Admin (`Needs grilling`)                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-243`, `STY-248`, `shared-lists-ux-analysis`                                             |       |
+| [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)                                                                       | Add and change organisations in API mode as a Tenant Admin (`Proposed`)                                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-243`, `STY-248`, `shared-lists-ux-analysis`                                             |       |
 | [STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)                                                                      | Retire and reinstate categories and organisations in API mode (`Needs grilling`)                         | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-244`, `STY-248`, `STY-245`, `STY-246`, `shared-lists-ux-analysis`                       |       |
 | [STY-253](STY-253-editor-api-tenant-wide-tag-suggestions.md)                                                                                         | Suggest organisation-wide tags when editing an item in API mode (`Needs grilling`)                       | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-252`, `CHO-082`                                                                                    |       |
 

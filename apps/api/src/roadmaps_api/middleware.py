@@ -38,8 +38,9 @@ SHARED_HEADERS: Final[Headers] = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Referrer-Policy": "no-referrer",
 }
-# Beside them wherever `Settings.sends_hsts`: no `includeSubDomains` or `preload` until
-# the custom domain's DNS boundary is confirmed (STY-120).
+# Beside them wherever `Settings.sends_hsts`: never `includeSubDomains` or `preload`, since
+# the hosts are subdomains delegated under a parent domain others share (ADR-020 _STY-120
+# amendments_).
 HSTS_HEADERS: Final[Headers] = {"Strict-Transport-Security": "max-age=31536000"}
 # The API's own answers, and every answer that is not an endpoint tier's 200 or 304 (a
 # static file's or the public read's): never cached.

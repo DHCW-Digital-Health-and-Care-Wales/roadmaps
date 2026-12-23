@@ -7,7 +7,7 @@
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
   [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
   [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
@@ -55,8 +55,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (`["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]`) so
   `RunJob` `ContainerOverride.args` can only supply CLI flags and never inject `-c`, running under
   `STY-256`'s `platform` service account (isolated from the app-deployer SA) with
-  per-secret `roles/secretmanager.secretAccessor` on the Cloud SQL CA secret (mounted in
-  its own directory separate from `/run/roadmaps/platform.json`) and on the shared
+  per-secret `roles/secretmanager.secretAccessor` on the Cloud SQL CA secret (mounted at
+  `/run/cloud-sql/server-ca.pem`, the one path the API admits, `STY-254`) and on the shared
   `/run/roadmaps/platform.json` config secret mounted at a **pinned numeric secret
   version** (never `latest`), with zero standing `roles/secretmanager.secretVersionAdder`
   on that config secret (writes and IAM changes alerted in `STY-268`).

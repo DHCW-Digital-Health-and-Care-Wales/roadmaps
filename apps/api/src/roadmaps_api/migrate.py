@@ -18,9 +18,10 @@ from alembic import command
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
+from roadmaps_api.database import authenticate
 from roadmaps_api.logs import log_config
 from roadmaps_api.migrations import alembic_config
-from roadmaps_api.settings import SettingsError, migration_url
+from roadmaps_api.settings import DatabaseMode, SettingsError, cli_database_mode, migration_url
 
 # Named, since `python -m` runs this module as __main__.
 logger = logging.getLogger("roadmaps_api.migrate")
@@ -28,9 +29,12 @@ logger = logging.getLogger("roadmaps_api.migrate")
 LATEST: Final = "head"
 
 
-def upgrade(url: str, revision: str = LATEST) -> None:
+def upgrade(
+    url: str, revision: str = LATEST, *, mode: DatabaseMode = DatabaseMode.PASSWORD
+) -> None:
     """Runs every revision the database lacks up to `revision`, in one transaction."""
     engine = create_engine(url, poolclass=NullPool, hide_parameters=True)
+    authenticate(engine, url, mode, retry_connect=True)
     try:
         with engine.connect() as connection:
             command.upgrade(alembic_config(connection), revision)
@@ -44,8 +48,9 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     logging.config.dictConfig(log_config())
     # Alembic's information lines would hold only a time and a logger.
     logging.getLogger("alembic").setLevel(logging.WARNING)
+    env = os.environ if environ is None else environ
     try:
-        upgrade(migration_url(os.environ if environ is None else environ))
+        upgrade(migration_url(env), mode=cli_database_mode(env))
     except SettingsError:
         # migration_url has logged the setting's name.
         return 1

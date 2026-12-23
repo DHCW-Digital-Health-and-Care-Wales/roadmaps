@@ -17,6 +17,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 from roadmaps_api.database import create_database_engine
+from roadmaps_api.settings import DatabaseMode
 from tests.harness import PROBE_TABLE
 from tests.support import (
     DOWN_DATABASE_URL,
@@ -39,7 +40,7 @@ def test_a_probe_that_succeeds_writes_no_access_line(lines: Lines, database_url:
 
 
 def test_the_engine_hides_sql_parameters(database_url: str) -> None:
-    engine = create_database_engine(database_url)
+    engine = create_database_engine(database_url, mode=DatabaseMode.PASSWORD)
 
     with engine.connect() as connection, pytest.raises(SQLAlchemyError) as raised:
         connection.execute(text("SELECT 1 / 0 WHERE :value = :value"), {"value": PLANTED})
@@ -49,7 +50,7 @@ def test_the_engine_hides_sql_parameters(database_url: str) -> None:
 
 
 def connect(url: str) -> None:
-    engine = create_database_engine(url)
+    engine = create_database_engine(url, mode=DatabaseMode.PASSWORD)
     try:
         with engine.connect():
             pass
@@ -70,7 +71,7 @@ def connect_timeout(_url: str) -> None:
 
 
 def cancelled_statement(url: str) -> None:
-    engine = create_database_engine(url)
+    engine = create_database_engine(url, mode=DatabaseMode.PASSWORD)
     try:
         with engine.connect() as connection:
             connection.execute(text("SET statement_timeout = '10ms'"))
@@ -133,7 +134,7 @@ def test_a_unique_violation_logs_its_sqlstate_and_constraint_never_the_value(
     # Rules that write no message, as test's and production's.
     configure_logging(make_settings())
     planted = str(uuid.uuid4())
-    engine = create_database_engine(database_url)
+    engine = create_database_engine(database_url, mode=DatabaseMode.PASSWORD)
     try:
         with engine.connect() as connection:
             connection.execute(

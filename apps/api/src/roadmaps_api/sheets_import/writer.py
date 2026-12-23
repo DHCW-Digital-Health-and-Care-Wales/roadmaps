@@ -53,6 +53,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.roles import MIGRATION_ROLE, OWNER_ROLE
+from roadmaps_api.settings import DatabaseMode
 from roadmaps_api.sheets_import.plan import ImportPlan, PlannedItem, PlannedRoadmap
 
 # Cloud Run sets it in a job's task to the execution's name.
@@ -126,9 +127,9 @@ def run_id(environ: Mapping[str, str]) -> str:
     return execution
 
 
-def import_engine(url: str) -> Engine:
+def import_engine(url: str, mode: DatabaseMode) -> Engine:
     """The migration login's engine, its network waits bounded and its statements not."""
-    return create_database_engine(url, JOB_DEADLINES)
+    return create_database_engine(url, JOB_DEADLINES, mode=mode)
 
 
 @dataclass(frozen=True)

@@ -39,8 +39,9 @@
 #   image-smoke <image>
 #            the image's production smoke (CHO-070): db-up, then a fresh roadmaps_e2e
 #            database migrated from the image, then the image in the background under
-#            production's settings, as Cloud Run sets them, on
-#            127.0.0.1:EDITOR_FULL_STACK_PORT, until image-smoke-stop
+#            production's settings, off Cloud Run since the slot's database takes a
+#            password (STY-254), on 127.0.0.1:EDITOR_FULL_STACK_PORT, until
+#            image-smoke-stop
 #   image-smoke-stop
 #            print the smoke container's log when asked (--log), then remove it
 #   image-stop
@@ -420,14 +421,14 @@ migrate_from_image() {
     "$1" python -m roadmaps_api.migrate
 }
 
-# Starts the image's production smoke in the background: production's settings, as
-# Cloud Run sets them, over database $2, migrated from image $1. It returns once the
-# container answers /ready, as the allowed host `localhost`, on its port published on
-# 127.0.0.1:EDITOR_FULL_STACK_PORT.
+# Starts the image's production smoke in the background: production's settings, with no
+# Cloud Run marker, which would refuse the slot's database (STY-254 S2), over database
+# $2, migrated from image $1. It returns once the container answers /ready, as the
+# allowed host `localhost`, on its port published on 127.0.0.1:EDITOR_FULL_STACK_PORT.
 image_smoke() {
   docker run --detach --name "$SMOKE_CONTAINER" \
     --publish "127.0.0.1:$FULL_STACK_PORT:$FULL_STACK_PORT" \
-    --env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor \
+    --env ROADMAPS_ENV=production \
     --env "ROADMAPS_DATABASE_URL=$(app_url "$2" "$BRIDGE_DB")" --env ROADMAPS_ALLOWED_HOSTS=localhost \
     --env ROADMAPS_EDITOR_ORIGIN=https://localhost \
     --env ROADMAPS_GOOGLE_CLIENT_ID=image-smoke \

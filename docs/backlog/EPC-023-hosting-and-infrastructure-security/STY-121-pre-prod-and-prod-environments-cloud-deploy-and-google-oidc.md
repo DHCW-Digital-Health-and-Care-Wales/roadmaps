@@ -10,7 +10,7 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
   [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard),
   [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) (hard)

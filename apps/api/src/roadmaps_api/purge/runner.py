@@ -16,20 +16,25 @@ from sqlalchemy import TextClause
 
 from roadmaps_api.database import JOB_DEADLINES, create_database_engine
 from roadmaps_api.logs import log_config
-from roadmaps_api.settings import PURGE_DATABASE_URL, SettingsError, is_database_url, refuse
+from roadmaps_api.settings import (
+    PURGE_DATABASE_URL,
+    DatabaseMode,
+    SettingsError,
+    cli_database_mode,
+    load_database_url,
+    refuse,
+)
 
 logger = logging.getLogger("roadmaps_api.purge")
 
 
-def _validated_purge_url(environ: Mapping[str, str]) -> str:
+def _validated_purge_url(environ: Mapping[str, str], mode: DatabaseMode) -> str:
     invalid: list[str] = []
     unexpected = sorted(
         key for key in environ if key.startswith("ROADMAPS_") and key != PURGE_DATABASE_URL
     )
     invalid.extend(unexpected)
-    url = environ.get(PURGE_DATABASE_URL, "").strip()
-    if not is_database_url(url):
-        invalid.append(PURGE_DATABASE_URL)
+    url = load_database_url(environ, PURGE_DATABASE_URL, mode, invalid=invalid)
     if invalid:
         refuse(invalid)
     return url
@@ -49,12 +54,13 @@ def run_purge(
         logger.error("purge.invalid_args", extra={"table": table})
         return 2
     env = os.environ if environ is None else environ
+    mode = cli_database_mode(env)
     try:
-        url = _validated_purge_url(env)
+        url = _validated_purge_url(env, mode)
     except SettingsError:
         return 1
 
-    engine = create_database_engine(url, JOB_DEADLINES)
+    engine = create_database_engine(url, JOB_DEADLINES, mode=mode, retry_connect=True)
     try:
         with engine.begin() as connection:
             deleted_count = int(connection.execute(statement).scalar_one())

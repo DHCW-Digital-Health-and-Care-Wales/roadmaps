@@ -7,7 +7,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) (hard),
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
   [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
@@ -155,6 +155,9 @@ lessons and verified threat-model rows are updated without touching §7.
   `api:migrate`, while the database is still empty, then delete the superseded backup. S4
   confirms its absence and privately records the new backup's identity, time and location.
   The retaken backup is then `STY-264`'s baseline wherever a record names it.
+- **D8** (agent, 2026-12-23, `STY-254` security review): prove that the metadata server
+  narrows the API's database token to `sqlservice.login`, as `STY-254` asks of it and Cloud
+  Run's documentation does not state, recording no token.
 
 ## Out of scope
 

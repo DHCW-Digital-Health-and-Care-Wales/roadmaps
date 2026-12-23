@@ -30,11 +30,7 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 2. **What happens to backups and recovery logs taken during testing**: they hold testers' real
    data after the reset, so they are deleted or left to expire under `STY-266`'s period.
 3. **Who the first and backup Admins are**, recorded privately, never here.
-4. **Whether D3 is material to the Phase 1 sign-off**: it removes real people's rows from
-   `platform_audit_log`, which `TM-58` and `TM-59` rely on. The owner records the answer
-   here before `STY-264` S2 relies on that sign-off (`identity-threat-model.md` §7, reopen
-   rule).
-5. **Whether to prove `disable-person` and `enable-person` on a tester**, so that its first
+4. **Whether to prove `disable-person` and `enable-person` on a tester**, so that its first
    live use is not in an incident.
 
 ## Rough shape of the work
@@ -77,6 +73,11 @@ agent session can reach (`STY-121` D2).
   testing ends, restore the empty database, then retire both before `dhcw` is created. This
   amends `STY-121` D11 and ADR-019 (_STY-269 amendments_): the database loses the testers'
   sign-ins and operator audit rows, and `STY-267`'s locked export keeps the lasting record.
+- **D4** (owner, 2026-12-23): D3's reset, though it removes the testers' rows from
+  `platform_audit_log`, is not material to the 2026-12-15 Phase 1 sign-off and does not
+  reopen it (`identity-threat-model.md` §7, reopen rule): sign-in and its controls are
+  unchanged, and `STY-267`'s locked export keeps the record. How complete that record must
+  be is still `STY-267`'s to settle.
 
 ## Out of scope
 

@@ -105,7 +105,7 @@ def create_app(
         raise ValueError(msg)
     tracer_provider = create_tracer_provider(settings, span_exporter)
     tracer = tracer_provider.get_tracer(INSTRUMENTATION)
-    engine = create_database_engine(settings.database_url)
+    engine = create_database_engine(settings.database_url, mode=settings.database_mode)
     trace_queries(engine, tracer)
 
     @asynccontextmanager

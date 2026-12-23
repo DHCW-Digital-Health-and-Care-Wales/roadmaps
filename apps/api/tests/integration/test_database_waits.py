@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, replace
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 import psycopg
 import pytest
@@ -36,7 +36,7 @@ from roadmaps_api.database import (
     create_database_engine,
 )
 from roadmaps_api.purge import runner
-from roadmaps_api.settings import PURGE_DATABASE_URL
+from roadmaps_api.settings import PURGE_DATABASE_URL, DatabaseMode
 from tests import harness
 from tests.harness import PROBE_TABLE
 from tests.support import (
@@ -118,7 +118,7 @@ def test_a_wait_past_its_deadline_fails_within_it(
         )
         if wait.holds_lock:
             stack.enter_context(lock_held(worker_database))
-        engine = create_database_engine(target, wait.deadlines)
+        engine = create_database_engine(target, wait.deadlines, mode=DatabaseMode.PASSWORD)
         try:
             with engine.connect() as connection:
                 connection.execute(text("SELECT 1"))
@@ -161,7 +161,7 @@ def abandon_once_sent(
 def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    engine = create_database_engine(database_url)
+    engine = create_database_engine(database_url, mode=DatabaseMode.PASSWORD)
     try:
         # Closing it sends no ROLLBACK, which libpq would refuse while the command runs.
         with engine.connect() as connection:
@@ -180,7 +180,7 @@ def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
 
 def test_an_error_on_reconnecting_an_invalidated_connection_tries_once(database_url: str) -> None:
     with freezing_proxy(database_url) as (target, proxy):
-        engine = create_database_engine(target)
+        engine = create_database_engine(target, mode=DatabaseMode.PASSWORD)
         attempts: list[object] = []
         event.listen(engine, "do_connect", lambda *_args: attempts.append(None))
         try:
@@ -202,8 +202,8 @@ def purge_engine(url: str, monkeypatch: pytest.MonkeyPatch) -> Engine:
     """The engine the retention purge runner makes, after one run of it."""
     made: list[Engine] = []
 
-    def spy(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> Engine:
-        engine = create_database_engine(url, deadlines)
+    def spy(url: str, deadlines: Deadlines, **options: Any) -> Engine:  # noqa: ANN401 - passed on
+        engine = create_database_engine(url, deadlines, **options)
         made.append(engine)
         return engine
 
@@ -338,7 +338,9 @@ def test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout(
     # The app's engine with a short lock wait; that a route's is 5 s is read above.
     shortened = replace(ROUTE_DEADLINES, lock_timeout_ms=SHORT_MS)
     monkeypatch.setattr(
-        app_module, "create_database_engine", lambda url: create_database_engine(url, shortened)
+        app_module,
+        "create_database_engine",
+        lambda url, **options: create_database_engine(url, shortened, **options),
     )
     with (
         serving(make_settings(database_url)) as client,

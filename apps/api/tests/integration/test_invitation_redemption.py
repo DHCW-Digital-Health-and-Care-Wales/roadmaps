@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Final
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
@@ -28,10 +29,13 @@ from roadmaps_api.models import (
     Membership,
     Person,
     PlatformAuditLog,
+    RoadmapAssignment,
     SignInTransaction,
 )
+from roadmaps_api.repositories.authorisation import TenantAuthorisationRepository
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.repositories.invitations import InvitationsRepository
+from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.services.invitations import hash_invitation_token
 from tests import harness, seeding
 from tests.support import (
@@ -634,3 +638,202 @@ def test_redeem_queues_behind_revoke_before_locking_the_invitation(
             other.result(timeout=20)
     assert harness.count_rows(worker_database, AuthSession) == 0
     assert harness.count_rows(worker_database, Person) == 1
+
+
+@dataclass(frozen=True)
+class Member:
+    """Kai, an active member of a tenant with one roadmap, assigned to them."""
+
+    tenant: UUID
+    roles: dict[ShippedRoleKey, UUID]
+    person: UUID
+    membership: UUID
+    roadmap: UUID
+    assignment: UUID
+
+
+def _join(session: Session, slug: str, held: ShippedRoleKey, kai: UUID, lead: UUID) -> Member:
+    """A tenant Kai joins as `held`, beside a lead assigned to the same roadmap."""
+    tenant = seeding.tenant(session, slug).id
+    roadmap = seeding.roadmap(session, tenant, f"{slug}-plan").id
+    with seeding.access_change_set(session, tenant, "members"):
+        roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
+        membership = seeding.membership(session, tenant, kai, roles[held]).id
+        assignment = seeding.roadmap_assignment(session, tenant, roadmap, kai).id
+        seeding.membership(session, tenant, lead, roles[ShippedRoleKey.PRODUCT_LEAD])
+        seeding.roadmap_assignment(session, tenant, roadmap, lead)
+    return Member(tenant, roles, kai, membership, roadmap, assignment)
+
+
+def _offer_to_a_member(
+    database: str,
+    *,
+    held: ShippedRoleKey = ShippedRoleKey.PRODUCT_LEAD,
+    offered: ShippedRoleKey | None = ShippedRoleKey.ADMIN,
+    platform_issued: bool = True,
+) -> tuple[Member, UUID]:
+    """Offers Kai, who has a scratch in alpha, a role there (a custom one for `None`).
+
+    Kai belongs to beta too. Returns their place in alpha and the invitation.
+    """
+    with harness.admin_session(database) as session:
+        kai, identity = seeding.person(session, "Kai")
+        identity.subject = _subject()
+        lead = seeding.person(session, "Other Lead")[0].id
+        _join(session, "beta", held, kai.id, lead)
+        alpha = _join(session, "alpha", held, kai.id, lead)
+        session.add(seeding.scratch(alpha.tenant, alpha.roadmap, kai.id))
+        inviter = None if platform_issued else seeding.person(session, "Inviter")[0].id
+        with seeding.access_change_set(session, alpha.tenant, "offer"):
+            if inviter:
+                admin_role = alpha.roles[ShippedRoleKey.ADMIN]
+                seeding.membership(session, alpha.tenant, inviter, admin_role)
+            invitation = seeding.invitation(
+                session,
+                alpha.tenant,
+                alpha.roles[offered] if offered else seeding.role(session, alpha.tenant, "Own").id,
+                EMAIL.upper(),
+                raw_token=TOKEN,
+                invited_by=inviter,
+                platform_execution_id="reissue" if platform_issued else None,
+            ).id
+        session.commit()
+    return alpha, invitation
+
+
+def _subject() -> str:
+    """The subject the mock provider signs `EMAIL` in as."""
+    persona = invited_persona(EMAIL)
+    assert persona is not None
+    return persona.subject
+
+
+def _without(rows: str, *ids: UUID) -> list[str]:
+    return [row for row in rows.splitlines() if json.loads(row)["id"] not in map(str, ids)]
+
+
+@pytest.mark.parametrize("held", [ShippedRoleKey.PRODUCT_LEAD, ShippedRoleKey.ADMIN])
+def test_platform_admin_invitation_promotes_an_active_member_and_keeps_their_scratch(
+    client: TestClient, worker_database: str, worker_admin: psycopg.Connection, held: ShippedRoleKey
+) -> None:
+    member, offered = _offer_to_a_member(worker_database, held=held)
+    query = _authorise(client)
+    before = harness.stored_rows(worker_admin)
+
+    callback = client.get(f"{CALLBACK}?{query}")
+
+    assert callback.headers["location"].endswith("/#/auth/callback?returnTo=%2Falpha%2F")
+    me = client.get("/api/v1/me").json()
+    assert me["personId"] == str(member.person)
+    assert {m["tenantSlug"]: m["role"]["systemKey"] for m in me["memberships"]} == {
+        "alpha": "admin",
+        "beta": held.value,
+    }
+    # The scratch is unchanged, as is everyone else's access and Kai's own in beta. An
+    # Admin's membership is not even touched.
+    after = harness.stored_rows(worker_admin)
+    promoted = held is not ShippedRoleKey.ADMIN
+    for table, changed in (
+        ("roadmap_scratches", None),
+        ("people", member.person),
+        ("platform_audit_log", None),
+        ("memberships", member.membership if promoted else None),
+        ("roadmap_assignments", member.assignment),
+    ):
+        if changed is None:
+            assert after[table] == before[table], table
+        else:
+            assert _without(after[table], changed) == _without(before[table], changed), table
+
+    with harness.admin_session(worker_database) as session:
+        membership = session.get_one(Membership, member.membership)
+        assert (membership.role_id, membership.ended_at) == (
+            member.roles[ShippedRoleKey.ADMIN],
+            None,
+        )
+        assignment = session.get_one(RoadmapAssignment, member.assignment)
+        assert assignment.ended_at is not None
+        assert assignment.updated_at == assignment.ended_at
+        assert not promoted or membership.updated_at == assignment.ended_at
+        invitation = session.get_one(Invitation, offered)
+        assert invitation.redeemed_by_person_id == member.person
+        assert invitation.redeemed_at == assignment.ended_at
+        change = session.scalars(select(ChangeSet).where(ChangeSet.actor_kind == "person")).one()
+        assert (change.tenant_id, change.scope, change.actor_person_id) == (
+            member.tenant,
+            "access",
+            member.person,
+        )
+        summaries = session.execute(
+            select(ChangeSummary.entity_id, ChangeSummary.field).where(
+                ChangeSummary.change_set_id == change.id
+            )
+        )
+        assert {(entity, field) for entity, field in summaries} == {
+            (offered, "redeemed_at"),
+            (offered, "redeemed_by_person_id"),
+            (member.assignment, "ended_at"),
+        } | ({(member.membership, "role_id")} if promoted else set())
+        assert session.scalars(select(AuthSession.person_id)).one() == member.person
+
+
+def test_a_platform_admin_invitation_checks_a_members_email_before_promoting_them(
+    client: TestClient,
+    worker_database: str,
+    worker_admin: psycopg.Connection,
+    mock_oidc_base_url: str,
+) -> None:
+    _offer_to_a_member(worker_database)
+    httpx2.post(
+        f"{mock_oidc_base_url}/_test/fault",
+        json={"claimOverrides": {"email": "wrong@care.example"}},
+    )
+    query = _authorise(client)
+    before = harness.stored_rows(worker_admin)
+    _refused(client.get(f"{CALLBACK}?{query}"), "invitation_email_mismatch")
+    _only_consumed_state(before, worker_admin)
+
+
+# Each differs from the promoting offer in one part; a custom role's `system_key` is NULL.
+OTHER_OFFERS: Final = {
+    "person-issued-admin": (ShippedRoleKey.ADMIN, False),
+    "platform-issued-viewer": (ShippedRoleKey.VIEWER, True),
+    "platform-issued-custom": (None, True),
+}
+
+
+@pytest.mark.parametrize("offer_kind", OTHER_OFFERS)
+def test_any_other_invitation_still_refuses_an_active_member_whatever_their_email(
+    database_url: str, worker_database: str, worker_admin: psycopg.Connection, offer_kind: str
+) -> None:
+    offered, platform_issued = OTHER_OFFERS[offer_kind]
+    _, invitation = _offer_to_a_member(
+        worker_database, offered=offered, platform_issued=platform_issued
+    )
+    tx = _transaction(worker_database, invitation)
+    before = harness.stored_rows(worker_admin)
+    with psycopg.connect(libpq_url(database_url), autocommit=True) as app:
+        for email in (EMAIL, "other@care.example"):
+            with pytest.raises(psycopg.errors.RaiseException, match="invitation unavailable"):
+                _redeem(app, tx, subject=_subject(), email=email)
+    assert harness.stored_rows(worker_admin) == before
+
+
+def test_promotion_waits_for_the_membership_before_it_locks_an_assignment(
+    database_url: str, worker_database: str, sessions: sessionmaker[Session]
+) -> None:
+    """A roadmap write holds the two in that order, so the other order would deadlock."""
+    member, invitation = _offer_to_a_member(worker_database)
+    tx = _transaction(worker_database, invitation)
+    info = session_info(tenant_id=member.tenant, person_id=member.person)
+    with ThreadPoolExecutor(max_workers=1) as pool, sessions(info=info) as write:
+        TenantAuthorisationRepository(write, member.tenant).hold_active_role_id(
+            person_id=member.person
+        )
+        promotion: Future[object] = pool.submit(_accept, database_url, tx, _subject())
+        until_a_lock_waits(worker_database, promotion, failure="the promotion did not wait")
+        assert RoadmapAssignmentRepository(write, member.tenant).hold_assignment(
+            roadmap_id=member.roadmap, person_id=member.person
+        )
+        write.commit()
+        assert promotion.result(timeout=20) == member.person

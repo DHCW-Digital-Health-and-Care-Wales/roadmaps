@@ -1,10 +1,11 @@
 # STY-262: Promote an existing member who redeems a platform Admin invitation
 
-- **Status**: Proposed — split from `STY-104` S5 (owner, 2026-12-23); ready now
+- **Status**: Done — a platform-issued Admin invitation promotes an active member, ending
+  their roadmap assignments and keeping their scratches
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
-- **Depends on**: [STY-173](../_archive/EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Depends on**: [STY-173](../EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)
   (hard — `redeem_invitation`)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §STY-104 / STY-259 amendments
@@ -57,5 +58,29 @@ while keeping their scratches, marks the invitation redeemed, and issues a new s
 ## Out of scope
 
 - Issuing platform invitations: `create-tenant` (`STY-104`) and `invite-admin`
-  ([STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)).
+  ([STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)).
 - Live promotion proof with a real account (`STY-122`).
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+- `0022_platform_admin_promotion` replaces `redeem_invitation` with the same signature,
+  owner and grants. Only `invited_by_kind = 'platform_job'` with a role whose `system_key`
+  is `'admin'` promotes: a platform-issued invitation to any other role refuses an active
+  member, as a person-issued one does.
+- `STY-263`: an active member who redeems what `invite-admin` issues keeps their membership
+  row, and its change set holds no `membership` summary when they were already Admin. The
+  promotion writes nothing to `platform_audit_log`; its record is the redemption's
+  `'access'` change set, whose actor is the member.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S5       | `apps/api/tests/integration/test_invitation_redemption.py` (promotion of a Product Lead and an Admin, the email check, every other offer's refusal, the lock order) |
+| S5       | `apps/api/tests/integration/test_schema_and_privileges.py` (the exact grants, policies and their predicates)                                                        |

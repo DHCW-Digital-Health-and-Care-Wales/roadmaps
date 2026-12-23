@@ -53,7 +53,7 @@ All three external inputs are now settled (D4, D5, D6, D12) and split into `STY-
 ## Rough shape of the work
 
 _Historical candidate scope from before grilling; superseded by
-[STY-254](../../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](../../EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md):_
+[STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](../../EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md):_
 
 - `infra/envs/pre-prod/`, holding no real data (skipping bootstrap step 4's bucket
   creation where `STY-240` already created `$PROJECT_ID-bootstrap-state`), with the modules
@@ -213,7 +213,7 @@ _Historical candidate scope from before grilling; superseded by
   without throttling shared corporate NAT readers.
 - **D16** (owner, 2026-12-21, grilling Round 2, refining D3): split `STY-120` into five
   `Proposed` stories superseding `STY-120`:
-  [STY-254](../../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md),
+  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md),
   [STY-255](../../EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md),
   [STY-256](../../EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md),
   [STY-257](../../EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)

@@ -60,7 +60,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.services.roadmap_scratches import read_stored_scratch
-from roadmaps_api.settings import ENV, SettingsError
+from roadmaps_api.settings import ENV, DatabaseMode, SettingsError
 from roadmaps_api.sheets_import.sources import DirectorySource
 from roadmaps_api.sheets_import.spreadsheet import read_spreadsheet
 from roadmaps_api.sheets_import.validate import validate
@@ -705,7 +705,7 @@ def test_access_only_seeds_people_and_access_leaving_lists_and_roadmaps_for_an_i
     assert lists_revisions == {0}
 
     # STY-165 S5: the import then fills DHCW as it would a tenant `create-tenant` made.
-    engine = import_engine(harness.migration_url(worker_database))
+    engine = import_engine(harness.migration_url(worker_database), DatabaseMode.PASSWORD)
     try:
         plan = validate(
             read_spreadsheet(DirectorySource(SHEET_FIXTURES)), latest_date=FIXED_NOW.date()

@@ -547,8 +547,8 @@ jobs:
       - name: Install Playwright's Chromium
         working-directory: apps/editor
         run: ./node_modules/.bin/playwright install chromium
-      # Production's settings, as Cloud Run sets them, for the editor on localhost, over a
-      # database migrated from the image; it returns once /ready answers 200.
+      # Production's settings, off Cloud Run, for the editor on localhost, over a database
+      # migrated from the image; it returns once /ready answers 200.
       - name: Serve the image under production's settings
         run: apps/api/scripts/api.sh image-smoke "${IMAGE}"
       - name: Check the editor's CSP in the browser

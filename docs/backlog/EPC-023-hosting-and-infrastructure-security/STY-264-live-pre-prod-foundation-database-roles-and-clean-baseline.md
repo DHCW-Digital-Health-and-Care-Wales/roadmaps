@@ -7,7 +7,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) (hard),
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
@@ -110,9 +110,14 @@ for `pre-prod`) are updated without touching §7.
 - **D4** (agent, 2026-12-23, security review): S4 records its before- and after-inventories
   privately, the baseline backup's identity, time and location included, and Delivery names
   the `main` commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
-- **D5** (agent, 2026-12-23, security review): before S2, confirm the owner has recorded
-  whether `STY-269` D3 is material to the Phase 1 sign-off S2 relies on (`STY-269` question
-  4).
+- **D5** (agent, 2026-12-23, `STY-254` delivery and reviews): the session runs
+  `bootstrap.sql` again after granting the caller roles, so its check covers a login that
+  holds one beside `cloudsqlsuperuser`. The check sees only the role the file runs as, so
+  the built-in `postgres` fallback depends on its cause (`STY-120` D11): where the Data API
+  refuses the file, it also takes `SET ROLE cloudsqlsuperuser`; where `cloudsqlsuperuser`
+  lacks `CREATEROLE` or `CREATEDB`, that would fail the same way, so the file runs as
+  `postgres` and a query over `pg_auth_members` proves no caller login holds
+  `cloudsqlsuperuser`, directly or through another role.
 
 ## Out of scope
 

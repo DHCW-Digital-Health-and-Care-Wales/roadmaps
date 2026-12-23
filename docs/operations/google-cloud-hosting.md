@@ -1365,6 +1365,12 @@ to that part in this order, and undo one the same way:
   with no other merge between, and `bootstrap.tfvars.json` immediately before the re-apply.
 - Re-apply as soon as it merges, then see a second `terraform plan` show no changes: until
   the re-apply, `policy-check` can pass on the previous list.
+- If `waived_org_policies` changed, every `policy-check` from the `dev.tfvars.json` edit
+  until the re-apply finishes fails, since its triggers still expect the old list.
+  `deploy-dev` then holds the commit, even once a later scheduled check passes, until the
+  `policy-check` after that commit's own `infra-apply` passes. So after the re-apply, unless
+  a push since then has already run `infra-apply`, run it again on `main` with
+  [step 8](#bootstrap-a-project)'s manual command.
 
 1. **Before the first apply that sets IAP's project settings** (`STY-162`), read them:
    the apply replaces them whole, so anything but `allowHttpOptions` would be lost.

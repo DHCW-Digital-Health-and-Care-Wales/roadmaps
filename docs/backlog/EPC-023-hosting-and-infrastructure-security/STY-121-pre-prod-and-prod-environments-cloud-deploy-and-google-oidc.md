@@ -11,7 +11,7 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
   [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020

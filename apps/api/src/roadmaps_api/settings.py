@@ -52,7 +52,8 @@ LOCAL_MOCK_OIDC_URL: Final = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
 # (ADR-018 _EPC-023 amendments_).
 SIGN_IN_CLIENT_PREFIXES: Final = ("ROADMAPS_GOOGLE_", "ROADMAPS_ENTRA_")
 # libpq's variables that give a connection another address than its URL's host: refused
-# wherever the database must be the loopback one (`database_loopback_ip`, STY-124 S1).
+# wherever the mode holds the database to its URL's (`load_database_url`, STY-124 S1,
+# STY-254 S2).
 LIBPQ_ADDRESS_OVERRIDES: Final = ("PGHOSTADDR", "PGSERVICE")
 # The base URL of an OTLP/HTTP receiver, Jaeger's locally (`pnpm api:dev`).
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
@@ -71,6 +72,13 @@ _ASCII_SPACE: Final = 0x20
 CLOUD_RUN_MARKERS: Final = ("K_SERVICE", "CLOUD_RUN_JOB", "CLOUD_RUN_WORKER_POOL")
 
 DATABASE_URL_SCHEME: Final = "postgresql+psycopg://"
+# The whole query of a Cloud SQL IAM URL, each named once, and the modes that verify the
+# server's certificate (STY-254 S2).
+SSL_MODE: Final = "sslmode"
+SSL_ROOT_CERT: Final = "sslrootcert"
+VERIFIED_SSL_MODES: Final = frozenset({"verify-ca", "verify-full"})
+# A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
+_NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
 # ADR-020's request body limit, one value for every route.
 MAX_BODY_BYTES: Final = 1024 * 1024
 
@@ -85,6 +93,20 @@ class Environment(StrEnum):
 class ServeMode(StrEnum):
     EDITOR = "editor"
     PUBLIC = "public"
+
+
+class DatabaseMode(StrEnum):
+    """How a process reaches its database, and so which URLs it takes (STY-254 S1, S2).
+
+    Derived from the Cloud Run markers and `ROADMAPS_ENV`, never set (`database_mode`).
+    """
+
+    # Off Cloud Run: the URL's own login and password.
+    PASSWORD = "password"  # noqa: S105 - a mode's name
+    # Hosted `dev`: the sidecar on loopback, by the URL's own password.
+    LOOPBACK = "loopback"
+    # Hosted anywhere else: Cloud SQL over verified TLS, by a metadata server token.
+    CLOUD_SQL_IAM = "cloud_sql_iam"
 
 
 class ParsedOrigin(NamedTuple):
@@ -142,6 +164,15 @@ def is_hosted_dev(environment: Environment, *, on_cloud_run: bool) -> bool:
     return environment is Environment.DEV and on_cloud_run
 
 
+def database_mode(environment: Environment, *, on_cloud_run: bool) -> DatabaseMode:
+    """How a process in this environment reaches its database."""
+    if not on_cloud_run:
+        return DatabaseMode.PASSWORD
+    if is_hosted_dev(environment, on_cloud_run=on_cloud_run):
+        return DatabaseMode.LOOPBACK
+    return DatabaseMode.CLOUD_SQL_IAM
+
+
 @dataclass(frozen=True, kw_only=True)
 class Settings:
     """What every serving mode shares; a process holds `EditorSettings` or `PublicSettings`."""
@@ -179,6 +210,11 @@ class Settings:
     def is_hosted_dev(self) -> bool:
         """Whether this is hosted `dev` (`is_hosted_dev`)."""
         return is_hosted_dev(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def database_mode(self) -> DatabaseMode:
+        """How the API reaches its database (`database_mode`)."""
+        return database_mode(self.environment, on_cloud_run=self.on_cloud_run)
 
     @property
     def sends_hsts(self) -> bool:
@@ -301,16 +337,16 @@ def _load_google_oidc_settings(
     return raw_id or None, raw_secret or None, parsed_hd or ()
 
 
-def _load_database_url(environ: Mapping[str, str], *, hosted_dev: bool, invalid: list[str]) -> str:
-    """The database URL; in hosted `dev`, the sidecar's beside the app, never another."""
-    database_url = environ.get(DATABASE_URL, "").strip()
-    if not is_database_url(database_url) or (
-        hosted_dev and database_loopback_ip(database_url) is None
-    ):
-        invalid.append(DATABASE_URL)
-    if hosted_dev:
+def load_database_url(
+    environ: Mapping[str, str], name: str, mode: DatabaseMode, *, invalid: list[str]
+) -> str:
+    """The database URL `environ` gives as `name`, adding to `invalid` what `mode` refuses."""
+    url = environ.get(name, "").strip()
+    if not admits_database_url(url, mode):
+        invalid.append(name)
+    if mode is not DatabaseMode.PASSWORD:
         invalid.extend(libpq_address_overrides(environ))
-    return database_url
+    return url
 
 
 def _load_local_mock_url(
@@ -345,6 +381,20 @@ def _load_environment(environ: Mapping[str, str], invalid: list[str]) -> Environ
     except ValueError:
         invalid.append(ENV)
         return Environment.PRODUCTION
+
+
+def _is_on_cloud_run(environ: Mapping[str, str]) -> bool:
+    return any(marker in environ for marker in CLOUD_RUN_MARKERS)
+
+
+def cli_database_mode(environ: Mapping[str, str]) -> DatabaseMode:
+    """How a command-line job reaches its database, which reads no other API setting.
+
+    An invalid `ROADMAPS_ENV` takes production's rules, as an unset one does.
+    """
+    return database_mode(
+        _load_environment(environ, invalid=[]), on_cloud_run=_is_on_cloud_run(environ)
+    )
 
 
 class _SharedFields(TypedDict):
@@ -385,11 +435,16 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     environment = _load_environment(environ, invalid)
     mode = _load_serve_mode(environ, invalid)
 
-    on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
+    on_cloud_run = _is_on_cloud_run(environ)
     production_rules = takes_production_rules(environment, on_cloud_run=on_cloud_run)
     hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
 
-    database_url = _load_database_url(environ, hosted_dev=hosted_dev, invalid=invalid)
+    database_url = load_database_url(
+        environ,
+        DATABASE_URL,
+        database_mode(environment, on_cloud_run=on_cloud_run),
+        invalid=invalid,
+    )
 
     invalid.extend(key for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL) if key in environ)
 
@@ -463,9 +518,12 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
 
 def migration_url(environ: Mapping[str, str]) -> str:
     """The migration login's URL, for `roadmaps_api.migrate` and Alembic's command line."""
-    url = environ.get(MIGRATION_DATABASE_URL, "").strip()
-    if not is_database_url(url):
-        refuse([MIGRATION_DATABASE_URL])
+    invalid: list[str] = []
+    url = load_database_url(
+        environ, MIGRATION_DATABASE_URL, cli_database_mode(environ), invalid=invalid
+    )
+    if invalid:
+        refuse(invalid)
     return url
 
 
@@ -545,6 +603,49 @@ def database_loopback_ip(url: str) -> str | None:
     if parsed.query or parsed.host is None or not is_loopback_ip(parsed.host):
         return None
     return parsed.host
+
+
+def admits_database_url(url: str, mode: DatabaseMode) -> bool:
+    """Whether a process in `mode` may connect to `url`."""
+    match mode:
+        case DatabaseMode.PASSWORD:
+            return is_database_url(url)
+        case DatabaseMode.LOOPBACK:
+            return database_loopback_ip(url) is not None
+        case DatabaseMode.CLOUD_SQL_IAM:
+            return _is_cloud_sql_iam_url(url)
+
+
+def _is_cloud_sql_iam_url(url: str) -> bool:
+    """Whether a token may be sent to `url`: one remote host, its certificate verified.
+
+    It holds no password, and its query is exactly `sslmode` and `sslrootcert`, a file's
+    absolute path (libpq reads `system` as every public authority), so nothing in it takes
+    the connection elsewhere or weakens its TLS.
+    """
+    if not is_database_url(url):
+        return False
+    parsed = make_url(url)
+    # A key given twice has a tuple for its value.
+    root_cert = parsed.query.get(SSL_ROOT_CERT)
+    return (
+        parsed.host is not None
+        and _is_remote_host(parsed.host)
+        and parsed.password is None
+        and parsed.query.keys() == {SSL_MODE, SSL_ROOT_CERT}
+        and parsed.query[SSL_MODE] in VERIFIED_SSL_MODES
+        and isinstance(root_cert, str)
+        and root_cert.startswith("/")
+    )
+
+
+def _is_remote_host(host: str) -> bool:
+    """One address or DNS name off this machine, never a socket's path or a list of hosts."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return _NAMED_HOST.fullmatch(host) is not None and not is_loopback_host(host)
+    return not (ip.is_loopback or ip.is_unspecified)
 
 
 def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:

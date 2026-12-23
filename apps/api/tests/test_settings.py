@@ -5,6 +5,7 @@ environment or Cloud Run marker it applies to: a marker is read once, as any of
 `CLOUD_RUN_MARKERS`, and `test_local_db.py` tries each.
 """
 
+from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
 from uuid import UUID
@@ -12,16 +13,25 @@ from uuid import UUID
 import pytest
 
 from roadmaps_api.settings import (
+    DatabaseMode,
     EditorSettings,
     Environment,
     PublicSettings,
     SettingsError,
+    admits_database_url,
     admits_mock,
+    cli_database_mode,
     load_settings,
+    migration_url,
     mock_refusals,
     parse_loopback_ip_http_origin,
 )
-from tests.support import DEV_DATABASE_URL, HOSTED_DEV_ENVIRON, load_editor_settings
+from tests.support import (
+    CLOUD_SQL_URL,
+    DEV_DATABASE_URL,
+    HOSTED_DEV_ENVIRON,
+    load_editor_settings,
+)
 
 URL = "postgresql+psycopg://roadmaps:SECRET-PASSWORD@db.example:5432/roadmaps"
 DATABASE = "ROADMAPS_DATABASE_URL"
@@ -289,6 +299,7 @@ BAD = {
         {
             "ROADMAPS_ENV": "test",
             "CLOUD_RUN_JOB": "1",
+            DATABASE: CLOUD_SQL_URL,
             "ROADMAPS_GOOGLE_CLIENT_ID": None,
             "ROADMAPS_GOOGLE_CLIENT_SECRET": None,
             "ROADMAPS_GOOGLE_ALLOWED_HD": None,
@@ -303,7 +314,12 @@ BAD = {
     # and its URL a literal loopback IP where it does (STY-124 D3).
     "a mock URL with ROADMAPS_ENV unset": ({MOCK: "http://127.0.0.1:8001"}, [MOCK]),
     "a mock URL in local on Cloud Run": (
-        {"ROADMAPS_ENV": "local", "K_SERVICE": "1", MOCK: "http://127.0.0.1:8001"},
+        {
+            "ROADMAPS_ENV": "local",
+            "K_SERVICE": "1",
+            DATABASE: CLOUD_SQL_URL,
+            MOCK: "http://127.0.0.1:8001",
+        },
         [MOCK],
     ),
     "a non-loopback mock URL in local": (
@@ -357,7 +373,12 @@ BAD = {
         ["ROADMAPS_ENV", ORIGIN],
     ),
     "an http editor origin in local on Cloud Run": (
-        {"ROADMAPS_ENV": "local", "CLOUD_RUN_WORKER_POOL": "1", ORIGIN: "http://api.example"},
+        {
+            "ROADMAPS_ENV": "local",
+            "CLOUD_RUN_WORKER_POOL": "1",
+            DATABASE: CLOUD_SQL_URL,
+            ORIGIN: "http://api.example",
+        },
         [ORIGIN],
     ),
     "an editor origin whose host is not in allowed hosts when ROADMAPS_ENV unset": (
@@ -573,6 +594,105 @@ def test_dev_refuses_naming_each_bad_setting_never_its_value(
     assert "SECRET-PASSWORD" not in str(raised.value)
 
 
+# An environment's variables -> how its process reaches the database (STY-254 S1).
+DATABASE_MODES = {
+    "local": ({"ROADMAPS_ENV": "local"}, DatabaseMode.PASSWORD),
+    "production off Cloud Run": ({"ROADMAPS_ENV": "production"}, DatabaseMode.PASSWORD),
+    "hosted dev": ({"ROADMAPS_ENV": "dev", "K_SERVICE": "x"}, DatabaseMode.LOOPBACK),
+    "a Cloud Run job, unset": ({"CLOUD_RUN_JOB": "x"}, DatabaseMode.CLOUD_SQL_IAM),
+    "local on Cloud Run": (
+        {"ROADMAPS_ENV": "local", "CLOUD_RUN_WORKER_POOL": ""},
+        DatabaseMode.CLOUD_SQL_IAM,
+    ),
+    "an invalid environment on Cloud Run": (
+        {"ROADMAPS_ENV": "Dev", "K_SERVICE": "x"},
+        DatabaseMode.CLOUD_SQL_IAM,
+    ),
+}
+
+
+@pytest.mark.parametrize(("environ", "mode"), DATABASE_MODES.values(), ids=DATABASE_MODES)
+def test_the_environment_decides_how_the_database_is_reached(
+    environ: dict[str, str], mode: DatabaseMode
+) -> None:
+    assert cli_database_mode(environ) is mode
+
+
+CLOUD_SQL = "postgresql+psycopg://editor%40example.iam@10.0.0.2/roadmaps"
+VERIFIED = "sslmode=verify-ca&sslrootcert=/ca.pem"
+
+
+def at_host(host: str) -> str:
+    return f"{CLOUD_SQL.replace('10.0.0.2', host)}?{VERIFIED}"
+
+
+# Whether a token may be sent to each URL (STY-254 S2).
+CLOUD_SQL_URLS = {
+    "an address": (at_host("10.0.0.2"), True),
+    "a port": (at_host("10.0.0.2:5433"), True),
+    "a DNS name, its host verified too": (
+        at_host("db.example").replace("verify-ca", "verify-full"),
+        True,
+    ),
+    "another scheme": (at_host("10.0.0.2").replace("+psycopg", ""), False),
+    "a loopback address": (at_host("127.0.0.1"), False),
+    "a loopback IPv6 address": (at_host("[::1]"), False),
+    "a loopback address in shorthand": (at_host("127.1"), False),
+    "a loopback name": (at_host("db.localhost"), False),
+    "the unspecified address, which reaches loopback": (at_host("0.0.0.0"), False),  # noqa: S104
+    "a socket's directory": (at_host("%2Fcloudsql%2Fdb"), False),
+    "several hosts": (at_host("10.0.0.2,127.0.0.1"), False),
+    "no host": (at_host(""), False),
+    "a password": (at_host("10.0.0.2").replace("@", ":secret@"), False),
+    "an empty password": (at_host("10.0.0.2").replace("@", ":@"), False),
+    "no query": (CLOUD_SQL, False),
+    "no sslmode": (f"{CLOUD_SQL}?sslrootcert=/ca.pem", False),
+    "an sslmode that verifies nothing": (f"{CLOUD_SQL}?sslmode=require&sslrootcert=/ca.pem", False),
+    "sslmode twice": (f"{CLOUD_SQL}?{VERIFIED}&sslmode=disable", False),
+    "no sslrootcert": (f"{CLOUD_SQL}?sslmode=verify-ca", False),
+    "every public authority": (f"{CLOUD_SQL}?sslmode=verify-full&sslrootcert=system", False),
+    "another libpq parameter": (f"{CLOUD_SQL}?{VERIFIED}&hostaddr=10.0.0.3", False),
+}
+
+
+@pytest.mark.parametrize(("url", "admitted"), CLOUD_SQL_URLS.values(), ids=CLOUD_SQL_URLS)
+def test_a_cloud_sql_url_names_one_remote_host_and_verifies_it(url: str, *, admitted: bool) -> None:
+    assert admits_database_url(url, DatabaseMode.CLOUD_SQL_IAM) is admitted
+
+
+# On Cloud Run, the API's own and a job's refusals: (environment, the settings named).
+ON_CLOUD_RUN_BAD = {
+    "a password's URL in production": ({"DATABASE": URL}, ["DATABASE"]),
+    "libpq's other addresses": (
+        {"DATABASE": CLOUD_SQL_URL, "PGHOSTADDR": "SECRET-PASSWORD", "PGSERVICE": ""},
+        ["PGHOSTADDR", "PGSERVICE"],
+    ),
+    "a remote database in hosted dev": (
+        {"DATABASE": CLOUD_SQL_URL, "ROADMAPS_ENV": "dev"},
+        ["DATABASE"],
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"), ON_CLOUD_RUN_BAD.values(), ids=list(ON_CLOUD_RUN_BAD)
+)
+def test_the_api_and_its_jobs_refuse_a_database_cloud_run_must_not_reach(
+    changes: dict[str, str], named: list[str]
+) -> None:
+    def refused(load: Callable[[dict[str, str]], object], base: dict[str, str], url: str) -> None:
+        environ = {**base, **changes, url: changes["DATABASE"]}
+        del environ["DATABASE"]
+        with pytest.raises(SettingsError) as raised:
+            load(environ)
+        assert raised.value.invalid == [url if name == "DATABASE" else name for name in named]
+        assert "SECRET-PASSWORD" not in str(raised.value)
+
+    refused(migration_url, {"CLOUD_RUN_JOB": "migrate"}, "ROADMAPS_MIGRATION_DATABASE_URL")
+    base = HOSTED_DEV_ENVIRON if "ROADMAPS_ENV" in changes else {**VALID, "K_SERVICE": "roadmaps"}
+    refused(load_settings, base, DATABASE)
+
+
 PUBLIC = {
     "ROADMAPS_SERVE_MODE": "public",
     "ROADMAPS_DATABASE_URL": URL,
@@ -635,7 +755,10 @@ def test_public_mode_still_checks_the_settings_every_mode_shares() -> None:
 # origin, so it leaves HSTS out only on a developer's own machine.
 PUBLIC_HSTS = {
     "local": ({"ROADMAPS_ENV": "local"}, False),
-    "local on Cloud Run": ({"ROADMAPS_ENV": "local", "K_SERVICE": "public"}, True),
+    "local on Cloud Run": (
+        {"ROADMAPS_ENV": "local", "K_SERVICE": "public", DATABASE: CLOUD_SQL_URL},
+        True,
+    ),
     "test": ({"ROADMAPS_ENV": "test"}, True),
 }
 

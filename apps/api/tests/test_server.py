@@ -240,7 +240,7 @@ def test_uvicorn_trusts_no_proxy_header(monkeypatch: pytest.MonkeyPatch) -> None
 def test_the_factory_exits_logging_a_failure_s_type_never_its_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def fail(_url: str) -> None:
+    def fail(_url: str, **_options: object) -> None:
         raise ValueError(PLANTED)
 
     for name, value in SERVER_ENVIRONMENT.items():

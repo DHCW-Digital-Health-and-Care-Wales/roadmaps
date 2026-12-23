@@ -5,7 +5,7 @@
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-023 amendments, ADR-020, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_

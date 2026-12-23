@@ -8,7 +8,7 @@
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_), STY-103 (hard), STY-106 (hard — OIDC provider config, session creation in
   `redeem_invitation` and purge-CLI env refusal precedent),
-  [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
   (hard — shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token
   helper and connect-only cold-VPC retry)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting

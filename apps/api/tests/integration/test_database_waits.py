@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, replace
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 import psycopg
 import pytest
@@ -202,8 +202,8 @@ def purge_engine(url: str, monkeypatch: pytest.MonkeyPatch) -> Engine:
     """The engine the retention purge runner makes, after one run of it."""
     made: list[Engine] = []
 
-    def spy(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> Engine:
-        engine = create_database_engine(url, deadlines)
+    def spy(url: str, deadlines: Deadlines, **options: Any) -> Engine:  # noqa: ANN401 - passed on
+        engine = create_database_engine(url, deadlines, **options)
         made.append(engine)
         return engine
 
@@ -338,7 +338,9 @@ def test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout(
     # The app's engine with a short lock wait; that a route's is 5 s is read above.
     shortened = replace(ROUTE_DEADLINES, lock_timeout_ms=SHORT_MS)
     monkeypatch.setattr(
-        app_module, "create_database_engine", lambda url: create_database_engine(url, shortened)
+        app_module,
+        "create_database_engine",
+        lambda url, **options: create_database_engine(url, shortened, **options),
     )
     with (
         serving(make_settings(database_url)) as client,

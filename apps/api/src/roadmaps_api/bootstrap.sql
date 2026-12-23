@@ -4,7 +4,8 @@
 -- runner `apps/api/tools/bootstrap_database.py` does, and where the API is hosted
 -- EPC-023 does (`psql --single-transaction --set ON_ERROR_STOP=1 --file …`). Its runner
 -- is a superuser or a non-superuser with CREATEROLE and CREATEDB that owns the database,
--- as Cloud SQL's administrator is. It holds no credential and makes no login: each login
+-- as Cloud SQL's administrator is, or a group of that kind an operator's own login takes
+-- first (`SET ROLE cloudsqlsuperuser`, STY-254). It holds no credential and makes no login: each login
 -- is made before it and granted exactly one of the five caller roles (roadmaps_migrator,
 -- roadmaps_app, roadmaps_platform, roadmaps_purge, roadmaps_site_reader) after it.
 --
@@ -31,7 +32,7 @@ DECLARE
         'roadmaps_purge',
         'roadmaps_site_reader'
     ];
-    caller_role_oids regrole[];
+    exclusive_role_oids regrole[];
     definer_roles CONSTANT text[] := ARRAY[
         'roadmaps_auth_definer',
         'roadmaps_history_definer',
@@ -151,13 +152,23 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Pairwise mutual exclusivity across all five caller roles (direct or transitive).
-    SELECT array_agg(name::regrole) INTO caller_role_oids FROM unnest(caller_roles) AS name;
-    WITH RECURSIVE held (member, roleid) AS (
+    -- Pairwise mutual exclusivity across all five caller roles (direct or transitive),
+    -- and with them a non-superuser runner, which administers each role it creates. What
+    -- the runner itself holds is left out, so a member of it alone, such as the operator
+    -- who took it, holds one role here; a login given it beside a caller role holds two.
+    SELECT array_agg(name::regrole) INTO exclusive_role_oids FROM unnest(caller_roles) AS name;
+    IF NOT runner.rolsuper THEN
+        exclusive_role_oids := exclusive_role_oids || runner.oid::regrole;
+    END IF;
+    WITH RECURSIVE granted (member, roleid) AS (
         SELECT member, roleid FROM pg_auth_members
+        WHERE runner.rolsuper OR member <> runner.oid
+    ),
+    held (member, roleid) AS (
+        SELECT member, roleid FROM granted
         UNION
         SELECT parent.member, child.roleid
-        FROM pg_auth_members AS parent
+        FROM granted AS parent
         JOIN held AS child ON child.member = parent.roleid
     )
     SELECT string_agg(
@@ -171,11 +182,9 @@ BEGIN
             second_m.roleid::regrole::text AS second_role
         FROM held AS first_m
         JOIN held AS second_m ON second_m.member = first_m.member
-        WHERE first_m.roleid = ANY (caller_role_oids)
-            AND second_m.roleid = ANY (caller_role_oids)
+        WHERE first_m.roleid = ANY (exclusive_role_oids)
+            AND second_m.roleid = ANY (exclusive_role_oids)
             AND first_m.roleid::regrole::text < second_m.roleid::regrole::text
-            -- A non-superuser runner administers each role it creates.
-            AND NOT (first_m.member = runner.oid AND NOT runner.rolsuper)
         ORDER BY 1, 2, 3
     ) AS overlap;
     IF found IS NOT NULL THEN

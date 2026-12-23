@@ -26,7 +26,12 @@ from typing import Final, TextIO
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from roadmaps_api.authz.policies import is_tenant_slug
-from roadmaps_api.settings import MIGRATION_DATABASE_URL, is_database_url
+from roadmaps_api.settings import (
+    MIGRATION_DATABASE_URL,
+    DatabaseMode,
+    cli_database_mode,
+    load_database_url,
+)
 from roadmaps_api.sheets_import.failures import MESSAGES, SourceError
 from roadmaps_api.sheets_import.plan import ImportPlan, Validation
 from roadmaps_api.sheets_import.report import (
@@ -113,6 +118,7 @@ class _StoppedError(Exception):
 @dataclass(frozen=True)
 class _Write:
     url: str
+    mode: DatabaseMode
     run_id: str
 
 
@@ -132,12 +138,14 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
     if args.sheet_id is None and args.input_dir is None:
         msg = _unwritten("a write needs --sheet-id or --input-dir")
         raise _StoppedError(msg)
-    url = environ.get(MIGRATION_DATABASE_URL, "").strip()
-    if not is_database_url(url):
-        msg = _unwritten(f"{MIGRATION_DATABASE_URL} is missing or not a database URL")
+    mode = cli_database_mode(environ)
+    invalid: list[str] = []
+    url = load_database_url(environ, MIGRATION_DATABASE_URL, mode, invalid=invalid)
+    if invalid:
+        msg = _unwritten(f"{', '.join(invalid)} is missing or not one this environment takes")
         raise _StoppedError(msg)
     try:
-        return _Write(url=url, run_id=run_id(environ))
+        return _Write(url=url, mode=mode, run_id=run_id(environ))
     except ValueError as error:
         msg = _unwritten(str(error))
         raise _StoppedError(msg) from None
@@ -179,7 +187,7 @@ def _reported(args: argparse.Namespace, validation: Validation, out: TextIO) -> 
 
 
 def _write_to_database(write: _Write, plan: ImportPlan, tenant_slug: str) -> Written:
-    engine = import_engine(write.url)
+    engine = import_engine(write.url, write.mode)
     try:
         return write_plan(engine, plan, tenant_slug=tenant_slug, run_id=write.run_id)
     except ImportRefusedError as refused:

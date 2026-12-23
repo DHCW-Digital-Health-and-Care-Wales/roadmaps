@@ -13,6 +13,8 @@
 #   without a Google setting, naming each setting, never its value; with `dev`, it
 #   refuses any Google setting on Cloud Run and the mock off it (STY-124 S1).
 #   scripts/container/verify-dev-stack.sh proves hosted `dev` starting.
+# - STY-254 S2: on Cloud Run the default command refuses a database URL that is not a
+#   remote one verifying its server's certificate, with no password and no other query.
 # - The default command serves editor mode on 0.0.0.0:$PORT with the editor's files and
 #   their header tiers; hosted `dev`'s app command
 #   (infra/envs/dev/containers/roadmaps.json) serves on 0.0.0.0:8000 alone (DEF-048);
@@ -47,10 +49,16 @@ fail() {
   exit 1
 }
 
+# A Cloud SQL URL as Cloud Run takes one (STY-254 S2), at an address reserved for
+# documentation, where nothing answers.
+database="postgresql+psycopg://roadmaps-editor%40example.iam@192.0.2.1/roadmaps"
+verified="sslmode=verify-ca&sslrootcert=/run/roadmaps/server-ca.pem"
+database_url="$database?$verified"
+
 # The editor's settings on its own host, with a Google client whose secret no log line
 # may hold; no database answers. `editor_env` adds production's ROADMAPS_ENV.
 base_env=(
-  --env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps
+  --env "ROADMAPS_DATABASE_URL=$database_url"
   --env ROADMAPS_ALLOWED_HOSTS=editor.example
   --env ROADMAPS_EDITOR_ORIGIN=https://editor.example
   --env ROADMAPS_GOOGLE_CLIENT_ID=verify-client-id
@@ -134,10 +142,21 @@ refuses ROADMAPS_GOOGLE_CLIENT_ID --env K_SERVICE=roadmaps --env ROADMAPS_ENV=de
   --env "$mock_loopback"
 refuses ROADMAPS_LOCAL_MOCK_OIDC_URL --env ROADMAPS_ENV=dev --env "$mock_loopback"
 
-# Starts a container in the background, remembered for clean-up, and sets `started` to
-# its ID: called in this shell, never in a `$(...)` subshell, which would forget it.
+echo "== STY-254 S2: Cloud Run refuses a database URL it cannot send a token to"
+for refused in \
+  "postgresql+psycopg://roadmaps@127.0.0.1/roadmaps?$verified" \
+  "postgresql+psycopg://roadmaps:$planted@192.0.2.1/roadmaps?$verified" \
+  "$database_url&hostaddr=127.0.0.1" \
+  "$database?sslmode=verify-ca" \
+  "$database"; do
+  refuses ROADMAPS_DATABASE_URL "${on_cloud_run[@]}" --env "ROADMAPS_DATABASE_URL=$refused"
+done
+
+# Starts a container in the background with no network but its own loopback, so none asks
+# a build machine's metadata server for a token. It is remembered for clean-up, and
+# `started` set to its ID: called in this shell, never in a `$(...)` subshell, which would forget it.
 start() {
-  started="$(docker run --detach "$@")"
+  started="$(docker run --detach --network none "$@")"
   containers+=("$started")
 }
 
@@ -170,7 +189,7 @@ docker exec --interactive "$sidecar" python - sidecar < "$checks" || fail "hoste
 
 echo "== S2: public mode"
 start --env ROADMAPS_SERVE_MODE=public --env K_SERVICE=roadmaps-public \
-  --env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps \
+  --env "ROADMAPS_DATABASE_URL=$database_url" \
   --env ROADMAPS_ALLOWED_HOSTS=public.example "$image"
 public="$started"
 docker exec --interactive "$public" python - public < "$checks" || fail "public mode"

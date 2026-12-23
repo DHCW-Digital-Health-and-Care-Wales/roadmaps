@@ -2,18 +2,25 @@
 
 Each transaction a session begins carries its tenant and person (ADR-017 _Tenant and
 person_), and each wait its connection meets on the network, a statement or a lock has
-a deadline (ADR-017 _CHO-049 amendments_).
+a deadline (ADR-017 _CHO-049 amendments_). On Cloud Run a connection to Cloud SQL
+authenticates with the service account's own token (ADR-017 _STY-120 amendments_).
 """
 
+import logging
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Annotated, Final
+from typing import Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import Depends, Request
 from psycopg import Connection as DbapiConnection
+from psycopg import OperationalError as DbapiOperationalError
 from psycopg.pq import TransactionStatus
 from sqlalchemy import Connection, Engine, create_engine, event, text
-from sqlalchemy.engine import ExceptionContext
+from sqlalchemy.engine import Dialect, ExceptionContext
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import (
     ORMExecuteState,
     Session,
@@ -22,7 +29,11 @@ from sqlalchemy.orm import (
     with_loader_criteria,
 )
 
+from roadmaps_api.google_metadata import MetadataTokenError, access_token
 from roadmaps_api.models import SoftEndMixin
+from roadmaps_api.settings import DatabaseMode, admits_database_url
+
+logger = logging.getLogger(__name__)
 
 # About two seconds for a pooled connection, a new connection (libpq's floor) and, for
 # the readiness check, its own queries.
@@ -38,6 +49,14 @@ KEEPALIVES: Final = {
     "keepalives_interval": 2,
     "keepalives_count": 3,
 }
+
+# The OAuth scope of a Cloud SQL IAM database login, and of nothing else.
+CLOUD_SQL_LOGIN_SCOPE: Final = "https://www.googleapis.com/auth/sqlservice.login"
+# How long a job goes on starting attempts at a connection, and its pause between two:
+# Google documents Direct VPC egress taking "a minute or more" to pass traffic as a
+# container starts (STY-254 S3).
+CONNECT_RETRY_SECONDS: Final = 180
+CONNECT_RETRY_PAUSE_SECONDS: Final = 5
 
 # The settings ADR-015's row-level security policies read, and the keys of
 # `Session.info` they are taken from.
@@ -97,7 +116,14 @@ ROUTE_DEADLINES: Final = Deadlines(
 JOB_DEADLINES: Final = replace(ROUTE_DEADLINES, statement_timeout_ms=None, lock_timeout_ms=None)
 
 
-def create_database_engine(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> Engine:
+def create_database_engine(
+    url: str,
+    deadlines: Deadlines = ROUTE_DEADLINES,
+    *,
+    mode: DatabaseMode = DatabaseMode.PASSWORD,
+    retry_connect: bool = False,
+) -> Engine:
+    """The engine for a URL of `mode`; `authenticate` says what the last two add."""
     engine = create_engine(
         url,
         # SQL parameters never reach an exception's text, and so never a log line.
@@ -109,7 +135,61 @@ def create_database_engine(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> 
         connect_args=deadlines.connect_args(),
     )
     event.listen(engine, "handle_error", _end_a_connection_left_mid_command)
+    authenticate(engine, url, mode, retry_connect=retry_connect)
     return engine
+
+
+def authenticate(engine: Engine, url: str, mode: DatabaseMode, *, retry_connect: bool) -> None:
+    """In Cloud SQL IAM mode, gives each new connection a fresh token as its password.
+
+    Any other mode's URL holds its own password. The URL is checked here again, so no
+    engine sends a token where the settings did not verify it may go. `retry_connect`, a
+    job's, tries a connection that fails again for a while (`_retried`); a service leaves
+    that to Cloud Run's startup probe.
+    """
+    if mode is not DatabaseMode.CLOUD_SQL_IAM:
+        return
+    if not admits_database_url(url, mode):
+        msg = "A Cloud SQL IAM engine needs a URL that verifies the server's certificate."
+        raise ValueError(msg)
+
+    def connect(
+        dialect: Dialect, _record: object, cargs: list[Any], cparams: dict[str, Any]
+    ) -> DBAPIConnection:
+        def attempt() -> DBAPIConnection:
+            try:
+                cparams["password"] = access_token(CLOUD_SQL_LOGIN_SCOPE)
+            except MetadataTokenError as error:
+                # A connection that could not be made, as SQLAlchemy and `/ready` know it.
+                msg = "No token for the database."
+                raise DbapiOperationalError(msg) from error
+            return dialect.connect(*cargs, **cparams)
+
+        return _retried(attempt) if retry_connect else attempt()
+
+    event.listen(engine, "do_connect", connect)
+
+
+def _retried(attempt: Callable[[], DBAPIConnection]) -> DBAPIConnection:
+    """The connection `attempt` makes, tried again while it fails (STY-254 S3).
+
+    Only the physical connection is tried again, so no statement ever runs twice. The
+    driver does not tell a network not yet up from a refused login, so each is tried until
+    the window closes, then raised.
+    """
+    closes = time.monotonic() + CONNECT_RETRY_SECONDS
+    while True:
+        try:
+            return attempt()
+        except DbapiOperationalError as error:
+            if time.monotonic() + CONNECT_RETRY_PAUSE_SECONDS > closes:
+                raise
+            logger.warning("database.connect_retried", exc_info=error)
+        _pause(CONNECT_RETRY_PAUSE_SECONDS)
+
+
+def _pause(seconds: float) -> None:
+    threading.Event().wait(seconds)
 
 
 def _end_a_connection_left_mid_command(context: ExceptionContext) -> None:

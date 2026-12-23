@@ -358,6 +358,7 @@ BAD = {
     "an editor origin with internal whitespace": ({ORIGIN: "https://api .example"}, [ORIGIN]),
     "an editor origin with a non-http scheme": ({ORIGIN: "ftp://api.example"}, [ORIGIN]),
     "an editor origin with a trailing slash": ({ORIGIN: "https://api.example/"}, [ORIGIN]),
+    "an editor origin with a backslash": ({ORIGIN: "https://api.example\\x"}, [ORIGIN]),
     "an editor origin with userinfo": (
         {ORIGIN: "https://user:SECRET-PASSWORD@api.example"},
         [ORIGIN],

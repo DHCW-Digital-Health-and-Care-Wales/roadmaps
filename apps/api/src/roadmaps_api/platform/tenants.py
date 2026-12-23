@@ -87,15 +87,14 @@ def _new_tenant(job: Job) -> NewTenant:
     provider = arguments["--provider"]
     address = parse_ascii_address(trim(arguments["--email"] or ""))
     reason = _trimmed(arguments["--reason"])
-    domains = _admitted_domains(job, provider)
     invalid = [
         option
         for option, valid in (
             ("--tenant-slug", is_tenant_slug(slug) and slug not in RESERVED_TENANT_SLUGS),
             ("--name-en", _is_name(name_en)),
             ("--name-cy", name_cy is None or _is_name(name_cy)),
-            ("--email", address is not None and _is_admitted(address, domains or ())),
-            ("--provider", domains is not None),
+            ("--email", address is not None and _is_invitable(job, provider, address)),
+            ("--provider", _is_provider(job, provider)),
             ("--reason", reason is None or _is_reason(reason)),
         )
         if not valid
@@ -124,21 +123,25 @@ def _is_reason(value: str) -> bool:
     return 0 < len(value) <= NOTE_MAX_LENGTH and is_storable(value)
 
 
-def _admitted_domains(job: Job, provider: str | None) -> Collection[str] | None:
-    """The email domains `provider` may invite, none for any, or `None` if it is refused.
+def _is_provider(job: Job, provider: str | None) -> bool:
+    """Google, or the mock off Cloud Run; Entra waits for its verified-email decision (D13)."""
+    return provider == OidcProviderId.GOOGLE or (
+        provider == OidcProviderId.LOCAL_MOCK and not job.launch.hosted
+    )
 
-    Entra waits for its verified-email decision (STY-104 D13), and the mock for a hosted
-    use of it. Hosted, Google's are always configured; off Cloud Run they may not be.
+
+def _is_invitable(job: Job, provider: str | None, address: EmailAddress) -> bool:
+    """Whether the provider's domains admit the address (D13).
+
+    Off Cloud Run Google may have none configured, which admits any; hosted, none admits
+    nobody, whatever the command requires of its configuration.
     """
-    if provider == OidcProviderId.GOOGLE:
-        return job.config.google_allowed_hd
-    if provider == OidcProviderId.LOCAL_MOCK and not job.launch.hosted:
-        return LOCAL_MOCK_EMAIL_DOMAINS
-    return None
-
-
-def _is_admitted(address: EmailAddress, domains: Collection[str]) -> bool:
-    return not domains or any(domain_admitted(address.domain, allowed) for allowed in domains)
+    domains: Collection[str] = job.config.google_allowed_hd
+    if provider == OidcProviderId.LOCAL_MOCK:
+        domains = LOCAL_MOCK_EMAIL_DOMAINS
+    elif not domains and not job.launch.hosted:
+        return True
+    return any(domain_admitted(address.domain, allowed) for allowed in domains)
 
 
 def _created(

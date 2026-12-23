@@ -94,7 +94,8 @@ TENANT_SLUG_MAX_LENGTH: Final = 63
 TENANT_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 # The first path segments of the editor's own routes, and the API's: no tenant takes one,
 # or `/#/<slug>/…` would open that page. A new root route in `apps/editor/src/routes/`
-# joins them, in a revision that replaces the constraint (STY-104 D5, D13).
+# joins them, in a revision that replaces the constraint (STY-104 D5, D13;
+# `build/reserved-tenant-slugs.test.ts`).
 RESERVED_TENANT_SLUGS: Final = (
     "account",
     "api",

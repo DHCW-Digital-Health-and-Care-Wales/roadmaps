@@ -1,7 +1,8 @@
 """Runs a platform command's work once `launch` has cleared it (STY-104 D8, D9, D12).
 
-Exits 0 once the work is committed, 2 on an argument it refuses and 1 on anything else,
-which leaves the database as it was. It logs names, IDs and codes alone, in every
+Exits 0 once the work is committed, 2 on an argument it refuses and 1 on anything else.
+Neither of those commits anything, but for a connection lost while the commit is answered,
+when PostgreSQL may have committed. It logs names, IDs and codes alone, in every
 environment, so no argument, token or output reaches a log.
 """
 

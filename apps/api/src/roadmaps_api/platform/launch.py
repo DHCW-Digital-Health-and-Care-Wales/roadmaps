@@ -12,6 +12,7 @@ database driver and the tracer: names alone, never a value.
 import argparse
 import json
 import os
+import re
 import sys
 from collections.abc import Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
@@ -57,6 +58,8 @@ _ALLOWED: Final = frozenset(
         "CLOUD_RUN_TASK_ATTEMPT",
     }
 )
+# A name reported as it came; any other might be a value typed in a name's place.
+_VARIABLE_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}", re.ASCII)
 # No file libpq or a library looks for in a home directory is found there.
 _NO_HOME: Final = "/nonexistent"
 
@@ -164,9 +167,11 @@ def _hosted_refusals(environ: Mapping[str, str]) -> list[str]:
         # Production's rules hold, but this is no job: never a developer's whole shell.
         return [CLOUD_RUN_JOB, ENV]
     invalid = sorted(
-        name
-        for name, value in environ.items()
-        if (value != PINNED[name] if name in PINNED else name not in _ALLOWED)
+        {
+            name if _VARIABLE_NAME.fullmatch(name) else "environment"
+            for name, value in environ.items()
+            if (value != PINNED[name] if name in PINNED else name not in _ALLOWED)
+        }
     )
     if _TASK_COUNT not in environ:
         invalid.append(_TASK_COUNT)

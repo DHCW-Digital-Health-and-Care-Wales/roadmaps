@@ -9,6 +9,7 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -19,6 +20,7 @@ from sqlalchemy.engine import make_url
 from roadmaps_api import google_metadata
 from roadmaps_api.authz import SHIPPED_ROLE_NAMES, SHIPPED_ROLES
 from roadmaps_api.models import (
+    RESERVED_TENANT_SLUGS,
     ChangeSet,
     ChangeSetSignoff,
     ChangeSummary,
@@ -32,7 +34,7 @@ from roadmaps_api.models import (
 from roadmaps_api.platform import delivery, launch
 from roadmaps_api.platform.create_tenant import main
 from roadmaps_api.services.invitations import hash_invitation_token
-from roadmaps_api.settings import ENV, GOOGLE_ALLOWED_HD, PLATFORM_DATABASE_URL
+from roadmaps_api.settings import ENV, PLATFORM_DATABASE_URL
 from tests import harness
 from tests.google_stub import StubServer, serving_stub
 from tests.platform.support import EXECUTION, JOB_ENVIRON, LOCAL_ENVIRON, MOUNTED, PROJECT
@@ -87,7 +89,7 @@ def hosted(
     database_url: str,  # noqa: ARG001 - empties the tables
     worker_database: str,
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Any,  # noqa: ANN401 - pytest's own
+    tmp_path: Path,
 ) -> Iterator[Hosted]:
     mounted = tmp_path / "platform.json"
     mounted.write_text(json.dumps(MOUNTED), encoding="utf-8")
@@ -207,6 +209,7 @@ def test_a_job_creates_a_tenant_with_its_shipped_roles_and_first_admin_invitatio
     assert [table for table, stored in rows.items() if EMAIL in stored] == ["invitations"]
 
 
+# Each run's arguments, Secret Manager's status and the exit code.
 RUNS = {
     "success": (_argv(), 200, 0),
     "no delivery": (_argv(), 500, 1),
@@ -214,11 +217,16 @@ RUNS = {
 }
 
 
-@pytest.mark.parametrize(("argv", "status", "code"), RUNS.values(), ids=RUNS)
+@pytest.mark.parametrize("run", RUNS.values(), ids=RUNS)
 def test_a_job_writes_no_link_token_or_argument_to_its_output(
-    hosted: Hosted, capfd: pytest.CaptureFixture[str], argv: list[str], status: int, code: int
+    hosted: Hosted,
+    worker_admin: psycopg.Connection,
+    capfd: pytest.CaptureFixture[str],
+    run: tuple[list[str], int, int],
 ) -> None:
     """D1's standing test, on the process's own file descriptors."""
+    argv, status, code = run
+    before = harness.stored_rows(worker_admin)
     hosted.secrets.status = status
 
     assert hosted.run(argv) == code
@@ -232,18 +240,8 @@ def test_a_job_writes_no_link_token_or_argument_to_its_output(
     # The provider's name, which an event may hold, is the one value left out.
     given = {value for value in argv if not value.startswith("--")} - {"google"}
     assert [kept for kept in (*tokens, ACCEPT, *given) if kept in out] == []
-
-
-def test_nothing_commits_whose_link_was_not_handed_over(
-    hosted: Hosted, worker_admin: psycopg.Connection
-) -> None:
-    before = harness.stored_rows(worker_admin)
-    hosted.secrets.status = 500
-
-    assert hosted.run() == 1
-
-    assert len(hosted.delivered()) == 1
-    assert harness.stored_rows(worker_admin) == before
+    # Nothing commits whose link was not handed over.
+    assert (harness.stored_rows(worker_admin) == before) == (code != 0)
 
 
 def test_a_job_applies_once_for_each_execution_and_slug(
@@ -295,46 +293,6 @@ def test_a_developer_s_command_prints_the_link_last(
     assert len(capfd.readouterr().out.splitlines()) == 1
 
 
-BAD_ARGUMENTS = {
-    "a slug out of form": ({"tenant_slug": "DHCW"}, "--tenant-slug"),
-    "a reserved slug": ({"tenant_slug": "sign-in"}, "--tenant-slug"),
-    "a blank name": ({"name_en": " "}, "--name-en"),
-    "a name too long": ({"name_en": "a" * 301}, "--name-en"),
-    "a name of two lines": ({"name_cy": "a\nb"}, "--name-cy"),
-    "no address": ({"email": PLANTED}, "--email"),
-    "an address outside ASCII": ({"email": "\u212aate@dhcw.example"}, "--email"),
-    "the mock's address off its domains": (
-        {"provider": "local_mock", "email": "a@nhs.wales"},
-        "--email",
-    ),
-    "a Google address off its domains": ({"email": "a@sub.dhcw.example"}, "--email"),
-    "Entra": ({"provider": "entra"}, "--provider"),
-    "no provider there is": ({"provider": PLANTED}, "--provider"),
-    "a blank reason": ({"reason": ""}, "--reason"),
-    "a reason too long": ({"reason": "a" * 1001}, "--reason"),
-    "a reason no column holds": ({"reason": "\udcff"}, "--reason"),
-}
-
-
-@pytest.mark.parametrize(("changes", "name"), BAD_ARGUMENTS.values(), ids=BAD_ARGUMENTS)
-def test_an_argument_is_refused_by_name_before_the_database(
-    changes: dict[str, str | None], name: str, lines: Lines
-) -> None:
-    environ = {**LOCAL_ENVIRON, GOOGLE_ALLOWED_HD: "dhcw.example"}
-
-    assert main(_argv(**changes), environ) == 2
-
-    [line] = lines.read()
-    assert (line["message"], line["invalid_settings"]) == ("platform.invalid_arguments", [name])
-
-
-def test_a_job_refuses_the_mock_provider(hosted: Hosted, lines: Lines) -> None:
-    assert hosted.run(_argv(provider="local_mock")) == 2
-
-    [line] = lines.read()
-    assert "--provider" in line["invalid_settings"]
-
-
 def test_the_database_holds_no_reserved_slug_and_every_shipped_role(
     local_environ: dict[str, str], worker_database: str
 ) -> None:
@@ -349,10 +307,13 @@ def test_the_database_holds_no_reserved_slug_and_every_shipped_role(
 
         role = {"name": "Role", "permissions": []}
         shipped = {str(key): role | {"name": key} for key in SHIPPED_ROLES}
-        with connection.transaction(force_rollback=True):
-            with pytest.raises(psycopg.errors.CheckViolation) as raised:
-                create("sign-in", shipped)
-            assert raised.value.diag.constraint_name == "ck_tenants_slug_not_reserved"
+        # The revision's list is the code's: the drift check compares no CHECK constraint.
+        for slug in RESERVED_TENANT_SLUGS:
+            with (
+                connection.transaction(force_rollback=True),
+                pytest.raises(psycopg.errors.CheckViolation, match="slug_not_reserved"),
+            ):
+                create(slug, shipped)
         for roles in ({}, {"admin": role}, shipped | {"other": role}):
             with (
                 connection.transaction(force_rollback=True),

@@ -35,13 +35,13 @@ def is_on_cloud_run(environ: Mapping[str, str]) -> bool:
 def run_id(environ: Mapping[str, str]) -> str:
     """The Cloud Run execution a job runs as, or a fresh UUIDv7 outside Cloud Run.
 
-    An execution name Cloud Run never gives, or none on Cloud Run, is refused, never
-    cleaned or made up: it names the actor of every change set the job writes, and joins
-    them to who started it in Cloud Audit Logs (ADR-019 _Platform operators_).
+    On Cloud Run, no execution name, or one it never gives, is refused, never cleaned or
+    made up: it names the actor of every change set the job writes, and joins them to who
+    started it in Cloud Audit Logs (ADR-019 _Platform operators_).
     """
-    execution = environ.get(CLOUD_RUN_EXECUTION)
-    if execution is None and not is_on_cloud_run(environ):
+    if not is_on_cloud_run(environ):
         return str(uuid7())
+    execution = environ.get(CLOUD_RUN_EXECUTION)
     if execution is None or _EXECUTION_NAME.fullmatch(execution) is None:
         msg = f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name"
         raise ValueError(msg)

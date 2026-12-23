@@ -251,6 +251,11 @@ fields without echoing submitted values
 - `MetadataTokenError`, which `STY-254` names to its dependents, is now `MetadataError`,
   since `google_metadata` also answers the project's ID.
 
+- `--help` answers 0 before the environment is checked, on Cloud Run too: it prints fixed
+  text, reads nothing and imports no third-party code.
+- `parse_origin` now refuses a backslash, which a browser reads as a path's start, so the
+  API's own `ROADMAPS_EDITOR_ORIGIN` does too.
+
 ### Contract for dependents
 
 - **A new command (`STY-263`, `STY-259`)** is a console script whose module imports only
@@ -267,7 +272,10 @@ description, options, argv, environ)`, then imports its work and returns
 - Add the command to `platform_commands` in `scripts/container/verify-image.sh`, its
   routine to `PLATFORM_CALLABLE_ROUTINES` and its grants to
   `EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES` in `test_schema_and_privileges.py`, and a
-  run of it to a capture test like `test_create_tenant.py`'s.
+  run of it to a capture test like `test_create_tenant.py`'s. The first command to need
+  that test's `hosted` fixture moves it, with `Hosted`, to a shared module, giving it the
+  command's `main`; `invite-admin` shares `platform/tenants.py`'s provider and address
+  rules, not a copy.
 - `roadmaps_platform_definer` now holds `INSERT` on named columns of `tenants`,
   `tenant_scopes`, `roles`, `role_permissions`, `invitations` and `platform_audit_log`, and
   `SELECT (action, actor_ref)` on `platform_audit_log`, each with its own policy.
@@ -279,17 +287,21 @@ description, options, argv, environ)`, then imports its work and returns
   A job sets one task and none of its own environment variables. One more variable set by
   Cloud Run than its documentation lists, or an image built on another `PATH` or `LANG`,
   stops every command, naming the variable (`STY-261` proves it live).
-- An operator reads the version whose number the `platform.tenant_created` line holds. A
-  commit that fails after delivery leaves a version whose link opens nothing, which carries
-  the same `execution_id` as the version a retry adds, so the line, not the payload alone,
-  says which to use.
+- An operator reads the version whose number the `platform.tenant_created` line holds, not
+  the newest: an execution that failed after delivery leaves a version of its own.
+- **An execution that ends in `platform.failed`, or with no last line, may still have
+  committed**, if the connection or the process was lost as the commit was answered. A
+  later run then answers `execution.already_applied` or `tenant.slug_taken`, and the link
+  is in the version whose payload holds the first run's `execution_id`; if it did not
+  commit, that link opens nothing. `STY-260` sets each job's retries to none, so that one
+  execution delivers once, and its wrapper looks for the version this way.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `apps/api/tests/integration/test_create_tenant.py` (the rows, the replay, the duplicate slug, a failed delivery, the standing capture test of D1)      |
-| S1       | `apps/api/tests/integration/test_schema_and_privileges.py` (`roadmaps_app` refused, the definer's exact grants and policies)                           |
-| S1, S4   | `apps/api/tests/platform/test_delivery.py` (no proxy or redirect, an answer that names no version)                                                     |
-| S4       | `apps/api/tests/platform/test_launch.py`, `test_config.py` (the environment, isolated mode, the mounted file, another project's secret, the arguments) |
-| S4       | `scripts/container/verify-image.sh` (each job's exact command in the built image)                                                                      |
+| Scenario | Held by                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_create_tenant.py` (the rows, the replay, the duplicate slug, a failed delivery, the standing capture test of D1)                         |
+| S1       | `apps/api/tests/integration/test_schema_and_privileges.py` (`roadmaps_app` refused, the definer's exact grants and policies)                                              |
+| S1, S4   | `apps/api/tests/platform/test_delivery.py` (no proxy or redirect, an answer that names no version)                                                                        |
+| S4       | `apps/api/tests/platform/test_launch.py`, `test_config.py`, `test_tenants.py` (the environment, isolated mode, the mounted file, another project's secret, the arguments) |
+| S4       | `scripts/container/verify-image.sh` (each command by its job's exact argv in the built image)                                                                             |

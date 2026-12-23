@@ -48,7 +48,7 @@ class PlatformConfig:
     # Canonical `scheme://host[:port]`, which an invitation's link starts with.
     editor_origin: str
     google_allowed_hd: tuple[str, ...]
-    # `projects/<this job's own>/secrets/platform-operator-output`, only when hosted.
+    # The one output secret, in the job's own project (D8), only when hosted.
     operator_output_secret: str
     # A developer's own machine, the one place a link is printed.
     prints_output: bool
@@ -57,13 +57,14 @@ class PlatformConfig:
 def load_config(started: Launch, *, requires: Collection[str]) -> PlatformConfig:
     """The configuration, or logs the names of what is wrong and raises `SettingsError`.
 
-    `requires` names the keys the command cannot run hosted without. Any other key
-    present is checked too, since every command reads the one file.
+    `requires` names the keys the command cannot run hosted without; off Cloud Run, no
+    output secret is read and Google's domains are optional (D13). Any other key present
+    is checked too, since every command reads the one file.
     """
     values = _mounted() if started.hosted else _local(started.environ)
     mode = DatabaseMode.CLOUD_SQL_IAM if started.hosted else DatabaseMode.PASSWORD
-    required = set(requires) if started.hosted else {"database_url", "editor_origin"}
-    invalid = {key for key in required if key not in values}
+    optional = set() if started.hosted else {"operator_output_secret", "google_allowed_hd"}
+    invalid = set(requires) - optional - values.keys()
 
     database_url = values.get("database_url", "")
     if "database_url" in values and not admits_database_url(database_url, mode):
@@ -80,7 +81,7 @@ def load_config(started: Launch, *, requires: Collection[str]) -> PlatformConfig
         refuse(sorted(key if started.hosted else _VARIABLES[key] for key in invalid))
 
     output_secret = values.get("operator_output_secret", "")
-    if output_secret and not is_own_output_secret(output_secret, project_id()):
+    if output_secret and output_secret != f"projects/{project_id()}/secrets/{OUTPUT_SECRET_ID}":
         refuse(["operator_output_secret"])
     return PlatformConfig(
         database_url=database_url,
@@ -91,11 +92,6 @@ def load_config(started: Launch, *, requires: Collection[str]) -> PlatformConfig
         prints_output=not started.hosted
         and is_local_machine(Environment(started.environ[ENV]), on_cloud_run=False),
     )
-
-
-def is_own_output_secret(name: str, project: str) -> bool:
-    """Whether `name` is the one output secret, in the job's own project (D8)."""
-    return name == f"projects/{project}/secrets/{OUTPUT_SECRET_ID}"
 
 
 def _mounted() -> Mapping[str, str]:

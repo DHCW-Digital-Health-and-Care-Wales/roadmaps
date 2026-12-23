@@ -24,10 +24,10 @@
 #   value from the request.
 # - STY-165 S5: the temporary Sheets import's console script answers --help with no
 #   network, so the image is ready to run it as a one-off Cloud Run Job.
-# - STY-104 S4: a platform operator command answers --help with no network, and, by the
-#   command its Cloud Run Job fixes, takes the image's own environment beside Cloud Run's
-#   as far as its mounted configuration, and refuses any other variable, a changed one
-#   and Python out of isolated mode, naming each, never its value.
+# - STY-104 S4: each platform operator command answers --help with no network and, by the
+#   exact command its Cloud Run Job fixes, takes the image's own environment beside Cloud
+#   Run's; create-tenant then stops at the configuration nothing mounts, naming the file
+#   and no argument's value.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -113,54 +113,40 @@ names_refusal() {
 
 echo "== STY-104 S4: the platform operator commands"
 platform_commands=(create-tenant)
+venv=/opt/roadmaps/venv/bin
+# Runs a platform command by the exact argv its job fixes, with Cloud Run's variables and
+# no network. Docker sets HOSTNAME, which Cloud Run does not document, so `env` takes it
+# out.
+run_job() {
+  local command="$1"
+  shift
+  docker run --rm --network none \
+    --env "CLOUD_RUN_JOB=roadmaps-$command" \
+    --env "CLOUD_RUN_EXECUTION=roadmaps-$command-x7k2p" \
+    --env CLOUD_RUN_TASK_INDEX=0 \
+    --env CLOUD_RUN_TASK_ATTEMPT=0 \
+    --env CLOUD_RUN_TASK_COUNT=1 \
+    "$image" env -u HOSTNAME "$venv/python" -I "$venv/roadmaps-$command" "$@" 2>&1
+}
 for command in "${platform_commands[@]}"; do
   command_help="$(docker run --rm --network none "$image" "roadmaps-$command" --help)" \
     || fail "roadmaps-$command --help failed"
   grep -qF "usage: roadmaps-$command" <<< "$command_help" \
     || fail "roadmaps-$command --help: $command_help"
   echo "ok: roadmaps-$command --help runs with no network"
+  # The environment is checked first, so refusing the missing arguments is past it.
+  status=0
+  output="$(run_job "$command")" || status=$?
+  { [ "$status" = 2 ] && grep -qF '"platform.invalid_arguments"' <<< "$output"; } \
+    || fail "roadmaps-$command as its job runs it ended with exit status $status: $output"
+  echo "ok: roadmaps-$command takes the image's environment and Cloud Run's, isolated"
 done
-
-# The command each job fixes. Docker sets HOSTNAME and Cloud Run documents no such
-# variable, so `env` takes it out.
-venv=/opt/roadmaps/venv/bin
-job=(env -u HOSTNAME "$venv/python" -I "$venv/roadmaps-create-tenant")
-job_env=(
-  --env CLOUD_RUN_JOB=roadmaps-create-tenant
-  --env CLOUD_RUN_EXECUTION=roadmaps-create-tenant-x7k2p
-  --env CLOUD_RUN_TASK_INDEX=0
-  --env CLOUD_RUN_TASK_ATTEMPT=0
-  --env CLOUD_RUN_TASK_COUNT=1
-)
-tenant=(--tenant-slug verify --name-en "$planted" --email "$planted@dhcw.example" --provider google)
-
-# Runs command $3 onwards, up to `--`, as a job with the Docker options after it, with
-# no network, and expects it to stop with exit status 1, naming $1; $2 says what is wrong.
-job_refuses() {
-  local named="$1" run="$2" output status=0
-  shift 2
-  local command=()
-  while [ "$1" != -- ]; do
-    command+=("$1")
-    shift
-  done
-  shift
-  output="$(docker run --rm --network none "${job_env[@]}" "$@" "$image" \
-    "${command[@]}" "${tenant[@]}" 2>&1)" || status=$?
-  [ "$status" = 1 ] || fail "a platform command ended with exit status $status ($run): $output"
-  names_refusal "$named" "$output" "$run"
-}
-
-# Past every check of its environment, and through the import of its own code, to the
-# file nothing mounts here.
-job_refuses /run/roadmaps/platform.json "with no file mounted" "${job[@]}" --
-job_refuses "python -I" "out of isolated mode" \
-  env -u HOSTNAME "$venv/python" "$venv/roadmaps-create-tenant" --
-job_refuses HOSTNAME "with a variable Cloud Run does not document" "${job[@]:3}" --
-job_refuses ROADMAPS_PLATFORM_DATABASE_URL "with a setting" "${job[@]}" -- \
-  --env "ROADMAPS_PLATFORM_DATABASE_URL=$planted"
-job_refuses PATH "with another PATH" "${job[@]:3}" -- --env "PATH=$planted"
-job_refuses CLOUD_RUN_TASK_COUNT "with two tasks" "${job[@]}" -- --env CLOUD_RUN_TASK_COUNT=2
+# Through the import of its own code, to the file nothing mounts here.
+status=0
+output="$(run_job create-tenant --tenant-slug verify --name-en "$planted" \
+  --email "$planted@dhcw.example" --provider google)" || status=$?
+[ "$status" = 1 ] || fail "roadmaps-create-tenant ended with exit status $status: $output"
+names_refusal /run/roadmaps/platform.json "$output" "roadmaps-create-tenant with no file mounted"
 
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and

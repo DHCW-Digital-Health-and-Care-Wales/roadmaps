@@ -24,6 +24,7 @@ from roadmaps_api.sheets_import.cli import (
 from roadmaps_api.sheets_import.failures import MESSAGES, ReadFailure
 from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
 from tests.sheets_import.support import FakeOpener, FakeResponse
+from tests.support import CLOUD_SQL_URL
 
 FIXTURES: Final = str(Path(__file__).parents[4] / "fixtures" / "sheets")
 NOW: Final = datetime(2026, 12, 9, 12, tzinfo=UTC)
@@ -119,7 +120,11 @@ WRITE_REFUSALS = {
     ),
     "a Cloud Run execution name a run reference cannot hold": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
-        {**WRITE_ENVIRON, CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}"},
+        {
+            MIGRATION_DATABASE_URL: CLOUD_SQL_URL,
+            "CLOUD_RUN_JOB": "a-job",
+            CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}",
+        },
         f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name",
     ),
     "skipping quarantined rows on a dry run": (

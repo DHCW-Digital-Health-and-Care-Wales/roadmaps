@@ -674,15 +674,16 @@ def has_space_or_control(raw: str) -> bool:
 def parse_origin(raw: str) -> ParsedOrigin | None:
     """Parses a bare `scheme://host[:port]` origin into `ParsedOrigin`.
 
-    Refuses any path (including a trailing slash), query, fragment, userinfo, wildcard,
-    whitespace, control character or malformed/zero port. Lowercases scheme and host and
-    strips default `:80`/`:443` ports for exact string matching (STY-105 D7).
+    Refuses any path (including a trailing slash, or a backslash, which a browser reads as
+    one), query, fragment, userinfo, wildcard, whitespace, control character or
+    malformed/zero port. Lowercases scheme and host and strips default `:80`/`:443` ports
+    for exact string matching (STY-105 D7).
     """
     if not raw or "://" not in raw or "?" in raw or "#" in raw or has_space_or_control(raw):
         return None
     raw_scheme, rest = raw.split("://", 1)
     scheme = raw_scheme.lower()
-    if scheme not in _DEFAULT_PORTS or not rest or "/" in rest or "@" in rest or "*" in rest:
+    if scheme not in _DEFAULT_PORTS or not rest or any(ch in rest for ch in "/\\@*"):
         return None
     try:
         parts = urlsplit(f"{scheme}://{rest}")

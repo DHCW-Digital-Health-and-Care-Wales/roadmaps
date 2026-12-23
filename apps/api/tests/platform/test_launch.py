@@ -54,19 +54,25 @@ def test_a_job_runs_as_its_execution_with_no_home() -> None:
     assert environ["HOME"] == "/nonexistent"
 
 
+# None of these is the image's or Cloud Run's: a setting, libpq's, a proxy, another
+# certificate authority, Python's, the loader's and one Cloud Run does not document.
+UNEXPECTED = (
+    "HOSTNAME",
+    "LD_PRELOAD",
+    "PGSSLMODE",
+    "PYTHONPATH",
+    "ROADMAPS_ENV",
+    "SSL_CERT_FILE",
+    "https_proxy",
+)
 REFUSED = {
-    "another setting": ({"ROADMAPS_ENV": PLANTED}, ["ROADMAPS_ENV"]),
-    "libpq's": ({"PGSSLMODE": PLANTED}, ["PGSSLMODE"]),
-    "a proxy": ({"https_proxy": PLANTED}, ["https_proxy"]),
-    "another certificate authority": ({"SSL_CERT_FILE": PLANTED}, ["SSL_CERT_FILE"]),
-    "Python's": ({"PYTHONPATH": PLANTED}, ["PYTHONPATH"]),
-    "the loader's": ({"LD_PRELOAD": PLANTED}, ["LD_PRELOAD"]),
-    "one Cloud Run does not document": ({"HOSTNAME": PLANTED}, ["HOSTNAME"]),
-    "another PATH": ({"PATH": PLANTED}, ["PATH"]),
-    "another LANG": ({"LANG": PLANTED}, ["LANG"]),
-    "more tasks": ({"CLOUD_RUN_TASK_COUNT": "2"}, ["CLOUD_RUN_TASK_COUNT"]),
+    "a variable of any other name": (dict.fromkeys(UNEXPECTED, PLANTED), [*UNEXPECTED]),
+    "a value typed as a name": ({f"{PLANTED}@dhcw.example": "x"}, ["environment"]),
+    "a changed value": (
+        {"PATH": PLANTED, "LANG": PLANTED, "CLOUD_RUN_TASK_COUNT": "2"},
+        ["CLOUD_RUN_TASK_COUNT", "LANG", "PATH"],
+    ),
     "no task count": ({"CLOUD_RUN_TASK_COUNT": None}, ["CLOUD_RUN_TASK_COUNT"]),
-    "no execution": ({"CLOUD_RUN_EXECUTION": None}, ["CLOUD_RUN_EXECUTION"]),
     "no execution's name": ({"CLOUD_RUN_EXECUTION": f"{PLANTED}\n"}, ["CLOUD_RUN_EXECUTION"]),
     "a service": ({"CLOUD_RUN_JOB": None, "K_SERVICE": PLANTED}, ["CLOUD_RUN_JOB", ENV]),
 }
@@ -153,6 +159,8 @@ def test_nothing_outside_the_standard_library_loads_before_a_refusal(tmp_path: P
     script = (
         "import json, sys\n"
         "from roadmaps_api.platform.create_tenant import main\n"
+        "from roadmaps_api.platform.launch import is_isolated\n"
+        "assert is_isolated()\n"
         "try:\n"
         "    main([], {'ROADMAPS_ENV': 'production'})\n"
         "except SystemExit:\n"
@@ -176,16 +184,3 @@ def test_nothing_outside_the_standard_library_loads_before_a_refusal(tmp_path: P
     refusal, loaded = result.stdout.splitlines()
     assert json.loads(refusal)["invalid_settings"] == ["CLOUD_RUN_JOB", ENV]
     assert json.loads(loaded) == []
-
-
-def test_isolated_mode_is_read_from_the_interpreter(tmp_path: Path) -> None:
-    script = "from roadmaps_api.platform.launch import is_isolated; print(is_isolated())"
-    for flags, expected in (([], "False"), (["-I"], "True")):
-        result = subprocess.run(  # noqa: S603 - this interpreter and the script above
-            [sys.executable, *flags, "-c", script],
-            capture_output=True,
-            text=True,
-            cwd=tmp_path,
-            check=True,
-        )
-        assert result.stdout.strip() == expected

@@ -344,11 +344,11 @@ serve() {
 }
 
 # Takes every ROADMAPS_ setting a developer exported out of this shell, for a command that
-# refuses to start with one it does not read.
+# refuses to start with one it does not read, leaving the one named $1, if any.
 unset_settings() {
-  local name
+  local keep="${1:-}" name
   while IFS= read -r name; do
-    unset "$name"
+    [ "$name" = "$keep" ] || unset "$name"
   done < <(compgen -e | grep '^ROADMAPS_' || true)
 }
 
@@ -528,7 +528,8 @@ case "${1:-}" in
     if [ "${1:-}" = "--" ]; then
       shift
     fi
-    unset_settings
+    # The one setting of a developer's own it reads: the domains Google may invite.
+    unset_settings ROADMAPS_GOOGLE_ALLOWED_HD
     cd "$API_DIR"
     # Only this command's environment holds the platform login (STY-104 D8).
     ROADMAPS_ENV=local ROADMAPS_PLATFORM_DATABASE_URL="$(platform_url "$DEV_DATABASE")" \

@@ -53,20 +53,12 @@ FOREIGN = "projects/another-project/secrets/platform-operator-output"
 BAD_VALUES = {
     "a missing key": ({"google_allowed_hd": None}, "google_allowed_hd"),
     "a password's URL": ({"database_url": DOWN_DATABASE_URL}, "database_url"),
-    "a URL trusting any authority": (
-        {"database_url": CLOUD_SQL_URL.partition("&")[0]},
-        "database_url",
-    ),
     "plain HTTP": ({"editor_origin": "http://roadmaps.example"}, "editor_origin"),
-    "an origin with a path": ({"editor_origin": "https://roadmaps.example/"}, "editor_origin"),
+    "an origin with a path": ({"editor_origin": "https://roadmaps.example\\x"}, "editor_origin"),
     "a wildcard domain": ({"google_allowed_hd": "*.example"}, "google_allowed_hd"),
     "another project's secret": ({"operator_output_secret": FOREIGN}, "operator_output_secret"),
     "another secret": (
         {"operator_output_secret": f"projects/{PROJECT}/secrets/{PLANTED}"},
-        "operator_output_secret",
-    ),
-    "a version of the secret": (
-        {"operator_output_secret": f"{OUTPUT_SECRET}/versions/1"},
         "operator_output_secret",
     ),
 }

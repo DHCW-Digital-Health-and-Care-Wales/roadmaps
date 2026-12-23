@@ -52,7 +52,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 5. **Sign in**: the first Admin opens the invitation, signs in with Google, sees the empty
    tenant, invites a second Admin and signs out. The old session no longer works.
 6. **Reset when testing ends**: confirm the locked export holds the period's sign-ins and
-   operator actions, restore the clean backup, migrate, run `STY-261`'s checks after a
+   operator actions, take the record of who each ID was if `STY-267` question 4 settled on
+   one, restore the clean backup, migrate, run `STY-261`'s checks after a
    restore, and confirm the tenant has gone.
 7. **Retire the reset**: delete the clean backup and the reset role. Record from a fresh
    access inventory, before `STY-122` creates `dhcw`, that both are absent and that nobody
@@ -77,7 +78,7 @@ agent session can reach (`STY-121` D2).
   `platform_audit_log`, is not material to the 2026-12-15 Phase 1 sign-off and does not
   reopen it (`identity-threat-model.md` §7, reopen rule): sign-in and its controls are
   unchanged, and `STY-267`'s locked export keeps the record. How complete that record must
-  be is still `STY-267`'s to settle.
+  be is still for `STY-267` question 4 to settle.
 
 ## Out of scope
 

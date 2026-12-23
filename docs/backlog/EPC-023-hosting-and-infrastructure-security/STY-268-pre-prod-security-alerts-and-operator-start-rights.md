@@ -45,13 +45,14 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   grant of a start right.
 - **Database alerts**: any `cloudsql.instances.restoreBackup` call, `ALLOW_DATA_API` being
   turned on, and a new Cloud SQL user.
-- **Alerts on the controls themselves**, in both projects: any change to log sinks,
+- **Alerts on the controls themselves**, in `pre-prod`, and in `prod`'s project for the
+  controls behind `STY-265`'s access and DNS alerts there: any change to log sinks,
   exclusions, log buckets or the Data Access audit-log settings, to alert policies,
   notification channels or log-based metrics, and to the promotion trigger or its secret, so
   nobody can quietly switch off the record or the warning. `policy-check` also asserts that
   they exist.
 - **Routing for other stories' alerts**: `STY-265`'s started-promotion, IAM, approval and
-  DNS change alerts in both projects, and `STY-267`'s purge and unread-secret alerts.
+  DNS change alerts, `prod`'s project included, and `STY-267`'s purge and unread-secret alerts.
 - **Start rights**: replace `STY-261`'s temporary operator grants with the chosen model,
   covering job start, reading and destroying `platform-operator-output`, and `STY-261`'s reset
   role; and finish the break-glass runbook beside `infra/scripts/run-platform-job.sh`.
@@ -68,4 +69,5 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 
 ## Out of scope
 
-- DHCW security monitoring as a destination, and `prod`'s alerts and start rights (`STY-122`).
+- DHCW security monitoring as a destination, and `prod`'s other alerts and its start rights
+  (`STY-122`).

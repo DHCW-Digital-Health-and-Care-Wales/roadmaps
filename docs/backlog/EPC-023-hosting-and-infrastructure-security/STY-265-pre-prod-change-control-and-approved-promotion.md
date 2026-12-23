@@ -58,8 +58,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   the Cloud Build API, create both out of band, keep them out of Terraform state, and
   document their rotation.
 - **Separate identities**: one for the checks, one that renders the Cloud Deploy release and
-  one that migrates and deploys. The first two run before approval and hold no Cloud Run,
-  write or invoke, migration, build-submission or token-creation rights. Nothing from the
+  one that migrates and deploys. The first two run before approval and hold no
+  right to change or invoke Cloud Run services or jobs, and no migration, build-submission
+  or token-creation rights. Nothing from the
   payload, from `dev` or from the released commit runs under the deploy identity before
   approval. `policy-check` asserts the bindings, and a live attempt to deploy without
   approval is refused.

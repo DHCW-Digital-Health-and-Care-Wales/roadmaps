@@ -34,8 +34,8 @@ Promotes to `Needs grilling` once `STY-260` is delivered, to settle with DHCW:
 3. **How long raw request logs are kept**: they carry IP addresses and sign-in callback codes,
    and `STY-257` keeps them for 30 days in a restricted, unlocked bucket.
 4. **Whether logs alone are a full enough lasting record**. They name people by ID, and
-   `STY-269` wipes the tables that say who an ID was. The alternative is a restricted copy
-   of the audit rows taken before that reset.
+   `STY-269` wipes the tables that say who an ID was. The alternative is to keep a
+   restricted record of which person each ID was, taken before that reset.
 
 ## Rough shape of the work
 

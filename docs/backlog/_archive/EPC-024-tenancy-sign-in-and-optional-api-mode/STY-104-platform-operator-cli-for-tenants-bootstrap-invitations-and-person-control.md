@@ -254,8 +254,9 @@ fields without echoing submitted values
   text, reads nothing and imports no third-party code.
 - `parse_origin` now refuses a backslash, which a browser reads as a path's start, and a
   host that is neither an IP address nor an ASCII DNS name (an international name is given
-  in its `xn--` form), for every caller: whatever reads `ROADMAPS_EDITOR_ORIGIN`, the local
-  mock provider's URL, and the discovery endpoints the API uses to sign a person in.
+  in its `xn--` form), for every caller: whatever reads `ROADMAPS_EDITOR_ORIGIN`, a hosted
+  job's mounted `editor_origin`, the local mock provider's URL, and the discovery endpoints
+  the API uses to sign a person in.
 
 ### Contract for dependents
 

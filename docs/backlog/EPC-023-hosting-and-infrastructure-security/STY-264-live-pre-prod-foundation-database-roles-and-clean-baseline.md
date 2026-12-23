@@ -1,7 +1,7 @@
 # STY-264: Live `pre-prod` foundation, database roles and clean baseline backup
 
 - **Status**: Proposed — split from `STY-258` S1, S2 and S4 (owner, 2026-12-23); follows
-  `STY-256`
+  `STY-256`, and waits on external `NS` publication and any org-policy change DHCW must make
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -107,6 +107,9 @@ for `pre-prod`) are updated without touching §7.
 - **D3** (owner, `STY-258` D1 and D2): zero real data and zero invitations; full `STY-121`
   D2 host isolation applies; passwordless Data API is tried first, checking
   `cloudsqlsuperuser` attributes and single-transaction execution before any fallback.
+- **D4** (agent, 2026-12-23, security review): S4 records its after-inventory privately, the
+  baseline backup's identity, time and location included, and Delivery names the `main`
+  commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
 
 ## Out of scope
 

@@ -26,7 +26,7 @@ route or wire-contract change.
 
 ## Acceptance criteria
 
-### S1: Promote an existing active member on platform Admin invitation redemption (STY-104 S5, D10)
+### S5: Promote an existing active member on platform Admin invitation redemption (STY-104 S5, D10)
 
 **Given** a tenant with an existing active member (e.g. a Product Lead with active roadmap
 assignments and a scratch, or an existing Admin) and a pending platform-issued Admin
@@ -49,9 +49,10 @@ while keeping their scratches, marks the invitation redeemed, and issues a new s
 ## Decisions
 
 - **D1** (owner, 2026-12-23, refine-sizing 1a): move `STY-104` S5 verbatim into this story
-  as S1, ahead of and independent of the platform CLI. `STY-104` D10 still settles the
+  under its own number, ahead of and independent of the platform CLI. `STY-104` D10 still settles the
   mechanism: the email check before the membership branch, the no-op `UPDATE` skipped when
   already Admin, the lock order, and the exact grants and policies.
+  `STY-258` D3's Phase 1 sign-off answer already covers this promotion.
 
 ## Out of scope
 

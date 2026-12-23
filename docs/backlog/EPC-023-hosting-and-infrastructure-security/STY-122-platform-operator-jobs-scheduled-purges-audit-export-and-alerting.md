@@ -88,7 +88,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   once purges, the ~24-hour Secret Manager backstop, 2-year export and alerting run in
   `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW Google Workspace
   sign-in (`STY-121` stops short of it), and prove live platform-Admin member promotion
-  (`STY-262` S1), `lookup-person` hit, `disable-person`, `enable-person`, and
+  (`STY-262` S5), `lookup-person` hit, `disable-person`, `enable-person`, and
   `remove-identity` last-identity refusal against real Phase 1 single-identity accounts
   (live multi-identity `remove-identity` success runs in `EPC-028` once Phase 2 Entra
   linking is live; live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` query-string

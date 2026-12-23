@@ -136,7 +136,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | STY-104 | [Platform operator CLI runner, out-of-band link delivery and tenant creation](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)                                                                    | API                                                           | STY-102, STY-103, STY-106, STY-254 |       |
 | STY-262 | [Promote an existing member who redeems a platform Admin invitation](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)                                                                                     | API                                                           | STY-173                            |       |
 | STY-263 | [Platform operator CLI to reissue Admin invitations and revoke open ones](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                                                                                           | API                                                           | STY-104, STY-262                   |       |
-| STY-259 | [Platform operator CLI for person lookup, disable/enable and identity removal](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)                                                                  | API                                                           | STY-104                            |       |
+| STY-259 | [Platform operator CLI for person lookup, disable/enable and identity removal](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)                                                                  | API                                                           | STY-104, STY-263                   |       |
 | STY-105 | [Route authorisation policy, tenant dependency and same-origin guard](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-105-route-authorisation-policy-tenant-dependency-and-same-origin-guard.md)                          | API                                                           | STY-103                            | ✅    |
 | STY-106 | [OIDC sign-in, server-side sessions, local mock provider and `/me`](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-106-oidc-sign-in-server-side-sessions-local-mock-provider-and-me.md)                                  | API + Infrastructure + CI/CD                                  | STY-093, STY-102, STY-103, STY-105 | ✅    |
 | STY-107 | [Editor optional API mode, reshaped AuthClient and stub roadmap repository](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-107-editor-optional-api-mode-reshaped-auth-client-and-stub-roadmap-repository.md)             | Domain + Infrastructure + Features/UI + i18n (en + cy)        | STY-106                            | ✅    |
@@ -159,7 +159,7 @@ flowchart LR
   STY173["STY-173 (EPC-025) Redemption"] --> STY262["STY-262 Promote member on redemption"]
   STY104 --> STY263["STY-263 invite-admin & revoke-invitation"]
   STY262 --> STY263
-  STY263 -.-> STY259
+  STY263 --> STY259
   STY104 --> STY259["STY-259 Person lookup, disable/enable & remove-identity"]
   STY106 --> STY107["STY-107 Editor API mode & stub"]
   STY107 --> STY109["STY-109 Editor sign-in & account UI"]

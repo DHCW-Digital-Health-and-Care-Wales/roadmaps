@@ -90,7 +90,7 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
 
 ### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8)
 
-**Given** S2–S3 complete
+**Given** S1–S3 complete
 **When** temporary operator roles are removed and before/after inventories are compared
 **Then** full project IAM policies, service accounts, user-managed keys (`0`), state and
 config bucket IAM, Artifact Registry repository IAM, restricted log-bucket IAM, Secret
@@ -143,12 +143,18 @@ lessons and verified threat-model rows are updated without touching §7.
 - **D5** (owner, 2026-12-23, refine-sizing 2a): move the live foundation to
   [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): S1
   whole; S2's `bootstrap.sql`, caller-role grants, Data API shutdown and fallback; S4's
-  `STY-240` runbook entry; and D4's five grants and baseline backup. All moved wording is
-  kept. S4 stays here as the final inventory over both sessions, and `STY-264` runs its own
-  clean-up.
-- **D6** (agent, 2026-12-23): `STY-264`'s baseline must match this story's roles. If
-  `bootstrap.sql` or a database login changed after it was taken, re-run the change and
-  retake the baseline before `api:migrate`, while the database is still empty.
+  `STY-240` runbook entry; and D4's single admin session, five grants and baseline backup,
+  which no longer happen here. The hard dependency on `STY-264` satisfies S4's "S1".
+- **D6** (agent, 2026-12-23, security review): before any apply, compare live `pre-prod` with
+  `STY-264`'s privately recorded after-inventory (IAM, service accounts, keys, SQL users and
+  `cloudsqlsuperuser` members, `DISALLOW_DATA_API`, and the baseline backup's identity, time
+  and location) and stop on any difference. S4 compares against `STY-264`'s "before", so
+  nothing changed while `pre-prod` stood idle passes as the baseline.
+- **D7** (agent, 2026-12-23, security review): if `bootstrap.sql` or a database login changed
+  since the commit `STY-264` recorded, repeat `STY-264` S2 and S3 whole and in order before
+  `api:migrate`, while the database is still empty, then delete the superseded backup and
+  confirm its absence in S4. The retaken backup is then `STY-264`'s baseline wherever a
+  record names it.
 
 ## Out of scope
 

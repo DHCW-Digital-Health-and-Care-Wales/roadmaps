@@ -8,7 +8,7 @@
 - **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared platform CLI runner, mounted config loader, audit logging and Secret
   Manager output delivery), [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
-  (preferred order — `invite-admin` recovers a tenant whose last Admin is disabled)
+  (hard — `invite-admin` recovers a tenant whose last Admin is disabled, `STY-104` D7)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Linking
   identities and the move to Entra, §STY-104 / STY-259 amendments; ADR-019 §Platform
   operators, §STY-104 / STY-259 amendments

@@ -214,8 +214,10 @@ fields without echoing submitted values
   [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (building D10); S2 and S6 move to
   [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
-  D11 and the `invite-admin` parts of D6, D13 and D15). S1 and S4 stay, with the shared
-  runner and delivery of D8, D9, D12 and D16 proven through `create-tenant`.
+  D11 and the `invite-admin` parts of D6, D13 and D15). S1 and S4 stay (D14 already
+  moved S3), with the shared runner and delivery of D8, D9, D12 and D16 proven through
+  `create-tenant`. Where D9 and D14 place `invite-admin` and `revoke-invitation` here, this
+  entry supersedes them.
 
 ## Out of scope
 

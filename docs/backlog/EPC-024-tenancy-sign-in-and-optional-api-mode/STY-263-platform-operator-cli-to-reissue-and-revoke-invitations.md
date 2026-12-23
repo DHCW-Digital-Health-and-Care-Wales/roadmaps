@@ -31,7 +31,14 @@ real-PostgreSQL integration tests running as the platform login role. No HTTP ro
 
 ## Acceptance criteria
 
-### S1: Issue a replacement Admin invitation (STY-104 S2)
+### S1: Only the platform role can call these procedures (STY-104 S1's caller clause)
+
+**Given** the `invite-admin` and `revoke-invitation` platform procedures
+**When** `roadmaps_app` calls either one
+**Then** it is refused
+**And** `roadmaps_platform` holds `EXECUTE` alone, with zero direct table grants
+
+### S2: Issue a replacement Admin invitation (STY-104 S2)
 
 **Given** an existing tenant
 **When** an operator runs the `invite-admin` command with the tenant slug, email,
@@ -40,7 +47,15 @@ provider and execution ID
 operation in `platform_audit_log`, and hands back the one-time link once via the same
 channel as S1
 
-### S2: Revoke any open invitation in a tenant (STY-104 S6, D11)
+### S4: Fail-closed environment and argument validation (STY-104 S4, for these two commands)
+
+**Given** `roadmaps-invite-admin` or `roadmaps-revoke-invitation`
+**When** invoked with an unexpected environment variable set, missing required argument or
+invalid email/slug
+**Then** it exits non-zero, writes nothing to the database, and logs only allow-listed
+fields without echoing submitted values
+
+### S6: Revoke any open invitation in a tenant (STY-104 S6, D11)
 
 **Given** an existing tenant holding an unrevoked, unredeemed, unexpired invitation
 (platform-issued or person-issued)
@@ -51,26 +66,26 @@ channel as S1
 writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 **And** a subsequent `roadmaps-invite-admin` for that email succeeds
 
-### S3: Fail-closed environment and argument validation (STY-104 S4, for these two commands)
+## Tests
 
-**Given** `roadmaps-invite-admin` or `roadmaps-revoke-invitation`
-**When** invoked with an unexpected environment variable set, missing required argument or
-invalid email/slug
-**Then** it exits non-zero, writes nothing to the database, and logs only allow-listed
-fields without echoing submitted values
+- The fd 1/2 capture test (`STY-104` D9) covers `invite-admin` on success and failure.
+- `verify-image.sh` runs each command's exact isolated argv (`STY-104` D8) as well as
+  `--help`.
+- `test_schema_and_privileges.py` asserts S1's grants and the definer's own.
+- A PostgreSQL integration test covers demote → `invite-admin` → restore (`STY-104` D6).
 
 ## Decisions
 
 - **D1** (owner, 2026-12-23, refine-sizing 1a): move `STY-104` S2 and S6 verbatim into this
-  story as S1 and S2, so the shared runner and Secret Manager delivery are reviewed with
-  `create-tenant` alone. S3 holds `STY-104` S4 for these two commands. S1's "same channel
-  as S1" means `STY-104` S1's.
+  story, so the shared runner and Secret Manager delivery are reviewed with `create-tenant`
+  alone. Scenarios keep their `STY-104` numbers: S1 and S4 hold the parts of those two that
+  apply to these commands, and S2's "same channel as S1" means `STY-104` S1's.
 - **D2** (owner, 2026-12-23, refine-sizing 1a): these `STY-104` decisions are built here:
-  D6's valid-pending refusal and automatic revocation of inviter-invalidated rows, with its
-  demote → `invite-admin` → restore test; D11 (`revoke-invitation`'s arguments and reach);
-  D13's bypass of `PENDING_LIMIT`; and D15's reuse of `public.lookup_invitation`. D8, D9,
-  D12, D13 and D16 bind both commands through `STY-104`'s runner (no `--execution-id`, so
-  S1's execution ID is the runner's).
+  D6's valid-pending refusal and automatic revocation of inviter-invalidated rows, D11,
+  D13's bypass of `PENDING_LIMIT` and D15's reuse of `public.lookup_invitation`. These also
+  bind both commands: D1 (no link on `stdout` or `stderr`), D2 (platform actor and execution
+  columns), D8, D9, D12 (no `--execution-id`: the runner supplies S2's), D13, D15's replay
+  refusal and D16.
 
 ## Out of scope
 

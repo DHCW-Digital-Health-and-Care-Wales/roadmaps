@@ -14,10 +14,9 @@
   lost-answer replay ahead of `STY-248` and `STY-271` retired-reference handling split
   ahead of `STY-247`), UX prototype gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; Steps 1–16 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
+  bypasses agreed; all 17 steps (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
   `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-245`,
-  `STY-246`, `STY-271`, `STY-247`) are `Proposed`, and `STY-253` (Step 17) awaits final
-  story grilling
+  `STY-246`, `STY-271`, `STY-247`, `STY-253`) are `Proposed`
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -90,10 +89,10 @@ review):
   `Display preview`, in-panel `Change` confirmation (including adding
   `GET /families/{id}/usage` in `STY-242`), dedicated conflict-only panel review and
   calm browsing cards. `STY-242`–`STY-244` are grilled and `Proposed` with it in hand.
-  Steps 1–16 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`, `STY-242`, `STY-243`,
-  `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-245`, `STY-246`, `STY-271`,
-  `STY-247`) are `Proposed` (`CHO-143` has zero API dependency and may land even before
-  `CHO-082`), and Step 17 (`STY-253`, once grilled and `STY-252` lands) can run
+  All 17 steps (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`, `STY-242`,
+  `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-245`, `STY-246`,
+  `STY-271`, `STY-247`, `STY-253`) are `Proposed` (`CHO-143` has zero API dependency and
+  may land even before `CHO-082`), and Step 17 (`STY-253`, once `STY-252` lands) can run
   independently of the shared-lists UI stories.
 - **Organisation identity refactor before tag-history decoupling and list caps (`DEF-065`
   → `CHO-134` → `CHO-082`)**: `DEF-065` lands ahead of `CHO-134` to add immutable
@@ -132,6 +131,17 @@ review):
   shared draft as `{ id, name }`, active-only with no query params, ordered by distinct
   non-retired roadmap count descending then `lower(btrim(name_en)), id` (`STY-252`
   D2–D6).
+- **Settled in `STY-253` grilling (owner, 2026-12-23)**: wire `GET /tags` via required
+  `RoadmapRepository.listTags()` (`null` in Sheets mode with zero calls), fetched lazily
+  when `useItemDialog` opens (`canEdit`) and invalidated fire-and-forget (cancelling any
+  overlapping in-flight read first) on Save, `More → Refresh` and
+  `consumedUncertainSaves`; render two labelled groups in API-mode `TagsField` (**"Used
+  elsewhere in this roadmap"** uncapped, then **"Other tags in use"** capped at `10`
+  empty and filtered, prefix-first via `searchKey`, tenant canonical spelling winning
+  with one source-neutral respelt note, keeping Sheets mode unchanged); and collapse
+  internal whitespace on imported English and Welsh tag names in `roadmaps-import-sheets`
+  (`items.py`, after raw separator/storability checks) so tag picking stays purely
+  name-based through `POST /tags` (`STY-253` D3–D6).
 - **Settled in `STY-247` grilling (owner, 2026-12-23)**: split retired-reference handling
   into prerequisite `STY-271` ahead of `STY-247` — `ApiRoadmapRepository.listCategories()` /
   `listOrganisations()` fetch `?includeRetired=true` on the existing single cache keys with
@@ -219,7 +229,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 14   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows and side-panel forms on the shared port (three bilingual pairs per `shared-lists-ux-analysis`, `DEF-065` abbreviation/short-name checks, consequence-partitioned usage confirmation, write holds, `ADR-014` amendment and E2E; `Proposed`).                                                                                  |
 | 15   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-271](../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)           | Unified `?includeRetired=true` list reads, required `retiredAt`, `activeEntries()`, calm `4A` browsing, draft-held vs scratch/new-item retired options & hints, structured `ConflictReviewDialog` and item-named `not-listed` notices (`Proposed`).                                                                                                  |
 | 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)         | Admin retire/reinstate pinned scrollable dialogs, `Active \| Retired` `SegmentedSwitch` (read-only for API Leads/Viewers when `> 0`), `Retired <date>` rows, `409` retired-match & `404` guidance, glossary update and full-stack E2E (`Proposed`).                                                                                                  |
-| 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                            | Grill and wire `GET /tags` into API-mode item tag suggestions so Leads reuse organisation-wide tags (can land any time after Step 9 `STY-252`).                                                                                                                                                                                                      |
+| 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                            | Wire `GET /tags` into API-mode item tag suggestions (two-group UI, 10-item cap, prefix-first `searchKey` and importer tag-whitespace collapsing; `Proposed` — can land any time after Step 9 `STY-252`).                                                                                                                                             |
 
 ## Bypassed by this slice
 

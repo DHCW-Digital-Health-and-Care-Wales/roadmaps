@@ -19,11 +19,11 @@ def failure(answer: dict[str, Any]) -> str | None:
     """Why the SQL did not run whole, or None if it did."""
     for note in answer.get("messages", []):
         if note.get("severity") in ("ERROR", "FATAL", "PANIC"):
-            return str(note.get("message"))
+            return note.get("message") or note["severity"]
     for part in [answer, *answer.get("results", [])]:
         status = part.get("status") or {}
         if status.get("code") or status.get("message"):
-            return str(status.get("message") or f"code {status['code']}")
+            return status.get("message") or f"code {status['code']}"
         if part.get("partialResult"):
             return "only part of the result came back"
     return None

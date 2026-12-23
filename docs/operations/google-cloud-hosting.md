@@ -995,12 +995,13 @@ privately.
    (`STY-264` S3):
    `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`.
 5. **Read the session back** from the audit logs, which can take some minutes to arrive.
-   Every line names the operator, and there is at least one for each request:
+   Every line names the operator. There is at least one for each request, for each change to
+   a login, and for turning the Data API on and then off (`instances.update`):
 
    ```sh
    gcloud logging read --project="$PROJECT_ID" --freshness=3h \
      --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)' \
-     'protoPayload.methodName=("cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
+     'protoPayload.methodName=("cloudsql.instances.update" OR "cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
    ```
 
 6. Remove every grant, and log the session under

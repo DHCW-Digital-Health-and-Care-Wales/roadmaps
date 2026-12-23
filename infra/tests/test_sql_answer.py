@@ -31,9 +31,10 @@ class FailureTest(unittest.TestCase):
             {"status": {"code": 3}},
             {"results": [{**ROWS, "partialResult": True}]},
             {"messages": [{"severity": "ERROR", "message": "refused"}], "results": [ROWS]},
+            {"messages": [{"severity": "ERROR", "message": ""}]},
         ):
             with self.subTest(answer=answer):
-                self.assertIsNotNone(failure(answer))
+                self.assertTrue(failure(answer))
 
 
 if __name__ == "__main__":

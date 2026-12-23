@@ -227,7 +227,8 @@ which owns the guides they belong in:
 - **`caller_role_id` and `hold_caller_role_id`** (`repositories/authorisation.py`) read a
   write's own caller, and answer nothing once they are disabled. `active_role_id` reads the
   person a write is about, and must never say whether they are disabled (`STY-167` D7, D8).
-- **Lock order**: every affected tenant's `'access'` scope by `tenant_id`, then `people`.
+- **Lock order**: the execution's, which `find_person_to_change_internal` takes, so call
+  it first; then every affected tenant's `'access'` scope by `tenant_id`, then `people`.
   A routine that makes someone a member of a tenant locks their `people` row, as
   `create_session` does within `redeem_invitation`, or `disable_person`'s last look at
   their tenants would miss it.

@@ -358,11 +358,13 @@ def test_disabling_someone_ends_their_sessions_and_offers_in_every_tenant(
     assert people.read(Invitation, expired).revoked_at is None
     assert people.read(Invitation, another).revoked_at is None
     with harness.admin_session(people.database) as session:
-        assert session.scalars(
-            select(Membership.tenant_id).where(
-                Membership.person_id == people.gwen, Membership.ended_at.is_(None)
+        assert set(
+            session.scalars(
+                select(Membership.tenant_id).where(
+                    Membership.person_id == people.gwen, Membership.ended_at.is_(None)
+                )
             )
-        ).all() == [people.tenants["alpha"], people.tenants["beta"]]
+        ) == {people.tenants["alpha"], people.tenants["beta"]}
         change_sets = session.scalars(select(ChangeSet).where(ChangeSet.actor_ref == EXECUTION))
         assert {(each.tenant_id, each.scope) for each in change_sets} == {
             (tenant, "access") for tenant in people.tenants.values()

@@ -103,7 +103,8 @@ END;
 $fn$;
 
 -- The one person a command changes, or in `refusal` why it changes nobody. The commands
--- below refuse the same way, before they write anything.
+-- below refuse the same way, before they write anything. It holds the execution's lock to
+-- the transaction's end, so it comes before any other lock.
 CREATE FUNCTION public.find_person_to_change_internal(
     p_action text, p_execution_id text, p_person_id uuid, p_slug text, p_email text
 )
@@ -426,7 +427,6 @@ DECLARE
     v_refusal text;
     v_person_id uuid;
     v_identity_ids uuid[];
-    v_issuer text;
     v_session_ids uuid[];
 BEGIN
     SELECT f.refusal, f.person_id INTO v_refusal, v_person_id
@@ -472,8 +472,6 @@ BEGIN
         RETURNING s.id
     )
     SELECT coalesce(array_agg(r.id ORDER BY r.id), '{}') INTO v_session_ids FROM revoked AS r;
-    DELETE FROM public.identities AS i WHERE i.id = v_identity_ids[1]
-    RETURNING i.issuer INTO v_issuer;
 
     INSERT INTO public.platform_audit_log (
         action, actor_kind, actor_ref, target_type, target_id, reason, details
@@ -481,8 +479,11 @@ BEGIN
         'identity.removed', 'platform_job', p_execution_id, 'identity', v_identity_ids[1],
         p_reason,
         jsonb_build_object('person_id', v_person_id, 'provider', p_provider,
-                           'issuer', v_issuer, 'session_ids', to_jsonb(v_session_ids))
+                           'issuer', (SELECT i.issuer FROM public.identities AS i
+                                      WHERE i.id = v_identity_ids[1]),
+                           'session_ids', to_jsonb(v_session_ids))
     );
+    DELETE FROM public.identities AS i WHERE i.id = v_identity_ids[1];
 
     RETURN QUERY SELECT NULL::text, v_person_id, v_identity_ids[1], v_session_ids;
 END;

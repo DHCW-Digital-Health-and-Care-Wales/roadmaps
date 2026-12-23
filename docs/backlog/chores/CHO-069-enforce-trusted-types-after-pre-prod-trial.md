@@ -50,3 +50,6 @@ console / `securitypolicyviolation` listener and confirming zero Trusted Types v
   this chore shrinks to the signed-in `dev`/`pre-prod` trial passes, moving
   `require-trusted-types-for 'script'` into the enforced `Content-Security-Policy` header
   (removing `Content-Security-Policy-Report-Only`) and updating the header assertions.
+- **D3** (agent, 2026-12-23): the first `pre-prod` Google sign-in is now proven in
+  `STY-269`, on a temporary tenant that is wiped when testing ends. The `pre-prod` pass here
+  still waits for `STY-122`, whose `dhcw` tenant lasts.

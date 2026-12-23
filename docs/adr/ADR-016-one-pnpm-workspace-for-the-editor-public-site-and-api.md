@@ -298,7 +298,7 @@ amendments stand.
   merge or deploy. In `ci.yml`, the same scan (`scripts/container/trivy-scan.sh`) runs
   only on a pull request or manual run that can change an image (`classify-changes.sh`'s
   `image-deps`, which fails closed), and feeds the gate; blocking scans before
-  promotion are STY-121's.
+  promotion are STY-265's for `pre-prod` and STY-121's for `prod`.
 
 ### STY-158 amendments
 

@@ -1,13 +1,13 @@
 # Platform operator CLI and live `pre-prod` validation
 
-- **Goal**: Platform operators can run all seven audited single-command CLIs locally (and
-  in the production container image) for tenant creation, Admin invitation/revocation
-  (with existing-member promotion on redemption), cross-tenant person lookup,
-  disable/re-enable and identity removal — and then deploy and validate the seven hosted
-  Cloud Run Jobs live in `pre-prod` inside its zero-real-data boundary (including Secret
-  Manager output delivery, `infra/scripts/run-platform-job.sh`, Cloud Audit Log
-  `execution_id` join, live `200` Cloud CDN proof on a disposable smoke tenant, and a
-  verified `pre-prod`-only clean baseline reset), leaving real-person sign-in, promotion,
+- **Goal**: Platform operators can run all seven audited single-command CLIs locally (and in
+  the production container image) for tenant creation, Admin invitation/revocation (with
+  existing-member promotion on redemption), cross-tenant person lookup, disable/re-enable
+  and identity removal — and then deploy and validate the seven hosted Cloud Run Jobs live
+  in `pre-prod` inside its zero-real-data boundary (including Secret Manager output
+  delivery, `infra/scripts/run-platform-job.sh`, Cloud Audit Log `execution_id` join, live
+  `200` Cloud CDN proof on a disposable smoke tenant, and a verified `pre-prod`-only clean
+  baseline reset), leaving the first real-person sign-in to `STY-269`, and promotion,
   `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
@@ -56,6 +56,10 @@ then its first live session (`STY-264`, granting all five caller roles and takin
 and proving the edge live, before the live zero-real-data CLI + CDN `200` + clean-reset
 proof (`STY-261`).
 
+[`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
+parallel and shares every record below. Any real sign-in, in any tenant, waits for
+`STY-261`'s reset and every real-data gate in `STY-265`–`STY-268`.
+
 Sizing settled on 2026-12-23 (owner, refine-sizing 1a, 2a, 3a): `STY-104` splits into
 `STY-262`, `STY-104` and `STY-263`; `STY-258` splits into `STY-264` and `STY-258`; the other
 seven stories stay whole.
@@ -74,16 +78,16 @@ Slice rules settled on 2026-12-22 (owner R1–R2, with Opus):
   then restores `STY-264`'s `europe-west2` clean-empty baseline backup + `api:migrate` +
   `terraform plan` drift check (under a `pre-prod`-only time-bound custom IAM role and
   runbook commands, no wipe script) and confirms `404` after CDN TTL expiry. The baseline
-  backup and reset custom role are retired immediately before the first real staff sign-in
-  enters `pre-prod` (`STY-121` D11, `STY-122`).
-- **Backstop & real-person proofs stay in `STY-122`**: the ~24-hour unread Secret Manager
-  version cleanup/alert backstop (hard gate before real invitations or lookup hits),
-  scheduled retention purges, 2-year audit log export, DHCW security alerting (including
-  `cloudsql.instances.restoreBackup` in every real-data environment), first real Google Workspace sign-in, live
-  `lookup-person`/`disable-person`/`enable-person` success + `remove-identity`
-  last-identity refusal proofs and `prod` platform jobs remain in `STY-122` (with live
-  multi-identity `remove-identity` success moving to `EPC-028` once Phase 2 Entra linking
-  is live).
+  backup and reset custom role stay until testing on `STY-269`'s temporary tenant ends, then
+  retire before `STY-122` creates `dhcw` (`STY-121` D14, owner, 2026-12-23).
+- **Backstop & real-person proofs come later**: this slice stops at synthetic data. For
+  `pre-prod`, the ~24-hour unread Secret Manager version backstop (hard gate before real
+  invitations or lookup hits), scheduled retention purges and 2-year audit log export are in
+  `STY-267`, alerting (including `cloudsql.instances.restoreBackup`) in `STY-268` and the
+  first real Google Workspace sign-in in `STY-269` (owner, 2026-12-23). Live
+  `lookup-person`/`disable-person`/`enable-person` success, `remove-identity` last-identity
+  refusal and `prod` platform jobs remain in `STY-122` (with live multi-identity
+  `remove-identity` success moving to `EPC-028` once Phase 2 Entra linking is live).
 
 API records follow
 [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);

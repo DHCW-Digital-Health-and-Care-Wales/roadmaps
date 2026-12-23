@@ -192,7 +192,7 @@ the NHS Wales Entra app registration lead time starts (EPC-023).
 - Provisioning Google Cloud infrastructure, DNS, Cloud Armor, log buckets and same-origin
   static editor serving with ADR-020 document headers:
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (`STY-118`,
-  `STY-121`–`STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`).
+  `STY-121`–`STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`–`STY-269`).
 
 ## Defects
 

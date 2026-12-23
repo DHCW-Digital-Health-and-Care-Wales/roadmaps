@@ -40,7 +40,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   execution/read/ scoped-log-view permissions and separate execution-cleanup grant settled
   at grilling, carrying `run.jobs.runWithOverrides` + `run.jobs.run` and zero
   `run.jobs.update` — never `roles/run.developer`, asserted in the IAM diff; removed at
-  clean-up, leaving zero standing start rights and not pre-empting `STY-122`'s PAM
+  clean-up, leaving zero standing start rights and not pre-empting `STY-268`'s PAM
   decision).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
   - Run `roadmaps-create-tenant` via `infra/scripts/run-platform-job.sh` with a clearly
@@ -55,7 +55,7 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
     `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity` on an
     unknown UUID (proving IAM DB auth, `EXECUTE` and fail-closed no-match refusals —
     live `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
-    last-identity refusal stay in `STY-122` with the first real Google sign-in, and
+    last-identity refusal stay in `STY-122` on `dhcw`'s real accounts, and
     multi-identity `remove-identity` success stays in `EPC-028` once Phase 2 Entra
     linking is live).
   - Prove live `RunJob` negative overrides on Cloud Run: one `ROADMAPS_*` refusal, one
@@ -103,3 +103,7 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   evidence is the lasting record across the reset. Retire the baseline backup and reset
   custom role immediately before the first real staff sign-in enters `pre-prod` (`STY-121`
   D11, `STY-122`).
+- **D2** (owner, 2026-12-23): amends D1's retirement point. The clean backup and time-limited
+  reset role stay until testing on `STY-269`'s temporary tenant ends, then retire before
+  `STY-122` creates `dhcw` (`STY-121` D14, `STY-269` D3). `STY-267` now holds the locked export
+  D1 names.

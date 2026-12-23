@@ -30,6 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.pool import NullPool
 
 from roadmaps_api import migrate, migrations
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.migrations import UpgradeOnlyError, alembic_config, latest_revision, scripts
 from roadmaps_api.models import Base
 from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SITE_READER_ROLE
@@ -161,7 +162,7 @@ def test_each_revision_s_downgrade_raises_naming_the_rule() -> None:
 
 
 def test_a_downgrade_writes_nothing(unmigrated: str) -> None:
-    migrate.upgrade(harness.migration_url(unmigrated))
+    migrate.upgrade(harness.migration_url(unmigrated), mode=DatabaseMode.PASSWORD)
     engine = create_engine(harness.migration_url(unmigrated), poolclass=NullPool)
     try:
         with engine.connect() as connection, pytest.raises(UpgradeOnlyError):

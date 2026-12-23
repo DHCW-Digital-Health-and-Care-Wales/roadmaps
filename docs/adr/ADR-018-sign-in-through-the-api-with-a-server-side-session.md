@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling); supersedes
   ADR-003 for the API data source (ADR-003 stands for Sheets until switch-over)
-- Date: 2026-11-21 (last amended 2026-12-22, STY-104 / STY-259)
+- Date: 2026-11-21 (last amended 2026-12-23, STY-104 / STY-259)
 
 ## Binding rules
 
@@ -15,7 +15,8 @@ _Synced through: STY-104 / STY-259 amendments; sections below are authoritative 
   claims (`python-jose`/hand-rolled JWT banned; import-linter confines OIDC/session
   writes). Google Secret Manager; Entra federated credential/certificate.
 - **Identities**: `(issuer, subject)` (Google `sub`, Entra `oid`), canonical issuer;
-  email/name display-only (no picture). Google admits DHCW Workspace (Internal, `hd`,
+  email/name display-only (no picture), but for an invitation's address and an operator's
+  choice of a person by tenant and email. Google admits DHCW Workspace (Internal, `hd`,
   `email_verified`); Entra non-guest NHS Wales users.
 - **Transactions**: Same-origin `POST` (`sign-in`, `link`, `redeem`) stores 10m state,
   issuer, allow-listed return path behind `SameSite=Lax` cookie (sole anonymous write).
@@ -175,9 +176,9 @@ shape it:
   refines ADR-015 Option 11's "provider and subject".
 - **Email and name are display attributes of the identity**, refreshed at each sign-in,
   never a key: no lookup, link or grant matches on them, except an invitation's address
-  below. A person's name lives on the person (ADR-015); the email stays on each
-  identity, since a person's Google and Entra addresses may differ. The profile picture
-  is not stored.
+  below and an operator's choice of a person (_STY-104 / STY-259 amendments_). A person's
+  name lives on the person (ADR-015); the email stays on each identity, since a person's
+  Google and Entra addresses may differ. The profile picture is not stored.
 - **Google sign-in admits DHCW's Workspace only** (Option 3): an Internal OAuth client
   in DHCW's Workspace organisation, and the API also refuses a token whose `hd` is not
   on the allow-list or whose `email_verified` is not true.
@@ -615,8 +616,9 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
 ### STY-104 / STY-259 amendments
 
 From the owner's `STY-104` grilling (2026-12-22, `STY-104` D10, D12; `STY-259` D3–D6,
-with Opus). Where these bullets refine _Getting in_, _Linking identities and the move to
-Entra_, _Records and retention_ and _STY-110 amendments_, they hold; the rest stands.
+with Opus). Where these bullets refine _Who a person is_, _Getting in_, _Linking
+identities and the move to Entra_, _Records and retention_ and _STY-110 amendments_, they
+hold; the rest stands.
 
 - **Platform-issued Admin invitations promote existing active members on redemption**
   (`STY-104` D10): when `redeem_invitation` redeems an invitation with
@@ -645,6 +647,12 @@ updated_at)` on `memberships` (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (tr
   zero-match misses, committed _before_ out-of-band Secret Manager delivery so no person
   details are disclosed without a committed audit row and none reach `stdout`, `stderr`
   or application logs).
+- **An operator may choose a person by a tenant and an email** (`STY-259`), instead of by
+  their ID. `lookup-person`, `disable-person`, `enable-person` and `remove-identity` match
+  it, ASCII lower-cased, against any identity of the tenant's current and former members.
+  A command that changes someone refuses unless exactly one person matches, and matches
+  again once it holds their `people` row, since a sign-in may have changed the email. This
+  only finds a person: no identity is linked, and no access granted, by email.
 
 ## Consequences
 

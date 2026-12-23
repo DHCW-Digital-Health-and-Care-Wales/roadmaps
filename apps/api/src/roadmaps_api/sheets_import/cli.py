@@ -26,13 +26,13 @@ from typing import Final, TextIO
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from roadmaps_api.authz.policies import is_tenant_slug
-from roadmaps_api.environment import run_id
-from roadmaps_api.settings import (
-    MIGRATION_DATABASE_URL,
+from roadmaps_api.database_url import (
+    LIBPQ_ADDRESS_OVERRIDES,
     DatabaseMode,
-    cli_database_mode,
     load_database_url,
 )
+from roadmaps_api.environment import run_id
+from roadmaps_api.settings import MIGRATION_DATABASE_URL, cli_database_mode
 from roadmaps_api.sheets_import.failures import MESSAGES, SourceError
 from roadmaps_api.sheets_import.plan import ImportPlan, Validation
 from roadmaps_api.sheets_import.report import (
@@ -138,17 +138,23 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
     if args.sheet_id is None and args.input_dir is None:
         msg = _unwritten("a write needs --sheet-id or --input-dir")
         raise _StoppedError(msg)
-    mode = cli_database_mode(environ)
     invalid: list[str] = []
+    mode = cli_database_mode(environ, invalid=invalid)
     url = load_database_url(environ, MIGRATION_DATABASE_URL, mode, invalid=invalid)
     if invalid:
-        msg = _unwritten(f"{', '.join(invalid)} is missing or not allowed here")
-        raise _StoppedError(msg)
+        raise _StoppedError(_unwritten(_refused(invalid)))
     try:
         return _Write(url=url, mode=mode, run_id=run_id(environ))
     except ValueError as error:
         msg = _unwritten(str(error))
         raise _StoppedError(msg) from None
+
+
+def _refused(invalid: list[str]) -> str:
+    overrides = [name for name in invalid if name in LIBPQ_ADDRESS_OVERRIDES]
+    others = [name for name in invalid if name not in LIBPQ_ADDRESS_OVERRIDES]
+    problems = (others, "is missing or not allowed here"), (overrides, "must not be set here")
+    return "; ".join(f"{', '.join(names)} {problem}" for names, problem in problems if names)
 
 
 def _unwritten(problem: str) -> str:

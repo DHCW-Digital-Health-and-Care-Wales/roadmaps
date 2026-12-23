@@ -16,10 +16,15 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey
-from roadmaps_api.identity import GOOGLE_CANONICAL_ISSUER, LOCAL_MOCK_ISSUER
+from roadmaps_api.identity import (
+    GOOGLE_CANONICAL_ISSUER,
+    LOCAL_MOCK_ISSUER,
+    OidcProviderId,
+    VerifiedIdentity,
+)
 from roadmaps_api.models import (
     AuthSession,
     Base,
@@ -37,6 +42,7 @@ from roadmaps_api.platform.person_commands import (
     lookup_person,
     remove_identity,
 )
+from roadmaps_api.repositories.sessions import SessionRepository
 from roadmaps_api.services.me import provider_for_issuer
 from tests import harness, seeding
 from tests.platform.hosted import Hosted, Main
@@ -465,24 +471,70 @@ def test_disabling_locks_each_tenants_access_in_one_order_and_the_person_last(
         assert job.result(timeout=20) == 0
 
 
-def test_disabling_refuses_when_someone_joins_a_tenant_while_it_waits(
-    hosted: Hosted, people: People, lines: Lines
+def test_disabling_refuses_when_someone_redeems_an_invitation_while_it_waits(
+    hosted: Hosted, people: People, sessions: sessionmaker[Session], lines: Lines
 ) -> None:
-    """It holds no lock on that tenant's access, and taking it now could deadlock."""
-    gamma = people.tenants["gamma"]
+    """It holds no lock on that tenant's access, and taking it now could deadlock.
+
+    No display name is given: updating it would also lock the person, and so hide a missing
+    lock in `create_session`.
+    """
+    redemption = _redemption(people, "gamma")
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with people.writing() as session:
-            session.scalars(select(Person).where(Person.id == people.gwen).with_for_update()).one()
+        with sessions() as session:
+            joined = SessionRepository(session).redeem(
+                transaction_id=redemption,
+                verified=VerifiedIdentity(
+                    provider=OidcProviderId.GOOGLE,
+                    canonical_issuer=GOOGLE_CANONICAL_ISSUER,
+                    subject=SUBJECT,
+                    email=SHARED_EMAIL,
+                    display_name=None,
+                ),
+                token_hash=bytes(32),
+            )
             job = _waiting(pool, hosted, people, disable_person, _by_id(people.gwen))
-            with seeding.access_change_set(session, gamma, "joined"):
-                role = people.roles["gamma"][ShippedRoleKey.VIEWER]
-                seeding.membership(session, gamma, people.gwen, role)
+            session.commit()
         assert job.result(timeout=20) == 1
 
+    assert joined.person_id == people.gwen
     assert _codes(lines) == ["person.access_changed"]
     assert people.audits() == []
     assert people.read(Person, people.gwen).disabled_at is None
+    assert people.read(AuthSession, joined.session_id).revoked_at is None
     assert hosted.run(disable_person, _by_id(people.gwen)) == 0
+
+
+def _redemption(people: People, slug: str) -> UUID:
+    """Gwen's Google sign-in, returned from Google, to redeem an invitation to the tenant."""
+    now = datetime.now(UTC)
+    tenant, role = people.tenants[slug], people.roles[slug][ShippedRoleKey.ADMIN]
+    with people.writing() as session:
+        with seeding.access_change_set(session, tenant, "invited"):
+            invitation = seeding.invitation(
+                session,
+                tenant,
+                role,
+                SHARED_EMAIL,
+                platform_execution_id="invited",
+                provider="google",
+            ).id
+        return create_sign_in_transaction(
+            session,
+            SignInTransactionInput(
+                raw_state="redeem",
+                raw_cookie_token="redeem",  # noqa: S106 - a test's own
+                nonce="nonce",
+                code_verifier="verifier",
+                provider="google",
+                issuer=GOOGLE_CANONICAL_ISSUER,
+                purpose="redeem",
+                invitation_id=invitation,
+                created_at=now,
+                expires_at=now + timedelta(minutes=5),
+                consumed_at=now,
+            ),
+        ).id
 
 
 # S3: enable.
@@ -586,13 +638,14 @@ def test_a_sole_missing_or_ambiguous_identity_is_not_removed(
     hosted: Hosted, people: People, lines: Lines, worker_admin: psycopg.Connection
 ) -> None:
     with people.writing() as session:
+        ivy = seeding.person(session, "Ivy", issuer=GOOGLE_CANONICAL_ISSUER)[0].id
         for tenant in (2, 3):
             issuer = f"https://login.microsoftonline.com/{UUID(int=tenant)}/v2.0"
             seeding.identity(session, people.gwen, issuer=issuer, subject=f"entra-{tenant}")
     before = harness.stored_rows(worker_admin)
 
     refused = {
-        "identity.sole_remaining": (people.huw, "local_mock"),
+        "identity.sole_remaining": (ivy, "google"),
         "identity.not_found": (people.huw, "google"),
         "identity.ambiguous": (people.gwen, "entra"),
     }

@@ -42,7 +42,7 @@ DATABASE_SCOPED_MARKER: Final = "-- roadmaps:database-scoped\n"
 
 
 def bootstrap_sql() -> str:
-    """The bootstrap file, which EPC-023 also runs where the API is hosted."""
+    """The bootstrap file, which an operator runs on Cloud SQL."""
     return (files(__package__) / "bootstrap.sql").read_text(encoding="utf-8")
 
 

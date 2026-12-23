@@ -41,6 +41,11 @@ def test_a_command_takes_one_id_or_one_tenant_s_member(
     assert refused_names(work, arguments) == names
 
 
-def test_an_identity_is_removed_only_by_a_provider_there_is() -> None:
-    arguments = {**dict.fromkeys(CHOOSERS), "--person-id": PERSON_ID, "--reason": None}
-    assert refused_names(remove_identity, arguments | {"--provider": PLANTED}) == ["--provider"]
+@pytest.mark.parametrize(("provider", "hosted"), [(PLANTED, False), ("local_mock", True)])
+def test_an_identity_is_removed_only_by_a_provider_there_is(provider: str, *, hosted: bool) -> None:
+    arguments = {
+        **dict.fromkeys((*CHOOSERS, "--reason")),
+        "--person-id": PERSON_ID,
+        "--provider": provider,
+    }
+    assert refused_names(remove_identity, arguments, hosted=hosted) == ["--provider"]

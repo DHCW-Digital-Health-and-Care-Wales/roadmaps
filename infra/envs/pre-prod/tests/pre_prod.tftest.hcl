@@ -99,7 +99,7 @@ run "each_login_and_secret_reader_is_named" {
       ])
       google-client-secret = toset(["serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com"])
     }
-    error_message = "The editor alone reads the sign-in client's secret; the dormant accounts read neither."
+    error_message = "The editor alone reads the sign-in client's secret; the platform and purge accounts read neither."
   }
 }
 

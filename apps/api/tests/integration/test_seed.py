@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import ShippedRoleKey
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
     AuthSession,
@@ -60,7 +61,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.services.roadmap_scratches import read_stored_scratch
-from roadmaps_api.settings import ENV, DatabaseMode, SettingsError
+from roadmaps_api.settings import ENV, SettingsError
 from roadmaps_api.sheets_import.sources import DirectorySource
 from roadmaps_api.sheets_import.spreadsheet import read_spreadsheet
 from roadmaps_api.sheets_import.validate import validate

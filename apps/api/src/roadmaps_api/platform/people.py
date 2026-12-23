@@ -18,7 +18,7 @@ from sqlalchemy import Row, TextClause, text
 
 from roadmaps_api.authz.policies import is_tenant_slug
 from roadmaps_api.email_address import parse_ascii_address
-from roadmaps_api.platform.arguments import is_reason, parse_id, require_valid, trimmed
+from roadmaps_api.platform.arguments import is_provider, is_reason, parse_id, require_valid, trimmed
 from roadmaps_api.platform.runner import InvalidArgumentsError, Job, PlatformRefusedError, applied
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.me import IdentityProvider
@@ -103,7 +103,8 @@ def remove_identity(job: Job) -> None:
     provider = job.launch.arguments["--provider"]
     # Entra too, which nobody may be invited with yet: one linked to them by someone else
     # is removed here (ADR-018 _Linking identities and the move to Entra_).
-    chosen = _chosen(job, {"--provider": provider in set(IdentityProvider)})
+    removable = provider == IdentityProvider.ENTRA or is_provider(job, provider)
+    chosen = _chosen(job, {"--provider": removable})
     try:
         removed = _change(job, _REMOVE_IDENTITY, chosen, provider=provider)
     except PlatformRefusedError as error:

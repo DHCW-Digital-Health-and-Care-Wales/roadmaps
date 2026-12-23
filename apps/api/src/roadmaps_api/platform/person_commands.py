@@ -49,7 +49,9 @@ def enable_person(
 def remove_identity(
     argv: Sequence[str] | None = None, environ: MutableMapping[str, str] | None = None
 ) -> int:
-    provider = Option("--provider", "the one to remove: google, entra or local_mock")
+    provider = Option(
+        "--provider", "the one to remove: google, entra, or local_mock on a developer's machine"
+    )
     return _run(
         "remove-identity",
         "Remove one way a person signs in. For their last one, run roadmaps-disable-person.",

@@ -10,7 +10,7 @@ import psycopg
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from roadmaps_api.environment import CLOUD_RUN_EXECUTION
+from roadmaps_api.environment import CLOUD_RUN_EXECUTION, ENV
 from roadmaps_api.settings import MIGRATION_DATABASE_URL
 from roadmaps_api.sheets_import import cli
 from roadmaps_api.sheets_import.cli import (
@@ -113,10 +113,15 @@ WRITE_REFUSALS = {
         {MIGRATION_DATABASE_URL: DATABASE_URL.replace("postgresql+psycopg", "mysql")},
         f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
     ),
-    "a password's database URL on Cloud Run": (
+    "an unknown environment": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
-        {**WRITE_ENVIRON, "CLOUD_RUN_JOB": "import"},
-        f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
+        {**WRITE_ENVIRON, ENV: SECRET},
+        f"{ENV} is missing or not allowed here",
+    ),
+    "a password's database URL and libpq's other address on Cloud Run": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {**WRITE_ENVIRON, "CLOUD_RUN_JOB": "import", "PGHOSTADDR": SECRET},
+        f"{MIGRATION_DATABASE_URL} is missing or not allowed here; PGHOSTADDR must not be set here",
     ),
     "a Cloud Run execution name a run reference cannot hold": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),

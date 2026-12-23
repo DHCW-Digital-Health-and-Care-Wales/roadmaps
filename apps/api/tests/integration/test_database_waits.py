@@ -35,8 +35,9 @@ from roadmaps_api.database import (
     Deadlines,
     create_database_engine,
 )
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.purge import runner
-from roadmaps_api.settings import PURGE_DATABASE_URL, DatabaseMode
+from roadmaps_api.settings import PURGE_DATABASE_URL
 from tests import harness
 from tests.harness import PROBE_TABLE
 from tests.support import (

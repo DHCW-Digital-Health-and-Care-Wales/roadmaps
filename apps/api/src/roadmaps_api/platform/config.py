@@ -10,6 +10,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
+from roadmaps_api.database_url import DatabaseMode, admits_database_url
 from roadmaps_api.environment import ENV, Environment
 from roadmaps_api.google_metadata import project_id
 from roadmaps_api.platform import launch
@@ -18,8 +19,6 @@ from roadmaps_api.settings import (
     EDITOR_ORIGIN,
     GOOGLE_ALLOWED_HD,
     PLATFORM_DATABASE_URL,
-    DatabaseMode,
-    admits_database_url,
     is_local_machine,
     parse_allowed_hd,
     parse_origin,

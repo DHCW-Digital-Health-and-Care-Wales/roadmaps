@@ -36,9 +36,9 @@ the root, unversioned (ADR-017's amendments).
   read-only `roadmaps_site_reader`; migrations connect as a login of `roadmaps_migrator`,
   which switches to `roadmaps_owner`, the owner of schema objects except
   `SECURITY DEFINER` routines (owned by dedicated definer roles, ADR-015).
-  `apps/api/src/roadmaps_api/bootstrap.sql` makes the database roles; locally
-  `apps/api/tools/bootstrap_database.py` runs it, and the hosting infrastructure runs it
-  where the API is hosted.
+  `apps/api/src/roadmaps_api/bootstrap.sql` makes the database roles:
+  `apps/api/tools/bootstrap_database.py` runs it locally and in hosted `dev`, and an
+  operator on Cloud SQL (`docs/operations/google-cloud-hosting.md`, _Set up the database_).
 - A schema change is a revision in `apps/api/src/roadmaps_api/migrations/versions/`,
   numbered next in the line (`NNNN_<slug>.py`, its revision ID the file's name), drafted
   by autogenerate and finished by hand (`[tool.alembic]` in `apps/api/pyproject.toml`).

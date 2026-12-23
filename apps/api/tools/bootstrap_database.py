@@ -12,7 +12,7 @@ It refuses, naming the setting and never its value, unless `ROADMAPS_ENV` and th
 Run markers admit the mock (`local` or `test` off Cloud Run, or hosted `dev`, whose
 in-memory sidecar `tools.dev_start` bootstraps: STY-124 D3), the admin URL's host is a
 loopback address and its login is a superuser, which no Cloud SQL login is (STY-091 D3,
-D30): where the API is hosted on Cloud SQL, EPC-023 creates the logins and runs the file.
+D30): there Terraform makes the logins and an operator runs the file.
 """
 
 import logging

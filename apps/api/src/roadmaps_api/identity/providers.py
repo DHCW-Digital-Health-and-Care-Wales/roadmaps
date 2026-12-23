@@ -13,11 +13,10 @@ from roadmaps_api.settings import (
     GOOGLE_CLIENT_SECRET,
     LOCAL_MOCK_OIDC_URL,
     EditorSettings,
-    has_space_or_control,
-    is_loopback_host,
     parse_origin,
     refuse,
 )
+from roadmaps_api.url_parts import has_space_or_control, is_loopback_host
 
 GOOGLE_CANONICAL_ISSUER: Final = "https://accounts.google.com"
 GOOGLE_ACCEPTED_ISSUERS: Final = frozenset({"https://accounts.google.com", "accounts.google.com"})

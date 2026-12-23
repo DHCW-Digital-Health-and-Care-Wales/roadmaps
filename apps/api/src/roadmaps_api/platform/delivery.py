@@ -19,11 +19,17 @@ SECRET_MANAGER_URL: Final = "https://secretmanager.googleapis.com/v1"  # noqa: S
 # Secret Manager takes no narrower scope: the account's one grant bounds what it may do.
 _SCOPE: Final = "https://www.googleapis.com/auth/cloud-platform"
 TIMEOUT_SECONDS: Final = 10
+# Secret Manager's quota for one version's data, before its base64.
+MAX_OUTPUT_BYTES: Final = 64 * 1024
 _VERSION: Final = re.compile(r"projects/[^/]+/secrets/[^/]+/versions/([1-9][0-9]*)", re.ASCII)
 
 
 class DeliveryError(Exception):
     """The output was not delivered; its text holds nothing of what was sent or answered."""
+
+
+class OutputTooLargeError(DeliveryError):
+    """The output is past the quota: refused whole, never cut short, and not sent."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -34,9 +40,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def add_output_version(secret: str, output: Mapping[str, str]) -> str:
+def add_output_version(secret: str, output: Mapping[str, object]) -> str:
     """Adds `output`, as JSON, as the secret's next version, and answers its number."""
-    data = base64.b64encode(json.dumps(output).encode()).decode()
+    payload = json.dumps(output).encode()
+    if len(payload) > MAX_OUTPUT_BYTES:
+        msg = "The output is larger than Secret Manager takes."
+        raise OutputTooLargeError(msg)
+    data = base64.b64encode(payload).decode()
     request = urllib.request.Request(  # noqa: S310 - the fixed address above
         f"{SECRET_MANAGER_URL}/{secret}:addVersion",
         data=json.dumps({"payload": {"data": data}}).encode(),

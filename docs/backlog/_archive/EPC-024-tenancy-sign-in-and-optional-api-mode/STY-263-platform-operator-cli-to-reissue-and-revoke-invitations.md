@@ -4,7 +4,7 @@
   `STY-104`'s runner
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared runner, config loader, Secret Manager delivery and platform audit),
   [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
@@ -91,7 +91,7 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 
 - Promoting an existing member on redemption (`STY-262`).
 - Person lookup, disable, enable and identity removal
-  ([STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)).
+  ([STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)).
 - `pre-prod` Cloud Run Jobs and the operator wrapper (`STY-260`), and live proof
   (`STY-261`).
 

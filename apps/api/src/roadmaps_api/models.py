@@ -1358,6 +1358,9 @@ class AuthSession(Base):
             "revoked_at IS NULL OR revoked_at >= signed_in_at",
             name="revoked_after_signed_in",
         ),
+        CheckConstraint(
+            "revoked_at IS NOT NULL OR identity_id IS NOT NULL", name="identity_unless_revoked"
+        ),
         Index(
             "ix_sessions_person_id_active",
             "person_id",
@@ -1373,10 +1376,11 @@ class AuthSession(Base):
         ForeignKey("people.id", ondelete="RESTRICT", name="fk_sessions_person_id_people"),
         nullable=False,
     )
-    identity_id: Mapped[UUID] = mapped_column(
+    # `None` once the identity is removed, which revokes its sessions first (STY-259 D3).
+    identity_id: Mapped[UUID | None] = mapped_column(
         Uuid,
-        ForeignKey("identities.id", ondelete="RESTRICT", name="fk_sessions_identity_id_identities"),
-        nullable=False,
+        ForeignKey("identities.id", ondelete="SET NULL", name="fk_sessions_identity_id_identities"),
+        nullable=True,
     )
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     signed_in_at: Mapped[datetime] = mapped_column(

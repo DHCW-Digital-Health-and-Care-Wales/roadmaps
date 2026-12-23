@@ -401,8 +401,12 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
 }
 
-# The columns the platform's routines write, and those `invite_admin` and
-# `revoke_invitation` read and revoke by (STY-104 S1, STY-263 S1).
+# PostgreSQL grants `DELETE` on a whole table alone (STY-259 S4).
+EXPECTED_PLATFORM_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
+    "identities": frozenset({"DELETE"}),
+}
+# The columns the platform's routines write, and those they read, revoke and look people
+# up by (STY-104 S1, STY-263 S1, STY-259 S5).
 EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("tenants", "INSERT"): frozenset({"id", "slug", "name_en", "name_cy"}),
     ("tenant_scopes", "INSERT"): frozenset({"tenant_id", "scope"}),
@@ -434,7 +438,21 @@ EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str
     ),
     ("platform_audit_log", "SELECT"): frozenset({"action", "actor_ref"}),
     ("tenants", "SELECT"): frozenset({"id", "slug"}),
-    ("roles", "SELECT"): frozenset({"id", "tenant_id", "system_key"}),
+    ("roles", "SELECT"): frozenset({"id", "tenant_id", "name", "system_key"}),
+    ("people", "SELECT"): frozenset({"id", "display_name", "disabled_at"}),
+    ("people", "UPDATE"): frozenset({"disabled_at", "updated_at"}),
+    # Never the subject (STY-259 D5).
+    ("identities", "SELECT"): frozenset(
+        {"id", "person_id", "issuer", "email", "linked_at", "last_sign_in_at"}
+    ),
+    ("memberships", "SELECT"): frozenset(
+        {"id", "tenant_id", "person_id", "role_id", "created_at", "ended_at"}
+    ),
+    ("sessions", "SELECT"): frozenset({"id", "person_id", "identity_id", "revoked_at"}),
+    ("sessions", "UPDATE"): frozenset({"revoked_at"}),
+    ("tenant_scopes", "SELECT"): frozenset({"tenant_id", "scope"}),
+    # To lock a tenant's access: its policy admits no update.
+    ("tenant_scopes", "UPDATE"): frozenset({"updated_at"}),
     ("invitations", "SELECT"): frozenset(
         {
             "id",
@@ -442,6 +460,7 @@ EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str
             "email",
             "provider",
             "token_hash",
+            "invited_by_person_id",
             "expires_at",
             "revoked_at",
             "redeemed_at",
@@ -618,13 +637,25 @@ PLATFORM_CALLABLE_ROUTINES = frozenset(
         "create_tenant(text,text,text,text,jsonb,text,text,bytea,bytea,text)",
         "invite_admin(text,text,text,text,bytea,bytea,text)",
         "revoke_invitation(text,text,uuid,text,bytea,text)",
+        "lookup_person(text,uuid,text,text,text)",
+        "disable_person(text,uuid,text,text,bytea,text)",
+        "enable_person(text,uuid,text,text,text)",
+        "remove_identity(text,uuid,text,text,text,text)",
     }
 )
 
 
 # What the platform's own routines share, and nothing else may call.
 INTERNAL_PLATFORM_ROUTINES = frozenset(
-    {"revoke_open_invitations_internal(text,uuid,text,uuid,text,text)"}
+    {
+        "revoke_open_invitations_internal(text,uuid,text,uuid,text,text,uuid)",
+        "identity_provider_internal(text)",
+        "find_people_internal(uuid,text,text)",
+        "find_person_to_change_internal(text,text,uuid,text,text)",
+        "lock_person_to_change_internal(uuid,text,text,uuid,text,text)",
+        "person_inviting_tenants_internal(uuid)",
+        "person_access_tenants_internal(uuid)",
+    }
 )
 
 
@@ -979,10 +1010,11 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         == EXPECTED_SITE_READER_COLUMN_PRIVILEGES
     )
 
-    # roadmaps_platform_definer holds no whole-table grant, and each column its routine writes.
-    assert _table_privileges(worker_admin, PLATFORM_DEFINER_ROLE) == {}
+    # roadmaps_platform_definer holds only what its routines read and write, by column.
+    platform_privs = _table_privileges(worker_admin, PLATFORM_DEFINER_ROLE)
+    assert platform_privs == EXPECTED_PLATFORM_DEFINER_PRIVILEGES
     assert (
-        _column_privileges(worker_admin, PLATFORM_DEFINER_ROLE, {})
+        _column_privileges(worker_admin, PLATFORM_DEFINER_ROLE, platform_privs)
         == EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES
     )
 
@@ -1081,15 +1113,24 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
+        (PLATFORM_DEFINER_ROLE, "identities", "DELETE"),
+        (PLATFORM_DEFINER_ROLE, "identities", "SELECT"),
         (PLATFORM_DEFINER_ROLE, "invitations", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "invitations", "SELECT"),
         (PLATFORM_DEFINER_ROLE, "invitations", "UPDATE"),
+        (PLATFORM_DEFINER_ROLE, "memberships", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "people", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "people", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "platform_audit_log", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "platform_audit_log", "SELECT"),
         (PLATFORM_DEFINER_ROLE, "role_permissions", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "roles", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "roles", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "sessions", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "sessions", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "tenant_scopes", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "tenant_scopes", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "tenants", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "tenants", "SELECT"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "DELETE"),
@@ -1110,18 +1151,22 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         ("roadmap_assignments", "UPDATE", "(ended_at IS NULL)", "true"),
     ]
 
-    # The platform definer revokes an open invitation, as a platform job, and changes no
-    # other (STY-263 S1).
+    # The platform definer revokes an open invitation, as a platform job (STY-263 S1), and
+    # a session, and locks a tenant's access without updating it (STY-259 S2).
     assert worker_admin.execute(
-        "SELECT qual, with_check FROM pg_policies"
+        "SELECT tablename, qual, with_check FROM pg_policies"
         " WHERE schemaname = 'public' AND roles = ARRAY[%s]::name[]"
-        " AND tablename = 'invitations' AND cmd = 'UPDATE'",
+        " AND cmd = 'UPDATE' ORDER BY 1",
         (PLATFORM_DEFINER_ROLE,),
     ).fetchall() == [
         (
+            "invitations",
             "((revoked_at IS NULL) AND (redeemed_at IS NULL))",
             "((revoked_at IS NOT NULL) AND (revoked_by_kind = 'platform_job'::text))",
-        )
+        ),
+        ("people", "true", "true"),
+        ("sessions", "(revoked_at IS NULL)", "(revoked_at IS NOT NULL)"),
+        ("tenant_scopes", "(scope = 'access'::text)", "false"),
     ]
 
     # S4: platform and purge roles hold CONNECT + USAGE and zero table write grants.
@@ -1144,6 +1189,9 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
             for stmt in (
                 "SELECT 1 FROM public.tenants",
                 "SELECT 1 FROM public.roles",
+                "SELECT 1 FROM public.people",
+                "SELECT 1 FROM public.identities",
+                "SELECT 1 FROM public.memberships",
                 "SELECT 1 FROM public.platform_audit_log",
                 "SELECT 1 FROM public.invitations",
                 "DELETE FROM public.invitations",
@@ -1167,13 +1215,17 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                     conn.execute(stmt.encode())
 
     # Neither roadmaps_app nor roadmaps_purge may call a platform routine (STY-104 S1,
-    # STY-263 S1).
+    # STY-263 S1, STY-259 S5).
     for url in (harness.app_url(worker_database), harness.purge_url(worker_database)):
         with psycopg.connect(libpq_url(url)) as conn:
             for stmt in (
                 "SELECT public.create_tenant(" + "NULL, " * 9 + "NULL)",
                 "SELECT public.invite_admin(" + "NULL, " * 6 + "NULL)",
                 "SELECT public.revoke_invitation(" + "NULL, " * 5 + "NULL)",
+                "SELECT public.lookup_person(" + "NULL, " * 4 + "NULL)",
+                "SELECT public.disable_person(" + "NULL, " * 5 + "NULL)",
+                "SELECT public.enable_person(" + "NULL, " * 4 + "NULL)",
+                "SELECT public.remove_identity(" + "NULL, " * 5 + "NULL)",
             ):
                 with (
                     conn.transaction(force_rollback=True),

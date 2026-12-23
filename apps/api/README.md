@@ -75,6 +75,32 @@ sending another:
 pnpm api:revoke-invitation -- --tenant-slug example-trust --email alex@team.example
 ```
 
+### Find, disable or enable a person
+
+Find someone by an organisation they belong to, or used to, and their email address.
+The last line printed is what the API holds about them, in every organisation, as JSON:
+
+```sh
+pnpm api:lookup-person -- --tenant-slug example-trust --email alex@team.example
+```
+
+Disabling someone signs them out everywhere and revokes the open invitations they sent.
+It doesn’t end their memberships. Enabling them lets them sign in again, but restores
+neither their sessions nor those invitations. Use the `personId` from the lookup:
+
+```sh
+pnpm api:disable-person -- --person-id <personId>
+pnpm api:enable-person -- --person-id <personId>
+```
+
+To take away one of the ways someone signs in, name its provider. Their last one can’t
+be removed, so disable them instead. If you need to keep its email address, such as after
+an incident, look them up first:
+
+```sh
+pnpm api:remove-identity -- --person-id <personId> --provider google
+```
+
 ## The contract
 
 The two modes have separate OpenAPI documents:

@@ -3,7 +3,7 @@
 - **Status**: Needs grilling — placeholder epic opened from `STY-108` grilling (owner,
   2026-11-26); designed once additional NHS Wales organisations onboard (alongside or
   after `EPC-028` Entra ID)
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024, EPC-025 and
+- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-025 and
   multi-organisation onboarding readiness (Entra ID in EPC-028)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
@@ -11,7 +11,7 @@
 
 The PostgreSQL schema, row-level security, sessions, HTTP API (`/api/v1/tenants/{tenantSlug}/…`,
 `STY-105` D2) and API-mode editor URLs (`/$tenantSlug/…`, `STY-109` D3, ADR-019 Option 14)
-to be delivered by `EPC-024`, `EPC-025` and `EPC-026` are multi-tenant from day one, and
+that `EPC-024` delivered, and `EPC-025` and `EPC-026` complete, are multi-tenant from day one, and
 `/me` returns every active membership a person holds. While Google Workspace admits DHCW
 accounts only (ADR-018 Option 3), `EPC-024`–`EPC-027` keep the editor UI minimal and
 single-tenant (showing the active organisation such as DHCW with no tenant switcher, and
@@ -61,8 +61,8 @@ before each UI story) when this epic is planned:_
 
 ## Shared assumptions and contracts
 
-Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts to be delivered by
-[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) (`STY-103`–`STY-107`,
+Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts of
+[EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) (`STY-103`–`STY-107`,
 `STY-109`) and [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–
 `STY-113`), requiring no schema, API or URL breaking changes.
 
@@ -72,7 +72,7 @@ None yet: written when the epic is grilled.
 
 ## Sequencing
 
-Follows [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+Follows [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md); prioritised alongside or
 after Entra ID onboarding in
 [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
@@ -80,7 +80,7 @@ after Entra ID onboarding in
 ## Out of scope
 
 - Backend multi-tenancy, PostgreSQL RLS, tenant-scoped API routes and `/$tenantSlug/…`
-  editor routes (to be delivered by `EPC-024`, `EPC-025` and `EPC-026`).
+  editor routes (`EPC-024`, `EPC-025` and `EPC-026`).
 - Entra ID provider registration and identity linking:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 
@@ -93,7 +93,7 @@ None.
 - [ADR-015](../../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md),
   [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
   [ADR-019](../../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
-- [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+- [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)

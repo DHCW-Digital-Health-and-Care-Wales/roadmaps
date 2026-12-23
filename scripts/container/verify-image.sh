@@ -24,10 +24,10 @@
 #   value from the request.
 # - STY-165 S5: the temporary Sheets import's console script answers --help with no
 #   network, so the image is ready to run it as a one-off Cloud Run Job.
-# - STY-104 S4, STY-263 S4: each platform operator command answers --help with no network
-#   and, by the exact command its Cloud Run Job fixes, takes the image's own environment
-#   beside Cloud Run's; create-tenant then stops at the configuration nothing mounts,
-#   naming the file and no argument's value.
+# - STY-104 S4, STY-263 S4, STY-259 S5: each platform operator command answers --help
+#   with no network and, by the exact command its Cloud Run Job fixes, takes the image's
+#   own environment beside Cloud Run's; create-tenant then stops at the configuration
+#   nothing mounts, naming the file and no argument's value.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -111,8 +111,11 @@ names_refusal() {
   echo "ok: refused, naming $named ($run)"
 }
 
-echo "== STY-104 S4, STY-263 S4: the platform operator commands"
-platform_commands=(create-tenant invite-admin revoke-invitation)
+echo "== STY-104 S4, STY-263 S4, STY-259 S5: the platform operator commands"
+platform_commands=(
+  create-tenant invite-admin revoke-invitation
+  lookup-person disable-person enable-person remove-identity
+)
 venv=/opt/roadmaps/venv/bin
 # Runs a platform command by the exact argv its job fixes, with Cloud Run's variables and
 # no network. Docker sets HOSTNAME, which Cloud Run does not document, so `env` takes it
@@ -134,11 +137,14 @@ for command in "${platform_commands[@]}"; do
   grep -qF "usage: roadmaps-$command" <<< "$command_help" \
     || fail "roadmaps-$command --help: $command_help"
   echo "ok: roadmaps-$command --help runs with no network"
-  # The environment is checked first, so refusing the missing arguments is past it.
+  # The environment is checked first, so refusing the stray argument is past it.
   status=0
-  output="$(run_job "$command")" || status=$?
+  output="$(run_job "$command" "$planted")" || status=$?
   { [ "$status" = 2 ] && grep -qF '"platform.invalid_arguments"' <<< "$output"; } \
     || fail "roadmaps-$command as its job runs it ended with exit status $status: $output"
+  if grep -qF "$planted" <<< "$output"; then
+    fail "roadmaps-$command repeats an argument"
+  fi
   echo "ok: roadmaps-$command takes the image's environment and Cloud Run's, isolated"
 done
 # Through the import of its own code, to the file nothing mounts here.

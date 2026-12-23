@@ -127,7 +127,7 @@ revision)` for `'roadmap'` change sets keeps one change set per revision of a ro
 - Audited at `44467dcb`: no tenant-scoped routes exist yet in `apps/api/src/roadmaps_api/routes/`; this is the first route using `tenant_member()` and `CurrentTenant` (`apps/api/src/roadmaps_api/authz/policies.py`).
 - `apps/api/src/roadmaps_api/models.py` already defines `change_sets` with `scope = 'roadmap'` (`scope_id IS NOT NULL`) and kinds `'save'`, `'retire'`, `'reinstate'`, `'import'`, `'migration'`.
 - Remember `ADR-017`'s `lazy="raise"` rule: load `Roadmap.family` and `Roadmap.category` explicitly (e.g. `selectinload` or `joinedload`) in the repository query.
-- Follow [EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) for `PolicyAPIRoute`, `CALL_SPECS` and `SECURITY DEFINER` ownership transfer.
+- Follow [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) for `PolicyAPIRoute`, `CALL_SPECS` and `SECURITY DEFINER` ownership transfer.
 
 ## Out of scope
 

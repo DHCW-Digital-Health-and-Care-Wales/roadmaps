@@ -103,7 +103,29 @@ def test_a_lead_can_assign_a_disabled_co_lead_without_learning_their_status(
         assert [row["personId"] for row in remaining if row["roadmapId"] == str(env.roadmap)] == [
             str(env.candidate)
         ]
-    assert all("disabled_at" not in sql and "identities" not in sql for sql in statements)
+    # The caller's own re-check reads whether they are disabled (STY-259 D2), and nothing
+    # about whom they assign does.
+    eligibility = [sql for sql in statements if "role_permissions" in sql]
+    assert any("people" in sql for sql in eligibility)
+    assert all("disabled_at" not in sql for sql in eligibility)
+    assert all("identities" not in sql for sql in statements)
+
+
+def test_a_disabled_viewer_is_refused_as_any_other_viewer_is(
+    env: Assignments, worker_database: str
+) -> None:
+    """STY-167 D7: the answer says nothing of whether they are disabled."""
+    viewer = env.viewer.person_id
+    answers = []
+    for disabled in (False, True):
+        if disabled:
+            with harness.admin_session(worker_database) as session:
+                seeding.disable_person(session, viewer)
+                session.commit()
+        with pytest.raises(ApiError) as refused:
+            _write(env.lead, env.roadmap, viewer, assigned=True)
+        answers.append((refused.value.code, refused.value.params))
+    assert answers == [(ErrorCode.ASSIGNMENT_NOT_ELIGIBLE, {})] * 2
 
 
 @pytest.mark.parametrize(

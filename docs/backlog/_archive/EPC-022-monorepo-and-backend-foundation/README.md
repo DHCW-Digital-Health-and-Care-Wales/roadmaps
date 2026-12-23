@@ -293,7 +293,7 @@ _STY-085 to STY-092, STY-095, CHO-044, STY-096 to STY-098, STY-100, STY-101, CHO
 and CHO-053 are done (CHO-051 is Won't do). On 2026-11-25 the owner decomposed the
 remaining backend, editor API and public-site token work into dedicated epics so EPC-022
 could close cleanly as the foundation epic: `STY-093` and `CHO-049` moved to
-[EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), `STY-094` to
+[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), `STY-094` to
 [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md), `STY-099` to
 [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md), and the roadmap API,
 editor editing and switch-over work to
@@ -316,7 +316,7 @@ API and public-site token sequencing now lives in EPC-024–EPC-029.
 ## Out of scope
 
 - Tenancy, sign-in, optional editor API mode, members and invitations:
-  [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+  [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
   [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md).
 - Roadmaps, lists and versioned API, and the editor's new editing model:
   [EPC-026](../../EPC-026-roadmaps-lists-and-versioned-api/README.md) and
@@ -363,7 +363,7 @@ API and public-site token sequencing now lives in EPC-024–EPC-029.
 - [Identity and authorisation analysis](../../../analysis/identity-and-authorisation.md)
 - [EPC-023](../../EPC-023-hosting-and-infrastructure-security/README.md) — hosting and
   infrastructure security, a placeholder
-- [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) — tenancy,
+- [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) — tenancy,
   sign-in and optional API mode
 - [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md) — tenant members and
   invitations

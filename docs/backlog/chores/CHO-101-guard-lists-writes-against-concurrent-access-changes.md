@@ -48,6 +48,9 @@ entry or `'lists'` change set
   uniform `memberships` `FOR SHARE` guard here once `STY-166`'s helper exists.
 - **D2** (owner, 2026-12-12, sizing split): the helper moves with S3 to `STY-175`,
   so this chore waits for the write guards, not just the definer.
+- **D3** (agent, 2026-12-23, `STY-259` D2): the shared helper, `hold_caller_membership`, now
+  answers a disabled caller `404` too. These writes gain that check with it, and this chore
+  proves it with a caller disabled while their write is queued.
 
 ## Out of scope
 

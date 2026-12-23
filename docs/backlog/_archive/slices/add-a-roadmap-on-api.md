@@ -17,7 +17,7 @@
 
 ## Already in place
 
-Delivered by [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+Delivered by [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
 [CHO-061](../chores/CHO-061-ci-runs-the-api-mode-editor-against-the-real-api.md),
 [CHO-070](../chores/CHO-070-run-full-stack-e2e-against-the-production-image.md) and
 [Seeded roadmaps list on the API](seeded-roadmaps-list-on-api.md):
@@ -47,7 +47,7 @@ hard prerequisite for `STY-128`'s `POST /roadmaps` (satisfying `ADR-015`'s pre-s
 write bound, _STY-115 and STY-116 amendments_), alongside read-only `families`/`categories`
 endpoints so the dialog groups a new roadmap under a family and category from the start.
 API stories follow
-[EPC-024's](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
+[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor wiring follows
 [EPC-027's delivery notes](../../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)

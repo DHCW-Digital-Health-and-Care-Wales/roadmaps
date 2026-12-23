@@ -151,14 +151,22 @@ def test_help_needs_no_environment(capsys: pytest.CaptureFixture[str]) -> None:
     assert all(option.name in printed for option in OPTIONS)
 
 
-@pytest.mark.parametrize("module", ["create_tenant", "invite_admin", "revoke_invitation"])
+@pytest.mark.parametrize(
+    ("module", "main"),
+    [
+        ("create_tenant", "main"),
+        ("invite_admin", "main"),
+        ("person_commands", "lookup_person"),
+        ("revoke_invitation", "main"),
+    ],
+)
 def test_nothing_outside_the_standard_library_loads_before_a_refusal(
-    module: str, tmp_path: Path
+    module: str, main: str, tmp_path: Path
 ) -> None:
     """In a process of its own, as this one has loaded everything."""
     script = (
         "import json, sys\n"
-        f"from roadmaps_api.platform.{module} import main\n"
+        f"from roadmaps_api.platform.{module} import {main} as main\n"
         "from roadmaps_api.platform.launch import is_isolated\n"
         "assert is_isolated()\n"
         "try:\n"

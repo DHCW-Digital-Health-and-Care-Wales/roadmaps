@@ -6,10 +6,9 @@ before the commit: the database holds only its token's hash.
 """
 
 import logging
-from typing import Any, Final
-from uuid import UUID
+from typing import Final
 
-from sqlalchemy import Row, text
+from sqlalchemy import text
 
 from roadmaps_api.authz.policies import is_tenant_slug
 from roadmaps_api.email_address import parse_ascii_address
@@ -17,10 +16,11 @@ from roadmaps_api.platform.arguments import (
     is_invitable,
     is_provider,
     is_reason,
+    parse_id,
     require_valid,
     trimmed,
 )
-from roadmaps_api.platform.runner import InvalidArgumentsError, Job, PlatformRefusedError
+from roadmaps_api.platform.runner import InvalidArgumentsError, Job, applied
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.invitations import hash_invitation_token, new_invitation_token
 from roadmaps_api.text import trim
@@ -70,7 +70,7 @@ def invite_admin(job: Job) -> None:
 
     link, token_hash = new_invitation_link(job)
     with job.transaction() as connection:
-        issued = _applied(
+        issued = applied(
             connection.execute(
                 _INVITE_ADMIN,
                 {
@@ -106,7 +106,7 @@ def revoke_invitation(job: Job) -> None:
     raw_id, raw_email = arguments["--invitation-id"], arguments["--email"]
     if (raw_id is None) == (raw_email is None):
         raise InvalidArgumentsError(["--invitation-id", "--email"])
-    invitation_id = _parse_id(raw_id or "")
+    invitation_id = parse_id(raw_id or "")
     address = parse_ascii_address(trim(raw_email or ""))
     reason = trimmed(arguments["--reason"])
     require_valid(
@@ -122,7 +122,7 @@ def revoke_invitation(job: Job) -> None:
     # Kept for good with the change set, so it says an email chose them, never which (D12).
     request = {"tenant_slug": slug, "invitation_id": None if raw_id is None else str(invitation_id)}
     with job.transaction() as connection:
-        revoked = _applied(
+        revoked = applied(
             connection.execute(
                 _REVOKE_INVITATION,
                 {
@@ -143,17 +143,3 @@ def revoke_invitation(job: Job) -> None:
             "revoked_invitation_ids": revoked.revoked_invitation_ids,
         },
     )
-
-
-def _parse_id(value: str) -> UUID | None:
-    try:
-        return UUID(value)
-    except ValueError:
-        return None
-
-
-def _applied(row: Row[Any]) -> Row[Any]:
-    """What the routine wrote, or its refusal, raised so that the transaction rolls back."""
-    if row.refusal is not None:
-        raise PlatformRefusedError(row.refusal)
-    return row

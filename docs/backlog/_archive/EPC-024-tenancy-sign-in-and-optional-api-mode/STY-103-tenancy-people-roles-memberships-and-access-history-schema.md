@@ -6,7 +6,7 @@
   enforcement suite
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: none (STY-091 is Done)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions, §History, §What
   enforces this, §ADR-018 and ADR-019 amendments, §STY-102 amendments, §STY-103

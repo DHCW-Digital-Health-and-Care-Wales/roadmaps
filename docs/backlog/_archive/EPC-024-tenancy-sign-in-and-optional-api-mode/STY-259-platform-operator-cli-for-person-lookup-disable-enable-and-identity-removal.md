@@ -1,17 +1,18 @@
 # STY-259: Platform operator CLI for person lookup, disable/enable and identity removal
 
-- **Status**: Proposed — split from `STY-104` during grilling (2026-12-22); ready now,
-  `STY-104` and `STY-263` being Done
+- **Status**: Done — `roadmaps-lookup-person`, `roadmaps-disable-person`,
+  `roadmaps-enable-person` and `roadmaps-remove-identity` on `STY-104`'s runner
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
-- **Depends on**: [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+- **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared platform CLI runner, mounted config loader, audit logging and Secret
-  Manager output delivery), [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
+  Manager output delivery), [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — `invite-admin` recovers a tenant whose last Admin is disabled, `STY-104` D7)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Linking
   identities and the move to Entra, §STY-104 / STY-259 amendments; ADR-019 §Platform
   operators, §STY-104 / STY-259 amendments
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -184,3 +185,85 @@ table grants
   (`STY-260`, live proof in `STY-261`); ~24-hour unread secret-version cleanup/alerting and
   2-year Cloud Audit Log export: `EPC-023` (`STY-267`; `prod`'s, with its jobs, `STY-122`).
 - Self-service identity linking and unlinking (`EPC-028`).
+
+## Delivery
+
+### Departures
+
+- S2's "roadmap/list writes" holds for every write that calls `hold_caller_membership`,
+  which is every roadmap write.
+  [CHO-101](../../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
+  adds the call to the tenant lists' writes, and the disabled check with it.
+- `disable-person` refuses with `person.access_changed`, writing nothing, when the person
+  joined a further tenant while it waited for its locks. Taking that
+  tenant's lock after the person's could deadlock, so the operator runs it again.
+- Each command that changes someone finds them again once it holds their row, and changes
+  nobody if a sign-in changed the email that chose them meanwhile.
+- Each command that changes someone refuses to apply twice for one execution
+  (`execution.already_applied`), as `STY-104` D15's do. S2 and S3's idempotence is between
+  executions: a late repeat of a disable cannot undo an enable that followed it.
+- A caller disabled while their write was queued is answered `404`, as a member removed
+  meanwhile is.
+
+### EPC-024's delivery notes
+
+This delivery archives the epic, so its notes that hold repo-wide go to its retrospective,
+which owns the guides they belong in:
+
+- `apps/api/AGENTS.md`: a thread's request trace, `TRUNCATE` and `REFERENCES` outside
+  row-level security, `ApiRequestModel`'s docstring, trigger exemptions by role, the purge
+  runner, and how to build a platform operator command.
+- `apps/api/tests/integration/AGENTS.md`: both teardown sites, and planted-value log tests.
+- `docs/AGENTS.md`: public-repository security hygiene, and the threat model kept in step.
+
+### Contract for dependents
+
+- **Choosing a person**: a new command about one person belongs in
+  `platform/person_commands.py` and `platform/people.py`, which hold the shared options and
+  their checks. In the database, call `find_person_to_change_internal`, which also refuses a
+  replayed execution, then `lock_person_to_change_internal`, which finds them again under
+  the lock. An email matches any identity of a current or former member of the
+  tenant, in any domain.
+- **`caller_role_id` and `hold_caller_role_id`** (`repositories/authorisation.py`) read a
+  write's own caller, and answer nothing once they are disabled. `active_role_id` reads the
+  person a write is about, and must never say whether they are disabled (`STY-167` D7, D8).
+- **Lock order**: the execution's, which `find_person_to_change_internal` takes, so call
+  it first; then every affected tenant's `'access'` scope by `tenant_id`, then `people`.
+  A routine that makes someone a member of a tenant locks their `people` row, as
+  `create_session` does within `redeem_invitation`, or `disable_person`'s last look at
+  their tenants would miss it.
+- **`EPC-028`**: `sessions.identity_id` is null only on a revoked session whose identity was
+  removed. `EPC-028`'s delivery notes say what self-service unlinking must do.
+  `identity_provider_internal` repeats `provider_for_issuer`'s rule, with a test that the
+  two agree.
+- **`roadmaps_platform_definer`** may read no identity's `subject`, and may lock
+  `tenant_scopes` rows but never change one: its update policy's check is `false`.
+- **`STY-260`**: `lookup-person` needs `database_url` and `operator_output_secret`, and logs
+  `platform.person_looked_up` with the version, naming nobody. The other three need only
+  `database_url` and deliver nothing. A lookup that finds nobody exits 1 with
+  `person.not_found` and delivers nothing, though it is audited, so its wrapper has no
+  version to fetch.
+- **An operator** reads what to do next from the refusal's code:
+
+  | Code                                   | Meaning and next step                                         |
+  | -------------------------------------- | ------------------------------------------------------------- |
+  | `tenant.not_found`, `person.not_found` | Nobody matched. Check the slug, email or ID.                  |
+  | `person.ambiguous`                     | Several people matched. Look them up, then use `--person-id`. |
+  | `person.access_changed`                | Their tenants, or whose email it is, changed. Run it again.   |
+  | `identity.not_found`                   | They have no identity from that provider.                     |
+  | `identity.ambiguous`                   | They have several from that provider, so none can be chosen.  |
+  | `identity.sole_remaining`              | It is their last. Run the command `instead` names.            |
+  | `execution.already_applied`            | This execution has already committed.                         |
+
+  `platform.failed` naming `OutputTooLargeError` means the lookup was audited but its output
+  is past Secret Manager's quota. Look each person up by ID.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_platform_people.py` (every tenant, former members, several matches, no subject, an audit row that survives a failed delivery, audited misses); `apps/api/tests/platform/test_delivery.py` (the quota's boundary)                                                                                                  |
+| S2       | `apps/api/tests/integration/test_platform_people.py` (sessions, invitations and memberships, the kept timestamp, the lock order, what was made while it waited); `test_access_change_races.py` (queued and later writes by a disabled caller); `test_roadmap_assignment_writes.py` (a disabled target)                                             |
+| S3       | `apps/api/tests/integration/test_platform_people.py`                                                                                                                                                                                                                                                                                               |
+| S4       | `apps/api/tests/integration/test_platform_people.py` (the kept history, the sole, missing and ambiguous identity, a session started while it waited, the constraint)                                                                                                                                                                               |
+| S5       | `apps/api/tests/platform/test_people.py`, `test_launch.py`; `apps/api/tests/integration/test_platform_people.py` (one person, once, found again under the lock, one run of an execution at a time, and the standing capture test); `test_schema_and_privileges.py` (grants, policies, `roadmaps_app` refused); `scripts/container/verify-image.sh` |

@@ -90,7 +90,7 @@ Editor composition (`app/`), API roadmap adapter (`infrastructure/roadmaps-api/`
 - Audited at `44467dcb`: `WriteHoldContent` (`apps/editor/src/features/roadmaps/write-hold/write-hold-provider.tsx:80-84`) sits above the router and calls `useRoadmapRepository()`; with `roadmapRepositoryFor` held above the router, Sheets mode continues working unchanged and later API write stories simply store `tenantSlug` on the hold and call `roadmapRepositoryFor(held.tenantSlug)`.
 - `DisconnectQuestion` (`apps/editor/src/features/roadmaps/editing/disconnect-question.tsx:43`) mounts unconditionally in `RootLayout` and calls `useRoadmaps()` whenever `connected`; make sure `useRoadmapRepository()` / `useEnabledWhileConnected` handle `tenantSlug === null` cleanly without throwing during render or firing a request.
 - Existing tests that assert `listRoadmaps` rejects with `not-implemented` (`apps/editor/src/app/composition.test.ts`, `apps/editor/src/app/api-mode.test.tsx`, `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts`) will update to reflect the wired read.
-- Follow [EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (`createApiHttpClient` path encoding, `FakeApi` schema parity) and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
+- Follow [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (`createApiHttpClient` path encoding, `FakeApi` schema parity) and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 
 ## Out of scope
 

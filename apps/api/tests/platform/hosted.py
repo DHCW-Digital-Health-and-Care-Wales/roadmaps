@@ -35,7 +35,7 @@ class Hosted:
     def run(self, main: Main, argv: Sequence[str], *, execution: str = EXECUTION) -> int:
         return main(argv, {**JOB_ENVIRON, "CLOUD_RUN_EXECUTION": execution})
 
-    def delivered(self) -> list[dict[str, str]]:
+    def delivered(self) -> list[dict[str, Any]]:
         return [
             json.loads(base64.b64decode(json.loads(sent.body)["payload"]["data"]))
             for sent in self.secrets.requests
@@ -43,7 +43,9 @@ class Hosted:
 
     def tokens(self) -> list[str]:
         """The token of each invitation link handed over."""
-        links = [output["invitation_url"] for output in self.delivered()]
+        links = [
+            output["invitation_url"] for output in self.delivered() if "invitation_url" in output
+        ]
         assert all(link.startswith(ACCEPT) for link in links)
         return [link.removeprefix(ACCEPT) for link in links]
 
@@ -52,14 +54,27 @@ class Hosted:
     ) -> None:
         """STY-104 D1's standing check, on the process's own file descriptors.
 
-        One line, holding no link, no token and none of the arguments.
+        One line, holding no link, no token, nothing a lookup found and none of the
+        arguments.
         """
         out, err = capfd.readouterr()
         assert err == ""
         assert len(out.splitlines()) == 1
         # The provider's name, which an event may hold, is the one value left out.
         given = {value for value in argv if not value.startswith("--")} - {"google"}
-        assert [kept for kept in (*self.tokens(), ACCEPT, *given) if kept in out] == []
+        found = {
+            value for output in self.delivered() for value in _strings(output.get("people"))
+        } - {"google"}
+        assert [kept for kept in (*self.tokens(), ACCEPT, *found, *given) if kept in out] == []
+
+
+def _strings(value: object) -> Iterator[str]:
+    """Every string in some JSON, but for its objects' keys."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict | list):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _strings(item)
 
 
 @pytest.fixture

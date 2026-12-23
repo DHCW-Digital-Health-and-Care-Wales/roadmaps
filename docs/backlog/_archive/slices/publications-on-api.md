@@ -39,7 +39,7 @@ and uniform `404` for missing/retired roadmaps (`STY-141`, Done); then wire stat
 `FakeApi` and add parallel-safe full-stack E2E (`STY-142`). Dropping the frozen
 `roadmaps.published` column ([CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md))
 can run in any release after `STY-140` ships. API stories follow
-[EPC-024's](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
+[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor wiring follows
 [EPC-027's delivery notes](../../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)

@@ -86,6 +86,13 @@ REASON: Final = Option(
     required=False,
 )
 
+# Who a person command is about: `people` takes the first alone, or the other two together.
+PERSON: Final = (
+    Option("--person-id", "the person's ID: this, or --tenant-slug and --email", required=False),
+    Option("--tenant-slug", "the address of a tenant they are or were a member of", required=False),
+    Option("--email", "the email address they last signed in with", required=False),
+)
+
 
 @dataclass(frozen=True)
 class Launch:

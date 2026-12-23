@@ -10,7 +10,12 @@ import pytest
 from roadmaps_api import google_metadata
 from roadmaps_api.google_metadata import MetadataError, project_id
 from roadmaps_api.platform import delivery
-from roadmaps_api.platform.delivery import DeliveryError, add_output_version
+from roadmaps_api.platform.delivery import (
+    MAX_OUTPUT_BYTES,
+    DeliveryError,
+    OutputTooLargeError,
+    add_output_version,
+)
 from tests.google_stub import StubServer, serving_stub
 from tests.platform.support import OUTPUT_SECRET, PROJECT
 from tests.support import PLANTED, free_port
@@ -49,6 +54,24 @@ def test_output_is_added_as_a_version_past_any_proxy(
     assert sent.headers["Authorization"] == "Bearer a-token"
     data = json.loads(sent.body)["payload"]["data"]
     assert json.loads(base64.b64decode(data)) == {"invitation_url": PLANTED}
+
+
+def test_an_output_past_the_quota_is_refused_whole_before_any_request(
+    metadata: StubServer, secrets: StubServer
+) -> None:
+    """STY-259 S1: Secret Manager's quota counts the data before its base64."""
+    padding = "x" * (MAX_OUTPUT_BYTES - len(json.dumps({"people": ""})))
+    assert MAX_OUTPUT_BYTES == 65_536
+
+    with pytest.raises(OutputTooLargeError):
+        add_output_version(OUTPUT_SECRET, {"people": f"{padding}x"})
+    assert metadata.requests == secrets.requests == []
+
+    assert add_output_version(OUTPUT_SECRET, {"people": padding}) == "7"
+    [sent] = secrets.requests
+    data = base64.b64decode(json.loads(sent.body)["payload"]["data"])
+    assert len(data) == MAX_OUTPUT_BYTES
+    assert json.loads(data) == {"people": padding}
 
 
 BAD_ANSWERS = {

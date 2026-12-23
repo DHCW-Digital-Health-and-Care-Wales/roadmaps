@@ -74,7 +74,7 @@ API database schema, ORM models, `lists`-scope change-set repository helpers, de
 - Audited at `44467dcb`: `tenant_scopes` already seeds both `'access'` and `'lists'` rows at `revision = 0` (`tools/seed/factories.py:create_tenant`), and `change_sets` already permits `scope = 'lists'` and `kind = 'list_change'`.
 - `apps/api/tests/integration/test_seed.py` currently asserts `tenant_scopes` `'lists'` `updated_at` stays untouched by seeding; update that expectation once `lists` seeding advances the `'lists'` scope.
 - `apps/api/tests/integration/test_schema_and_privileges.py` maintains exact allow-lists for `EXPECTED_TABLES`, `TABLES_WITH_UUIDV7_PK`, `EXPECTED_APP_PRIVILEGES`, `EXPECTED_HISTORY_DEFINER_PRIVILEGES`, `EXPECTED_COMPOSITE_TENANT_FKS` and public routines; extend them in step.
-- Follow the `SECURITY DEFINER` ownership-transfer pattern in [EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (create and attach triggers as `roadmaps_owner`, temporarily grant `CREATE ON SCHEMA public` to `roadmaps_history_definer`, `ALTER FUNCTION ... OWNER TO roadmaps_history_definer`, then revoke `CREATE` before commit).
+- Follow the `SECURITY DEFINER` ownership-transfer pattern in [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (create and attach triggers as `roadmaps_owner`, temporarily grant `CREATE ON SCHEMA public` to `roadmaps_history_definer`, `ALTER FUNCTION ... OWNER TO roadmaps_history_definer`, then revoke `CREATE` before commit).
 
 ## Out of scope
 

@@ -5,7 +5,7 @@
 - **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/346
 - **Type**: Feature
 - **Area**: API + Infrastructure + CI/CD
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-093 (hard — exports canonical `local_mock` persona fixture specs
   from `tools/seed/`), STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_; cyber review runs in parallel and gates hosted deployment), STY-103

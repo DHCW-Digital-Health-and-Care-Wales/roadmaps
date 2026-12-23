@@ -6,7 +6,7 @@
 - **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/361
 - **Type**: Feature
 - **Area**: Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-107 (hard), STY-108 (hard)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-018 §The sign-in transaction,
   §Sessions, §The editor, §STY-108 amendments; ADR-019 §Enforcement

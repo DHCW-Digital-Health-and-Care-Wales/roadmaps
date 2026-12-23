@@ -5,7 +5,7 @@
 - **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/344
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-103 (hard)
 - **Binding ADRs**: ADR-017 §Errors, §Layering; ADR-018 §Sessions; ADR-019 §The catalogue
   and the shipped roles, §Enforcement; ADR-020

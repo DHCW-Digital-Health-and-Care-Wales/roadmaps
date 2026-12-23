@@ -20,7 +20,7 @@
 ## Already in place
 
 - Tenancy, sign-in, sessions, `PolicyAPIRoute`, deterministic seeder and `/$tenantSlug/`
-  shell ([EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md))
+  shell ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md))
 - `families`, `categories`, `roadmaps`, `snapshots`, `roadmap_assignments`, `GET /families`,
   `GET /categories`, `GET /roadmaps`, `POST /roadmaps`, and tenant-scoped `WriteHoldStore`
   and `PendingChangesStore`
@@ -37,7 +37,7 @@ split the editor wiring into read-only `/families` gating then Admin write wirin
 `groupRoadmaps` `familyId` keying), and finish the slice by bounding all pre-existing
 non-list `text` columns in `CHO-076` so the standing schema guard carries zero legacy
 exemptions. API stories follow
-[EPC-024's](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
+[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor wiring follows
 [EPC-027's delivery notes](../../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)

@@ -1,6 +1,7 @@
 """The rules a platform command's arguments share, and how it refuses them by name."""
 
 from collections.abc import Collection, Mapping
+from uuid import UUID
 
 from roadmaps_api.email_address import EmailAddress, domain_admitted
 from roadmaps_api.identity.providers import LOCAL_MOCK_EMAIL_DOMAINS, OidcProviderId
@@ -18,6 +19,13 @@ def require_valid(arguments: Mapping[str, bool]) -> None:
 
 def trimmed(value: str | None) -> str | None:
     return None if value is None else trim(value)
+
+
+def parse_id(value: str) -> UUID | None:
+    try:
+        return UUID(value)
+    except ValueError:
+        return None
 
 
 def is_reason(value: str | None) -> bool:

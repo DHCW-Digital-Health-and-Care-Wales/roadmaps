@@ -734,7 +734,7 @@ flowchart LR
     `STY-269` once testing on the temporary tenant ends).
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
-  ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
+  ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
   CLIs) plus `STY-260`, `STY-261`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
   platform jobs, start rights, purges, locked export and first real sign-in, hosted tracing,
   DHCW security alerting for both environments, and `pre-prod`'s real `dhcw` tenant with the
@@ -752,7 +752,7 @@ flowchart LR
   and `pre-prod` (`STY-122`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
-- Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
+- Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`, submitted), the DHCW `run.allowedIngress`
   org-policy update (`STY-255` / `STY-264`) and the Entra registration request can
   progress in parallel because external approvals carry their own lead time.
@@ -789,7 +789,7 @@ flowchart LR
 - [Identity threat model](../../analysis/identity-threat-model.md)
 - [Identity and authorisation analysis](../../analysis/identity-and-authorisation.md)
 - [EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md),
-  [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+  [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),

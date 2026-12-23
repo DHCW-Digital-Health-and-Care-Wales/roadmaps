@@ -827,7 +827,7 @@ def test_promotion_waits_for_the_membership_before_it_locks_an_assignment(
     tx = _transaction(worker_database, invitation)
     info = session_info(tenant_id=member.tenant, person_id=member.person)
     with ThreadPoolExecutor(max_workers=1) as pool, sessions(info=info) as write:
-        TenantAuthorisationRepository(write, member.tenant).hold_active_role_id(
+        TenantAuthorisationRepository(write, member.tenant).hold_caller_role_id(
             person_id=member.person
         )
         promotion: Future[object] = pool.submit(_accept, database_url, tx, _subject())

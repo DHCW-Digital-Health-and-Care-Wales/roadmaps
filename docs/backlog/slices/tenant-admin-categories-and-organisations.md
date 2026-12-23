@@ -160,7 +160,7 @@ and organisations"` sidebar link) and right-aligned `+ Add a family` across Shee
   preserving concurrent edits in the untouched language half (`STY-248` D9).
 
 API records follow
-[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
+[EPC-024's](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor records follow
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)

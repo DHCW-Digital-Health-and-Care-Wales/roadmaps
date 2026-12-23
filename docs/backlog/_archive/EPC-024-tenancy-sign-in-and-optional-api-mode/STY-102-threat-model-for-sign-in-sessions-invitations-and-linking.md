@@ -5,7 +5,7 @@
   Phase 1 and Phase 2 cyber sign-off is tracked in its §7
 - **Type**: Docs
 - **Area**: Docs
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Assurance,
   §EPC-024 amendments; ADR-019 §Platform operators, §Enforcement; ADR-020

@@ -386,7 +386,7 @@ Health and Care Wales`, `View on GitHub`, version) stay unchanged.
 
 - [STY-108: UX prototypes for sign-in, account, invitation acceptance and members management](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-108-ux-prototypes-for-sign-in-account-invitation-acceptance-and-members-management.md)
 - [STY-109: Editor sign-in, session expiry, tenant switcher and account page on the API](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md)
-- [EPC-024: Tenancy, sign-in and optional API mode](../backlog/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- [EPC-024: Tenancy, sign-in and optional API mode](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - [EPC-025: Tenant members and invitations](../backlog/EPC-025-tenant-members-and-invitations/README.md)
 - [EPC-030: Multi-tenant organisation switching and onboarding UX](../backlog/EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
 - [ADR-008: Internationalisation — English and Welsh](../adr/ADR-008-internationalisation-english-and-welsh.md)

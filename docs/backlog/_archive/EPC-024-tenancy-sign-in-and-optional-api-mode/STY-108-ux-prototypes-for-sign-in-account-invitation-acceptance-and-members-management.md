@@ -4,7 +4,7 @@
   recorded and carried into `STY-109` (D9, D10, D11)
 - **Type**: Docs
 - **Area**: Docs
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: — (D10 amended D3 on 2026-11-26 so `STY-108` runs ahead of `STY-107`
   against the planned `/me` shape and refusal codes in `ADR-018`, `ADR-019`, `STY-106`,
   `STY-107` and `STY-109`)

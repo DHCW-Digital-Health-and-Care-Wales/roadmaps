@@ -16,7 +16,6 @@ import pytest
 from roadmaps_api.platform.create_tenant import OPTIONS, main
 from roadmaps_api.platform.launch import Launch, launch
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV
-from tests.platform.conftest import Mount
 from tests.platform.support import EXECUTION, JOB_ENVIRON, LOCAL_ENVIRON
 from tests.support import PLANTED, Lines
 
@@ -110,10 +109,8 @@ def test_any_sign_of_a_hosted_run_takes_production_s_rules(
     assert ENV in _refused(environ, lines)
 
 
-def test_a_mounted_configuration_takes_production_s_rules_even_in_local(
-    mount: Mount,  # noqa: ARG001 - mounts the file
-    lines: Lines,
-) -> None:
+@pytest.mark.usefixtures("mount")
+def test_a_mounted_configuration_takes_production_s_rules_even_in_local(lines: Lines) -> None:
     assert _refused(LOCAL_ENVIRON, lines) == ["CLOUD_RUN_JOB", ENV]
 
 

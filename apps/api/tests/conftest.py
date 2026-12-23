@@ -96,7 +96,7 @@ def database_url(worker_database: str, worker_admin: psycopg.Connection) -> Iter
 
 
 @pytest.fixture(autouse=True)
-def no_migration_login(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_privileged_login(monkeypatch: pytest.MonkeyPatch) -> None:
     """Privileged migration, purge and platform logins exported in a shell reach no test.
 
     The API refuses to start with any set, and the server tests' processes inherit the

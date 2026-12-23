@@ -23,8 +23,9 @@ DECLARE
     v_role record;
     v_change_set_id uuid;
 BEGIN
-    -- The three shipped roles exactly, each with its name and permissions as the code's
-    -- catalogue has them (STY-104 D15): never a role this routine would leave out.
+    -- The three shipped roles exactly, never one this routine would leave out. Their names
+    -- and permissions are the caller's, from the code's catalogue, unchecked here
+    -- (STY-104 D15).
     IF p_roles IS NULL
         OR jsonb_typeof(p_roles) <> 'object'
         OR (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_roles) AS k)

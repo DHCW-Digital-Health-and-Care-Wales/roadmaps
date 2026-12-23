@@ -15,7 +15,7 @@ import os
 import re
 import sys
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, NoReturn
@@ -82,8 +82,9 @@ class Launch:
 
     command: str
     # Each option's value as typed, `None` where it was left out.
-    arguments: Mapping[str, str | None]
-    environ: Mapping[str, str]
+    # Both are out of the repr, so nothing typed or secret reaches an error's text.
+    arguments: Mapping[str, str | None] = field(repr=False)
+    environ: Mapping[str, str] = field(repr=False)
     # Under production's rules, as a Cloud Run Job; else on a developer's machine or in a
     # test run.
     hosted: bool

@@ -8,7 +8,7 @@
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_), STY-103 (hard), STY-106 (hard — OIDC provider config, session creation in
   `redeem_invitation` and purge-CLI env refusal precedent),
-  [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)
   (hard — shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token
   helper and connect-only cold-VPC retry)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
@@ -218,6 +218,9 @@ fields without echoing submitted values
   moved S3), with the shared runner and delivery of D8, D9, D12 and D16 proven through
   `create-tenant`. Where D9 and D14 place `invite-admin` and `revoke-invitation` here, this
   entry supersedes them.
+- **D18** (agent, 2026-12-23, `STY-254` review; refines D16): the URL in
+  `/run/roadmaps/platform.json` names `sslrootcert=/run/cloud-sql/server-ca.pem`, the one
+  path `admits_database_url` takes (`STY-254` _Contract for dependents_).
 
 ## Out of scope
 

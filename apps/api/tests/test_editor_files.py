@@ -18,9 +18,9 @@ from roadmaps_api import app as app_module
 from roadmaps_api.app import create_app, factory
 from roadmaps_api.settings import Environment
 from tests.support import (
+    CLOUD_SQL_URL,
     PLANTED,
     RESPONSE_HEADERS,
-    SERVER_ENVIRONMENT,
     Lines,
     make_settings,
     write_editor_files,
@@ -222,6 +222,7 @@ def test_the_factory_refuses_to_start_on_cloud_run_without_the_editor_s_files(
 ) -> None:
     (image_dir / "assets").mkdir(parents=True)
     monkeypatch.setenv("K_SERVICE", "roadmaps-editor")
+    monkeypatch.setenv("ROADMAPS_DATABASE_URL", CLOUD_SQL_URL)
 
     with pytest.raises(SystemExit) as exited:
         factory()
@@ -240,7 +241,7 @@ def test_the_factory_serves_no_editor_files_in_public_mode(
         monkeypatch.delenv(name)
     monkeypatch.setenv("K_SERVICE", "roadmaps-public")
     monkeypatch.setenv("ROADMAPS_SERVE_MODE", "public")
-    monkeypatch.setenv("ROADMAPS_DATABASE_URL", SERVER_ENVIRONMENT["ROADMAPS_DATABASE_URL"])
+    monkeypatch.setenv("ROADMAPS_DATABASE_URL", CLOUD_SQL_URL)
     monkeypatch.setenv("ROADMAPS_ALLOWED_HOSTS", "localhost")
 
     with TestClient(factory(), base_url="https://localhost") as client:

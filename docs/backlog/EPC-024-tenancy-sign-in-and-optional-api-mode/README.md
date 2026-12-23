@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 10 of 14 terminal; next selectable: `STY-262` (ready now) and `STY-104`
-  (after `EPC-023`'s `STY-254`), followed by `STY-263`, then `STY-259`
+- **Progress**: 10 of 14 terminal; next selectable: `STY-262` and `STY-104` (ready
+  now, `EPC-023`'s `STY-254` being Done), followed by `STY-263`, then `STY-259`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

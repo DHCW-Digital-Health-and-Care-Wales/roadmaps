@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NamedTuple, NoReturn, TypedDict, override
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID
 
 from sqlalchemy import create_engine
@@ -52,7 +52,8 @@ LOCAL_MOCK_OIDC_URL: Final = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
 # (ADR-018 _EPC-023 amendments_).
 SIGN_IN_CLIENT_PREFIXES: Final = ("ROADMAPS_GOOGLE_", "ROADMAPS_ENTRA_")
 # libpq's variables that give a connection another address than its URL's host: refused
-# wherever the database must be the loopback one (`database_loopback_ip`, STY-124 S1).
+# wherever the mode holds the database to its URL's (`load_database_url`, STY-124 S1,
+# STY-254 S2).
 LIBPQ_ADDRESS_OVERRIDES: Final = ("PGHOSTADDR", "PGSERVICE")
 # The base URL of an OTLP/HTTP receiver, Jaeger's locally (`pnpm api:dev`).
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
@@ -71,6 +72,17 @@ _ASCII_SPACE: Final = 0x20
 CLOUD_RUN_MARKERS: Final = ("K_SERVICE", "CLOUD_RUN_JOB", "CLOUD_RUN_WORKER_POOL")
 
 DATABASE_URL_SCHEME: Final = "postgresql+psycopg://"
+# Where the instance's own certificate authority is mounted, and the two queries, in any
+# order, a Cloud SQL IAM URL may have (STY-254 S2). The one path, since the image also
+# holds the public authorities, and `verify-ca` takes any certificate its file vouches for.
+CLOUD_SQL_CA_FILE: Final = "/run/cloud-sql/server-ca.pem"
+CLOUD_SQL_QUERIES: Final = tuple(
+    [("sslmode", mode), ("sslrootcert", CLOUD_SQL_CA_FILE)] for mode in ("verify-ca", "verify-full")
+)
+# A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
+_NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+# Never a connection string, which libpq can expand a database's name from.
+_DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 # ADR-020's request body limit, one value for every route.
 MAX_BODY_BYTES: Final = 1024 * 1024
 
@@ -85,6 +97,20 @@ class Environment(StrEnum):
 class ServeMode(StrEnum):
     EDITOR = "editor"
     PUBLIC = "public"
+
+
+class DatabaseMode(StrEnum):
+    """How a process reaches its database, and so which URLs it takes (STY-254 S1, S2).
+
+    Derived from the Cloud Run markers and `ROADMAPS_ENV`, never set (`database_mode`).
+    """
+
+    # Off Cloud Run: the URL's own login and password.
+    PASSWORD = "password"  # noqa: S105 - a mode's name
+    # Hosted `dev`: the sidecar on loopback, by the URL's own password.
+    LOOPBACK = "loopback"
+    # Hosted anywhere else: Cloud SQL over verified TLS, by a metadata server token.
+    CLOUD_SQL_IAM = "cloud_sql_iam"
 
 
 class ParsedOrigin(NamedTuple):
@@ -142,6 +168,15 @@ def is_hosted_dev(environment: Environment, *, on_cloud_run: bool) -> bool:
     return environment is Environment.DEV and on_cloud_run
 
 
+def database_mode(environment: Environment, *, on_cloud_run: bool) -> DatabaseMode:
+    """How a process in this environment reaches its database."""
+    if not on_cloud_run:
+        return DatabaseMode.PASSWORD
+    if is_hosted_dev(environment, on_cloud_run=on_cloud_run):
+        return DatabaseMode.LOOPBACK
+    return DatabaseMode.CLOUD_SQL_IAM
+
+
 @dataclass(frozen=True, kw_only=True)
 class Settings:
     """What every serving mode shares; a process holds `EditorSettings` or `PublicSettings`."""
@@ -179,6 +214,11 @@ class Settings:
     def is_hosted_dev(self) -> bool:
         """Whether this is hosted `dev` (`is_hosted_dev`)."""
         return is_hosted_dev(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def database_mode(self) -> DatabaseMode:
+        """How the API reaches its database (`database_mode`)."""
+        return database_mode(self.environment, on_cloud_run=self.on_cloud_run)
 
     @property
     def sends_hsts(self) -> bool:
@@ -301,16 +341,16 @@ def _load_google_oidc_settings(
     return raw_id or None, raw_secret or None, parsed_hd or ()
 
 
-def _load_database_url(environ: Mapping[str, str], *, hosted_dev: bool, invalid: list[str]) -> str:
-    """The database URL; in hosted `dev`, the sidecar's beside the app, never another."""
-    database_url = environ.get(DATABASE_URL, "").strip()
-    if not is_database_url(database_url) or (
-        hosted_dev and database_loopback_ip(database_url) is None
-    ):
-        invalid.append(DATABASE_URL)
-    if hosted_dev:
+def load_database_url(
+    environ: Mapping[str, str], name: str, mode: DatabaseMode, *, invalid: list[str]
+) -> str:
+    """The database URL `environ` gives as `name`, adding to `invalid` what `mode` refuses."""
+    url = environ.get(name, "").strip()
+    if not admits_database_url(url, mode):
+        invalid.append(name)
+    if mode is not DatabaseMode.PASSWORD:
         invalid.extend(libpq_address_overrides(environ))
-    return database_url
+    return url
 
 
 def _load_local_mock_url(
@@ -345,6 +385,20 @@ def _load_environment(environ: Mapping[str, str], invalid: list[str]) -> Environ
     except ValueError:
         invalid.append(ENV)
         return Environment.PRODUCTION
+
+
+def _is_on_cloud_run(environ: Mapping[str, str]) -> bool:
+    return any(marker in environ for marker in CLOUD_RUN_MARKERS)
+
+
+def cli_database_mode(environ: Mapping[str, str]) -> DatabaseMode:
+    """How a command-line job reaches its database, which reads no other API setting.
+
+    An invalid `ROADMAPS_ENV` takes production's rules, as an unset one does.
+    """
+    return database_mode(
+        _load_environment(environ, invalid=[]), on_cloud_run=_is_on_cloud_run(environ)
+    )
 
 
 class _SharedFields(TypedDict):
@@ -385,11 +439,16 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     environment = _load_environment(environ, invalid)
     mode = _load_serve_mode(environ, invalid)
 
-    on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
+    on_cloud_run = _is_on_cloud_run(environ)
     production_rules = takes_production_rules(environment, on_cloud_run=on_cloud_run)
     hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
 
-    database_url = _load_database_url(environ, hosted_dev=hosted_dev, invalid=invalid)
+    database_url = load_database_url(
+        environ,
+        DATABASE_URL,
+        database_mode(environment, on_cloud_run=on_cloud_run),
+        invalid=invalid,
+    )
 
     invalid.extend(key for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL) if key in environ)
 
@@ -463,9 +522,12 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
 
 def migration_url(environ: Mapping[str, str]) -> str:
     """The migration login's URL, for `roadmaps_api.migrate` and Alembic's command line."""
-    url = environ.get(MIGRATION_DATABASE_URL, "").strip()
-    if not is_database_url(url):
-        refuse([MIGRATION_DATABASE_URL])
+    invalid: list[str] = []
+    url = load_database_url(
+        environ, MIGRATION_DATABASE_URL, cli_database_mode(environ), invalid=invalid
+    )
+    if invalid:
+        refuse(invalid)
     return url
 
 
@@ -514,10 +576,20 @@ def is_loopback_host(hostname: str) -> bool:
 
 def is_loopback_ip(host: str) -> bool:
     """Whether `host` is a literal loopback IP (bracketed or not), never a name."""
+    ip = _ip_address(host.strip("[]"))
+    return ip is not None and ip.is_loopback
+
+
+def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The literal IP `host` is, `None` for a name or an IP with a scope ID.
+
+    Python takes any text as a scope ID, so `::1%lo,192.0.2.1` would be one address here
+    and two hosts to libpq.
+    """
     try:
-        return ipaddress.ip_address(host.strip("[]")).is_loopback
+        return None if "%" in host else ipaddress.ip_address(host)
     except ValueError:
-        return False
+        return None
 
 
 def parse_loopback_ip_http_origin(raw: str) -> str | None:
@@ -542,9 +614,53 @@ def database_loopback_ip(url: str) -> str | None:
     if not is_database_url(url):
         return None
     parsed = make_url(url)
-    if parsed.query or parsed.host is None or not is_loopback_ip(parsed.host):
+    if parsed.query or parsed.host is None:
         return None
-    return parsed.host
+    # SQLAlchemy has taken an address's brackets off: one left makes the host a name.
+    ip = _ip_address(parsed.host)
+    return parsed.host if ip is not None and ip.is_loopback else None
+
+
+def admits_database_url(url: str, mode: DatabaseMode) -> bool:
+    """Whether a process in `mode` may connect to `url`."""
+    match mode:
+        case DatabaseMode.PASSWORD:
+            return is_database_url(url)
+        case DatabaseMode.LOOPBACK:
+            return database_loopback_ip(url) is not None
+        case DatabaseMode.CLOUD_SQL_IAM:
+            return _is_cloud_sql_iam_url(url)
+
+
+def _is_cloud_sql_iam_url(url: str) -> bool:
+    """Whether a token may be sent to `url`: one remote host, its certificate verified.
+
+    It names its login and database, holds no password, and its query is one of
+    `CLOUD_SQL_QUERIES`, so nothing in it takes the connection elsewhere or weakens its TLS.
+    """
+    if not is_database_url(url):
+        return False
+    parsed = make_url(url)
+    # As written: SQLAlchemy's own reading leaves out a parameter with an empty value.
+    query = sorted(parse_qsl(url.partition("?")[2], keep_blank_values=True))
+    return (
+        parsed.host is not None
+        and _is_remote_host(parsed.host)
+        and bool(parsed.username)
+        # libpq would read the URL's parameters only as far as a NUL.
+        and not has_space_or_control(parsed.username)
+        and _DATABASE_NAME.fullmatch(parsed.database or "") is not None
+        and parsed.password is None
+        and query in CLOUD_SQL_QUERIES
+    )
+
+
+def _is_remote_host(host: str) -> bool:
+    """One address or DNS name off this machine, never a socket's path or a list of hosts."""
+    ip = _ip_address(host)
+    if ip is None:
+        return _NAMED_HOST.fullmatch(host) is not None and not is_loopback_host(host)
+    return not (ip.is_loopback or ip.is_unspecified)
 
 
 def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:

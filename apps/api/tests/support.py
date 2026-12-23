@@ -81,6 +81,12 @@ RESPONSE_HEADERS: Final = {
 }
 # A port where nothing listens: the database is down.
 DOWN_DATABASE_URL: Final = "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps"
+# Cloud SQL as a hosted process other than `dev` names it (STY-254 S2), at an address
+# reserved for documentation, where nothing answers.
+CLOUD_SQL_URL: Final = (
+    "postgresql+psycopg://roadmaps-editor%40example.iam@192.0.2.1/roadmaps"
+    "?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+)
 # Production's settings for the editor on `localhost`, as a server test or the factory
 # reads them from the environment.
 SERVER_ENVIRONMENT: Final = {

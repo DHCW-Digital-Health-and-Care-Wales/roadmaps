@@ -58,6 +58,8 @@ class Throwaway:
     prefix: str
     database: str
     runner_url: str
+    # The group its operator takes before running the file, if any (STY-254 S4).
+    group: str | None = None
 
     @property
     def owner(self) -> str:
@@ -147,6 +149,8 @@ class Throwaway:
     def run(self) -> None:
         """Runs the file as the runner, in one transaction."""
         with psycopg.connect(libpq_url(self.runner_url)) as connection:
+            if self.group is not None:
+                connection.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(self.group)))
             connection.execute(self.sql().encode())
 
     def admin(self, statement: str) -> None:
@@ -191,8 +195,12 @@ class Throwaway:
 
 
 @contextmanager
-def throwaway(*, superuser: bool) -> Generator[Throwaway]:
-    """A database, and a runner: Compose's superuser, or an admin like Cloud SQL's."""
+def throwaway(*, superuser: bool, grouped: bool = False) -> Generator[Throwaway]:
+    """A database, and a runner: Compose's superuser, or an admin like Cloud SQL's.
+
+    `grouped`, that admin is a no-login group as `cloudsqlsuperuser` is, and `{p}_operator`
+    its member who takes it to run the file.
+    """
     prefix = harness.unique_name("boot")
     database = f"{prefix}_db"
     runner = f"{prefix}_admin"
@@ -212,8 +220,26 @@ def throwaway(*, superuser: bool) -> Generator[Throwaway]:
                 )
             )
             runner_url = harness.login_url(runner, database, PASSWORD)
+            if grouped:
+                operator = f"{prefix}_operator"
+                connection.execute(
+                    sql.SQL("ALTER ROLE {} NOLOGIN; CREATE ROLE {} LOGIN PASSWORD {}").format(
+                        sql.Identifier(runner), sql.Identifier(operator), sql.Literal(PASSWORD)
+                    )
+                )
+                connection.execute(
+                    sql.SQL("GRANT {} TO {}").format(
+                        sql.Identifier(runner), sql.Identifier(operator)
+                    )
+                )
+                runner_url = harness.login_url(operator, database, PASSWORD)
     try:
-        yield Throwaway(prefix=prefix, database=database, runner_url=runner_url)
+        yield Throwaway(
+            prefix=prefix,
+            database=database,
+            runner_url=runner_url,
+            group=runner if grouped else None,
+        )
     finally:
         harness.drop_database(database)
         with harness.admin() as connection:
@@ -318,6 +344,23 @@ def test_the_file_clears_an_attribute_its_runner_may_set(*, superuser: bool) -> 
     assert roles[boot.owner] == [False] * 6
 
 
+def test_the_file_runs_for_a_member_of_the_group_that_administers_the_roles() -> None:
+    with throwaway(superuser=False, grouped=True) as boot:
+        boot.run()
+        # Each caller role to its login, as the operator grants them, and a member of the
+        # group beside them, as Cloud SQL's own `postgres` is.
+        boot.admin(
+            "CREATE ROLE {p}_postgres LOGIN; GRANT {p}_admin TO {p}_postgres;"
+            " CREATE ROLE {p}_app_login LOGIN; GRANT {p}_app TO {p}_app_login;"
+            " CREATE ROLE {p}_purge_login LOGIN; GRANT {p}_purge TO {p}_purge_login"
+        )
+        before = boot.state()
+
+        boot.run()
+
+        assert boot.state() == before
+
+
 @dataclass(frozen=True)
 class Refusal:
     superuser: bool
@@ -325,6 +368,7 @@ class Refusal:
     before: str | None
     after: str | None
     message: str
+    grouped: bool = False
 
 
 REFUSALS = {
@@ -433,6 +477,30 @@ REFUSALS = {
         ),
         message="{p}_login is a member of both {p}_app and {p}_platform",
     ),
+    "a login in two caller roles, run by the administering group's member": Refusal(
+        superuser=False,
+        grouped=True,
+        before=None,
+        after="CREATE ROLE {p}_login LOGIN; GRANT {p}_app, {p}_purge TO {p}_login",
+        message="{p}_login is a member of both {p}_app and {p}_purge",
+    ),
+    "a caller role's login also in the administering group": Refusal(
+        superuser=False,
+        grouped=True,
+        before=None,
+        after="CREATE ROLE {p}_login LOGIN; GRANT {p}_app, {p}_admin TO {p}_login",
+        message="{p}_login is a member of both {p}_admin and {p}_app",
+    ),
+    "a caller role's login in the administering group through another": Refusal(
+        superuser=False,
+        grouped=True,
+        before=None,
+        after=(
+            "CREATE ROLE {p}_group NOLOGIN; CREATE ROLE {p}_login LOGIN;"
+            " GRANT {p}_admin TO {p}_group; GRANT {p}_migrator, {p}_group TO {p}_login"
+        ),
+        message="{p}_login is a member of both {p}_admin and {p}_migrator",
+    ),
     "a definer role with a member it did not grant": Refusal(
         superuser=True,
         before=None,
@@ -499,7 +567,7 @@ REFUSALS = {
 
 @pytest.mark.parametrize("refusal", REFUSALS.values(), ids=REFUSALS)
 def test_the_file_stops_naming_what_it_found_and_changes_nothing(refusal: Refusal) -> None:
-    with throwaway(superuser=refusal.superuser) as boot:
+    with throwaway(superuser=refusal.superuser, grouped=refusal.grouped) as boot:
         if refusal.before is not None:
             boot.admin(refusal.before)
         else:

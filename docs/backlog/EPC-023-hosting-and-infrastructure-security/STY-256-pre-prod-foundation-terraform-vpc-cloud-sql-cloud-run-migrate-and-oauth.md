@@ -5,7 +5,7 @@
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-023 amendments, ADR-020, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
@@ -147,6 +147,11 @@ OAuth secret rotation runbook.
 - **D4** (owner, 2026-12-23, refine-sizing 3a): keep this story whole. If delivery outgrows
   one reviewable diff, split S2–S3 (network and Cloud SQL) from S1 and S4 (Cloud Run
   services, migration job, OAuth secret and guards).
+- **D5** (agent, 2026-12-23, `STY-254` delivery and security review): mount the instance's
+  certificate authority at `/run/cloud-sql/server-ca.pem`, the one `sslrootcert` the API
+  admits, since its image also holds the public authorities; and give `api:migrate` a
+  timeout that allows 315 s to connect beside its revisions (`STY-254` _Contract for
+  dependents_).
 
 ## Starting point
 

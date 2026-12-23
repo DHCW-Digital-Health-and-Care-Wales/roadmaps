@@ -35,12 +35,13 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `pre-prod` in two steps — first with `platform_image = null` to create the
   `/run/roadmaps/platform.json` secret shell, populate its value out of band, then apply
   the seven jobs pinning that exact numeric Secret Manager version (never `latest`) and
-  setting `platform_image` to `STY-258`'s provenance-verified digest containing `STY-104`
-  and `STY-259`. Grant a minimal time-bound custom operator role (exact execution/read/
-  scoped-log-view permissions and separate execution-cleanup grant settled at grilling,
-  carrying `run.jobs.runWithOverrides` + `run.jobs.run` and zero `run.jobs.update` —
-  never `roles/run.developer`, asserted in the IAM diff; removed at clean-up, leaving
-  zero standing start rights and not pre-empting `STY-122`'s PAM decision).
+  setting `platform_image` to `STY-258`'s provenance-verified digest containing `STY-104`,
+  `STY-263` and `STY-259`. Grant a minimal time-bound custom operator role (exact
+  execution/read/ scoped-log-view permissions and separate execution-cleanup grant settled
+  at grilling, carrying `run.jobs.runWithOverrides` + `run.jobs.run` and zero
+  `run.jobs.update` — never `roles/run.developer`, asserted in the IAM diff; removed at
+  clean-up, leaving zero standing start rights and not pre-empting `STY-122`'s PAM
+  decision).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
   - Run `roadmaps-create-tenant` via `infra/scripts/run-platform-job.sh` with a clearly
     disposable slug and synthetic unassigned email (never redeemed or emailed): prove
@@ -76,7 +77,7 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
     runbook commands (no `--quiet`, no reusable wipe script taking `--project`, plus the
     refresh procedure if `bootstrap.sql`/logins ever change).
   - After recording audit-join evidence and destroying any leftover
-    `platform-operator-output` versions, restore `STY-258`'s `europe-west2` clean-empty
+    `platform-operator-output` versions, restore `STY-264`'s `europe-west2` clean-empty
     baseline backup, run `api-migrate` with the deployed `migration_image`, verify a clean
     `terraform plan` (catching any Cloud SQL `backup_configuration` reset) and confirm
     `DISALLOW_DATA_API`, `sslMode`, SQL user list, private IP and server CA match.
@@ -90,7 +91,7 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
 - **D1** (owner, 2026-12-22, with Opus): keep `STY-261` strictly inside `STY-258`'s
   zero-real-data boundary using a disposable smoke tenant (never `dhcw`), pull `STY-258`'s
   deferred live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` proof forward here, and reset
-  `pre-prod` back to empty afterwards via `STY-258`'s on-demand `europe-west2` Cloud SQL
+  `pre-prod` back to empty afterwards via `STY-264`'s on-demand `europe-west2` Cloud SQL
   clean-empty baseline backup (`gcloud sql backups restore` + `api:migrate` + `terraform
 plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and runbook
   commands with no wipe script). Under `ADR-019` _STY-104 / STY-259 amendments_, this

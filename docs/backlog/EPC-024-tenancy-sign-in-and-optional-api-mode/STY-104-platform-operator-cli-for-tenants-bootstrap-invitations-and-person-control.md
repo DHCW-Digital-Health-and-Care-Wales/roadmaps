@@ -1,8 +1,7 @@
-# STY-104: Platform operator CLI for tenants, bootstrap invitations and person control
+# STY-104: Platform operator CLI runner, out-of-band link delivery and tenant creation
 
-- **Status**: Proposed — grilled (2026-12-22); delivers shared platform CLI runner,
-  Secret Manager output delivery, `create-tenant`, `invite-admin` (with member promotion)
-  and `revoke-invitation`
+- **Status**: Proposed — grilled (2026-12-22) and split by size (2026-12-23, D17); delivers
+  the shared runner, Secret Manager delivery and `create-tenant`
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
@@ -18,24 +17,22 @@
 ## Summary
 
 Provides the shared fail-closed platform operator CLI runner, out-of-band Secret Manager
-output delivery, and the tenant/invitation operator commands: creating a tenant (with its
-three shipped roles) and its first Admin invitation, issuing a replacement Admin
-invitation (whose redemption can also promote an existing active member), and revoking any
-open invitation in a tenant. Each command is a single-purpose console script running under
-`roadmaps_platform` via `roadmaps_platform_definer` procedures, reading an immutable
-mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides), and writing
-`platform_audit_log`. Person lookup, disable/enable and identity removal move to
-[STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
-(D14).
+output delivery, and the first command on them: creating a tenant with its three shipped
+roles and its first Admin invitation. Each command is a single-purpose console script
+running under `roadmaps_platform` via `roadmaps_platform_definer` procedures, reading an
+immutable mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides) and writing
+`platform_audit_log`. Replacement Admin invitations and revocation follow in
+[STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
+commands in
+[STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 
 ## Scope
 
 `apps/api/src/roadmaps_api/platform/` (shared runner, mounted/local config loader, Secret
-Manager REST delivery adapter, `create-tenant`, `invite-admin` and `revoke-invitation`
-entrypoints and repositories), platform definer procedures plus the reserved-slug `CHECK`
-constraint and `redeem_invitation` platform-Admin promotion extension (in an incremental
-migration), `load_settings()` refusal of `ROADMAPS_PLATFORM_DATABASE_URL`, local `api.sh`
-wrappers, `verify-image.sh` `--help` checks, and real-PostgreSQL integration tests running
+Manager REST delivery adapter, and the `create-tenant` entrypoint and repository), its
+platform definer procedure plus the reserved-slug `CHECK` constraint (in an incremental
+migration), `load_settings()` refusal of `ROADMAPS_PLATFORM_DATABASE_URL`, the local
+`api.sh` wrapper, `verify-image.sh` checks, and real-PostgreSQL integration tests running
 as the platform login role. No HTTP routes and no operator web UI.
 
 ## Acceptance criteria
@@ -54,15 +51,6 @@ application structured logs or, unless explicitly accepted in Q3, Cloud Run's st
 stream)
 **And** `roadmaps_app` cannot create a tenant or call any platform procedure
 
-### S2: Issue a replacement Admin invitation
-
-**Given** an existing tenant
-**When** an operator runs the `invite-admin` command with the tenant slug, email,
-provider and execution ID
-**Then** it creates a single-use Admin invitation as an access change set, logs the
-operation in `platform_audit_log`, and hands back the one-time link once via the same
-channel as S1
-
 ### S3: Disable a person and remove a sign-in identity
 
 **Given** an existing person with active sessions and one or more sign-in identities
@@ -80,30 +68,6 @@ writes `platform_audit_log`; `remove-identity` deletes the named identity and wr
 invalid email/slug, or duplicate tenant slug
 **Then** it exits non-zero, writes nothing to the database, and logs only allow-listed
 fields without echoing submitted values
-
-### S5: Promote an existing active member on platform Admin invitation redemption (D10)
-
-**Given** a tenant with an existing active member (e.g. a Product Lead with active roadmap
-assignments and a scratch, or an existing Admin) and a pending platform-issued Admin
-invitation to their verified email
-**When** that member redeems the invitation through OIDC sign-in
-**Then** `redeem_invitation` checks the verified ASCII lower-cased email before the
-membership branch, promotes their active membership to Admin in the redemption `'access'`
-change set (skipping a no-op `UPDATE` when already Admin), soft-ends their active
-`roadmap_assignments` in ADR-015 lock order (`memberships`, then `roadmap_assignments`)
-while keeping their scratches, marks the invitation redeemed, and issues a new session
-**And** person-issued invitations continue to refuse existing active members unchanged
-
-### S6: Revoke any open invitation in a tenant (D11)
-
-**Given** an existing tenant holding an unrevoked, unredeemed, unexpired invitation
-(platform-issued or person-issued)
-**When** an operator runs `roadmaps-revoke-invitation` naming `--tenant-slug` and either
-`--invitation-id` or `--email` (plus optional `--reason`)
-**Then** the procedure revokes the matching open invitation(s) in an `'access'` change set
-(`revoked_by_kind = 'platform_job'`, `revoked_by_platform_execution_id = execution_id`),
-writes `platform_audit_log`, and emits an allow-listed post-commit audit event
-**And** a subsequent `roadmaps-invite-admin` for that email succeeds
 
 ## Decisions
 
@@ -245,9 +209,21 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   `roadmaps_api.identity`); refuse `CLOUD_RUN_TASK_COUNT != 1` (since `RunJob` overrides
   can alter `taskCount`); and mount the Cloud SQL server CA in its own directory separate
   from `/run/roadmaps/platform.json`.
+- **D17** (owner, 2026-12-23, refine-sizing 1a): split by size, with every scenario moved
+  verbatim. S5 moves to
+  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
+  (building D10); S2 and S6 move to
+  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
+  D11 and the `invite-admin` parts of D6, D13 and D15). S1 and S4 stay, with the shared
+  runner and delivery of D8, D9, D12 and D16 proven through `create-tenant`.
 
 ## Out of scope
 
+- Replacement Admin invitations and revocation (`roadmaps-invite-admin`,
+  `roadmaps-revoke-invitation`):
+  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md); promoting
+  an existing member on redemption:
+  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md).
 - Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,
   `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`):
   [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).

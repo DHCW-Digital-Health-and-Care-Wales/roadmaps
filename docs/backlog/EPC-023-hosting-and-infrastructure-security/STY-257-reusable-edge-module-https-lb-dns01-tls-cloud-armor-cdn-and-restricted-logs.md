@@ -124,7 +124,7 @@ emergency virtual-patch WAF procedure.
 
 ## Out of scope
 
-- Live `pre-prod` apply, external `NS` propagation check and live edge proof (`STY-258`).
+- External `NS` propagation check (`STY-264`), and live edge apply and proof (`STY-258`).
 - `prod` edge instantiation (`STY-121`) and public site apex cut-over (`EPC-028`).
 - 2-year security-event export, alerting on Cloud Armor denials / 429 spikes, and final
   request-log retention assessment (`STY-122`).

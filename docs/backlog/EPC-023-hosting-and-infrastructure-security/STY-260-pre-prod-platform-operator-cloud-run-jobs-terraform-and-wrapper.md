@@ -1,7 +1,8 @@
 # STY-260: `pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper
 
 - **Status**: Placeholder — split from `STY-122` (2026-12-22); promotes to `Needs grilling`
-  once `STY-254`, `STY-256`, `STY-257`, `STY-104` and `STY-259` are delivered
+  once `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263` and `STY-259` are
+  delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -10,6 +11,7 @@
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
   [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
   [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
+  [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
   [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
   §Platform operators & §STY-104 / STY-259 amendments, ADR-020, ADR-021
@@ -28,8 +30,8 @@ proof follows in `STY-261`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-254`, `STY-256`, `STY-257`, `STY-104` and
-`STY-259` are delivered, to settle:
+Promotes to `Needs grilling` once `STY-254`, `STY-256`, `STY-257`, `STY-104`,
+`STY-263` and `STY-259` are delivered, to settle:
 
 1. **Dedicated third subnet, private DNS and Google API VIP**: confirm using
    `restricted.googleapis.com` (`199.36.153.4/30`) with a private Cloud DNS zone scoped
@@ -99,3 +101,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   build ahead of `STY-121`'s `prod` rollout; keep the ~24-hour unread Secret Manager
   version cleanup/alert backstop in `STY-122` (hard gate before real invitations or lookup
   hits) while the wrapper warns on leftover enabled versions before and after each run.
+- **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole for now. Its grilling
+  decides whether `infra/scripts/run-platform-job.sh` and its shell tests split from the
+  Terraform, since the wrapper needs only the CLIs' post-commit log and payload contract.

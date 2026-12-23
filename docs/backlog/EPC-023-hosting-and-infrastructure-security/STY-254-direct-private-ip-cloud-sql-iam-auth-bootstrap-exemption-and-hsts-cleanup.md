@@ -165,5 +165,6 @@ Audited at `26cd610bf`:
 ## Out of scope
 
 - Terraform provisioning of Cloud SQL, Secret Manager CA volumes, VPCs, Cloud Run services
-  or edge infrastructure (`STY-255`–`STY-257`) and live `pre-prod` proof (`STY-258`).
+  or edge infrastructure (`STY-255`–`STY-257`) and live `pre-prod` proof (`STY-264`,
+  `STY-258`).
 - Runtime Cloud CDN `invalidateCache` calls or `ETag` responses (dropped by `STY-120` D7).

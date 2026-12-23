@@ -1,6 +1,7 @@
-# STY-258: Live `pre-prod` bootstrap, provenance-verified digest copy and end-to-end edge proof
+# STY-258: Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof
 
-- **Status**: Proposed — split from `STY-120` (D1–D16); non-API infra may run ahead of §7, API deploy and edge proof wait on owner's §7 Phase 1 entry and external `NS` publication
+- **Status**: Proposed — split from `STY-120` (D1–D16); its live foundation moved to
+  `STY-264` (owner, 2026-12-23, D5)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -10,20 +11,21 @@
   [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
   [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
-  [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard — transitively covering `STY-104` and `STY-254` so the copied digest already holds all seven platform CLIs)
+  [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard), [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
+  (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
+  digest already holds all seven platform CLIs),
+  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Runs the operator-assisted live bootstrap and edge proof on the `pre-prod` Google Cloud
-project (holding zero real data and zero invitations): confirms effective organisation
-policies and external DNS propagation, applies `infra/bootstrap-env/` and
-`infra/envs/pre-prod/`, proves passwordless IAM `bootstrap.sql` execution over the Data
-API, verifies SLSA v1.0 provenance and copies the immutable production image digest into
-`pre-prod`'s registry, provisions `pre-prod`'s Internal Google Workspace OAuth client
-after the owner's §7 Phase 1 sign-off entry, migrates the database, brings up the edge,
-and proves every TLS, header, rate-limit, CDN, egress and restricted-logging control live.
+Runs the operator-assisted live application deployment and edge proof on the `pre-prod`
+Google Cloud project (holding zero real data and zero invitations), on the foundation
+`STY-264` left: verifies SLSA v1.0 provenance and copies the immutable production image
+digest into `pre-prod`'s registry, provisions `pre-prod`'s Internal Google Workspace OAuth
+client, migrates the database, brings up the edge, and proves every TLS, header,
+rate-limit, CDN, egress and restricted-logging control live.
 
 ## Scope
 
@@ -35,34 +37,12 @@ live findings, and threat-model `Mitigated` promotions where proven (never editi
 
 ## Acceptance criteria
 
-### S1: Effective org policies, external `NS` propagation and non-API `pre-prod` foundation verified (STY-120 D2, D4, D5)
-
-**Given** the `pre-prod` Google Cloud project and `STY-240`'s delegated Cloud DNS zones
-**When** the operator reads `pre-prod`'s effective organisation policies (checking
-`constraints/run.managed.requireInvokerIam`, legacy `constraints/run.requireInvokerIam`,
-`constraints/iam.allowedPolicyMemberDomains`, `constraints/run.allowedIngress`,
-`constraints/iam.disableServiceAccountKeyCreation` and `constraints/gcp.resourceLocations`),
-checks external `NS` publication via `dig +trace`, and applies `infra/bootstrap-env/`
-(importing `$PROJECT_ID-bootstrap-state` without touching prefix `dns`) and
-`infra/envs/pre-prod/` with `migration_image = null` and `service_image = null`
-**Then** all required `pre-prod` organisation policies are confirmed enforced (requesting
-org-admin updates where needed before continuing), `dig +trace` resolves `pre-prod`'s
-delegated zone cleanly from the public root, and VPC, Private Service Access, private-IP
-Cloud SQL PG18, IAM DB users, CA secret and OAuth secret shell exist with zero API code
-running.
-
-### S2: Passwordless IAM `bootstrap.sql`, provenance-verified & scanned digest copy, OAuth secret and `api:migrate` succeed (STY-120 D2, D8, D10, D11; STY-121 D2, D5)
+### S2: Provenance-verified & scanned digest copy, OAuth secret and `api:migrate` succeed (STY-120 D2, D8, D10, D11; STY-121 D2, D5)
 
 **Given** owner-recorded Phase 1 sign-off in `docs/analysis/identity-threat-model.md` §7
-(never edited by an agent) and S1's non-API foundation
-**When** the operator runs `bootstrap.sql` via Cloud SQL Data API (`--auto-iam-authn`
-under a temporary operator `CLOUD_IAM_USER` with `SET ROLE cloudsqlsuperuser`, falling
-back to built-in `postgres` with an ephemeral regional Secret Manager password or an
-IAP-tunnelled private VM only if live proof shows Data API or `cloudsqlsuperuser` cannot
-complete it), **grants each IAM service account its single caller role within that same
-admin session before** removing the temporary admin login, disabling Data API
-(`DISALLOW_DATA_API`) and (if the fallback ran) rotating `postgres` to a discarded random
-password and deleting the temporary secret; then — acting directly as the owner under
+(never edited by an agent) and `STY-264`'s non-API foundation, caller-role grants and
+clean-empty baseline backup
+**When** the operator — acting directly as the owner under
 `STY-121` D2 host isolation (independent of GitHub and out of agent reach) — cross-checks
 `infra/cloudbuild/provenance-key.json` against Cloud KMS per the runbook's pin procedure,
 verifies a `main` production image digest's SLSA v1.0 DSSE signature and payload against
@@ -73,8 +53,7 @@ Registry under a time-bound operator grant, populates `pre-prod`'s Internal Goog
 Workspace OAuth client secret out of band (`user_managed` replication exclusively in
 `europe-west2`), and applies `migration_image` (with `service_image = null`) to run
 `api:migrate`
-**Then** `bootstrap.sql` and caller-role grants succeed atomically with zero lingering
-admin users, Data API disabled and zero usable passwords, **and** `api:migrate` succeeds
+**Then** `api:migrate` succeeds
 cleanly over direct private-IP TCP with `GOOGLE_MANAGED_INTERNAL_CA` `sslmode=verify-ca`
 and GCE metadata-server IAM OAuth2 tokens (proving metadata-server IP reachability on the
 isolated zero-egress subnet) with zero real data in Cloud SQL.
@@ -111,7 +90,7 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
 
 ### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8)
 
-**Given** S1–S3 complete
+**Given** S2–S3 complete
 **When** temporary operator roles are removed and before/after inventories are compared
 **Then** full project IAM policies, service accounts, user-managed keys (`0`), state and
 config bucket IAM, Artifact Registry repository IAM, restricted log-bucket IAM, Secret
@@ -122,12 +101,11 @@ IAP-tunnelled private-VM fallback ran) Compute Engine instances (`0`), VPC firew
 and IAP tunnel IAM confirm zero unexpected or lingering resources or grants (recorded
 privately), private temp dirs/plans are deleted, `gcloud` and ADC credentials are
 revoked, `pre-prod` holds zero real user data and zero invitations, and any live runbook
-lessons (including striking the `STY-240` hand-made `$PROJECT_ID-bootstrap-state` entry
-for `pre-prod`) and verified threat-model rows are updated without touching §7.
+lessons and verified threat-model rows are updated without touching §7.
 
 ## Tests
 
-- Live operator verification commands (TLS, `dig +trace`, HTTP headers, valid-SNI unknown
+- Live operator verification commands (TLS, HTTP headers, valid-SNI unknown
   `Host` and IP-literal `Host` `404`, decoded-path `/api/v1/auth/sign%2Din` `429`, public
   `404`/`no-store` and CDN backend-service config check, Cloud Logging restricted-bucket
   vs `_Default` queries, and before/after IAM/key/SQL/compute diffs), with only
@@ -162,6 +140,15 @@ for `pre-prod`) and verified threat-model rows are updated without touching §7.
   includes `STY-104` and `STY-259` (declared via `Depends on` on `STY-259`) so `STY-261`
   reuses the same migrated image; move S3's deferred live `200` Cloud CDN cache-hit and
   `?x=1`/`?x=2` query-string normalisation proof from `STY-122` to `STY-261`.
+- **D5** (owner, 2026-12-23, refine-sizing 2a): move the live foundation to
+  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): S1
+  whole; S2's `bootstrap.sql`, caller-role grants, Data API shutdown and fallback; S4's
+  `STY-240` runbook entry; and D4's five grants and baseline backup. All moved wording is
+  kept. S4 stays here as the final inventory over both sessions, and `STY-264` runs its own
+  clean-up.
+- **D6** (agent, 2026-12-23): `STY-264`'s baseline must match this story's roles. If
+  `bootstrap.sql` or a database login changed after it was taken, re-run the change and
+  retake the baseline before `api:migrate`, while the database is still empty.
 
 ## Out of scope
 

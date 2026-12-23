@@ -17,7 +17,7 @@ override_data {
   values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}" } }
 }
 override_data {
-  target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+  target = data.external.org_policy["iam.managed.disableServiceAccountKeyCreation"]
   values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}" } }
 }
 override_data {
@@ -283,7 +283,7 @@ run "a_conditional_key_creation_policy_fails_closed" {
   command = plan
 
   override_data {
-    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+    target = data.external.org_policy["iam.managed.disableServiceAccountKeyCreation"]
     values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":true,\"condition\":{\"expression\":\"true\"}}]}}" } }
   }
 
@@ -294,7 +294,7 @@ run "an_unset_policy_fails_closed" {
   command = plan
 
   override_data {
-    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+    target = data.external.org_policy["iam.managed.disableServiceAccountKeyCreation"]
     values = { result = { policy = "{\"spec\":{}}" } }
   }
 
@@ -306,7 +306,7 @@ run "a_location_outside_the_uk_fails_closed" {
 
   override_data {
     target = data.external.org_policy["gcp.resourceLocations"]
-    values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\",\"in:us-locations\"]}}]}}" } }
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"europe-west2\",\"europe-west2-a\",\"europe-west2-b\",\"europe-west2-c\",\"europe-west2-locations\",\"europe-west1\"]}}]}}" } }
   }
 
   expect_failures = [terraform_data.org_policies_enforced]
@@ -327,7 +327,7 @@ run "a_waived_organisation_policy_is_neither_read_nor_judged" {
   command = plan
 
   variables {
-    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
+    waived_org_policies = ["iam.managed.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
   }
 
   assert {
@@ -341,7 +341,7 @@ run "an_unwaived_policy_still_fails_closed_beside_waivers" {
   command = plan
 
   variables {
-    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations"]
+    waived_org_policies = ["iam.managed.disableServiceAccountKeyCreation", "gcp.resourceLocations"]
   }
 
   override_data {

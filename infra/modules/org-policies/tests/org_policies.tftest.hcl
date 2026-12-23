@@ -3,12 +3,13 @@
 
 variables {
   # What a project holding every `pre-prod` and `prod` policy answers. It says nothing of
-  # run.managed.requireInvokerIam, which neither requires.
+  # run.managed.requireInvokerIam, which neither requires. Google answers the location
+  # group as set (the environments' own tests) or, as here, expanded.
   required = jsondecode(file("../../org-policies.json")).pre-prod
   effective = {
-    "iam.disableServiceAccountKeyCreation" = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}"
-    "gcp.resourceLocations"                = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\"]}}]}}"
-    "run.allowedIngress"                   = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"internal-and-cloud-load-balancing\"]}}]}}"
+    "iam.managed.disableServiceAccountKeyCreation" = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}"
+    "gcp.resourceLocations"                        = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"europe-west2\",\"europe-west2-a\",\"europe-west2-b\",\"europe-west2-c\",\"europe-west2-locations\"]}}]}}"
+    "run.allowedIngress"                           = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"internal-and-cloud-load-balancing\"]}}]}}"
   }
 }
 
@@ -16,7 +17,7 @@ run "pre_prod_requires_load_balanced_ingress_and_not_the_invoker_check" {
   command = plan
 
   assert {
-    condition     = output.enforced == { "iam.disableServiceAccountKeyCreation" = true } && output.restricted == { "gcp.resourceLocations" = true, "run.allowedIngress" = true }
+    condition     = output.enforced == { "iam.managed.disableServiceAccountKeyCreation" = true } && output.restricted == { "gcp.resourceLocations" = true, "run.allowedIngress" = true }
     error_message = "pre-prod requires exactly no service account keys, UK locations and load-balanced ingress (STY-120 D5)."
   }
 }
@@ -29,7 +30,7 @@ run "prod_requires_what_pre_prod_does" {
   }
 
   assert {
-    condition     = output.enforced == run.pre_prod_requires_load_balanced_ingress_and_not_the_invoker_check.enforced && output.restricted == run.pre_prod_requires_load_balanced_ingress_and_not_the_invoker_check.restricted
+    condition     = jsonencode(var.required) == jsonencode(jsondecode(file("../../org-policies.json")).pre-prod)
     error_message = "prod requires the same policies as pre-prod (STY-121 D3)."
   }
 }
@@ -42,8 +43,12 @@ run "dev_requires_the_invoker_check_and_not_ingress" {
   }
 
   assert {
-    condition     = output.enforced == { "run.managed.requireInvokerIam" = false, "iam.disableServiceAccountKeyCreation" = true } && output.restricted == { "gcp.resourceLocations" = true }
+    condition     = output.enforced == { "run.managed.requireInvokerIam" = false, "iam.managed.disableServiceAccountKeyCreation" = true } && output.restricted == { "gcp.resourceLocations" = true }
     error_message = "dev requires the invoker check, unmet by a project that never answered for it, and no ingress policy."
+  }
+  assert {
+    condition     = jsonencode(var.required.locations) == jsonencode(jsondecode(file("../../org-policies.json")).pre-prod.locations)
+    error_message = "dev holds resources to the same locations as pre-prod."
   }
 }
 
@@ -72,7 +77,7 @@ run "every_value_allowed_or_no_answer_fails" {
   }
 
   assert {
-    condition     = output.restricted["run.allowedIngress"] == false && output.restricted["gcp.resourceLocations"] == false && output.enforced["iam.disableServiceAccountKeyCreation"] == false
+    condition     = output.restricted["run.allowedIngress"] == false && output.restricted["gcp.resourceLocations"] == false && output.enforced["iam.managed.disableServiceAccountKeyCreation"] == false
     error_message = "A policy that allows every value, or that nothing answered for, is not enforced."
   }
 }

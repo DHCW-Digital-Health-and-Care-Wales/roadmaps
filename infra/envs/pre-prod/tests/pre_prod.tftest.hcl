@@ -16,7 +16,7 @@ variables {
 }
 
 override_data {
-  target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+  target = data.external.org_policy["iam.managed.disableServiceAccountKeyCreation"]
   values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}" } }
 }
 override_data {
@@ -259,7 +259,7 @@ run "a_project_that_admits_service_account_keys_fails_closed" {
   command = plan
 
   override_data {
-    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+    target = data.external.org_policy["iam.managed.disableServiceAccountKeyCreation"]
     values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
   }
 

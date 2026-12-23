@@ -50,13 +50,17 @@ address for the editor.
   independent GCP-side IAM approval gate; `pre-prod`'s is settled in `STY-265` D2)
 - [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) — Whether DHCW's
   organisation policy allows the release webhook's API key, how the promotion reads `dev`'s
-  image, and how `terraform apply` is bounded
+  image, how `terraform apply` is bounded, what the owner compares when approving, which
+  rights the steps before approval need, and who produces the SBOM attestation
 - [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) — How long `pre-prod`
   backups and recovery logs are kept
 - [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) — Data protection
-  assessment scope, the two-year lock and how long raw request logs are kept
-- [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) — When testing
-  ends, and what happens to backups taken during it
+  assessment scope, the two-year lock, how long raw request logs are kept, and whether logs
+  alone are a full enough lasting record
+- [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) — Before
+  `STY-264` S2: whether wiping the testers' audit rows is material to the Phase 1 sign-off.
+  Later: when testing ends, what happens to backups taken during it, and whether to prove
+  `disable-person` on a tester
 - [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
   Where security alerts go after day 1 (DHCW security monitoring destination and responder;
   `pre-prod`'s first recipients are settled in `STY-268` D2)

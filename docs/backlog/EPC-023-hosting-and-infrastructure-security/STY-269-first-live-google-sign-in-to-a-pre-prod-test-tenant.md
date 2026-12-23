@@ -32,7 +32,8 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 3. **Who the first and backup Admins are**, recorded privately, never here.
 4. **Whether D3 is material to the Phase 1 sign-off**: it removes real people's rows from
    `platform_audit_log`, which `TM-58` and `TM-59` rely on. The owner records the answer
-   here before this story starts (`identity-threat-model.md` §7, reopen rule).
+   here before `STY-264` S2 relies on that sign-off (`identity-threat-model.md` §7, reopen
+   rule).
 5. **Whether to prove `disable-person` and `enable-person` on a tester**, so that its first
    live use is not in an incident.
 
@@ -57,8 +58,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 6. **Reset when testing ends**: confirm the locked export holds the period's sign-ins and
    operator actions, restore the clean backup, migrate, run `STY-261`'s checks after a
    restore, and confirm the tenant has gone.
-7. **Retire the reset**: delete the clean backup and the reset role, and record from a fresh
-   access inventory that both are absent before `STY-122` creates `dhcw`.
+7. **Retire the reset**: delete the clean backup and the reset role. Record from a fresh
+   access inventory, before `STY-122` creates `dhcw`, that both are absent and that nobody
+   holds a standing `cloudsql.instances.restoreBackup`, inherited grants included.
 
 Any account used here that also operates or approves deploys signs in only from a browser no
 agent session can reach (`STY-121` D2).

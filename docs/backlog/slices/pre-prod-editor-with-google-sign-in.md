@@ -3,7 +3,8 @@
 - **Goal**: The first Tenant Admin can open the editor at its own `pre-prod` address over
   HTTPS, accept their invitation with their DHCW Google account and work in a temporary test
   tenant, behind the load balancer and the protections real staff data needs.
-- **Status**: Active — owner answered every point (2026-12-23); 13-step path, `STY-254`,
+- **Status**: Active — owner answered every slice question (2026-12-23), with one sign-off
+  question open in `STY-269`; 13-step path, `STY-254`,
   `STY-255` and `STY-262` first; Steps 1–6 are `Proposed`, Steps 7–13 are `Placeholder`
   awaiting story grilling
 - **Spans**:
@@ -66,8 +67,8 @@ Slice rules settled on 2026-12-23 (owner):
   sign-in first. When testing ends, `pre-prod` returns to its empty backup, and the backup
   and reset role retire before `STY-122` creates `dhcw`.
 
-`STY-269` still needs the owner's word on whether its end-of-testing reset is material to
-the Phase 1 sign-off.
+Before Step 3's database roles, the owner confirms whether `STY-269`'s end-of-testing reset
+is material to the Phase 1 sign-off (`STY-269` question 4).
 
 Three things outside the team set the pace: the parent `NS` records and any
 organisation-policy change (Step 3), the operator access model (`STY-268`), and the data

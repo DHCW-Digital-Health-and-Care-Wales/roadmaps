@@ -72,12 +72,6 @@ project grant, documents the Q4 temporary-role clean-up sequence across first bo
 does not fail on unwatched temporary roles, notes platform-team binding churn, and amends
 ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` rules.
 
-## Decisions
-
-- **D1** (owner, 2026-12-23): `STY-121`'s `pre-prod` half moved to `STY-265`, so where this
-  record says `STY-121` settles or records `pre-prod`'s bootstrap and `policy-check` rules,
-  read `STY-265`.
-
 ## Open questions
 
 - **Q1 (Target environments)**: Enable strict non-`serviceAccount:` project-binding
@@ -145,6 +139,9 @@ ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` r
 
 - **D1** (owner, 2026-12-16, delivery chat): log as a backlog chore to consider for
   `pre-prod` and `prod`, where project access is more stable and restricted than `dev`.
+- **D2** (owner, 2026-12-23): `STY-121`'s `pre-prod` half moved to `STY-265`, so where this
+  record says `STY-121` settles or records `pre-prod`'s bootstrap and `policy-check` rules,
+  read `STY-265`.
 
 ## Out of scope
 

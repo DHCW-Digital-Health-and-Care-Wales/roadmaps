@@ -45,10 +45,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   grant of a start right.
 - **Database alerts**: any `cloudsql.instances.restoreBackup` call, `ALLOW_DATA_API` being
   turned on, and a new Cloud SQL user.
-- **Alerts on the controls themselves**: any change to log sinks, exclusions or log buckets,
-  to alert policies, notification channels or log-based metrics, and to the promotion
-  trigger or its secret, so nobody can quietly switch off the record or the warning.
-  `policy-check` also asserts that they exist.
+- **Alerts on the controls themselves**, in both projects: any change to log sinks,
+  exclusions, log buckets or the Data Access audit-log settings, to alert policies,
+  notification channels or log-based metrics, and to the promotion trigger or its secret, so
+  nobody can quietly switch off the record or the warning. `policy-check` also asserts that
+  they exist.
 - **Routing for other stories' alerts**: `STY-265`'s started-promotion, IAM, approval and
   DNS change alerts in both projects, and `STY-267`'s purge and unread-secret alerts.
 - **Start rights**: replace `STY-261`'s temporary operator grants with the chosen model,

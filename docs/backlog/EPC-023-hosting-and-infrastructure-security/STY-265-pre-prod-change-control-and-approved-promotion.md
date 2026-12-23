@@ -41,6 +41,9 @@ Promotes to `Needs grilling` once `STY-258` is delivered, to settle:
    release or rollout to hold `actAs` on the accounts that run it, a right the epic's Design 2
    keeps from anything an agent session can cause. Settle whether the rollout can be created
    only after approval, or how that right is bounded.
+6. **Who produces the SBOM attestation**. `STY-121` asked for the check, but no build makes
+   one today: have `build-prod` generate and sign it, and settle which key the check trusts,
+   before the check can refuse anything.
 
 ## Rough shape of the work
 
@@ -56,9 +59,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   document their rotation.
 - **Separate identities**: one for the checks, one that renders the Cloud Deploy release and
   one that migrates and deploys. The first two run before approval and hold no Cloud Run,
-  migration, build-submission or token-creation rights. Nothing from the payload, from `dev`
-  or from the released commit runs under the deploy identity before approval. `policy-check`
-  asserts the bindings, and a live attempt to deploy without approval is refused.
+  write or invoke, migration, build-submission or token-creation rights. Nothing from the
+  payload, from `dev` or from the released commit runs under the deploy identity before
+  approval. `policy-check` asserts the bindings, and a live attempt to deploy without
+  approval is refused.
 - **Check, before asking for approval**: find that commit's existing production image and
   never rebuild it (the commit tag alone proves nothing, since a manual run can take it);
   verify SLSA v1.0 provenance in a step of our own; check its SBOM attestation; scan it

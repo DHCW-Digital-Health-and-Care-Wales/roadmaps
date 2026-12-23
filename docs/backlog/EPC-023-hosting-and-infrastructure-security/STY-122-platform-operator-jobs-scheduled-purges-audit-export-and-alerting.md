@@ -57,12 +57,13 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Security alerting**: `STY-268`'s alerts in `prod`, and both environments' alerts,
   `STY-265`'s IAM and DNS change alerts included, routed to DHCW security monitoring.
 - **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: check from a fresh
-  access inventory that the clean backup, the reset role and any test-period backup are gone
-  (`STY-269` D3), create the real `dhcw` tenant, and prove
-  live platform-Admin member promotion (`STY-262` S5), `lookup-person` hit,
-  `disable-person`, `enable-person`, and `remove-identity` last-identity refusal against
-  real Phase 1 single-identity accounts (live multi-identity `remove-identity` success runs
-  in `EPC-028` once Phase 2 Entra linking is live).
+  access inventory that the clean backup and reset role are gone (`STY-269` D3), that nobody
+  holds a standing `cloudsql.instances.restoreBackup`, inherited grants included, and that
+  test-period backups were handled as `STY-269` question 2 settled; create the real `dhcw`
+  tenant, and prove live platform-Admin member promotion (`STY-262` S5), `lookup-person`
+  hit, `disable-person`, `enable-person`, and `remove-identity` last-identity refusal
+  against real Phase 1 single-identity accounts (live multi-identity `remove-identity`
+  success runs in `EPC-028` once Phase 2 Entra linking is live).
 - **First real sign-in in `prod`**, once every control above runs there.
 - **Restore drill over real history** in `pre-prod`, repeating `STY-266`'s, before production
   cut-over (`STY-121` D11).

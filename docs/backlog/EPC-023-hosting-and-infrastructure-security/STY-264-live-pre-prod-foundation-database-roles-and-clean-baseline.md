@@ -110,6 +110,9 @@ for `pre-prod`) are updated without touching §7.
 - **D4** (agent, 2026-12-23, security review): S4 records its before- and after-inventories
   privately, the baseline backup's identity, time and location included, and Delivery names
   the `main` commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
+- **D5** (agent, 2026-12-23, security review): before S2, confirm the owner has recorded
+  whether `STY-269` D3 is material to the Phase 1 sign-off S2 relies on (`STY-269` question
+  4).
 
 ## Out of scope
 

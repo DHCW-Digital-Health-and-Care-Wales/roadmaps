@@ -6,7 +6,7 @@
 # inside Cloud Build, which has no gcloud, the token is the metadata server's. Runs in
 # hashicorp/terraform's image: POSIX sh, busybox wget and sed.
 #
-#   echo '{"project": "...", "constraint": "iam.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
+#   echo '{"project": "...", "constraint": "iam.managed.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
 set -eu
 # shellcheck source=infra/scripts/google.sh
 . "$(dirname "$0")/google.sh"

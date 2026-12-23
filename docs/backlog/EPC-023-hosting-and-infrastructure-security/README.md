@@ -100,8 +100,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - Exported static service account JSON keys are rejected for this repository's security
   posture; Cloud Build + Cloud Deploy holds no service account key, and its one stored
   credential is the GitHub connection's token (Design 2). Every environment has
-  `constraints/iam.disableServiceAccountKeyCreation` (`DEF-077` moves the check to
-  `constraints/iam.managed.disableServiceAccountKeyCreation`) and UK-only
+  `constraints/iam.managed.disableServiceAccountKeyCreation` (`DEF-077`) and UK-only
   `constraints/gcp.resourceLocations` enforced, whatever it inherits: each set by DHCW's
   organisation-policy administrators as recorded runbook steps (setting one needs an
   organisation-level role no project identity holds), and each stack reads the effective
@@ -318,8 +317,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      runs (`STY-119` D26, D30), and any service account key created (`STY-126` D3).
    - **Zero service account keys**: every identity is an explicit user-managed Service
      Account inside its own project (F2), and
-     `constraints/iam.disableServiceAccountKeyCreation` (`DEF-077` moves the check to
-     `constraints/iam.managed.disableServiceAccountKeyCreation`) plus UK-only
+     `constraints/iam.managed.disableServiceAccountKeyCreation` (`DEF-077`) plus UK-only
      `constraints/gcp.resourceLocations` (and, in `dev`,
      `constraints/run.managed.requireInvokerIam`) are enforced in every environment,
      whatever is inherited: each set by DHCW's organisation-policy administrators as a
@@ -764,8 +762,8 @@ flowchart LR
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
-  preflight are complete (2026-12-23, answers held privately; `DEF-077` updates
-  `infra/org-policies.json` ahead of `STY-264`), while the Phase 2 Entra registration
+  preflight are complete (2026-12-23, answers held privately; `DEF-077`, Done,
+  aligned `infra/org-policies.json` ahead of `STY-264`), while the Phase 2 Entra registration
   request continues in parallel because external approval carries its own lead time.
 
 ## Out of scope
@@ -786,15 +784,15 @@ flowchart LR
 
 ## Defects
 
-| ID                                                                                                               | Defect                                                                                             | Status   |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------- |
-| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)            | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped      | Done     |
-| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)            | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts       | Done     |
-| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)               | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed           | Done     |
-| [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)      | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image                    | Done     |
-| [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early                         | Done     |
-| [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)     | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout                    | Done     |
-| [DEF-077](../defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md)          | `infra/org-policies.json` rejects managed key-creation and expanded UK location effective policies | Proposed |
+| ID                                                                                                               | Defect                                                                                             | Status |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------ |
+| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)            | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped      | Done   |
+| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)            | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts       | Done   |
+| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)               | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed           | Done   |
+| [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)      | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image                    | Done   |
+| [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early                         | Done   |
+| [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)     | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout                    | Done   |
+| [DEF-077](../_archive/defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location effective policies | Done   |
 
 ## Related
 

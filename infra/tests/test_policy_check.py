@@ -10,12 +10,13 @@ from __future__ import annotations
 import contextlib
 import copy
 import io
+import json
 import unittest
 import urllib.error
 import urllib.request
 from typing import Any
 
-import support  # noqa: F401 - puts the scripts on the path
+import support
 from support import FakeResponse, make_http_error
 
 from policy_check import (
@@ -51,13 +52,7 @@ EXPECTED: dict[str, Any] = {
     "config_bucket": "p-config",
     "config_object": "dev.tfvars.json",
     "waived_org_policies": [],
-    "org_policies": {
-        "enforced": ["run.managed.requireInvokerIam", "iam.disableServiceAccountKeyCreation"],
-        "locations": {
-            "constraint": "gcp.resourceLocations",
-            "allowed": ["in:europe-west2-locations", "europe-west2"],
-        },
-    },
+    "org_policies": json.loads((support.INFRA / "org-policies.json").read_text())["dev"],
     "infra_apply": {
         "trigger": "infra-apply",
         "service_account": "dev-infra-apply@p.iam.gserviceaccount.com",
@@ -176,9 +171,18 @@ def observed() -> dict[str, Any]:
     return {
         "org_policies": {
             "run.managed.requireInvokerIam": org_rule(enforce=True),
-            "iam.disableServiceAccountKeyCreation": org_rule(enforce=True),
+            "iam.managed.disableServiceAccountKeyCreation": org_rule(enforce=True),
+            # The location group as Google expands it.
             "gcp.resourceLocations": org_rule(
-                values={"allowedValues": ["in:europe-west2-locations"]}
+                values={
+                    "allowedValues": [
+                        "europe-west2",
+                        "europe-west2-a",
+                        "europe-west2-b",
+                        "europe-west2-c",
+                        "europe-west2-locations",
+                    ]
+                }
             ),
         },
         "policies": {
@@ -609,7 +613,8 @@ class EvaluateTest(unittest.TestCase):
             state["org_policies"][constraint] = policy
             return state
 
-        locations = "gcp.resourceLocations does not hold resources to europe-west2, in:europe-west2-locations"
+        allowed = EXPECTED["org_policies"]["locations"]["allowed"]
+        locations = f"gcp.resourceLocations does not hold resources to {', '.join(sorted(allowed))}"
         cases = {
             "not enforced": (
                 with_policy("run.managed.requireInvokerIam", org_rule(enforce=False)),
@@ -617,14 +622,14 @@ class EvaluateTest(unittest.TestCase):
             ),
             "enforced on a condition": (
                 with_policy(
-                    "iam.disableServiceAccountKeyCreation",
+                    "iam.managed.disableServiceAccountKeyCreation",
                     org_rule(enforce=True, condition={"expression": "x"}),
                 ),
-                "iam.disableServiceAccountKeyCreation is not enforced",
+                "iam.managed.disableServiceAccountKeyCreation is not enforced",
             ),
             "no rule": (
-                with_policy("iam.disableServiceAccountKeyCreation", {"spec": {}}),
-                "iam.disableServiceAccountKeyCreation is not enforced",
+                with_policy("iam.managed.disableServiceAccountKeyCreation", {"spec": {}}),
+                "iam.managed.disableServiceAccountKeyCreation is not enforced",
             ),
             "unreadable": (
                 with_policy("run.managed.requireInvokerIam", None),
@@ -633,9 +638,7 @@ class EvaluateTest(unittest.TestCase):
             "a location outside the UK": (
                 with_policy(
                     "gcp.resourceLocations",
-                    org_rule(
-                        values={"allowedValues": ["in:europe-west2-locations", "in:us-locations"]}
-                    ),
+                    org_rule(values={"allowedValues": [*allowed, "europe-west1-b"]}),
                 ),
                 locations,
             ),
@@ -667,11 +670,14 @@ class EvaluateTest(unittest.TestCase):
         for case, (state, violation) in cases.items():
             with self.subTest(case=case):
                 self.assertEqual(evaluate(state, EXPECTED), [violation])
-        with self.subTest(case="locations denyAll passes"):
-            self.assertEqual(
-                evaluate(with_policy("gcp.resourceLocations", org_rule(denyAll=True)), EXPECTED),
-                [],
-            )
+        for case, rule in {
+            "the location group as set": org_rule(
+                values={"allowedValues": ["in:europe-west2-locations"]}
+            ),
+            "every location denied": org_rule(denyAll=True),
+        }.items():
+            with self.subTest(passes=case):
+                self.assertEqual(evaluate(with_policy("gcp.resourceLocations", rule), EXPECTED), [])
 
     def test_a_waived_organisation_policy_is_not_judged(self) -> None:
         # The owner may waive a listed constraint for `dev` (STY-126 D3): bootstrap leaves

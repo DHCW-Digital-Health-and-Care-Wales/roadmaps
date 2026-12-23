@@ -363,7 +363,7 @@ run "a_waived_organisation_policy_is_left_out_of_policy_check" {
   command = plan
 
   variables {
-    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
+    waived_org_policies = ["iam.managed.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
   }
 
   assert {
@@ -371,7 +371,7 @@ run "a_waived_organisation_policy_is_left_out_of_policy_check" {
     error_message = "A waived constraint is neither read nor judged (STY-126 D3)."
   }
   assert {
-    condition     = local.policy_check_expected.waived_org_policies == tolist(["gcp.resourceLocations", "iam.disableServiceAccountKeyCreation", "run.managed.requireInvokerIam"])
+    condition     = local.policy_check_expected.waived_org_policies == tolist(["gcp.resourceLocations", "iam.managed.disableServiceAccountKeyCreation", "run.managed.requireInvokerIam"])
     error_message = "policy-check holds the waiver list, sorted, to compare with the dev variables file's."
   }
 }

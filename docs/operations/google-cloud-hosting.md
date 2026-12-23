@@ -359,7 +359,7 @@ here.
 
 3. **Have the organisation policies enforced** (`dev`; EPC-023 F1). DHCW's
    organisation-policy administrators enforce `constraints/run.managed.requireInvokerIam`,
-   `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+   `constraints/iam.managed.disableServiceAccountKeyCreation` and UK-only
    `constraints/gcp.resourceLocations` on the project, whatever it inherits. Check each
    with `gcloud org-policies describe <constraint> --project=$PROJECT_ID --effective`.
    The `dev` stack and `policy-check` read the same three (`dev`'s part of
@@ -629,7 +629,8 @@ again before the project opens to more staff:
 
    ```sh
    for constraint in run.managed.requireInvokerIam run.requireInvokerIam run.allowedIngress \
-     iam.allowedPolicyMemberDomains iam.disableServiceAccountKeyCreation gcp.resourceLocations; do
+     iam.allowedPolicyMemberDomains iam.managed.disableServiceAccountKeyCreation \
+     gcp.resourceLocations; do
      echo "== $constraint"
      gcloud org-policies describe "$constraint" --project="$PROJECT_ID" --effective --format=json
    done
@@ -648,8 +649,12 @@ run without:
   invoker check off, which either would refuse (`STY-120` D5).
 - `run.allowedIngress` allows `internal-and-cloud-load-balancing` alone, written without
   a prefix.
-- `iam.disableServiceAccountKeyCreation` is enforced, and `gcp.resourceLocations` allows
-  only the two UK values the file lists.
+- `iam.managed.disableServiceAccountKeyCreation` is enforced. The older
+  `iam.disableServiceAccountKeyCreation` does not stand in for it.
+- `gcp.resourceLocations` allows only London values the file lists: the group as set
+  (`in:europe-west2-locations`), or as Google expands it in an effective policy
+  (`europe-west2`, `europe-west2-a`, `europe-west2-b`, `europe-west2-c` and
+  `europe-west2-locations`).
 - `iam.allowedPolicyMemberDomains` stays as DHCW set it. Ask for no exception to it.
 
 Google documents that `gcp.resourceLocations` [does not affect global
@@ -1350,6 +1355,12 @@ terraform -chdir=infra/bootstrap apply -var-file="$vars"
 
 A change to `policy-check`'s evaluator uploads it and moves the hash its triggers pin in
 the same apply, so a check that runs between the two fails its hash check and alerts.
+
+`policy-check` also judges `dev`'s part of `infra/org-policies.json` as the last bootstrap
+apply read it, while `infra-apply` reads it from each merged commit. So before merging a
+change to that part, check privately that `dev` meets it; as it merges, bring
+`waived_org_policies` in both variables files into line if the change makes it necessary;
+then re-apply at once.
 
 1. **Before the first apply that sets IAP's project settings** (`STY-162`), read them:
    the apply replaces them whole, so anything but `allowHttpOptions` would be lost.

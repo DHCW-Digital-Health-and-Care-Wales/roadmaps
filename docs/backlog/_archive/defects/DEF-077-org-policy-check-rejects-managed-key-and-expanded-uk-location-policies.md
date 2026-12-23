@@ -1,6 +1,6 @@
 # DEF-077: `infra/org-policies.json` rejects managed key-creation and expanded UK location effective policies
 
-- **Status**: Proposed — triaged by owner (2026-12-23, D1) to fix ahead of `STY-264`
+- **Status**: Done — 2026-12-23; triaged by owner (D1) to fix ahead of `STY-264`
 - **Severity**: High — blocks `STY-264`'s live `infra/envs/pre-prod/` apply (and later `STY-121`'s `prod` apply) even when every required organisation policy is enforced
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -109,3 +109,17 @@ and the expanded `europe-west2` effective values.
   `STY-264` — align `infra/org-policies.json`, its tests and the hosting runbook with
   `iam.managed.disableServiceAccountKeyCreation` and Google's expanded `europe-west2`
   `:getEffectivePolicy` responses before `STY-264` applies `infra/envs/pre-prod/`.
+
+## Delivery
+
+- `infra/org-policies.json` alone changes what is judged: every environment requires
+  `iam.managed.disableServiceAccountKeyCreation`, and its locations add the five values
+  Google expands `in:europe-west2-locations` to. The evaluators
+  (`infra/modules/org-policies/` and `policy_check.py`) are unchanged, so any other value,
+  a condition or `allowAll` still fails.
+- The legacy `iam.disableServiceAccountKeyCreation` no longer counts: a project that
+  enforces only that one fails closed.
+- `infra/tests/test_policy_check.py` now judges `dev`'s real entry in the manifest, not a
+  copy, and `prod`'s entry is tested equal to `pre-prod`'s.
+- The `dev` rollout in _Cause_ is an operator's step around the merge, not done here; the
+  runbook's _Re-apply the bootstrap_ now gives it for any change to `dev`'s entry.

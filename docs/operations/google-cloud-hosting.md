@@ -1357,10 +1357,14 @@ A change to `policy-check`'s evaluator uploads it and moves the hash its trigger
 the same apply, so a check that runs between the two fails its hash check and alerts.
 
 `policy-check` also judges `dev`'s part of `infra/org-policies.json` as the last bootstrap
-apply read it, while `infra-apply` reads it from each merged commit. So before merging a
-change to that part, check privately that `dev` meets it; as it merges, bring
-`waived_org_policies` in both variables files into line if the change makes it necessary;
-then re-apply at once.
+apply read it, while `infra-apply` reads it from each merged commit. So roll out a change
+to that part in this order, and undo one the same way:
+
+- Before merging, check privately that `dev` meets it. If it makes a change to
+  `waived_org_policies` necessary, edit `dev.tfvars.json` immediately before the merge,
+  with no other merge between, and `bootstrap.tfvars.json` immediately before the re-apply.
+- Re-apply as soon as it merges, then see a second `terraform plan` show no changes: until
+  the re-apply, `policy-check` can pass on the previous list.
 
 1. **Before the first apply that sets IAP's project settings** (`STY-162`), read them:
    the apply replaces them whole, so anything but `allowHttpOptions` would be lost.

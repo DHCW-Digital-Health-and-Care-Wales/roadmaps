@@ -46,6 +46,10 @@ run "dev_requires_the_invoker_check_and_not_ingress" {
     condition     = output.enforced == { "run.managed.requireInvokerIam" = false, "iam.managed.disableServiceAccountKeyCreation" = true } && output.restricted == { "gcp.resourceLocations" = true }
     error_message = "dev requires the invoker check, unmet by a project that never answered for it, and no ingress policy."
   }
+  assert {
+    condition     = jsonencode(var.required.locations) == jsonencode(jsondecode(file("../../org-policies.json")).pre-prod.locations)
+    error_message = "dev holds resources to the same locations as pre-prod."
+  }
 }
 
 run "ingress_open_to_all_fails" {

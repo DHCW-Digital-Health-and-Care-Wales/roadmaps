@@ -113,13 +113,13 @@ and the expanded `europe-west2` effective values.
 ## Delivery
 
 - `infra/org-policies.json` alone changes what is judged: every environment requires
-  `iam.managed.disableServiceAccountKeyCreation`, and its locations add the five values
-  Google expands `in:europe-west2-locations` to. The evaluators
+  `iam.managed.disableServiceAccountKeyCreation`, and its locations now list all five
+  values Google expands `in:europe-west2-locations` to. The evaluators
   (`infra/modules/org-policies/` and `policy_check.py`) are unchanged, so any other value,
   a condition or `allowAll` still fails.
 - The legacy `iam.disableServiceAccountKeyCreation` no longer counts: a project that
   enforces only that one fails closed.
 - `infra/tests/test_policy_check.py` now judges `dev`'s real entry in the manifest, not a
-  copy, and `prod`'s entry is tested equal to `pre-prod`'s.
+  copy. `prod`'s entry is tested equal to `pre-prod`'s, and so are `dev`'s locations.
 - The `dev` rollout in _Cause_ is an operator's step around the merge, not done here; the
   runbook's _Re-apply the bootstrap_ now gives it for any change to `dev`'s entry.

@@ -1106,7 +1106,8 @@ _STY-166 amendments_, they hold; the rest stands.
 - **A write that finds its caller disabled is answered `404`**, as a removed member's is:
   `caller_role_id` and `hold_caller_role_id` find no role for them. An access write and
   `disable_person` wait for each other on the access scope, so a write that comes second
-  always finds out. A roadmap write and `disable_person` do not wait for each other: a write
+  always finds out, as does creating a roadmap that assigns its creator, which takes that
+  scope too. Any other roadmap write and `disable_person` do not wait for each other: a write
   that has already checked its caller commits. `roadmaps_app` never locks `people`, on which
   it holds no `UPDATE`.
 

@@ -1108,12 +1108,12 @@ redirect URI is `https://<editor host>/api/v1/auth/callback/google`.
    `roles/secretmanager.secretAccessor`, `roles/secretmanager.admin`, `roles/owner`,
    `roles/admin`, and any custom role for which `gcloud iam roles describe` lists it. The
    first command shows who holds a role on this secret, where only the editor's account
-   should be able to read it: Terraform removes other holders of
-   `roles/secretmanager.secretAccessor` there, but of no other role. The second shows the
-   project's roles, and the third adds those of the folders and organisation above it,
-   which read every secret here. If the operator may not read those, have the platform team
-   check them. Have it check the members of any group with such a role too, wherever it is
-   held.
+   should be able to read it: Terraform removes another holder of
+   `roles/secretmanager.secretAccessor` there only if the grant has no condition, and no
+   holder of another role. The second shows the project's roles, and the third adds those of
+   the folders and organisation above it, which read every secret here. If the
+   operator may not read those, have the platform team check them. Have it check the members
+   of any group with such a role too, wherever it is held.
 
    ```sh
    gcloud secrets get-iam-policy google-client-secret --project="$PROJECT_ID" --format=json

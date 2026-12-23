@@ -1,7 +1,7 @@
-# STY-260: `pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper
+# STY-260: `pre-prod` platform operator Cloud Run Jobs Terraform and `audit-logs` bucket
 
-- **Status**: Needs grilling — all six hard prerequisites (`STY-254`, `STY-256`, `STY-257`,
-  `STY-104`, `STY-263`, `STY-259`) are Done; open design questions below ready to settle
+- **Status**: Proposed — grilled (2026-12-23, R1–R2 with Opus & Astra); Python operator
+  wrapper split to `STY-270`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -13,107 +13,228 @@
   [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
   [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
-  §Platform operators & §STY-104 / STY-259 amendments, ADR-020, ADR-021
+  §Platform operators, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020,
+  ADR-021
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds the `pre-prod` Terraform definitions and operator shell wrapper for all seven
-single-command ADR-019 platform operator Cloud Run Jobs (`roadmaps-create-tenant`,
+Adds the reusable platform-operator Terraform module and `pre-prod` wiring for all seven
+single-command ADR-019 Cloud Run Jobs (`roadmaps-create-tenant`, `roadmaps-invite-admin`,
+`roadmaps-revoke-invitation`, `roadmaps-lookup-person`, `roadmaps-disable-person`,
+`roadmaps-enable-person`, `roadmaps-remove-identity`), with a dedicated subnet and
+`secretmanager.googleapis.com` private DNS, VPC default-route removal, Terraform-managed
+mounted configuration, a write-only output secret, and a dedicated restricted `audit-logs`
+bucket routing Data Access audit logs ahead of `STY-267`. Runs zero live GCP changes; the
+Python operator wrapper is in `STY-270` and live `pre-prod` proof follows in `STY-261`.
+
+## Scope
+
+New reusable `infra/modules/platform-operator/` module (subnet, explicit PGA route,
+private Cloud DNS zone, egress firewall rule, config and output secrets with authoritative
+IAM bindings, and seven Cloud Run v2 Jobs), root `infra/envs/pre-prod/` updates (VPC
+default-route removal, `cloud-sql-server-ca` reader list, dedicated `audit-logs` bucket
+with `run.googleapis.com` `DATA_WRITE`, Stage 5 module wiring and image/input guards),
+mocked `terraform test` suites, and provisioning runbook updates in
+`docs/operations/google-cloud-hosting.md`. Zero live GCP applies.
+
+## Acceptance criteria
+
+### S1: Dedicated platform subnet, `restricted.googleapis.com` private DNS, `source_ranges` egress rule and VPC default-route removal (D4)
+
+**Given** `infra/envs/pre-prod/network.tf` and `infra/modules/platform-operator/`
+**When** `infra/ci/verify.sh` runs
+**Then** `google_compute_network.this` sets `delete_default_routes_on_create = true` (leaving
+`isolated` with no internet route at all, while `roadmaps` on `PRIVATE_RANGES_ONLY` and the
+IAP VM fallback on `35.235.240.0/20` stay unaffected)
+**And** the platform module provisions a dedicated `/26` IPv4 subnet (`platform`,
+`10.10.0.128/26`, `private_ip_google_access = true`, flow logs `INCLUDE_ALL_METADATA`), an
+explicit `google_compute_route` for `199.36.153.4/30` to `default-internet-gateway`, a
+private Cloud DNS zone attached to the `roadmaps` VPC scoped solely to
+`secretmanager.googleapis.com.` (`A` record pointing to `199.36.153.4`, `199.36.153.5`,
+`199.36.153.6`, `199.36.153.7` — never `*.googleapis.com`, with an inline comment noting
+that `PRIVATE_RANGES_ONLY` treats `199.36.153.4/30` as internal), and a VPC `EGRESS`
+firewall rule `allow-secret-manager-vip` (`priority = 1000`, `tcp:443`) scoped by
+`source_ranges = [platform subnet CIDR]` and `destination_ranges = ["199.36.153.4/30"]`
+with no network tags
+**And** `editor` and `isolated` subnets keep `private_ip_google_access = false`, and the
+existing `deny-egress` and `allow-cloud-sql` rules remain unchanged.
+
+### S2: Dedicated restricted `audit-logs` bucket and `run.googleapis.com` `DATA_WRITE` audit logging (D5)
+
+**Given** `infra/envs/pre-prod/audit-logs.tf` and `infra/modules/edge/request-logs.tf`
+**When** `infra/ci/verify.sh` runs
+**Then** `audit-logs.tf` enables `run.googleapis.com` with `DATA_WRITE` audit logging alone
+(leaving `cloudsql.googleapis.com` and `secretmanager.googleapis.com` on `ADMIN_READ`,
+`DATA_READ`, `DATA_WRITE`)
+**And** `audit-logs.tf` provisions a dedicated `europe-west2` restricted log bucket
+(`audit-logs`, `retention_days = 30`, `locked = false`), an authoritative
+`google_logging_log_view_iam_binding` on `_AllLogs` for `roles/logging.viewAccessor`
+defaulting to `[]` (stripping unconditional standing grants while leaving conditional
+time-bound grants intact), and **separate** `google_logging_project_sink` and `_Default`
+`google_logging_project_exclusion` expressions routing
+`log_id("cloudaudit.googleapis.com/data_access")` so `STY-267` can widen the sink to Admin
+Activity, API security events and platform events, raise retention to two years and lock
+this exact bucket
+**And** `infra/modules/edge/request-logs.tf` remains untouched, continuing to capture 100%
+of Load Balancer (`http_load_balancer`) and Cloud Run (`run.googleapis.com/requests`) HTTP
+requests with client source IPs in `request-logs`.
+
+### S3: Terraform-managed `platform-config` secret version, write-only `platform-operator-output` secret and CA reader grant (D6)
+
+**Given** `infra/modules/platform-operator/` and `infra/envs/pre-prod/secrets.tf`
+**When** `infra/ci/verify.sh` runs
+**Then** `secrets.tf` adds `platform` to `local.secret_readers["cloud-sql-server-ca"]`
+(leaving `purge` excluded until `STY-267` and `google-client-secret` restricted to
+`editor-runtime` alone)
+**And** the platform module provisions `platform-config` as a standard
+`google_secret_manager_secret` (`user_managed` replication exclusively in `europe-west2`),
+manages its `google_secret_manager_secret_version` with `create_before_destroy = true`
+containing a JSON object with **exactly** the four required string keys (`database_url`,
+`editor_origin` equal to `https://${var.editor_host}`, `google_allowed_hd`, and
+`operator_output_secret` equal to
+`projects/${var.project_id}/secrets/platform-operator-output`), and binds
+`roles/secretmanager.secretAccessor` authoritatively to the `platform` service account
+alone
+**And** the platform module provisions `platform-operator-output` as a standard
+`google_secret_manager_secret` (`user_managed` replication exclusively in `europe-west2`,
+no `version_destroy_ttl`), binds `roles/secretmanager.secretVersionAdder` authoritatively
+to the `platform` service account alone, and binds empty authoritative `members = []` on
+both `roles/secretmanager.secretAccessor` and `roles/secretmanager.secretVersionManager`
+so the `platform` service account can never read it and any unconditional standing operator
+grant is removed on apply (leaving conditional time-bound grants intact).
+
+### S4: Reusable `infra/modules/platform-operator/` module defines all seven hardened Cloud Run v2 Jobs behind a Stage 5 guard (D7)
+
+**Given** `infra/modules/platform-operator/` and `infra/envs/pre-prod/`
+**When** `var.platform_image` is `null` or set to a provenance-verified digest from
+`pre-prod`'s own Artifact Registry repository
+**Then** with `var.platform_image == null`, zero platform jobs, platform secrets, platform
+subnet or private DNS zone are planned
+**And** Terraform validation refuses `var.platform_image` if it is not a `sha256:` digest
+from `pre-prod`'s own Artifact Registry repository or if any of `var.migration_image`,
+`var.editor_host` or `var.google_allowed_hd` is `null`
+**And** with `var.platform_image` and its prerequisites set, the module creates all seven
+single-command `google_cloud_run_v2_job` resources (`roadmaps-create-tenant`,
 `roadmaps-invite-admin`, `roadmaps-revoke-invitation`, `roadmaps-lookup-person`,
-`roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`), wiring
-their dedicated subnet and `secretmanager.googleapis.com` private DNS, mounted
-`/run/roadmaps/platform.json` config, `platform-operator-output` Secret Manager secret,
-`run.googleapis.com` `DATA_WRITE` audit logging routed to `STY-257`'s restricted bucket,
-and `infra/scripts/run-platform-job.sh`. Runs zero live GCP changes; live `pre-prod`
-proof follows in `STY-261`.
+`roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`) under the
+`platform` service account, each with:
 
-## Open questions
+- `execution_environment = "EXECUTION_ENVIRONMENT_GEN2"`, `task_count = 1`,
+  `parallelism = 1`, `max_retries = 0`, `timeout = "600s"`, `launch_stage` unset, and
+  `deletion_protection` left at its `true` default;
+- Direct VPC Egress `ALL_TRAFFIC` on the `platform` subnet;
+- a single container whose immutable `command` is
+  `["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]` with
+  `args` unset and **zero** `env` blocks;
+- two separate Secret Manager volume mounts pinned to exact numeric versions (never
+  `latest`): `cloud-sql-server-ca` mounted at `/run/cloud-sql/server-ca.pem` and
+  `platform-config` mounted at `/run/roadmaps/platform.json`.
 
-- **Q1**: Dedicated third subnet, private DNS and Google API VIP — how should the seven
-  platform Cloud Run Jobs reach Secret Manager without opening general internet egress?
-  - (a) Dedicated third subnet using `restricted.googleapis.com` (`199.36.153.4/30`) with a
-    private Cloud DNS zone scoped solely to `secretmanager.googleapis.com` (never
-    `*.googleapis.com`, so the editor's Google sign-in traffic is untouched) and VPC egress
-    firewall allowing only `tcp:5432` to Cloud SQL and `tcp:443` to the VIP, accepting the
-    residual risk that `tcp:443` to the VIP can reach other Google projects' APIs
-    (recommended) — keeps zero general internet egress and avoids Cloud NAT.
-  - (b) Route platform jobs through Cloud NAT with destination-pinned Cloud NGFW rules —
-    adds NAT/NGFW cost and complexity ahead of `STY-265`'s editor egress review.
-- **Q2**: `run.googleapis.com` `DATA_WRITE` audit log routing — where should Cloud Run Job
-  execution audit logs land in `pre-prod` ahead of `STY-267`'s 2-year retention-locked export?
-  - (a) Route to `STY-257`'s existing restricted `europe-west2` log bucket (excluded from
-    `_Default`) until `STY-267` adds the 2-year locked export (recommended) — keeps
-    `RunJob` arguments (including `--email`) out of `_Default` with no extra bucket.
-  - (b) Create a separate restricted bucket for platform job audit logs now — splits
-    pre-`STY-267` log management across two restricted buckets.
-- **Q3**: Sizing split (per D2) — should `infra/scripts/run-platform-job.sh` and its shell
-  tests stay in `STY-260` alongside the Terraform, or split into a separate story?
-  - (a) Keep both in `STY-260` (recommended) — one review covers the job definitions,
-    audit-log contract and operator wrapper together before `STY-261`'s live proof.
-  - (b) Split the shell wrapper into its own story — smaller PRs, at the cost of
-    coordinating two reviews before `STY-261` (the wrapper consumes the CLIs' post-commit
-    log and payload contract rather than Terraform's audit-log routing).
+### S5: Provisioning runbook and verification checks cover Stages 1–5 without private identifiers (D4–D7)
 
-## Rough shape of the work
+**Given** `docs/operations/google-cloud-hosting.md` and `infra/`
+**When** `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
+**Then** every check passes with zero Google credentials and zero internal identifiers
+**And** `docs/operations/google-cloud-hosting.md` updates `pre-prod`'s stage table and
+apply procedure to add Stage 5 (`platform_image`), adds `roles/logging.admin` to Stage 1
+(keeping `roles/dns.admin` out of Stage 1 and in Stages 4–5), updates Stage 2's Data API
+audit read-back to pass `--bucket=audit-logs`, updates resource counts, documents the
+direct/project/ancestor secret-reader check for `platform-config` and
+`platform-operator-output` (matching `google-client-secret`'s pattern), notes that
+`platform_image` must not require a newer database schema than `migration_image` has
+applied, notes safe re-apply on first-apply IAM eventual consistency, and states that
+revoking start rights (not setting `platform_image = null`, which `deletion_protection`
+refuses) is the off-switch.
 
-_Not acceptance criteria — candidate scope to grill:_
+## Tests
 
-- **Platform Cloud Run Jobs (`infra/envs/pre-prod/`)**: seven single-command Cloud Run
-  Jobs (`max_retries = 0`, single task) guarded by a nullable `platform_image` variable
-  (requiring a provenance-verified digest from `pre-prod`'s own Artifact Registry, zero
-  `ROADMAPS_*` env vars), each placing its entire fixed isolated-mode argv in Cloud Run's
-  immutable `command` field with `args` unset
-  (`["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-<cmd>"]`) so
-  `RunJob` `ContainerOverride.args` can only supply CLI flags and never inject `-c`, running under
-  `STY-256`'s `platform` service account (isolated from the app-deployer SA) with
-  per-secret `roles/secretmanager.secretAccessor` on the Cloud SQL CA secret (mounted at
-  `/run/cloud-sql/server-ca.pem`, the one path the API admits, `STY-254`) and on the shared
-  `/run/roadmaps/platform.json` config secret mounted at a **pinned numeric secret
-  version** (never `latest`), with zero standing `roles/secretmanager.secretVersionAdder`
-  on that config secret (writes and IAM changes alerted in `STY-268`).
-- **Out-of-band delivery secret**: one standard `europe-west2` `user_managed` Secret
-  Manager secret (`platform-operator-output`, with no `version_destroy_ttl`) granting
-  write-only `roles/secretmanager.secretVersionAdder` to the `platform` SA (never read)
-  and zero standing operator grants (read+destroy granted time-bound during live runs and
-  settled with PAM/two-person IAM in `STY-268`; must split if lookup rights ever widen
-  beyond full platform operators).
-- **Network & audit logging**: dedicated third subnet (Private Google Access ON, Direct
-  VPC Egress `ALL_TRAFFIC`, no Cloud NAT, firewall allowing only `tcp:5432` to Cloud SQL
-  and `tcp:443` to the Private Google Access VIP) plus private DNS for
-  `secretmanager.googleapis.com`; enable `run.googleapis.com` `DATA_WRITE` audit logging
-  and route to `STY-257`'s restricted `europe-west2` bucket.
-- **Operator wrapper (`infra/scripts/run-platform-job.sh`)**: shellchecked bash script
-  using the operator's `gcloud` session to execute a named job with `--wait`. For the
-  three output-producing commands (`roadmaps-create-tenant`, `roadmaps-invite-admin`, and
-  successful `roadmaps-lookup-person`), it polls Cloud Logging with a bounded retry using
-  a strict filter on `resource.type="cloud_run_job"` plus the exact job and execution
-  labels for that execution's post-commit `secret_version` (never `latest`), validates
-  `^[0-9]+$` and passes the version after `--`, verifies that the fetched JSON payload's
-  `execution_id` and `command` match the execution it started (so a forged project log
-  entry cannot steer the wrapper to print or destroy another secret version), prints the
-  payload once to stdout (never a temp file), and `trap`-destroys that exact version; for
-  the four audit-only commands (`roadmaps-revoke-invitation`, `roadmaps-disable-person`,
-  `roadmaps-enable-person`, `roadmaps-remove-identity`), it exits directly without
-  polling for a secret version. Before and after each run it warns on any leftover
-  enabled versions (documented beside raw `gcloud` commands in
-  `docs/operations/google-cloud-hosting.md`).
-- **Tests**: mocked `terraform test` suites covering ADR-018/ADR-019 guards, immutable
-  absolute-path `python -I` `command` with `args` unset, nullable `platform_image`,
-  mount-path separation, pinned numeric config secret version, write-only
-  `platform-operator-output` IAM, subnet/DNS isolation and `run.googleapis.com`
-  `DATA_WRITE` log routing, plus wrapper shell tests covering output-producing,
-  mismatched-payload refusal and audit-only success paths, `pnpm repo:shellcheck`,
-  `pnpm infra:verify` and `pnpm test:docs`.
+- Mocked `terraform test` suites in `infra/modules/platform-operator/tests/` and
+  `infra/envs/pre-prod/tests/` covering non-trivial expressions, `validation` blocks,
+  `for_each` job invariants (exact `python -I` argv, `args` unset, zero `env`, separate
+  `/run/cloud-sql/server-ca.pem` and `/run/roadmaps/platform.json` mounts with pinned
+  numeric versions, `task_count = 1`, `parallelism = 1`, `max_retries = 0`, `ALL_TRAFFIC`
+  on `platform` subnet), exact 4-key `platform-config` JSON matching `editor_origin`,
+  authoritative secret IAM bindings, `source_ranges` egress rule and `restricted.googleapis.com`
+  DNS scope, `audit-logs` sink/`_Default` exclusion separation, and Stage 5 image/input
+  refusals (no literal-attribute copy tests per `infra/AGENTS.md`).
+- `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-22, with Opus): split `pre-prod` platform jobs Terraform and the
-  shellchecked `infra/scripts/run-platform-job.sh` wrapper out of `STY-122` so they can
-  build ahead of `STY-121`'s `prod` rollout; keep the ~24-hour unread Secret Manager
-  version cleanup/alert backstop in `STY-122` (hard gate before real invitations or lookup
-  hits) while the wrapper warns on leftover enabled versions before and after each run.
-- **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole for now. Its grilling
-  decides whether `infra/scripts/run-platform-job.sh` and its shell tests split from the
-  Terraform, since the wrapper needs only the CLIs' post-commit log and payload contract.
+  operator wrapper out of `STY-122` so they can build ahead of `STY-121`'s `prod` rollout;
+  keep the ~24-hour unread Secret Manager version cleanup/alert backstop as a hard gate
+  before real invitations or lookup hits.
+- **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole until grilling
+  decides whether the operator wrapper splits from the Terraform.
 - **D3** (owner, 2026-12-23): D1's unread-version backstop moves from `STY-122` to `STY-267`
   for `pre-prod`. It is still a hard gate before real invitations or lookup hits.
+- **D4** (owner, 2026-12-23, grilling R1 #1a, with Opus; settles Q1): use a dedicated `/26`
+  IPv4 `platform` subnet (`private_ip_google_access = true`) with a private Cloud DNS zone
+  scoped solely to `secretmanager.googleapis.com.` (`199.36.153.4/30`,
+  `restricted.googleapis.com`), VPC egress firewall rule `allow-secret-manager-vip` scoped
+  by `source_ranges` (no network tags), and `delete_default_routes_on_create = true` on
+  `google_compute_network.this` paired with an explicit `199.36.153.4/30` route to
+  `default-internet-gateway` (accepting the residual risk that `tcp:443` to
+  `199.36.153.4/30` can reach other VPC-SC-supported Google APIs in other projects).
+- **D5** (owner, 2026-12-23, grilling R1–R2 #2b, with Opus; settles Q2, supersedes `STY-257`
+  _Contract for dependents_): enable `run.googleapis.com` `DATA_WRITE` and create a
+  dedicated restricted `europe-west2` `audit-logs` bucket in `audit-logs.tf` (30 days,
+  unlocked, empty authoritative `viewAccessor`, separate sink and `_Default` exclusion
+  routing `cloudaudit.googleapis.com/data_access`) for `STY-267` to widen, extend and lock,
+  leaving `STY-257`'s `request-logs` bucket untouched for 100% HTTP request and client
+  source-IP logging.
+- **D6** (owner, 2026-12-23, grilling R1 #3a, with Opus; amends `ADR-019`): Terraform
+  manages `platform-config`'s Secret Manager version (`create_before_destroy = true`,
+  pinned by exact numeric version in every job, never `latest`) because all four keys are
+  non-confidential values already in Terraform state, removing `platform_config_version`
+  and `STY-261`'s two-step apply; no runtime or operator SA holds `secretVersionAdder`
+  (only `STY-265`'s bounded apply identity will). `platform-operator-output` binds
+  `secretVersionAdder` to `platform` SA and empty authoritative bindings on
+  `secretAccessor` and `secretVersionManager`.
+- **D7** (owner, 2026-12-23, grilling R1 #4a, with Opus): extract a reusable
+  `infra/modules/platform-operator/` module (subnet, `/30` route, private DNS zone,
+  firewall rule, both secrets + IAM, and all seven Cloud Run v2 Jobs) gated in
+  `infra/envs/pre-prod/` on `var.platform_image != null` (requiring `migration_image`,
+  `editor_host`, `google_allowed_hd`) as Stage 5, keeping `roles/dns.admin` out of Stage 1
+  and giving `STY-122` an identical security boundary for `prod`.
+- **D8** (owner, 2026-12-23, grilling R2 #2a, with Copilot Astra 6.3 & Opus; settles Q3 /
+  D2): split the operator wrapper into
+  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) as a stdlib-only
+  Python script (`infra/scripts/run_platform_job.py`), keeping `STY-260` focused on the
+  Terraform module, `audit-logs` bucket, mocked tests and provisioning runbook.
+
+## Starting point
+
+Audited at `ce42f6f51`:
+
+- GCP Compute Engine VPC `EGRESS` firewall rules (`google_compute_firewall`, REST
+  `v1.firewalls`) accept `source_ranges` alongside `destination_ranges` (same IP version),
+  so `allow-secret-manager-vip` scopes cleanly by subnet CIDR without network tags.
+- `CHO-144` renamed `google_service_account.dormant` to `google_service_account.operations`
+  in `infra/envs/pre-prod/database.tf` and added the direct/project/ancestor secret-reader
+  check pattern to `docs/operations/google-cloud-hosting.md` under
+  _Set or rotate the Google sign-in secret_.
+- `google_compute_network.delete_default_routes_on_create` is `ForceNew` (replaces the VPC
+  if changed after apply); `pre-prod` has not yet been applied live (`STY-264`).
+- `google_cloud_run_v2_job.deletion_protection` defaults to `true` in provider `8.12.0`.
+- Cloud Run Direct VPC Egress `PRIVATE_RANGES_ONLY` treats `199.36.153.4/30` as internal,
+  so the private DNS zone for `secretmanager.googleapis.com.` carries an inline comment
+  explaining that if `roadmaps` (editor) ever called Secret Manager directly from code,
+  that call would enter the VPC and be dropped by `deny-egress`.
+- `dns.googleapis.com` is already enabled by `infra/dns/` (`STY-240`), not
+  `infra/bootstrap-env/apis.tf`.
+
+## Out of scope
+
+- Python operator wrapper (`infra/scripts/run_platform_job.py`) and invocation/recovery
+  runbook ([STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md)).
+- Live `pre-prod` apply, CLI/CDN `200` proof, DPIA audit-log check and clean baseline reset
+  ([STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
+- ~24-hour unread `platform-operator-output` cleanup/alerting and widening/locking
+  `audit-logs` to two years ([STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md)).
+- Operator start-right governance (PAM vs two-person IAM) and security alerting
+  ([STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md)).
+- `prod` instantiation of `infra/modules/platform-operator/`
+  ([STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)).

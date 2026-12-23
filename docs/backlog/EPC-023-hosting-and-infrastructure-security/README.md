@@ -4,14 +4,14 @@
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
   `STY-254`–`STY-257` are Done (`STY-124`–`STY-126` superseding `STY-119`),
-  `STY-258` and `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`,
-  `STY-260` and `CHO-115` are `Needs grilling`, and remaining story-level decisions for
+  `STY-258`, `STY-264` (superseding `STY-120`), `STY-260`, `STY-270` and `CHO-069` are
+  `Proposed`, `CHO-115` is `Needs grilling`, and remaining story-level decisions for
   placeholder stories `STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 15 of 28 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+- **Progress**: 15 of 29 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257` Done; `STY-119` Superseded by
   `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-258`,
-  `STY-264` and `CHO-069` Proposed; `STY-260` and `CHO-115` Needs grilling; `STY-261`,
-  `STY-265`–`STY-269` and `STY-121`–`STY-122` Placeholder).
+  `STY-264`, `STY-260`, `STY-270` and `CHO-069` Proposed; `CHO-115` Needs grilling;
+  `STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
   gates any hosted API deployment or Google Workspace client, except isolated fake-data
@@ -44,10 +44,6 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) —
-  Platform-job dedicated subnet and `secretmanager.googleapis.com` private DNS VIP,
-  `run.googleapis.com` `DATA_WRITE` audit log routing ahead of `STY-267`, and whether
-  `infra/scripts/run-platform-job.sh` stays in `STY-260` or splits (Q1–Q3)
 - [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) —
   `prod`'s promotion topology (per-project Cloud Build/Deploy vs dedicated higher-trust
   Cloud Deploy project) and how a `prod` promotion starts (all options requiring an
@@ -573,8 +569,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) | Infrastructure + CI/CD + Docs            | `STY-256`                                                                                                   | ✅           |
 | STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`, `DEF-077`                                                                   |              |
 | STY-258 | [Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`, `STY-263`, `STY-264`                                             |              |
-| STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                                                         | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259`                                            |              |
-| STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                                                                  | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`                                                                                        |              |
+| STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `audit-logs` bucket](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                                                      | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259`                                            |              |
+| STY-270 | [Platform operator Cloud Run Job Python wrapper and invocation runbook](STY-270-platform-operator-cloud-run-job-python-wrapper.md)                                                                                                                               | Infrastructure + CI/CD + Docs            | `STY-104`, `STY-263`, `STY-259`                                                                             |              |
+| STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                                                                  | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`, `STY-270`                                                                             |              |
 | STY-265 | [`pre-prod` change control and owner-approved promotion](STY-265-pre-prod-change-control-and-approved-promotion.md)                                                                                                                                              | Infrastructure + CI/CD + Docs            | `STY-240`, `STY-255`, `STY-258`, `STY-261`                                                                  |              |
 | STY-266 | [`pre-prod` backups, point-in-time recovery and restore drill](STY-266-pre-prod-backups-recovery-and-restore-drill.md)                                                                                                                                           | Infrastructure + Docs                    | `STY-256`, `STY-264`, `STY-261`                                                                             |              |
 | STY-267 | [`pre-prod` retention purges and locked audit export](STY-267-pre-prod-retention-purges-and-locked-audit-export.md)                                                                                                                                              | Infrastructure + API + Docs              | `STY-257`, `STY-260`, `STY-261`                                                                             |              |
@@ -604,7 +601,8 @@ flowchart LR
   S254["STY-254: Direct Cloud SQL IAM auth & bootstrap exemption"] --> S256["STY-256: pre-prod foundation Terraform"]
   S255 --> S256
   S256 --> S257["STY-257: Reusable edge module & restricted logs"]
-  S259["STY-104, STY-263, STY-259 (EPC-024): Platform operator CLIs"] --> S260["STY-260: pre-prod platform jobs Terraform & wrapper"]
+  S259["STY-104, STY-263, STY-259 (EPC-024): Platform operator CLIs"] --> S260["STY-260: pre-prod platform jobs Terraform & audit-logs bucket"]
+  S259 --> S270["STY-270: Platform operator Python wrapper"]
   S257 --> S260
   S126 --> S264["STY-264: Live pre-prod foundation & clean baseline"]
   S256 --> S264
@@ -614,6 +612,8 @@ flowchart LR
   S259 --> S258
   S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
   S260 --> S261
+  S270 --> S261
+  S270 --> S268
   S240 --> S121
   S126 --> S121["STY-121: prod, Cloud Deploy & Google OIDC"]
   S240 --> S265["STY-265: pre-prod change control & approved promotion"]
@@ -725,25 +725,30 @@ flowchart LR
     person, and time-limited or two-person start rights.
   - **`STY-269`** (after all four) proves the first real Google sign-in on a temporary test
     tenant, then resets `pre-prod` and retires the clean backup and reset role.
-- **`STY-260` and `STY-261` bring `pre-prod` platform jobs, CDN `200` proof and clean
-  reset forward ahead of `STY-121`**:
-  - **`STY-260`** (`Needs grilling`, depends on `STY-254`, `STY-256`, `STY-257` plus
-    `EPC-024`'s `STY-104`, `STY-263` and `STY-259`) adds the seven `pre-prod` platform
-    Cloud Run Jobs Terraform definitions (dedicated subnet +
-    `secretmanager.googleapis.com` private DNS, `/run/roadmaps/platform.json` mount,
-    `platform-operator-output` Secret Manager secret, `run.googleapis.com` `DATA_WRITE`
-    log routing) and the shellchecked `infra/scripts/run-platform-job.sh` wrapper with
-    zero live GCP apply.
-  - **`STY-261`** (`Placeholder`, depends on `STY-258` and `STY-260`) proves the hosted
-    platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary on a
-    disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and
+- **`STY-260`, `STY-270` and `STY-261` bring `pre-prod` platform jobs, Python wrapper, CDN
+  `200` proof and clean reset forward ahead of `STY-121`**:
+  - **`STY-260`** (`Proposed`, depends on `STY-254`, `STY-256`, `STY-257` plus
+    `EPC-024`'s `STY-104`, `STY-263` and `STY-259`) extracts the reusable
+    `infra/modules/platform-operator/` Terraform module (seven single-command Cloud Run
+    Jobs, dedicated subnet + `/30` route + `secretmanager.googleapis.com` private DNS,
+    VPC default-route removal, Terraform-managed `/run/roadmaps/platform.json` mount,
+    write-only `platform-operator-output` Secret Manager secret) and adds the dedicated
+    restricted `audit-logs` bucket (`run.googleapis.com` `DATA_WRITE` + all Data Access
+    logs) with zero live GCP apply.
+  - **`STY-270`** (`Proposed`, depends on `STY-104`, `STY-263` and `STY-259`, deliverable
+    in parallel with `STY-260`) adds the executable stdlib-only Python operator wrapper
+    (`infra/scripts/run_platform_job.py`), direct-data unit tests, and operator invocation,
+    recovery and raw `gcloud` runbook sections.
+  - **`STY-261`** (`Placeholder`, depends on `STY-258`, `STY-260` and `STY-270`) proves the
+    hosted platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary
+    on a disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and
     `?x=1`/`?x=2` proof forward from `STY-122`), checks `RunJob` `--email` capture for the
     DPIA, and proves the `pre-prod`-only Cloud SQL clean-empty baseline reset (retired in
     `STY-269` once testing on the temporary tenant ends).
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
   ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
-  CLIs) plus `STY-260`, `STY-261`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
+  CLIs) plus `STY-260`, `STY-270`, `STY-261`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
   platform jobs, start rights, purges, locked export and first real sign-in, hosted tracing,
   DHCW security alerting for both environments, and `pre-prod`'s real `dhcw` tenant with the
   live person-command proofs, ahead of

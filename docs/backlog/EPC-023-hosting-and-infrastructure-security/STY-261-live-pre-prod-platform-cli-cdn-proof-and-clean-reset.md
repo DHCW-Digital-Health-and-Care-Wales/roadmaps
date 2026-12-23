@@ -1,15 +1,17 @@
 # STY-261: Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset
 
 - **Status**: Placeholder — split from `STY-122` (2026-12-22); promotes to `Needs grilling`
-  once `STY-258` and `STY-260` are delivered
+  once `STY-258`, `STY-260` and `STY-270` are delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) (hard),
-  [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard)
+  [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
+  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
-  §Platform operators & §STY-104 / STY-259 amendments, ADR-020, ADR-021
+  §Platform operators, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020,
+  ADR-021
 
 ## Summary
 
@@ -23,7 +25,7 @@ zero real data, zero invitations and zero standing operator grants.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-258` and `STY-260` are delivered, to confirm the
+Promotes to `Needs grilling` once `STY-258`, `STY-260` and `STY-270` are delivered, to confirm the
 exact live proof checklist, the `pre-prod`-only custom IAM reset role's minimal permission
 set, and the operator runbook commands in `docs/operations/google-cloud-hosting.md`.
 
@@ -32,21 +34,25 @@ set, and the operator runbook commands in `docs/operations/google-cloud-hosting.
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
 - **Apply & time-bound operator proof (`STY-121` D2 host isolation)**: apply `STY-260` on
-  `pre-prod` in two steps — first with `platform_image = null` to create the
-  `/run/roadmaps/platform.json` secret shell, populate its value out of band, then apply
-  the seven jobs pinning that exact numeric Secret Manager version (never `latest`) and
-  setting `platform_image` to `STY-258`'s provenance-verified digest containing `STY-104`,
-  `STY-263` and `STY-259`. Grant a minimal time-bound custom operator role (exact
-  execution/read/ scoped-log-view permissions and separate execution-cleanup grant settled
-  at grilling, carrying `run.jobs.runWithOverrides` + `run.jobs.run` and zero
-  `run.jobs.update` — never `roles/run.developer`, asserted in the IAM diff; removed at
-  clean-up, leaving zero standing start rights and not pre-empting `STY-268`'s PAM
-  decision).
+  `pre-prod` in a single Stage 5 step setting `platform_image` to `STY-258`'s
+  provenance-verified digest containing `STY-104`, `STY-263` and `STY-259` (Terraform
+  manages `platform-config` and pins its exact numeric Secret Manager version per
+  `STY-260` D6; re-apply once if first-apply secret IAM eventual consistency fails). Grant
+  a minimal time-bound custom operator role (exact execution/read/scoped-log-view
+  permissions and separate execution-cleanup grant settled at grilling, carrying
+  `run.jobs.get` + `run.jobs.run` + `run.jobs.runWithOverrides` + `run.executions.get` and
+  zero `run.jobs.update` — never `roles/run.developer`, plus custom Secret Manager
+  list/get/access/destroy on `platform-operator-output` alone — never
+  `roles/secretmanager.secretVersionManager`, which can add/forge versions, and zero
+  Secret Manager grant for audit-only runs per `STY-270` D4, asserted in the IAM diff;
+  removed at clean-up, leaving zero standing start rights and not pre-empting `STY-268`'s
+  PAM decision).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
-  - Run `roadmaps-create-tenant` via `infra/scripts/run-platform-job.sh` with a clearly
+  - Run `roadmaps-create-tenant` via `infra/scripts/run_platform_job.py` (proving
+    `--flags-file=-` stdin passing, `--async` polling and `--resume`) with a clearly
     disposable slug and synthetic unassigned email (never redeemed or emailed): prove
-    Secret Manager write, exact-version read, `trap`-destroy, zero token in Cloud Logging,
-    and live `POST /api/v1/invitations/lookup` returning `200`.
+    Secret Manager write, exact-version read, envelope check, destroy, zero token in Cloud
+    Logging, and live `POST /api/v1/invitations/lookup` returning `200`.
   - Prove live `200` `GET /api/v1/public/<smoke-slug>/roadmaps` (`Cache-Control: public,
 max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation.
   - Run `roadmaps-revoke-invitation` (proving `/invitations/lookup` flips to `404`),
@@ -67,9 +73,10 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
     undocumented runtime env vars such as `HOSTNAME`). Confirm the `platform` SA cannot
     read `platform-operator-output`, an ungranted principal cannot start a job, and the
     post-commit JSON log `execution_id` equals the execution name in Cloud Run's `RunJob`
-    Data Access audit log (recording whether `--email` appears in audit logs or Cloud Run
-    Execution resource details for the DPIA, and adding execution deletion to the runbook
-    after the audit join if confirmed).
+    Data Access audit log in the `audit-logs` bucket (recording whether `--email` appears
+    in Data Access audit logs, `_Required` / `cloudaudit.googleapis.com/system_event` logs
+    or Cloud Run Execution resource details for the DPIA, and adding execution deletion to
+    the runbook after the audit join if confirmed).
 - **`pre-prod`-only clean reset & verification**:
   - Define the `pre-prod`-only custom IAM reset role (time-bound, bound only in `pre-prod`,
     zero `prod` Cloud SQL grant held during a reset: `cloudsql.instances.restoreBackup`,
@@ -107,3 +114,10 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   reset role stay until testing on `STY-269`'s temporary tenant ends, then retire before
   `STY-122` creates `dhcw` (`STY-121` D14, `STY-269` D3). `STY-267` now holds the locked export
   D1 names.
+- **D3** (owner, 2026-12-23, `STY-260` D5–D8 & `STY-270` D1–D4, with Opus & Astra): amends
+  D1 and the rough shape — hard-depend on `STY-270` (`infra/scripts/run_platform_job.py`)
+  beside `STY-260`; apply Stage 5 in one step with Terraform-managed `platform-config`;
+  verify the `RunJob` audit join in `STY-260`'s dedicated `audit-logs` bucket (plus a
+  `_Required` / `system_event` DPIA check); and use a custom list/get/access/destroy
+  Secret Manager role rather than `roles/secretmanager.secretVersionManager` (with zero
+  Secret Manager grant for audit-only runs).

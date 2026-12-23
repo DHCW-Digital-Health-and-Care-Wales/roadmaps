@@ -180,9 +180,9 @@ lessons and verified threat-model rows are updated without touching §7.
 - Automated Cloud Deploy / promotion pipeline, `pre-prod` `policy-check` and `infra/dns/`
   bounded re-apply (`STY-265`), `prod`'s (`STY-121`) and the strict IAM allow-list
   (`CHO-115`).
-- `pre-prod` platform operator Cloud Run Jobs Terraform/wrapper (`STY-260`) and live
-  zero-real-data platform CLI proof, live `200` Cloud CDN cache-hit and query-string
-  normalisation proof, and clean baseline reset (`STY-261`).
+- `pre-prod` platform operator Cloud Run Jobs Terraform (`STY-260`), Python operator
+  wrapper (`STY-270`) and live zero-real-data platform CLI proof, live `200` Cloud CDN
+  cache-hit and query-string normalisation proof, and clean baseline reset (`STY-261`).
 - First real human Google Workspace sign-in (`STY-269`), scheduled retention purges, ~24-hour
   unread Secret Manager version backstop and 2-year security-event export (`STY-267`),
   security alerting (`STY-268`) and `prod` platform jobs (`STY-122`). While `pre-prod` awaits

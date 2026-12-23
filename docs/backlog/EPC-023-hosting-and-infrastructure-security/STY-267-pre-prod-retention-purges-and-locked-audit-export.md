@@ -48,12 +48,13 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Unread operator secrets**: destroy any `platform-operator-output` version left for about
   24 hours, and alert when that happens. This is a hard gate before any real invitation. The
   secret must split if lookup rights ever widen beyond full platform operators.
-- **Locked export**: the Data Access audit logs are already on (`STY-256` turns on Cloud
-  SQL's and Secret Manager's, `STY-260` Cloud Run's). Copy the API's structured security events,
-  the platform jobs' post-commit audit events (`STY-104` D12), refused-run
-  (`platform.refused`) events and Cloud Audit Logs to a `europe-west2` log bucket, and lock it
-  once the copy is proven on synthetic data. Raw request logs stay out unless question 3 says
-  otherwise.
+- **Locked export**: the Data Access audit logs are already on and routed to `STY-260`'s
+  dedicated `europe-west2` `audit-logs` bucket (`STY-256` turns on Cloud SQL's and Secret
+  Manager's, `STY-260` Cloud Run's). Widen that exact bucket's sink to also copy Admin
+  Activity audit logs, the API's structured security events, the platform jobs' post-commit
+  audit events (`STY-104` D12) and refused-run (`platform.refused`) events, raise its
+  retention to two years, and lock it once the copy is proven on synthetic data. Raw
+  request logs stay in `STY-257`'s `request-logs` bucket unless question 3 says otherwise.
 - **Proof on synthetic data**: rows past their age go and newer ones stay; an unread secret
   is destroyed; and for a real job the locked bucket alone shows what it committed and,
   through its `execution_id`, who started it (ADR-019's precondition), including after a
@@ -67,6 +68,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and operator actions once `STY-269` resets the database.
 - **D3** (owner, 2026-12-23): the locked export also copies `platform.refused` events from
   platform operator jobs, matching `STY-268` D3.
+- **D4** (owner, 2026-12-23, `STY-260` D5): widen, raise retention on, and lock `STY-260`'s
+  dedicated `audit-logs` bucket rather than creating a second audit bucket (`STY-260` keeps
+  its sink and `_Default` exclusion as separate expressions for this).
 
 ## Out of scope
 

@@ -140,6 +140,8 @@ for `pre-prod`) are updated without touching §7.
 
 - Image digest copy, OAuth client, `api:migrate`, Cloud Run services and edge proof
   ([STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)).
-- Platform operator Cloud Run Jobs (`STY-260`) and the live CLI and reset proof
-  (`STY-261`).
+- Platform operator Cloud Run Jobs Terraform (`STY-260`), Python operator wrapper
+  (`STY-270`) and the live CLI and reset proof (`STY-261`). Note: once `STY-260` merges,
+  Stage 1 also creates the `audit-logs` bucket (adding `roles/logging.admin`) and Stage 2's
+  Data API audit read-back passes `--bucket=audit-logs` (`STY-260` D5).
 - `prod` project bootstrap and foundation (`STY-121`).

@@ -6,6 +6,7 @@ amendments_). It caches each token until shortly before it expires, so nothing h
 """
 
 import json
+import re
 import urllib.error
 import urllib.request
 from http.client import HTTPException
@@ -16,6 +17,8 @@ TOKEN_URL: Final = (
     "http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token"  # noqa: S105 - an address
 )
 TIMEOUT_SECONDS: Final = 2
+# Printable ASCII with no space, as a bearer token is.
+_TOKEN = re.compile(r"[!-~]+")
 
 
 class MetadataTokenError(Exception):
@@ -44,8 +47,8 @@ def access_token(scope: str) -> str:
         # The JSON error holds the answer, and so perhaps a token.
         answer = None
     token = answer.get("access_token") if isinstance(answer, dict) else None
-    # A bearer token is printable ASCII: the driver would raise on another of its own.
-    if not isinstance(token, str) or not token or not (token.isascii() and token.isprintable()):
+    # The driver would raise an error of its own on a character it cannot send.
+    if not isinstance(token, str) or _TOKEN.fullmatch(token) is None:
         msg = "The metadata server's answer holds no token."
         raise MetadataTokenError(msg)
     return token

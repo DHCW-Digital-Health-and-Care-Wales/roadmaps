@@ -183,12 +183,13 @@ Audited at `26cd610bf`:
   `/run/cloud-sql/server-ca.pem`, since the image also holds the public authorities, any
   one of whose certificates `verify-ca` would accept; a host that is a socket's directory, a
   list, the unspecified address, shorthand such as `127.1` or an IPv6 address with a scope
-  ID, which can hold a second host; a URL with no login, or no database name of letters,
-  digits, `_` and `-`; and a query parameter given twice or empty.
+  ID, which can hold a second host; a URL with no login, or one holding a space or control
+  character; a database name of anything but letters, digits, `_` and `-`; and a query
+  parameter given twice or empty.
 - **S3's retry sits inside the hook** (agent, D4): each physical connection a job opens is
-  tried every 5 s, no attempt starting after 180 s, above the "minute or more" Google
-  documents for Direct VPC egress. The driver does not tell a cold network from a refused
-  login, so a wrong grant also takes the full window to fail, each attempt logged as
+  tried every 5 s for about 180 s, above the "minute or more" Google documents for Direct
+  VPC egress. The driver does not tell a cold network from a refused login, so a wrong
+  grant also takes the full window to fail, each attempt logged as
   `database.connect_retried`.
 - **A purge has no hosted `dev` configuration** (agent): it refuses `ROADMAPS_ENV`, as it did,
   and without it takes production's rules, which refuse `dev`'s loopback sidecar. No purge
@@ -199,14 +200,15 @@ Audited at `26cd610bf`:
 ### Contract for dependents
 
 - `STY-104`: call `admits_database_url(url, DatabaseMode.CLOUD_SQL_IAM)` and
-  `libpq_address_overrides(environ)` on the mounted URL, then
+  `libpq_address_overrides(environ)` on the mounted URL, whose one admitted `sslrootcert`
+  is `/run/cloud-sql/server-ca.pem`, where `STY-260` mounts the authority, then
   `create_database_engine(url, JOB_DEADLINES, mode=…, retry_connect=True)`; for Secret
   Manager, `google_metadata.access_token(scope)` raises `MetadataTokenError`.
 - `STY-256`: the URL is
   `postgresql+psycopg://<account>%40<project>.iam@<address>/<database>?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem`,
   with no other parameter, and the instance's certificate authority is mounted there. An
   attempt under way when the retry window closes still runs to the driver's own limit of
-  130 s, `migrate` setting none, so the migration job's timeout allows 310 s to connect
+  130 s, `migrate` setting none, so the migration job's timeout allows 315 s to connect
   beside its revisions.
 - `STY-264`: a login holding both `cloudsqlsuperuser` and a caller role stops
   `bootstrap.sql`, naming both, so run it again after the grants to check them; the check

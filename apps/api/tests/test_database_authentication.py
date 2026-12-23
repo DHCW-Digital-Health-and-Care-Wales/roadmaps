@@ -128,6 +128,7 @@ BAD_ANSWERS = {
     "not an object": (200, f'["{PLANTED}"]'.encode()),
     "no token": (200, b'{"token_type": "Bearer"}'),
     "an empty token": (200, b'{"access_token": ""}'),
+    "a blank token": (200, b'{"access_token": " "}'),
     "a token the driver cannot send": (200, b'{"access_token": "\\ud800"}'),
 }
 

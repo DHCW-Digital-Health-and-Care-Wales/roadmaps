@@ -561,6 +561,10 @@ DEV_BAD = {
         [DATABASE],
     ),
     "a remote database in hosted dev": ({DATABASE: CLOUD_SQL_URL}, [DATABASE]),
+    "a bracketed name for a database in hosted dev": (
+        {DATABASE: DEV_DATABASE_URL.replace("127.0.0.1", "127.0.0.1]")},
+        [DATABASE],
+    ),
     "a second host in hosted dev's IPv6 scope ID": (
         {DATABASE: DEV_DATABASE_URL.replace("127.0.0.1", "[::1%lo,192.0.2.1]")},
         [DATABASE],
@@ -664,6 +668,10 @@ CLOUD_SQL_URLS = {
     ),
     "another libpq parameter": (f"{CLOUD_SQL}?{VERIFIED}&hostaddr=10.0.0.3", False),
     "another libpq parameter, empty": (f"{CLOUD_SQL}?{VERIFIED}&host=", False),
+    "a login that ends the driver's parameters": (
+        at_host("10.0.0.2").replace("@", "%00@"),
+        False,
+    ),
     "no login": (at_host("10.0.0.2").replace("editor%40example.iam@", ""), False),
     "no database": (at_host("10.0.0.2").replace("/roadmaps", ""), False),
     "a connection string for a database": (

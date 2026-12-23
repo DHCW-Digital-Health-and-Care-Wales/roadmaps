@@ -218,6 +218,9 @@ fields without echoing submitted values
   moved S3), with the shared runner and delivery of D8, D9, D12 and D16 proven through
   `create-tenant`. Where D9 and D14 place `invite-admin` and `revoke-invitation` here, this
   entry supersedes them.
+- **D18** (agent, 2026-12-23, `STY-254` review; refines D16): the URL in
+  `/run/roadmaps/platform.json` names `sslrootcert=/run/cloud-sql/server-ca.pem`, the one
+  path `admits_database_url` takes (`STY-254` _Contract for dependents_).
 
 ## Out of scope
 

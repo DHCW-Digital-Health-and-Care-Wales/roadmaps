@@ -112,6 +112,11 @@ WRITE_REFUSALS = {
         {MIGRATION_DATABASE_URL: DATABASE_URL.replace("postgresql+psycopg", "mysql")},
         f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
     ),
+    "a password's database URL on Cloud Run": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {**WRITE_ENVIRON, "CLOUD_RUN_JOB": "import"},
+        f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
+    ),
     "a Cloud Run execution name a run reference cannot hold": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
         {**WRITE_ENVIRON, CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}"},

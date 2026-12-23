@@ -150,7 +150,7 @@ OAuth secret rotation runbook.
 - **D5** (agent, 2026-12-23, `STY-254` delivery and security review): mount the instance's
   certificate authority at `/run/cloud-sql/server-ca.pem`, the one `sslrootcert` the API
   admits, since its image also holds the public authorities; and give `api:migrate` a
-  timeout that allows 310 s to connect beside its revisions (`STY-254` _Contract for
+  timeout that allows 315 s to connect beside its revisions (`STY-254` _Contract for
   dependents_).
 
 ## Starting point

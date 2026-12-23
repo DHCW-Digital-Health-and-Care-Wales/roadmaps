@@ -614,9 +614,11 @@ def database_loopback_ip(url: str) -> str | None:
     if not is_database_url(url):
         return None
     parsed = make_url(url)
-    if parsed.query or parsed.host is None or not is_loopback_ip(parsed.host):
+    if parsed.query or parsed.host is None:
         return None
-    return parsed.host
+    # SQLAlchemy has taken an address's brackets off: one left makes the host a name.
+    ip = _ip_address(parsed.host)
+    return parsed.host if ip is not None and ip.is_loopback else None
 
 
 def admits_database_url(url: str, mode: DatabaseMode) -> bool:
@@ -645,6 +647,8 @@ def _is_cloud_sql_iam_url(url: str) -> bool:
         parsed.host is not None
         and _is_remote_host(parsed.host)
         and bool(parsed.username)
+        # libpq would read the URL's parameters only as far as a NUL.
+        and not has_space_or_control(parsed.username)
         and _DATABASE_NAME.fullmatch(parsed.database or "") is not None
         and parsed.password is None
         and query in CLOUD_SQL_QUERIES

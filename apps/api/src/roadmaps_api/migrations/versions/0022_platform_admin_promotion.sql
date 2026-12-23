@@ -93,14 +93,15 @@ BEGIN
     END IF;
 
     -- Only a platform-issued Admin invitation promotes an active member, once their
-    -- email matches (STY-104 D10). Any other refuses them before comparing it: IS NOT
-    -- TRUE, since a custom role's NULL system_key makes the flag NULL.
+    -- email matches (STY-104 D10). Any other invitation refuses an active member before
+    -- comparing the email.
     v_promotes_member := v_pending.invited_by_kind = 'platform_job'
         AND v_pending.role_system_key = 'admin';
     v_is_member := EXISTS (
         SELECT 1 FROM public.memberships AS m
         WHERE m.tenant_id = v_tenant_id AND m.person_id = v_person_id AND m.ended_at IS NULL
     );
+    -- IS NOT TRUE, never NOT: a custom role's system_key is NULL, so the flag can be NULL.
     IF v_is_member AND v_promotes_member IS NOT TRUE THEN
         RAISE EXCEPTION 'invitation unavailable';
     END IF;

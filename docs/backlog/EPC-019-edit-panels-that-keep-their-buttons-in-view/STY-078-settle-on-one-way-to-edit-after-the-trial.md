@@ -67,6 +67,7 @@ Follow `apps/editor/AGENTS.md` seams:
 - **D4** (owner, 2026-12-22, grilling R2 #2a, with Opus): `SidePanel` always sets `disablePointerDismissal` — including on `SnapshotHistoryPanel` (Version history) — so clicking outside does nothing on every side panel (`EPC-019` Design 6); Escape, `×` and `Done` close Version history. Adds: S4.
 - **D5** (owner, 2026-12-22, grilling R1 #2): Ignore any previously stored `localStorage` `roadmaps.edit.surface` value and delete `EDIT_SURFACE_STORAGE_KEY` / `"roadmaps.edit.surface"` completely from production code and tests (no startup cleanup effect and no legacy-key test). Changes: S1, S2.
 - **D6** (agent, 2026-12-22, grilling audit, with Opus): Three clarifications from auditing `2b6c72903` — S1's pinned header/footer applies only when the viewport is at least `640px` wide **and** `500px` tall (short wide windows scroll whole, `STY-076` S4 / `form-surface.spec.ts:239`); S2 applies to any user opening the account menu whether signed in or signed out (matching `account-menu-signed-out.aria.yml`); S3 deletes `focus-indicator.spec.ts:549-556` (which includes one `ArrowDown`, keeping `:558` for `Disconnect`) rather than retargeting (lines `542-560` already cover both surviving items). Changes: S1, S2, S3.
+- **D7** (owner, 2026-12-22, `STY-248` D8): `STY-248` extends `SidePanelProps` with an optional `onOpenChangeComplete?: (open: boolean) => void` passthrough to `<Dialog>` so `useFocusNoticeOnClose` can focus `PinnedFoot` outcome notices once the panel closes (`STY-078` ships unchanged without it).
 
 ## Starting point
 

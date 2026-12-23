@@ -4,8 +4,8 @@ Each write opens the tenant's `'access'` change set through `open_access_change`
 re-checks the caller once the lock is held (D15). A create or reissue then answers a
 replay before any other check; a revoke answers from the invitation's stored state, which
 its replay finds revoked. Under that lock every invitation writer is serialised, so what
-is checked here (one valid pending invitation per email, at most 100 per tenant) stays
-true until commit.
+is checked here (one valid pending invitation per email, a tenant under its pending limit)
+stays true until commit.
 
 A token is 256 random bits, sent once in the answer that issued it and stored only as its
 SHA-256 hash (ADR-018). A replay answers `token: None`: the raw token is kept nowhere, so
@@ -40,7 +40,8 @@ from roadmaps_api.services.access_changes import open_access_change
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.unique_violations import IDEMPOTENCY_CONFLICTS, answering_conflicts
 
-# At most this many valid pending invitations per tenant (ADR-020 _STY-110 amendments_).
+# A create, or an expired invitation's reissue, takes a tenant to this many valid pending
+# invitations and no further (ADR-020 _STY-110 amendments_). A platform job may (STY-104 D13).
 PENDING_LIMIT: Final = 100
 _TOKEN_BYTES: Final = 32
 
@@ -189,6 +190,11 @@ class InvitationsService:
             raise ApiError(ErrorCode.INVITATION_EMAIL_DOMAIN_NOT_ALLOWED)
 
     @staticmethod
+    def _refuse_at_cap(invitations: InvitationsRepository) -> None:
+        if invitations.count_valid_pending() >= PENDING_LIMIT:
+            raise ApiError(ErrorCode.INVITATION_PENDING_LIMIT_REACHED)
+
+    @staticmethod
     def _issue(
         invitations: InvitationsRepository,
         tenant: TenantContext,
@@ -197,13 +203,11 @@ class InvitationsService:
         provider: InvitationProvider,
         role_id: UUID,
     ) -> IssuedInvitation:
-        """Revokes the email's inviter-invalidated invitations, then issues one under the cap.
+        """Revokes the email's inviter-invalidated invitations, then issues one.
 
-        Called once every refusal particular to the write has passed, under the lock.
+        Called once every refusal has passed, under the lock.
         """
         invitations.revoke_inviter_invalidated(email, by=tenant.person_id)
-        if invitations.count_valid_pending() >= PENDING_LIMIT:
-            raise ApiError(ErrorCode.INVITATION_PENDING_LIMIT_REACHED)
         token = new_invitation_token()
         invitation_id = invitations.add(
             email=email,
@@ -242,6 +246,7 @@ class InvitationsService:
                 raise ApiError(ErrorCode.INVITATION_ROLE_NOT_FOUND)
             if invitations.has_valid_pending(invitation.email):
                 raise ApiError(ErrorCode.INVITATION_ALREADY_PENDING)
+            self._refuse_at_cap(invitations)
             issued = self._issue(
                 invitations,
                 tenant,
@@ -300,8 +305,9 @@ class InvitationsService:
         change set. In order, after the caller's re-check: a replay; a platform job's
         invitation; one redeemed, revoked or inviter-invalidated; a provider not enabled or
         an email outside its domains; for an expired one, another valid pending invitation
-        to the email; the tenant at its cap, which a pending one's 1-for-1 swap never
-        meets (D8, D11, D13).
+        to the email, then the tenant at its cap. A pending one's 1-for-1 swap adds none,
+        so it meets no cap, even past it, where a platform job may take the tenant (D8, D11,
+        D13; STY-104 D13).
         """
         with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
             change_sets, opened = open_access_change(
@@ -331,6 +337,8 @@ class InvitationsService:
             self._refuse_unless_admitted(source.provider, address)
             if invitations.has_valid_pending(source.email, other_than=source.id):
                 raise ApiError(ErrorCode.INVITATION_ALREADY_PENDING)
+            if source.expired:
+                self._refuse_at_cap(invitations)
             invitations.revoke(source.id, by=tenant.person_id)
             issued = self._issue(
                 invitations,

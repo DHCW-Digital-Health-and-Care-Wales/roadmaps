@@ -4,13 +4,9 @@ from collections.abc import Mapping
 
 import pytest
 
-from roadmaps_api.platform.config import PlatformConfig
-from roadmaps_api.platform.launch import Launch
-from roadmaps_api.platform.runner import InvalidArgumentsError, Job
 from roadmaps_api.platform.tenants import create_tenant
-from roadmaps_api.settings import DatabaseMode
-from tests.platform.support import EXECUTION
-from tests.support import DOWN_DATABASE_URL, PLANTED
+from tests.platform.support import refused_names
+from tests.support import PLANTED
 
 VALID: dict[str, str | None] = {
     "--tenant-slug": "dhcw",
@@ -25,19 +21,7 @@ VALID: dict[str, str | None] = {
 def _refused(
     changes: Mapping[str, str | None], *, hosted: bool = False, domains: tuple[str, ...] = ()
 ) -> list[str]:
-    config = PlatformConfig(
-        database_url=DOWN_DATABASE_URL,
-        database_mode=DatabaseMode.PASSWORD,
-        editor_origin="https://roadmaps.example",
-        google_allowed_hd=domains,
-        operator_output_secret="",
-        prints_output=False,
-    )
-    launch = Launch("create-tenant", {**VALID, **changes}, {}, hosted, EXECUTION)
-    with pytest.raises(InvalidArgumentsError) as raised:
-        create_tenant(Job(launch, config))
-    assert PLANTED not in str(raised.value)
-    return raised.value.names
+    return refused_names(create_tenant, {**VALID, **changes}, hosted=hosted, domains=domains)
 
 
 BAD_ARGUMENTS: dict[str, tuple[dict[str, str | None], list[str]]] = {

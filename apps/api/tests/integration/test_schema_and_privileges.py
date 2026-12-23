@@ -401,8 +401,8 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
 }
 
-# `create_tenant` writes only these columns, and reads which execution made a tenant
-# (STY-104 S1, D15).
+# The columns the platform's routines write, and those `invite_admin` and
+# `revoke_invitation` read and revoke by (STY-104 S1, STY-263 S1).
 EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("tenants", "INSERT"): frozenset({"id", "slug", "name_en", "name_cy"}),
     ("tenant_scopes", "INSERT"): frozenset({"tenant_id", "scope"}),
@@ -433,6 +433,23 @@ EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str
         }
     ),
     ("platform_audit_log", "SELECT"): frozenset({"action", "actor_ref"}),
+    ("tenants", "SELECT"): frozenset({"id", "slug"}),
+    ("roles", "SELECT"): frozenset({"id", "tenant_id", "system_key"}),
+    ("invitations", "SELECT"): frozenset(
+        {
+            "id",
+            "tenant_id",
+            "email",
+            "provider",
+            "token_hash",
+            "expires_at",
+            "revoked_at",
+            "redeemed_at",
+        }
+    ),
+    ("invitations", "UPDATE"): frozenset(
+        {"revoked_at", "revoked_by_kind", "revoked_by_platform_execution_id", "updated_at"}
+    ),
 }
 
 # A scratch's keys, never its payload, and what the deletion routines check: the caller's
@@ -597,7 +614,17 @@ INVOKER_TRIGGER_ROUTINES = frozenset({"forbid_immutable_history_mutation()"})
 
 
 PLATFORM_CALLABLE_ROUTINES = frozenset(
-    {"create_tenant(text,text,text,text,jsonb,text,text,bytea,bytea,text)"}
+    {
+        "create_tenant(text,text,text,text,jsonb,text,text,bytea,bytea,text)",
+        "invite_admin(text,text,text,text,bytea,bytea,text)",
+        "revoke_invitation(text,text,uuid,text,bytea,text)",
+    }
+)
+
+
+# What the platform's own routines share, and nothing else may call.
+INTERNAL_PLATFORM_ROUTINES = frozenset(
+    {"revoke_open_invitations_internal(text,uuid,text,uuid,text,text)"}
 )
 
 
@@ -814,12 +841,13 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         | OWNER_CALLABLE_INTERNAL_ROUTINES
         | DEFINER_TRIGGER_ROUTINES
     )
+    expected_platform_routines = PLATFORM_CALLABLE_ROUTINES | INTERNAL_PLATFORM_ROUTINES
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
     assert {name for _oid, name, *_ in routine_rows} == (
         expected_history_routines
         | expected_auth_routines
         | APP_CALLABLE_SCRATCH_ROUTINES
-        | PLATFORM_CALLABLE_ROUTINES
+        | expected_platform_routines
         | INVOKER_TRIGGER_ROUTINES
     )
     for _oid, name, owner, secdef, config, grantees in routine_rows:
@@ -844,20 +872,23 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[i
         elif name in APP_CALLABLE_SCRATCH_ROUTINES:
             assert owner == SCRATCH_DEFINER_ROLE, f"{name} owned by {owner}"
             assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
-        elif name in PLATFORM_CALLABLE_ROUTINES:
+        elif name in expected_platform_routines:
             assert owner == PLATFORM_DEFINER_ROLE, f"{name} owned by {owner}"
-            assert grantee_set == {PLATFORM_ROLE}, f"{name} grantees={grantee_set}"
+            callers = {PLATFORM_ROLE} if name in PLATFORM_CALLABLE_ROUTINES else set()
+            assert grantee_set == callers, f"{name} grantees={grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
             if name in APP_CALLABLE_AUTH_ROUTINES:
-                assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
+                # `invite_admin` shares the lookup's valid-pending test (STY-104 D15).
+                also = {PLATFORM_DEFINER_ROLE} if name == "lookup_invitation(bytea)" else set()
+                assert grantee_set == {APP_ROLE, *also}, f"{name} grantees={grantee_set}"
             else:
                 assert grantee_set == {PURGE_ROLE}, f"{name} grantees={grantee_set}"
     owned_by = {
         HISTORY_DEFINER_ROLE: expected_history_routines,
         AUTH_DEFINER_ROLE: expected_auth_routines,
         SCRATCH_DEFINER_ROLE: APP_CALLABLE_SCRATCH_ROUTINES,
-        PLATFORM_DEFINER_ROLE: PLATFORM_CALLABLE_ROUTINES,
+        PLATFORM_DEFINER_ROLE: expected_platform_routines,
     }
     return {
         role: {oid for oid, name, *_ in routine_rows if name in routines}
@@ -1051,12 +1082,16 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "invitations", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "invitations", "SELECT"),
+        (PLATFORM_DEFINER_ROLE, "invitations", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "platform_audit_log", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "platform_audit_log", "SELECT"),
         (PLATFORM_DEFINER_ROLE, "role_permissions", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "roles", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "roles", "SELECT"),
         (PLATFORM_DEFINER_ROLE, "tenant_scopes", "INSERT"),
         (PLATFORM_DEFINER_ROLE, "tenants", "INSERT"),
+        (PLATFORM_DEFINER_ROLE, "tenants", "SELECT"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "DELETE"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "SELECT"),
     ]
@@ -1073,6 +1108,20 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         ("memberships", "UPDATE", "(ended_at IS NULL)", "true"),
         ("roadmap_assignments", "SELECT", "true", None),
         ("roadmap_assignments", "UPDATE", "(ended_at IS NULL)", "true"),
+    ]
+
+    # The platform definer revokes an open invitation, as a platform job, and changes no
+    # other (STY-263 S1).
+    assert worker_admin.execute(
+        "SELECT qual, with_check FROM pg_policies"
+        " WHERE schemaname = 'public' AND roles = ARRAY[%s]::name[]"
+        " AND tablename = 'invitations' AND cmd = 'UPDATE'",
+        (PLATFORM_DEFINER_ROLE,),
+    ).fetchall() == [
+        (
+            "((revoked_at IS NULL) AND (redeemed_at IS NULL))",
+            "((revoked_at IS NOT NULL) AND (revoked_by_kind = 'platform_job'::text))",
+        )
     ]
 
     # S4: platform and purge roles hold CONNECT + USAGE and zero table write grants.
@@ -1117,16 +1166,20 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                 ):
                     conn.execute(stmt.encode())
 
-    # Neither roadmaps_app nor roadmaps_purge may call a platform routine (STY-104 S1).
+    # Neither roadmaps_app nor roadmaps_purge may call a platform routine (STY-104 S1,
+    # STY-263 S1).
     for url in (harness.app_url(worker_database), harness.purge_url(worker_database)):
-        with (
-            psycopg.connect(libpq_url(url)) as conn,
-            pytest.raises(psycopg.errors.InsufficientPrivilege),
-        ):
-            conn.execute(
-                "SELECT * FROM public.create_tenant("
-                "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
-            )
+        with psycopg.connect(libpq_url(url)) as conn:
+            for stmt in (
+                "SELECT public.create_tenant(" + "NULL, " * 9 + "NULL)",
+                "SELECT public.invite_admin(" + "NULL, " * 6 + "NULL)",
+                "SELECT public.revoke_invitation(" + "NULL, " * 5 + "NULL)",
+            ):
+                with (
+                    conn.transaction(force_rollback=True),
+                    pytest.raises(psycopg.errors.InsufficientPrivilege),
+                ):
+                    conn.execute(stmt.encode())
 
     # Neither roadmaps_app nor roadmaps_platform may call retention purge routines,
     # and roadmaps_app cannot read sessions or sign_in_transactions directly.

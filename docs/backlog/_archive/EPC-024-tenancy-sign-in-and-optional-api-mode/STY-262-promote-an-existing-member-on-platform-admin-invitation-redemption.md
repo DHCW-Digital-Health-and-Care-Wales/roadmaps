@@ -58,7 +58,7 @@ while keeping their scratches, marks the invitation redeemed, and issues a new s
 ## Out of scope
 
 - Issuing platform invitations: `create-tenant` (`STY-104`) and `invite-admin`
-  ([STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)).
+  ([STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)).
 - Live promotion proof with a real account (`STY-122`).
 
 ## Delivery

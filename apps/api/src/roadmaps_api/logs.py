@@ -64,10 +64,12 @@ ALLOWED_EXTRA_FIELDS: Final = frozenset(
         "deleted_count",
         "table",
         # Platform operator events (STY-104 D12): the Cloud Run execution's name, or an ID
-        # made in its place, and the number of the secret version holding a job's output.
+        # made in its place, the number of the secret version holding a job's output, and
+        # every invitation one command revoked.
         "execution_id",
         "identity_id",
         "secret_version",
+        "revoked_invitation_ids",
     }
 )
 

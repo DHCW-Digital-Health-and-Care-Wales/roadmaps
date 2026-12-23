@@ -46,6 +46,8 @@
     "api:seed": "pnpm --filter @roadmaps/api seed",
     "api:import-sheets": "pnpm --filter @roadmaps/api import-sheets",
     "api:create-tenant": "pnpm --filter @roadmaps/api create-tenant",
+    "api:invite-admin": "pnpm --filter @roadmaps/api invite-admin",
+    "api:revoke-invitation": "pnpm --filter @roadmaps/api revoke-invitation",
     "api:jaeger": "pnpm --filter @roadmaps/api jaeger",
     "api:jaeger:stop": "pnpm --filter @roadmaps/api jaeger:stop",
     "api:format": "pnpm --filter @roadmaps/api format",

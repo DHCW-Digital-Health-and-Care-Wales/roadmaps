@@ -24,10 +24,10 @@
 #   value from the request.
 # - STY-165 S5: the temporary Sheets import's console script answers --help with no
 #   network, so the image is ready to run it as a one-off Cloud Run Job.
-# - STY-104 S4: each platform operator command answers --help with no network and, by the
-#   exact command its Cloud Run Job fixes, takes the image's own environment beside Cloud
-#   Run's; create-tenant then stops at the configuration nothing mounts, naming the file
-#   and no argument's value.
+# - STY-104 S4, STY-263 S4: each platform operator command answers --help with no network
+#   and, by the exact command its Cloud Run Job fixes, takes the image's own environment
+#   beside Cloud Run's; create-tenant then stops at the configuration nothing mounts,
+#   naming the file and no argument's value.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -111,8 +111,8 @@ names_refusal() {
   echo "ok: refused, naming $named ($run)"
 }
 
-echo "== STY-104 S4: the platform operator commands"
-platform_commands=(create-tenant)
+echo "== STY-104 S4, STY-263 S4: the platform operator commands"
+platform_commands=(create-tenant invite-admin revoke-invitation)
 venv=/opt/roadmaps/venv/bin
 # Runs a platform command by the exact argv its job fixes, with Cloud Run's variables and
 # no network. Docker sets HOSTNAME, which Cloud Run does not document, so `env` takes it

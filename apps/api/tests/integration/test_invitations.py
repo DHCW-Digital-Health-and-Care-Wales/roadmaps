@@ -857,10 +857,14 @@ def test_reissue_revokes_the_email_s_inviter_invalidated_invitations(
     assert _invitation(worker_database, ghost).revoked_by_person_id == env.admin
 
 
+@pytest.mark.parametrize("past", [False, True], ids=["at the cap", "past it"])
 def test_reissue_at_the_cap_swaps_a_pending_invitation_but_not_an_expired_one(
-    send: Send, env: InvitationsFixture, worker_database: str
+    send: Send, env: InvitationsFixture, worker_database: str, *, past: bool
 ) -> None:
     pending = _fill_to_cap(worker_database, env, PENDING_CAP)
+    if past:
+        # As `roadmaps-invite-admin` may take it (STY-104 D13).
+        _seed(worker_database, env, "locked.out@care.example", platform=True)
     expired = _seed(worker_database, env, "expired@care.example", issued_ago=timedelta(days=8))
 
     assert send(_reissue_path(pending[0])).status_code == 201

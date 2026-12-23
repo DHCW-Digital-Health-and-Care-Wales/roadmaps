@@ -13,10 +13,11 @@
 #            the slot's database, as the migration login, run from where pnpm was run so
 #            --input-dir and --report-path resolve there; it neither starts nor migrates
 #            the database (pnpm api:seed -- --access-only does both)
-#   create-tenant
-#            roadmaps-create-tenant (STY-104) against the slot's database, as the platform
-#            login, which prints the first Admin's invitation link for the editor pnpm dev
-#            serves; it neither starts nor migrates the database
+#   create-tenant, invite-admin, revoke-invitation
+#            the platform operator command roadmaps-<name> (STY-104, STY-263) against the
+#            slot's database, as the platform login; the first two print an Admin's
+#            invitation link for the editor pnpm dev serves; none starts or migrates the
+#            database
 #   dev      migrate, then the local mock OIDC server on OIDC_PORT and the API
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
@@ -523,7 +524,8 @@ case "${1:-}" in
     ROADMAPS_MIGRATION_DATABASE_URL="$(migration_url "$DEV_DATABASE")" \
       uv run --project "$API_DIR" --locked roadmaps-import-sheets "$@"
     ;;
-  create-tenant)
+  create-tenant | invite-admin | revoke-invitation)
+    command="$1"
     shift
     if [ "${1:-}" = "--" ]; then
       shift
@@ -534,7 +536,7 @@ case "${1:-}" in
     # Only this command's environment holds the platform login (STY-104 D8).
     ROADMAPS_ENV=local ROADMAPS_PLATFORM_DATABASE_URL="$(platform_url "$DEV_DATABASE")" \
       ROADMAPS_EDITOR_ORIGIN="http://localhost:$DEV_PORT" \
-      uv run --locked roadmaps-create-tenant "$@"
+      uv run --locked "roadmaps-$command" "$@"
     ;;
   dev)
     require_port OIDC_PORT "$OIDC_PORT"
@@ -617,7 +619,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|create-tenant <args>|dev|public|e2e|public-read-e2e <tenant-slug>|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|create-tenant <args>|invite-admin <args>|revoke-invitation <args>|dev|public|e2e|public-read-e2e <tenant-slug>|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

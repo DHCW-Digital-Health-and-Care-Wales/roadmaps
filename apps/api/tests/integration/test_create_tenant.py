@@ -1,23 +1,13 @@
-"""STY-104 S1, S4: `roadmaps-create-tenant` against PostgreSQL, as the platform login.
+"""STY-104 S1, S4: `roadmaps-create-tenant` against PostgreSQL, as the platform login."""
 
-A hosted run meets stubs of the metadata server and Secret Manager, and its Cloud SQL
-connection is answered by the test's own server.
-"""
-
-import base64
 import json
-from collections.abc import Iterator
-from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
 from sqlalchemy import select
-from sqlalchemy.engine import make_url
 
-from roadmaps_api import google_metadata
 from roadmaps_api.authz import SHIPPED_ROLE_NAMES, SHIPPED_ROLES
 from roadmaps_api.models import (
     RESERVED_TENANT_SLUGS,
@@ -31,19 +21,16 @@ from roadmaps_api.models import (
     Tenant,
     TenantScope,
 )
-from roadmaps_api.platform import delivery, launch
 from roadmaps_api.platform.create_tenant import main
 from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.settings import ENV, PLATFORM_DATABASE_URL
 from tests import harness
-from tests.google_stub import StubServer, serving_stub
-from tests.platform.support import EXECUTION, JOB_ENVIRON, LOCAL_ENVIRON, MOUNTED, PROJECT
-from tests.support import CLOUD_SQL_URL, PLANTED, Lines
+from tests.platform.hosted import Hosted
+from tests.platform.support import EXECUTION
+from tests.support import PLANTED, Lines
 from tools.bootstrap_database import libpq_url
 
 EMAIL = "first.admin@dhcw.example"
-CLOUD_SQL_HOST = make_url(CLOUD_SQL_URL).host
-ACCEPT = "https://roadmaps.example/#/invitations/accept?token="
 
 
 def _argv(**changes: str | None) -> list[str]:
@@ -63,64 +50,6 @@ def _argv(**changes: str | None) -> list[str]:
     ]
 
 
-@pytest.fixture
-def local_environ(database_url: str, worker_database: str) -> dict[str, str]:  # noqa: ARG001 - empties the tables
-    return {**LOCAL_ENVIRON, PLATFORM_DATABASE_URL: harness.platform_url(worker_database)}
-
-
-@dataclass(frozen=True)
-class Hosted:
-    secrets: StubServer
-
-    def run(self, argv: list[str] | None = None, *, execution: str = EXECUTION) -> int:
-        return main(
-            _argv() if argv is None else argv, {**JOB_ENVIRON, "CLOUD_RUN_EXECUTION": execution}
-        )
-
-    def delivered(self) -> list[dict[str, str]]:
-        return [
-            json.loads(base64.b64decode(json.loads(sent.body)["payload"]["data"]))
-            for sent in self.secrets.requests
-        ]
-
-
-@pytest.fixture
-def hosted(
-    database_url: str,  # noqa: ARG001 - empties the tables
-    worker_database: str,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> Iterator[Hosted]:
-    mounted = tmp_path / "platform.json"
-    mounted.write_text(json.dumps(MOUNTED), encoding="utf-8")
-    monkeypatch.setattr(launch, "CONFIG_FILE", mounted)
-    monkeypatch.setattr(launch, "is_isolated", lambda: True)
-
-    real = psycopg.connect
-
-    def connect(*args: Any, **params: Any) -> Any:  # noqa: ANN401 - libpq's
-        # The harness's own connections go where they say.
-        if params.get("host") != CLOUD_SQL_HOST:
-            return real(*args, **params)
-        return real(libpq_url(harness.platform_url(worker_database)), context=params["context"])
-
-    monkeypatch.setattr(psycopg, "connect", connect)
-    token = StubServer(json.dumps({"access_token": "a-token"}).encode())
-    project = StubServer(PROJECT.encode())
-    secrets = StubServer(
-        json.dumps({"name": "projects/1/secrets/platform-operator-output/versions/7"}).encode()
-    )
-    with (
-        serving_stub(token) as token_url,
-        serving_stub(project) as project_url,
-        serving_stub(secrets) as secrets_url,
-    ):
-        monkeypatch.setattr(google_metadata, "TOKEN_URL", token_url)
-        monkeypatch.setattr(google_metadata, "PROJECT_ID_URL", project_url)
-        monkeypatch.setattr(delivery, "SECRET_MANAGER_URL", secrets_url)
-        yield Hosted(secrets)
-
-
 def _tenants(database: str) -> list[str]:
     with harness.admin_session(database) as session:
         return list(session.scalars(select(Tenant.slug)))
@@ -129,11 +58,11 @@ def _tenants(database: str) -> list[str]:
 def test_a_job_creates_a_tenant_with_its_shipped_roles_and_first_admin_invitation(
     hosted: Hosted, worker_database: str, worker_admin: psycopg.Connection, lines: Lines
 ) -> None:
-    assert hosted.run(_argv(email=f"  {EMAIL.upper()} ")) == 0
+    assert hosted.run(main, _argv(email=f"  {EMAIL.upper()} ")) == 0
 
     [output] = hosted.delivered()
     assert (output["execution_id"], output["command"]) == (EXECUTION, "create-tenant")
-    token = output["invitation_url"].removeprefix(ACCEPT)
+    [token] = hosted.tokens()
     # 256 bits, as base64 without its padding.
     assert len(token) == 43
 
@@ -224,22 +153,15 @@ def test_a_job_writes_no_link_token_or_argument_to_its_output(
     capfd: pytest.CaptureFixture[str],
     run: tuple[list[str], int, int],
 ) -> None:
-    """D1's standing test, on the process's own file descriptors."""
+    """D1's standing test."""
     argv, status, code = run
     before = harness.stored_rows(worker_admin)
     hosted.secrets.status = status
 
-    assert hosted.run(argv) == code
+    assert hosted.run(main, argv) == code
 
-    out, err = capfd.readouterr()
-    assert err == ""
-    assert len(out.splitlines()) == 1
-    links = [output["invitation_url"] for output in hosted.delivered()]
-    assert len(links) == (0 if code == 2 else 1)
-    tokens = [link.removeprefix(ACCEPT) for link in links]
-    # The provider's name, which an event may hold, is the one value left out.
-    given = {value for value in argv if not value.startswith("--")} - {"google"}
-    assert [kept for kept in (*tokens, ACCEPT, *given) if kept in out] == []
+    hosted.assert_only_an_event_printed(capfd, argv)
+    assert len(hosted.tokens()) == (0 if code == 2 else 1)
     # Nothing commits whose link was not handed over.
     assert (harness.stored_rows(worker_admin) == before) == (code != 0)
 
@@ -247,11 +169,11 @@ def test_a_job_writes_no_link_token_or_argument_to_its_output(
 def test_a_job_applies_once_for_each_execution_and_slug(
     hosted: Hosted, worker_admin: psycopg.Connection, lines: Lines
 ) -> None:
-    assert hosted.run() == 0
+    assert hosted.run(main, _argv()) == 0
     before = harness.stored_rows(worker_admin)
 
-    assert hosted.run(_argv(tenant_slug="another")) == 1
-    assert hosted.run(execution="roadmaps-create-tenant-second") == 1
+    assert hosted.run(main, _argv(tenant_slug="another")) == 1
+    assert hosted.run(main, _argv(), execution="roadmaps-create-tenant-second") == 1
 
     assert [line.get("code") for line in lines.read()] == [
         None,
@@ -268,7 +190,7 @@ def test_a_job_whose_login_may_not_create_a_tenant_fails(
 ) -> None:
     monkeypatch.setattr(harness, "platform_url", harness.app_url)
 
-    assert hosted.run() == 1
+    assert hosted.run(main, _argv()) == 1
 
     [failed] = lines.read()
     assert (failed["message"], failed["sqlstate"]) == ("platform.failed", "42501")

@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from roadmaps_api.database import create_sessions
 from roadmaps_api.migrations import latest_revision
 from tests.harness import MOVED_VERSION_TABLE
+from tests.platform.conftest import isolated, mount
+from tests.platform.hosted import hosted, local_environ
 from tests.support import serving_mock_oidc
+
+# The platform commands' fixtures, shared with the tests of their own package.
+__all__ = ["hosted", "isolated", "local_environ", "mount"]
 
 
 @pytest.fixture(scope="module")

@@ -7,7 +7,6 @@ database holds its hash.
 
 import json
 import logging
-from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Final
 from uuid import UUID
@@ -18,18 +17,22 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.authz import SHIPPED_ROLE_NAMES, SHIPPED_ROLES
 from roadmaps_api.authz.policies import is_tenant_slug
-from roadmaps_api.email_address import EmailAddress, domain_admitted, parse_ascii_address
-from roadmaps_api.identity.providers import LOCAL_MOCK_EMAIL_DOMAINS, OidcProviderId
+from roadmaps_api.email_address import parse_ascii_address
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import NOTE_MAX_LENGTH, RESERVED_TENANT_SLUGS, TENANT_NAME_MAX_LENGTH
-from roadmaps_api.platform.runner import InvalidArgumentsError, Job, PlatformRefusedError
+from roadmaps_api.models import RESERVED_TENANT_SLUGS, TENANT_NAME_MAX_LENGTH
+from roadmaps_api.platform.arguments import (
+    is_invitable,
+    is_provider,
+    is_reason,
+    require_valid,
+    trimmed,
+)
+from roadmaps_api.platform.invitations import new_invitation_link
+from roadmaps_api.platform.runner import Job, PlatformRefusedError
 from roadmaps_api.services.idempotency import request_hash
-from roadmaps_api.services.invitations import hash_invitation_token, new_invitation_token
-from roadmaps_api.text import is_storable, trim
+from roadmaps_api.text import trim
 
 logger = logging.getLogger(__name__)
-
-REQUIRES: Final = ("database_url", "editor_origin", "google_allowed_hd", "operator_output_secret")
 
 _CREATE_TENANT: Final = text(
     "SELECT tenant_id, invitation_id FROM public.create_tenant("
@@ -51,14 +54,11 @@ class NewTenant:
 
 def create_tenant(job: Job) -> None:
     tenant = _new_tenant(job)
-    token = new_invitation_token()
-    link = f"{job.config.editor_origin}/#/invitations/accept?token={token}"
+    link, token_hash = new_invitation_link(job)
     execution_id = job.launch.execution_id
     try:
         with job.transaction() as connection:
-            tenant_id, invitation_id = _created(
-                connection, tenant, execution_id, hash_invitation_token(token)
-            )
+            tenant_id, invitation_id = _created(connection, tenant, execution_id, token_hash)
             output_version = job.deliver(invitation_url=link)
     except IntegrityError as error:
         if _is_slug_taken(error):
@@ -83,24 +83,20 @@ def _new_tenant(job: Job) -> NewTenant:
     arguments = job.launch.arguments
     slug = arguments["--tenant-slug"]
     name_en = trim(arguments["--name-en"] or "")
-    name_cy = _trimmed(arguments["--name-cy"])
+    name_cy = trimmed(arguments["--name-cy"])
     provider = arguments["--provider"]
     address = parse_ascii_address(trim(arguments["--email"] or ""))
-    reason = _trimmed(arguments["--reason"])
-    invalid = [
-        option
-        for option, valid in (
-            ("--tenant-slug", is_tenant_slug(slug) and slug not in RESERVED_TENANT_SLUGS),
-            ("--name-en", _is_name(name_en)),
-            ("--name-cy", name_cy is None or _is_name(name_cy)),
-            ("--email", address is not None and _is_invitable(job, provider, address)),
-            ("--provider", _is_provider(job, provider)),
-            ("--reason", reason is None or _is_reason(reason)),
-        )
-        if not valid
-    ]
-    if invalid:
-        raise InvalidArgumentsError(invalid)
+    reason = trimmed(arguments["--reason"])
+    require_valid(
+        {
+            "--tenant-slug": is_tenant_slug(slug) and slug not in RESERVED_TENANT_SLUGS,
+            "--name-en": _is_name(name_en),
+            "--name-cy": name_cy is None or _is_name(name_cy),
+            "--email": is_invitable(job, provider, address),
+            "--provider": is_provider(job, provider),
+            "--reason": is_reason(reason),
+        }
+    )
     return NewTenant(
         slug=str(slug),
         name=LocalisedText(en=name_en, cy=name_cy),
@@ -110,38 +106,9 @@ def _new_tenant(job: Job) -> NewTenant:
     )
 
 
-def _trimmed(value: str | None) -> str | None:
-    return None if value is None else trim(value)
-
-
 def _is_name(value: str) -> bool:
     # Printable text is storable too: neither a NUL nor a lone surrogate is printable.
     return 0 < len(value) <= TENANT_NAME_MAX_LENGTH and value.isprintable()
-
-
-def _is_reason(value: str) -> bool:
-    return 0 < len(value) <= NOTE_MAX_LENGTH and is_storable(value)
-
-
-def _is_provider(job: Job, provider: str | None) -> bool:
-    """Google, or the mock off Cloud Run; Entra waits for its verified-email decision (D13)."""
-    return provider == OidcProviderId.GOOGLE or (
-        provider == OidcProviderId.LOCAL_MOCK and not job.launch.hosted
-    )
-
-
-def _is_invitable(job: Job, provider: str | None, address: EmailAddress) -> bool:
-    """Whether the provider's domains admit the address (D13).
-
-    Off Cloud Run Google may have none configured, which admits any; hosted, none admits
-    nobody, whatever the command requires of its configuration.
-    """
-    domains: Collection[str] = job.config.google_allowed_hd
-    if provider == OidcProviderId.LOCAL_MOCK:
-        domains = LOCAL_MOCK_EMAIL_DOMAINS
-    elif not domains and not job.launch.hosted:
-        return True
-    return any(domain_admitted(address.domain, allowed) for allowed in domains)
 
 
 def _created(

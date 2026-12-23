@@ -46,10 +46,11 @@ Cross-epic vertical slices in `slices/`, pointing one-way to the stories to sele
 from their epics (epics and stories never reference slices) without duplicating epic or
 story detail.
 
-| Slice                                                                                                    | Spans                     | Status |
-| -------------------------------------------------------------------------------------------------------- | ------------------------- | ------ |
-| [Platform operator CLI and live `pre-prod` validation](slices/platform-operator-cli.md)                  | EPC-024, EPC-023          | Active |
-| [Tenant Admin category and organisation management](slices/tenant-admin-categories-and-organisations.md) | EPC-019, EPC-026, EPC-027 | Active |
+| Slice                                                                                                    | Spans                     | Status         |
+| -------------------------------------------------------------------------------------------------------- | ------------------------- | -------------- |
+| [Platform operator CLI and live `pre-prod` validation](slices/platform-operator-cli.md)                  | EPC-024, EPC-023          | Active         |
+| [`pre-prod` editor with DHCW Google sign-in](slices/pre-prod-editor-with-google-sign-in.md)              | EPC-023, EPC-024          | Needs grilling |
+| [Tenant Admin category and organisation management](slices/tenant-admin-categories-and-organisations.md) | EPC-019, EPC-026, EPC-027 | Active         |
 
 Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 

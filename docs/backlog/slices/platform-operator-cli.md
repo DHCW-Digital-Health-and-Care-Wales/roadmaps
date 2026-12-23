@@ -55,6 +55,10 @@ then its first live session (`STY-264`, granting all five caller roles and takin
 and proving the edge live, before the live zero-real-data CLI + CDN `200` + clean-reset
 proof (`STY-261`).
 
+[`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
+parallel and shares every record below. It creates the real `dhcw` tenant only after
+`STY-261`'s reset.
+
 Sizing settled on 2026-12-23 (owner, refine-sizing 1a, 2a, 3a): `STY-104` splits into
 `STY-262`, `STY-104` and `STY-263`; `STY-258` splits into `STY-264` and `STY-258`; the other
 seven stories stay whole.

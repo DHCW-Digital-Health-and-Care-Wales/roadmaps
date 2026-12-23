@@ -95,11 +95,11 @@ with an `ADR-008` amendment on `STY-248`):
   `GET /families/{id}/usage` in `STY-242` for draft + pinned-publication impact.
   `409 *.conflict` opens a dedicated conflict-only panel step (`3B`,
   `FamilyConflictReview` pattern with `EN`/`CY` tags).
-- **Retired references & contract (`STY-247` Q2, `STY-242`–`STY-246`)**: Calm cards
+- **Retired references & contract (`STY-271`, `STY-247`, `STY-242`–`STY-246`)**: Calm cards
   and Product details (`4A`); `"Retired"` cues only in edit forms,
-  `ConflictReviewDialog` and refusals. Organisation `abbreviation` is editable;
-  categories stay client locale-sorted alphabetical (internal `key` hidden); adopt
-  the five settled contract details below.
+  `ConflictReviewDialog` and refusals (`STY-271`; `Active | Retired` read-only for API
+  members, `STY-247` D10). `abbreviation` is editable; categories sort
+  locale-alphabetically (hidden `key`); five contract details below adopted.
 
 ## Readers and where they are
 
@@ -281,7 +281,7 @@ Owner decisions recorded on **21 December 2026** and distilled into the Decision
 3. **Bilingual side-panel editing (`STY-248` D3, `STY-245` D6, `STY-246` D7, `ADR-008`)**: Chose **`2A`** stacked concept `<fieldset>` pairs (`English` above `Welsh (optional)`) with visual **`EN` (DHCW Blue `--status-info-*`)** and **`CY` (DHCW Plum `--dhcw-nhsw-colour-tag-pink-*`)** tags (inverted in dark theme). Include the Organisation preview titled **`Display preview`** with `EN` and `CY` on separate lines, and include the qualified **`National organisation`** hint (`STY-246` Q3(a), noting built-in organisations keep their fixed public groups).
 4. **Blast-radius confirmation & family usage (`STY-248` D3, `STY-245` D6, `STY-242` D6)**: Chose **`3A`** in-panel confirmation step when the `Change` side panel is open (`usage > 0`), focused on affected roadmaps and public-site update timing (`STY-245` Q3(a)). Agreed to add **`GET /families/{id}/usage`** in `STY-242` so Families report accurate shared-draft and pinned-publication impact alongside Categories and Organisations.
 5. **Per-field conflict review (`STY-248` D3)**: Chose the **dedicated conflict-only step inside the side panel** (`3B` / `STY-248` Q2(b), matching `FamilyConflictReview`'s `DismissibleNotice variant="warning"` + `Yours`/`Theirs` cards with `EN`/`CY` tags) rather than inline cards under each form input, preserving unaffected edits, re-validating combined pairs and re-running `GET …/usage` before saving.
-6. **Retired references on roadmaps & items (`STY-247` D4)**: Chose **`4A`** — keep read-only item cards, compact rows and Product details calm; show `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices.
+6. **Retired references on roadmaps & items (`STY-247` D4, D9 → `STY-271`)**: Chose **`4A`** — keep read-only item cards, compact rows and Product details calm; show `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices (delivered first in prerequisite `STY-271`, with `Active | Retired` visible read-only to all API members when `> 0` in `STY-247` D10).
 7. **API-visible & contract details (`STY-242` D6, `STY-243` D7, `STY-244` D6, `STY-245` D6/D9–D10, `STY-246` D7/D10, `STY-247` D4/D7, `CHO-143` D1)**: Approved editable organisation `abbreviation` (`STY-243` Q1(a)), retiring while referenced with confirmation (`STY-244` Q3(a)), client locale-sorted alphabetical categories across API and Sheets UI with hidden internal `key` (`STY-242` Q4(a), `STY-245` D10), `params: { language: "en" | "cy" }` on `409 organisation.abbreviation_taken`, refreshing `?includeRetired=true` on `409` duplicate collisions (with neutral inclusive fallback if ambiguous), refetch + plain-count fallback on `GET …/usage` cache miss, and inline `409 *.limit_reached` alerts with `+ Add …` kept enabled. Backend choice #13 (`STY-242` Q1 / `STY-243` Q2 key derivation) was settled on 21 December 2026 in `STY-242` D7 / `STY-243` D8, #14 (`STY-244` Q1 retired-entry read contract) on 21 December 2026 in `STY-244` D7, and #15 (`STY-245` Q4 lost-answer settlement) on 23 December 2026 in `STY-245` D9 and `CHO-143` D1.
 
 ## Related

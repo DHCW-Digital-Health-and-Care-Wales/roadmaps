@@ -18,7 +18,7 @@ baggage, splits organisation-policy expectations per environment so `pre-prod` a
 enforce `constraints/run.allowedIngress` while `dev` keeps
 `constraints/run.managed.requireInvokerIam`, and provisions the project's own immutable
 Artifact Registry repository for provenance-verified image digests. Runs zero live GCP
-changes; live apply happens in `STY-258`.
+changes; live apply happens in `STY-264`.
 
 ## Scope
 
@@ -104,5 +104,5 @@ Registry repository under a time-bound operator grant.
   (`STY-256`).
 - Load balancer, Certificate Manager, Cloud Armor, Cloud CDN and edge request logging
   (`STY-257`).
-- Live `pre-prod` apply (`STY-258`), `prod` environment, Cloud Deploy promotion and
+- Live `pre-prod` apply (`STY-264`), `prod` environment, Cloud Deploy promotion and
   `pre-prod`/`prod` `policy-check` automation (`STY-121`, `CHO-115`).

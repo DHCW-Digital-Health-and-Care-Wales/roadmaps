@@ -1,8 +1,8 @@
 # STY-121: Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC
 
-- **Status**: Placeholder — waits on `STY-254`–`STY-258` (superseding `STY-120`, which
-  provision and prove `pre-prod`'s stack and edge) and owner-recorded Phase 1 cyber
-  security sign-off in `docs/analysis/identity-threat-model.md` §7
+- **Status**: Placeholder — waits on `STY-254`–`STY-258` and `STY-264` (superseding
+  `STY-120`, which provision and prove `pre-prod`'s stack and edge) and owner-recorded
+  Phase 1 cyber security sign-off in `docs/analysis/identity-threat-model.md` §7
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -11,7 +11,8 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
-  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) (hard — superseding `STY-120`)
+  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
+  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
 
@@ -19,24 +20,23 @@
 
 Extends `STY-125`'s and `STY-255`–`STY-257`'s reusable Terraform modules (`infra/bootstrap-env/`,
 `infra/modules/cloud-run-service/`, `infra/modules/edge/`) to the **`pre-prod`**
-environment stack `STY-256`–`STY-258` provision and the separate **`prod`** Google Cloud
-project, introduces controlled promotion of immutable, provenance-verified
+environment stack `STY-256`–`STY-258` and `STY-264` provision and the separate **`prod`**
+Google Cloud project, introduces controlled promotion of immutable, provenance-verified
 container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
 approval gate, independent of GitHub, before every environment holding real data, wires
 `prod`'s DHCW Internal Google Workspace OAuth client via Secret Manager (`pre-prod`'s
 moves to `STY-256`/`STY-258` per `STY-120` D8), enables UK backups, regional HA and
 point-in-time recovery with a recorded restore drill, and adds `pre-prod`/`prod`
-`policy-check` and guard alerts. Strictly
-gated on Phase 1 cyber security sign-off before any real data or Google Workspace OAuth
-credentials are provisioned; real data also waits for `STY-122`'s retention purges,
-security-event export and alerting (epic Sequencing), so the first real sign-in is proven
-in `STY-122`, not here.
+`policy-check` and guard alerts. Strictly gated on Phase 1 cyber security sign-off before
+any real data or Google Workspace OAuth credentials are provisioned; real data also waits
+for `STY-122`'s retention purges, security-event export and alerting (epic Sequencing), so
+the first real sign-in is proven in `STY-122`, not here.
 
 ## Why this is a placeholder
 
 Promotes to `Needs grilling` once `dev` (`STY-125`, `STY-126`) and `pre-prod`'s edge
-(`STY-254`–`STY-258`) are proven, and two owner decisions are ready (who approves and real
-identities in `pre-prod` are answered, D1–D3):
+(`STY-254`–`STY-258`, `STY-264`) are proven, and two owner decisions are ready (who
+approves and real identities in `pre-prod` are answered, D1–D3):
 
 1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
    trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
@@ -173,7 +173,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `run.allowedIngress` on `pre-prod`/`prod` with zero waivers under D6), and `STY-121`
   revisits Cloud NGFW Standard FQDN editor egress before any environment (`pre-prod` or
   `prod`) holds real data.
-- **D11** (owner, 2026-12-22, with Opus): retire `STY-258`/`STY-261`'s `pre-prod`
+- **D11** (owner, 2026-12-22, with Opus): retire `STY-264`/`STY-261`'s `pre-prod`
   clean-empty baseline backup and `pre-prod` reset custom IAM role immediately before the
   first real staff sign-in enters `pre-prod` (after one final clean reset), so real
   sign-in history and `platform_audit_log` rows are never wiped; `STY-261`'s clean

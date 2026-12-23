@@ -1,12 +1,12 @@
 # STY-122: Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting
 
-- **Status**: Placeholder — waits on `STY-104`, `STY-259`, `STY-260`, `STY-261`, `STY-121`,
-  and owner confirmation of DHCW's security monitoring alert destination and JIT/two-person
-  operator procedure
+- **Status**: Placeholder — waits on `STY-104`, `STY-263`, `STY-259`, `STY-260`,
+  `STY-261`, `STY-121`, and owner confirmation of DHCW's security monitoring alert
+  destination and JIT/two-person operator procedure
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: `STY-104` (hard), `STY-259` (hard),
+- **Depends on**: `STY-104` (hard), `STY-263` (hard), `STY-259` (hard),
   [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
@@ -30,9 +30,9 @@ second-layer redaction, DHCW security alerting and `security.txt`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-104`, `STY-259` (platform CLIs), `STY-260`,
-`STY-261` (`pre-prod` platform jobs and live zero-real-data proof), `STY-125`, `STY-126`
-and `STY-121` are settled and DHCW confirms:
+Promotes to `Needs grilling` once `STY-104`, `STY-263`, `STY-259` (platform CLIs),
+`STY-260`, `STY-261` (`pre-prod` platform jobs and live zero-real-data proof), `STY-125`,
+`STY-126` and `STY-121` are settled and DHCW confirms:
 
 1. **Security alert routing**: which DHCW security monitoring system/team receives alerts
    and who responds.
@@ -82,13 +82,13 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   project IAM policy and Cloud DNS zone/record-set change alerts to DHCW security
   monitoring.
 - **First real sign-in and live Phase 1 person-command proof**: after retiring `pre-prod`'s
-  `STY-258`/`STY-261` clean-empty baseline backup and `pre-prod` reset custom IAM role
+  `STY-264`/`STY-261` clean-empty baseline backup and `pre-prod` reset custom IAM role
   (`STY-121` D11, asserting both are absent in `STY-122`'s pre-real-data inventory check)
   and confirming DPIA coverage of `lookup-person` Secret Manager output,
   once purges, the ~24-hour Secret Manager backstop, 2-year export and alerting run in
   `pre-prod`, create the real `dhcw` tenant, prove the first real DHCW Google Workspace
   sign-in (`STY-121` stops short of it), and prove live platform-Admin member promotion
-  (`STY-104` S5), `lookup-person` hit, `disable-person`, `enable-person`, and
+  (`STY-262` S5), `lookup-person` hit, `disable-person`, `enable-person`, and
   `remove-identity` last-identity refusal against real Phase 1 single-identity accounts
   (live multi-identity `remove-identity` success runs in `EPC-028` once Phase 2 Entra
   linking is live; live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` query-string

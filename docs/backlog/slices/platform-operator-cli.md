@@ -11,11 +11,9 @@
   `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
-- **Status**: Active — grilled (2026-12-22, R1–R2 with Opus); 8-step path, `STY-254`
-  first, `STY-260`/`STY-261` split out of `STY-122`, zero-real-data smoke tenant +
-  `pre-prod`-only clean baseline reset and `STY-121` bypass accepted; Steps 1–5 & 7
-  (`STY-254`, `STY-255`, `STY-104`, `STY-259`, `STY-256`, `STY-257`, `STY-258`) are
-  `Proposed`, Steps 6 & 8 (`STY-260`, `STY-261`) are `Placeholder` awaiting story grilling
+- **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
+  11-step path, `STY-254` and `STY-262` first; every step is `Proposed` except Steps 9 and
+  11 (`STY-260`, `STY-261`), which are `Placeholder` awaiting story grilling
 - **Spans**:
   [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -45,26 +43,34 @@
 
 ## Path
 
-Land `STY-254` first (with `STY-255` runnable in parallel) so `STY-104` and `STY-259`
-build directly on the shared Cloud SQL IAM DB auth hook, hosted URL validator, scoped
-metadata-token helper and connect-only cold-VPC retry with zero rework — all three are
-pure local API stories requiring zero GCP credentials. Next, land `pre-prod`'s foundation,
-edge and platform-jobs Terraform (`STY-256`, `STY-257`, `STY-260`), then run the live
-`pre-prod` bootstrap (`STY-258`, granting all five caller roles and taking the
-`europe-west2` clean-empty baseline backup before `api:migrate`) and the live
-zero-real-data CLI + CDN `200` + clean-reset proof (`STY-261`).
+Land `STY-254` first, with `STY-255` and `STY-262` runnable in parallel. `STY-104`,
+`STY-263` and `STY-259` then build directly on `STY-254`'s shared Cloud SQL IAM DB auth
+hook, hosted URL validator, scoped metadata-token helper and connect-only cold-VPC retry.
+All five API stories run locally and need no GCP credentials.
+
+The infrastructure track runs beside them: `pre-prod`'s foundation Terraform (`STY-256`),
+then its first live session (`STY-264`, granting all five caller roles and taking the
+`europe-west2` clean-empty baseline backup) and the edge and platform-jobs Terraform
+(`STY-257`, `STY-260`). `STY-258` joins both tracks, deploying and migrating the application
+and proving the edge live, before the live zero-real-data CLI + CDN `200` + clean-reset
+proof (`STY-261`).
+
+Sizing settled on 2026-12-23 (owner, refine-sizing 1a, 2a, 3a): `STY-104` splits into
+`STY-262`, `STY-104` and `STY-263`; `STY-258` splits into `STY-264` and `STY-258`; the other
+seven stories stay whole.
 
 Slice rules settled on 2026-12-22 (owner R1–R2, with Opus):
 
-- **Phase 1 cyber sign-off stands (`STY-258` D3)**: owner confirmed `STY-104`/`STY-259`'s
-  platform CLI additions are not material to the 2026-12-15 Phase 1 sign-off and do not
-  reopen `identity-threat-model.md` §7 (owner-only table untouched).
-- **Zero-real-data live proof & `pre-prod`-only clean reset (`STY-256` D3, `STY-258` D4,
+- **Phase 1 cyber sign-off stands (`STY-258` D3)**: owner confirmed the platform CLI
+  additions of `STY-104` and `STY-259` (`STY-262` and `STY-263` now hold part of them) are
+  not material to the 2026-12-15 Phase 1 sign-off and do not reopen
+  `identity-threat-model.md` §7 (owner-only table untouched).
+- **Zero-real-data live proof & `pre-prod`-only clean reset (`STY-256` D3, `STY-264` S3,
   `STY-261` D1, `STY-121` D11)**: `STY-261` uses a disposable smoke tenant (never `dhcw`),
   proves live `create-tenant`/`invite-admin`/`revoke-invitation`, `/invitations/lookup`,
   live `200` Cloud CDN cache hit + `?x=1`/`?x=2` normalisation, person-command IAM DB
   auth/refusals, `ROADMAPS_*` override refusal and Cloud Audit Log `execution_id` join,
-  then restores `STY-258`'s `europe-west2` clean-empty baseline backup + `api:migrate` +
+  then restores `STY-264`'s `europe-west2` clean-empty baseline backup + `api:migrate` +
   `terraform plan` drift check (under a `pre-prod`-only time-bound custom IAM role and
   runbook commands, no wipe script) and confirms `404` after CDN TTL expiry. The baseline
   backup and reset custom role are retired immediately before the first real staff sign-in
@@ -83,16 +89,19 @@ API records follow
 hosting records follow `infra/AGENTS.md` and
 [Google Cloud hosting](../../operations/google-cloud-hosting.md).
 
-| Step | Epic                                                                  | Story                                                                                                                                              | Scope to cover                                                                                                                                                                                                                             |
-| ---- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)     | Direct private-IP Cloud SQL IAM DB auth (`(url, mode)` validator, scoped metadata token helper, connect-only cold-VPC retry; `Proposed`). `STY-255` (`Proposed`) may run in parallel.                                                      |
-| 2    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)  | Shared fail-closed runner, mounted `/run/roadmaps/platform.json`, `urllib.request` Secret Manager delivery, `CLOUD_RUN_TASK_COUNT != 1` refusal, `create-tenant`, `invite-admin` (with promotion), `revoke-invitation` (`Proposed`).       |
-| 3    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) | `lookup-person`, `disable-person`, `enable-person`, `remove-identity` (`sessions.identity_id` nullable `ON DELETE SET NULL`), caller-only disabled-person race fix and local tests (`Proposed`).                                           |
-| 4    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-256](../EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)       | `pre-prod` foundation Terraform (after `STY-255`), including dormant `platform` & `purge` Cloud SQL IAM logins and `backup_configuration.location = "europe-west2"` (`Proposed`).                                                          |
-| 5    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-257](../EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)   | Reusable edge Terraform module in `pre-prod`: HTTPS LB, DNS-01 TLS, Cloud Armor, CDN and restricted request logs (`Proposed`).                                                                                                             |
-| 6    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-260](../EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)               | `pre-prod` 7 platform Cloud Run Jobs Terraform (nullable `platform_image`, dedicated subnet + `secretmanager.googleapis.com` private DNS, `run.googleapis.com` `DATA_WRITE` logs) and `infra/scripts/run-platform-job.sh` (`Placeholder`). |
-| 7    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-258](../EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                 | Live `pre-prod` bootstrap, all five caller-role grants, `europe-west2` clean-empty baseline backup before `api:migrate`, digest copy including `STY-104`/`STY-259`, and edge proof (`Proposed`).                                           |
-| 8    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-261](../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                          | Live zero-real-data `pre-prod` platform CLI proof on a disposable smoke tenant, live `200` CDN cache-hit/`?x=1` proof, Cloud Audit Log join & `--email` DPIA check, and verified `pre-prod`-only baseline restore (`Placeholder`).         |
+| Step | Epic                                                                  | Story                                                                                                                                              | Scope to cover                                                                                                                                                                                                                                             |
+| ---- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-254](../EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)     | Direct private-IP Cloud SQL IAM DB auth (`(url, mode)` validator, scoped metadata token helper, connect-only cold-VPC retry; `Proposed`). `STY-255` (`Proposed`) and Step 2 may run in parallel.                                                           |
+| 2    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-262](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)          | `redeem_invitation` promotes an existing active member on a platform Admin invitation, with its narrow grants and policies (`Proposed`; no dependency on Step 1).                                                                                          |
+| 3    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)  | Shared fail-closed runner, mounted `/run/roadmaps/platform.json`, `urllib.request` Secret Manager delivery, `CLOUD_RUN_TASK_COUNT != 1` refusal and `create-tenant` (`Proposed`).                                                                          |
+| 4    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                     | `invite-admin` (valid-pending refusal) and `revoke-invitation` on Step 3's runner (`Proposed`).                                                                                                                                                            |
+| 5    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) | `lookup-person`, `disable-person`, `enable-person`, `remove-identity` (`sessions.identity_id` nullable `ON DELETE SET NULL`), caller-only disabled-person race fix and local tests (`Proposed`).                                                           |
+| 6    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-256](../EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)       | `pre-prod` foundation Terraform (after `STY-255`), including dormant `platform` & `purge` Cloud SQL IAM logins and `backup_configuration.location = "europe-west2"` (`Proposed`).                                                                          |
+| 7    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-264](../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                    | First live `pre-prod` session (after Step 6, once external `NS` publication lands): org policies, public DNS, foundation apply, passwordless `bootstrap.sql`, all five caller-role grants and the `europe-west2` clean-empty baseline backup (`Proposed`). |
+| 8    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-257](../EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)   | Reusable edge Terraform module in `pre-prod`: HTTPS LB, DNS-01 TLS, Cloud Armor, CDN and restricted request logs (`Proposed`).                                                                                                                             |
+| 9    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-260](../EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)               | `pre-prod` 7 platform Cloud Run Jobs Terraform (nullable `platform_image`, dedicated subnet + `secretmanager.googleapis.com` private DNS, `run.googleapis.com` `DATA_WRITE` logs) and `infra/scripts/run-platform-job.sh` (`Placeholder`).                 |
+| 10   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-258](../EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                 | Live `pre-prod` application: digest copy including `STY-104`, `STY-262`, `STY-263` and `STY-259`, OAuth client, `api:migrate` and edge proof (`Proposed`).                                                                                                 |
+| 11   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-261](../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                          | Live zero-real-data `pre-prod` platform CLI proof on a disposable smoke tenant, live `200` CDN cache-hit/`?x=1` proof, Cloud Audit Log join & `--email` DPIA check, and verified `pre-prod`-only baseline restore (`Placeholder`).                         |
 
 ## Bypassed by this slice
 

@@ -18,7 +18,8 @@ private-IP Cloud SQL for PostgreSQL 18 (`ENTERPRISE`, dedicated core, zonal, per
 CA, Data API off by default), `roadmaps` and `roadmaps-public` Cloud Run services behind
 nullable apply-order image guards, the permanent `api:migrate` Cloud Run Job, and
 `pre-prod`'s Google Workspace OAuth Secret Manager shell with Data Access audit logging.
-Runs zero live GCP changes; edge and live proof follow in `STY-257` and `STY-258`.
+Runs zero live GCP changes; live foundation proof follows in
+`STY-264`, the edge in `STY-257` and the live application in `STY-258`.
 
 ## Scope
 
@@ -138,11 +139,14 @@ OAuth secret rotation runbook.
 - **D3** (owner, 2026-12-22, with Opus; refines S3): also declare the dormant `platform`
   and `purge` service accounts and their `CLOUD_IAM_SERVICE_ACCOUNT` Cloud SQL users here
   (with `roles/cloudsql.instanceUser`, zero jobs and zero start rights; CA secret access
-  stays with `STY-260` and `STY-122`) so `STY-258` can grant all five caller roles in one
+  stays with `STY-260` and `STY-122`) so `STY-264` can grant all five caller roles in one
   Data API session without reopening Data API later; pin
   `backup_configuration.location = "europe-west2"` (leaving automated backups off until
-  `STY-121`) so `STY-258`'s on-demand clean-empty baseline backup stays in the UK per
+  `STY-121`) so `STY-264`'s on-demand clean-empty baseline backup stays in the UK per
   ADR-015.
+- **D4** (owner, 2026-12-23, refine-sizing 3a): keep this story whole. If delivery outgrows
+  one reviewable diff, split S2–S3 (network and Cloud SQL) from S1 and S4 (Cloud Run
+  services, migration job, OAuth secret and guards).
 
 ## Starting point
 
@@ -162,6 +166,6 @@ Audited at `26cd610bf`:
 
 - Load balancer, Certificate Manager, Cloud Armor, Cloud CDN and restricted edge/Cloud Run
   request logging (`STY-257`).
-- Live `pre-prod` apply and proof (`STY-258`).
+- Live `pre-prod` apply and proof (`STY-264`, then `STY-258`).
 - Regional HA, PITR, restore drill, `prod` stack, Cloud Deploy promotion and `policy-check`
   automation (`STY-121`, `CHO-115`).

@@ -4,13 +4,13 @@
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159` and
   `STY-240` are Done (`STY-124`–`STY-126` superseding `STY-119`), `STY-254`–`STY-258`
-  (superseding `STY-120`) and `CHO-069` are `Proposed`, `CHO-115` is `Needs grilling`,
-  and remaining story-level decisions for placeholder stories `STY-260`–`STY-261` and
-  `STY-121`–`STY-122` stay open below
-- **Progress**: 11 of 22 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  and `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`, `CHO-115` is `Needs
+grilling`, and remaining story-level decisions for placeholder stories
+  `STY-260`–`STY-261` and `STY-121`–`STY-122` stay open below
+- **Progress**: 11 of 23 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240` Done; `STY-119` Superseded by
-  `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-254`–`STY-258`
-  and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-260`–`STY-261` and
+  `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-254`–`STY-258`,
+  `STY-264` and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-260`–`STY-261` and
   `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -356,13 +356,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      `workers=1`) relying on GFE/LB for malformed HTTP `400` with explicit `httpHeaders`
      `Host` on Cloud Run probes (`STY-090` S5) and allow-listed JSON logging (`STY-090` S7).
 
-### The edge (`STY-254`–`STY-258`, superseding `STY-120`)
+### The edge (`STY-254`–`STY-258` and `STY-264`, superseding `STY-120`)
 
 - **First proven on `pre-prod`** (ADR-021, `STY-120` D1, D16): `STY-254`–`STY-258`
-  deliver the API's direct Private-IP Cloud SQL IAM auth, `infra/bootstrap-env/`, the
-  `pre-prod` environment stack (holding zero real data and zero invitations),
-  `infra/modules/edge/`, and live edge proof on `pre-prod`; `STY-121` adds `prod`,
-  promotion and real-data hardening. `dev` keeps no load balancer.
+  and `STY-264` deliver the API's direct Private-IP Cloud SQL IAM auth,
+  `infra/bootstrap-env/`, the `pre-prod` environment stack (holding zero real data and
+  zero invitations), `infra/modules/edge/`, and live edge proof on `pre-prod`; `STY-121`
+  adds `prod`, promotion and real-data hardening. `dev` keeps no load balancer.
 - **The editor's custom domain**, with IPv4-only global static IP (`A` records, `STY-120`
   D4, D6), Certificate Manager DNS-01 Google-managed certificates, TLS 1.2 or later under
   a modern NCSC-aligned SSL policy, HTTP redirected to HTTPS, and HSTS (`max-age=31536000`,
@@ -419,7 +419,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   redirect URIs only for real environments; authentication context once ADR-018 is amended
   for step-up.
 
-### The database and secrets (`STY-254`–`STY-258` and `STY-121`)
+### The database and secrets (`STY-254`–`STY-258`, `STY-264` and `STY-121`)
 
 `dev` holds no Cloud SQL (`STY-119` D7); `pre-prod` is the first environment with it.
 
@@ -530,30 +530,31 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                                                                     | Area                                     | Depends on                                                                  | State        |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------- | ------------ |
-| STY-123 | [Runtime sign-in provider discovery for the API-mode editor](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md)                                                       | API + Features/UI + i18n (en + cy) + E2E | `STY-106`, `STY-109`, `STY-117`                                             | ✅           |
-| STY-118 | [Production container image and API static serving for editor and public hosts](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)                     | API + Editor + CI/CD                     | `STY-106`, `STY-109`, `STY-117`, `STY-123`                                  | ✅           |
-| STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                  | Infrastructure + CI/CD + API             | `STY-118`                                                                   | ✗ Superseded |
-| STY-124 | [`dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image](../_archive/EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)     | API + CI/CD                              | `STY-118`                                                                   | ✅           |
-| STY-125 | [Terraform foundation, Cloud Build `dev` pipeline definitions, Terraform CI and hosting runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) | Infrastructure + CI/CD + Docs            | `STY-118`, `STY-124`                                                        | ✅           |
-| STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) | Infrastructure + CI/CD + Docs            | `STY-125`                                                                   | ✅           |
-| STY-162 | [Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)         | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`                                                        | ✅           |
-| STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)     | API + CI/CD                              | `STY-124`, `STY-161`                                                        | ✅           |
-| STY-159 | [Scale-to-zero `dev` public-read service (`roadmaps-public`)](../_archive/EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                           | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`, `STY-161`, `STY-162`, `STY-163`                       | ✅           |
-| STY-240 | [Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md)                                 | Infrastructure + CI/CD + Docs            | `STY-125`                                                                   | ✅           |
-| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](../_archive/EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)              | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                                             | ✗ Superseded |
-| STY-254 | [Direct private-IP Cloud SQL IAM authentication, `bootstrap.sql` runner exemption and HSTS cleanup](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)                                 | API                                      | —                                                                           |              |
-| STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                                       | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                        |              |
-| STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)                        | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                                        |              |
-| STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)                  | Infrastructure + CI/CD + Docs            | `STY-256`                                                                   |              |
-| STY-258 | [Live `pre-prod` bootstrap, provenance-verified digest copy and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                          | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`                                   |              |
-| STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                  | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-259`                       |              |
-| STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                           | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`                                                        |              |
-| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`                        |              |
-| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-259`, `STY-260`, `STY-261`, `STY-125`, `STY-126`, `STY-121` |              |
-| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070`                                  |              |
-| CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)                                          | Infrastructure + Docs                    | `STY-121`                                                                   |              |
+| ID      | Story                                                                                                                                                                                                                     | Area                                     | Depends on                                                                             | State        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- | ------------ |
+| STY-123 | [Runtime sign-in provider discovery for the API-mode editor](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md)                                                       | API + Features/UI + i18n (en + cy) + E2E | `STY-106`, `STY-109`, `STY-117`                                                        | ✅           |
+| STY-118 | [Production container image and API static serving for editor and public hosts](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)                     | API + Editor + CI/CD                     | `STY-106`, `STY-109`, `STY-117`, `STY-123`                                             | ✅           |
+| STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                  | Infrastructure + CI/CD + API             | `STY-118`                                                                              | ✗ Superseded |
+| STY-124 | [`dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image](../_archive/EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)     | API + CI/CD                              | `STY-118`                                                                              | ✅           |
+| STY-125 | [Terraform foundation, Cloud Build `dev` pipeline definitions, Terraform CI and hosting runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) | Infrastructure + CI/CD + Docs            | `STY-118`, `STY-124`                                                                   | ✅           |
+| STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) | Infrastructure + CI/CD + Docs            | `STY-125`                                                                              | ✅           |
+| STY-162 | [Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)         | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`                                                                   | ✅           |
+| STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)     | API + CI/CD                              | `STY-124`, `STY-161`                                                                   | ✅           |
+| STY-159 | [Scale-to-zero `dev` public-read service (`roadmaps-public`)](../_archive/EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                           | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`, `STY-161`, `STY-162`, `STY-163`                                  | ✅           |
+| STY-240 | [Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md)                                 | Infrastructure + CI/CD + Docs            | `STY-125`                                                                              | ✅           |
+| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](../_archive/EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)              | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                                                        | ✗ Superseded |
+| STY-254 | [Direct private-IP Cloud SQL IAM authentication, `bootstrap.sql` runner exemption and HSTS cleanup](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)                                 | API                                      | —                                                                                      |              |
+| STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                                       | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                                   |              |
+| STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)                        | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                                                   |              |
+| STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)                  | Infrastructure + CI/CD + Docs            | `STY-256`                                                                              |              |
+| STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                             | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`                                                         |              |
+| STY-258 | [Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                             | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`, `STY-263`, `STY-264`                        |              |
+| STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                  | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259`                       |              |
+| STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                           | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`                                                                   |              |
+| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`                        |              |
+| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-263`, `STY-259`, `STY-260`, `STY-261`, `STY-125`, `STY-126`, `STY-121` |              |
+| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070`                                             |              |
+| CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)                                          | Infrastructure + Docs                    | `STY-121`                                                                              |              |
 
 ## Sequencing
 
@@ -574,9 +575,11 @@ flowchart LR
   S254["STY-254: Direct Cloud SQL IAM auth & bootstrap exemption"] --> S256["STY-256: pre-prod foundation Terraform"]
   S255 --> S256
   S256 --> S257["STY-257: Reusable edge module & restricted logs"]
-  S259["STY-259 (EPC-024): Platform operator CLIs"] --> S260["STY-260: pre-prod platform jobs Terraform & wrapper"]
+  S259["STY-104, STY-263, STY-259 (EPC-024): Platform operator CLIs"] --> S260["STY-260: pre-prod platform jobs Terraform & wrapper"]
   S257 --> S260
-  S126 --> S258["STY-258: Live pre-prod bootstrap & edge proof"]
+  S126 --> S264["STY-264: Live pre-prod foundation & clean baseline"]
+  S256 --> S264
+  S264 --> S258["STY-258: Live pre-prod application & edge proof"]
   S257 --> S258
   S259 --> S258
   S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
@@ -628,8 +631,8 @@ flowchart LR
   DNS zone in a standalone `infra/dns/` stack (running zero API code) so `prod`'s four
   Google-assigned nameservers can be handed to DHCW's DNS team immediately while the rest
   of the edge work is grilled and built.
-- **`STY-254`–`STY-258` (superseding `STY-120`) provision and prove `pre-prod` and the
-  reusable edge**:
+- **`STY-254`–`STY-258` and `STY-264` (superseding `STY-120`) provision and prove
+  `pre-prod` and the reusable edge**:
   - **`STY-254`** delivers direct Private-IP Cloud SQL IAM token + verified-CA TLS support
     across the API, `migrate` and `purge`, adapts `bootstrap.sql`'s mutual-exclusivity
     check for `SET ROLE cloudsqlsuperuser`, and cleans up the stale HSTS comment (zero GCP
@@ -646,30 +649,34 @@ flowchart LR
     Certificate Manager DNS-01 + Cloud DNS records, decoded-path per-IP Cloud Armor
     throttles, Cloud CDN, restricted `europe-west2` bucket for LB + Cloud Run request logs)
     wired into `pre-prod`.
-  - **`STY-258`** (also hard-depending on `EPC-024`'s `STY-259`, transitively covering
-    `STY-104`) runs the operator-assisted live `pre-prod` bootstrap, org-policy and
-    `dig +trace` checks, passwordless IAM `bootstrap.sql` granting all five caller roles
-    (`roadmaps_app`, `roadmaps_site_reader`, `roadmaps_migrator`, `roadmaps_platform`,
-    `roadmaps_purge`), takes the on-demand `europe-west2` clean-empty baseline backup
-    before `api:migrate`, copies a provenance-verified digest containing all seven
-    platform CLIs, wires the `pre-prod` OAuth client/secret (gated on owner's §7 Phase 1
-    sign-off), runs `api:migrate`, and runs end-to-end edge proofs (holding zero real data
-    and zero invitations; the live `200` CDN proof moves to `STY-261`).
-- **`STY-254`–`STY-258`, `STY-121` and `STY-122` before any real data**: real data and
-  DHCW Google Workspace sign-in in any environment require the custom domain, HTTPS Load
-  Balancer and Cloud Armor (`STY-257`–`STY-258`, ADR-020), owner-recorded Phase 1 cyber
-  security sign-off (`STY-102` §7), and `STY-122`'s retention purges, security-event
-  export and alerting running in that environment (ADR-018). So `STY-121` proves
-  everything short of a real sign-in, and the first real Google Workspace sign-in in an
-  environment is proven in `STY-122`, once those run there.
+  - **`STY-264`** (after `STY-256`, needing neither the edge nor the platform CLIs) runs
+    the first live `pre-prod` session: org-policy and `dig +trace` checks, the bootstrap
+    and non-API foundation applies, passwordless IAM `bootstrap.sql` granting all five
+    caller roles (`roadmaps_app`, `roadmaps_site_reader`, `roadmaps_migrator`,
+    `roadmaps_platform`, `roadmaps_purge`), and the on-demand `europe-west2` clean-empty
+    baseline backup.
+  - **`STY-258`** (after `STY-257` and `STY-264`, also hard-depending on `EPC-024`'s
+    `STY-259` and `STY-263`, transitively covering `STY-104` and `STY-262`) copies a
+    provenance-verified digest containing all seven platform CLIs, wires the `pre-prod`
+    OAuth client/secret (gated on owner's §7 Phase 1 sign-off), runs `api:migrate`, and
+    runs end-to-end edge proofs (holding zero real data and zero invitations; the live
+    `200` CDN proof moves to `STY-261`).
+- **`STY-254`–`STY-258`, `STY-264`, `STY-121` and `STY-122` before any real data**: real
+  data and DHCW Google Workspace sign-in in any environment require the custom domain,
+  HTTPS Load Balancer and Cloud Armor (`STY-257`–`STY-258`, ADR-020), owner-recorded Phase
+  1 cyber security sign-off (`STY-102` §7), and `STY-122`'s retention purges,
+  security-event export and alerting running in that environment (ADR-018). So `STY-121`
+  proves everything short of a real sign-in, and the first real Google Workspace sign-in
+  in an environment is proven in `STY-122`, once those run there.
 - **`STY-260` and `STY-261` bring `pre-prod` platform jobs, CDN `200` proof and clean
   reset forward ahead of `STY-121`**:
   - **`STY-260`** (`Placeholder`, depends on `STY-254`, `STY-256`, `STY-257` plus
-    `EPC-024`'s `STY-104` and `STY-259`) adds the seven `pre-prod` platform Cloud Run Jobs
-    Terraform definitions (dedicated subnet + `secretmanager.googleapis.com` private DNS,
-    `/run/roadmaps/platform.json` mount, `platform-operator-output` Secret Manager secret,
-    `run.googleapis.com` `DATA_WRITE` log routing) and the shellchecked
-    `infra/scripts/run-platform-job.sh` wrapper with zero live GCP apply.
+    `EPC-024`'s `STY-104`, `STY-263` and `STY-259`) adds the seven `pre-prod` platform
+    Cloud Run Jobs Terraform definitions (dedicated subnet +
+    `secretmanager.googleapis.com` private DNS, `/run/roadmaps/platform.json` mount,
+    `platform-operator-output` Secret Manager secret, `run.googleapis.com` `DATA_WRITE`
+    log routing) and the shellchecked `infra/scripts/run-platform-job.sh` wrapper with
+    zero live GCP apply.
   - **`STY-261`** (`Placeholder`, depends on `STY-258` and `STY-260`) proves the hosted
     platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary on a
     disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and
@@ -677,7 +684,7 @@ flowchart LR
     DPIA, and proves the `pre-prod`-only Cloud SQL clean-empty baseline reset (retired in
     `STY-121`/`STY-122` right before real staff sign-ins begin).
 - **`STY-122` before real data and production cut-over**: carries cross-epic hard dependencies on
-  `STY-104` and `STY-259` ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform
+  `STY-104`, `STY-263` and `STY-259` ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform
   operator CLIs) plus `STY-260`, `STY-261` and `STY-121`, and delivers `prod` platform
   jobs, PAM/two-person IAM, the ~24-hour Secret Manager backstop, scheduled retention
   purges, 2-year retention-locked audit log export, hosted tracing, DHCW security alerting
@@ -697,7 +704,7 @@ flowchart LR
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`, submitted), the DHCW `run.allowedIngress`
-  org-policy update (`STY-255` / `STY-258`) and the Entra registration request can
+  org-policy update (`STY-255` / `STY-264`) and the Entra registration request can
   progress in parallel because external approvals carry their own lead time.
 
 ## Out of scope

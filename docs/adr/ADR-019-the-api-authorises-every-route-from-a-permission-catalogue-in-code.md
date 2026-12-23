@@ -407,7 +407,7 @@ hold; every other rule stands.
   arguments may appear in Cloud Run Data Access audit logs and on Cloud Run Execution
   resources, verified on a real entry in `STY-261` and recorded for `STY-122`). While
   `pre-prod` holds synthetic test data only (retired immediately before the first real
-  staff sign-in enters `pre-prod`, `STY-121` D11), restoring `STY-258`'s clean-empty
+  staff sign-in enters `pre-prod`, `STY-121` D11), restoring `STY-264`'s clean-empty
   baseline backup (`STY-261` D1) resets `pre-prod`'s PostgreSQL tables including
   synthetic `platform_audit_log` rows: before `STY-122`'s 2-year retention-locked audit
   log export lands, Cloud Audit Logs remain in `STY-257`'s 30-day unlocked restricted

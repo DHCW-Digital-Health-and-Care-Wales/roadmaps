@@ -123,7 +123,7 @@ chose to release.
 The controls that carry this out (separate build and deploy identities, the provenance
 check, the approval account kept out of agents' reach, the GitHub connection's token)
 are EPC-023's stories: `STY-124`–`STY-126` (superseding `STY-119`) for `dev`,
-`STY-254`–`STY-258` (superseding `STY-120`) for the edge and `pre-prod`, and `STY-121`
+`STY-254`–`STY-258` and `STY-264` (superseding `STY-120`) for the edge and `pre-prod`, and `STY-121`
 for `prod` and promotion.
 
 ### STY-119 amendments

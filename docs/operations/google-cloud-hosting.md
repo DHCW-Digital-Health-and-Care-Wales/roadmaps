@@ -4,10 +4,10 @@ How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
 [`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
-adds delegated DNS before `STY-255`–`STY-258` and `STY-121` complete `pre-prod` and `prod`.
-Where it says what a story builds,
-that control does not exist until the story is delivered. The Sheets OAuth client the
-editor uses today is a separate project, set up in [Google Cloud setup and
+adds delegated DNS before `STY-255`–`STY-258`, `STY-264` and `STY-121` complete `pre-prod`
+and `prod`. Where it says what a story builds, that control does not exist until the story
+is delivered. The Sheets OAuth client the editor uses today is a separate project, set up
+in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
 
 ## What stays out of this runbook
@@ -239,7 +239,7 @@ bootstrap and any later re-apply.
    `NS` records at the `prod` apex pointing to its four assigned servers for the
    external parent delegation. No glue, `CAA` or `DS` at the parent. DNSSEC signing
    stays off until a parent chain of trust is available (`STY-240` D4). Record the
-   request privately; `STY-258` verifies public propagation with `dig +trace` once
+   request privately; `STY-264` verifies public propagation with `dig +trace` once
    the parent publishes.
 
 ### Compare access before and after DNS
@@ -996,7 +996,7 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 
 The sign-off gate is `docs/analysis/identity-threat-model.md` §7. Real data also waits
 for the custom domain's edge (ADR-020) and STY-122's purges, security-event export and
-alerting (EPC-023, _Sequencing_). STY-255–STY-258 and STY-121 add the rest of each
+alerting (EPC-023, _Sequencing_). STY-255–STY-258, STY-264 and STY-121 add the rest of each
 project's steps.
 
 ## Changes made by hand
@@ -1011,7 +1011,7 @@ saying that one was made, if any, waits until it has been removed.
   - Created `$PROJECT_ID-bootstrap-state` in `europe-west2` (uniform bucket-level access,
     public access prevention and versioning verified) in both `pre-prod` and `prod` for
     `infra/dns/` state under prefix `dns`; strike once `infra/bootstrap-env/` imports each
-    bucket (`STY-258` for `pre-prod` and `STY-121` for `prod`).
+    bucket (`STY-264` for `pre-prod` and `STY-121` for `prod`).
   - Granted temporary time-bound least-privilege roles to the operator account on each
     project in turn (never `roles/owner`): read-only `roles/iam.securityReviewer` and
     `roles/orgpolicy.policyViewer` for the before/after access comparisons, and

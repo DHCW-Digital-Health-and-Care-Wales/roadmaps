@@ -35,8 +35,9 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
   the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds only
   the project's ID and the environment's name, and `pre-prod.tfvars.json` the project's
-  ID, the images as the verified copy printed them, both host names and the Google
-  sign-in client's ID, admitted domains and secret version, never the secret. For
+  ID, the images as the verified copy printed them, both host names, the Google
+  sign-in client's ID, admitted domains and secret version, never the secret, and the
+  edge's rate limits, emergency rules and request-log readers. For
   `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's private governance record
   until bootstrap creates that project's config bucket, then transfer it there with
   operator-only access. Operators write the config bucket; `dev-infra-apply` and
@@ -68,9 +69,9 @@ gh pr view --json body --jq .body | rg -n -i -f build/public-identifier-patterns
 
 They match project numbers and Google account IDs (the `GCP_IAP_UID` value among them),
 organisation, folder and billing account IDs, email addresses (a service account's embeds
-its project ID), `run.app` hosts, Workspace customer IDs, OAuth client secrets and private
-keys. Project IDs and custom domains have no fixed shape, so search for the ones you know
-too.
+its project ID), `run.app` hosts, Workspace customer IDs, OAuth client secrets, private
+keys and rate limits as Terraform or `gcloud` writes them. Project IDs and custom domains
+have no fixed shape, so search for the ones you know too.
 
 ## Placeholders
 
@@ -655,7 +656,7 @@ Google documents that `gcp.resourceLocations` [does not affect global
 resources](https://docs.cloud.google.com/resource-manager/docs/organization-policy/defining-locations),
 which the load balancer and its Cloud Armor policies are. It does not say so of Certificate
 Manager's global certificates and maps, so ask the organisation-policy administrators to
-confirm those before `STY-257`'s stack is applied.
+confirm those before stage 4 applies [the edge](#the-edge).
 
 If an answer differs, ask the administrators for the change and stop until it is made:
 neither project may waive a policy (`STY-121` D6). Keep every answer in DHCW's private
@@ -811,17 +812,17 @@ first deployment still waits for Phase 1 sign-off.
 ## Set up `pre-prod`'s network, database and services
 
 [`infra/envs/pre-prod/`](../../infra/envs/pre-prod/) holds the network, PostgreSQL, the
-secrets, the migration's job and the two services. An operator applies it by hand, under
+secrets, the migration's job, the two services and the load balancer in front of them. An operator applies it by hand, under
 the host, account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod),
 whose policy check and stack come first. It goes in four stages, each finished before
 the next:
 
-| Stage                                          | Private variables it adds                                                                           | Waits for                    |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 1. Apply the network, database and secrets     | `project_id`                                                                                        | The bootstrap                |
-| 2. [Set up the database](#set-up-the-database) | None                                                                                                | Phase 1 sign-off             |
-| 3. Apply the migration's job, then run it      | `migration_image`                                                                                   | A verified copy of the image |
-| 4. Apply the services                          | `service_image`, `editor_host`, `public_host` and the three `google_` settings the services require | A migration that succeeded   |
+| Stage                                           | Private variables it adds                                                                                          | Waits for                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 1. Apply the network, database and secrets      | `project_id`                                                                                                       | The bootstrap                |
+| 2. [Set up the database](#set-up-the-database)  | None                                                                                                               | Phase 1 sign-off             |
+| 3. Apply the migration's job, then run it       | `migration_image`                                                                                                  | A verified copy of the image |
+| 4. Apply the services and [the edge](#the-edge) | `service_image`, `editor_host`, `public_host`, the three `google_` settings the services require and `rate_limits` | A migration that succeeded   |
 
 Terraform refuses `service_image` without `migration_image`, but cannot tell whether the
 migration ran, so check that yourself. It also refuses any image outside this project's own
@@ -834,9 +835,12 @@ repository, and any run while an organisation policy is not enforced.
    `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config` buckets,
    `roles/compute.networkAdmin`, `roles/compute.securityAdmin`, `roles/cloudsql.admin`,
    `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin` and
-   `roles/resourcemanager.projectIamAdmin`. Stages 3 and 4 also need `roles/run.admin`,
-   `roles/logging.viewer`, `roles/artifactregistry.reader` on the `roadmaps` repository,
-   and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
+   `roles/resourcemanager.projectIamAdmin`. A plan reads all that earlier stages made, so
+   each stage's own roles are needed in every later apply too. Stage 3 adds
+   `roles/run.admin`, `roles/logging.viewer`, `roles/artifactregistry.reader` on the
+   `roadmaps` repository, and `roles/iam.serviceAccountUser` on the three runtime accounts
+   alone. Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
+   `roles/certificatemanager.owner`, `roles/dns.admin` and `roles/logging.admin`.
 2. **Review and apply one saved plan**:
 
    ```bash
@@ -870,7 +874,7 @@ repository, and any run while an organisation policy is not enforced.
    and five logins; two service accounts; five `roles/cloudsql.instanceUser` grants; two
    secrets, each with its readers; and the audit configuration of Secret Manager and
    Cloud SQL. It makes no Cloud Run service or job. Stage 3 adds `api-migrate` alone,
-   and stage 4 `roadmaps` and `roadmaps-public` alone.
+   and stage 4 `roadmaps`, `roadmaps-public` and [the edge](#the-edge).
 
 3. **In stage 3, run the migration**, and go no further unless the command succeeds, which
    it does only once the job has logged `migrate.done`:
@@ -1124,6 +1128,143 @@ Manager's Data Access audit logs record each read. The client itself is made in
 **If a secret may have leaked**, turn it off on the client first. New sign-ins fail until
 step 3 finishes, while people already signed in stay signed in. Then read the audit logs
 for any reader but the editor's account, and tell the owner privately.
+
+## The edge
+
+[`infra/modules/edge/`](../../infra/modules/edge/) is the only way in to a project's two
+services: one IPv4 address, a certificate and an `A` record for each host, the rate limits,
+the public read's cache and the bucket its request logs go to. In `pre-prod` it comes with
+`service_image`, in stage 4 above. A first plan makes, beside the services:
+
+- one global address; two `A` and two `_acme-challenge` `CNAME` records in the delegated
+  zone, and nothing at its apex;
+- two certificates with their DNS authorisations, and one certificate map with two entries;
+- three Cloud Armor policies, two endpoint groups, three backend services, two URL maps, one
+  TLS policy, two proxies and two forwarding rules;
+- one log bucket, one sink, one exclusion and the list of the bucket's standing readers,
+  which may be empty.
+
+Each host becomes public with the first apply: its DNS record can be looked up, and
+certificates are listed in public logs. A host loads no page until its own certificate is
+`ACTIVE`, so wait for both, which also needs the zone's public delegation:
+
+```sh
+gcloud certificate-manager certificates list --project="$PROJECT_ID" \
+  --format='table(name,managed.state)'
+```
+
+### Set the rate limits
+
+`rate_limits` holds a `count` and an `interval_sec` for each of `sign_in`, `callback`,
+`invitation_lookup`, `editor` (everything else on that host) and `public_read` (what the
+cache does not answer). Real values stay in `pre-prod.tfvars.json`: in Terraform, tests and
+records a limit is a placeholder of one digit. Google
+[takes only certain intervals](https://docs.cloud.google.com/armor/docs/rate-limiting-overview),
+counts separately in each of its regions and calls the limits approximate.
+
+A limit is for each address, which a whole office may share, so set it for that office
+signing in at once. A request over the limit gets `429` until the interval ends, and nobody
+is banned.
+
+### Read the request logs
+
+The load balancer's and Cloud Run's request logs hold callers' addresses and the sign-in
+callback's `code` and `state`, so they go to the `request-logs` bucket in `europe-west2`,
+for 30 days, and never to `_Default`. `request_log_readers` names whoever may always read
+them, and is empty by default. Anyone else is granted `roles/logging.viewAccessor` on the
+bucket's one view, expiring within two hours, by someone who holds `roles/logging.admin`:
+
+```sh
+gcloud logging views add-iam-policy-binding _AllLogs --bucket=request-logs \
+  --location="$REGION" --project="$PROJECT_ID" --member="<operator-member>" \
+  --role=roles/logging.viewAccessor \
+  --condition='title=request-logs,expression=request.time < timestamp("<within two hours>")'
+gcloud logging read 'resource.type="http_load_balancer"' --bucket=request-logs \
+  --location="$REGION" --view=_AllLogs --project="$PROJECT_ID" --limit=20
+```
+
+Each apply removes a reader added to the view in that role with no condition, but none in
+another role or with a condition, however late it expires. So list the view's readers before
+and after a session, and remove any that is neither named nor about to expire:
+
+```sh
+gcloud logging views get-iam-policy _AllLogs --bucket=request-logs \
+  --location="$REGION" --project="$PROJECT_ID"
+```
+
+Any role that holds [`logging.views.access`](https://docs.cloud.google.com/iam/docs/roles-permissions/logging#logging.views.access)
+on the project or above it reads this bucket too, `roles/logging.viewAccessor`,
+`roles/logging.privateLogViewer`, `roles/logging.admin` and `roles/owner` among them. Look
+for those in the same comparison, and grant none for longer.
+
+### Clear the public read's cache in an emergency
+
+The cache keeps a public answer for up to five minutes, then asks again, and never serves a
+stale one. When personal or harmful content cannot wait that long:
+
+1. **Withdraw it first**, by unpublishing or redacting the roadmap: a cache cleared before
+   then fills again with the same content.
+2. **Clear everything on the public host**, with `roles/compute.loadBalancerAdmin`, expiring
+   within two hours. `$PUBLIC_HOST` is that host:
+
+   ```sh
+   gcloud compute url-maps invalidate-cdn-cache edge --project="$PROJECT_ID" \
+     --host="$PUBLIC_HOST" --path='/*'
+   ```
+
+   Always `/*`, never the one address: the same page asked for with percent-encoded letters
+   is a separate entry, which clearing one address would leave.
+
+3. **Check** that the public read no longer returns the content, then remove the grant.
+
+This does not reach a browser that already holds the answer, which may show it for up to five
+minutes more, nor the public site, which has its own
+[take-down steps](github-pages-deployment.md).
+
+### Block an attack with an emergency rule
+
+For a flaw being attacked before its fix is released. No such rule is on otherwise: Google's
+ready-made ones misread Welsh and English text sent as JSON, and refuse `PUT` and `DELETE`
+(`STY-120` D12).
+
+1. **Write the narrowest expression that matches the attack**, in [Cloud Armor's
+   language](https://docs.cloud.google.com/armor/docs/rules-language-reference), decoding
+   the path as the module's own rules do and matching how it starts. Decoding also turns a
+   `+` into a space, which the API does not. A ready-made set, such as
+   `evaluatePreconfiguredWaf('sqli-v422-stable')`, is the last resort.
+2. **Add it to `virtual_patches`** in `pre-prod.tfvars.json`, as
+   `{"expression": "…", "preview": true}`, and [apply](#apply-infraenvspre-prod) with stage
+   4's roles. The plan changes the `editor` and `public-read` policies alone. Never put the
+   expression in this repository while the flaw is open.
+3. **Read what it would refuse** in [the request logs](#read-the-request-logs), under
+   `jsonPayload.previewSecurityPolicy`, then set `preview` to `false` and apply again. Skip
+   the preview only when the attack is doing harm now.
+4. **Remove it** once the fix is live, and note both changes privately.
+
+It comes before the rate limits on both hosts and answers `403`. It does not see what the
+cache answers, so clear the cache too if an attack has reached it.
+
+### Which control meets which standard
+
+Where the hosted service meets the
+[OWASP ASVS 5.0](https://owasp.org/www-project-application-security-verification-standard/),
+the [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)
+and the NCSC's
+[guidance on TLS](https://www.ncsc.gov.uk/guidance/using-tls-to-protect-data)
+(`STY-120` D12). The [threat model](../analysis/identity-threat-model.md) holds each threat and
+its evidence.
+
+| Standard                                               | Met at the edge                                                                                                      | Met in the application                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| NCSC TLS; ASVS V12 (secure communication)              | TLS 1.2 or 1.3 with forward secrecy and authenticated ciphers alone, Google-managed certificates, HTTP sent to HTTPS | HSTS for a year (ADR-020), and TLS to the database checked against its own authority               |
+| API4 (resource consumption); ASVS V2 (anti-automation) | A limit for each address on each host, and the public read's cache                                                   | 1 MiB bodies, bounded lists and keys (ADR-020), and few instances                                  |
+| API2 (authentication); ASVS V6, V7, V10                | Tighter limits on sign-in, its callback and invitation lookup (TM-36)                                                | Google sign-in with PKCE and single-use `state`, and server-side sessions (ADR-018)                |
+| API1, API3, API5 (authorisation); ASVS V8              | None: the edge cannot tell who may do what                                                                           | A permission on every route (ADR-019) and each tenant's rows kept apart (ADR-015)                  |
+| API6 (sensitive flows)                                 | Limits on sign-in and invitation lookup                                                                              | Single-use invitations and a cap on pending ones (ADR-018, ADR-020)                                |
+| API7 (request forgery); API10 (other APIs)             | None                                                                                                                 | Only allow-listed sign-in providers are called, and their tokens are checked (ADR-018)             |
+| API8 (misconfiguration); API9 (inventory); ASVS V13    | Two named hosts, `404` for any other and for `/health` and `/ready`, no `run.app` address                            | The `Host` allow-list, strict headers and no live API description (ADR-020)                        |
+| ASVS V1, V2 (injection and validation)                 | None by default, since no ready-made rule reads bodies; an emergency rule when needed                                | Typed, bounded request models, bound SQL parameters and a strict content policy (ADR-017, ADR-020) |
+| ASVS V14, V16 (data protection and logging)            | Every request logged, to a restricted bucket                                                                         | Logs that name routes and IDs, never what a person sent (ADR-018)                                  |
 
 ## Roll out `roadmaps-public` (`STY-159`)
 

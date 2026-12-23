@@ -31,10 +31,10 @@ variable "service_image" {
   }
   validation {
     condition = var.service_image == null || alltrue([
-      for setting in [var.editor_host, var.public_host, var.google_client_id, var.google_client_secret_version, var.google_allowed_hd] :
+      for setting in [var.editor_host, var.public_host, var.google_client_id, var.google_client_secret_version, var.google_allowed_hd, var.rate_limits] :
       setting != null
     ])
-    error_message = "With service_image, set editor_host, public_host, google_client_id, google_client_secret_version and google_allowed_hd too."
+    error_message = "With service_image, set editor_host, public_host, google_client_id, google_client_secret_version, google_allowed_hd and rate_limits too."
   }
 }
 
@@ -81,4 +81,28 @@ variable "google_allowed_hd" {
   description = "The Google Workspace domains that may sign in, separated by commas."
   type        = string
   default     = null
+}
+
+variable "rate_limits" {
+  description = "What one address may send, for each limit the edge module names. Never committed: a limit tells an attacker how fast to go."
+  type = object({
+    sign_in           = object({ count = number, interval_sec = number })
+    callback          = object({ count = number, interval_sec = number })
+    invitation_lookup = object({ count = number, interval_sec = number })
+    editor            = object({ count = number, interval_sec = number })
+    public_read       = object({ count = number, interval_sec = number })
+  })
+  default = null
+}
+
+variable "virtual_patches" {
+  description = "Emergency Cloud Armor rules, as the runbook's emergency steps write them."
+  type        = list(object({ expression = string, preview = bool }))
+  default     = []
+}
+
+variable "request_log_readers" {
+  description = "Who may always read the request logs. Empty while operators take time-bound grants."
+  type        = set(string)
+  default     = []
 }

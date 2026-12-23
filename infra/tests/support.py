@@ -1,6 +1,6 @@
 """Shared paths, environment and urllib test fakes for the infra unit tests: the scripts
 they test live beside the configs that run them, under infra/cloudbuild/scripts/ and
-infra/bootstrap/policy-check/."""
+infra/bootstrap/policy-check/, or in infra/scripts/."""
 
 from __future__ import annotations
 
@@ -13,7 +13,11 @@ from pathlib import Path
 from typing import Any
 
 INFRA = Path(__file__).resolve().parents[1]
-for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "policy-check"):
+for directory in (
+    INFRA / "cloudbuild" / "scripts",
+    INFRA / "bootstrap" / "policy-check",
+    INFRA / "scripts",
+):
     sys.path.insert(0, str(directory))
 
 

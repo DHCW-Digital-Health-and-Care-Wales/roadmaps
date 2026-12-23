@@ -13,8 +13,11 @@ locals {
     roadmaps = {
       service_account = local.service_accounts["editor-runtime"]
       host            = var.editor_host
-      subnet          = "editor"
-      egress          = "PRIVATE_RANGES_ONLY"
+      vpc = {
+        network    = google_compute_network.this.id
+        subnetwork = google_compute_subnetwork.this["editor"].id
+        egress     = "PRIVATE_RANGES_ONLY"
+      }
       env = {
         ROADMAPS_DATABASE_URL      = local.database_urls["editor-runtime"]
         ROADMAPS_EDITOR_ORIGIN     = var.editor_host == null ? null : "https://${var.editor_host}"
@@ -33,8 +36,11 @@ locals {
     roadmaps-public = {
       service_account = local.service_accounts["public-runtime"]
       host            = var.public_host
-      subnet          = "isolated"
-      egress          = "ALL_TRAFFIC"
+      vpc = {
+        network    = google_compute_network.this.id
+        subnetwork = google_compute_subnetwork.this["isolated"].id
+        egress     = "ALL_TRAFFIC"
+      }
       env = {
         ROADMAPS_SERVE_MODE    = "public"
         ROADMAPS_DATABASE_URL  = local.database_urls["public-runtime"]
@@ -58,11 +64,7 @@ module "service" {
   env             = each.value.env
   secret_env      = each.value.secret_env
   sql_ca          = local.sql_ca
-  vpc = {
-    network    = google_compute_network.this.id
-    subnetwork = google_compute_subnetwork.this[each.value.subnet].id
-    egress     = each.value.egress
-  }
+  vpc             = each.value.vpc
 
   # A revision starts only once its account can read its secrets and log in.
   depends_on = [

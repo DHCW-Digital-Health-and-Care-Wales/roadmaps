@@ -203,7 +203,8 @@ Audited at `26cd610bf`:
 - **The stack creates the empty `roadmaps` database** (agent), which `bootstrap.sql` then
   hands to its owner role. The job is named `api-migrate`, as Cloud Run takes no colon.
 - **`dev`'s organisation-policy scripts moved** to `infra/scripts/` (agent), as `STY-255`
-  asked, and are otherwise unchanged. The Cloud Run module no longer has a `uri` output,
+  asked. An operator's `gcloud` now reads each policy itself, so their token is on no command
+  line; Cloud Build reads them as before. The Cloud Run module no longer has a `uri` output,
   since its services have no `run.app` address.
 
 ### Contract for dependents
@@ -217,10 +218,10 @@ Audited at `26cd610bf`:
   document whether one Data API request is one transaction, so the runbook opens its own;
   nor whether `cloudsqlsuperuser` holds `CREATEROLE` and `CREATEDB`, for which it gives the
   fallbacks. Its session was run whole on a local PostgreSQL 18, which stands in for neither.
-  Two more things may stop it, changing nothing: Google does not say which account reads the
-  `postgres` fallback's password secret, so that path may need a grant, nor whether the
-  Organization Policy API answers an operator's own login with no quota project, which stage
-  1's plan relies on.
+  Google's reference puts a database's error inside an answer that succeeded, so
+  `infra/scripts/sql_answer.py` reads each one, but no real answer has been seen. Nor does
+  Google say which account reads the `postgres` fallback's password secret: that path may
+  need a grant.
 - `STY-258`:
   - Run the runbook's migration and service stages, with the client secret's version set
     before `service_image`.
@@ -239,9 +240,9 @@ Audited at `26cd610bf`:
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `infra/modules/cloud-run-service/tests/cloud_run_service.tftest.hcl`, with `infra/ci/verify.sh`'s validation, TFLint and Trivy                                                                                                                                           |
-| S2 ✅    | `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`through_the_network_everything_reaches_postgresql_alone`, and the workloads' subnet and egress in `the_migration_comes_before_the_services` and `each_service_takes_its_own_settings`); live proof is `STY-258`'s (D9) |
-| S3 ✅    | `pre_prod.tftest.hcl` (`each_login_and_secret_reader_is_named`); the instance's settings are read in `database.tf` and first applied by `STY-264`                                                                                                                        |
-| S4 ✅    | `pre_prod.tftest.hcl` (apply order, each service's settings, refused images and secret aliases, and the three policies that fail closed); the runbook's _Set up `pre-prod`'s network, database and services_                                                             |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/modules/cloud-run-service/tests/cloud_run_service.tftest.hcl`, with `infra/ci/verify.sh`'s validation, TFLint and Trivy                                                                                                                                                                                                                                                |
+| S2 ✅    | `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`through_the_network_everything_reaches_postgresql_alone`, and the workloads' subnet and egress in `the_migration_comes_before_the_services` and `each_service_takes_its_own_settings`); live proof is `STY-258`'s (D9)                                                                                                      |
+| S3 ✅    | `pre_prod.tftest.hcl` (`each_login_and_secret_reader_is_named`); the instance's settings are read in `database.tf` and first applied by `STY-264`                                                                                                                                                                                                                             |
+| S4 ✅    | `pre_prod.tftest.hcl` (apply order, each service's settings, refused migration images, hosts and secret aliases, and that a policy of either kind fails closed); `cloud_run_service.tftest.hcl` (refused service images); `infra/modules/org-policies/tests/org_policies.tftest.hcl` (all three policies); the runbook's _Set up `pre-prod`'s network, database and services_ |

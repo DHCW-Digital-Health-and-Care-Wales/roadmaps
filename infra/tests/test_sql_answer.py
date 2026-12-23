@@ -1,0 +1,35 @@
+"""infra/scripts/sql_answer.py: which of the Data API's answers count as the SQL having
+run. Their shape is the API reference's; no answer has been seen from Google yet
+(STY-264)."""
+
+from __future__ import annotations
+
+import unittest
+
+import support  # noqa: F401 # puts the scripts on the path
+
+from sql_answer import failure
+
+ROWS = {"columns": [{"name": "login"}], "rows": [{"values": [{"value": "postgres"}]}]}
+
+
+class FailureTest(unittest.TestCase):
+    def test_accepts_an_answer_with_no_error(self) -> None:
+        for answer in ({}, {"results": [ROWS]}, {"status": {}, "results": [{"message": "GRANT"}]}):
+            with self.subTest(answer=answer):
+                self.assertIsNone(failure(answer))
+
+    def test_refuses_an_error_or_part_of_a_result(self) -> None:
+        error = {"code": 3, "message": "permission denied to create role"}
+        for answer in (
+            {"status": error},
+            {"results": [ROWS, {"status": error}]},
+            {"status": {"code": 3}},
+            {"results": [{**ROWS, "partialResult": True}]},
+        ):
+            with self.subTest(answer=answer):
+                self.assertIsNotNone(failure(answer))
+
+
+if __name__ == "__main__":
+    unittest.main()

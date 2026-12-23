@@ -15,7 +15,7 @@ variable "migration_image" {
   default     = null
 
   validation {
-    condition     = var.migration_image == null || (startswith(var.migration_image, "${local.image_repository}@") && can(regex("roadmaps@sha256:[0-9a-f]{64}$", var.migration_image)))
+    condition     = var.migration_image == null || (startswith(var.migration_image, "${local.image_repository}@") && can(regex("^sha256:[0-9a-f]{64}$", trimprefix(var.migration_image, "${local.image_repository}@"))))
     error_message = "The migration's image is `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps@sha256:<digest>`, this project's own copy (ADR-021)."
   }
 }

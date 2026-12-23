@@ -1,9 +1,9 @@
 #!/bin/sh
 # Terraform's external data source (each environment's org-policies.tf): reads one
 # organisation policy's effective policy on the project from the Organization Policy API
-# and returns it as {"policy": "<the policy's JSON>"}, for Terraform to judge. Its token
-# comes from the metadata server inside Cloud Build, or from gcloud for an operator, and
-# stays in this process. Runs in hashicorp/terraform's image: POSIX sh, busybox wget and
+# and returns it as {"policy": "<the policy's JSON>"}, for Terraform to judge. An operator's
+# gcloud reads it itself, since a token in wget's arguments shows in the process list;
+# inside Cloud Build, which has no gcloud, the token is the metadata server's. Runs in hashicorp/terraform's image: POSIX sh, busybox wget and
 # sed.
 #
 #   echo '{"project": "...", "constraint": "iam.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
@@ -23,11 +23,14 @@ for name in "$project" "$constraint"; do
   esac
 done
 
-token="$(require_access_token effective-org-policy)"
-
-# Fails, and so fails the plan, on any answer but 200.
-policy="$(wget -q -O - --header "Authorization: Bearer $token" \
-  "https://orgpolicy.googleapis.com/v2/projects/$project/policies/$constraint:getEffectivePolicy")"
+# Either fails, and so fails the plan, on any answer but the policy.
+if command -v gcloud > /dev/null 2>&1; then
+  policy="$(gcloud org-policies describe "$constraint" --project="$project" --effective --format=json)"
+else
+  token="$(require_access_token effective-org-policy)"
+  policy="$(wget -q -O - --header "Authorization: Bearer $token" \
+    "https://orgpolicy.googleapis.com/v2/projects/$project/policies/$constraint:getEffectivePolicy")"
+fi
 
 # One line, its backslashes and quotes escaped, as the external protocol's one string.
 escaped="$(printf '%s' "$policy" | tr -d '\n\r' | sed 's/\\/\\\\/g; s/"/\\"/g')"

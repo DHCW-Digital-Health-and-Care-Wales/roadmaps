@@ -165,8 +165,8 @@ run "each_service_takes_its_own_settings" {
     error_message = "The public read takes public mode's settings alone, which refuses to start beside another."
   }
   assert {
-    condition     = local.services.roadmaps-public.subnet == "isolated" && local.services.roadmaps-public.egress == "ALL_TRAFFIC"
-    error_message = "The public read sends everything through the network, where only PostgreSQL answers (STY-120 D13)."
+    condition     = local.services.roadmaps-public.vpc.subnetwork == "the isolated subnet" && local.services.roadmaps-public.vpc.egress == "ALL_TRAFFIC"
+    error_message = "The public read sends everything through the isolated subnet (STY-120 D13)."
   }
 }
 

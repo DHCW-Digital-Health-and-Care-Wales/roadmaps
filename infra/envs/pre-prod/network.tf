@@ -1,10 +1,14 @@
-# `pre-prod`'s own network, and no default one (EPC-023 F3). Cloud Run sends from two
-# subnets and Cloud SQL is peered in on a private range. There is no Cloud NAT and no
-# external address (ADR-021 STY-120 amendments).
+# `pre-prod`'s own network, and no default one (EPC-023 F3). Cloud Run sends from the two
+# subnets here and the platform operator jobs' own (modules/platform-operator/), and Cloud
+# SQL is peered in on a private range. There is no Cloud NAT and no external address
+# (ADR-021 STY-120 amendments).
 
 resource "google_compute_network" "this" {
   name                    = "roadmaps"
   auto_create_subnetworks = false
+  # No way to the internet (STY-260 D4). Google acts on this only as it makes the network:
+  # the runbook has an operator check for a default route, and delete one made before it.
+  delete_default_routes_on_create = true
 
   depends_on = [terraform_data.org_policies_enforced]
 }
@@ -48,9 +52,9 @@ resource "google_service_networking_connection" "cloud_sql" {
   reserved_peering_ranges = [google_compute_global_address.cloud_sql.name]
 }
 
-# The firewall lets everything on this network connect to PostgreSQL and nothing else.
-# Neither rule names a target, so no service or subnet is left out for want of a tag. Both
-# are IPv4, as every subnet here is.
+# These let everything on this network connect to PostgreSQL and nothing else; the platform
+# operator module adds its own subnet's one other way out. Neither rule names a target, so
+# no service or subnet is left out for want of a tag. Both are IPv4, as every subnet is.
 resource "google_compute_firewall" "deny_egress" {
   name               = "deny-egress"
   network            = google_compute_network.this.id

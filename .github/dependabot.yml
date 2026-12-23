@@ -157,6 +157,7 @@ updates:
       - /infra/modules/dns-zone
       - /infra/modules/edge
       - /infra/modules/org-policies
+      - /infra/modules/platform-operator
     schedule:
       interval: monthly
     cooldown:

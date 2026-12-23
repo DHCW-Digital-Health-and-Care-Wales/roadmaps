@@ -1,11 +1,11 @@
-# The two secrets, each global but replicated to europe-west2 alone, since Cloud Run reads
+# The database's and the sign-in client's secrets, each global but replicated to europe-west2 alone, since Cloud Run reads
 # no regional secret, under Google-managed encryption (STY-121 D4). Each names everyone who
 # may hold the accessor role on it: the next apply removes any other granted it by hand with
 # no condition, but not one with a condition or a wider role.
 
 locals {
   secret_readers = {
-    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate"]
+    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate", "platform"]
     google-client-secret = ["editor-runtime"]
   }
 }

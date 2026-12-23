@@ -38,6 +38,19 @@ variable "service_image" {
   }
 }
 
+variable "platform_image" {
+  description = "The production image, as the runbook's verified copy printed it, that the platform operator jobs run; their module holds it to this project's repository. Null until api-migrate has succeeded from an image that holds every revision this one needs."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.platform_image == null || alltrue([
+      for setting in [var.migration_image, var.editor_host, var.google_allowed_hd] : setting != null
+    ])
+    error_message = "With platform_image, set migration_image, editor_host and google_allowed_hd too, and run api-migrate first."
+  }
+}
+
 variable "editor_host" {
   description = "The editor's host name, with no scheme or port."
   type        = string
@@ -105,4 +118,16 @@ variable "request_log_readers" {
   description = "Who may always read the request logs. Empty while operators take time-bound grants."
   type        = set(string)
   default     = []
+}
+
+variable "audit_log_readers" {
+  description = "Who may always read the audit logs: `user:` or `group:` members. Empty while operators take time-bound grants."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for member in var.audit_log_readers : can(regex("^(user|group):[^@]+@[^@]+$", member))])
+    error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
+  }
 }

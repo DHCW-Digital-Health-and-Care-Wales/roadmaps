@@ -7,7 +7,7 @@
 - **Area**: Infrastructure + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-104` (hard), `STY-263` (hard), `STY-259` (hard),
-  [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
+  [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),

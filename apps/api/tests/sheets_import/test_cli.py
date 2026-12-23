@@ -105,12 +105,12 @@ WRITE_REFUSALS = {
     "no database URL": (
         ("--tenant-slug", "dhcw", "--sheet-id", DEFAULT_SHEET_ID),
         {},
-        f"{MIGRATION_DATABASE_URL} is missing or not one this environment takes",
+        f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
     ),
     "a database URL of another scheme": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
         {MIGRATION_DATABASE_URL: DATABASE_URL.replace("postgresql+psycopg", "mysql")},
-        f"{MIGRATION_DATABASE_URL} is missing or not one this environment takes",
+        f"{MIGRATION_DATABASE_URL} is missing or not allowed here",
     ),
     "a Cloud Run execution name a run reference cannot hold": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),

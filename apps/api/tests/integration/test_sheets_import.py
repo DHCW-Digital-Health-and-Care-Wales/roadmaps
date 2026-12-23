@@ -46,7 +46,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.roles import MIGRATION_ROLE
-from roadmaps_api.settings import MIGRATION_DATABASE_URL
+from roadmaps_api.settings import MIGRATION_DATABASE_URL, DatabaseMode
 from roadmaps_api.sheets_import.cli import EXIT_OK, EXIT_QUARANTINED, EXIT_REFUSED, main
 from roadmaps_api.sheets_import.plan import ImportPlan
 from roadmaps_api.sheets_import.sources import DirectorySource
@@ -97,7 +97,7 @@ def tenant(
 
 @pytest.fixture
 def engine(worker_database: str) -> Iterator[Engine]:
-    engine = import_engine(harness.migration_url(worker_database))
+    engine = import_engine(harness.migration_url(worker_database), DatabaseMode.PASSWORD)
     try:
         yield engine
     finally:
@@ -499,7 +499,7 @@ def test_an_unsafe_login_is_refused_before_anything_is_written(
     before = table_counts(worker_database)
 
     with login(worker_database) as url:
-        unsafe = import_engine(url)
+        unsafe = import_engine(url, DatabaseMode.PASSWORD)
         try:
             with pytest.raises(ImportRefusedError) as refused:
                 write_plan(unsafe, fixture_plan(), tenant_slug=SLUG, run_id=RUN_ID)

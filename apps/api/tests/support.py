@@ -85,7 +85,7 @@ DOWN_DATABASE_URL: Final = "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/r
 # reserved for documentation, where nothing answers.
 CLOUD_SQL_URL: Final = (
     "postgresql+psycopg://roadmaps-editor%40example.iam@192.0.2.1/roadmaps"
-    "?sslmode=verify-ca&sslrootcert=/run/roadmaps/server-ca.pem"
+    "?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
 )
 # Production's settings for the editor on `localhost`, as a server test or the factory
 # reads them from the environment.

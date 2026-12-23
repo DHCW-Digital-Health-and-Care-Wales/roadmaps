@@ -52,7 +52,7 @@ fail() {
 # A Cloud SQL URL as Cloud Run takes one (STY-254 S2), at an address reserved for
 # documentation, where nothing answers.
 database="postgresql+psycopg://roadmaps-editor%40example.iam@192.0.2.1/roadmaps"
-verified="sslmode=verify-ca&sslrootcert=/run/roadmaps/server-ca.pem"
+verified="sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
 database_url="$database?$verified"
 
 # The editor's settings on its own host, with a Google client whose secret no log line

@@ -36,7 +36,7 @@ from roadmaps_api.database import (
     create_database_engine,
 )
 from roadmaps_api.purge import runner
-from roadmaps_api.settings import PURGE_DATABASE_URL
+from roadmaps_api.settings import PURGE_DATABASE_URL, DatabaseMode
 from tests import harness
 from tests.harness import PROBE_TABLE
 from tests.support import (
@@ -118,7 +118,7 @@ def test_a_wait_past_its_deadline_fails_within_it(
         )
         if wait.holds_lock:
             stack.enter_context(lock_held(worker_database))
-        engine = create_database_engine(target, wait.deadlines)
+        engine = create_database_engine(target, wait.deadlines, mode=DatabaseMode.PASSWORD)
         try:
             with engine.connect() as connection:
                 connection.execute(text("SELECT 1"))
@@ -161,7 +161,7 @@ def abandon_once_sent(
 def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    engine = create_database_engine(database_url)
+    engine = create_database_engine(database_url, mode=DatabaseMode.PASSWORD)
     try:
         # Closing it sends no ROLLBACK, which libpq would refuse while the command runs.
         with engine.connect() as connection:
@@ -180,7 +180,7 @@ def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
 
 def test_an_error_on_reconnecting_an_invalidated_connection_tries_once(database_url: str) -> None:
     with freezing_proxy(database_url) as (target, proxy):
-        engine = create_database_engine(target)
+        engine = create_database_engine(target, mode=DatabaseMode.PASSWORD)
         attempts: list[object] = []
         event.listen(engine, "do_connect", lambda *_args: attempts.append(None))
         try:

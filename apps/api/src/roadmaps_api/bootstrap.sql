@@ -5,9 +5,10 @@
 -- EPC-023 does (`psql --single-transaction --set ON_ERROR_STOP=1 --file …`). Its runner
 -- is a superuser or a non-superuser with CREATEROLE and CREATEDB that owns the database,
 -- as Cloud SQL's administrator is, or a group of that kind an operator's own login takes
--- first (`SET ROLE cloudsqlsuperuser`, STY-254). It holds no credential and makes no login: each login
--- is made before it and granted exactly one of the five caller roles (roadmaps_migrator,
--- roadmaps_app, roadmaps_platform, roadmaps_purge, roadmaps_site_reader) after it.
+-- first (`SET ROLE cloudsqlsuperuser`, STY-254). It holds no credential and makes no
+-- login: each login is made before it and granted exactly one of the five caller roles
+-- (roadmaps_migrator, roadmaps_app, roadmaps_platform, roadmaps_purge,
+-- roadmaps_site_reader) after it.
 --
 -- It grants a non-superuser runner roadmaps_owner with SET and without INHERIT, which
 -- `ALTER DATABASE … OWNER TO` needs, so that runner's credential is the owner's. It

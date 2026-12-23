@@ -176,18 +176,22 @@ Audited at `26cd610bf`:
 
 - **The mode is a value, `DatabaseMode`** (agent, D4): `password` off Cloud Run, `loopback`
   in hosted `dev`, `cloud_sql_iam` hosted anywhere else, derived in
-  `apps/api/src/roadmaps_api/settings.py`. `create_database_engine` and `migrate.upgrade`
-  take it as an argument, defaulting to `password`, so a caller that omits it sends no
-  token. `sheets_import` therefore passes its mode to its engine, and checks its URL
-  against it, rather than inheriting the hook with no change; it gets no connect retry.
-- **S2 refuses a little more than it lists** (agent): a host that is a socket's directory, a
-  list, the unspecified address or shorthand such as `127.1`; a query parameter given twice;
-  and an `sslrootcert` that is not an absolute path, since libpq reads `system` as every
-  public authority.
+  `apps/api/src/roadmaps_api/settings.py`. `create_database_engine` requires it, so no
+  caller forgets it. `sheets_import` therefore passes its mode to its engine, and checks its
+  URL against it, rather than inheriting the hook with no change; it gets no connect retry.
+- **S2 refuses more than it lists** (agent, security review): an `sslrootcert` other than
+  `/run/cloud-sql/server-ca.pem`, since the image also holds the public authorities, any
+  one of whose certificates `verify-ca` would accept; a host that is a socket's directory, a
+  list, the unspecified address or shorthand such as `127.1`; a URL with no login or
+  database; and a query parameter given twice or empty.
 - **S3's retry sits inside the hook** (agent, D4): each physical connection a job opens is
-  tried every 5 s for up to 180 s, above the "minute or more" Google documents for Direct VPC
-  egress. The driver does not tell a cold network from a refused login, so a wrong grant
-  also takes the full window to fail, each attempt logged as `database.connect_retried`.
+  tried every 5 s, no attempt starting after 180 s, above the "minute or more" Google
+  documents for Direct VPC egress. The driver does not tell a cold network from a refused
+  login, so a wrong grant also takes the full window to fail, each attempt logged as
+  `database.connect_retried`.
+- **A purge has no hosted `dev` configuration** (agent): it refuses `ROADMAPS_ENV`, as it did,
+  and without it takes production's rules, which refuse `dev`'s loopback sidecar. No purge
+  job exists there.
 - **`verify-image.sh`'s servers run with no network** (agent): otherwise the hook, on Cloud
   Build, would ask the build machine's metadata server for a token.
 
@@ -197,13 +201,18 @@ Audited at `26cd610bf`:
   `libpq_address_overrides(environ)` on the mounted URL, then
   `create_database_engine(url, JOB_DEADLINES, mode=…, retry_connect=True)`; for Secret
   Manager, `google_metadata.access_token(scope)` raises `MetadataTokenError`.
-- `STY-256`: the URL's form is
-  `postgresql+psycopg://<account>%40<project>.iam@<address>/<database>?sslmode=verify-ca&sslrootcert=/<file>`,
-  with no other parameter; the certificate's path is absolute.
-- `STY-264` and `STY-258`: the token is asked for with
-  `?scopes=https://www.googleapis.com/auth/sqlservice.login`, the scope and parameter
-  Google's own Python clients use. Cloud Run's documentation does not mention the parameter,
-  so whether it narrows the token there is still to be seen live; a server that ignores it
-  answers with the account's default token, which logs in too.
+- `STY-256`: the URL is
+  `postgresql+psycopg://<account>%40<project>.iam@<address>/<database>?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem`,
+  with no other parameter, and the instance's certificate authority is mounted there. An
+  attempt under way when the retry window closes still runs to the driver's own limit of
+  130 s, `migrate` setting none, so the migration job's timeout allows 310 s to connect
+  beside its revisions.
 - `STY-264`: a login holding both `cloudsqlsuperuser` and a caller role stops
-  `bootstrap.sql`, naming both, so run it again after the grants to check them.
+  `bootstrap.sql`, naming both, so run it again after the grants to check them; the check
+  sees only the role the file runs as, so the built-in `postgres` fallback also takes
+  `SET ROLE cloudsqlsuperuser` first.
+- `STY-258`: the token is asked for with
+  `?scopes=https://www.googleapis.com/auth/sqlservice.login`, the scope and parameter
+  Google's own Python clients use, which Cloud Run's documentation does not mention. A
+  server that ignored it would answer with the account's default, broader token, which logs
+  in too, so prove live that the token carries that scope alone, recording no token.

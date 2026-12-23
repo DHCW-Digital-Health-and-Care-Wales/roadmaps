@@ -142,7 +142,7 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
     invalid: list[str] = []
     url = load_database_url(environ, MIGRATION_DATABASE_URL, mode, invalid=invalid)
     if invalid:
-        msg = _unwritten(f"{', '.join(invalid)} is missing or not one this environment takes")
+        msg = _unwritten(f"{', '.join(invalid)} is missing or not allowed here")
         raise _StoppedError(msg)
     try:
         return _Write(url=url, mode=mode, run_id=run_id(environ))

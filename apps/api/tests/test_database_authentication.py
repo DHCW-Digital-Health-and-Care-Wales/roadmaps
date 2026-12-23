@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
+from types import SimpleNamespace
 from typing import Any, override
 from urllib.parse import parse_qs, urlsplit
 
@@ -30,6 +31,7 @@ from roadmaps_api.database import (
 from roadmaps_api.google_metadata import MetadataTokenError, access_token
 from roadmaps_api.purge import runner
 from roadmaps_api.settings import (
+    ENV,
     MIGRATION_DATABASE_URL,
     PURGE_DATABASE_URL,
     DatabaseMode,
@@ -101,7 +103,7 @@ def connects(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Each pause between two attempts, which moves the clock on and waits for nothing."""
     pauses: list[float] = []
-    monkeypatch.setattr(database.time, "monotonic", lambda: sum(pauses))
+    monkeypatch.setattr(database, "time", SimpleNamespace(monotonic=lambda: sum(pauses)))
     monkeypatch.setattr(database, "_pause", pauses.append)
     return pauses
 
@@ -126,6 +128,7 @@ BAD_ANSWERS = {
     "not an object": (200, f'["{PLANTED}"]'.encode()),
     "no token": (200, b'{"token_type": "Bearer"}'),
     "an empty token": (200, b'{"access_token": ""}'),
+    "a token the driver cannot send": (200, b'{"access_token": "\\ud800"}'),
 }
 
 
@@ -162,7 +165,8 @@ def test_each_new_cloud_sql_connection_carries_a_token_and_keeps_its_deadlines(
         "user": "roadmaps-editor@example.iam",
         "password": PLANTED,
         "sslmode": "verify-ca",
-        "sslrootcert": "/run/roadmaps/server-ca.pem",
+        "sslrootcert": "/run/cloud-sql/server-ca.pem",
+        "gssencmode": "disable",
         **ROUTE_DEADLINES.connect_args(),
     }
 
@@ -246,12 +250,41 @@ def test_a_job_tries_its_connection_again_until_its_window_closes(
         CONNECT_RETRY_SECONDS // CONNECT_RETRY_PAUSE_SECONDS
     )
     assert [sent["password"] for sent in connects] == [PLANTED] * (len(clock) + 1)
-    of_the_url = {"host", "dbname", "user", "password", "sslmode", "sslrootcert", "context"}
+    of_the_url = {"host", "dbname", "user", "password", "sslmode", "sslrootcert"}
+    of_the_hook = {"gssencmode", "context"}
     assert {
-        name: value for name, value in connects[0].items() if name not in of_the_url
+        name: value for name, value in connects[0].items() if name not in of_the_url | of_the_hook
     } == job.deadlines
     messages = [line["message"] for line in lines.read()]
     assert messages == ["database.connect_retried"] * len(clock) + [job.ended]
+
+
+# A purge on Cloud Run -> the settings it refuses, beside those every purge refuses.
+PURGE_BAD = {
+    "a password's URL": ({PURGE_DATABASE_URL: DOWN_DATABASE_URL}, [PURGE_DATABASE_URL]),
+    "libpq's other address": (
+        {PURGE_DATABASE_URL: CLOUD_SQL_URL, "PGHOSTADDR": PLANTED},
+        ["PGHOSTADDR"],
+    ),
+    "hosted dev": ({PURGE_DATABASE_URL: CLOUD_SQL_URL, ENV: "dev"}, [ENV, PURGE_DATABASE_URL]),
+}
+
+
+@pytest.mark.parametrize(("environ", "named"), PURGE_BAD.values(), ids=PURGE_BAD)
+def test_a_purge_refuses_a_database_cloud_run_must_not_reach(
+    connects: list[dict[str, Any]], lines: Lines, environ: dict[str, str], named: list[str]
+) -> None:
+    code = runner.run_purge(
+        table="probe",
+        statement=text("SELECT 0"),
+        argv=[],
+        environ={"CLOUD_RUN_JOB": "purge", **environ},
+    )
+
+    assert code == 1
+    [line] = lines.read()
+    assert line["invalid_settings"] == named
+    assert connects == []
 
 
 @pytest.mark.usefixtures("metadata")

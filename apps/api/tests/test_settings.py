@@ -619,7 +619,8 @@ def test_the_environment_decides_how_the_database_is_reached(
 
 
 CLOUD_SQL = "postgresql+psycopg://editor%40example.iam@10.0.0.2/roadmaps"
-VERIFIED = "sslmode=verify-ca&sslrootcert=/ca.pem"
+CA = "sslrootcert=/run/cloud-sql/server-ca.pem"
+VERIFIED = f"sslmode=verify-ca&{CA}"
 
 
 def at_host(host: str) -> str:
@@ -646,12 +647,19 @@ CLOUD_SQL_URLS = {
     "a password": (at_host("10.0.0.2").replace("@", ":secret@"), False),
     "an empty password": (at_host("10.0.0.2").replace("@", ":@"), False),
     "no query": (CLOUD_SQL, False),
-    "no sslmode": (f"{CLOUD_SQL}?sslrootcert=/ca.pem", False),
-    "an sslmode that verifies nothing": (f"{CLOUD_SQL}?sslmode=require&sslrootcert=/ca.pem", False),
+    "no sslmode": (f"{CLOUD_SQL}?{CA}", False),
+    "an sslmode that verifies nothing": (f"{CLOUD_SQL}?sslmode=require&{CA}", False),
     "sslmode twice": (f"{CLOUD_SQL}?{VERIFIED}&sslmode=disable", False),
     "no sslrootcert": (f"{CLOUD_SQL}?sslmode=verify-ca", False),
     "every public authority": (f"{CLOUD_SQL}?sslmode=verify-full&sslrootcert=system", False),
+    "the public authorities' file": (
+        f"{CLOUD_SQL}?sslmode=verify-ca&sslrootcert=/etc/ssl/certs/ca-certificates.crt",
+        False,
+    ),
     "another libpq parameter": (f"{CLOUD_SQL}?{VERIFIED}&hostaddr=10.0.0.3", False),
+    "another libpq parameter, empty": (f"{CLOUD_SQL}?{VERIFIED}&host=", False),
+    "no login": (at_host("10.0.0.2").replace("editor%40example.iam@", ""), False),
+    "no database": (at_host("10.0.0.2").replace("/roadmaps", ""), False),
 }
 
 
@@ -660,7 +668,7 @@ def test_a_cloud_sql_url_names_one_remote_host_and_verifies_it(url: str, *, admi
     assert admits_database_url(url, DatabaseMode.CLOUD_SQL_IAM) is admitted
 
 
-# On Cloud Run, the API's own and a job's refusals: (environment, the settings named).
+# On Cloud Run, the API's and the migration's refusals: (environment, the settings named).
 ON_CLOUD_RUN_BAD = {
     "a password's URL in production": ({"DATABASE": URL}, ["DATABASE"]),
     "libpq's other addresses": (
@@ -677,7 +685,7 @@ ON_CLOUD_RUN_BAD = {
 @pytest.mark.parametrize(
     ("changes", "named"), ON_CLOUD_RUN_BAD.values(), ids=list(ON_CLOUD_RUN_BAD)
 )
-def test_the_api_and_its_jobs_refuse_a_database_cloud_run_must_not_reach(
+def test_the_api_and_the_migration_refuse_a_database_cloud_run_must_not_reach(
     changes: dict[str, str], named: list[str]
 ) -> None:
     def refused(load: Callable[[dict[str, str]], object], base: dict[str, str], url: str) -> None:

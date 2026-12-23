@@ -155,6 +155,9 @@ lessons and verified threat-model rows are updated without touching §7.
   `api:migrate`, while the database is still empty, then delete the superseded backup. S4
   confirms its absence and privately records the new backup's identity, time and location.
   The retaken backup is then `STY-264`'s baseline wherever a record names it.
+- **D8** (agent, 2026-12-23, `STY-254` security review): prove that the metadata server
+  narrows the API's database token to `sqlservice.login`, as `STY-254` asks of it and Cloud
+  Run's documentation does not state, recording no token.
 
 ## Out of scope
 

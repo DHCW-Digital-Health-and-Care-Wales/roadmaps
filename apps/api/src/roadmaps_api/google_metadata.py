@@ -44,7 +44,8 @@ def access_token(scope: str) -> str:
         # The JSON error holds the answer, and so perhaps a token.
         answer = None
     token = answer.get("access_token") if isinstance(answer, dict) else None
-    if not isinstance(token, str) or not token:
+    # A bearer token is printable ASCII: the driver would raise on another of its own.
+    if not isinstance(token, str) or not token or not (token.isascii() and token.isprintable()):
         msg = "The metadata server's answer holds no token."
         raise MetadataTokenError(msg)
     return token

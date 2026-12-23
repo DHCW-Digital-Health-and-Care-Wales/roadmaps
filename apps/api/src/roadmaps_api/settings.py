@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NamedTuple, NoReturn, TypedDict, override
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID
 
 from sqlalchemy import create_engine
@@ -72,11 +72,13 @@ _ASCII_SPACE: Final = 0x20
 CLOUD_RUN_MARKERS: Final = ("K_SERVICE", "CLOUD_RUN_JOB", "CLOUD_RUN_WORKER_POOL")
 
 DATABASE_URL_SCHEME: Final = "postgresql+psycopg://"
-# The whole query of a Cloud SQL IAM URL, each named once, and the modes that verify the
-# server's certificate (STY-254 S2).
-SSL_MODE: Final = "sslmode"
-SSL_ROOT_CERT: Final = "sslrootcert"
-VERIFIED_SSL_MODES: Final = frozenset({"verify-ca", "verify-full"})
+# Where the instance's own certificate authority is mounted, and the two queries, in any
+# order, a Cloud SQL IAM URL may have (STY-254 S2). The one path, since the image also
+# holds the public authorities, and `verify-ca` takes any certificate its file vouches for.
+CLOUD_SQL_CA_FILE: Final = "/run/cloud-sql/server-ca.pem"
+CLOUD_SQL_QUERIES: Final = tuple(
+    [("sslmode", mode), ("sslrootcert", CLOUD_SQL_CA_FILE)] for mode in ("verify-ca", "verify-full")
+)
 # A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
 _NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
 # ADR-020's request body limit, one value for every route.
@@ -619,23 +621,21 @@ def admits_database_url(url: str, mode: DatabaseMode) -> bool:
 def _is_cloud_sql_iam_url(url: str) -> bool:
     """Whether a token may be sent to `url`: one remote host, its certificate verified.
 
-    It holds no password, and its query is exactly `sslmode` and `sslrootcert`, a file's
-    absolute path (libpq reads `system` as every public authority), so nothing in it takes
-    the connection elsewhere or weakens its TLS.
+    It names its login and database, holds no password, and its query is one of
+    `CLOUD_SQL_QUERIES`, so nothing in it takes the connection elsewhere or weakens its TLS.
     """
     if not is_database_url(url):
         return False
     parsed = make_url(url)
-    # A key given twice has a tuple for its value.
-    root_cert = parsed.query.get(SSL_ROOT_CERT)
+    # As written: SQLAlchemy's own reading leaves out a parameter with an empty value.
+    query = sorted(parse_qsl(url.partition("?")[2], keep_blank_values=True))
     return (
         parsed.host is not None
         and _is_remote_host(parsed.host)
+        and bool(parsed.username)
+        and bool(parsed.database)
         and parsed.password is None
-        and parsed.query.keys() == {SSL_MODE, SSL_ROOT_CERT}
-        and parsed.query[SSL_MODE] in VERIFIED_SSL_MODES
-        and isinstance(root_cert, str)
-        and root_cert.startswith("/")
+        and query in CLOUD_SQL_QUERIES
     )
 
 

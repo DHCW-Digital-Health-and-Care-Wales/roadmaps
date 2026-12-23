@@ -110,6 +110,10 @@ for `pre-prod`) are updated without touching §7.
 - **D4** (agent, 2026-12-23, security review): S4 records its before- and after-inventories
   privately, the baseline backup's identity, time and location included, and Delivery names
   the `main` commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
+- **D5** (agent, 2026-12-23, `STY-254` delivery and security review): the built-in
+  `postgres` fallback also runs `bootstrap.sql` under `SET ROLE cloudsqlsuperuser`, and the
+  session runs the file again after granting the caller roles, so its check covers a login
+  that holds both.
 
 ## Out of scope
 

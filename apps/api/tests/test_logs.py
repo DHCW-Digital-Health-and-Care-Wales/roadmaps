@@ -23,6 +23,7 @@ from roadmaps_api.app import create_app
 from roadmaps_api.logs import JsonFormatter, StdoutHandler, exception_chain
 from roadmaps_api.settings import Environment, Settings, SettingsError, load_settings
 from tests.support import (
+    CLOUD_SQL_URL,
     DOWN_DATABASE_URL,
     PLANTED,
     SAME_ORIGIN_HEADERS,
@@ -287,10 +288,20 @@ ENVIRONMENTS = {
     "production": ({"ROADMAPS_ENV": "production"}, False),
     "unset": ({}, False),
     "invalid": ({"ROADMAPS_ENV": "staging"}, False),
-    "local on a Cloud Run service": ({"ROADMAPS_ENV": "local", "K_SERVICE": "api"}, False),
-    "local in a Cloud Run job": ({"ROADMAPS_ENV": "local", "CLOUD_RUN_JOB": "job"}, False),
+    "local on a Cloud Run service": (
+        {"ROADMAPS_ENV": "local", "K_SERVICE": "api", "ROADMAPS_DATABASE_URL": CLOUD_SQL_URL},
+        False,
+    ),
+    "local in a Cloud Run job": (
+        {"ROADMAPS_ENV": "local", "CLOUD_RUN_JOB": "job", "ROADMAPS_DATABASE_URL": CLOUD_SQL_URL},
+        False,
+    ),
     "local in a Cloud Run worker pool": (
-        {"ROADMAPS_ENV": "local", "CLOUD_RUN_WORKER_POOL": "pool"},
+        {
+            "ROADMAPS_ENV": "local",
+            "CLOUD_RUN_WORKER_POOL": "pool",
+            "ROADMAPS_DATABASE_URL": CLOUD_SQL_URL,
+        },
         False,
     ),
     "before the settings are read": (None, False),
@@ -308,6 +319,8 @@ def test_only_a_developer_s_local_api_writes_messages(
     if environ is not None:
         with contextlib.suppress(SettingsError):
             settings = settings_for(environ)
+    # Only an invalid environment stops the settings, so each other case reads its own.
+    assert (settings is None) is (environ in (None, {"ROADMAPS_ENV": "staging"}))
     configure_logging(settings)
     capsys.readouterr()
 

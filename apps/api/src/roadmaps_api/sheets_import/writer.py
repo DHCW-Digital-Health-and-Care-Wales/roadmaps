@@ -127,7 +127,7 @@ def run_id(environ: Mapping[str, str]) -> str:
     return execution
 
 
-def import_engine(url: str, mode: DatabaseMode = DatabaseMode.PASSWORD) -> Engine:
+def import_engine(url: str, mode: DatabaseMode) -> Engine:
     """The migration login's engine, its network waits bounded and its statements not."""
     return create_database_engine(url, JOB_DEADLINES, mode=mode)
 

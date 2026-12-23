@@ -120,10 +120,13 @@ def create_database_engine(
     url: str,
     deadlines: Deadlines = ROUTE_DEADLINES,
     *,
-    mode: DatabaseMode = DatabaseMode.PASSWORD,
+    mode: DatabaseMode,
     retry_connect: bool = False,
 ) -> Engine:
-    """The engine for a URL of `mode`; `authenticate` says what the last two add."""
+    """The engine for a URL of `mode`; `authenticate` says what the last two add.
+
+    `retry_connect` acts in Cloud SQL IAM mode alone.
+    """
     engine = create_engine(
         url,
         # SQL parameters never reach an exception's text, and so never a log line.
@@ -163,6 +166,8 @@ def authenticate(engine: Engine, url: str, mode: DatabaseMode, *, retry_connect:
                 # A connection that could not be made, as SQLAlchemy and `/ready` know it.
                 msg = "No token for the database."
                 raise DbapiOperationalError(msg) from error
+            # Encrypted by GSSAPI, libpq would leave the certificate unverified.
+            cparams["gssencmode"] = "disable"
             return dialect.connect(*cargs, **cparams)
 
         return _retried(attempt) if retry_connect else attempt()

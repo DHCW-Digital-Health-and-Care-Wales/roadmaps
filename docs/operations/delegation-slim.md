@@ -9,7 +9,9 @@ and head. Keep the checkout stable. Get two independent Correctness reviews.
 Beyond docs, add separate Quality and Bloat reviews. Add Security when relevant.
 
 Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
-that reviewer raised a finding above P3/nit in Round 1.
+that reviewer raised a finding above P3/nit in Round 1. For Bloat, run it only
+if cuts it raised above P3 were applied, or rework added new modules or test
+suites.
 
 If a fix changes runtime behaviour, add **one final fresh pass** over the whole
 diff in the owning lane, plus Security if a security control changed. Allow

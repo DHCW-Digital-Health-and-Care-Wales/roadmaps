@@ -4,12 +4,17 @@ description: Review a design, diff, branch or PR for security risks from the att
 ---
 
 Give me an independent, read-only security review of the proposed design or change.
-Work out who can do what, what needs protecting and whether the safeguards actually
-support the security claims. Use the available design, source, test and binding
-security ADR evidence. Leave live services, accounts and secrets untouched.
+First map the assets, actors and trust boundaries it reaches, including who else holds
+each named credential or inherited role from the repository's records. Read every
+changed line, check whether each safeguard actually supports its security claims
+against source, tests and binding security ADRs, and trace secrets through CLI flags,
+process arguments and tool logs as well as app logs. Verify protocol and platform
+claims against primary documentation or local tool behaviour where possible. Leave
+live services, accounts and secrets untouched and unqueried.
 
 Give me your verdict in chat. Prioritise credible risks by impact, tie each to its
-evidence and explain how we could reduce the risk and verify the improvement.
-Separate exploitable security risks from non-security correctness or quality handoffs,
-and distinguish confirmed problems from unanswered questions. Revisit previous findings
-and tell me what you couldn't verify.
+attack path and evidence, and explain how to reduce and verify it. Briefly list
+credible attacks you checked and ruled out (including accepted ADR risks), separate
+non-security handoffs, distinguish confirmed problems from unanswered questions,
+revisit earlier findings and state what you left unread (by path and lines) and what
+you couldn't verify.

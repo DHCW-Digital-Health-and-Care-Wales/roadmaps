@@ -1,11 +1,11 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
 - Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
-- Date: 2026-12-01 (last amended 2026-12-21, STY-120)
+- Date: 2026-12-01 (last amended 2026-12-23, STY-265 / STY-266)
 
 ## Binding rules
 
-_Synced through: STY-159 amendments, STY-162, STY-120 amendments; sections below are authoritative on conflict._
+_Synced through: STY-265 / STY-266 amendments; sections below are authoritative on conflict._
 
 - **Keyless GCP, zero GitHub creds**: Cloud Build builds and Cloud Build/Deploy promotes
   under keyless user-managed SAs (Terraform under `infra/`). GitHub Actions runs CI only
@@ -25,6 +25,8 @@ _Synced through: STY-159 amendments, STY-162, STY-120 amendments; sections below
   Armor) on `pre-prod` before real data; promote images by digest with verified
   provenance, never rebuilt. Owner approves `pre-prod`/`prod` promotions in GCP outside
   GitHub; since the owner merges, keep the approver outside agent sessions (`STY-121` D2).
+  `pre-prod`: a GitHub release webhook only starts checks; approval precedes migration
+  (`STY-265`). No `pre-prod` HA (`STY-266`).
 - **Bootstrap vs `dev` boundary**: `infra/bootstrap/` (own state) owns 7 SAs, project
   IAM, `actAs`/self-sign grants, audit configs (Secret Manager, Cloud Build, GCS,
   `iap.googleapis.com` `DATA_WRITE`-only), `infra-apply`/`policy-check` triggers, GCS
@@ -69,8 +71,8 @@ _Synced through: STY-159 amendments, STY-162, STY-120 amendments; sections below
   from the internet; editor `PRIVATE_RANGES_ONLY` accepted as a named residual risk until
   any environment holds real data or Entra is added), and passwordless IAM Data API `bootstrap.sql` (ephemeral
   `postgres` password fallback; `STY-120` D5, D10, D11, D13). `pre-prod` awaits Phase 1
-  sign-off before API deploy (`STY-120` D2) and `STY-122` (purges, security-event export,
-  alerting) before real data; ADR-007 serves GitHub Pages until EPC-028.
+  sign-off before API deploy (`STY-120` D2) and `STY-265`–`STY-268` before
+  real data (`prod`: `STY-122`); ADR-007 serves GitHub Pages until EPC-028.
 
 ## Context
 
@@ -123,8 +125,8 @@ chose to release.
 The controls that carry this out (separate build and deploy identities, the provenance
 check, the approval account kept out of agents' reach, the GitHub connection's token)
 are EPC-023's stories: `STY-124`–`STY-126` (superseding `STY-119`) for `dev`,
-`STY-254`–`STY-258` and `STY-264` (superseding `STY-120`) for the edge and `pre-prod`, and `STY-121`
-for `prod` and promotion.
+`STY-254`–`STY-258` and `STY-264` (superseding `STY-120`) for the edge and `pre-prod`,
+`STY-265` for `pre-prod`'s promotion, and `STY-121` for `prod`.
 
 ### STY-119 amendments
 
@@ -289,6 +291,25 @@ cloudsqlsuperuser`, granting caller roles within that session before removing th
   IAP-tunnelled private VM (deleted afterwards with its firewall rules and tunnel IAM
   inventoried) only if DHCW blocks Data API.
 
+### STY-265 / STY-266 amendments
+
+From the owner's answers on 2026-12-23 (`STY-265` D1, D2; `STY-266` D2). The rest of
+_Decision_ and the amendments above stands.
+
+- **A GitHub release starts a `pre-prod` promotion; it never deploys one.** Publishing a
+  release picks the commit. A GitHub webhook starts a run in `pre-prod` that finds the image
+  already built for that commit, verifies its provenance, scans it, and refuses a commit that
+  is not on `main`, that `dev` never ran, or that is older than what `pre-prod` runs.
+- **The owner's approval comes after the checks** and is held by Cloud Deploy. Only then does
+  the database migrate and the new version deploy.
+- **A webhook, not a GitHub-connected trigger**: that trigger would publish the project's ID on
+  the repository's public checks for good and put a GitHub token in `pre-prod`. The webhook's
+  secret can only start a run that waits.
+- **`pre-prod` runs without regional high availability**, an exception to mirroring `prod`: it
+  has UK backups and point-in-time recovery, and `prod` keeps the standby.
+- **`pre-prod`'s gates before real data are `STY-265`–`STY-268`**, split from `STY-121` and
+  `STY-122`, which now hold `prod`'s.
+
 ## Consequences
 
 - The Cloud Build 2nd-gen GitHub connection holds one stored credential (an expiring,
@@ -302,9 +323,10 @@ cloudsqlsuperuser`, granting caller roles within that session before removing th
   access control.
 - The owner both merges and approves, so the approval account's separation from agent
   sessions is the control (`STY-121` D2).
-- `pre-prod` carries production's cost and controls. It waits for Phase 1 sign-off
-  before its first API deployment (`STY-120` D2), and for `STY-122`'s purges,
-  security-event export and alerting before real data.
+- `pre-prod` carries production's controls, and its cost except a standby database
+  (`STY-266` D2). It waits for Phase 1 sign-off before its first API deployment (`STY-120`
+  D2), and for change control, recovery, purges, security-event export and alerting
+  (`STY-265`–`STY-268`) before real data.
 - ADR-007 still deploys the editor and public site to GitHub Pages until EPC-028's
   switch-over. `TM-63` in `docs/analysis/identity-threat-model.md` records the
   infrastructure controls.

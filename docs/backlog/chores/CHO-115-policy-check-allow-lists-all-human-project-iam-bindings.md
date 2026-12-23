@@ -7,8 +7,8 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-121](../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)
-  (hard — provisions `pre-prod` and `prod` and settles their bootstrap and `policy-check`
-  topology)
+  (hard — provisions `prod` and settles its bootstrap and `policy-check` topology;
+  `pre-prod`'s `policy-check` comes first, in `STY-265`)
 - **Binding ADRs**: ADR-021
 - **Delivered**: _(PR link in merge history)_
 
@@ -70,7 +70,7 @@ operator roles_) for strict environments to list every standing non-`serviceAcco
 project grant, documents the Q4 temporary-role clean-up sequence across first bootstrap
 (step 8), _Re-apply the bootstrap_ (step 6) and alert-response containment so `policy-check`
 does not fail on unwatched temporary roles, notes platform-team binding churn, and amends
-ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` rules.
+ADR-021 if `STY-265` or `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` rules.
 
 ## Open questions
 

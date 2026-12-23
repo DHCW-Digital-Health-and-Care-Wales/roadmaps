@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-22, STY-104 / STY-259)
+- Date: 2026-11-21 (last amended 2026-12-23, STY-269)
 
 ## Binding rules
 
-_Synced through: STY-104 / STY-259 amendments (2026-12-22); sections below are authoritative on conflict._
+_Synced through: STY-269 amendments (2026-12-23); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -58,6 +58,7 @@ _Synced through: STY-104 / STY-259 amendments (2026-12-22); sections below are a
   `platform_audit_log.details`, and log execution IDs joined to retention-locked Cloud
   Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
   audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
+  `pre-prod` resets end before `dhcw` exists (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -413,6 +414,20 @@ hold; every other rule stands.
   log export lands, Cloud Audit Logs remain in `STY-257`'s 30-day unlocked restricted
   bucket and the privately recorded pre-reset `execution_id` join evidence is the lasting
   record across the reset.
+
+### STY-269 amendments (2026-12-23)
+
+From the owner's answers on 2026-12-23 (`STY-269` D1, D3; `STY-121` D14). These refine the
+`pre-prod` reset exception in the _STY-104 / STY-259 amendments_; the rest stands.
+
+- **Resets end before `dhcw` is created, not at the first real sign-in**: real staff first
+  sign in to a temporary `pre-prod` test tenant. When that testing ends, one last restore of
+  `STY-264`'s clean backup removes the tenant, its people and its `platform_audit_log` rows,
+  and the backup and reset role are then retired before `STY-122` creates `dhcw`.
+- **The lasting record of that period is `STY-267`'s 2-year retention-locked export** of
+  security events and Cloud Audit Logs, which runs before the first real sign-in. Its copy of
+  the testers' sign-ins and operator actions is confirmed before the restore.
+- Every other database, `dhcw`'s and `prod`'s included, keeps `platform_audit_log` for good.
 
 ## Consequences
 

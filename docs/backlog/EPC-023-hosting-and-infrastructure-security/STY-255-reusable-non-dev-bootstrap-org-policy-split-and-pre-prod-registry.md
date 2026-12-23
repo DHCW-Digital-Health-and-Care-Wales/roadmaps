@@ -97,6 +97,8 @@ Registry repository under a time-bound operator grant.
   `infra/bootstrap-env/` (not `bootstrap-hosted`, since `dev` is already hosted in code)
   and give each non-`dev` project its own `--immutable-tags` Artifact Registry repository
   for provenance-verified digest copies rather than granting cross-project pulls on `dev`.
+- **D3** (owner, 2026-12-23): the promotion identity S2 leaves out comes from `STY-265` for
+  `pre-prod`, split from `STY-121`, which keeps `prod`'s.
 
 ## Out of scope
 
@@ -104,5 +106,5 @@ Registry repository under a time-bound operator grant.
   (`STY-256`).
 - Load balancer, Certificate Manager, Cloud Armor, Cloud CDN and edge request logging
   (`STY-257`).
-- Live `pre-prod` apply (`STY-264`), `prod` environment, Cloud Deploy promotion and
-  `pre-prod`/`prod` `policy-check` automation (`STY-121`, `CHO-115`).
+- Live `pre-prod` apply (`STY-264`); `pre-prod` Cloud Deploy promotion and `policy-check`
+  automation (`STY-265`); `prod` environment (`STY-121`); strict IAM allow-list (`CHO-115`).

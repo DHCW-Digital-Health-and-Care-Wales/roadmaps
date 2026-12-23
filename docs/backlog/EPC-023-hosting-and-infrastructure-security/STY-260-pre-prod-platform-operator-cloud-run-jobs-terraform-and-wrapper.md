@@ -40,7 +40,7 @@ Promotes to `Needs grilling` once `STY-254`, `STY-256`, `STY-257`, `STY-104`,
    that subnet (with `tcp:5432` to Cloud SQL + `tcp:443` to the VIP, noting the residual
    risk that `tcp:443` to the VIP can reach other Google projects' APIs).
 2. **`run.googleapis.com` `DATA_WRITE` audit log routing**: confirm routing to `STY-257`'s
-   restricted `europe-west2` bucket (excluded from `_Default`) ahead of `STY-122`'s
+   restricted `europe-west2` bucket (excluded from `_Default`) ahead of `STY-267`'s
    2-year retention-locked audit log export.
 
 ## Rough shape of the work
@@ -59,12 +59,12 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   its own directory separate from `/run/roadmaps/platform.json`) and on the shared
   `/run/roadmaps/platform.json` config secret mounted at a **pinned numeric secret
   version** (never `latest`), with zero standing `roles/secretmanager.secretVersionAdder`
-  on that config secret (writes and IAM changes alerted in `STY-122`).
+  on that config secret (writes and IAM changes alerted in `STY-268`).
 - **Out-of-band delivery secret**: one standard `europe-west2` `user_managed` Secret
   Manager secret (`platform-operator-output`, with no `version_destroy_ttl`) granting
   write-only `roles/secretmanager.secretVersionAdder` to the `platform` SA (never read)
   and zero standing operator grants (read+destroy granted time-bound during live runs and
-  settled with PAM/two-person IAM in `STY-122`; must split if lookup rights ever widen
+  settled with PAM/two-person IAM in `STY-268`; must split if lookup rights ever widen
   beyond full platform operators).
 - **Network & audit logging**: dedicated third subnet (Private Google Access ON, Direct
   VPC Egress `ALL_TRAFFIC`, no Cloud NAT, firewall allowing only `tcp:5432` to Cloud SQL
@@ -104,3 +104,5 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole for now. Its grilling
   decides whether `infra/scripts/run-platform-job.sh` and its shell tests split from the
   Terraform, since the wrapper needs only the CLIs' post-commit log and payload contract.
+- **D3** (owner, 2026-12-23): D1's unread-version backstop moves from `STY-122` to `STY-267`
+  for `pre-prod`. It is still a hard gate before real invitations or lookup hits.

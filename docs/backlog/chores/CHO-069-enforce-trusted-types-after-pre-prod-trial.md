@@ -5,7 +5,7 @@
 - **Area**: API + E2E
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: STY-118 (hard), STY-126 (hard — `dev` mock sign-in live and available),
-  STY-122 (hard — `pre-prod` Google Workspace sign-in available), CHO-070 (hard — provides
+  STY-269 (hard — `pre-prod` Google Workspace sign-in available), CHO-070 (hard — provides
   the containerised `ROADMAPS_ENV=test` full-stack Playwright harness and CSP/Trusted Types
   listener)
 - **Binding ADRs**: ADR-020 §Decision & §STY-118 amendments
@@ -17,7 +17,7 @@ on the editor's `/` document so Trusted Types can be trialled against real brows
 blocking staff if a dependency writes an unsafe DOM sink (ADR-020, `STY-118` D9). Because
 `STY-118`'s container Playwright check covers only the signed-out sign-in page, this chore
 runs signed-in browser trial passes with a `securitypolicyviolation` listener on `dev`
-(`STY-126`) and `pre-prod` (`STY-122`), then moves `require-trusted-types-for 'script'`
+(`STY-126`) and `pre-prod` (`STY-269`), then moves `require-trusted-types-for 'script'`
 into the enforced `Content-Security-Policy` header and drops the report-only header.
 
 ## Measurement
@@ -50,3 +50,7 @@ console / `securitypolicyviolation` listener and confirming zero Trusted Types v
   this chore shrinks to the signed-in `dev`/`pre-prod` trial passes, moving
   `require-trusted-types-for 'script'` into the enforced `Content-Security-Policy` header
   (removing `Content-Security-Policy-Report-Only`) and updating the header assertions.
+- **D3** (agent, 2026-12-23): the first `pre-prod` Google sign-in moved from `STY-122` to
+  `STY-269`, whose test tenant is temporary. Run the `pre-prod` pass while that tenant exists,
+  or on `dhcw` once `STY-122` creates it. Correct the comment in
+  `apps/editor/tests/e2e/container/csp.spec.ts` that still names `STY-122`.

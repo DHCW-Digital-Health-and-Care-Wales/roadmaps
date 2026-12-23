@@ -1,0 +1,95 @@
+# STY-265: `pre-prod` change control and owner-approved promotion
+
+- **Status**: Placeholder — split from `STY-121` (2026-12-23); promotes to `Needs grilling`
+  once `STY-258` is delivered and the questions below can be answered
+- **Type**: Feature + Docs
+- **Area**: Infrastructure + CI/CD + Docs
+- **Epic**: EPC-023-hosting-and-infrastructure-security
+- **Depends on**:
+  [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
+  [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
+  [STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) (hard),
+  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
+  live half)
+- **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-019 §Platform operators,
+  ADR-020
+
+## Summary
+
+Replaces `STY-258`'s hand-run `pre-prod` deploy with a controlled one: publishing a GitHub
+release starts a promotion inside Google Cloud that checks and scans the image `dev` already
+ran, then waits for the owner's approval before it migrates the database or deploys. It
+also puts `terraform apply` under control, watches for access and DNS changes, and settles
+the editor's outbound access, all before `pre-prod` holds real data. `prod`'s promotion
+stays in `STY-121`.
+
+## Why this is a placeholder
+
+Promotes to `Needs grilling` once `STY-258` is delivered, to settle:
+
+1. **Whether DHCW's organisation policy allows the webhook's API key** in `pre-prod`. If it
+   does not, the owner starts the promotion by hand and the rest of D2 stands.
+2. **How the promotion reads `dev`**: it needs `dev`'s image, provenance and record of what
+   ran there. ADR-021 copies images rather than granting standing cross-project pull access
+   on `dev`, so a promotion identity reading one repository needs the owner's agreement.
+3. **How `terraform apply` is bounded**: a just-in-time grant, a two-person grant, or a run
+   behind the same approval; or the owner records the residual risk in `TM-63`.
+
+## Rough shape of the work
+
+_Not acceptance criteria — candidate scope to grill once prerequisites settle:_
+
+- **Start**: a GitHub webhook for `published` release events calls a Cloud Build webhook
+  trigger in `pre-prod` that holds its configuration inline and connects no repository. The
+  payload is untrusted input: validate the tag, resolve it once to a full commit on the
+  public repository, and pass values through `env`, never into a shell script (`CHO-073`).
+  The webhook is an owner step, and anyone who reads its URL can only start a run that
+  waits.
+- **Check, before asking for approval**: find that commit's existing production image and
+  never rebuild it (the commit tag alone proves nothing: a manual run can take it); verify SLSA v1.0 provenance in a step of our own; scan it (`STY-121`
+  D5); and refuse a commit that is not on `main`, that `dev` never ran, or that is older than
+  what `pre-prod` runs.
+- **Provenance rules**: verify the DSSE signature against the public key pinned in this
+  repository, never one resolved from the envelope's `keyid` and never with the archived
+  `slsa-verifier` (`STY-119` D18). From that same payload assert the builder,
+  `buildConfigSource.repository`, `ref` (`refs/heads/main`), `path` (the repo-tracked config),
+  `triggerUri`, an allow-list of substitutions and the production image's repository and
+  name. Prove it refuses a manual `--sha` run, an inline-config build and the `dev` tools
+  image.
+- **Approve**: Cloud Deploy holds the rollout (`requireApproval`) for the owner, who reviews
+  it in the Google Cloud console or runs `gcloud deploy rollouts approve` from Cloud Shell,
+  under `STY-121` D2's account rules. The approval shows the commit and digest.
+- **Deploy**: after approval, check again that the commit is not older than what `pre-prod`
+  runs, so an old waiting release cannot roll it back; then run `api:migrate`, and deploy both
+  services by digest. The deploy identity has no rights on platform jobs or their service
+  accounts.
+- **Refusals**: the promotion and stack refuse `ROADMAPS_ENV` other than `production` or
+  unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container (ADR-018 _EPC-023
+  amendments_).
+- **Bounded `terraform apply`** of `infra/bootstrap-env/` and `infra/envs/pre-prod/`: a
+  reviewed saved plan from a commit on `main`, never a local working tree under a standing
+  personal credential, with each state bucket's readers and writers named and no secret value
+  in state.
+- **`pre-prod` guard rails**: `policy-check` with no waived policy (`STY-121` D6, D7), a
+  budget alert, and alerts on any change to project IAM, an approval setting or Cloud DNS.
+- **The same three controls in `prod`'s project**, because its DNS zone delegates
+  `pre-prod`'s name: IAM and DNS change alerts, bounded re-applies of `infra/dns/`, and the
+  access review in `STY-121` D8 and D9, all before `pre-prod` holds real data.
+- **Editor egress**: revisit pinned destinations (Cloud NGFW Standard FQDN rules and Cloud
+  NAT, `STY-120` D13) before `pre-prod` holds real data.
+
+## Decisions
+
+- **D1** (owner, 2026-12-23): deliver `pre-prod`'s part of `STY-121` here, ahead of `prod`,
+  and keep every gate. `STY-121` D1, D2 and D5–D10 bind this story.
+- **D2** (owner, 2026-12-23): publishing a GitHub release picks the commit and a webhook
+  starts the promotion; the checks run first; then Cloud Deploy waits for the owner's
+  approval before the database migrates or anything deploys. A release alone deploys nothing.
+  The webhook is used instead of a GitHub-connected release trigger, which would publish
+  `pre-prod`'s project ID on public checks for good and put a GitHub token in that project.
+
+## Out of scope
+
+- `prod`'s application stack and promotion into it (`STY-121`).
+- Allow-listing every human access grant (`CHO-115`).
+- Who receives the alerts (`STY-268`).

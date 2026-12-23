@@ -529,7 +529,7 @@ or _STY-106 amendments_' mock rule, they hold; the rest stands.
     it redirects only to the editor's own callback.
   - `pre-prod` and `prod` refuse `ROADMAPS_ENV=dev`, `ROADMAPS_LOCAL_MOCK_OIDC_URL` and any
     container beside the app's, in their Terraform (`STY-256`, superseding `STY-120`) and
-    promotion checks (`STY-121`); only `dev`'s stack defines more than one container.
+    promotion checks (`STY-265`, `STY-121`); only `dev`'s stack defines more than one container.
   - The mock's accounts are the seeder's fake people, in a database that lives only in
     that instance's memory.
 

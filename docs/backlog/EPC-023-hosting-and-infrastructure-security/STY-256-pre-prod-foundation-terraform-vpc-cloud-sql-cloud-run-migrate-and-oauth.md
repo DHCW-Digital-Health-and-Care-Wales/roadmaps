@@ -147,6 +147,9 @@ OAuth secret rotation runbook.
 - **D4** (owner, 2026-12-23, refine-sizing 3a): keep this story whole. If delivery outgrows
   one reviewable diff, split S2–S3 (network and Cloud SQL) from S1 and S4 (Cloud Run
   services, migration job, OAuth secret and guards).
+- **D5** (owner, 2026-12-23): D3's automated backups for `pre-prod` move from `STY-121` to
+  `STY-266`, and its purge jobs from `STY-122` to `STY-267`. The instance stays zonal
+  (`STY-266` D2).
 
 ## Starting point
 
@@ -167,5 +170,6 @@ Audited at `26cd610bf`:
 - Load balancer, Certificate Manager, Cloud Armor, Cloud CDN and restricted edge/Cloud Run
   request logging (`STY-257`).
 - Live `pre-prod` apply and proof (`STY-264`, then `STY-258`).
-- Regional HA, PITR, restore drill, `prod` stack, Cloud Deploy promotion and `policy-check`
-  automation (`STY-121`, `CHO-115`).
+- `pre-prod` PITR and restore drill (`STY-266`), Cloud Deploy promotion and `policy-check`
+  automation (`STY-265`), the `prod` stack with regional HA (`STY-121`) and the strict IAM
+  allow-list (`CHO-115`).

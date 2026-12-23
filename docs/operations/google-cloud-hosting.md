@@ -4,10 +4,10 @@ How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
 [`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
-adds delegated DNS before `STY-255`–`STY-258`, `STY-264` and `STY-121` complete `pre-prod`
-and `prod`. Where it says what a story builds, that control does not exist until the story
-is delivered. The Sheets OAuth client the editor uses today is a separate project, set up
-in [Google Cloud setup and
+adds delegated DNS before `STY-255`–`STY-258` and `STY-264`–`STY-269` complete `pre-prod`
+and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
+control does not exist until the story is delivered. The Sheets OAuth client the editor
+uses today is a separate project, set up in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
 
 ## What stays out of this runbook
@@ -90,7 +90,7 @@ Terraform cannot make these; each project needs them first:
   `pre-prod` and `prod` that account is a person's that no agent session can reach, as
   for the promotion approver (STY-121 D2): only `dev`'s bootstrap may run from an agent
   session. For `dev`, the owner rejected an impersonated bootstrap service account
-  (`STY-126` D4; `STY-121` decides `pre-prod` and `prod`). A new `dev` project may grant
+  (`STY-126` D4; `STY-265` decides `pre-prod` and `STY-121` `prod`). A new `dev` project may grant
   operators `roles/resourcemanager.projectIamAdmin` alone rather than `roles/owner`:
   prefer temporary, time-bound scoped roles on that human account (_Temporary operator
   roles_ below) over granting `roles/owner` or creating a throwaway bootstrap service
@@ -995,9 +995,10 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 | `prod`     | Real data, once EPC-023's gates allow    | The custom domain's edge, with Google sign-in | Phase 1 cyber security sign-off                                                                                                 |
 
 The sign-off gate is `docs/analysis/identity-threat-model.md` §7. Real data also waits
-for the custom domain's edge (ADR-020) and STY-122's purges, security-event export and
-alerting (EPC-023, _Sequencing_). STY-255–STY-258, STY-264 and STY-121 add the rest of each
-project's steps.
+for the custom domain's edge (ADR-020), change control and recovery, and the purges,
+security-event export and alerting: STY-265–STY-268 in `pre-prod`, STY-121 and STY-122 in
+`prod` (EPC-023, _Sequencing_). STY-255–STY-258, STY-264–STY-269, STY-121 and STY-122 add the
+rest of each project's steps.
 
 ## Changes made by hand
 

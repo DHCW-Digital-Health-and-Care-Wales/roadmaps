@@ -1,7 +1,8 @@
 # STY-264: Live `pre-prod` foundation, database roles and clean baseline backup
 
-- **Status**: Proposed — split from `STY-258` S1, S2 and S4 (owner, 2026-12-23); follows
-  `STY-256`, and waits on external `NS` publication and any org-policy change DHCW must make
+- **Status**: Proposed — split from `STY-258` S1, S2 and S4 (owner, 2026-12-23); external
+  `NS` publication is live and the org-policy preflight completed on 2026-12-23, ready once
+  `DEF-077` lands
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -9,7 +10,8 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) (hard),
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
-  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
+  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
+  [DEF-077](../defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -126,6 +128,13 @@ for `pre-prod`) are updated without touching §7.
   password. Follow the runbook's _Set up `pre-prod`'s network, database and services_, also not
   yet run live. S4 also reads back the session's Data API requests from Cloud SQL's Data
   Access audit logs, which `STY-256` turns on.
+- **D8** (owner, 2026-12-23, org-policy preflight and DNS confirmation): supersedes D6's
+  statement that S1 is the first reading of the organisation policies — the `pre-prod`
+  (and `prod`) organisation-policy preflight completed on 2026-12-23 (answers held in
+  DHCW's private governance record) and external parent `NS` delegation is live. S1 still
+  re-reads the effective policies and runs `dig +trace` as formal live proof, reading
+  `iam.managed.disableServiceAccountKeyCreation` once `DEF-077` updates
+  `infra/org-policies.json`.
 
 ## Out of scope
 

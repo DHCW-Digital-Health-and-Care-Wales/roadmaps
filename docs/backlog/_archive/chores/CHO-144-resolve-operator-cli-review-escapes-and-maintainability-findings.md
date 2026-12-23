@@ -80,7 +80,7 @@ rg -n 'def authenticate\(|Event\(\)\.wait|def cli_database_mode|mode: DatabaseMo
 
 ### Departures
 
-- S2: `migration_url` returns the URL and its mode, so `migrate.py` calls `cli_database_mode` through it alone and derives the mode once.
+- S2: `migration_url` is now `migration_database`, which returns the URL and its mode, so `migrate.py` calls `cli_database_mode` through it alone and derives the mode once.
 - S3: the redemption race test replaces `test_disabling_refuses_when_someone_joins_a_tenant_while_it_waits`, which took the lock by hand for the same rule.
 
 ### Contract for dependents
@@ -88,13 +88,13 @@ rg -n 'def authenticate\(|Event\(\)\.wait|def cli_database_mode|mode: DatabaseMo
 - **`STY-264`, `STY-260`, `STY-267`**: the platform and purge accounts are `google_service_account.operations["platform"]` and `["purge"]` in Terraform. Their account IDs and grants are unchanged.
 - **Command-line jobs**: `cli_database_mode(environ, invalid=…)` adds an unknown `ROADMAPS_ENV` to the caller's list. The migration and the Sheets import now refuse one, off Cloud Run too, where they used to run under production's rules.
 - **`roadmaps-remove-identity`**: hosted, `--provider local_mock` exits 2 with `platform.invalid_arguments`. `google` and `entra` are taken everywhere.
-- **Setting the Google sign-in secret** starts with a check of who else could read it, on the project and above it (`docs/operations/google-cloud-hosting.md`).
+- **Setting the Google sign-in secret** starts with a check of who else could read it, on the secret, the project and above it (`docs/operations/google-cloud-hosting.md`).
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/ci/verify.sh`, whose `pre_prod.tftest.hcl` holds the accounts' grants; `pnpm repo:test`                                                                                                                                                                            |
-| S2       | `test_settings.py` (an unknown environment named by `cli_database_mode` and `migration_url`), `sheets_import/test_cli.py` (named, and a libpq override told apart), `test_database_authentication.py` (named once by a purge; the retry's pauses), `test_database_url.py` |
-| S3       | `platform/test_people.py` (refused before any database), `test_platform_people.py` (the redemption race). With `create_session`'s `FOR NO KEY UPDATE` taken out, the race test failed with "the command never waited"                                                     |
-| S4       | `pnpm test:docs`, `pnpm format:check`                                                                                                                                                                                                                                     |
+| Scenario | Held by                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `infra/ci/verify.sh`, whose `pre_prod.tftest.hcl` holds the accounts' grants; `pnpm repo:test`                                                                                                                                                                                 |
+| S2       | `test_settings.py` (an unknown environment named by `cli_database_mode` and `migration_database`), `sheets_import/test_cli.py` (named, and a libpq override told apart), `test_database_authentication.py` (named once by a purge; the retry's pauses), `test_database_url.py` |
+| S3       | `platform/test_people.py` (refused before any database), `test_platform_people.py` (the redemption race). With `create_session`'s `FOR NO KEY UPDATE` taken out, the race test failed with "the command never waited"                                                          |
+| S4       | `pnpm test:docs`, `pnpm format:check`                                                                                                                                                                                                                                          |

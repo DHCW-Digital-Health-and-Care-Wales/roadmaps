@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 
 from roadmaps_api.models import Base
 from roadmaps_api.roles import OWNER_ROLE
-from roadmaps_api.settings import migration_url
+from roadmaps_api.settings import migration_database
 
 
 def run(connection: Connection) -> None:
@@ -29,7 +29,7 @@ given: Connection | None = context.config.attributes.get("connection")
 if given is not None:
     run(given)
 else:
-    url, _ = migration_url(os.environ)
+    url, _ = migration_database(os.environ)
     engine = create_engine(url, poolclass=NullPool, hide_parameters=True)
     try:
         with engine.connect() as connection:

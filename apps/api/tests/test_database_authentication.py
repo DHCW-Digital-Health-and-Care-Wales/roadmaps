@@ -69,8 +69,8 @@ def connects(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Each pause between two attempts, which moves the clock on and waits for nothing."""
     pauses: list[float] = []
-    clock = SimpleNamespace(monotonic=lambda: sum(pauses), sleep=pauses.append)
-    monkeypatch.setattr(database, "time", clock)
+    stub = SimpleNamespace(monotonic=lambda: sum(pauses), sleep=pauses.append)
+    monkeypatch.setattr(database, "time", stub)
     return pauses
 
 

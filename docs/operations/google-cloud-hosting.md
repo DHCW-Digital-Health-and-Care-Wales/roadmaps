@@ -1098,28 +1098,33 @@ Data API reads it only from a regional secret:
 
 The editor reads its Google client's secret from `google-client-secret`, which Terraform
 makes empty. The value never enters Terraform, a file, a command's arguments or this
-repository. No account but the editor's should hold a standing right to read it, which
-step 1 checks, and Secret Manager's Data Access audit logs record each read. The client
+repository. No account but the editor's should hold a standing right to read it directly,
+which step 1 checks, and Secret Manager's Data Access audit logs record each read. The client
 itself is made in `pre-prod` once Phase 1 is signed off: an Internal web client whose one
 redirect URI is `https://<editor host>/api/v1/auth/callback/google`.
 
 1. **Check who else could read it**, before the first value is stored and at every
-   rotation. A role held on the project, or inherited from a folder or the organisation,
-   that includes `secretmanager.versions.access` reads every secret here:
-   `roles/secretmanager.secretAccessor`, `roles/secretmanager.admin`, `roles/owner` and
-   any custom role that includes it. The first command lists who holds what on the project.
-   The second does the same for the folders and organisation above it, whose policies the
-   operator may not be allowed to read: then have the platform team check them, and the
-   members of each group.
+   rotation. Look for any role that includes `secretmanager.versions.access`:
+   `roles/secretmanager.secretAccessor`, `roles/secretmanager.admin`, `roles/owner`,
+   `roles/admin`, and any custom role for which `gcloud iam roles describe` lists it. The
+   first command shows who holds a role on this secret, where only the editor's account
+   should be able to read it: Terraform removes other holders of
+   `roles/secretmanager.secretAccessor` there, but of no other role. The second shows the
+   project's roles, and the third adds those of the folders and organisation above it,
+   which read every secret here. If the operator may not read those, have the platform team
+   check them. Have it check the members of any group with such a role too, wherever it is
+   held.
 
    ```sh
+   gcloud secrets get-iam-policy google-client-secret --project="$PROJECT_ID" --format=json
    gcloud projects get-iam-policy "$PROJECT_ID" --format=json
    gcloud projects get-ancestors-iam-policy "$PROJECT_ID" --format=json
    ```
 
-   Keep both answers in the private governance record. Report any standing holder to the
-   owner privately, and store nothing until the owner has had the right removed or
-   accepted it.
+   This finds direct readers only, not who could act as the editor's account or change
+   these policies. Keep the answers in the private governance record. Report any other
+   standing holder to the owner privately, and store nothing until the owner has had the
+   right removed or accepted it.
 
 2. **Add a secret to the client** in the Google Cloud console. For a rotation, leave the old
    one on: Google accepts both.

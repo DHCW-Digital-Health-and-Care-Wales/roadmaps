@@ -476,8 +476,8 @@ def test_disabling_refuses_when_someone_redeems_an_invitation_while_it_waits(
 ) -> None:
     """It holds no lock on that tenant's access, and taking it now could deadlock.
 
-    The redemption gives no display name, whose update would lock the person as well as the
-    session it starts does.
+    No display name is given: updating it would also lock the person, and so hide a missing
+    lock in `create_session`.
     """
     redemption = _redemption(people, "gamma")
     with ThreadPoolExecutor(max_workers=1) as pool:

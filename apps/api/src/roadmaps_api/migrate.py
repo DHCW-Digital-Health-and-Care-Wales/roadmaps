@@ -22,7 +22,7 @@ from roadmaps_api.database import install_cloud_sql_login
 from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.logs import log_config
 from roadmaps_api.migrations import alembic_config
-from roadmaps_api.settings import SettingsError, migration_url
+from roadmaps_api.settings import SettingsError, migration_database
 
 # Named, since `python -m` runs this module as __main__.
 logger = logging.getLogger("roadmaps_api.migrate")
@@ -49,10 +49,10 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     logging.getLogger("alembic").setLevel(logging.WARNING)
     env = os.environ if environ is None else environ
     try:
-        url, mode = migration_url(env)
+        url, mode = migration_database(env)
         upgrade(url, mode=mode)
     except SettingsError:
-        # migration_url has logged the setting's name.
+        # migration_database has logged the setting's name.
         return 1
     except Exception:
         logger.exception("migrate.failed")

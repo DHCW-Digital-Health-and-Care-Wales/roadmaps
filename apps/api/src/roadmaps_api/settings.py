@@ -34,7 +34,7 @@ SERVE_MODE: Final = "ROADMAPS_SERVE_MODE"
 DATABASE_URL: Final = "ROADMAPS_DATABASE_URL"
 ALLOWED_HOSTS: Final = "ROADMAPS_ALLOWED_HOSTS"
 EDITOR_ORIGIN: Final = "ROADMAPS_EDITOR_ORIGIN"
-# Only the migration tooling reads it (`migration_url`), and, until `EPC-028` item 4
+# Only the migration tooling reads it (`migration_database`), and, until `EPC-028` item 4
 # retires it, the Sheets import (`roadmaps-import-sheets`): an API process that holds it
 # refuses to start, in every environment, so no server holds the migration login
 # (STY-091 D31).
@@ -473,7 +473,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     )
 
 
-def migration_url(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]:
+def migration_database(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]:
     """The migration login's URL and its mode, for `roadmaps_api.migrate` and Alembic's CLI."""
     invalid: list[str] = []
     mode = cli_database_mode(environ, invalid=invalid)

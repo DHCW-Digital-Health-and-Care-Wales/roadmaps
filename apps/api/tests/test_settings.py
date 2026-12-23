@@ -21,7 +21,7 @@ from roadmaps_api.settings import (
     admits_mock,
     cli_database_mode,
     load_settings,
-    migration_url,
+    migration_database,
     mock_refusals,
     parse_loopback_ip_http_origin,
 )
@@ -609,29 +609,31 @@ def test_dev_refuses_naming_each_bad_setting_never_its_value(
 
 # An environment's variables -> how its process reaches the database (STY-254 S1); an
 # environment there is none of is named, and takes production's rules (CHO-144 S2).
-DATABASE_MODES = {
-    "local": ({"ROADMAPS_ENV": "local"}, DatabaseMode.PASSWORD),
-    "production off Cloud Run": ({"ROADMAPS_ENV": "production"}, DatabaseMode.PASSWORD),
-    "hosted dev": ({"ROADMAPS_ENV": "dev", "K_SERVICE": "x"}, DatabaseMode.LOOPBACK),
-    "a Cloud Run job, unset": ({"CLOUD_RUN_JOB": "x"}, DatabaseMode.CLOUD_SQL_IAM),
+DATABASE_MODES: dict[str, tuple[dict[str, str], DatabaseMode, list[str]]] = {
+    "local": ({"ROADMAPS_ENV": "local"}, DatabaseMode.PASSWORD, []),
+    "production off Cloud Run": ({"ROADMAPS_ENV": "production"}, DatabaseMode.PASSWORD, []),
+    "hosted dev": ({"ROADMAPS_ENV": "dev", "K_SERVICE": "x"}, DatabaseMode.LOOPBACK, []),
+    "a Cloud Run job, unset": ({"CLOUD_RUN_JOB": "x"}, DatabaseMode.CLOUD_SQL_IAM, []),
     "local on Cloud Run": (
         {"ROADMAPS_ENV": "local", "CLOUD_RUN_WORKER_POOL": ""},
         DatabaseMode.CLOUD_SQL_IAM,
+        [],
     ),
     "an invalid environment on Cloud Run": (
         {"ROADMAPS_ENV": "Dev", "K_SERVICE": "x"},
         DatabaseMode.CLOUD_SQL_IAM,
+        ["ROADMAPS_ENV"],
     ),
 }
 
 
-@pytest.mark.parametrize(("environ", "mode"), DATABASE_MODES.values(), ids=DATABASE_MODES)
+@pytest.mark.parametrize(("environ", "mode", "named"), DATABASE_MODES.values(), ids=DATABASE_MODES)
 def test_the_environment_decides_how_the_database_is_reached(
-    environ: dict[str, str], mode: DatabaseMode
+    environ: dict[str, str], mode: DatabaseMode, named: list[str]
 ) -> None:
     invalid: list[str] = []
     assert cli_database_mode(environ, invalid=invalid) is mode
-    assert invalid == (["ROADMAPS_ENV"] if environ.get("ROADMAPS_ENV") == "Dev" else [])
+    assert invalid == named
 
 
 MIGRATION = "ROADMAPS_MIGRATION_DATABASE_URL"
@@ -647,22 +649,22 @@ CLOUD_RUN_BAD: dict[str, tuple[Callable[[dict[str, str]], object], dict[str, str
         list(LIBPQ_ADDRESSES),
     ),
     "the migration, a password's URL": (
-        migration_url,
+        migration_database,
         {**MIGRATION_ON_CLOUD_RUN, MIGRATION: URL},
         [MIGRATION],
     ),
     "the migration, libpq's other addresses": (
-        migration_url,
+        migration_database,
         {**MIGRATION_ON_CLOUD_RUN, **LIBPQ_ADDRESSES},
         list(LIBPQ_ADDRESSES),
     ),
     "the migration, an unknown environment": (
-        migration_url,
+        migration_database,
         {**MIGRATION_ON_CLOUD_RUN, "ROADMAPS_ENV": "SECRET-PASSWORD"},
         ["ROADMAPS_ENV"],
     ),
     "the migration, a remote database in hosted dev": (
-        migration_url,
+        migration_database,
         {**MIGRATION_ON_CLOUD_RUN, "ROADMAPS_ENV": "dev"},
         [MIGRATION],
     ),

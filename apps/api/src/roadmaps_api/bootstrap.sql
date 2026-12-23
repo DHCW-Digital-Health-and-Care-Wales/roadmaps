@@ -1,10 +1,11 @@
 -- ADR-015's database roles (STY-091, STY-103), made by a bootstrap outside Alembic.
 --
--- Run it as one transaction, once for each database and again at will: locally the
--- runner `apps/api/tools/bootstrap_database.py` does, and where the API is hosted an
+-- Run it as one transaction, once for each database and again at will. Locally and in
+-- hosted `dev`'s sidecar, `apps/api/tools/bootstrap_database.py` does; on Cloud SQL an
 -- operator does, within the one transaction of the session in
--- `docs/operations/google-cloud-hosting.md` (_Set up the database_). Its runner is a superuser or a non-superuser with CREATEROLE and CREATEDB that owns the database,
--- as Cloud SQL's administrator is, or a group of that kind an operator's own login takes
+-- `docs/operations/google-cloud-hosting.md` (_Set up the database_). Its runner is a
+-- superuser or a non-superuser with CREATEROLE and CREATEDB that owns the database, as
+-- Cloud SQL's administrator is, or a group of that kind an operator's own login takes
 -- first (`SET ROLE cloudsqlsuperuser`, STY-254). It holds no credential and makes no
 -- login: each login is made before it and granted exactly one of the five caller roles
 -- (roadmaps_migrator, roadmaps_app, roadmaps_platform, roadmaps_purge,

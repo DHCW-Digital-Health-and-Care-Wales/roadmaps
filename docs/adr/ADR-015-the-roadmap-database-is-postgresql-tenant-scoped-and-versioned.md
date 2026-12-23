@@ -33,8 +33,9 @@ _Synced through: STY-185 amendments, STY-259 amendments; sections below are auth
   `memberships`/`roadmap_assignments` (active-only `UPDATE` RLS, no cascade). Roadmap
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
   order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
-  `roadmap_assignments`, lists, `roadmap_scratches`; `people` after every access scope
-  (bounded by timeouts, rate ceiling, `disable-person`). A caller disabled meanwhile: `404`.
+  `roadmap_assignments`, lists, `roadmap_scratches` (bounded by timeouts, rate ceiling,
+  `disable-person`), refusing a caller found disabled `404`. Platform and redemption
+  routines lock access scopes by `tenant_id`, then `people`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
   `REPEATABLE READ READ ONLY` snapshot (no row lock), returning `null` or typed payload
@@ -1094,17 +1095,20 @@ From the owner's `STY-104` grilling (2026-12-22, `STY-259` D2, with Opus), recor
 _STY-166 amendments_, they hold; the rest stands.
 
 - **`people` is locked after every `tenant_scopes('access')` row**: `disable_person` locks
-  the access scope of each tenant the person is an active member of, or has an open
-  invitation from, in `tenant_id` order, then their `people` row. `redeem_invitation` takes
+  the access scope of each tenant the person is an active member of, or has issued an open
+  invitation to, in `tenant_id` order, then their `people` row. `redeem_invitation` takes
   its one tenant's scope first and the `people` row last, in `create_session`. A routine
   that needs several tenants' scopes takes them in that same order, before any `people` row.
 - **Whatever makes someone a member of a tenant locks their `people` row** before it
   commits, `FOR NO KEY UPDATE`. `disable_person` reads their tenants again once it holds
   that row, and refuses with `person.access_changed` if they have gained one, since taking its
   scope then could deadlock. A membership written without the lock would be missed.
-- **A caller disabled while their access or roadmap write waited is answered `404`**, as a
-  member removed meanwhile is: `caller_role_id` and `hold_caller_role_id` find no role for them.
-  `roadmaps_app` never locks `people`, on which it holds no `UPDATE`.
+- **A write that finds its caller disabled is answered `404`**, as a removed member's is:
+  `caller_role_id` and `hold_caller_role_id` find no role for them. An access write and
+  `disable_person` wait for each other on the access scope, so a write that comes second
+  always finds out. A roadmap write and `disable_person` do not wait for each other: a write
+  that has already checked its caller commits. `roadmaps_app` never locks `people`, on which
+  it holds no `UPDATE`.
 
 ## Consequences
 

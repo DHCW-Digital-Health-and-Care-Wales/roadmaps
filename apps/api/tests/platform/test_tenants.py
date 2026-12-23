@@ -40,30 +40,36 @@ def _refused(
     return raised.value.names
 
 
-BAD_ARGUMENTS: dict[str, dict[str, str | None]] = {
-    "out of form": {
-        "--tenant-slug": "DHCW",
-        "--name-en": " ",
-        "--name-cy": "a\nb",
-        "--email": PLANTED,
-        "--provider": PLANTED,
-        "--reason": "",
-    },
-    "reserved, too long or unstorable": {
-        "--tenant-slug": "sign-in",
-        "--name-en": "a" * 301,
-        "--reason": "\udcff",
-    },
-    "too long a reason": {"--reason": "a" * 1001},
-    "Entra": {"--provider": "entra"},
-    "the mock's address off its domains": {"--provider": "local_mock", "--email": "a@nhs.wales"},
+BAD_ARGUMENTS: dict[str, tuple[dict[str, str | None], list[str]]] = {
+    "out of form": (
+        {
+            "--tenant-slug": "DHCW",
+            "--name-en": " ",
+            "--name-cy": "a\nb",
+            "--email": PLANTED,
+            "--provider": PLANTED,
+            "--reason": "",
+        },
+        ["--tenant-slug", "--name-en", "--name-cy", "--email", "--provider", "--reason"],
+    ),
+    "reserved, too long or unstorable": (
+        {"--tenant-slug": "sign-in", "--name-en": "a" * 301, "--reason": "\udcff"},
+        ["--tenant-slug", "--name-en", "--reason"],
+    ),
+    "too long a reason": ({"--reason": "a" * 1001}, ["--reason"]),
+    "Entra": ({"--provider": "entra"}, ["--provider"]),
+    "the mock's address off its domains": (
+        {"--provider": "local_mock", "--email": "a@nhs.wales"},
+        ["--email"],
+    ),
 }
 
 
-@pytest.mark.parametrize("changes", BAD_ARGUMENTS.values(), ids=BAD_ARGUMENTS)
-def test_every_refused_argument_is_named(changes: Mapping[str, str | None]) -> None:
-    refused = [name for name in changes if name != "--provider" or changes[name] != "local_mock"]
-    assert _refused(changes) == refused
+@pytest.mark.parametrize(("changes", "names"), BAD_ARGUMENTS.values(), ids=BAD_ARGUMENTS)
+def test_every_refused_argument_is_named(
+    changes: Mapping[str, str | None], names: list[str]
+) -> None:
+    assert _refused(changes) == names
 
 
 def test_a_job_invites_only_by_google_within_the_configured_domains() -> None:

@@ -13,7 +13,7 @@ from typing import Final
 from roadmaps_api.environment import ENV, Environment
 from roadmaps_api.google_metadata import project_id
 from roadmaps_api.platform import launch
-from roadmaps_api.platform.launch import Launch
+from roadmaps_api.platform.launch import Launch, reported_names
 from roadmaps_api.settings import (
     EDITOR_ORIGIN,
     GOOGLE_ALLOWED_HD,
@@ -111,7 +111,7 @@ def _mounted() -> Mapping[str, str]:
 
 def _local(environ: Mapping[str, str]) -> Mapping[str, str]:
     known = {ENV, *_VARIABLES.values()}
-    unexpected = sorted(
+    unexpected = reported_names(
         name
         for name in environ
         if name.startswith("PG") or (name.startswith("ROADMAPS_") and name not in known)

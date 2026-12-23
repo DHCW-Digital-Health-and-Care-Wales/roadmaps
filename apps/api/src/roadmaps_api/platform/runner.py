@@ -76,7 +76,7 @@ class Job:
             return None
         return add_secret_version(
             self.config.operator_output_secret,
-            {"execution_id": self.launch.execution_id, "command": self.launch.command, **output},
+            {**output, "execution_id": self.launch.execution_id, "command": self.launch.command},
         )
 
     def print_locally(self, line: str) -> None:

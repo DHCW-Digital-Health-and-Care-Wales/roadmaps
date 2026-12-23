@@ -250,11 +250,11 @@ fields without echoing submitted values
   D9 prints only where `is_local_machine` holds.
 - `MetadataTokenError`, which `STY-254` names to its dependents, is now `MetadataError`,
   since `google_metadata` also answers the project's ID.
-
 - `--help` answers 0 before the environment is checked, on Cloud Run too: it prints fixed
   text, reads nothing and imports no third-party code.
-- `parse_origin` now refuses a backslash, which a browser reads as a path's start, so the
-  API's own `ROADMAPS_EDITOR_ORIGIN` does too.
+- `parse_origin` now refuses a backslash, which a browser reads as a path's start, and a
+  host that is neither an IP address nor an ASCII DNS name (an international name is given
+  in its `xn--` form), so the API's own `ROADMAPS_EDITOR_ORIGIN` does too.
 
 ### Contract for dependents
 
@@ -274,7 +274,7 @@ description, options, argv, environ)`, then imports its work and returns
   `EXPECTED_PLATFORM_DEFINER_COLUMN_PRIVILEGES` in `test_schema_and_privileges.py`, and a
   run of it to a capture test like `test_create_tenant.py`'s. The first command to need
   that test's `hosted` fixture moves it, with `Hosted`, to a shared module, giving it the
-  command's `main`; `invite-admin` shares `platform/tenants.py`'s provider and address
+  command's `main` and building on `tests/platform/conftest.py`'s `mount` and `isolated`; `invite-admin` shares `platform/tenants.py`'s provider and address
   rules, not a copy.
 - `roadmaps_platform_definer` now holds `INSERT` on named columns of `tenants`,
   `tenant_scopes`, `roles`, `role_permissions`, `invitations` and `platform_audit_log`, and
@@ -284,7 +284,8 @@ description, options, argv, environ)`, then imports its work and returns
   `projects/<project ID>/secrets/platform-operator-output`, with the ID the metadata server
   gives, not the project's number, and no version, so the secret is a global one with
   user-managed replication in `europe-west2`, reached at `secretmanager.googleapis.com`.
-  A job sets one task and none of its own environment variables. One more variable set by
+  A job sets one task and none of its own environment variables, and its name is short
+  enough that its executions' names stay within 63 characters. One more variable set by
   Cloud Run than its documentation lists, or an image built on another `PATH` or `LANG`,
   stops every command, naming the variable (`STY-261` proves it live).
 - An operator reads the version whose number the `platform.tenant_created` line holds, not

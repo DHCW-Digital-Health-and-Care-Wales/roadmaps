@@ -14,7 +14,7 @@ import json
 import os
 import re
 import sys
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,7 +58,7 @@ _ALLOWED: Final = frozenset(
         "CLOUD_RUN_TASK_ATTEMPT",
     }
 )
-# A name reported as it came; any other might be a value typed in a name's place.
+# A name `reported_names` gives as it came.
 _VARIABLE_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}", re.ASCII)
 # No file libpq or a library looks for in a home directory is found there.
 _NO_HOME: Final = "/nonexistent"
@@ -157,6 +157,11 @@ def _is_hosted(environ: Mapping[str, str]) -> bool:
     )
 
 
+def reported_names(names: Iterable[str]) -> list[str]:
+    """Variables' names for a refusal: one out of form might be a value typed in its place."""
+    return sorted({name if _VARIABLE_NAME.fullmatch(name) else "environment" for name in names})
+
+
 def is_isolated() -> bool:
     return sys.flags.isolated == 1
 
@@ -166,12 +171,10 @@ def _hosted_refusals(environ: Mapping[str, str]) -> list[str]:
     if CLOUD_RUN_JOB not in environ:
         # Production's rules hold, but this is no job: never a developer's whole shell.
         return [CLOUD_RUN_JOB, ENV]
-    invalid = sorted(
-        {
-            name if _VARIABLE_NAME.fullmatch(name) else "environment"
-            for name, value in environ.items()
-            if (value != PINNED[name] if name in PINNED else name not in _ALLOWED)
-        }
+    invalid = reported_names(
+        name
+        for name, value in environ.items()
+        if (value != PINNED[name] if name in PINNED else name not in _ALLOWED)
     )
     if _TASK_COUNT not in environ:
         invalid.append(_TASK_COUNT)

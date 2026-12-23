@@ -54,7 +54,8 @@ BAD_VALUES = {
     "a missing key": ({"google_allowed_hd": None}, "google_allowed_hd"),
     "a password's URL": ({"database_url": DOWN_DATABASE_URL}, "database_url"),
     "plain HTTP": ({"editor_origin": "http://roadmaps.example"}, "editor_origin"),
-    "an origin with a path": ({"editor_origin": "https://roadmaps.example\\x"}, "editor_origin"),
+    "a placeholder origin": ({"editor_origin": "https://<editor-host>"}, "editor_origin"),
+    "an address no browser reads": ({"editor_origin": "https://10.0.0.256"}, "editor_origin"),
     "a wildcard domain": ({"google_allowed_hd": "*.example"}, "google_allowed_hd"),
     "another project's secret": ({"operator_output_secret": FOREIGN}, "operator_output_secret"),
     "another secret": (
@@ -124,6 +125,7 @@ BAD_ENVIRONMENTS = {
         {DATABASE_URL: DOWN_DATABASE_URL, "PGHOSTADDR": PLANTED},
         ["PGHOSTADDR", DATABASE_URL],
     ),
+    "a value in a name's place": ({f"ROADMAPS_{PLANTED}@team.example": "x"}, ["environment"]),
 }
 
 

@@ -81,6 +81,8 @@ CLOUD_SQL_QUERIES: Final = tuple(
 )
 # A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
 _NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+# The same for an origin, where one label is enough (`localhost`).
+_ORIGIN_HOST = re.compile(r"(?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*")
 # Never a connection string, which libpq can expand a database's name from.
 _DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 # ADR-020's request body limit, one value for every route.
@@ -675,15 +677,15 @@ def parse_origin(raw: str) -> ParsedOrigin | None:
     """Parses a bare `scheme://host[:port]` origin into `ParsedOrigin`.
 
     Refuses any path (including a trailing slash, or a backslash, which a browser reads as
-    one), query, fragment, userinfo, wildcard, whitespace, control character or
-    malformed/zero port. Lowercases scheme and host and strips default `:80`/`:443` ports
-    for exact string matching (STY-105 D7).
+    one), query, fragment, userinfo, whitespace, control character, malformed/zero port, or
+    host that is neither an IP literal nor an ASCII DNS name. Lowercases scheme and host and
+    strips default `:80`/`:443` ports for exact string matching (STY-105 D7).
     """
     if not raw or "://" not in raw or "?" in raw or "#" in raw or has_space_or_control(raw):
         return None
     raw_scheme, rest = raw.split("://", 1)
     scheme = raw_scheme.lower()
-    if scheme not in _DEFAULT_PORTS or not rest or any(ch in rest for ch in "/\\@*"):
+    if scheme not in _DEFAULT_PORTS or not rest or any(ch in rest for ch in "/\\@"):
         return None
     try:
         parts = urlsplit(f"{scheme}://{rest}")
@@ -691,7 +693,7 @@ def parse_origin(raw: str) -> ParsedOrigin | None:
     except ValueError:
         return None
     hostname = parts.hostname
-    if not hostname:
+    if not hostname or (_ip_address(hostname) is None and not _ORIGIN_HOST.fullmatch(hostname)):
         return None
     host_token = f"[{hostname}]" if ":" in hostname else hostname
     expected_netloc = host_token if port is None else f"{host_token}:{port}"

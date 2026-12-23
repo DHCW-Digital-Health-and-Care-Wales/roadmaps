@@ -182,8 +182,9 @@ Audited at `26cd610bf`:
 - **S2 refuses more than it lists** (agent, security review): an `sslrootcert` other than
   `/run/cloud-sql/server-ca.pem`, since the image also holds the public authorities, any
   one of whose certificates `verify-ca` would accept; a host that is a socket's directory, a
-  list, the unspecified address or shorthand such as `127.1`; a URL with no login or
-  database; and a query parameter given twice or empty.
+  list, the unspecified address, shorthand such as `127.1` or an IPv6 address with a scope
+  ID, which can hold a second host; a URL with no login, or no database name of letters,
+  digits, `_` and `-`; and a query parameter given twice or empty.
 - **S3's retry sits inside the hook** (agent, D4): each physical connection a job opens is
   tried every 5 s, no attempt starting after 180 s, above the "minute or more" Google
   documents for Direct VPC egress. The driver does not tell a cold network from a refused

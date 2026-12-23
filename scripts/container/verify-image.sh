@@ -154,7 +154,8 @@ done
 
 # Starts a container in the background with no network but its own loopback, so none asks
 # a build machine's metadata server for a token. It is remembered for clean-up, and
-# `started` set to its ID: called in this shell, never in a `$(...)` subshell, which would forget it.
+# `started` set to its ID: called in this shell, never in a `$(...)` subshell, which would
+# forget it.
 start() {
   started="$(docker run --detach --network none "$@")"
   containers+=("$started")

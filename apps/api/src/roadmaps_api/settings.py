@@ -81,6 +81,8 @@ CLOUD_SQL_QUERIES: Final = tuple(
 )
 # A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
 _NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+# Never a connection string, which libpq can expand a database's name from.
+_DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 # ADR-020's request body limit, one value for every route.
 MAX_BODY_BYTES: Final = 1024 * 1024
 
@@ -574,10 +576,20 @@ def is_loopback_host(hostname: str) -> bool:
 
 def is_loopback_ip(host: str) -> bool:
     """Whether `host` is a literal loopback IP (bracketed or not), never a name."""
+    ip = _ip_address(host.strip("[]"))
+    return ip is not None and ip.is_loopback
+
+
+def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The literal IP `host` is, `None` for a name or an IP with a scope ID.
+
+    Python takes any text as a scope ID, so `::1%lo,192.0.2.1` would be one address here
+    and two hosts to libpq.
+    """
     try:
-        return ipaddress.ip_address(host.strip("[]")).is_loopback
+        return None if "%" in host else ipaddress.ip_address(host)
     except ValueError:
-        return False
+        return None
 
 
 def parse_loopback_ip_http_origin(raw: str) -> str | None:
@@ -633,7 +645,7 @@ def _is_cloud_sql_iam_url(url: str) -> bool:
         parsed.host is not None
         and _is_remote_host(parsed.host)
         and bool(parsed.username)
-        and bool(parsed.database)
+        and _DATABASE_NAME.fullmatch(parsed.database or "") is not None
         and parsed.password is None
         and query in CLOUD_SQL_QUERIES
     )
@@ -641,9 +653,8 @@ def _is_cloud_sql_iam_url(url: str) -> bool:
 
 def _is_remote_host(host: str) -> bool:
     """One address or DNS name off this machine, never a socket's path or a list of hosts."""
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
+    ip = _ip_address(host)
+    if ip is None:
         return _NAMED_HOST.fullmatch(host) is not None and not is_loopback_host(host)
     return not (ip.is_loopback or ip.is_unspecified)
 

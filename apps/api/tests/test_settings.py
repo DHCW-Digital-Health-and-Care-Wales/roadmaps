@@ -560,6 +560,11 @@ DEV_BAD = {
         {DATABASE: DEV_DATABASE_URL.replace("127.0.0.1", "localhost")},
         [DATABASE],
     ),
+    "a remote database in hosted dev": ({DATABASE: CLOUD_SQL_URL}, [DATABASE]),
+    "a second host in hosted dev's IPv6 scope ID": (
+        {DATABASE: DEV_DATABASE_URL.replace("127.0.0.1", "[::1%lo,192.0.2.1]")},
+        [DATABASE],
+    ),
     "a database URL with a query in hosted dev": (
         {DATABASE: f"{DEV_DATABASE_URL}?host=db.example"},
         [DATABASE],
@@ -643,6 +648,7 @@ CLOUD_SQL_URLS = {
     "the unspecified address, which reaches loopback": (at_host("0.0.0.0"), False),  # noqa: S104
     "a socket's directory": (at_host("%2Fcloudsql%2Fdb"), False),
     "several hosts": (at_host("10.0.0.2,127.0.0.1"), False),
+    "a second host in an IPv6 scope ID": (at_host("[fe80::1%eth0,127.0.0.1]"), False),
     "no host": (at_host(""), False),
     "a password": (at_host("10.0.0.2").replace("@", ":secret@"), False),
     "an empty password": (at_host("10.0.0.2").replace("@", ":@"), False),
@@ -660,6 +666,10 @@ CLOUD_SQL_URLS = {
     "another libpq parameter, empty": (f"{CLOUD_SQL}?{VERIFIED}&host=", False),
     "no login": (at_host("10.0.0.2").replace("editor%40example.iam@", ""), False),
     "no database": (at_host("10.0.0.2").replace("/roadmaps", ""), False),
+    "a connection string for a database": (
+        at_host("10.0.0.2").replace("/roadmaps", "/host=127.0.0.1 sslmode=disable"),
+        False,
+    ),
 }
 
 
@@ -668,37 +678,47 @@ def test_a_cloud_sql_url_names_one_remote_host_and_verifies_it(url: str, *, admi
     assert admits_database_url(url, DatabaseMode.CLOUD_SQL_IAM) is admitted
 
 
-# On Cloud Run, the API's and the migration's refusals: (environment, the settings named).
-ON_CLOUD_RUN_BAD = {
-    "a password's URL in production": ({"DATABASE": URL}, ["DATABASE"]),
-    "libpq's other addresses": (
-        {"DATABASE": CLOUD_SQL_URL, "PGHOSTADDR": "SECRET-PASSWORD", "PGSERVICE": ""},
-        ["PGHOSTADDR", "PGSERVICE"],
+MIGRATION = "ROADMAPS_MIGRATION_DATABASE_URL"
+API_ON_CLOUD_RUN = {**VALID, "K_SERVICE": "roadmaps", DATABASE: CLOUD_SQL_URL}
+MIGRATION_ON_CLOUD_RUN = {"CLOUD_RUN_JOB": "migrate", MIGRATION: CLOUD_SQL_URL}
+LIBPQ_ADDRESSES = {"PGHOSTADDR": "SECRET-PASSWORD", "PGSERVICE": ""}
+# What reads a database's URL on Cloud Run: (its loader, its environment, the settings named).
+CLOUD_RUN_BAD: dict[str, tuple[Callable[[dict[str, str]], object], dict[str, str], list[str]]] = {
+    "the API, a password's URL": (load_settings, {**API_ON_CLOUD_RUN, DATABASE: URL}, [DATABASE]),
+    "the API, libpq's other addresses": (
+        load_settings,
+        {**API_ON_CLOUD_RUN, **LIBPQ_ADDRESSES},
+        list(LIBPQ_ADDRESSES),
     ),
-    "a remote database in hosted dev": (
-        {"DATABASE": CLOUD_SQL_URL, "ROADMAPS_ENV": "dev"},
-        ["DATABASE"],
+    "the migration, a password's URL": (
+        migration_url,
+        {**MIGRATION_ON_CLOUD_RUN, MIGRATION: URL},
+        [MIGRATION],
+    ),
+    "the migration, libpq's other addresses": (
+        migration_url,
+        {**MIGRATION_ON_CLOUD_RUN, **LIBPQ_ADDRESSES},
+        list(LIBPQ_ADDRESSES),
+    ),
+    "the migration, a remote database in hosted dev": (
+        migration_url,
+        {**MIGRATION_ON_CLOUD_RUN, "ROADMAPS_ENV": "dev"},
+        [MIGRATION],
     ),
 }
 
 
 @pytest.mark.parametrize(
-    ("changes", "named"), ON_CLOUD_RUN_BAD.values(), ids=list(ON_CLOUD_RUN_BAD)
+    ("load", "environ", "named"), CLOUD_RUN_BAD.values(), ids=list(CLOUD_RUN_BAD)
 )
-def test_the_api_and_the_migration_refuse_a_database_cloud_run_must_not_reach(
-    changes: dict[str, str], named: list[str]
+def test_cloud_run_refuses_a_database_it_must_not_reach(
+    load: Callable[[dict[str, str]], object], environ: dict[str, str], named: list[str]
 ) -> None:
-    def refused(load: Callable[[dict[str, str]], object], base: dict[str, str], url: str) -> None:
-        environ = {**base, **changes, url: changes["DATABASE"]}
-        del environ["DATABASE"]
-        with pytest.raises(SettingsError) as raised:
-            load(environ)
-        assert raised.value.invalid == [url if name == "DATABASE" else name for name in named]
-        assert "SECRET-PASSWORD" not in str(raised.value)
+    with pytest.raises(SettingsError) as raised:
+        load(environ)
 
-    refused(migration_url, {"CLOUD_RUN_JOB": "migrate"}, "ROADMAPS_MIGRATION_DATABASE_URL")
-    base = HOSTED_DEV_ENVIRON if "ROADMAPS_ENV" in changes else {**VALID, "K_SERVICE": "roadmaps"}
-    refused(load_settings, base, DATABASE)
+    assert raised.value.invalid == named
+    assert "SECRET-PASSWORD" not in str(raised.value)
 
 
 PUBLIC = {

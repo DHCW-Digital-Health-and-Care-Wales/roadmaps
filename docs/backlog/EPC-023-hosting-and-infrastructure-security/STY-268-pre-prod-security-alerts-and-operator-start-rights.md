@@ -40,9 +40,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   privately.
 - **Sign-in and access alerts**: bursts of refused sign-ins, cross-tenant or policy refusals,
   mass session revocations, Cloud Armor denials and `429` spikes.
-- **Operator alerts**: every `platform_audit_log` entry, any change to a platform job or its
-  IAM, any new version of or IAM change on the `/run/roadmaps/platform.json` secret, and any
-  grant of a start right.
+- **Operator alerts**: every `platform_audit_log` entry, every `platform.refused` event from
+  a platform operator job (consider grouping by `execution_id` when grilling: a zero-match
+  `lookup-person` commits an audit row too, but `platform.refused` is its only log event),
+  any change to a platform job or its IAM, any new version of or IAM change on the
+  `/run/roadmaps/platform.json` secret, and any grant of a start right.
 - **Database alerts**: any `cloudsql.instances.restoreBackup` call, `ALLOW_DATA_API` being
   turned on, and a new Cloud SQL user.
 - **Alerts on the controls themselves**, in `pre-prod`, and in `prod`'s project for the
@@ -66,6 +68,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D2** (owner, 2026-12-23): `pre-prod` alerts go to the owner, as responder, and by email to
   a second person until `STY-122` adds DHCW security monitoring. The owner confirmed this
   needs no new Phase 1 sign-off.
+- **D3** (owner, 2026-12-23): alert on every `platform.refused` event from platform operator
+  jobs alongside `platform_audit_log` entries (inherited by `STY-122` for `prod`).
 
 ## Out of scope
 

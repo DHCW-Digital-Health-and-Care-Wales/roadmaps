@@ -485,7 +485,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - **Scheduled jobs**: Cloud Scheduler starts the API's retention purge jobs (transactions,
   sessions, invitations, ADR-018) and scratch expiry (ADR-015) under the purge SA.
 - **Security alerting & assurance**: alerts on bursts of refused sign-ins, cross-tenant or
-  policy refusals, mass session revocations, any `platform_audit_log` entry, Cloud Armor
+  policy refusals, mass session revocations, any `platform_audit_log` entry, any
+  `platform.refused` event from a platform operator job (`STY-268` D3), Cloud Armor
   denials and 429 spikes, sent to the owner and a second person in `pre-prod` first
   (`STY-268` D2) and to DHCW security monitoring in `STY-122`; `security.txt` and
   vulnerability reporting route; mail authentication (SPF, DKIM, DMARC) if email invitations

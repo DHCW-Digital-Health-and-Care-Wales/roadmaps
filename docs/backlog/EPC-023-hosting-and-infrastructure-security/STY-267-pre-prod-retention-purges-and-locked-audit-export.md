@@ -49,10 +49,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   24 hours, and alert when that happens. This is a hard gate before any real invitation. The
   secret must split if lookup rights ever widen beyond full platform operators.
 - **Locked export**: the Data Access audit logs are already on (`STY-256` turns on Cloud
-  SQL's and Secret Manager's, `STY-260` Cloud Run's). Copy the API's structured security events, the
-  platform jobs' post-commit audit events (`STY-104` D12) and Cloud Audit Logs to a
-  `europe-west2` log bucket, and lock it once the copy is proven on synthetic data. Raw
-  request logs stay out unless question 3 says otherwise.
+  SQL's and Secret Manager's, `STY-260` Cloud Run's). Copy the API's structured security events,
+  the platform jobs' post-commit audit events (`STY-104` D12), refused-run
+  (`platform.refused`) events and Cloud Audit Logs to a `europe-west2` log bucket, and lock it
+  once the copy is proven on synthetic data. Raw request logs stay out unless question 3 says
+  otherwise.
 - **Proof on synthetic data**: rows past their age go and newer ones stay; an unread secret
   is destroyed; and for a real job the locked bucket alone shows what it committed and,
   through its `execution_id`, who started it (ADR-019's precondition), including after a
@@ -64,6 +65,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and keep every gate.
 - **D2** (owner, 2026-12-23): this export is the lasting record of the test tenant's sign-ins
   and operator actions once `STY-269` resets the database.
+- **D3** (owner, 2026-12-23): the locked export also copies `platform.refused` events from
+  platform operator jobs, matching `STY-268` D3.
 
 ## Out of scope
 

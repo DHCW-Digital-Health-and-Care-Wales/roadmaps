@@ -1,18 +1,21 @@
 # Delegate work and independent reviews
 
-Give each worker a clear outcome, enough context to act independently and a
-boundary for what they can change. Use the roles and models in `.agents/lanes.md`.
-Name the applicable slim skill or guide in every brief and handoff, including
-rechecks and successor sessions. Keep one writer per file and a shared handoff so
-another session can pick up unfinished work.
+Give each worker an outcome, context and scope. Use `.agents/lanes.md` for roles
+and models. Name the slim skill or guide in every brief and handoff, including
+rechecks. Keep one writer per file and a shared handoff for successor sessions.
 
-Give fresh, read-only reviewers the requirements, evidence and same fixed base and
-head. Leave the checkout stable while they work. Get two independent correctness
-reviews. For changes beyond documentation, add separate Quality and Bloat reviewers.
-Add a security review when security is at stake.
+Give fresh, read-only reviewers the requirements, evidence and same fixed base
+and head. Keep the checkout stable. Get two independent Correctness reviews.
+Beyond docs, add separate Quality and Bloat reviews. Add Security when relevant.
 
-Weigh findings on their evidence. Have fresh reviewers recheck substantive fixes
-and take a fresh look at the whole change if a fix alters runtime behaviour.
+Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
+that reviewer raised a finding above P3/nit in Round 1.
+
+If a fix changes runtime behaviour, add **one final fresh pass** over the whole
+diff in the owning lane, plus Security if a security control changed. Allow
+one recheck per pass on the same terms.
+
+After the cap, triage remaining findings on the evidence. No more review rounds.
 Account for gaps in coverage and unavailable reviewers.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents

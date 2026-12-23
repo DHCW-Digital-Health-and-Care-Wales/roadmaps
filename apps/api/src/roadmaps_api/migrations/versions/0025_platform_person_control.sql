@@ -134,6 +134,53 @@ BEGIN
 END;
 $fn$;
 
+-- Locks the person `find_person_to_change_internal` found, as `create_session` does, and
+-- finds them again: while the lock was awaited, a sign-in may have changed their email, or
+-- the same execution may have committed. Returns why the command changes nobody after all.
+CREATE FUNCTION public.lock_person_to_change_internal(
+    p_found_id uuid,
+    p_action text,
+    p_execution_id text,
+    p_person_id uuid,
+    p_slug text,
+    p_email text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+DECLARE
+    v_again record;
+BEGIN
+    -- The person's own writes in progress do not hold it up.
+    PERFORM 1 FROM public.people AS p WHERE p.id = p_found_id FOR NO KEY UPDATE;
+    SELECT * INTO v_again FROM public.find_person_to_change_internal(
+        p_action, p_execution_id, p_person_id, p_slug, p_email
+    );
+    RETURN CASE
+        WHEN v_again.person_id <> p_found_id THEN 'person.access_changed'
+        ELSE v_again.refusal
+    END;
+END;
+$fn$;
+
+-- The tenants the person has an open invitation from.
+CREATE FUNCTION public.person_inviting_tenants_internal(p_person_id uuid)
+RETURNS uuid[]
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+    SELECT ARRAY(
+        SELECT DISTINCT i.tenant_id FROM public.invitations AS i
+        WHERE i.invited_by_person_id = p_person_id
+          AND i.revoked_at IS NULL
+          AND i.redeemed_at IS NULL
+          AND i.expires_at > now()
+    );
+$fn$;
+
 -- The tenants whose access disabling the person changes: each they are an active member
 -- of, or have an open invitation from.
 CREATE FUNCTION public.person_access_tenants_internal(p_person_id uuid)
@@ -146,11 +193,7 @@ AS $fn$
         SELECT m.tenant_id FROM public.memberships AS m
         WHERE m.person_id = p_person_id AND m.ended_at IS NULL
         UNION
-        SELECT i.tenant_id FROM public.invitations AS i
-        WHERE i.invited_by_person_id = p_person_id
-          AND i.revoked_at IS NULL
-          AND i.redeemed_at IS NULL
-          AND i.expires_at > now()
+        SELECT unnest(public.person_inviting_tenants_internal(p_person_id))
     );
 $fn$;
 
@@ -263,12 +306,18 @@ BEGIN
     WHERE ts.scope = 'access' AND ts.tenant_id = ANY (v_tenant_ids)
     ORDER BY ts.tenant_id
     FOR UPDATE;
-    -- As `create_session` locks them: a sign-in ends before this, or finds them disabled.
-    -- The person's own writes in progress do not hold it up.
-    PERFORM 1 FROM public.people AS p WHERE p.id = v_person_id FOR NO KEY UPDATE;
+    -- From here a sign-in waits, and then finds them disabled.
+    v_refusal := public.lock_person_to_change_internal(
+        v_person_id, 'person.disabled', p_execution_id, p_person_id, p_slug, p_email
+    );
     -- Joining another tenant locks the person as well, so from here they can join none.
-    IF NOT public.person_access_tenants_internal(v_person_id) <@ v_tenant_ids THEN
-        RETURN QUERY SELECT 'person.access_changed', NULL::uuid, NULL::bigint, NULL::uuid[];
+    IF v_refusal IS NULL
+        AND NOT public.person_access_tenants_internal(v_person_id) <@ v_tenant_ids
+    THEN
+        v_refusal := 'person.access_changed';
+    END IF;
+    IF v_refusal IS NOT NULL THEN
+        RETURN QUERY SELECT v_refusal, NULL::uuid, NULL::bigint, NULL::uuid[];
         RETURN;
     END IF;
 
@@ -286,14 +335,7 @@ BEGIN
     FOR v_tenant IN
         SELECT t.id, t.slug
         FROM public.tenants AS t
-        WHERE EXISTS (
-            SELECT 1 FROM public.invitations AS i
-            WHERE i.tenant_id = t.id
-              AND i.invited_by_person_id = v_person_id
-              AND i.revoked_at IS NULL
-              AND i.redeemed_at IS NULL
-              AND i.expires_at > now()
-        )
+        WHERE t.id = ANY (public.person_inviting_tenants_internal(v_person_id))
         ORDER BY t.id
     LOOP
         SELECT cs.change_set_id INTO v_change_set_id
@@ -337,6 +379,11 @@ BEGIN
     FROM public.find_person_to_change_internal(
         'person.enabled', p_execution_id, p_person_id, p_slug, p_email
     ) AS f;
+    IF v_refusal IS NULL THEN
+        v_refusal := public.lock_person_to_change_internal(
+            v_person_id, 'person.enabled', p_execution_id, p_person_id, p_slug, p_email
+        );
+    END IF;
     IF v_refusal IS NOT NULL THEN
         RETURN QUERY SELECT v_refusal, NULL::uuid;
         RETURN;
@@ -384,13 +431,17 @@ BEGIN
     FROM public.find_person_to_change_internal(
         'identity.removed', p_execution_id, p_person_id, p_slug, p_email
     ) AS f;
+    IF v_refusal IS NULL THEN
+        -- From here no session starts with the identity.
+        v_refusal := public.lock_person_to_change_internal(
+            v_person_id, 'identity.removed', p_execution_id, p_person_id, p_slug, p_email
+        );
+    END IF;
     IF v_refusal IS NOT NULL THEN
         RETURN QUERY SELECT v_refusal, NULL::uuid, NULL::uuid, NULL::uuid[];
         RETURN;
     END IF;
 
-    -- As `create_session` locks them, so no session starts with the identity meanwhile.
-    PERFORM 1 FROM public.people AS p WHERE p.id = v_person_id FOR NO KEY UPDATE;
     v_identity_ids := ARRAY(
         SELECT i.id FROM public.identities AS i
         WHERE i.person_id = v_person_id

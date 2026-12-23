@@ -197,6 +197,8 @@ table grants
 - `disable-person` refuses with `person.access_changed`, writing nothing, when the person
   joined a further tenant while it waited for its locks. Taking that
   tenant's lock after the person's could deadlock, so the operator runs it again.
+- Each command that changes someone finds them again once it holds their row, and changes
+  nobody if a sign-in changed the email that chose them meanwhile.
 - Each command that changes someone refuses to apply twice for one execution
   (`execution.already_applied`), as `STY-104` D15's do. S2 and S3's idempotence is between
   executions: a late repeat of a disable cannot undo an enable that followed it.
@@ -205,9 +207,11 @@ table grants
 
 ### Contract for dependents
 
-- **Choosing a person**: `platform/launch.py`'s `PERSON` options with `platform/people.py`'s
-  `_chosen`, and `find_person_to_change_internal` in the database, which also refuses a
-  replayed execution. An email matches any identity of a current or former member of the
+- **Choosing a person**: a new command about one person belongs in
+  `platform/person_commands.py` and `platform/people.py`, which hold the shared options and
+  their checks. In the database, call `find_person_to_change_internal`, which also refuses a
+  replayed execution, then `lock_person_to_change_internal`, which finds them again under
+  the lock. An email matches any identity of a current or former member of the
   tenant, in any domain.
 - **`caller_role_id` and `hold_caller_role_id`** (`repositories/authorisation.py`) read a
   write's own caller, and answer nothing once they are disabled. `active_role_id` reads the
@@ -233,7 +237,7 @@ table grants
   | -------------------------------------- | ------------------------------------------------------------- |
   | `tenant.not_found`, `person.not_found` | Nobody matched. Check the slug, email or ID.                  |
   | `person.ambiguous`                     | Several people matched. Look them up, then use `--person-id`. |
-  | `person.access_changed`                | Their tenants changed meanwhile. Run it again.                |
+  | `person.access_changed`                | Their tenants, or whose email it is, changed. Run it again.   |
   | `identity.not_found`                   | They have no identity from that provider.                     |
   | `identity.ambiguous`                   | They have several from that provider, so none can be chosen.  |
   | `identity.sole_remaining`              | It is their last. Run the command `instead` names.            |
@@ -244,10 +248,10 @@ table grants
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `apps/api/tests/integration/test_platform_people.py` (every tenant, former members, several matches, no subject, an audit row that survives a failed or oversized delivery, audited misses); `apps/api/tests/platform/test_delivery.py` (the quota's boundary)                                         |
-| S2       | `apps/api/tests/integration/test_platform_people.py` (sessions, invitations and memberships, the kept timestamp, the lock order, what was made while it waited); `test_access_change_races.py` (queued and later writes by a disabled caller); `test_roadmap_assignment_writes.py` (a disabled target) |
-| S3       | `apps/api/tests/integration/test_platform_people.py`                                                                                                                                                                                                                                                   |
-| S4       | `apps/api/tests/integration/test_platform_people.py` (the kept history, the sole, missing and ambiguous identity, a session started while it waited, the constraint)                                                                                                                                   |
-| S5       | `apps/api/tests/platform/test_people.py`, `test_launch.py`; `apps/api/tests/integration/test_platform_people.py` (one person, once, and the standing capture test); `test_schema_and_privileges.py` (grants, policies, `roadmaps_app` refused); `scripts/container/verify-image.sh`                    |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_platform_people.py` (every tenant, former members, several matches, no subject, an audit row that survives a failed delivery, audited misses); `apps/api/tests/platform/test_delivery.py` (the quota's boundary)                                                               |
+| S2       | `apps/api/tests/integration/test_platform_people.py` (sessions, invitations and memberships, the kept timestamp, the lock order, what was made while it waited); `test_access_change_races.py` (queued and later writes by a disabled caller); `test_roadmap_assignment_writes.py` (a disabled target)          |
+| S3       | `apps/api/tests/integration/test_platform_people.py`                                                                                                                                                                                                                                                            |
+| S4       | `apps/api/tests/integration/test_platform_people.py` (the kept history, the sole, missing and ambiguous identity, a session started while it waited, the constraint)                                                                                                                                            |
+| S5       | `apps/api/tests/platform/test_people.py`, `test_launch.py`; `apps/api/tests/integration/test_platform_people.py` (one person, once, found again under the lock, and the standing capture test); `test_schema_and_privileges.py` (grants, policies, `roadmaps_app` refused); `scripts/container/verify-image.sh` |

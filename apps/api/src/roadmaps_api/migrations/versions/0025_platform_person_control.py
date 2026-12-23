@@ -28,6 +28,8 @@ INTERNAL: Final = (
     "public.identity_provider_internal(text)",
     "public.find_people_internal(uuid, text, text)",
     "public.find_person_to_change_internal(text, text, uuid, text, text)",
+    "public.lock_person_to_change_internal(uuid, text, text, uuid, text, text)",
+    "public.person_inviting_tenants_internal(uuid)",
     "public.person_access_tenants_internal(uuid)",
 )
 ROUTINES: Final = (

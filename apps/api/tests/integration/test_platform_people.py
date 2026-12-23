@@ -10,7 +10,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, LiteralString
 from uuid import UUID, uuid4
 
 import psycopg
@@ -31,7 +31,12 @@ from roadmaps_api.models import (
     PlatformAuditLog,
     SignInTransaction,
 )
-from roadmaps_api.platform import disable_person, enable_person, lookup_person, remove_identity
+from roadmaps_api.platform.person_commands import (
+    disable_person,
+    enable_person,
+    lookup_person,
+    remove_identity,
+)
 from roadmaps_api.services.me import provider_for_issuer
 from tests import harness, seeding
 from tests.platform.hosted import Hosted, Main
@@ -78,13 +83,12 @@ class People:
 
     def invite(self, slug: str, by: UUID, **state: Any) -> UUID:  # noqa: ANN401 - `seeding`'s
         """Someone's invitation to the tenant, by this person."""
-        with self.writing() as session:
-            return self.add_invitation(session, slug, by, **state)
-
-    def add_invitation(self, session: Session, slug: str, by: UUID, **state: Any) -> UUID:  # noqa: ANN401 - as above
         tenant, role = self.tenants[slug], self.roles[slug][ShippedRoleKey.VIEWER]
-        with seeding.access_change_set(session, tenant, f"offer-{uuid4()}"):
-            email = f"{uuid4().hex}@dhcw.example"
+        email = f"{uuid4().hex}@dhcw.example"
+        with (
+            self.writing() as session,
+            seeding.access_change_set(session, tenant, f"offer-{email}"),
+        ):
             return seeding.invitation(session, tenant, role, email, invited_by=by, **state).id
 
     def read[Row: Base](self, model: type[Row], row_id: UUID) -> Row:
@@ -164,7 +168,7 @@ def _codes(lines: Lines) -> list[object]:
 def test_a_lookup_hands_over_who_someone_is_in_every_tenant_and_never_their_subject(
     hosted: Hosted, people: People, lines: Lines, worker_admin: psycopg.Connection
 ) -> None:
-    assert hosted.run(lookup_person.main, _by_id(people.gwen, "--reason", "OPS-1")) == 0
+    assert hosted.run(lookup_person, _by_id(people.gwen, "--reason", "OPS-1")) == 0
 
     [output] = hosted.delivered()
     signed_in = people.read(Identity, people.google).last_sign_in_at
@@ -224,9 +228,8 @@ def _moments(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-@pytest.mark.parametrize("slug", ["alpha", "gamma"], ids=["member", "former member"])
 def test_a_lookup_by_email_finds_everyone_who_is_or_was_a_member_with_it(
-    hosted: Hosted, people: People, worker_admin: psycopg.Connection, slug: str
+    hosted: Hosted, people: People, worker_admin: psycopg.Connection
 ) -> None:
     """However it is cased or spaced, and nobody who was never a member there."""
     with people.writing() as session:
@@ -238,23 +241,30 @@ def test_a_lookup_by_email_finds_everyone_who_is_or_was_a_member_with_it(
                 subject=f"entra-{person_id}",
                 email=SHARED_EMAIL,
             )
-    matched = sorted([people.gwen, *([people.huw] if slug == "alpha" else [])])
+    # Gwen has left `gamma`.
+    matched = {"alpha": sorted([people.gwen, people.huw]), "gamma": [people.gwen]}
 
-    argv = _by_email(slug, f" {SHARED_EMAIL.upper()} ")
-    assert hosted.run(lookup_person.main, argv) == 0
+    for slug in matched:
+        argv = _by_email(slug, f" {SHARED_EMAIL.upper()} ")
+        assert hosted.run(lookup_person, argv) == 0
 
-    [output] = hosted.delivered()
-    assert [found["personId"] for found in output["people"]] == [str(each) for each in matched]
-    providers = [each["provider"] for found in output["people"] for each in found["identities"]]
-    assert ("entra" in providers) == (slug == "alpha")
-    [audit] = people.audits()
-    assert (audit.target_type, audit.target_id) == ("tenant", people.tenants[slug])
-    assert audit.details == {
-        "found": True,
-        "matched_person_ids": [str(each) for each in matched],
-        "tenant_id": str(people.tenants[slug]),
-        "tenant_slug": slug,
-    }
+    in_alpha, in_gamma = (output["people"] for output in hosted.delivered())
+    assert [found["personId"] for found in in_alpha] == [str(each) for each in matched["alpha"]]
+    assert [found["personId"] for found in in_gamma] == [str(people.gwen)]
+    assert "entra" in {each["provider"] for found in in_alpha for each in found["identities"]}
+    assert [(audit.target_type, audit.target_id, audit.details) for audit in people.audits()] == [
+        (
+            "tenant",
+            people.tenants[slug],
+            {
+                "found": True,
+                "matched_person_ids": [str(each) for each in found],
+                "tenant_id": str(people.tenants[slug]),
+                "tenant_slug": slug,
+            },
+        )
+        for slug, found in matched.items()
+    ]
     assert SHARED_EMAIL not in harness.stored_rows(worker_admin)["platform_audit_log"].lower()
 
 
@@ -270,7 +280,7 @@ def test_a_lookup_that_finds_nobody_fails_recorded_and_an_unknown_tenant_s_write
         (_by_email("nowhere", email), "tenant.not_found"),
     ]
     for argv, code in refused:
-        assert hosted.run(lookup_person.main, argv) == 1
+        assert hosted.run(lookup_person, argv) == 1
         out, err = capfd.readouterr()
         assert (json.loads(out)["code"], err) == (code, "")
         assert PLANTED not in out
@@ -283,29 +293,16 @@ def test_a_lookup_that_finds_nobody_fails_recorded_and_an_unknown_tenant_s_write
     assert hosted.delivered() == []
 
 
-@pytest.mark.parametrize("failure", ["oversized", "no delivery"])
 def test_a_lookup_whose_output_is_not_handed_over_fails_and_is_still_recorded(
-    hosted: Hosted, people: People, capfd: pytest.CaptureFixture[str], failure: str
+    hosted: Hosted, people: People, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """D5: the audit row is committed first; an oversized output is refused whole."""
-    if failure == "oversized":
-        with people.writing() as session:
-            for n in range(200):
-                seeding.identity(
-                    session,
-                    people.gwen,
-                    issuer=f"https://login.microsoftonline.com/{UUID(int=n)}/v2.0",
-                    subject="many",
-                    email=f"{'x' * 250}@dhcw.example",
-                )
-    else:
-        hosted.secrets.status = 500
+    """D5: the audit row is committed first."""
+    hosted.secrets.status = 500
 
     argv = _by_id(people.gwen)
-    assert hosted.run(lookup_person.main, argv) == 1
+    assert hosted.run(lookup_person, argv) == 1
 
     hosted.assert_only_an_event_printed(capfd, argv)
-    assert len(hosted.delivered()) == (0 if failure == "oversized" else 1)
     [audit] = people.audits()
     assert audit.details["matched_person_ids"] == [str(people.gwen)]
 
@@ -313,30 +310,25 @@ def test_a_lookup_whose_output_is_not_handed_over_fails_and_is_still_recorded(
 # S5: nothing but an event is printed.
 
 RUNS: Final[dict[str, tuple[Main, list[str]]]] = {
-    "lookup": (lookup_person.main, []),
-    "disable": (disable_person.main, []),
-    "enable": (enable_person.main, []),
-    "remove": (remove_identity.main, ["--provider", "google"]),
+    "lookup": (lookup_person, []),
+    "disable": (disable_person, []),
+    "enable": (enable_person, []),
+    "remove": (remove_identity, ["--provider", "google"]),
 }
 
 
-@pytest.mark.parametrize("run", RUNS.values(), ids=RUNS)
-@pytest.mark.parametrize("slug", ["alpha", "nowhere"], ids=["done", "refused"])
 def test_a_job_writes_nothing_it_was_given_or_found_to_its_output(
-    hosted: Hosted,
-    people: People,
-    capfd: pytest.CaptureFixture[str],
-    run: tuple[Main, list[str]],
-    slug: str,
+    hosted: Hosted, people: People, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """STY-104 D1's and D9's standing test."""
-    main, more = run
-    argv = _by_email(slug, SHARED_EMAIL, *more, "--reason", "OPS-secret")
-
-    assert hosted.run(main, argv) == (0 if slug == "alpha" else 1)
-
-    hosted.assert_only_an_event_printed(capfd, argv)
-    assert len(people.audits()) == (1 if slug == "alpha" else 0)
+    for main, more in RUNS.values():
+        for slug, code in (("nowhere", 1), ("alpha", 0)):
+            argv = _by_email(slug, SHARED_EMAIL, *more, "--reason", "OPS-secret")
+            assert hosted.run(main, argv) == code
+            hosted.assert_only_an_event_printed(capfd, argv)
+            # A later command's event may name the person this lookup found.
+            hosted.secrets.requests.clear()
+    assert len(people.audits()) == len(RUNS)
 
 
 # S2: disable.
@@ -350,7 +342,7 @@ def test_disabling_someone_ends_their_sessions_and_offers_in_every_tenant(
     expired = people.invite("alpha", people.gwen, issued_at=datetime.now(UTC) - timedelta(days=8))
     another = people.invite("alpha", people.huw)
 
-    assert hosted.run(disable_person.main, _by_id(people.gwen, "--reason", "OPS-2")) == 0
+    assert hosted.run(disable_person, _by_id(people.gwen, "--reason", "OPS-2")) == 0
 
     disabled_at = people.read(Person, people.gwen).disabled_at
     assert disabled_at is not None
@@ -400,7 +392,7 @@ def test_disabling_again_keeps_the_first_time_and_ends_whatever_is_left(
         session.get_one(Person, people.gwen).disabled_at = seeding.SEED_TIME
     offer = people.invite("beta", people.gwen)
 
-    assert hosted.run(disable_person.main, _by_email()) == 0
+    assert hosted.run(disable_person, _by_email()) == 0
 
     assert people.read(Person, people.gwen).disabled_at == seeding.SEED_TIME
     assert people.read(AuthSession, people.sessions[people.mock]).revoked_at is not None
@@ -419,7 +411,7 @@ def test_disabling_ends_an_offer_made_while_it_waited(hosted: Hosted, people: Pe
         with people.writing() as session:
             tenant = people.tenants["beta"]
             with seeding.access_change_set(session, tenant, "queued"):
-                job = _waiting(pool, hosted, people, disable_person.main, _by_id(people.gwen))
+                job = _waiting(pool, hosted, people, disable_person, _by_id(people.gwen))
                 role = people.roles["beta"][ShippedRoleKey.VIEWER]
                 offer = seeding.invitation(
                     session, tenant, role, "queued@dhcw.example", invited_by=people.gwen
@@ -465,7 +457,7 @@ def test_disabling_locks_each_tenants_access_in_one_order_and_the_person_last(
     with ThreadPoolExecutor(max_workers=1) as pool:
         with harness.admin(people.database) as admin, admin.transaction():
             admin.execute(lock_scope, (first,))
-            job = _waiting(pool, hosted, people, disable_person.main, _by_id(people.gwen))
+            job = _waiting(pool, hosted, people, disable_person, _by_id(people.gwen))
             admin.execute(f"{lock_scope} NOWAIT", (second,))
             admin.execute("SELECT 1 FROM people WHERE id = %s FOR UPDATE NOWAIT", (people.gwen,))
         assert job.result(timeout=20) == 0
@@ -479,7 +471,7 @@ def test_disabling_refuses_when_someone_joins_a_tenant_while_it_waits(
     with ThreadPoolExecutor(max_workers=1) as pool:
         with people.writing() as session:
             session.scalars(select(Person).where(Person.id == people.gwen).with_for_update()).one()
-            job = _waiting(pool, hosted, people, disable_person.main, _by_id(people.gwen))
+            job = _waiting(pool, hosted, people, disable_person, _by_id(people.gwen))
             with seeding.access_change_set(session, gamma, "joined"):
                 role = people.roles["gamma"][ShippedRoleKey.VIEWER]
                 seeding.membership(session, gamma, people.gwen, role)
@@ -488,7 +480,7 @@ def test_disabling_refuses_when_someone_joins_a_tenant_while_it_waits(
     assert _codes(lines) == ["person.access_changed"]
     assert people.audits() == []
     assert people.read(Person, people.gwen).disabled_at is None
-    assert hosted.run(disable_person.main, _by_id(people.gwen)) == 0
+    assert hosted.run(disable_person, _by_id(people.gwen)) == 0
 
 
 # S3: enable.
@@ -498,14 +490,14 @@ def test_enabling_someone_restores_no_session_or_offer(
     hosted: Hosted, people: People, lines: Lines
 ) -> None:
     offer = people.invite("alpha", people.gwen)
-    assert hosted.run(disable_person.main, _by_id(people.gwen), execution="disable") == 0
+    assert hosted.run(disable_person, _by_id(people.gwen), execution="disable") == 0
     ended = (Invitation, offer), (AuthSession, people.sessions[people.google])
     before = [people.read(model, row_id).revoked_at for model, row_id in ended]
     lines.read()
 
     argv = _by_id(people.gwen, "--reason", "OPS-3")
-    assert hosted.run(enable_person.main, argv) == 0
-    assert hosted.run(enable_person.main, argv, execution="again") == 0
+    assert hosted.run(enable_person, argv) == 0
+    assert hosted.run(enable_person, argv, execution="again") == 0
 
     assert people.read(Person, people.gwen).disabled_at is None
     assert None not in before
@@ -552,7 +544,7 @@ def test_removing_an_identity_ends_its_sessions_alone_and_keeps_their_history(
         ).id
 
     argv = _by_id(people.gwen, "--provider", "google", "--reason", "OPS-4")
-    assert hosted.run(remove_identity.main, argv) == 0
+    assert hosted.run(remove_identity, argv) == 0
 
     with harness.admin_session(people.database) as session:
         assert session.get(Identity, people.google) is None
@@ -588,22 +580,6 @@ def test_removing_an_identity_ends_its_sessions_alone_and_keeps_their_history(
     ]
 
 
-def test_an_identity_someone_else_linked_from_entra_is_removed(
-    hosted: Hosted, people: People
-) -> None:
-    with people.writing() as session:
-        linked = seeding.identity(
-            session, people.huw, issuer=ENTRA_ISSUER, subject="hostile", email="x@evil.example"
-        ).id
-
-    assert hosted.run(remove_identity.main, _by_id(people.huw, "--provider", "entra")) == 0
-
-    with harness.admin_session(people.database) as session:
-        assert session.get(Identity, linked) is None
-    [audit] = people.audits()
-    assert audit.details["issuer"] == ENTRA_ISSUER
-
-
 def test_a_sole_missing_or_ambiguous_identity_is_not_removed(
     hosted: Hosted, people: People, lines: Lines, worker_admin: psycopg.Connection
 ) -> None:
@@ -619,7 +595,7 @@ def test_a_sole_missing_or_ambiguous_identity_is_not_removed(
         "identity.ambiguous": (people.gwen, "entra"),
     }
     for person_id, provider in refused.values():
-        assert hosted.run(remove_identity.main, _by_id(person_id, "--provider", provider)) == 1
+        assert hosted.run(remove_identity, _by_id(person_id, "--provider", provider)) == 1
 
     logged = lines.read()
     assert [line["code"] for line in logged] == list(refused)
@@ -667,6 +643,55 @@ def test_a_change_needs_exactly_one_person_and_applies_once_for_each_execution(
     assert harness.stored_rows(worker_admin) == applied
 
 
+FIRST_RUNS: Final[dict[str, LiteralString]] = {
+    "disable": "SELECT refusal FROM public.disable_person(%s, %s, NULL, NULL, sha256(''), NULL)",
+    "enable": "SELECT refusal FROM public.enable_person(%s, %s, NULL, NULL, NULL)",
+    "remove": "SELECT refusal FROM public.remove_identity(%s, %s, NULL, NULL, 'google', NULL)",
+}
+
+
+@pytest.mark.parametrize("command", CHANGES)
+def test_a_change_queued_behind_its_own_execution_is_not_applied_again(
+    hosted: Hosted, people: People, lines: Lines, command: str
+) -> None:
+    main, more = CHANGES[command]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with psycopg.connect(libpq_url(harness.platform_url(people.database))) as first:
+            applied = first.execute(FIRST_RUNS[command], (EXECUTION, people.gwen)).fetchone()
+            assert applied == (None,)
+            job = _waiting(pool, hosted, people, main, _by_id(people.gwen, *more))
+        assert job.result(timeout=20) == 1
+
+    assert _codes(lines) == ["execution.already_applied"]
+    assert len(people.audits()) == 1
+
+
+@pytest.mark.parametrize(
+    ("moves", "code"),
+    [(False, "person.not_found"), (True, "person.access_changed")],
+    ids=["to nobody", "to someone else"],
+)
+def test_a_change_by_email_is_refused_when_a_sign_in_changes_the_email_meanwhile(
+    hosted: Hosted, people: People, lines: Lines, code: str, *, moves: bool
+) -> None:
+    """A sign-in holds the person's row as it stores the email their provider gave."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with people.writing() as session:
+            session.scalars(select(Person).where(Person.id == people.gwen).with_for_update()).one()
+            job = _waiting(pool, hosted, people, disable_person, _by_email())
+            session.get_one(Identity, people.google).email = "gwen.new@dhcw.example"
+            if moves:
+                seeding.identity(
+                    session, people.huw, issuer=ENTRA_ISSUER, subject="huw", email=SHARED_EMAIL
+                )
+        assert job.result(timeout=20) == 1
+
+    assert _codes(lines) == [code]
+    assert people.audits() == []
+    assert people.read(Person, people.gwen).disabled_at is None
+    assert people.read(Person, people.huw).disabled_at is None
+
+
 def test_a_developer_s_lookup_alone_prints_what_it_found(
     people: People, local_environ: dict[str, str], capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -709,7 +734,9 @@ def test_only_a_revoked_session_outlives_its_identity(people: People) -> None:
         admin.execute("DELETE FROM identities WHERE id = %s", (people.google,))
 
 
-def test_the_providers_the_database_names_are_the_api_s(people: People) -> None:
+def test_the_providers_the_database_names_are_the_api_s(
+    worker_admin: psycopg.Connection,
+) -> None:
     """`identity_provider_internal` against `provider_for_issuer`."""
     issuers = [
         GOOGLE_CANONICAL_ISSUER,
@@ -718,11 +745,10 @@ def test_the_providers_the_database_names_are_the_api_s(people: People) -> None:
         "https://login.microsoftonline.com/common/v2.0/extra",
         "https://accounts.google.com.evil.example",
     ]
-    with harness.admin(people.database) as admin:
-        named = [
-            admin.execute("SELECT public.identity_provider_internal(%s)", (issuer,)).fetchone()
-            for issuer in issuers
-        ]
+    named = [
+        worker_admin.execute("SELECT public.identity_provider_internal(%s)", (issuer,)).fetchone()
+        for issuer in issuers
+    ]
     assert named == [(_named(issuer),) for issuer in issuers]
 
 

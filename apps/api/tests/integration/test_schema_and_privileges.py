@@ -652,6 +652,8 @@ INTERNAL_PLATFORM_ROUTINES = frozenset(
         "identity_provider_internal(text)",
         "find_people_internal(uuid,text,text)",
         "find_person_to_change_internal(text,text,uuid,text,text)",
+        "lock_person_to_change_internal(uuid,text,text,uuid,text,text)",
+        "person_inviting_tenants_internal(uuid)",
         "person_access_tenants_internal(uuid)",
     }
 )

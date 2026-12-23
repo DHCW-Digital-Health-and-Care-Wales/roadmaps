@@ -61,7 +61,7 @@ before each UI story) when this epic is planned:_
 
 ## Shared assumptions and contracts
 
-Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts to be delivered by
+Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts of
 [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) (`STY-103`–`STY-107`,
 `STY-109`) and [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–
 `STY-113`), requiring no schema, API or URL breaking changes.

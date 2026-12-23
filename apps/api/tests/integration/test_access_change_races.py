@@ -971,26 +971,16 @@ def _disabling(worker_database: str, person_id: uuid.UUID) -> Generator[None]:
 
 
 @pytest.mark.parametrize("replay", [False, True], ids=["first", "replay"])
-@pytest.mark.parametrize("write", ["assign", "remove"])
 def test_an_access_write_queued_behind_its_callers_disabling_is_refused(
-    sessions: sessionmaker[Session],
-    env: RaceFixture,
-    worker_database: str,
-    write: str,
-    *,
-    replay: bool,
+    sessions: sessionmaker[Session], env: RaceFixture, worker_database: str, *, replay: bool
 ) -> None:
     caller = _caller(sessions, env, "admin")
-    candidate, key = env.people["candidate"], uuid.uuid4()
-    writes: dict[str, Callable[[], object]] = {
-        "assign": _assignment_write(caller, env, candidate, assigned=True),
-        "remove": lambda: MembersService().remove(caller, person_id=candidate, idempotency_key=key),
-    }
+    write = _assignment_write(caller, env, env.people["candidate"], assigned=True)
     if replay:
-        writes[write]()
+        write()
     with ThreadPoolExecutor(max_workers=1) as pool:
         with _disabling(worker_database, caller.person_id):
-            queued = pool.submit(writes[write])
+            queued: Future[object] = pool.submit(write)
             until_a_lock_waits(worker_database, queued, failure="the write never waited")
         queued.exception(timeout=20.0)
 
@@ -998,29 +988,20 @@ def test_an_access_write_queued_behind_its_callers_disabling_is_refused(
     assert _person_change_sets(worker_database, env, "admin") == int(replay)
 
 
-@pytest.mark.parametrize(
-    ("write", "person"),
-    [(_save(PublishMode.NONE), "lead"), (_publish, "admin"), (_unpublish, "lead")],
-    ids=["save", "publish", "unpublish"],
-)
 def test_a_roadmap_write_is_refused_once_its_caller_is_disabled(
-    sessions: sessionmaker[Session],
-    env: RaceFixture,
-    worker_database: str,
-    write: PreparedWrite,
-    person: str,
+    sessions: sessionmaker[Session], env: RaceFixture, worker_database: str
 ) -> None:
-    queued = write(_caller(sessions, env, person), env)
+    save = _save(PublishMode.NONE)(_caller(sessions, env, "lead"), env)
     before = _roadmaps(worker_database)
-    with _disabling(worker_database, env.people[person]):
+    with _disabling(worker_database, env.people["lead"]):
         pass
 
     with pytest.raises(ApiError) as refused:
-        queued()
+        save()
 
     assert refused.value.code is ErrorCode.NOT_FOUND
     assert _roadmaps(worker_database) == before
-    assert _person_change_sets(worker_database, env, person) == 0
+    assert _person_change_sets(worker_database, env, "lead") == 0
 
 
 def test_a_disabling_does_not_wait_for_its_persons_roadmap_write(

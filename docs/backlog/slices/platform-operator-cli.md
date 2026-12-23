@@ -50,10 +50,10 @@ The last two build on `STY-104`'s runner and `STY-254`'s shared Cloud SQL IAM DB
 hosted URL validator, scoped metadata-token helper and connect-only cold-VPC retry. All five
 run locally and need no GCP credentials.
 
-The infrastructure track is what remains, starting with `STY-255`: `pre-prod`'s foundation Terraform (`STY-256`),
-then its first live session (`STY-264`, granting all five caller roles and taking the
-`europe-west2` clean-empty baseline backup) and the edge and platform-jobs Terraform
-(`STY-257`, `STY-260`). `STY-258` joins both tracks, deploying and migrating the application
+The infrastructure track is what remains, starting with `STY-255`: `pre-prod`'s foundation
+Terraform (`STY-256`), then its first live session (`STY-264`, granting all five caller
+roles and taking the `europe-west2` clean-empty baseline backup) and the edge and
+platform-jobs Terraform (`STY-257`, `STY-260`). `STY-258` joins both tracks, deploying and migrating the application
 and proving the edge live, before the live zero-real-data CLI + CDN `200` + clean-reset
 proof (`STY-261`).
 

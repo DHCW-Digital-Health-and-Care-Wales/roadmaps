@@ -8,7 +8,9 @@ found, so nothing is disclosed, and nobody is searched for, unrecorded (D5).
 
 import json
 import logging
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Final
 from uuid import UUID
 
@@ -23,9 +25,6 @@ from roadmaps_api.services.me import IdentityProvider
 from roadmaps_api.text import trim
 
 logger = logging.getLogger(__name__)
-
-LOOKUP_REQUIRES: Final = ("database_url", "operator_output_secret")
-CHANGE_REQUIRES: Final = ("database_url",)
 
 _LOOKUP_PERSON: Final = text(
     "SELECT refusal, people FROM public.lookup_person("
@@ -104,7 +103,7 @@ def remove_identity(job: Job) -> None:
     provider = job.launch.arguments["--provider"]
     # Entra too, which nobody may be invited with yet: one linked to them by someone else
     # is removed here (ADR-018 _Linking identities and the move to Entra_).
-    chosen = _chosen(job, **{"--provider": provider in set(IdentityProvider)})
+    chosen = _chosen(job, {"--provider": provider in set(IdentityProvider)})
     try:
         removed = _change(job, _REMOVE_IDENTITY, chosen, provider=provider)
     except PlatformRefusedError as error:
@@ -123,7 +122,7 @@ def remove_identity(job: Job) -> None:
     )
 
 
-def _chosen(job: Job, **others: bool) -> _Chosen:
+def _chosen(job: Job, others: Mapping[str, bool] = MappingProxyType({})) -> _Chosen:
     """The arguments, or `InvalidArgumentsError` naming every one refused.
 
     `others` says which of the command's own are valid.
@@ -170,3 +169,12 @@ def _parameters(job: Job, chosen: _Chosen) -> dict[str, object]:
         "email": chosen.email,
         "reason": chosen.reason,
     }
+
+
+# What each command runs, and the settings it needs.
+COMMANDS: Final[Mapping[str, tuple[Callable[[Job], None], Sequence[str]]]] = {
+    "lookup-person": (lookup_person, ("database_url", "operator_output_secret")),
+    "disable-person": (disable_person, ("database_url",)),
+    "enable-person": (enable_person, ("database_url",)),
+    "remove-identity": (remove_identity, ("database_url",)),
+}

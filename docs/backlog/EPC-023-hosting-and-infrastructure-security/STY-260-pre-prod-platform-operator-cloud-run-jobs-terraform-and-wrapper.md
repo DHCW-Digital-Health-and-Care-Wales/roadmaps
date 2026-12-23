@@ -93,16 +93,23 @@ manages its `google_secret_manager_secret_version` with `create_before_destroy =
 containing a JSON object with **exactly** the four required string keys (`database_url`,
 `editor_origin` equal to `https://${var.editor_host}`, `google_allowed_hd`, and
 `operator_output_secret` equal to
-`projects/${var.project_id}/secrets/platform-operator-output`), and binds
+`projects/${var.project_id}/secrets/platform-operator-output`), exposes the non-confidential
+config JSON in a non-sensitive output or `terraform_data` so reviewed `terraform plan`
+diffs show config changes rather than `(sensitive value)`, and binds
 `roles/secretmanager.secretAccessor` authoritatively to the `platform` service account
 alone
-**And** the platform module provisions `platform-operator-output` as a standard
-`google_secret_manager_secret` (`user_managed` replication exclusively in `europe-west2`,
-no `version_destroy_ttl`), binds `roles/secretmanager.secretVersionAdder` authoritatively
-to the `platform` service account alone, and binds empty authoritative `members = []` on
-both `roles/secretmanager.secretAccessor` and `roles/secretmanager.secretVersionManager`
-so the `platform` service account can never read it and any unconditional standing operator
-grant is removed on apply (leaving conditional time-bound grants intact).
+**And** the platform module defines the minimal project custom operator output role
+(`roadmapsPlatformOutputReader`: `secretmanager.versions.list`,
+`secretmanager.versions.get`, `secretmanager.versions.access`,
+`secretmanager.versions.destroy` — zero `versions.add`), provisions
+`platform-operator-output` as a standard `google_secret_manager_secret` (`user_managed`
+replication exclusively in `europe-west2`, no `version_destroy_ttl`), binds
+`roles/secretmanager.secretVersionAdder` authoritatively to the `platform` service account
+alone, and binds empty authoritative `members = []` on `roadmapsPlatformOutputReader`,
+`roles/secretmanager.secretAccessor` and `roles/secretmanager.secretVersionManager` so the
+`platform` service account can never read it and Terraform removes any unconditional grant
+of those three named roles on apply (leaving conditional time-bound grants intact; other
+roles and inherited grants are caught by S5's inventory check).
 
 ### S4: Reusable `infra/modules/platform-operator/` module defines all seven hardened Cloud Run v2 Jobs behind a Stage 5 guard (D7)
 
@@ -138,14 +145,20 @@ single-command `google_cloud_run_v2_job` resources (`roadmaps-create-tenant`,
 **Then** every check passes with zero Google credentials and zero internal identifiers
 **And** `docs/operations/google-cloud-hosting.md` updates `pre-prod`'s stage table and
 apply procedure to add Stage 5 (`platform_image`), adds `roles/logging.admin` to Stage 1
-(keeping `roles/dns.admin` out of Stage 1 and in Stages 4–5), updates Stage 2's Data API
-audit read-back to pass `--bucket=audit-logs`, updates resource counts, documents the
-direct/project/ancestor secret-reader check for `platform-config` and
-`platform-operator-output` (matching `google-client-secret`'s pattern), notes that
-`platform_image` must not require a newer database schema than `migration_image` has
-applied, notes safe re-apply on first-apply IAM eventual consistency, and states that
-revoking start rights (not setting `platform_image = null`, which `deletion_protection`
-refuses) is the off-switch.
+(keeping `roles/dns.admin` out of Stage 1 and in Stages 4–5), splits Stage 2's Data API
+audit read-back into two queries — Admin Activity (`cloudsql.instances.update`) and Data
+Access (`cloudsql.instances.executeSql`, `cloudsql.users.*` with `--bucket=audit-logs
+--location="$REGION" --view=_AllLogs`) so Data API toggles, user changes and SQL requests
+all remain visible — updates resource counts, documents verifying zero `0.0.0.0/0` routes
+on `roadmaps` (and deleting an existing default route by hand if `STY-264` created the VPC
+before `STY-260` merged), documents the direct/project/ancestor secret-reader check for
+`platform-config` and `platform-operator-output` and the `logging.views.access` reader
+check for `audit-logs` (matching `google-client-secret`'s and `request-logs`'s patterns),
+notes the expected `create_before_destroy` replacement of `platform-config`'s version when
+inputs intentionally change, notes that `platform_image` must not require a newer database
+schema than `migration_image` has applied, notes safe re-apply on first-apply IAM eventual
+consistency, and states that revoking start rights (not setting `platform_image = null`,
+which `deletion_protection` refuses) is the off-switch.
 
 ## Tests
 
@@ -163,11 +176,13 @@ refuses) is the off-switch.
 ## Decisions
 
 - **D1** (owner, 2026-12-22, with Opus): split `pre-prod` platform jobs Terraform and the
-  operator wrapper out of `STY-122` so they can build ahead of `STY-121`'s `prod` rollout;
-  keep the ~24-hour unread Secret Manager version cleanup/alert backstop as a hard gate
-  before real invitations or lookup hits.
-- **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole until grilling
-  decides whether the operator wrapper splits from the Terraform.
+  shellchecked `infra/scripts/run-platform-job.sh` wrapper out of `STY-122` so they can
+  build ahead of `STY-121`'s `prod` rollout; keep the ~24-hour unread Secret Manager
+  version cleanup/alert backstop in `STY-122` (hard gate before real invitations or lookup
+  hits) while the wrapper warns on leftover enabled versions before and after each run.
+- **D2** (owner, 2026-12-23, refine-sizing 3a): keep this story whole for now. Its grilling
+  decides whether `infra/scripts/run-platform-job.sh` and its shell tests split from the
+  Terraform, since the wrapper needs only the CLIs' post-commit log and payload contract.
 - **D3** (owner, 2026-12-23): D1's unread-version backstop moves from `STY-122` to `STY-267`
   for `pre-prod`. It is still a hard gate before real invitations or lookup hits.
 - **D4** (owner, 2026-12-23, grilling R1 #1a, with Opus; settles Q1): use a dedicated `/26`
@@ -187,12 +202,14 @@ refuses) is the off-switch.
   source-IP logging.
 - **D6** (owner, 2026-12-23, grilling R1 #3a, with Opus; amends `ADR-019`): Terraform
   manages `platform-config`'s Secret Manager version (`create_before_destroy = true`,
-  pinned by exact numeric version in every job, never `latest`) because all four keys are
-  non-confidential values already in Terraform state, removing `platform_config_version`
-  and `STY-261`'s two-step apply; no runtime or operator SA holds `secretVersionAdder`
-  (only `STY-265`'s bounded apply identity will). `platform-operator-output` binds
-  `secretVersionAdder` to `platform` SA and empty authoritative bindings on
-  `secretAccessor` and `secretVersionManager`.
+  pinned by exact numeric version in every job, never `latest`, with a non-sensitive diff
+  output for reviewed plans) because all four keys are non-confidential values already in
+  Terraform state, removing `platform_config_version` and `STY-261`'s two-step apply; no
+  runtime or operator SA holds standing write access (time-bound operator apply creates
+  versions until `STY-265` grants its bounded apply identity add/get/destroy on
+  `platform-config` alone). `platform-operator-output` binds `secretVersionAdder` to
+  `platform` SA and empty authoritative bindings on the custom
+  `roadmapsPlatformOutputReader` role, `secretAccessor` and `secretVersionManager`.
 - **D7** (owner, 2026-12-23, grilling R1 #4a, with Opus): extract a reusable
   `infra/modules/platform-operator/` module (subnet, `/30` route, private DNS zone,
   firewall rule, both secrets + IAM, and all seven Cloud Run v2 Jobs) gated in
@@ -216,8 +233,12 @@ Audited at `ce42f6f51`:
   in `infra/envs/pre-prod/database.tf` and added the direct/project/ancestor secret-reader
   check pattern to `docs/operations/google-cloud-hosting.md` under
   _Set or rotate the Google sign-in secret_.
-- `google_compute_network.delete_default_routes_on_create` is `ForceNew` (replaces the VPC
-  if changed after apply); `pre-prod` has not yet been applied live (`STY-264`).
+- `google_compute_network.delete_default_routes_on_create` in provider `8.12.0`
+  (`resource_compute_network.go`) runs on network **creation only** and is **not**
+  `ForceNew` (an update records `true` in state without deleting an existing `0.0.0.0/0`
+  route). If `STY-264` creates `roadmaps` before `STY-260` merges, S5's runbook deletes
+  the default `0.0.0.0/0` route by hand and verifies `gcloud compute routes list` shows
+  none.
 - `google_cloud_run_v2_job.deletion_protection` defaults to `true` in provider `8.12.0`.
 - Cloud Run Direct VPC Egress `PRIVATE_RANGES_ONLY` treats `199.36.153.4/30` as internal,
   so the private DNS zone for `secretmanager.googleapis.com.` carries an inline comment

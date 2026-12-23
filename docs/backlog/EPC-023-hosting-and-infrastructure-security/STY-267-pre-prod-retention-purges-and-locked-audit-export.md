@@ -11,7 +11,7 @@
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
   live half)
 - **Binding ADRs**: ADR-015, ADR-018 §Records and retention, ADR-019 §Platform operators,
-  §STY-102 amendments & §STY-104 / STY-259 amendments, ADR-020
+  §STY-102 amendments, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020
 
 ## Summary
 

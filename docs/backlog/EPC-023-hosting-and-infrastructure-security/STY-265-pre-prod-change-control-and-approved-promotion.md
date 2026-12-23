@@ -95,8 +95,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Bounded `terraform apply`** of `infra/bootstrap-env/` and `infra/envs/pre-prod/`: a
   reviewed saved plan from a commit on `main`, never a local working tree under a standing
   personal credential, with each state bucket's readers and writers named and no secret value
-  in state; its bounded apply identity holds `roles/secretmanager.secretVersionAdder` on
-  `platform-config` alone (`STY-260` D6).
+  in state; its bounded apply identity holds version add, get and destroy (and access if
+  drift detection is chosen at grilling; exact role settled here) on `platform-config`
+  alone (`STY-260` D6).
 - **`pre-prod` guard rails**: `policy-check` with no waived policy (`STY-121` D6, D7), a
   budget alert, and alerts on any change to project IAM, an approval setting or Cloud DNS.
 - **The same three controls in `prod`'s project**, because its DNS zone delegates
@@ -118,9 +119,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   The webhook is used instead of a GitHub-connected release trigger, which would publish
   `pre-prod`'s project ID on public checks for good and put a GitHub token in that project.
 - **D3** (owner, 2026-12-23, `STY-260` D4 & D6): `pre-prod`'s bounded `terraform apply`
-  identity will need `roles/secretmanager.secretVersionAdder` on `platform-config` alone
-  (Terraform manages its non-confidential JSON versions), and adding Cloud NAT for editor
-  egress will add a custom `0.0.0.0/0` route since `google_compute_network.this` sets
+  identity will need version add, get and destroy (and access if drift detection is chosen
+  at grilling) on `platform-config` alone — `secretVersionAdder` alone cannot refresh or
+  destroy rotated versions — and adding Cloud NAT for editor egress will add a custom
+  `0.0.0.0/0` route since `google_compute_network.this` sets
   `delete_default_routes_on_create = true`.
 
 ## Out of scope

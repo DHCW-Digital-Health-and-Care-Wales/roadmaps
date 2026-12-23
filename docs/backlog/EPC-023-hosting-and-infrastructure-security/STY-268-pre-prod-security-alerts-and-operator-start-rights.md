@@ -1,7 +1,7 @@
 # STY-268: `pre-prod` security alerts and operator start rights
 
 - **Status**: Placeholder — split from `STY-122` (2026-12-23); promotes to `Needs grilling`
-  once `STY-260` is delivered and DHCW chooses the operator access model
+  once `STY-260` and `STY-270` are delivered and DHCW chooses the operator access model
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -27,9 +27,9 @@ are in place before `pre-prod` holds real data. DHCW security monitoring and `pr
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-260` is delivered and DHCW chooses the **operator access
-model**: time-limited grants (Privileged Access Manager) or a documented two-person grant
-(ADR-019 _STY-102 amendments_).
+Promotes to `Needs grilling` once `STY-260` and `STY-270` are delivered and DHCW chooses
+the **operator access model**: time-limited grants (Privileged Access Manager) or a
+documented two-person grant (ADR-019 _STY-102 amendments_).
 
 ## Rough shape of the work
 
@@ -55,15 +55,19 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   exclusions, log buckets or the Data Access audit-log settings, to alert policies,
   notification channels or log-based metrics, and to the promotion trigger or its secret, so
   nobody can quietly switch off the record or the warning. `policy-check` also asserts that
-  they exist.
+  they exist. Because `STY-260` D5 excludes `cloudaudit.googleapis.com/data_access` from
+  `_Default` (routing it to `audit-logs`), verify live at grilling/proof whether
+  log-matched alerts (`condition_matched_log`) fire on Data Access entries excluded from
+  `_Default`, or build those alerts as log-based metrics on `audit-logs`.
 - **Routing for other stories' alerts**: `STY-265`'s started-promotion, IAM, approval and
   DNS change alerts, `prod`'s project included, and `STY-267`'s purge and unread-secret alerts.
 - **Start rights**: replace `STY-261`'s temporary operator grants with the chosen model,
   covering job start (`run.jobs.get`, `run.jobs.run`, `run.jobs.runWithOverrides`,
-  `run.executions.get`), custom list/get/access/destroy on `platform-operator-output` for
-  output-producing runs only (never `roles/secretmanager.secretVersionManager`, and zero
-  Secret Manager grant for the four audit-only commands per `STY-270` D4), and `STY-261`'s
-  reset role; and finish the break-glass runbook beside `infra/scripts/run_platform_job.py`.
+  `run.executions.get`), `STY-260`'s custom `roadmapsPlatformOutputReader`
+  (list/get/access/destroy) on `platform-operator-output` for output-producing runs only
+  (never `roles/secretmanager.secretVersionManager`, and zero Secret Manager grant for the
+  four audit-only commands per `STY-270` D4), and `STY-261`'s reset role; and finish the
+  break-glass runbook beside `infra/scripts/run_platform_job.py`.
 - **Proof on synthetic data**: trigger each alert once and confirm both people receive it;
   confirm an expired grant cannot start a job.
 

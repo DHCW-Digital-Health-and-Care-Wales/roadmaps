@@ -46,19 +46,19 @@ _Synced through: STY-260 / STY-270 amendments (2026-12-23); sections below are a
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
   Hosted jobs run isolated (`python -I` in immutable `command`, `args` unset, refusing
-  unless `sys.flags.isolated == 1`), refuse all `ROADMAPS_*` env vars, allow-list exact
-  Cloud Run runtime vars (`HOME=/nonexistent`) plus baked image vars, write `'access'`
-  change sets on tenant-access mutations (`create-tenant`, `invite-admin`,
-  `revoke-invitation`, `disable-person`), mount Terraform-managed pinned-version
-  `/run/roadmaps/platform.json` (never `latest`; zero runtime/operator
-  `secretVersionAdder`), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver Admin
-  links and `lookup-person` metadata out of band via `europe-west2`
-  `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
-  `stdout`/`stderr`, tested), omit emails from `platform_audit_log.details`, and join
-  execution IDs to Cloud Audit Logs in dedicated restricted `audit-logs` (2-year locked in
-  `STY-267`). No DB gate blocks `invite-admin`; JIT/two-person IAM, audit logs and
-  `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse. `pre-prod` resets end
-  before `dhcw` (`STY-269`).
+  unless `sys.flags.isolated == 1`), refuse `ROADMAPS_*` env vars, allow-list exact Cloud
+  Run runtime vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change
+  sets on tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
+  `disable-person`), mount Terraform-managed pinned-version `/run/roadmaps/platform.json`
+  (never `latest`; zero runtime/operator `secretVersionAdder`), read `CLOUD_RUN_EXECUTION`
+  strictly (no CLI flag), deliver Admin links and `lookup-person` metadata via same-project
+  `europe-west2` `platform-operator-output` (`execution_id`, `command`, write-only adder
+  IAM, never `stdout`/`stderr`, tested), omit emails from `platform_audit_log.details`,
+  join execution IDs to Cloud Audit Logs in dedicated restricted `audit-logs` (2-year
+  locked in `STY-267`), and use `run_platform_job.py` (no auto-opening unrelated versions;
+  output-only leftover warnings). No DB gate blocks `invite-admin`; JIT/two-person IAM,
+  audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
+  `pre-prod` resets end before `dhcw` (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -442,12 +442,15 @@ rest stands.
   Terraform state, Terraform manages `platform-config`'s Secret Manager version
   (`create_before_destroy = true`) and pins its exact numeric version on all seven jobs
   (never `latest`), removing out-of-band JSON drift. No runtime or operator service account
-  holds `roles/secretmanager.secretVersionAdder` on `platform-config`; only the bounded
-  `terraform apply` identity (`STY-265`) may add versions alongside updating the jobs'
-  pinned version (`STY-268`'s version-add alert expects a version add only during a
-  reviewed apply).
-- **Dedicated `audit-logs` bucket (`STY-260` D5)**: `run.googleapis.com` `DATA_WRITE` and
-  all other `cloudaudit.googleapis.com/data_access` logs route to a dedicated restricted
+  holds standing write rights on `platform-config`; time-bound operator apply creates
+  versions until `STY-265` grants its bounded `terraform apply` identity add, get and
+  destroy (and access if drift detection is desired, settled in `STY-265`) on
+  `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
+  version-add alert expects a version add only during a reviewed apply).
+- **Dedicated `audit-logs` bucket (`STY-260` D5)**: replaces the earlier
+  _STY-104 / STY-259 amendments_ sentence leaving Cloud Audit Logs in `STY-257`'s 30-day
+  unlocked restricted bucket. `run.googleapis.com` `DATA_WRITE` and all other
+  `cloudaudit.googleapis.com/data_access` logs route to a dedicated restricted
   `europe-west2` `audit-logs` bucket (excluded from `_Default`, separated from `STY-257`'s
   `request-logs` bucket) that `STY-267` later widens, extends to two years and locks.
 - **Scoped operator wrapper recovery and leftover warnings (`STY-270` D1–D4)**: the

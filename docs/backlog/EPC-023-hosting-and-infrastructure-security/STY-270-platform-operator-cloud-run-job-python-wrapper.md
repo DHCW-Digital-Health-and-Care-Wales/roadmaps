@@ -41,18 +41,21 @@ job names (`roadmaps-create-tenant`, `roadmaps-invite-admin`, `roadmaps-revoke-i
 `roadmaps-lookup-person`, `roadmaps-disable-person`, `roadmaps-enable-person`,
 `roadmaps-remove-identity`), and job arguments
 **When** the wrapper starts the Cloud Run Job
-**Then** it validates project, region and job name strictly, sets
-`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1` (and never enables HTTP logging), optionally prompts
-interactively for `--email` when requested so typed email addresses stay out of shell
-history and process arguments, and runs
-`gcloud run jobs execute <job> --async --format=value(metadata.name) --flags-file=-`
-passing `{"--args": [...]}` as JSON on stdin so commas, spaces or quotes inside values
-(such as `--name-en` or `--reason`) are never split and arguments stay out of `gcloud`'s
-own argv
+**Then** it validates project, region and job name strictly, forces a hardened child
+environment (`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1`, `CLOUDSDK_CORE_LOG_HTTP=false`,
+`CLOUDSDK_CORE_DISABLE_PROMPTS=1`, and a fixed non-debug verbosity such as
+`CLOUDSDK_CORE_VERBOSITY=error` so inherited operator `gcloud` settings cannot dump
+request bodies or secret responses), optionally prompts interactively for `--email` when
+requested so typed email addresses stay out of shell history and process arguments, and
+runs `gcloud run jobs execute <job> --async --format=value(metadata.name) --flags-file=-`
+passing `{"--args": [...]}` as UTF-8 JSON on stdin so commas, spaces, quotes or non-BMP
+characters inside values (such as `--name-en` or `--reason`) are never split and arguments
+stay out of `gcloud`'s own argv
 **And** it reports the returned execution name immediately on stderr, polls
 `gcloud run jobs executions describe` against the `Completed` condition with a bounded
 deadline longer than the job's 600 s timeout, never automatically resubmits an ambiguous
-launch, and never replays raw `gcloud` error text that could echo submitted values.
+launch, and captures every child `gcloud` stderr without ever passing raw `gcloud` error
+text through to the terminal.
 
 ### S2: Output-producing jobs verify the payload envelope before printing or destroying (D2, D3)
 
@@ -88,46 +91,59 @@ commitment is uncertain (such as `platform.failed` after delivery on `create-ten
 `--resume <execution>` (or `--resume <execution> --version <number>`)
 **Then** it **never** automatically calls `versions.access` across `ENABLED` versions of
 `platform-operator-output`
-**And** on a missing log line or uncertain failure, it reports **outcome unknown** on
-stderr, lists bounded candidate version **metadata only** (version numbers and creation
-timestamps within the execution window), and prints the explicit
-`--resume <execution> --version <number>` recovery command
+**And** for the **three output-producing commands alone**, on a missing log line or
+uncertain failure it reports **outcome unknown** on stderr, lists bounded candidate
+version **metadata only** (version numbers and creation timestamps within the execution
+window), and prints the explicit `--resume <execution> --version <number>` recovery
+command
 **And** `--resume` observes and retrieves only (never re-executes a job), verifies the
 execution's actual parent job, project and region from `gcloud run jobs executions describe`
-(never inferring job ownership from a name prefix), applies S2's full envelope
-verification before printing or destroying, warns when recovering a failed invitation run
-that delivery precedes commit (so an uncommitted link opens nothing), and preserves a
-non-zero exit code whenever commitment is uncertain.
+(never inferring job ownership from a name prefix), refuses `--version` and makes **zero**
+Secret Manager calls when the execution's parent job is an audit-only command, applies
+S2's full envelope verification before printing or destroying for output-producing jobs,
+warns when recovering a failed invitation run that delivery precedes commit (so an
+uncommitted link opens nothing), and preserves a non-zero exit code whenever commitment is
+uncertain.
 
-### S4: Audit-only commands, allow-listed refusal reporting and scoped leftover warnings (D4)
+### S4: Audit-only commands, allow-listed refusal reporting and scoped leftover warnings (D4, D5)
 
 **Given** an invocation of one of the four audit-only jobs (`roadmaps-revoke-invitation`,
 `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`) or any
-job that exits non-zero with a domain refusal (such as `lookup-person` zero-match
-`person.not_found` or `remove-identity` `identity.sole_remaining`)
-**When** the execution completes
-**Then** the four audit-only commands exit directly on success without polling Secret
-Manager or running leftover-version checks, so operators running them need zero Secret
-Manager IAM
+job that exits non-zero
+**When** the execution completes or is interrupted
+**Then** the four audit-only commands make **zero** Secret Manager calls across every
+outcome (success, refusal, `settings.invalid`, `platform.failed` or interruption), so
+operators running them need zero Secret Manager IAM
 **And** the three output-producing commands warn on stderr before and after each run with
 metadata only (version numbers) of any leftover `ENABLED` versions of
-`platform-operator-output`, without accessing their payloads
-**And** on a non-zero execution that ended with a domain refusal or invalid-argument log
-event, the wrapper prints only strictly allow-listed fields (`message`, allow-listed
-refusal `code`, `instead`, `invalid_settings`, `exception_type`) to stderr without polling
-Secret Manager (while reminding the operator on `platform.failed` to check candidate
-version metadata per S3).
+`platform-operator-output`, without accessing their payloads (still running the after-run
+leftover warning on certain refusals)
+**And** on a non-zero execution, the wrapper queries Cloud Logging with S2's same strict
+`cloud_run_job` filter and conflicting-hint refusal, classifies certain refusals
+(`platform.refused`, `platform.invalid_arguments`, `settings.invalid`) separately from
+uncertain failures (`platform.failed` or missing log per D5's matrix), and prints only
+strictly value-validated, ASCII-escaped fields to stderr: `message` from the closed set of
+known `platform.*` / `settings.invalid` events, `code` matching a strict identifier
+pattern, `instead` strictly from the seven allow-listed job names, and `invalid_settings`
+/ `exception_type` matching strict identifier patterns (never printing raw unvalidated
+strings).
 
-### S5: Operator invocation runbook, raw `gcloud` equivalents and direct-data tests (D1–D4)
+### S5: Operator invocation runbook, raw `gcloud` equivalents and direct-data tests (D1–D5)
 
 **Given** `infra/tests/test_run_platform_job.py` and `docs/operations/google-cloud-hosting.md`
 **When** `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
-**Then** direct-data unit tests cover argument encoding (`--flags-file=-` payload and
-validation), execution status classification, strict log filtering and ambiguous-hint
+**Then** direct-data unit tests cover hardened child environment construction
+(`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1`, `CLOUDSDK_CORE_LOG_HTTP=false`, prompts off,
+fixed verbosity), argument encoding (`--flags-file=-` UTF-8 JSON payload, including commas
+and non-BMP characters, and validation), execution status classification across D5's
+matrix (including `settings.invalid` as a certain refusal and audit-only failure /
+interruption making zero Secret Manager calls), strict log filtering and ambiguous-hint
 refusal, envelope verification (match, mismatched `execution_id`, mismatched `command`,
 malformed JSON), lost-commit metadata candidate selection, `--resume` parent-job
-verification, allow-listed refusal extraction, leftover-version warning formatting and
-cleanup failure exit codes without subprocess mock-patch suites (per `infra/AGENTS.md`)
+verification (including refusing `--version` on audit-only jobs), strict allow-listed
+refusal extraction (rejecting control characters and off-list `instead` values),
+leftover-version warning formatting and cleanup failure exit codes without subprocess
+mock-patch suites (per `infra/AGENTS.md`)
 **And** `docs/operations/google-cloud-hosting.md` documents wrapper usage (including
 interactive `--email` prompting, `--resume` recovery, manual destroy, and interpreting
 refusal codes) beside the raw `gcloud` commands for all seven jobs, with zero internal
@@ -168,6 +184,16 @@ identifiers.
   `roadmaps-lookup-person`) so operators running the four audit-only commands need zero
   Secret Manager IAM (`STY-267`'s ~24-hour unread-version cleanup remains the hard gate
   before real invitations or lookup hits).
+- **D5** (agent, 2026-12-23, review alignment of S2–S4): terminal outcome matrix governing
+  Secret Manager calls, output and exit status:
+
+  | Command type     | Terminal event                                                                | Secret Manager calls                                   | Output & exit status                                                    |
+  | ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+  | Output-producing | `success` + logged `secret_version`                                           | Before/after leftover list; exact access + destroy     | Escaped JSON on stdout; `0` (distinct non-zero if destroy fails)        |
+  | Output-producing | Certain refusal (`platform.refused`, `invalid_arguments`, `settings.invalid`) | Before/after leftover list only (no output access)     | Allow-listed refusal fields on stderr; non-zero                         |
+  | Output-producing | Uncertain (`platform.failed`, missing log, or `success` with no version)      | Before list + candidate metadata list (no auto-access) | "Outcome unknown" + `--resume <exec> --version <n>` on stderr; non-zero |
+  | Output-producing | Interrupted before match                                                      | Before list only (no destroy before envelope match)    | Execution name + `--resume <exec>` on stderr; non-zero                  |
+  | Audit-only       | Any (`success`, refusal, `settings.invalid`, `platform.failed`, interrupted)  | **None** (including `--resume`)                        | Allow-listed event/status on stderr (`0` on success, non-zero else)     |
 
 ## Starting point
 

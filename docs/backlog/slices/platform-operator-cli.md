@@ -12,8 +12,9 @@
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
-  11-step path; Step 1's `STY-254` is Done and every other step is `Proposed` except Steps
-  9 and 11 (`STY-260`, `STY-261`), which are `Placeholder` awaiting story grilling
+  11-step path; Steps 1 and 2 (`STY-254`, `STY-262`) are Done and every other step is
+  `Proposed` except Steps 9 and 11 (`STY-260`, `STY-261`), which are `Placeholder`
+  awaiting story grilling
 - **Spans**:
   [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -43,7 +44,7 @@
 
 ## Path
 
-Land `STY-254` first, with `STY-255` and `STY-262` runnable in parallel. `STY-104`,
+`STY-254` and `STY-262` landed first, and `STY-255` can run beside the rest. `STY-104`,
 `STY-263` and `STY-259` then build directly on `STY-254`'s shared Cloud SQL IAM DB auth
 hook, hosted URL validator, scoped metadata-token helper and connect-only cold-VPC retry.
 All five API stories run locally and need no GCP credentials.
@@ -91,8 +92,8 @@ hosting records follow `infra/AGENTS.md` and
 
 | Step | Epic                                                                  | Story                                                                                                                                                   | Scope to cover                                                                                                                                                                                                                                             |
 | ---- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) | Direct private-IP Cloud SQL IAM DB auth (`(url, mode)` validator, scoped metadata token helper, connect-only cold-VPC retry; ✅ Done). `STY-255` (`Proposed`) and Step 2 may run in parallel.                                                              |
-| 2    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-262](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)               | `redeem_invitation` promotes an existing active member on a platform Admin invitation, with its narrow grants and policies (`Proposed`; no dependency on Step 1).                                                                                          |
+| 1    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) | Direct private-IP Cloud SQL IAM DB auth (`(url, mode)` validator, scoped metadata token helper, connect-only cold-VPC retry; ✅ Done). `STY-255` (`Proposed`) may run in parallel.                                                                         |
+| 2    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)      | `redeem_invitation` promotes an existing active member on a platform Admin invitation, with its narrow grants and policies (✅ Done; no dependency on Step 1).                                                                                             |
 | 3    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)       | Shared fail-closed runner, mounted `/run/roadmaps/platform.json`, `urllib.request` Secret Manager delivery, `CLOUD_RUN_TASK_COUNT != 1` refusal and `create-tenant` (`Proposed`).                                                                          |
 | 4    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                          | `invite-admin` (valid-pending refusal) and `revoke-invitation` on Step 3's runner (`Proposed`).                                                                                                                                                            |
 | 5    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)      | `lookup-person`, `disable-person`, `enable-person`, `remove-identity` (`sessions.identity_id` nullable `ON DELETE SET NULL`), caller-only disabled-person race fix and local tests (`Proposed`).                                                           |

@@ -387,6 +387,12 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("memberships", "SELECT"): frozenset({"tenant_id", "person_id", "role_id", "ended_at"}),
     ("invitations", "UPDATE"): frozenset({"redeemed_at", "redeemed_by_person_id", "updated_at"}),
     ("memberships", "INSERT"): frozenset({"tenant_id", "person_id", "role_id"}),
+    # A platform-issued Admin invitation promotes an active member (STY-104 D10).
+    ("memberships", "UPDATE"): frozenset({"role_id", "updated_at"}),
+    ("roadmap_assignments", "SELECT"): frozenset(
+        {"id", "tenant_id", "roadmap_id", "person_id", "ended_at", "updated_at"}
+    ),
+    ("roadmap_assignments", "UPDATE"): frozenset({"ended_at", "updated_at"}),
     ("people", "INSERT"): frozenset({"display_name"}),
     ("identities", "INSERT"): frozenset(
         {"person_id", "issuer", "subject", "email", "last_sign_in_at"}
@@ -954,10 +960,13 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (AUTH_DEFINER_ROLE, "invitations", "UPDATE"),
         (AUTH_DEFINER_ROLE, "memberships", "INSERT"),
         (AUTH_DEFINER_ROLE, "memberships", "SELECT"),
+        (AUTH_DEFINER_ROLE, "memberships", "UPDATE"),
         (AUTH_DEFINER_ROLE, "people", "INSERT"),
         (AUTH_DEFINER_ROLE, "people", "SELECT"),
         (AUTH_DEFINER_ROLE, "people", "UPDATE"),
         (AUTH_DEFINER_ROLE, "platform_audit_log", "INSERT"),
+        (AUTH_DEFINER_ROLE, "roadmap_assignments", "SELECT"),
+        (AUTH_DEFINER_ROLE, "roadmap_assignments", "UPDATE"),
         (AUTH_DEFINER_ROLE, "role_permissions", "SELECT"),
         (AUTH_DEFINER_ROLE, "roles", "SELECT"),
         (AUTH_DEFINER_ROLE, "sessions", "DELETE"),
@@ -991,6 +1000,20 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "DELETE"),
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "SELECT"),
+    ]
+
+    # The auth definer changes only an active membership or assignment, and reads ended
+    # ones, as PostgreSQL checks the updated row against `SELECT` policies (STY-104 D10).
+    assert worker_admin.execute(
+        "SELECT tablename, cmd, qual, with_check FROM pg_policies"
+        " WHERE schemaname = 'public' AND roles = ARRAY[%s]::name[]"
+        " AND tablename = ANY(%s) AND cmd <> 'INSERT' ORDER BY 1, 2",
+        (AUTH_DEFINER_ROLE, ["memberships", "roadmap_assignments"]),
+    ).fetchall() == [
+        ("memberships", "SELECT", "true", None),
+        ("memberships", "UPDATE", "(ended_at IS NULL)", "true"),
+        ("roadmap_assignments", "SELECT", "true", None),
+        ("roadmap_assignments", "UPDATE", "(ended_at IS NULL)", "true"),
     ]
 
     # S4: platform and purge roles hold CONNECT + USAGE and zero table write grants.

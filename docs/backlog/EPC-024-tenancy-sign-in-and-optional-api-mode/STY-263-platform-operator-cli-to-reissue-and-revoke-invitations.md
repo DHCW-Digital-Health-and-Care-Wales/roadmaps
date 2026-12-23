@@ -7,7 +7,7 @@
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared runner, config loader, Secret Manager delivery and platform audit),
-  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
+  [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (hard — an existing member can redeem what `invite-admin` issues)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §STY-104 / STY-259 amendments; ADR-019 §Platform operators, §STY-104 / STY-259

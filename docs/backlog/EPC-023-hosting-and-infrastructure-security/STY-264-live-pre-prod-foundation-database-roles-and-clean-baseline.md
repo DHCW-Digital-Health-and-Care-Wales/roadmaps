@@ -110,10 +110,14 @@ for `pre-prod`) are updated without touching §7.
 - **D4** (agent, 2026-12-23, security review): S4 records its before- and after-inventories
   privately, the baseline backup's identity, time and location included, and Delivery names
   the `main` commit the session ran from. `STY-258` D6 and D7 check both before it applies anything.
-- **D5** (agent, 2026-12-23, `STY-254` delivery and security review): the built-in
-  `postgres` fallback also runs `bootstrap.sql` under `SET ROLE cloudsqlsuperuser`, and the
-  session runs the file again after granting the caller roles, so its check covers a login
-  that holds both.
+- **D5** (agent, 2026-12-23, `STY-254` delivery and reviews): the session runs
+  `bootstrap.sql` again after granting the caller roles, so its check covers a login that
+  holds one beside `cloudsqlsuperuser`. The check sees only the role the file runs as, so
+  the built-in `postgres` fallback depends on its cause (`STY-120` D11): where the Data API
+  refuses the file, it also takes `SET ROLE cloudsqlsuperuser`; where `cloudsqlsuperuser`
+  lacks `CREATEROLE` or `CREATEDB`, that would fail the same way, so the file runs as
+  `postgres` and a query over `pg_auth_members` proves no caller login holds
+  `cloudsqlsuperuser`, directly or through another role.
 
 ## Out of scope
 

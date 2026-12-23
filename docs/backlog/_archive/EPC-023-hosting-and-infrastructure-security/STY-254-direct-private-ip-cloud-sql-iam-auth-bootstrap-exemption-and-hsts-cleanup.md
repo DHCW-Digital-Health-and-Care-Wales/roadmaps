@@ -212,8 +212,8 @@ Audited at `26cd610bf`:
   beside its revisions.
 - `STY-264`: a login holding both `cloudsqlsuperuser` and a caller role stops
   `bootstrap.sql`, naming both, so run it again after the grants to check them; the check
-  sees only the role the file runs as, so the built-in `postgres` fallback also takes
-  `SET ROLE cloudsqlsuperuser` first.
+  sees only the role the file runs as, so a run as the built-in `postgres` leaves
+  `cloudsqlsuperuser` to a query of its own (`STY-264` D5).
 - `STY-258`: the token is asked for with
   `?scopes=https://www.googleapis.com/auth/sqlservice.login`, the scope and parameter
   Google's own Python clients use, which Cloud Run's documentation does not mention. A

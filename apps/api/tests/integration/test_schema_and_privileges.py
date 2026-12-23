@@ -1002,15 +1002,18 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "SELECT"),
     ]
 
-    # The auth definer changes only an active membership or assignment (STY-104 D10).
+    # The auth definer changes only an active membership or assignment, and reads ended
+    # ones, as PostgreSQL checks the updated row against `SELECT` policies (STY-104 D10).
     assert worker_admin.execute(
-        "SELECT tablename, qual, with_check FROM pg_policies"
-        " WHERE schemaname = 'public' AND policyname = 'auth_definer_update'"
-        " AND tablename = ANY(%s) ORDER BY 1",
-        (["memberships", "roadmap_assignments"],),
+        "SELECT tablename, cmd, qual, with_check FROM pg_policies"
+        " WHERE schemaname = 'public' AND roles = ARRAY[%s]::name[]"
+        " AND tablename = ANY(%s) AND cmd <> 'INSERT' ORDER BY 1, 2",
+        (AUTH_DEFINER_ROLE, ["memberships", "roadmap_assignments"]),
     ).fetchall() == [
-        ("memberships", "(ended_at IS NULL)", "true"),
-        ("roadmap_assignments", "(ended_at IS NULL)", "true"),
+        ("memberships", "SELECT", "true", None),
+        ("memberships", "UPDATE", "(ended_at IS NULL)", "true"),
+        ("roadmap_assignments", "SELECT", "true", None),
+        ("roadmap_assignments", "UPDATE", "(ended_at IS NULL)", "true"),
     ]
 
     # S4: platform and purge roles hold CONNECT + USAGE and zero table write grants.

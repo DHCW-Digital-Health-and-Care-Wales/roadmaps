@@ -4,8 +4,8 @@ Each write opens the tenant's `'access'` change set through `open_access_change`
 re-checks the caller once the lock is held (D15). A create or reissue then answers a
 replay before any other check; a revoke answers from the invitation's stored state, which
 its replay finds revoked. Under that lock every invitation writer is serialised, so what
-is checked here (one valid pending invitation per email, at most 100 per tenant) stays
-true until commit.
+is checked here (one valid pending invitation per email, a tenant under its pending limit)
+stays true until commit.
 
 A token is 256 random bits, sent once in the answer that issued it and stored only as its
 SHA-256 hash (ADR-018). A replay answers `token: None`: the raw token is kept nowhere, so
@@ -40,7 +40,8 @@ from roadmaps_api.services.access_changes import open_access_change
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.unique_violations import IDEMPOTENCY_CONFLICTS, answering_conflicts
 
-# At most this many valid pending invitations per tenant (ADR-020 _STY-110 amendments_).
+# A create, or an expired invitation's reissue, takes a tenant to this many valid pending
+# invitations and no further (ADR-020 _STY-110 amendments_). A platform job may (STY-104 D13).
 PENDING_LIMIT: Final = 100
 _TOKEN_BYTES: Final = 32
 

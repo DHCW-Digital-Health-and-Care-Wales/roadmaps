@@ -355,19 +355,33 @@ def test_a_job_revokes_no_invitation_that_is_not_open_in_the_tenant(
     assert harness.stored_rows(worker_admin) == before
 
 
-def test_a_revocation_queued_behind_an_admin_s_invitation_revokes_it(
-    hosted: Hosted, offers: Offers
+# The command, its arguments, exit code and refusal, and who then revoked the invitation.
+QUEUED = {
+    "invite": (invite_admin.main, ISSUING, 1, "invitation.already_pending", NOT_REVOKED),
+    "revoke": (revoke_invitation.main, REVOKING, 0, None, BY_THIS_JOB),
+}
+
+
+@pytest.mark.parametrize("queued", QUEUED.values(), ids=QUEUED)
+def test_a_job_queued_behind_an_admin_s_invitation_finds_it(
+    hosted: Hosted,
+    offers: Offers,
+    lines: Lines,
+    queued: tuple[Callable[..., int], list[str], int, str | None, tuple[str | None, str | None]],
 ) -> None:
     """The invitation is made after the job's transaction began, while the job waits."""
+    main, argv, code, refusal, revoker = queued
     with ThreadPoolExecutor(max_workers=1) as pool:
         with harness.admin_session(offers.database) as session:
             with seeding.access_change_set(session, offers.tenant, "queued"):
-                job: Future[object] = pool.submit(hosted.run, revoke_invitation.main, REVOKING)
+                job: Future[object] = pool.submit(hosted.run, main, argv)
                 until_a_lock_waits(offers.database, job, failure="the job took no access lock")
                 offer = offers.add(session, EMAIL, invited_by=offers.admin)
             session.commit()
-        assert job.result(timeout=20) == 0
-    assert _revoker(offers.database, offer) == BY_THIS_JOB
+        assert job.result(timeout=20) == code
+    assert _codes(lines) == [refusal]
+    assert _revoker(offers.database, offer) == revoker
+    assert hosted.delivered() == []
 
 
 def test_a_developer_s_commands_print_only_the_invitation_s_link(

@@ -119,7 +119,8 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 - `revoke_open_invitations_internal` is the one routine that revokes as a platform job, and
   writes an `invitation.revoked` row for each, including those `invite-admin` revokes for
   their inviter (`STY-104` D6). Only the platform's definers may call it. Both events log
-  what it revoked in `revoked_invitation_ids`.
+  what it revoked in `revoked_invitation_ids`. It selects by ID or email in one tenant, so
+  `disable-person` needs a selector by inviter, and `SELECT` on `invited_by_person_id`.
 - `roadmaps_platform_definer` now also holds `SELECT` on named columns of `tenants`,
   `roles` and `invitations`, the four columns that revoke an invitation, each with its
   policy, and `EXECUTE` on `lookup_invitation`. Its update policy admits only an unrevoked,
@@ -130,7 +131,9 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
   over as `create-tenant` does, its line being `platform.invitation_issued`.
   `revoke-invitation` needs only `database_url`, delivers nothing and logs
   `platform.invitations_revoked`; the file's other keys are still checked where present,
-  which reads the project's ID from the metadata server.
+  which reads the project's ID from the metadata server. `invite-admin` holds the tenant's
+  access lock while it calls Secret Manager, so a slow answer can make that tenant's own
+  access writes answer `503` until it ends.
 - **An operator** whose `invite-admin` answers `invitation.already_pending` runs
   `revoke-invitation` for that email first. `invitation.none_open` means nothing in the
   tenant matched that is unrevoked, unredeemed and unexpired; `tenant.not_found` that no
@@ -144,4 +147,4 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 | S1       | `apps/api/tests/integration/test_schema_and_privileges.py` (`roadmaps_app` refused, `roadmaps_platform` alone, the definer's exact grants and policies)                                                      |
 | S2       | `apps/api/tests/integration/test_platform_invitations.py` (the rows past the pending limit, the refusals, demote then restore with its audit rows, the replay, a failed delivery, the standing capture test) |
 | S4       | `apps/api/tests/platform/test_invitations.py`, `test_tenants.py` (the shared rules), `test_launch.py`; `scripts/container/verify-image.sh`                                                                   |
-| S6       | `apps/api/tests/integration/test_platform_invitations.py` (whoever issued it, by email and by ID, what is not open, a queued revocation, `invite-admin` after it)                                            |
+| S6       | `apps/api/tests/integration/test_platform_invitations.py` (whoever issued it, by email and by ID, what is not open, either command queued behind an Admin's invitation, `invite-admin` after it)             |

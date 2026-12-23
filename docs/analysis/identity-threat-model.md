@@ -413,7 +413,8 @@ caller data per ADR-018 _STY-101 amendments_):
      `0024_platform_invitations`, `STY-263`) (`roadmaps_platform_definer`)
    - Revoke any open tenant invitation (+ access `change_set` + `platform_audit_log`;
      `revoke_invitation`, `0024_platform_invitations`, `STY-263`)
-     (`roadmaps_platform_definer`)
+     (`roadmaps_platform_definer`). It and `invite_admin` revoke through
+     `revoke_open_invitations_internal`, which no other role may execute
    - Look up person identity metadata and cross-tenant memberships (+ committed
      `platform_audit_log` including misses, `STY-259`) (`roadmaps_platform_definer`)
    - Disable person across all tenants, revoking all active sessions and unexpired

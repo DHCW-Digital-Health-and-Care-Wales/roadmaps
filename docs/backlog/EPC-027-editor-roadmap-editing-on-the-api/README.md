@@ -44,8 +44,12 @@ stays working until
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
+- [STY-246 Q5–Q6](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
+  — organisation usage item-count presentation and blank optional field placeholders.
+- [STY-247 Q4–Q5](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md#open-questions)
+  — focus/filter reset on reinstating the last retired entry and `?includeRetired=true` cache layout.
 - [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)
-  — ranking and display cap for organisation-wide tag suggestions in `TagsField`. (`STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q3 and `STY-247` Q1–Q2 are settled and recorded in each record's `Decisions`, with `CHO-143`, `STY-248` and `STY-245` `Proposed` and `STY-246`–`STY-247` ready for final code-audit grilling.)
+  — ranking and display cap for organisation-wide tag suggestions in `TagsField`. (`CHO-143`, `STY-248` and `STY-245` are `Proposed` with `STY-248` Q1–Q7 and `STY-245` Q3–Q4 settled.)
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
   tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
   redaction UI and Welsh content editing UI.

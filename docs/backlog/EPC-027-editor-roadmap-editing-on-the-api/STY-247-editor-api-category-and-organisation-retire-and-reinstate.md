@@ -1,6 +1,6 @@
 # STY-247: Retire and reinstate categories and organisations in API mode
 
-- **Status**: Needs grilling — UX, retired-entry read/replay contracts and lost-answer settlement (`CHO-143`, D4–D7) are settled; ready for final story-grilling audit before moving to `Proposed`
+- **Status**: Needs grilling — UX, retired-entry read/replay contracts and lost-answer settlement (`CHO-143`, D4–D7) are settled; Q4–Q5 remain for story grilling before moving to `Proposed`
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -61,7 +61,8 @@ Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-refer
 
 ## Open questions
 
-- None known after D4–D7; ready for final story-grilling code audit before promotion to `Proposed`.
+- **Q4**: When an Admin reinstates the last retired entry (hiding the `Active | Retired` segmented filter at 0 retired per D4), should focus move to the `PinnedFoot` outcome notice and switch the view back to `Active` automatically?
+- **Q5**: Should `GET /categories?includeRetired=true` and `GET /organisations?includeRetired=true` replace the default active reads in `useRoadmapLists` / `useOrganisations` in API mode (filtering active entries client-side for new-choice pickers), or run as separate query keys beside the active lists?
 
 ## Decisions
 
@@ -71,7 +72,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-refer
 - **D4** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q1 (left-aligned `Active (N) | Retired (N)` segmented filter in the section toolbar opposite `+ Add …`, hidden completely when 0 retired entries exist; standalone row `Retire` and `Reinstate` actions confirm in a centred `AlertDialog` focusing `Cancel` first) and Q2(a) (calm browsing cards and Product details; `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices). On `409` duplicate collision, refresh `?includeRetired=true` to guide Admins to the `Retired` view when a retired match exists, falling back to neutral inclusive copy if ambiguous.
 - **D5** (owner, 2026-12-21, settled by `STY-244` D7, with Opus): Adopts `GET /categories?includeRetired=true` and `GET /organisations?includeRetired=true` (`tenant_member()`, returning required-nullable `retiredAt: datetime | null` on `RoadmapCategoryResponse` and `RoadmapOrganisationResponse`) for item cards, edit forms, private scratches, conflict review, `unlistedNames` notices and Admin retired views.
 - **D6** (agent, 2026-12-21, aligned with `STY-244` D8, with Opus): Pins client replay and cache rules — because a `200 OK` replay after an intervening transition (`retire(K1)` → `reinstate(K2)` → replay `retire(K1)`) returns the entry's current state (`retiredAt: null`) without re-applying the older write, `STY-247`'s replay wrapper must verify `retiredAt` matches the requested action (`!== null` for retire, `=== null` for reinstate) and settle any mismatch or replayed `403` as `unconfirmed` (matching `sendUnpublish` in `publish-snapshot.ts`); treat the list cache as authoritative over `RoadmapResponse.category.retiredAt` and invalidate both list and roadmap caches after retire or reinstate.
-- **D7** (owner, 2026-12-23, `STY-245` D9 & `CHO-143` D1, with Opus): Routes `POST …/retire` and `POST …/reinstate` through [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)'s unified replay-allowlist `settleWrite` helper (inheriting global `mutations: { networkMode: "always" }` from `createQueryClient()`), extending D6 so replayed `404` (coded or codeless) and every other unmapped replayed error also settle as `{ status: "unconfirmed" }` beside `403` and `retiredAt` mismatches. Changes: S1, S2, S4.
+- **D7** (owner, 2026-12-23, `STY-245` D9 & `CHO-143` D1, with Opus): Routes `POST …/retire` and `POST …/reinstate` through [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)'s unified replay-allowlist `settleWrite` helper (inheriting global `mutations: { networkMode: "always" }` from `createQueryClient()`, and running `GET …/usage` with `staleTime: 0`, `networkMode: "always"` and `retry: false`), extending D6 so replayed `404` (coded or codeless) and every other unmapped replayed error also settle as `{ status: "unconfirmed" }` beside `403` and `retiredAt` mismatches. Changes: S1, S2, S4.
 
 ## Starting point
 

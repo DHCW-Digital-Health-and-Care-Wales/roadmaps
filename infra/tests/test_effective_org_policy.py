@@ -1,6 +1,7 @@
 """infra/scripts/effective-org-policy.sh's wiring: what it asks, with gcloud and
-without, and the policy it returns whole as the external protocol's one string. Stubs stand in for gcloud and wget; Google's answer itself is STY-126's live
-apply to show."""
+without, and the policy it returns whole as the external protocol's one string.
+Stubs stand in for gcloud and wget; Google's answer itself is STY-126's live apply to
+show."""
 
 from __future__ import annotations
 

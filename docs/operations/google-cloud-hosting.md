@@ -1000,7 +1000,7 @@ privately.
    ```sh
    gcloud logging read --project="$PROJECT_ID" --freshness=3h \
      --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)' \
-     'protoPayload.methodName=("cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.delete")'
+     'protoPayload.methodName=("cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
    ```
 
 6. Remove every grant, and log the session under
@@ -1025,12 +1025,13 @@ Data API reads it only from a regional secret:
      # A regional secret is reached at its own region's address alone.
      export CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER="https://secretmanager.$REGION.rep.googleapis.com/"
      password() { openssl rand -hex 32; }
-     # From a file, since a command's arguments show in the process list. Joined by &&, since
-     # `close` calls this where a failure alone does not stop it.
+     # From a file, since a command's arguments show in the process list, and with gcloud's
+     # own log off, since it would hold them. Joined by &&, since `close` calls this where a
+     # failure alone does not stop it.
      set_password() {
        test -n "$1" && printf -- '--password: "%s"\n' "$1" >| "$work/flags.yaml" &&
-         gcloud sql users set-password postgres --instance=roadmaps --project="$PROJECT_ID" \
-           --flags-file="$work/flags.yaml"
+         CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud sql users set-password postgres \
+           --instance=roadmaps --project="$PROJECT_ID" --flags-file="$work/flags.yaml"
      }
      once=$(password)
      printf '%s' "$once" | gcloud secrets create bootstrap-postgres \
@@ -1056,7 +1057,8 @@ Data API reads it only from a regional secret:
    does.
 4. Confirm as in step 3, and that
    `gcloud secrets list --project="$PROJECT_ID" --location="$REGION"`, run with the same
-   `export`, is empty.
+   `export`, is empty. `grep -rl -- '--password: ' "$(gcloud info --format='value(logs.logs_dir)')"`
+   prints nothing.
 
 **Only if DHCW blocks the Data API**, reach the server through a temporary private machine:
 

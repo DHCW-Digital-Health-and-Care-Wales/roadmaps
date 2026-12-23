@@ -17,6 +17,9 @@ from typing import Any
 
 def failure(answer: dict[str, Any]) -> str | None:
     """Why the SQL did not run whole, or None if it did."""
+    for note in answer.get("messages", []):
+        if note.get("severity") in ("ERROR", "FATAL", "PANIC"):
+            return str(note.get("message"))
     for part in [answer, *answer.get("results", [])]:
         status = part.get("status") or {}
         if status.get("code") or status.get("message"):
@@ -28,6 +31,8 @@ def failure(answer: dict[str, Any]) -> str | None:
 
 def main() -> int:
     answer = json.load(sys.stdin)
+    for note in answer.get("messages", []):
+        print(f"{note.get('severity')}: {note.get('message')}")
     for result in answer.get("results", []):
         for row in result.get("rows", []):
             print(" | ".join(str(cell.get("value")) for cell in row.get("values", [])))

@@ -15,7 +15,11 @@ ROWS = {"columns": [{"name": "login"}], "rows": [{"values": [{"value": "postgres
 
 class FailureTest(unittest.TestCase):
     def test_accepts_an_answer_with_no_error(self) -> None:
-        for answer in ({}, {"results": [ROWS]}, {"status": {}, "results": [{"message": "GRANT"}]}):
+        for answer in (
+            {},
+            {"results": [ROWS]},
+            {"status": {}, "messages": [{"severity": "NOTICE"}]},
+        ):
             with self.subTest(answer=answer):
                 self.assertIsNone(failure(answer))
 
@@ -26,6 +30,7 @@ class FailureTest(unittest.TestCase):
             {"results": [ROWS, {"status": error}]},
             {"status": {"code": 3}},
             {"results": [{**ROWS, "partialResult": True}]},
+            {"messages": [{"severity": "ERROR", "message": "refused"}], "results": [ROWS]},
         ):
             with self.subTest(answer=answer):
                 self.assertIsNotNone(failure(answer))

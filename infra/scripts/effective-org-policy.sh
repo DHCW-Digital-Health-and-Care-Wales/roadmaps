@@ -3,8 +3,8 @@
 # organisation policy's effective policy on the project from the Organization Policy API
 # and returns it as {"policy": "<the policy's JSON>"}, for Terraform to judge. An operator's
 # gcloud reads it itself, since a token in wget's arguments shows in the process list;
-# inside Cloud Build, which has no gcloud, the token is the metadata server's. Runs in hashicorp/terraform's image: POSIX sh, busybox wget and
-# sed.
+# inside Cloud Build, which has no gcloud, the token is the metadata server's. Runs in
+# hashicorp/terraform's image: POSIX sh, busybox wget and sed.
 #
 #   echo '{"project": "...", "constraint": "iam.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
 set -eu

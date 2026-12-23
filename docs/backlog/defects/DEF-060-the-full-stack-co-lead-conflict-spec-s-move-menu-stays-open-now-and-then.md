@@ -47,14 +47,17 @@ may prompt that render. Not reproduced on demand.
 
 ## Open questions
 
-- **When to schedule a fix:** monitor for further recurrences (locally or in CI) and decide
-  whether to diagnose the move-menu re-render race now or after another occurrence.
+- **Q1 — When to diagnose and fix:** (a) **keep open and monitor** (recommended, per D2 —
+  each agent meeting a recurrence records the commit, host load and rerun outcome here)
+  until another local or CI recurrence justifies investigation, or (b) schedule diagnosis of
+  the move-menu re-render race now.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-07, triage of PR #498): Won't fix — load issue on an overloaded
   host. Reopen if it recurs in CI or on an unloaded host.
 - **D2** (owner, 2026-12-23, post-merge triage of STY-259 PR #779): reopened to monitor
-  for further flakes after recurring once locally during `STY-259`'s delta gate on
-  `7849b8a8f` (`apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts:137`,
-  host load ~6 on 8 cores; passed 12/12 alone, 39/39 full-stack and CI).
+  for further flakes despite occurring locally rather than in CI or on an unloaded host,
+  after recurring once during `STY-259`'s delta gate on `7849b8a8f`
+  (`apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts:137`, host load
+  ~6 on 8 cores measured just afterwards; passed 12/12 alone, 39/39 full-stack and CI).

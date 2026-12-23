@@ -65,6 +65,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and keep every gate.
 - **D2** (owner, 2026-12-23): this export is the lasting record of the test tenant's sign-ins
   and operator actions once `STY-269` resets the database.
+- **D3** (owner, 2026-12-23): the locked export also copies `platform.refused` events from
+  platform operator jobs, matching `STY-268` D3.
 
 ## Out of scope
 

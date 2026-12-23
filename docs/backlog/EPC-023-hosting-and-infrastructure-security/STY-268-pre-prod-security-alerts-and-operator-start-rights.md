@@ -41,8 +41,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Sign-in and access alerts**: bursts of refused sign-ins, cross-tenant or policy refusals,
   mass session revocations, Cloud Armor denials and `429` spikes.
 - **Operator alerts**: every `platform_audit_log` entry, every `platform.refused` event from
-  a platform operator job, any change to a platform job or its IAM, any new version of or
-  IAM change on the `/run/roadmaps/platform.json` secret, and any grant of a start right.
+  a platform operator job (consider grouping by `execution_id` when grilling, since a
+  zero-match `lookup-person` emits both), any change to a platform job or its IAM, any new
+  version of or IAM change on the `/run/roadmaps/platform.json` secret, and any grant of a
+  start right.
 - **Database alerts**: any `cloudsql.instances.restoreBackup` call, `ALLOW_DATA_API` being
   turned on, and a new Cloud SQL user.
 - **Alerts on the controls themselves**, in `pre-prod`, and in `prod`'s project for the

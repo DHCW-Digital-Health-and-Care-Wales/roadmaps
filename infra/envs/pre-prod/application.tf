@@ -1,6 +1,6 @@
 # The production image's three workloads. Each waits for its image: api-migrate for
 # migration_image, and both services for service_image, which variables.tf refuses without
-# the other. STY-257 puts the load balancer, their only way in, in front of the services.
+# the other. The load balancer, the services' only way in, is in edge.tf.
 
 locals {
   sql_ca = {

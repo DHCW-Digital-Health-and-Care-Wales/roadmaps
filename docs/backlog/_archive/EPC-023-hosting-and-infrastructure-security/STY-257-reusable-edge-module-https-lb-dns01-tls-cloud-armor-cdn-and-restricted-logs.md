@@ -1,11 +1,11 @@
 # STY-257: Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs
 
-- **Status**: Proposed — split from `STY-120` (D3, D4, D6, D7, D10, D12, D14–D16) after Round 1–2 grilling with Opus
+- **Status**: Done — delivered in code; first applied live by `STY-258`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
+  [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
 - **Binding ADRs**: ADR-016, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -128,3 +128,51 @@ emergency virtual-patch WAF procedure.
 - `prod` edge instantiation (`STY-121`) and public site apex cut-over (`EPC-028`).
 - 2-year security-event export and final request-log retention assessment (`STY-267`), and
   alerting on Cloud Armor denials / 429 spikes (`STY-268`).
+
+## Delivery
+
+### Departures
+
+- **The TLS policy uses Google's `RESTRICTED` profile** (agent): its `MODERN` one also admits
+  CBC ciphers, which are not in the profiles the NCSC recommends.
+- **Paths are matched by how they start** (agent), the probes in one rule, since the API's
+  router also takes a path with an encoded newline at its end.
+- **The ceiling is a rule of its own** (agent): Google takes no throttle as a policy's default
+  rule. Behind it, the default on every policy refuses.
+- **The whole edge waits for `service_image`** (agent), its address, certificates and log
+  bucket included, so the first page waits for the certificates too.
+- **A host at the zone's apex stops the plan** (agent), which reads the zone to check.
+- **Nobody may read the request logs by default** (agent): `request_log_readers` is empty,
+  each apply removes a `viewAccessor` with no condition that it does not name, and the
+  runbook gives a time-bound grant.
+- **An unknown host meets no `404` when the TLS handshake names it too** (agent): with no
+  certificate for it, the handshake itself is refused. S2's `404` answers a known name with
+  another `Host`.
+- **The identifier check now catches rate limits too** (agent). A test's limits are one digit,
+  which is no interval Google takes.
+
+### Contract for dependents
+
+- `STY-258`: set `rate_limits` beside `service_image`, and follow the runbook's _The edge_.
+  D10 lists what only a live run can show.
+- `STY-260`: the platform jobs' audit logs join the `request-logs` bucket by adding them to
+  `local.request_logs` in `infra/modules/edge/request-logs.tf`, the one filter that both the
+  sink and `_Default`'s exclusion take. The bucket does not exist before `service_image` is
+  set.
+- `STY-267`: the bucket is unlocked, with its 30 days set in the same file.
+- `STY-268`: the policies are named `editor`, `public-read` and `deny`. Their denials and
+  `429`s are logged in the `request-logs` bucket alone.
+- `STY-121`: the module takes a project, a zone name, two hosts and two services, so `prod`
+  calls it as `infra/envs/pre-prod/edge.tf` does.
+- `EPC-028`: the zone's apex has no record. The module refuses it as a host, so the public
+  site's own address needs a change here.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/modules/edge/tests/edge.tftest.hcl` (refused hosts, the apex included); the address, records, certificates, redirect and TLS policy are read in `dns.tf` and `load-balancer.tf`, with `infra/ci/verify.sh`'s validation, TFLint and Trivy    |
+| S2 ✅    | `edge.tftest.hcl` (`only_the_two_named_hosts_reach_a_service`, and each policy's rules in order)                                                                                                                                                    |
+| S3 ✅    | `edge.tftest.hcl` (`each_policy_refuses_the_probes_then_limits_then_denies`, virtual patches, refused limits); `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (no service without limits); `build/public-identifiers.test.ts` (no limit committed) |
+| S4 ✅    | `edge.tftest.hcl` (`the_public_read_alone_is_cached_and_never_stale`); nothing in `apps/api/` changed                                                                                                                                               |
+| S5 ✅    | `edge.tftest.hcl` (the sink's and exclusion's one filter, every backend's logging, the readers); the runbook's _The edge_                                                                                                                           |

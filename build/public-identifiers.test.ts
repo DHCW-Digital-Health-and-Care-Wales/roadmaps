@@ -9,7 +9,8 @@ import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
  * This repository is public, so what infra/ and the hosting runbook commit must give an
  * attacker nothing: no project number or Google account ID, email address, run.app
  * host, organisation, folder or billing ID, Workspace customer ID, OAuth client secret
- * or private key (EPC-023, Public-repository infrastructure hygiene; STY-119 D13). Each
+ * or private key (EPC-023, Public-repository infrastructure hygiene; STY-119 D13), nor a
+ * rate limit (STY-257 S3): a fixture's is one digit, an interval Google never takes. Each
  * line of public-identifier-patterns.txt is one such shape, matched case-insensitively,
  * as the runbook's search of a commit message and a pull request's body matches it too
  * (docs/operations/google-cloud-hosting.md). Project IDs and custom domains have no
@@ -103,6 +104,12 @@ describe("the identifier check", () => {
     ["an OAuth client secret", "GOCSPX-AbCdEfGhIjKlMnOp"],
     ["a private key", "-----BEGIN PRIVATE KEY-----"],
     ["a service account key file", '{"private_key_id": "abc"}'],
+    ["a rate limit's interval", "interval_sec = 11"],
+    ["a rate limit's count on a line of its own", "  count        = 11"],
+    ["a rate limit in a private file", '"sign_in": {"count": "11"}'],
+    ["a rate limit as Google's API writes it", '"intervalSec": 11'],
+    ["a rate limit in a command", '--rate-limit-threshold-count "11"'],
+    ["a ban's length in a command", "--ban-duration-sec=11"],
   ])("catches %s", (_, text) => {
     expect(findIdentifiers(text)).not.toEqual([])
   })
@@ -130,6 +137,7 @@ describe("the identifier check", () => {
       "a sha256 digest",
       "postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20",
     ],
+    ["a fixture's rate limit", "sign_in = { count = 1, interval_sec = 5 }"],
     ["a commit trailer", "Co-Authored-By: Claude <noreply@anthropic.com>"],
   ])("lets %s pass", (_, text) => {
     expect(findIdentifiers(text)).toEqual([])

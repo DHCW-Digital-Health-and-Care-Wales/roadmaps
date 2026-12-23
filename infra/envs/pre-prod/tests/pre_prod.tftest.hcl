@@ -5,6 +5,14 @@ mock_provider "external" {}
 
 variables {
   project_id = "example-project"
+  # Placeholders: Google refuses every interval of one digit.
+  rate_limits = {
+    sign_in           = { count = 1, interval_sec = 5 }
+    callback          = { count = 2, interval_sec = 6 }
+    invitation_lookup = { count = 3, interval_sec = 7 }
+    editor            = { count = 4, interval_sec = 8 }
+    public_read       = { count = 5, interval_sec = 9 }
+  }
 }
 
 override_data {
@@ -103,8 +111,8 @@ run "the_migration_comes_before_the_services" {
   }
 
   assert {
-    condition     = length(google_cloud_run_v2_job.migrate) == 1 && length(module.service) == 0
-    error_message = "With migration_image alone, the migration's job exists and no service does."
+    condition     = length(google_cloud_run_v2_job.migrate) == 1 && length(module.service) == 0 && length(module.edge) == 0
+    error_message = "With migration_image alone, the migration's job exists and neither a service nor a way in does."
   }
   assert {
     condition = { for e in google_cloud_run_v2_job.migrate[0].template[0].template[0].containers[0].env : e.name => e.value } == {
@@ -143,6 +151,10 @@ run "each_service_takes_its_own_settings" {
   assert {
     condition     = toset([for s in module.service : s.name]) == toset(["roadmaps", "roadmaps-public"])
     error_message = "With both images, both services exist."
+  }
+  assert {
+    condition     = length(module.edge) == 1
+    error_message = "The load balancer comes with the services it fronts."
   }
   assert {
     condition = local.services.roadmaps.env == {
@@ -189,12 +201,14 @@ run "services_with_a_setting_missing_are_refused" {
   command = plan
 
   variables {
-    migration_image   = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    service_image     = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    editor_host       = "editor.example"
-    public_host       = "public.example"
-    google_client_id  = "example-client"
-    google_allowed_hd = "example.com"
+    migration_image              = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    service_image                = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host                  = "editor.example"
+    public_host                  = "public.example"
+    google_client_id             = "example-client"
+    google_client_secret_version = "2"
+    google_allowed_hd            = "example.com"
+    rate_limits                  = null
   }
 
   expect_failures = [var.service_image]

@@ -10,7 +10,7 @@
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
-  [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
+  [STY-257](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
   [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard), [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
   digest already holds all seven platform CLIs),
@@ -164,6 +164,15 @@ lessons and verified threat-model rows are updated without touching §7.
   plainly that a firewall rule with no target covers Cloud Run. Before the services'
   first apply, ask Cloud Run with `validateOnly=true` whether it takes
   `default_uri_disabled` with no launch stage.
+- **D10** (agent, 2026-12-23, `STY-257` delivery): prove live what `STY-257` could not,
+  since a mocked test cannot see Google refuse a configuration. Google takes one endpoint
+  group behind two backend services, Certificate Manager's global resources under
+  `gcp.resourceLocations`, and a list of log readers with nobody in it. The sink fills the
+  `request-logs` bucket with no grant of its own. `/health`, `/ready`, sign-in and invitation
+  lookup meet the same rules with `%0A` at the end of the path, and `//health`, `/./health`,
+  `/%2e/health`, `/x/../health` and `//api/v1/auth/sign-in` reach no route. A client that names neither host in its TLS
+  handshake is refused there, before any `404`. A plan that changes nothing runs with the
+  runbook's roles alone; drop from later applies any that it shows are not needed.
 
 ## Out of scope
 

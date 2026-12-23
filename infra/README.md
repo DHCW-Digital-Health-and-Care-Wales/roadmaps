@@ -20,8 +20,9 @@ Operators apply four stacks by hand:
 - [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
   state and config buckets, runtime service accounts and a repository for images
   promoted by digest.
-- [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job
-  and secrets. Each part waits for the step before it, in the
+- [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job,
+  secrets and [edge](modules/edge/): the load balancer, rate limits, cache and request logs.
+  Each part waits for the step before it, in the
   [runbook's order](../docs/operations/google-cloud-hosting.md#set-up-pre-prods-network-database-and-services).
 - [DNS](dns/) manages the public zones for pre-production and production. Delegate
   using the assigned nameservers, without granting access between projects.

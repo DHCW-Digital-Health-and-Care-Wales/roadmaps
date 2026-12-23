@@ -260,7 +260,8 @@ This analysis decides nothing on its own; each choice below goes to its owning s
 ## What does not change
 
 - **Route and navigation**: the route remains `/#/$tenantSlug/families` under the existing
-  sidebar item (`Lists` / `Rhestrau` as settled by `STY-248`), with no new top-level route.
+  sidebar item (`Families, categories and organisations` / `Teuluoedd, categorïau a sefydliadau`,
+  kept unchanged per `STY-248` D6), with no new top-level route.
 - **Google Sheets mode**: Families keep their existing English name and colour editing via
   `RoadmapRepository` (`ADR-013`); Categories and Organisations stay read-only in Sheets
   mode with no write buttons or Sheets schema changes.

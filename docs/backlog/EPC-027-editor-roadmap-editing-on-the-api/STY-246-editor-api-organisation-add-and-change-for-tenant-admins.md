@@ -85,7 +85,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 Audited at `803f2b719` (updated for `DEF-065` `Proposed` at `263eb5cc2`):
 
 - `OrganisationsSection` renders full name (plus optional parenthesised abbreviation after `DEF-065`) as a plain `<ul>` and does not show `shortName` or `national`; keep `ADR-014`'s display ordering (national first, then locale-aware alphabetical by full name in the interface language here, and by short name in the interface language on item cards and forms after `DEF-065`).
-- Extend the API-only list administration port introduced by `STY-245` (`null` in Sheets mode), leaving `RoadmapRepository` and Sheets mode untouched; gate every write button on `adminPort !== null && mayEdit`.
+- Extend the API-only `TenantListsAdminRepository` port introduced by `STY-248` D10 and extended by `STY-245` (`null` in Sheets mode), leaving `RoadmapRepository` and Sheets mode untouched; gate every write button on `adminPort !== null && mayEdit`, and follow `STY-248` D8 for `PinnedFoot` outcome notices and focus management.
 - `HoldRead` in `write-hold-store.ts` and `read-back.ts` already supports `"organisations"`, while `HeldWrite` needs a new `"organisation"` kind with en/cy hold titles.
 - Key `OrganisationsSection` on `tenantSlug` in `FamiliesPage` so open side panels and notices never cross tenant switches.
 - **`POST` create replay after concurrent retirement** (`STY-243` S1, `STY-244` D8): an exact replay of `POST /organisations` answers `404 request.not_found` if another Admin retired the newly created organisation before the retry arrives, so lost-answer settlement must not interpret that `404` as "never created".

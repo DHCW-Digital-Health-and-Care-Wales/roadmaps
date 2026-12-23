@@ -3,9 +3,10 @@
 The tenant dependency resolves the caller's membership and its role's permissions in
 transactions of their own, before the write's begins, so a membership ended or a role
 changed meanwhile would otherwise still authorise it. Read again in the write's
-transaction, no active membership answers not found, as for any non-member, and another
-role than the one resolved answers forbidden, accepting a retryable refusal of a caller
-promoted meanwhile (STY-166 D6). Either refusal ends the transaction with nothing kept.
+transaction, no active membership answers not found, as for any non-member, as does a
+caller disabled meanwhile (STY-259 D2). Another role than the one resolved answers
+forbidden, accepting a retryable refusal of a caller promoted meanwhile (STY-166 D6).
+Either refusal ends the transaction with nothing kept.
 
 An access write, serialised with every membership change behind the tenant's
 `'access'` scope, reads it plainly (`services/access_changes.py`). Every roadmap write
@@ -36,8 +37,9 @@ def hold_caller_membership(session: Session, tenant: TenantContext) -> None:
 
     Ending it or changing its role then waits for this write to commit, and one committed
     first is refused here, so a write never outlives the membership it was authorised by.
+    Disabling the caller waits for no write in progress, and refuses each that starts after.
     """
-    role_id = TenantAuthorisationRepository(session, tenant.tenant_id).hold_active_role_id(
+    role_id = TenantAuthorisationRepository(session, tenant.tenant_id).hold_caller_role_id(
         person_id=tenant.person_id
     )
     refuse_unless_still_resolved(tenant, role_id)

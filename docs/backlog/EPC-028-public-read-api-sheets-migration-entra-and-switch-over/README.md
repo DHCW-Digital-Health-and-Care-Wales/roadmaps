@@ -209,7 +209,7 @@ None.
   [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
   [ADR-020](../../adr/ADR-020-the-editor-and-the-api-share-one-origin.md)
 - [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md),
-  [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+  [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - [Replacing Google Sheets](../../operations/replacing-google-sheets.md)

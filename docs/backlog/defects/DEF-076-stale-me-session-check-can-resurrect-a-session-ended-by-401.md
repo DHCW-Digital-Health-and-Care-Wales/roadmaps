@@ -3,7 +3,7 @@
 - **Status**: Needs triage — found by CHO-130 review
 - **Severity**: Low — a tab whose session was already proven ended by a 401 briefly returns to `connected` until the next API call returns 401 again (no server-side access is granted because the API still refuses every request)
 - **Area**: Infrastructure
-- **Epic**: EPC-024-tenancy-sign-in-and-optional-api-mode
+- **Epic**: standalone (found in EPC-024's session check)
 - **Depends on**: none
 - **Binding ADRs**: ADR-018
 - **Delivered**: _(PR link in merge history)_

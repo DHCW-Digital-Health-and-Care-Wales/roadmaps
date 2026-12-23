@@ -43,7 +43,7 @@ API work); wire `listRoadmapItems`, `matchRoadmapToLists`, `FakeApi` and full-st
 item-viewing E2E (`STY-138`); then wire required `canEdit`/`canPublish` booleans directly
 into `RoadmapDetailPage` with clean read-only states and zero interim flags (`STY-139`).
 API stories follow
-[EPC-024's](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
+[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor wiring follows
 [EPC-027's delivery notes](../../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)

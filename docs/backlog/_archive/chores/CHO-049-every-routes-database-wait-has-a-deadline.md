@@ -3,7 +3,7 @@
 - **Status**: Done
 - **Type**: Chore
 - **Area**: API + Infrastructure + Docs
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 §Operation
 - **Suggested model**: Sonnet — engine `connect_args`, a `503 service.unavailable` handler + `api-error.ts` mapping, `ADR-017` update, and tests for dropped network and timeout

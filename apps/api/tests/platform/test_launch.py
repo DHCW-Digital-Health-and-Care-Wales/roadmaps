@@ -151,7 +151,18 @@ def test_help_needs_no_environment(capsys: pytest.CaptureFixture[str]) -> None:
     assert all(option.name in printed for option in OPTIONS)
 
 
-@pytest.mark.parametrize("module", ["create_tenant", "invite_admin", "revoke_invitation"])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "create_tenant",
+        "disable_person",
+        "enable_person",
+        "invite_admin",
+        "lookup_person",
+        "remove_identity",
+        "revoke_invitation",
+    ],
+)
 def test_nothing_outside_the_standard_library_loads_before_a_refusal(
     module: str, tmp_path: Path
 ) -> None:

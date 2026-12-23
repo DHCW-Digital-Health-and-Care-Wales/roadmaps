@@ -65,11 +65,13 @@ ALLOWED_EXTRA_FIELDS: Final = frozenset(
         "table",
         # Platform operator events (STY-104 D12): the Cloud Run execution's name, or an ID
         # made in its place, the number of the secret version holding a job's output, and
-        # every invitation one command revoked.
+        # every invitation one command revoked. `instead` names the command to run instead
+        # of one refused (STY-259 S4).
         "execution_id",
         "identity_id",
         "secret_version",
         "revoked_invitation_ids",
+        "instead",
     }
 )
 

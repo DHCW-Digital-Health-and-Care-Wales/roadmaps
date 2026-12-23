@@ -1,7 +1,7 @@
 # EPC-027 delivery notes
 
 What agents delivering or reviewing this epic's stories need, beside
-[EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md). See
+[EPC-024's](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md). See
 `docs/AGENTS.md`.
 
 - **A roadmap's id in API mode is its slug, unique only within its tenant**: keep

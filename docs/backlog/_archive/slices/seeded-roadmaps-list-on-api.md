@@ -15,7 +15,7 @@
 
 ## Already in place
 
-Delivered by [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+Delivered by [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [CHO-061](../chores/CHO-061-ci-runs-the-api-mode-editor-against-the-real-api.md):
 
 - Tenancy, roles, memberships, `change_sets` and forced RLS
@@ -36,7 +36,7 @@ Delivered by [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/READM
 Clean `ADR-015` split in sequence — creating the list tables before `roadmaps` so foreign
 keys (`family_id`, `category_id`) land in one pass without a retrofit migration. API
 stories follow
-[EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);
+[EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);
 editor wiring follows [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 
 | Step | Epic                                                                 | Story                                                                                                                                | Summary                                                                                                                                                                                           |

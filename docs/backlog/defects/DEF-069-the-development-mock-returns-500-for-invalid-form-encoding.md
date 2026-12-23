@@ -3,7 +3,7 @@
 - **Status**: Needs triage — found during STY-171 delivery
 - **Severity**: Low — a malformed test request looks like a server fault to a developer
 - **Area**: API
-- **Epic**: [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: standalone (found during EPC-025, on EPC-024's mock provider)
 - **Depends on**: none
 - **Binding ADRs**: ADR-018
 - **Delivered**: _(PR link in merge history)_

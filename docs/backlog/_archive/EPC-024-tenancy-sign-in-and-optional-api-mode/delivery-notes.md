@@ -60,10 +60,4 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   third-party import at the top of its entry module, or in `launch.py` or
   `environment.py`, would run before the environment is checked, so add a new entry module
   to `test_launch.py`'s import test. `STY-263`'s _Contract for dependents_ names the shared
-  argument rules and test fixtures.
-- **`sessions.identity_id` uses `ON DELETE RESTRICT` (`STY-106`)**: future identity
-  unlinking (`EPC-028`) must account for `fk_sessions_identity_id_identities` rather than
-  expecting cascading session deletion.
-- **`public.create_sign_in_transaction` still refuses `link`**. Migration
-  `0019_invitation_redemption` binds `redeem` by token hash. `EPC-028` adds database-side
-  binding of `initiating_session_id` and `initiating_person_id` for `link`.
+  argument rules and test fixtures, and `STY-259`'s how a command chooses one person.

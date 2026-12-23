@@ -4,7 +4,7 @@
   `roadmaps-create-tenant` (S1 and S4; D14 and D17 moved the rest)
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-102 (hard — threat model written first, ADR-018 _EPC-024
   amendments_), STY-103 (hard), STY-106 (hard — OIDC provider config, session creation in
   `redeem_invitation` and purge-CLI env refusal precedent),
@@ -25,7 +25,7 @@ immutable mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides) and
 `platform_audit_log`. Replacement Admin invitations and revocation follow in
 [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
 commands in
-[STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
+[STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 
 ## Scope
 
@@ -192,7 +192,7 @@ fields without echoing submitted values
   `account`, `invitations`, `families`, `roadmaps`, `api`).
 - **D14** (owner, 2026-12-22, grilling R1 #7a, with Opus; moves S3): split person control
   (`S3`: `disable-person` and `remove-identity`, plus `lookup-person` and `enable-person`)
-  into [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
+  into [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)
   (hard-depending on `STY-104`), keeping `STY-104` focused on the shared platform runner,
   Secret Manager delivery, tenant creation, Admin invitation and revocation.
 - **D15** (agent, 2026-12-22, Opus consulted): pass `SHIPPED_ROLES` and `SHIPPED_ROLE_NAMES`
@@ -232,7 +232,7 @@ fields without echoing submitted values
   [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md).
 - Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,
   `roadmaps-disable-person`, `roadmaps-enable-person`, `roadmaps-remove-identity`):
-  [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
+  [STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 - `pre-prod` Cloud Run job definitions, IAM bindings, Secret Manager provisioning and
   `gcloud` operator wrapper script (`infra/scripts/run-platform-job.sh`): `EPC-023`
   (`STY-260`, live proof in `STY-261`); ~24-hour unread secret-version cleanup/alerting and

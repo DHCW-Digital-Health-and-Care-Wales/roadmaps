@@ -193,7 +193,7 @@ _Reserved for later `EPC-026` stories:_
 Inherits the API conventions from
 [EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md) and the tenancy,
 authorisation and error-envelope contracts of
-[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md).
+[EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md).
 
 - **`Last updated` date contract** (`CHO-005` D1, `ADR-015` _CHO-005 amendments_):
   `last_updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, no UTC conversion);
@@ -332,7 +332,7 @@ retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, 
 draft-referenced tenant tags ordered by distinct non-retired roadmap count then name for
 `EPC-027`'s `STY-253`.
 Remaining `EPC-026` stories follow
-[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+[EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) as each API capability
@@ -363,7 +363,7 @@ replaces its editor stub.
 - [ADR-015](../../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md),
   [ADR-017](../../adr/ADR-017-the-api-is-synchronous-fastapi-over-sqlalchemy-and-psycopg.md),
   [ADR-019](../../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
-- [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+- [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)

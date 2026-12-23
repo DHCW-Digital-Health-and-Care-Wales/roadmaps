@@ -5,7 +5,7 @@
 - **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/357
 - **Type**: Refactor + Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy)
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-106 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-017 §Errors, §The contract with the editor;
   ADR-018 §The editor; ADR-020

@@ -15,15 +15,20 @@ The STY-167 cases race the assignment writes themselves, through `RoadmapAssignm
 and `MembersService`: a fresh write or a replay queued behind the caller's or the target's
 loss of access, or behind the roadmap's retirement, and an unassignment against a scratch
 write, a save and a publish in both orders (D3, D4, D10).
+
+The STY-259 cases race the platform operator's disabling of the caller, which holds the
+tenant's access lock but none that a roadmap write waits on (D2).
 """
 
 import hashlib
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Final
 
+import psycopg
 import pytest
 from sqlalchemy import Connection, Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -48,6 +53,7 @@ from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
 from tests import harness, seeding
 from tests.support import before_first, resolved_as, until_a_lock_waits
+from tools.bootstrap_database import libpq_url
 
 DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
 DELETE_ROADMAP: Final = text("SELECT public.delete_person_roadmap_scratch(:roadmap_id, :person_id)")
@@ -949,3 +955,86 @@ def test_a_publish_or_unpublish_replay_with_note_queued_behind_an_access_change_
 
     assert _refusal(replayed) is refusal
     assert _person_change_sets(worker_database, env, person) == 1
+
+
+# STY-259 D2. A caller disabled since they were resolved writes nothing more.
+
+DISABLE: Final = "SELECT refusal FROM public.disable_person('e', %s, NULL, NULL, sha256(''), NULL)"
+
+
+@contextmanager
+def _disabling(worker_database: str, person_id: uuid.UUID) -> Generator[None]:
+    """The operator's disable, committed as the block ends."""
+    with psycopg.connect(libpq_url(harness.platform_url(worker_database))) as job:
+        assert job.execute(DISABLE, (person_id,)).fetchone() == (None,)
+        yield
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["first", "replay"])
+@pytest.mark.parametrize("write", ["assign", "remove"])
+def test_an_access_write_queued_behind_its_callers_disabling_is_refused(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    write: str,
+    *,
+    replay: bool,
+) -> None:
+    caller = _caller(sessions, env, "admin")
+    candidate, key = env.people["candidate"], uuid.uuid4()
+    writes: dict[str, Callable[[], object]] = {
+        "assign": _assignment_write(caller, env, candidate, assigned=True),
+        "remove": lambda: MembersService().remove(caller, person_id=candidate, idempotency_key=key),
+    }
+    if replay:
+        writes[write]()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with _disabling(worker_database, caller.person_id):
+            queued = pool.submit(writes[write])
+            until_a_lock_waits(worker_database, queued, failure="the write never waited")
+        queued.exception(timeout=20.0)
+
+    assert _refusal(queued) is ErrorCode.NOT_FOUND
+    assert _person_change_sets(worker_database, env, "admin") == int(replay)
+
+
+@pytest.mark.parametrize(
+    ("write", "person"),
+    [(_save(PublishMode.NONE), "lead"), (_publish, "admin"), (_unpublish, "lead")],
+    ids=["save", "publish", "unpublish"],
+)
+def test_a_roadmap_write_is_refused_once_its_caller_is_disabled(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    write: PreparedWrite,
+    person: str,
+) -> None:
+    queued = write(_caller(sessions, env, person), env)
+    before = _roadmaps(worker_database)
+    with _disabling(worker_database, env.people[person]):
+        pass
+
+    with pytest.raises(ApiError) as refused:
+        queued()
+
+    assert refused.value.code is ErrorCode.NOT_FOUND
+    assert _roadmaps(worker_database) == before
+    assert _person_change_sets(worker_database, env, person) == 0
+
+
+def test_a_disabling_does_not_wait_for_its_persons_roadmap_write(
+    sessions: sessionmaker[Session], engine: Engine, env: RaceFixture, worker_database: str
+) -> None:
+    """The write in progress commits; nothing they start after does."""
+    save = _save(PublishMode.NONE)(_caller(sessions, env, "lead"), env)
+
+    def disable(_connection: Connection) -> None:
+        with _disabling(worker_database, env.people["lead"]):
+            pass
+
+    with before_first(engine, "sign_off_roadmap_change_set", disable) as triggered:
+        save()
+
+    assert triggered
+    assert _person_change_sets(worker_database, env, "lead") == 1

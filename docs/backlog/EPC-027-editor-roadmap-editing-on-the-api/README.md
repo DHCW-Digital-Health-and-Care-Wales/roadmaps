@@ -205,7 +205,7 @@ _Reserved for later `EPC-027` stories:_
 
 ## Shared assumptions and contracts
 
-Follows [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)'s
+Follows [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)'s
 build-time data-source switch (`VITE_DATA_SOURCE=sheets|api`) and tenant-scoped routing
 (`/$tenantSlug/…`, ADR-019 Option 14, `STY-109` D3; multi-tenant switching UX follows in
 [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)),
@@ -309,7 +309,7 @@ Remaining post-parity
 `EPC-027` stories
 continue interleaving with
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md), following
-[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+[EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead.
 
@@ -346,7 +346,7 @@ ahead.
 - [ADR-002](../../adr/ADR-002-layered-architecture-and-repository-boundary.md),
   [ADR-015](../../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md),
   [ADR-019](../../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
-- [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+- [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),

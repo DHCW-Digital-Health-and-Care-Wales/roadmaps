@@ -8,7 +8,7 @@
 ## Summary
 
 Builds end-to-end user management and invitation workflows on top of
-[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), across PostgreSQL,
+[EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), across PostgreSQL,
 FastAPI, `@roadmaps/api-types` and the editor's optional API mode. Tenant Admins can
 invite new users (such as Product Leads, Viewers or additional Admins) by email and copy
 a single-use invitation link; invited colleagues open the link, see which tenant and
@@ -66,7 +66,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 ## Shared assumptions and contracts
 
 - Inherits all API conventions and delivery notes from
-  [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (camelCase
+  [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (camelCase
   wire models, `extra="forbid"`, `pnpm api:contract`, `api-error.ts` mapping, 100% branch
   coverage, role-by-route matrix and cross-tenant sweep).
 - Every invitation create, revoke and redeem, and every member role change, membership
@@ -143,7 +143,7 @@ None.
   [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
   [ADR-019](../../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md),
   [ADR-020](../../adr/ADR-020-the-editor-and-the-api-share-one-origin.md)
-- [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
+- [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)

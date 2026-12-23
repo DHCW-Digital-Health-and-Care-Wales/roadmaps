@@ -1,8 +1,9 @@
 """Runs a platform command's work once `launch` has cleared it (STY-104 D8, D9, D12).
 
 Exits 0 once the work is committed, 2 on an argument it refuses and 1 on anything else.
-Neither of those commits anything, but for a connection lost while the commit is answered,
-when PostgreSQL may have committed. It logs names, IDs and codes alone, in every
+Neither of those commits anything, but for a lookup, whose audit row is committed before
+its output is handed over (STY-259 D5), and for a connection lost while the commit is
+answered, when PostgreSQL may have committed. It logs names, IDs and codes alone, in every
 environment, so no argument, token or output reaches a log.
 """
 
@@ -11,8 +12,9 @@ import logging.config
 from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Row
 
 from roadmaps_api.database import ROUTE_DEADLINES, create_database_engine
 from roadmaps_api.logs import log_config
@@ -33,11 +35,22 @@ class InvalidArgumentsError(Exception):
 
 
 class PlatformRefusedError(Exception):
-    """The database's state refuses the command, for the reason `code` names."""
+    """The database's state refuses the command, for the reason `code` names.
 
-    def __init__(self, code: str) -> None:
+    `instead` is the command to run in its place, where there is one.
+    """
+
+    def __init__(self, code: str, *, instead: str | None = None) -> None:
         super().__init__(code)
         self.code = code
+        self.instead = instead
+
+
+def applied(row: Row[Any]) -> Row[Any]:
+    """What a routine did, or its refusal, raised so that the transaction rolls back."""
+    if row.refusal is not None:
+        raise PlatformRefusedError(row.refusal)
+    return row
 
 
 @dataclass(frozen=True)
@@ -66,18 +79,23 @@ class Job:
         finally:
             engine.dispose()
 
-    def deliver(self, **output: str) -> str | None:
+    def envelope(self, **output: object) -> dict[str, object]:
+        """The output, naming the execution, which the operator checks is the one they ran."""
+        return {
+            **output,
+            "execution_id": self.launch.execution_id,
+            "command": self.launch.command,
+        }
+
+    def deliver(self, **output: object) -> str | None:
         """Hosted, adds the output to the operator's secret and answers its version.
 
-        Call it inside the transaction, so nothing commits whose output was lost. It
-        names the execution, which the operator checks against the one they started.
+        Call it inside the transaction, so nothing commits whose output was lost. Only a
+        lookup calls it after, so nothing it discloses goes unrecorded (STY-259 D5).
         """
         if not self.launch.hosted:
             return None
-        return add_output_version(
-            self.config.operator_output_secret,
-            {**output, "execution_id": self.launch.execution_id, "command": self.launch.command},
-        )
+        return add_output_version(self.config.operator_output_secret, self.envelope(**output))
 
     def print_locally(self, line: str) -> None:
         """Prints the output as the last line, on a developer's own machine alone."""
@@ -98,7 +116,8 @@ def run(started: Launch, work: Callable[[Job], None], *, requires: Collection[st
         logger.error("platform.invalid_arguments", extra={**ran, "invalid_settings": error.names})  # noqa: TRY400 - a refusal, not a fault
         return EXIT_USAGE
     except PlatformRefusedError as error:
-        logger.error("platform.refused", extra={**ran, "code": error.code})  # noqa: TRY400 - a refusal, not a fault
+        instead = {} if error.instead is None else {"instead": error.instead}
+        logger.error("platform.refused", extra={**ran, "code": error.code, **instead})  # noqa: TRY400 - a refusal, not a fault
         return EXIT_REFUSED
     except Exception:
         logger.exception("platform.failed", extra=ran)

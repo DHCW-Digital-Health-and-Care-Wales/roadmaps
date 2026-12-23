@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import Select, exists, select
 from sqlalchemy.orm import Session
 
-from roadmaps_api.models import Membership, Role, RolePermission, Tenant
+from roadmaps_api.models import Membership, Person, Role, RolePermission, Tenant
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,17 +64,25 @@ class TenantAuthorisationRepository:
         )
 
     def active_role_id(self, *, person_id: UUID) -> UUID | None:
-        """The role of the person's active membership in this tenant, or `None`."""
+        """The role of the person's active membership in this tenant, or `None`.
+
+        For a person a write is about, disabled or not: whether they are disabled is
+        private to member managers (STY-167 D7, D8). `caller_role_id` is the caller's.
+        """
         return self._session.scalars(self._active_role_id(person_id)).one_or_none()
 
-    def hold_active_role_id(self, *, person_id: UUID) -> UUID | None:
-        """As `active_role_id`, holding the membership `FOR SHARE` until the transaction ends.
+    def caller_role_id(self, *, person_id: UUID) -> UUID | None:
+        """As `active_role_id`, for a write's own caller: `None` once they are disabled."""
+        return self._session.scalars(self._caller_role_id(person_id)).one_or_none()
+
+    def hold_caller_role_id(self, *, person_id: UUID) -> UUID | None:
+        """As `caller_role_id`, holding the membership `FOR SHARE` until the transaction ends.
 
         Ending the membership or changing its role then waits for this transaction, and
         one committed meanwhile is read as it left the row (STY-166 D4). Never
         `FOR KEY SHARE`, which neither update would wait on.
         """
-        statement = self._active_role_id(person_id).with_for_update(read=True)
+        statement = self._caller_role_id(person_id).with_for_update(read=True)
         return self._session.scalars(statement).one_or_none()
 
     def _active_role_id(self, person_id: UUID) -> Select[UUID]:
@@ -83,6 +91,12 @@ class TenantAuthorisationRepository:
             Membership.person_id == person_id,
             Membership.ended_at.is_(None),
         )
+
+    def _caller_role_id(self, person_id: UUID) -> Select[UUID]:
+        # Never a join: `FOR SHARE` would lock the `people` row too, which `roadmaps_app`
+        # may not (STY-259 D2).
+        enabled = exists().where(Person.id == person_id, Person.disabled_at.is_(None))
+        return self._active_role_id(person_id).where(enabled)
 
     def has_role(self, role_id: UUID) -> bool:
         """Whether the role is one of this tenant's."""

@@ -4,7 +4,7 @@
   and canonical `Permission` / `SHIPPED_ROLES`
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: STY-103 (hard, Done; creates `tenants`, `tenant_scopes`, `people`,
   `identities`, `roles`, `role_permissions`, `memberships`, `invitations`, `change_sets`,
   `change_set_signoffs`, `change_summaries`, `platform_audit_log` and access-scope commit

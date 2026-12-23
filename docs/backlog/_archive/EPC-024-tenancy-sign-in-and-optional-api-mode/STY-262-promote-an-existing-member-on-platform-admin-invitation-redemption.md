@@ -4,7 +4,7 @@
   their roadmap assignments and keeping their scratches
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
 - **Depends on**: [STY-173](../EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)
   (hard — `redeem_invitation`)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting

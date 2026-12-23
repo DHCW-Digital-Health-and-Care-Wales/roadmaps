@@ -59,7 +59,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "container"))
 # Imported after the path is set: STY-124's and STY-163's blocked paths, one list for
 # each service's checks, in Docker and here.
 from dev_stack_checks import BLOCKED, LICENCE_LINK, PUBLIC_BLOCKED, PUBLIC_READ
-from provenance import Expectation, PinnedKey, ProvenanceError, verify
+from provenance import Expectation, PinnedKey, ProvenanceError, verify_described
 
 GITHUB = "https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps.git"
 PROVENANCE_REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
@@ -1178,18 +1178,6 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
             described = json.loads(stdout)
         except json.JSONDecodeError as error:
             raise Failed(what, f"invalid JSON: {_describe_error(error)}") from None
-        if not isinstance(described, Mapping):
-            raise Failed(what, "expected a JSON object")
-        summary = described.get("provenance_summary")
-        if summary is None:
-            provenances: list[Any] = []
-        elif isinstance(summary, Mapping):
-            raw_provenances = summary.get("provenance", [])
-            if not isinstance(raw_provenances, list):
-                raise Failed(what, "expected a provenance list")
-            provenances = raw_provenances
-        else:
-            raise Failed(what, "expected a provenance_summary object")
         expected = Expectation(
             digest=target.digests[kind],
             repository=PROVENANCE_REPOSITORY,
@@ -1197,20 +1185,14 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
             trigger_uri=f"projects/{context.project_number}/locations/{context.region}/triggers/{context.triggers[name]['id']}",
             commit=target.commit,
         )
-        failures = []
-        for provenance in provenances:
-            envelope = _mapping(provenance).get("envelope", {})
-            try:
-                verify(_mapping(envelope), key, expected)
-                break
-            except ProvenanceError as error:
-                failures.append(str(error))
-            except OSError as error:
-                raise Failed(f"verifying provenance of {ref}", _describe_error(error)) from None
-        else:
-            raise Refused(
-                f"{ref}'s provenance does not verify: {'; '.join(failures) or 'none found'}"
-            )
+        try:
+            verify_described(described, key, expected)
+        except ProvenanceError as error:
+            raise Refused(f"{ref}'s provenance does not verify: {error}") from None
+        except ValueError as error:
+            raise Failed(what, str(error)) from None
+        except OSError as error:
+            raise Failed(f"verifying provenance of {ref}", _describe_error(error)) from None
         print(f"deploy-dev: verified {ref}'s provenance")
 
 

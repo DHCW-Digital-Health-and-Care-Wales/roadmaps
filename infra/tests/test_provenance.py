@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
+from unittest import mock
 
 import support  # puts the scripts on the path
 
-from provenance import Expectation, PinnedKey, ProvenanceError, pae, verify
+import verify_production_image
+from provenance import Expectation, PinnedKey, ProvenanceError, pae, verify, verify_described
 
 REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
 COMMIT = "a" * 40
@@ -267,6 +272,93 @@ class VerifyTest(unittest.TestCase):
                 self.keys.pinned(),
                 replace(EXPECTED, substitutions={"_TARGET": "prod"}),
             )
+
+
+class VerifyDescribedTest(unittest.TestCase):
+    """What gcloud answers of an image, as deploy-dev and the operator's check read it."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.keys = Keys(tmp.name)
+
+    def verify(self, *provenances: object) -> None:
+        described = {"provenance_summary": {"provenance": list(provenances)}}
+        verify_described(described, self.keys.pinned(), EXPECTED)
+
+    def test_one_provenance_that_verifies_is_enough(self) -> None:
+        self.verify(
+            None,
+            {"envelope": None},
+            {"envelope": envelope(self.keys, STATEMENT, signer="other")},
+            {"envelope": envelope(self.keys, STATEMENT)},
+        )
+
+    def test_none_that_verifies_is_refused_with_every_reason(self) -> None:
+        branch = copy.deepcopy(STATEMENT)
+        source = branch["predicate"]["buildDefinition"]["externalParameters"]["buildConfigSource"]
+        source["ref"] = "refs/heads/other"
+        with self.assertRaisesRegex(ProvenanceError, "no signature.*; .*refs/heads/other"):
+            self.verify(
+                {"envelope": envelope(self.keys, STATEMENT, signer="other")},
+                {"envelope": envelope(self.keys, branch)},
+            )
+        for described in ({}, {"provenance_summary": None}):
+            with (
+                self.subTest(described=described),
+                self.assertRaisesRegex(ProvenanceError, "none found"),
+            ):
+                verify_described(described, self.keys.pinned(), EXPECTED)
+
+    def test_another_answer_is_an_error(self) -> None:
+        for described in (
+            [],
+            {"provenance_summary": []},
+            {"provenance_summary": {"provenance": {}}},
+        ):
+            with self.subTest(described=described), self.assertRaises(ValueError):
+                verify_described(described, self.keys.pinned(), EXPECTED)
+
+
+class VerifyProductionImageTest(unittest.TestCase):
+    """The operator's check before a copy into `pre-prod` or `prod` (STY-255 S3): its exit
+    code is what stops the copy."""
+
+    def test_it_accepts_build_prod_s_build_of_that_commit_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keys = Keys(tmp)
+            answer = json.dumps(
+                {"provenance_summary": {"provenance": [{"envelope": envelope(keys, STATEMENT)}]}}
+            )
+            for commit, code in ((COMMIT, 0), ("c" * 40, 1)):
+                args = ["--digest", f"sha256:{DIGEST}", "--commit", commit]
+                with (
+                    self.subTest(commit=commit),
+                    mock.patch.object(
+                        verify_production_image, "load_pinned_key", return_value=keys.pinned()
+                    ),
+                    mock.patch("sys.stdin", io.StringIO(answer)),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
+                    self.assertEqual(
+                        verify_production_image.main([*args, "--trigger-uri", TRIGGER]), code
+                    )
+
+    def test_a_refusal_exits_non_zero_which_stops_the_copy(self) -> None:
+        script = support.INFRA / "cloudbuild" / "scripts" / "verify_production_image.py"
+        args = ["--digest", f"sha256:{DIGEST}", "--commit", COMMIT, "--trigger-uri", TRIGGER]
+        for answer in ("{}", "not JSON"):
+            with self.subTest(answer=answer):
+                result = subprocess.run(
+                    [sys.executable, str(script), *args],
+                    input=answer,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertRegex(result.stderr, "^REFUSED: ")
 
 
 class CommittedKeyTest(unittest.TestCase):

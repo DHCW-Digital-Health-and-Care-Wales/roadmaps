@@ -354,8 +354,8 @@ run "policy_check_judges_every_organisation_policy_unless_waived" {
   command = plan
 
   assert {
-    condition     = local.policy_check_expected.org_policies == jsondecode(file("../org-policies.json")) && length(local.policy_check_expected.waived_org_policies) == 0
-    error_message = "With no waiver, policy-check judges every organisation policy infra/org-policies.json lists."
+    condition     = local.policy_check_expected.org_policies == jsondecode(file("../org-policies.json")).dev && length(local.policy_check_expected.waived_org_policies) == 0
+    error_message = "With no waiver, policy-check judges every organisation policy infra/org-policies.json lists for `dev`."
   }
 }
 

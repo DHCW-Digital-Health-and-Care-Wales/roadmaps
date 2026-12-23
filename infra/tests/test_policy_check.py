@@ -124,7 +124,7 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     SELF_SIGN: ["iam.serviceAccounts.signJwt"],
 }
 
-# Every constraint infra/org-policies.json lists, as EXPECTED holds them.
+# Every constraint infra/org-policies.json lists for `dev`, as EXPECTED holds them.
 ALL_CONSTRAINTS = [
     *EXPECTED["org_policies"]["enforced"],
     EXPECTED["org_policies"]["locations"]["constraint"],

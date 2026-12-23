@@ -11,12 +11,15 @@ out of this public repository, including commit messages and pull requests.
 
 ## What runs where
 
-Operators apply two stacks by hand:
+Operators apply three stacks by hand:
 
-- [Bootstrap](bootstrap/) sets up project access, service accounts, state storage,
+- [Bootstrap](bootstrap/) sets up `dev`'s project access, service accounts, state storage,
   audit logs and alerts. Reapply it to change the [policy checks](bootstrap/policy-check/)
   or [build notification relay](bootstrap/relay/). Merging those files alone won’t
   update a project.
+- [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
+  state and config buckets, runtime service accounts and a repository for images
+  promoted by digest.
 - [DNS](dns/) manages the public zones for pre-production and production. Delegate
   using the assigned nameservers, without granting access between projects.
 
@@ -26,6 +29,9 @@ checks the builds, infrastructure, policy result and image provenance before
 updating the services. See the [pipeline](cloudbuild/pipeline.json) for the
 triggers and [ADR-021](../docs/adr/ADR-021-deployments-run-keyless-in-google-cloud-build-and-cloud-deploy.md)
 for the deployment model.
+
+[Organisation policies](org-policies.json) lists what each environment requires, and a
+[shared module](modules/org-policies/) judges a project against its part.
 
 ## Checks
 

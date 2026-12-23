@@ -26,6 +26,6 @@ locals {
   containers = { for mode, name in local.services : mode => jsondecode(file("${path.module}/containers/${name}.json")) }
   docker_hub = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.docker_hub.repository_id}/library"
 
-  org_policies           = jsondecode(file("${path.module}/../../org-policies.json"))
+  org_policies           = jsondecode(file("${path.module}/../../org-policies.json")).dev
   org_policy_constraints = concat(local.org_policies.enforced, [local.org_policies.locations.constraint])
 }

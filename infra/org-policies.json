@@ -1,10 +1,34 @@
 {
-  "enforced": [
-    "run.managed.requireInvokerIam",
-    "iam.disableServiceAccountKeyCreation"
-  ],
-  "locations": {
-    "constraint": "gcp.resourceLocations",
-    "allowed": ["in:europe-west2-locations", "europe-west2"]
+  "dev": {
+    "enforced": [
+      "run.managed.requireInvokerIam",
+      "iam.disableServiceAccountKeyCreation"
+    ],
+    "locations": {
+      "constraint": "gcp.resourceLocations",
+      "allowed": ["in:europe-west2-locations", "europe-west2"]
+    }
+  },
+  "pre-prod": {
+    "enforced": ["iam.disableServiceAccountKeyCreation"],
+    "locations": {
+      "constraint": "gcp.resourceLocations",
+      "allowed": ["in:europe-west2-locations", "europe-west2"]
+    },
+    "ingress": {
+      "constraint": "run.allowedIngress",
+      "allowed": ["internal-and-cloud-load-balancing"]
+    }
+  },
+  "prod": {
+    "enforced": ["iam.disableServiceAccountKeyCreation"],
+    "locations": {
+      "constraint": "gcp.resourceLocations",
+      "allowed": ["in:europe-west2-locations", "europe-west2"]
+    },
+    "ingress": {
+      "constraint": "run.allowedIngress",
+      "allowed": ["internal-and-cloud-load-balancing"]
+    }
   }
 }

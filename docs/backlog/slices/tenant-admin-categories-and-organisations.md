@@ -12,10 +12,10 @@
   tag-history decoupling and `STY-252`/`STY-253` tenant-wide tags, and sequenced
   2026-12-21 with `DEF-065` ahead of `CHO-134`), UX prototype gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; Steps 1–10 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
-  `STY-242`, `STY-243`, `STY-244`, `STY-252`, `STY-078`) are `Proposed`, remaining records
-  (`STY-245`–`STY-248`, `STY-253`) await story grilling with the settled UX
-  analysis in hand
+  bypasses agreed; Steps 1–11 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`,
+  `STY-242`, `STY-243`, `STY-244`, `STY-252`, `STY-078`, `STY-248`) are `Proposed`,
+  remaining records (`STY-245`–`STY-247`, `STY-253`) await story grilling with the
+  settled UX analysis in hand
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -86,8 +86,8 @@ review):
   `GET /families/{id}/usage` in `STY-242`), dedicated conflict-only panel review and
   calm browsing cards. `STY-242`–`STY-244` are grilled and `Proposed` with it in hand.
   Steps 1–5 (`CHO-101`, `CHO-080`, `DEF-065`, `CHO-134`, `CHO-082`), Step 9 (`STY-252`),
-  Step 10 (`STY-078`) and Step 15 (`STY-253`, once `STY-252` lands) do not wait on
-  `STY-245`–`STY-248` grilling.
+  Step 10 (`STY-078`), Step 11 (`STY-248`) and Step 15 (`STY-253`, once `STY-252` lands)
+  do not wait on `STY-245`–`STY-247` grilling.
 - **Organisation identity refactor before tag-history decoupling and list caps (`DEF-065`
   → `CHO-134` → `CHO-082`)**: `DEF-065` lands ahead of `CHO-134` to add immutable
   `organisations.key`, rename `code` to optional bilingual `abbreviation` and promote
@@ -131,6 +131,19 @@ review):
   `finalFocus`), migrate all six existing side panels onto it, delete `FormDialog`, and
   remove `roadmaps.edit.surface` from production code and tests while leaving any
   previously stored browser value unread (`STY-078` D3–D5).
+- **Settled in `STY-248` grilling (owner, 2026-12-22)**: ship Base UI top section tabs
+  (`Families (N) | Categories (N) | Organisations (N)`, keeping the `"Families, categories
+and organisations"` sidebar link) and right-aligned `+ Add a family` across Sheets and
+  API modes (`STY-248` D6), derive Sheets blast-radius confirmation from cached `roadmaps`
+  while API mode calls `GET /families/{familyId}/usage` through a new API-only
+  `TenantListsAdminRepository` port (`publishedRoadmapIds` drives Published badges and
+  `changedPublic`, `STY-248` D7/D10), render shared-lists outcome notices in `PinnedFoot`
+  focused via `useFocusNoticeOnClose` (adding optional `onOpenChangeComplete` to
+  `SidePanel`, amending `ADR-005` and the copywriter's `Page notice` pattern, with
+  cross-app footer-notice refactoring encouraged where needed for consistency, `STY-248`
+  D8), close the whole `SidePanel` on `Escape`/`×` across every step with `Back to edit`
+  on confirmation, and apply immediate conflict choices returning to `edit` while
+  preserving concurrent edits in the untouched language half (`STY-248` D9).
 
 API records follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -151,8 +164,8 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)              | Bodyless `POST …/retire` and `…/reinstate` for categories and organisations, save/retire concurrency proofs, `retiredAt` and `?includeRetired=true` (`tenant_member()`) (`Proposed`).                                                                                            |
 | 9    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md)                                               | Add `GET /tags` returning active tags on non-retired shared drafts as `{ id, name }`, ordered by distinct roadmap count then name (`tenant_member()`, active-only, bounded by `CHO-082`) ahead of `STY-253` and `IDA-010` (`Proposed`).                                          |
 | 10   | [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) | [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)               | Extract the shared `SidePanel` shell (`DialogContent position="right"`, uniform `disablePointerDismissal`), migrate all six side panels onto it, delete `FormDialog` and remove the `"Edit in a dialog"` account-menu preference and storage key (`Proposed`).                   |
-| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Move `FamiliesSection` onto the settled side panel across Sheets and API modes, extract shared list-panel primitives and add API-mode Welsh name.                                                                                                                                |
-| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | API-only list admin port (`adminPort !== null && mayEdit`), Admin category side-panel forms, usage-backed confirmation, write holds and E2E.                                                                                                                                     |
+| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Ship top section tabs, `PinnedFoot` outcome notices and `TenantListsAdminRepository` (`getFamilyUsage`), move `FamiliesSection` onto `SidePanel` across Sheets and API modes, extract shared list-panel controls and add API-mode Welsh name (`Proposed`).                       |
+| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | Extend `TenantListsAdminRepository` (`adminPort !== null && mayEdit`), Admin category side-panel forms, usage-backed confirmation, write holds and E2E.                                                                                                                          |
 | 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows and side-panel forms on the shared port (three bilingual pairs per `shared-lists-ux-analysis`, `DEF-065` abbreviation/short-name checks, usage-backed confirmation, write holds and E2E).                                                                |
 | 14   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)         | Admin retire/reinstate `AlertDialog` flows, `Active \| Retired` segmented filter (hidden at 0 retired) and preserved display / removable `"(Retired)"` options across roadmaps and items.                                                                                        |
 | 15   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)           | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                            | Grill and wire `GET /tags` into API-mode item tag suggestions so Leads reuse organisation-wide tags (can land any time after Step 9 `STY-252`).                                                                                                                                  |

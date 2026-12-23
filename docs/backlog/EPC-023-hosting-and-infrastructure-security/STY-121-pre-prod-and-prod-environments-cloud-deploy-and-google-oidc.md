@@ -62,10 +62,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `roles/iam.serviceAccountUser` and Cloud Run deploy roles stay scoped per target
   resource/SA (excluding ADR-019 platform operator jobs and the platform and purge SAs).
 - `STY-265`'s controls carried into `prod` before it holds real data: provenance
-  verification, scanning (D5), order checks, owner approval, refusals, bounded
-  `terraform apply`, `policy-check`, budget alerts and editor egress. `STY-265` already adds
-  `prod`'s IAM and DNS change alerts, bounded `infra/dns/` re-applies and access review;
-  repeat the review (D8, D9) before real data enters `prod`.
+  verification, SBOM attestation check, scanning (D5), order checks, owner approval,
+  refusals, bounded `terraform apply`, `policy-check`, budget alerts and editor egress.
+  `STY-265` already adds `prod`'s IAM and DNS change alerts, bounded `infra/dns/` re-applies
+  and access review; repeat the review (D8, D9) before real data enters `prod`.
 - `prod` accepts only a digest `pre-prod` has run, with `api:migrate` before traffic shifts.
 - Internal DHCW Google Workspace OAuth client for `prod` (`pre-prod`'s client, per-secret
   IAM, Secret Manager Data Access logs and rotation runbook land in `STY-256` and
@@ -153,9 +153,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   release flow only.
 - **D13** (owner, 2026-12-23): `pre-prod` has no regional high availability; `prod` keeps it
   (`STY-266` D2).
-- **D14** (owner, 2026-12-23): amends D11. The first real sign-in uses a temporary test tenant
-  (`STY-269`), so `pre-prod`'s clean backup and time-limited reset role stay until testing
-  ends. The empty database is then restored and both are retired before `STY-122` creates
-  `dhcw`. The testers' sign-ins and operator audit rows leave the database; `STY-267`'s locked
-  export keeps them. The rest of D11 stands, with `STY-266` holding `pre-prod`'s restore drill
-  and `STY-268` its `restoreBackup` alert.
+- **D14** (owner, 2026-12-23): amends D11. The first real sign-in uses a temporary test
+  tenant (`STY-269`), so `pre-prod`'s clean backup and time-limited reset role stay until
+  testing ends. The empty database is then restored and both are retired before `STY-122`
+  creates `dhcw`. The testers' sign-ins and operator audit rows leave the database;
+  `STY-267`'s locked export keeps the record of them. The rest of D11 stands, with `STY-266`
+  holding `pre-prod`'s restore drill and `STY-268` its `restoreBackup` alert.

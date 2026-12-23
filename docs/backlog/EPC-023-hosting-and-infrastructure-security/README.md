@@ -569,11 +569,11 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-265 | [`pre-prod` change control and owner-approved promotion](STY-265-pre-prod-change-control-and-approved-promotion.md)                                                                                                       | Infrastructure + CI/CD + Docs            | `STY-240`, `STY-255`, `STY-258`, `STY-261`                                                                  |              |
 | STY-266 | [`pre-prod` backups, point-in-time recovery and restore drill](STY-266-pre-prod-backups-recovery-and-restore-drill.md)                                                                                                    | Infrastructure + Docs                    | `STY-256`, `STY-264`, `STY-261`                                                                             |              |
 | STY-267 | [`pre-prod` retention purges and locked audit export](STY-267-pre-prod-retention-purges-and-locked-audit-export.md)                                                                                                       | Infrastructure + API + Docs              | `STY-257`, `STY-260`, `STY-261`                                                                             |              |
-| STY-268 | [`pre-prod` security alerts and operator start rights](STY-268-pre-prod-security-alerts-and-operator-start-rights.md)                                                                                                     | Infrastructure + Docs                    | `STY-260`, `STY-261`, `STY-265`                                                                             |              |
+| STY-268 | [`pre-prod` security alerts and operator start rights](STY-268-pre-prod-security-alerts-and-operator-start-rights.md)                                                                                                     | Infrastructure + Docs                    | `STY-260`, `STY-261`, `STY-265`, `STY-267`                                                                  |              |
 | STY-269 | [First live Google sign-in, to a temporary `pre-prod` test tenant](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md)                                                                                        | Infrastructure + API + Editor + Docs     | `STY-261`, `STY-265`–`STY-268`                                                                              |              |
 | STY-121 | [Prod environment with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                                          | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`–`STY-266`                                   |              |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-263`, `STY-259`, `STY-260`, `STY-261`, `STY-125`, `STY-126`, `STY-121`, `STY-267`–`STY-269` |              |
-| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-269`, `CHO-070`                                                                  |              |
+| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070`                                                                  |              |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)                                          | Infrastructure + Docs                    | `STY-121`                                                                                                   |              |
 
 ## Sequencing
@@ -616,6 +616,7 @@ flowchart LR
   S265 --> S268
   S265 --> S269["STY-269: First Google sign-in, pre-prod test tenant"]
   S266 --> S269
+  S267 --> S268
   S267 --> S269
   S268 --> S269
   S265 --> S121
@@ -623,7 +624,7 @@ flowchart LR
   S121 --> S122["STY-122: prod jobs, purges, export & alerting; dhcw tenant"]
   S269 --> S122
   S121 --> C115["CHO-115: Non-service-account IAM allow-list in pre-prod & prod"]
-  S269 --> C069["CHO-069: Enforce Trusted Types"]
+  S122 --> C069["CHO-069: Enforce Trusted Types"]
 ```
 
 - **`STY-123` first**: lands `GET /api/v1/auth/providers` and deletes build-time
@@ -709,8 +710,8 @@ flowchart LR
   - **`STY-266`** adds backups, point-in-time recovery and a restore drill (no regional high
     availability).
   - **`STY-267`** adds scheduled purges, unread-secret clean-up and the 2-year locked export.
-  - **`STY-268`** (after `STY-265`) adds alerts to the owner and a second person, and
-    time-limited or two-person start rights.
+  - **`STY-268`** (after `STY-265` and `STY-267`) adds alerts to the owner and a second
+    person, and time-limited or two-person start rights.
   - **`STY-269`** (after all four) proves the first real Google sign-in on a temporary test
     tenant, then resets `pre-prod` and retires the clean backup and reset role.
 - **`STY-260` and `STY-261` bring `pre-prod` platform jobs, CDN `200` proof and clean
@@ -743,9 +744,9 @@ flowchart LR
   match an explicit entry in private `operator_bindings`, catching leftover temporary
   bootstrap roles and unexpected `projectIamAdmin`, `domain:` or `principalSet://` grants
   automatically.
-- **`CHO-069` after `STY-269` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
+- **`CHO-069` after `STY-122` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
   Types header to enforcing once signed-in editor journeys run clean in `dev` (`STY-126`)
-  and `pre-prod` (`STY-269`, where the first real Google Workspace sign-in is proven),
+  and `pre-prod` (`STY-122`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);

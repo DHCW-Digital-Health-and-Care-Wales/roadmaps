@@ -25,8 +25,8 @@ _Synced through: STY-265 / STY-266 amendments; sections below are authoritative 
   Armor) on `pre-prod` before real data; promote images by digest with verified
   provenance, never rebuilt. Owner approves `pre-prod`/`prod` promotions in GCP outside
   GitHub; since the owner merges, keep the approver outside agent sessions (`STY-121` D2).
-  `pre-prod`: a GitHub release webhook only starts checks; approval precedes migration
-  (`STY-265`). No `pre-prod` HA (`STY-266`).
+  `pre-prod`: a GitHub release webhook (manual if policy refuses its API key) only starts
+  checks; approval precedes migration (`STY-265`). No `pre-prod` HA (`STY-266`).
 - **Bootstrap vs `dev` boundary**: `infra/bootstrap/` (own state) owns 7 SAs, project
   IAM, `actAs`/self-sign grants, audit configs (Secret Manager, Cloud Build, GCS,
   `iap.googleapis.com` `DATA_WRITE`-only), `infra-apply`/`policy-check` triggers, GCS
@@ -72,7 +72,7 @@ _Synced through: STY-265 / STY-266 amendments; sections below are authoritative 
   any environment holds real data or Entra is added), and passwordless IAM Data API `bootstrap.sql` (ephemeral
   `postgres` password fallback; `STY-120` D5, D10, D11, D13). `pre-prod` awaits Phase 1
   sign-off before API deploy (`STY-120` D2) and `STY-265`–`STY-268` before
-  real data (`prod`: `STY-122`); ADR-007 serves GitHub Pages until EPC-028.
+  real data (`prod`: `STY-121`, `STY-122`); ADR-007 serves GitHub Pages until EPC-028.
 
 ## Context
 
@@ -302,9 +302,12 @@ _Decision_ and the amendments above stands.
   is not on `main`, that `dev` never ran, or that is older than what `pre-prod` runs.
 - **The owner's approval comes after the checks** and is held by Cloud Deploy. Only then does
   the database migrate and the new version deploy.
-- **A webhook, not a GitHub-connected trigger**: that trigger would publish the project's ID on
-  the repository's public checks for good and put a GitHub token in `pre-prod`. The webhook's
-  secret can only start a run that waits.
+- **A webhook, not a GitHub-connected trigger**: that trigger would publish the project's ID
+  on the repository's public checks for good and put a GitHub token in `pre-prod`. It does
+  need a Google Cloud API key and a secret held in GitHub's webhook settings, an exception
+  to holding no Google Cloud credential in GitHub: assume an agent session can read both, so
+  they may only start a run that waits. If DHCW's organisation policy refuses the key, the
+  owner starts the promotion by hand, and the checks and approval stay the same.
 - **`pre-prod` runs without regional high availability**, an exception to mirroring `prod`: it
   has UK backups and point-in-time recovery, and `prod` keeps the standby.
 - **`pre-prod`'s gates before real data are `STY-265`–`STY-268`**, split from `STY-121` and

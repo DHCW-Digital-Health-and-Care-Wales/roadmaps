@@ -1,13 +1,13 @@
 # Platform operator CLI and live `pre-prod` validation
 
-- **Goal**: Platform operators can run all seven audited single-command CLIs locally (and
-  in the production container image) for tenant creation, Admin invitation/revocation
-  (with existing-member promotion on redemption), cross-tenant person lookup,
-  disable/re-enable and identity removal — and then deploy and validate the seven hosted
-  Cloud Run Jobs live in `pre-prod` inside its zero-real-data boundary (including Secret
-  Manager output delivery, `infra/scripts/run-platform-job.sh`, Cloud Audit Log
-  `execution_id` join, live `200` Cloud CDN proof on a disposable smoke tenant, and a
-  verified `pre-prod`-only clean baseline reset), leaving real-person sign-in, promotion,
+- **Goal**: Platform operators can run all seven audited single-command CLIs locally (and in
+  the production container image) for tenant creation, Admin invitation/revocation (with
+  existing-member promotion on redemption), cross-tenant person lookup, disable/re-enable
+  and identity removal — and then deploy and validate the seven hosted Cloud Run Jobs live
+  in `pre-prod` inside its zero-real-data boundary (including Secret Manager output
+  delivery, `infra/scripts/run-platform-job.sh`, Cloud Audit Log `execution_id` join, live
+  `200` Cloud CDN proof on a disposable smoke tenant, and a verified `pre-prod`-only clean
+  baseline reset), leaving the first real-person sign-in to `STY-269`, and promotion,
   `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).

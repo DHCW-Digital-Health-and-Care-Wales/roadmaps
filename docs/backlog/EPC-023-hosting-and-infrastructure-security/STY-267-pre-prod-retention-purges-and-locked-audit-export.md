@@ -33,6 +33,9 @@ Promotes to `Needs grilling` once `STY-260` is delivered, to settle with DHCW:
    the `--email` argument.
 3. **How long raw request logs are kept**: they carry IP addresses and sign-in callback codes,
    and `STY-257` keeps them for 30 days in a restricted, unlocked bucket.
+4. **Whether logs alone are a full enough lasting record**. They name people by ID, and
+   `STY-269` wipes the tables that say who an ID was. The alternative is a restricted copy
+   of the audit rows taken before that reset.
 
 ## Rough shape of the work
 
@@ -45,14 +48,15 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Unread operator secrets**: destroy any `platform-operator-output` version left for about
   24 hours, and alert when that happens. This is a hard gate before any real invitation. The
   secret must split if lookup rights ever widen beyond full platform operators.
-- **Locked export**: copy the API's structured security events and Cloud Audit Logs (Cloud
-  Run, Cloud SQL and Secret Manager Data Access included) to a `europe-west2` log bucket, and
-  lock it once the copy is proven on synthetic data. Raw request logs stay out unless question
-  3 says otherwise.
+- **Locked export**: turn on Cloud SQL Data Access audit logs (`STY-256` and `STY-260` turn
+  on Secret Manager's and Cloud Run's). Copy the API's structured security events, the
+  platform jobs' post-commit audit events (`STY-104` D12) and Cloud Audit Logs to a
+  `europe-west2` log bucket, and lock it once the copy is proven on synthetic data. Raw
+  request logs stay out unless question 3 says otherwise.
 - **Proof on synthetic data**: rows past their age go and newer ones stay; an unread secret
-  is destroyed; and a real job's `platform_audit_log.execution_id` leads to the person who
-  started it from the locked bucket alone (ADR-019's precondition), including after a database
-  reset.
+  is destroyed; and for a real job the locked bucket alone shows what it committed and,
+  through its `execution_id`, who started it (ADR-019's precondition), including after a
+  database reset.
 
 ## Decisions
 

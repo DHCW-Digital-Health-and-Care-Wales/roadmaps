@@ -34,6 +34,13 @@ Promotes to `Needs grilling` once `STY-258` is delivered, to settle:
    on `dev`, so a promotion identity reading one repository needs the owner's agreement.
 3. **How `terraform apply` is bounded**: a just-in-time grant, a two-person grant, or a run
    behind the same approval; or the owner records the residual risk in `TM-63`.
+4. **What the owner compares when approving**. An agent session can publish a release in the
+   owner's name, for a commit that passes every check, so the approval is the only point
+   where a person decides.
+5. **Which rights the pre-approval steps need**. Google asks whoever creates a Cloud Deploy
+   release or rollout to hold `actAs` on the accounts that run it, a right the epic's Design 2
+   keeps from anything an agent session can cause. Settle whether the rollout can be created
+   only after approval, or how that right is bounded.
 
 ## Rough shape of the work
 
@@ -43,12 +50,22 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   trigger in `pre-prod` that holds its configuration inline and connects no repository. The
   payload is untrusted input: validate the tag, resolve it once to a full commit on the
   public repository, and pass values through `env`, never into a shell script (`CHO-073`).
-  The webhook is an owner step, and anyone who reads its URL can only start a run that
-  waits.
+  The webhook is an owner step. Its URL holds an API key and a secret that a GitHub admin
+  credential may be able to read, so assume an agent session has them: restrict the key to
+  the Cloud Build API, create both out of band, keep them out of Terraform state, and
+  document their rotation.
+- **Separate identities**: one for the checks, one that renders the Cloud Deploy release and
+  one that migrates and deploys. The first two run before approval and hold no Cloud Run,
+  migration, build-submission or token-creation rights. Nothing from the payload, from `dev`
+  or from the released commit runs under the deploy identity before approval. `policy-check`
+  asserts the bindings, and a live attempt to deploy without approval is refused.
 - **Check, before asking for approval**: find that commit's existing production image and
-  never rebuild it (the commit tag alone proves nothing: a manual run can take it); verify SLSA v1.0 provenance in a step of our own; scan it (`STY-121`
-  D5); and refuse a commit that is not on `main`, that `dev` never ran, or that is older than
-  what `pre-prod` runs.
+  never rebuild it (the commit tag alone proves nothing, since a manual run can take it);
+  verify SLSA v1.0 provenance in a step of our own; check its SBOM attestation; scan it
+  (`STY-121` D5); and refuse a commit that is not on `main`, that `dev` never ran, or that
+  is older than what `pre-prod` runs, judged by ancestry on `main` and never by date. A
+  missing or invalid attestation stops the promotion. Everything read from `dev` is
+  untrusted.
 - **Provenance rules**: verify the DSSE signature against the public key pinned in this
   repository, never one resolved from the envelope's `keyid` and never with the archived
   `slsa-verifier` (`STY-119` D18). From that same payload assert the builder,
@@ -58,11 +75,15 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   image.
 - **Approve**: Cloud Deploy holds the rollout (`requireApproval`) for the owner, who reviews
   it in the Google Cloud console or runs `gcloud deploy rollouts approve` from Cloud Shell,
-  under `STY-121` D2's account rules. The approval shows the commit and digest.
-- **Deploy**: after approval, check again that the commit is not older than what `pre-prod`
-  runs, so an old waiting release cannot roll it back; then run `api:migrate`, and deploy both
-  services by digest. The deploy identity has no rights on platform jobs or their service
-  accounts.
+  under `STY-121` D2's account rules. The approval shows the digest, the commit from its
+  verified provenance and the commits added since the one `pre-prod` runs. Every started
+  promotion raises an alert.
+- **Deploy**: after approval, take the commit from the digest's verified provenance, not
+  from release labels, and check again that it is not older than what `pre-prod` runs, so an
+  old waiting release cannot roll it back. Scan again, or expire the release, if it waited
+  too long. Test whether Cloud Deploy's own rollback needs approval. Then run `api:migrate`,
+  and deploy both services by digest. The deploy identity has no rights on platform jobs or
+  their service accounts.
 - **Refusals**: the promotion and stack refuse `ROADMAPS_ENV` other than `production` or
   unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container (ADR-018 _EPC-023
   amendments_).
@@ -81,7 +102,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 ## Decisions
 
 - **D1** (owner, 2026-12-23): deliver `pre-prod`'s part of `STY-121` here, ahead of `prod`,
-  and keep every gate. `STY-121` D1, D2 and D5–D10 bind this story.
+  and keep every gate. `STY-121` D1, D2 and D5–D10 bind this story. The owner confirmed the
+  split needs no new Phase 1 sign-off.
 - **D2** (owner, 2026-12-23): publishing a GitHub release picks the commit and a webhook
   starts the promotion; the checks run first; then Cloud Deploy waits for the owner's
   approval before the database migrates or anything deploys. A release alone deploys nothing.

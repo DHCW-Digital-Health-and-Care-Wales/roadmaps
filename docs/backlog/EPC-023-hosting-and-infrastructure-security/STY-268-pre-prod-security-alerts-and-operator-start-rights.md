@@ -9,6 +9,8 @@
   [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard — its IAM,
   approval and DNS change alerts),
+  [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard — its purge
+  and unread-secret alerts),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
   live half)
 - **Binding ADRs**: ADR-018 §Records and retention, ADR-019 §Platform operators, §STY-102
@@ -43,8 +45,12 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   grant of a start right.
 - **Database alerts**: any `cloudsql.instances.restoreBackup` call, `ALLOW_DATA_API` being
   turned on, and a new Cloud SQL user.
-- **Routing for other stories' alerts**: `STY-265`'s IAM, approval and DNS change alerts in
-  both projects, and `STY-267`'s purge and unread-secret alerts.
+- **Alerts on the controls themselves**: any change to log sinks, exclusions or log buckets,
+  to alert policies, notification channels or log-based metrics, and to the promotion
+  trigger or its secret, so nobody can quietly switch off the record or the warning.
+  `policy-check` also asserts that they exist.
+- **Routing for other stories' alerts**: `STY-265`'s started-promotion, IAM, approval and
+  DNS change alerts in both projects, and `STY-267`'s purge and unread-secret alerts.
 - **Start rights**: replace `STY-261`'s temporary operator grants with the chosen model,
   covering job start, reading and destroying `platform-operator-output`, and `STY-261`'s reset
   role; and finish the break-glass runbook beside `infra/scripts/run-platform-job.sh`.

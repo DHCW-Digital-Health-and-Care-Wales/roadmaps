@@ -49,14 +49,16 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `/run/roadmaps/platform.json` mount and `platform-operator-output` Secret Manager secret,
   with `STY-268`'s start rights and `STY-267`'s ~24-hour unread-version clean-up (hard gate
   before real invitations or lookup hits).
-- **Retention and export in `prod`**: `STY-267`'s scheduled purges and 2-year
-  retention-locked export, with the `platform_audit_log.execution_id` → IAM principal join
-  demonstrated on a real `prod` job before real data (ADR-019 precondition); future scratch
-  expiry (ADR-015) in both environments.
+- **Retention and export in `prod`**: turn on Cloud Run, Cloud SQL and Secret Manager Data
+  Access audit logs, then add `STY-267`'s scheduled purges and 2-year retention-locked
+  export, with the `platform_audit_log.execution_id` → IAM principal join demonstrated on a
+  real `prod` job before real data (ADR-019 precondition); future scratch expiry (ADR-015)
+  in both environments.
 - **Security alerting**: `STY-268`'s alerts in `prod`, and both environments' alerts,
   `STY-265`'s IAM and DNS change alerts included, routed to DHCW security monitoring.
-- **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: assert that the clean
-  backup and reset role are absent (`STY-269` D3), create the real `dhcw` tenant, and prove
+- **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: check from a fresh
+  access inventory that the clean backup, the reset role and any test-period backup are gone
+  (`STY-269` D3), create the real `dhcw` tenant, and prove
   live platform-Admin member promotion (`STY-262` S5), `lookup-person` hit,
   `disable-person`, `enable-person`, and `remove-identity` last-identity refusal against
   real Phase 1 single-identity accounts (live multi-identity `remove-identity` success runs

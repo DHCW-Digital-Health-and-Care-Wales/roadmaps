@@ -425,8 +425,9 @@ From the owner's answers on 2026-12-23 (`STY-269` D1, D3; `STY-121` D14). These 
   `STY-264`'s clean backup removes the tenant, its people and its `platform_audit_log` rows,
   and the backup and reset role are then retired before `STY-122` creates `dhcw`.
 - **The lasting record of that period is `STY-267`'s 2-year retention-locked export** of
-  security events and Cloud Audit Logs, which runs before the first real sign-in. Its copy of
-  the testers' sign-ins and operator actions is confirmed before the restore.
+  security events, platform job events and Cloud Audit Logs, which runs before the first
+  real sign-in. Its copy of the testers' sign-ins and operator actions is confirmed before
+  the restore.
 - Every other database, `dhcw`'s and `prod`'s included, keeps `platform_audit_log` for good.
 
 ## Consequences

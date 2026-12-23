@@ -19,8 +19,8 @@
 Proves the first real DHCW Google Workspace sign-in in `pre-prod`. An uninvited account is
 refused; then an operator creates a temporary test tenant, and its first Admin accepts their
 invitation, signs in and works in the editor. When testing ends, `pre-prod` goes back to an
-empty database, and the clean backup and reset role are retired so nothing can wipe the real
-`dhcw` tenant that `STY-122` creates.
+empty database, and the clean backup and reset role are retired so the planned reset cannot
+reach the real `dhcw` tenant that `STY-122` creates.
 
 ## Why this is a placeholder
 
@@ -30,16 +30,23 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 2. **What happens to backups and recovery logs taken during testing**: they hold testers' real
    data after the reset, so they are deleted or left to expire under `STY-266`'s period.
 3. **Who the first and backup Admins are**, recorded privately, never here.
+4. **Whether D3 is material to the Phase 1 sign-off**: it removes real people's rows from
+   `platform_audit_log`, which `TM-58` and `TM-59` rely on. The owner records the answer
+   here before this story starts (`identity-threat-model.md` §7, reopen rule).
+5. **Whether to prove `disable-person` and `enable-person` on a tester**, so that its first
+   live use is not in an incident.
 
 ## Rough shape of the work
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle, in this order:_
 
-1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod`, and the data protection
-   assessment covers `lookup-person` output and the first Admin's email address (`STY-267`).
+1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod`, `STY-267`'s export
+   bucket is locked, and the data protection assessment covers `lookup-person` output and
+   the first Admin's email address (`STY-267`).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
-   then check who and what has access. The clean backup is the only reset source left, and
-   nobody holds the reset role.
+   then check who and what has access. The clean backup is the one `STY-264` recorded, and
+   nobody holds `cloudsql.instances.restoreBackup`, inherited grants included. Settle what
+   happens to `STY-266`'s earlier backups, which hold synthetic data only.
 3. **Refuse an uninvited account**: a DHCW Google account with no invitation signs in, sees
    "You haven't been invited", and leaves no person, identity or session row.
 4. **Create the test tenant**: run `roadmaps-create-tenant` with a disposable slug, never
@@ -48,9 +55,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 5. **Sign in**: the first Admin opens the invitation, signs in with Google, sees the empty
    tenant, invites a second Admin and signs out. The old session no longer works.
 6. **Reset when testing ends**: confirm the locked export holds the period's sign-ins and
-   operator actions, restore the clean backup, migrate, and confirm the tenant has gone.
-7. **Retire the reset**: delete the clean backup and the reset role, and record that both are
-   absent before `STY-122` creates `dhcw`.
+   operator actions, restore the clean backup, migrate, run `STY-261`'s checks after a
+   restore, and confirm the tenant has gone.
+7. **Retire the reset**: delete the clean backup and the reset role, and record from a fresh
+   access inventory that both are absent before `STY-122` creates `dhcw`.
 
 Any account used here that also operates or approves deploys signs in only from a browser no
 agent session can reach (`STY-121` D2).

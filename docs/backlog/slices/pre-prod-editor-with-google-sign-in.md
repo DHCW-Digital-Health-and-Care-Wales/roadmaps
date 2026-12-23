@@ -54,7 +54,7 @@ data only. Step 13 comes last and starts with one more reset, which clears that 
 Slice rules settled on 2026-12-23 (owner):
 
 - **Every gate stays** (`STY-265` D1): the split changes who delivers a control, not whether
-  it runs before a real person signs in. Phase 1 sign-off stands.
+  it runs before a real person signs in. The split needs no new Phase 1 sign-off.
 - **A release starts a deploy and the owner approves it** (`STY-265` D2): publishing a GitHub
   release picks an image `dev` already ran; checks run; nothing changes in `pre-prod` until
   the owner approves in Google Cloud.
@@ -65,6 +65,9 @@ Slice rules settled on 2026-12-23 (owner):
 - **A temporary test tenant, not `dhcw`** (`STY-269` D1–D3): an uninvited account tries Google
   sign-in first. When testing ends, `pre-prod` returns to its empty backup, and the backup
   and reset role retire before `STY-122` creates `dhcw`.
+
+`STY-269` still needs the owner's word on whether its end-of-testing reset is material to
+the Phase 1 sign-off.
 
 Three things outside the team set the pace: the parent `NS` records and any
 organisation-policy change (Step 3), the operator access model (`STY-268`), and the data

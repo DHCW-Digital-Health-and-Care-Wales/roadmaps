@@ -70,7 +70,13 @@ operator roles_) for strict environments to list every standing non-`serviceAcco
 project grant, documents the Q4 temporary-role clean-up sequence across first bootstrap
 (step 8), _Re-apply the bootstrap_ (step 6) and alert-response containment so `policy-check`
 does not fail on unwatched temporary roles, notes platform-team binding churn, and amends
-ADR-021 if `STY-265` or `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` rules.
+ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` rules.
+
+## Decisions
+
+- **D1** (owner, 2026-12-23): `STY-121`'s `pre-prod` half moved to `STY-265`, so where this
+  record says `STY-121` settles or records `pre-prod`'s bootstrap and `policy-check` rules,
+  read `STY-265`.
 
 ## Open questions
 

@@ -1,14 +1,14 @@
 # DEF-060: The full-stack co-lead conflict spec's move menu stays open now and then
 
-- **Status**: Won't fix — owner, 2026-12-07 (D1); archived. Found by DEF-045 delivery
+- **Status**: Needs grilling — reopened by owner, 2026-12-23 (D2) to monitor for
+  further flakes; originally found by DEF-045 delivery
 - **Severity**: Low — `pnpm editor:test:e2e:full-stack`, and so `pnpm verify:gate`,
   fails now and then locally; CI retries the suite's failed tests twice
 - **Area**: E2E
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — one menu wait in a full-stack spec to diagnose under load
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -45,7 +45,16 @@ takes clicks, so it neither moves the item nor closes the menu; the empty "Move 
 group suggests a render in progress. The other page's save and publish, just before,
 may prompt that render. Not reproduced on demand.
 
+## Open questions
+
+- **When to schedule a fix:** monitor for further recurrences (locally or in CI) and decide
+  whether to diagnose the move-menu re-render race now or after another occurrence.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-07, triage of PR #498): Won't fix — load issue on an overloaded
   host. Reopen if it recurs in CI or on an unloaded host.
+- **D2** (owner, 2026-12-23, post-merge triage of STY-259 PR #779): reopened to monitor
+  for further flakes after recurring once locally during `STY-259`'s delta gate on
+  `7849b8a8f` (`apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts:137`,
+  host load ~6 on 8 cores; passed 12/12 alone, 39/39 full-stack and CI).

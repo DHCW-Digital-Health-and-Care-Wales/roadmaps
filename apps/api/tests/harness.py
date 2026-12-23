@@ -23,6 +23,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.database import TENANT_POLICY
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.migrate import upgrade
 from roadmaps_api.models import Base
 from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, database_scoped_sql
@@ -178,7 +179,7 @@ def drop_database(name: str) -> None:
 def build_template(name: str) -> None:
     """The template: migrated as `pnpm api:migrate` does, plus the probe table."""
     create_database(name)
-    upgrade(migration_url(name))
+    upgrade(migration_url(name), mode=DatabaseMode.PASSWORD)
     with admin(name) as connection, connection.transaction():
         connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(OWNER_ROLE)))
         connection.execute(

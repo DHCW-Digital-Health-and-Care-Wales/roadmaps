@@ -1098,14 +1098,32 @@ Data API reads it only from a regional secret:
 
 The editor reads its Google client's secret from `google-client-secret`, which Terraform
 makes empty. The value never enters Terraform, a file, a command's arguments or this
-repository. No account but the editor's holds a standing right to read it, and Secret
-Manager's Data Access audit logs record each read. The client itself is made in
-`pre-prod` once Phase 1 is signed off: an Internal web client whose one redirect URI is
-`https://<editor host>/api/v1/auth/callback/google`.
+repository. No account but the editor's should hold a standing right to read it, which
+step 1 checks, and Secret Manager's Data Access audit logs record each read. The client
+itself is made in `pre-prod` once Phase 1 is signed off: an Internal web client whose one
+redirect URI is `https://<editor host>/api/v1/auth/callback/google`.
 
-1. **Add a secret to the client** in the Google Cloud console. For a rotation, leave the old
+1. **Check who else could read it**, before the first value is stored and at every
+   rotation. A role held on the project, or inherited from a folder or the organisation,
+   that includes `secretmanager.versions.access` reads every secret here:
+   `roles/secretmanager.secretAccessor`, `roles/secretmanager.admin`, `roles/owner` and
+   any custom role that includes it. The first command lists who holds what on the project.
+   The second does the same for the folders and organisation above it, whose policies the
+   operator may not be allowed to read: then have the platform team check them, and the
+   members of each group.
+
+   ```sh
+   gcloud projects get-iam-policy "$PROJECT_ID" --format=json
+   gcloud projects get-ancestors-iam-policy "$PROJECT_ID" --format=json
+   ```
+
+   Keep both answers in the private governance record. Report any standing holder to the
+   owner privately, and store nothing until the owner has had the right removed or
+   accepted it.
+
+2. **Add a secret to the client** in the Google Cloud console. For a rotation, leave the old
    one on: Google accepts both.
-2. **Store it**, with `roles/secretmanager.secretVersionManager` on that secret alone,
+3. **Store it**, with `roles/secretmanager.secretVersionManager` on that secret alone,
    expiring within two hours, which is granted afresh for each later step that needs it.
    The command prints the new version's number:
 
@@ -1118,20 +1136,20 @@ Manager's Data Access audit logs record each read. The client itself is made in
    )
    ```
 
-3. **Roll it out.** Set `google_client_secret_version` to that number and
+4. **Roll it out.** Set `google_client_secret_version` to that number and
    [apply](#apply-infraenvspre-prod). In a rotation the plan changes `roadmaps` alone.
    Instances read the secret as they start, so this number, never `latest`, decides which
    one runs, and the previous number puts the old one back.
-4. **The first time, sign nobody in**: check only that the editor's sign-in page offers
+5. **The first time, sign nobody in**: check only that the editor's sign-in page offers
    Google. The first real sign-in waits for `STY-269`.
-5. **In a rotation, check that sign-in works**, then turn off the old secret on the client,
+6. **In a rotation, check that sign-in works**, then turn off the old secret on the client,
    disable its version with `gcloud secrets versions disable`, and check again. Until
    `STY-269` has signed someone in there is nothing to check, so only confirm that the new
    version is the one `roadmaps` reads. After a day with no failed sign-in, delete the one
    and destroy the other. Neither can be undone.
 
 **If a secret may have leaked**, turn it off on the client first. New sign-ins fail until
-step 3 finishes, while people already signed in stay signed in. Then read the audit logs
+step 4 finishes, while people already signed in stay signed in. Then read the audit logs
 for any reader but the editor's account, and tell the owner privately.
 
 ## The edge

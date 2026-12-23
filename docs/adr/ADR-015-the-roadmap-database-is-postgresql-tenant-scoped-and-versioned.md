@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-18, STY-185)
+- Date: 2026-11-20 (last amended 2026-12-23, STY-259)
 
 ## Binding rules
 
-_Synced through: STY-185 amendments; sections below are authoritative on conflict._
+_Synced through: STY-185 amendments, STY-259 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -32,8 +32,9 @@ _Synced through: STY-185 amendments; sections below are authoritative on conflic
   invite-only join (one `NOT NULL role_id`), soft-ended
   `memberships`/`roadmap_assignments` (active-only `UPDATE` RLS, no cascade). Roadmap
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
-  order `tenant_scopes('access')`, `roadmap`, `memberships`, `roadmap_assignments`,
-  lists, `roadmap_scratches` (bounded by timeouts, rate ceiling, `disable-person`).
+  order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
+  `roadmap_assignments`, lists, `roadmap_scratches`; `people` after every access scope
+  (bounded by timeouts, rate ceiling, `disable-person`). A caller disabled meanwhile: `404`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
   `REPEATABLE READ READ ONLY` snapshot (no row lock), returning `null` or typed payload
@@ -1085,6 +1086,25 @@ they hold; the rest stands.
   `'migration'` change set must rewrite every stored snapshot holding the withdrawn text
   and verify the active publication; accepting this manual procedure or shipping
   `content:redact` belongs before `EPC-028` production cut-over.
+
+### STY-259 amendments
+
+From the owner's `STY-104` grilling (2026-12-22, `STY-259` D2, with Opus), recorded by
+`CHO-144`. Where these bullets refine the lock order and the access-change race guard in
+_STY-166 amendments_, they hold; the rest stands.
+
+- **`people` is locked after every `tenant_scopes('access')` row**: `disable_person` locks
+  the access scope of each tenant the person is an active member of, or has an open
+  invitation from, in `tenant_id` order, then their `people` row. `redeem_invitation` takes
+  its one tenant's scope first and the `people` row last, in `create_session`. A routine
+  that needs several tenants' scopes takes them in that same order, before any `people` row.
+- **Whatever makes someone a member of a tenant locks their `people` row** before it
+  commits, `FOR NO KEY UPDATE`. `disable_person` reads their tenants again once it holds
+  that row, and refuses with `person.access_changed` if they have gained one, since taking its
+  scope then could deadlock. A membership written without the lock would be missed.
+- **A caller disabled while their access or roadmap write waited is answered `404`**, as a
+  member removed meanwhile is: `caller_role_id` and `hold_caller_role_id` find no role for them.
+  `roadmaps_app` never locks `people`, on which it holds no `UPDATE`.
 
 ## Consequences
 

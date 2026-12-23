@@ -12,6 +12,7 @@ import psycopg
 import pytest
 from sqlalchemy import select
 
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.migrate import upgrade
 from roadmaps_api.models import Category
 from tests import harness
@@ -25,7 +26,7 @@ def before_keys() -> Iterator[str]:
     """A database at the revision before category keys."""
     name = harness.unique_name("keys")
     harness.create_database(name)
-    upgrade(harness.migration_url(name), BEFORE)
+    upgrade(harness.migration_url(name), BEFORE, mode=DatabaseMode.PASSWORD)
     yield name
     harness.drop_database(name)
 
@@ -77,7 +78,7 @@ def test_the_migration_keys_and_orders_each_tenant_s_categories(before_keys: str
                 (category_id, tenant, name, retired_at, created_at, created_at),
             )
 
-    upgrade(harness.migration_url(before_keys), TARGET)
+    upgrade(harness.migration_url(before_keys), TARGET, mode=DatabaseMode.PASSWORD)
 
     with harness.admin_session(before_keys) as session:
         found = {row.id: (row.key, row.position) for row in session.scalars(select(Category))}

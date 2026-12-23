@@ -29,7 +29,8 @@ given: Connection | None = context.config.attributes.get("connection")
 if given is not None:
     run(given)
 else:
-    engine = create_engine(migration_url(os.environ), poolclass=NullPool, hide_parameters=True)
+    url, _ = migration_url(os.environ)
+    engine = create_engine(url, poolclass=NullPool, hide_parameters=True)
     try:
         with engine.connect() as connection:
             run(connection)

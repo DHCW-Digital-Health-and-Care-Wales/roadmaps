@@ -25,13 +25,13 @@ from roadmaps_api.database import (
     ROUTE_DEADLINES,
     create_database_engine,
 )
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.google_metadata import MetadataError, access_token
 from roadmaps_api.purge import runner
 from roadmaps_api.settings import (
     ENV,
     MIGRATION_DATABASE_URL,
     PURGE_DATABASE_URL,
-    DatabaseMode,
     Environment,
     PublicSettings,
 )
@@ -69,8 +69,8 @@ def connects(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Each pause between two attempts, which moves the clock on and waits for nothing."""
     pauses: list[float] = []
-    monkeypatch.setattr(database, "time", SimpleNamespace(monotonic=lambda: sum(pauses)))
-    monkeypatch.setattr(database, "_pause", pauses.append)
+    clock = SimpleNamespace(monotonic=lambda: sum(pauses), sleep=pauses.append)
+    monkeypatch.setattr(database, "time", clock)
     return pauses
 
 
@@ -234,6 +234,10 @@ PURGE_BAD = {
         ["PGHOSTADDR"],
     ),
     "hosted dev": ({PURGE_DATABASE_URL: CLOUD_SQL_URL, ENV: "dev"}, [ENV, PURGE_DATABASE_URL]),
+    "an unknown environment, named once": (
+        {PURGE_DATABASE_URL: CLOUD_SQL_URL, ENV: PLANTED},
+        [ENV],
+    ),
 }
 
 

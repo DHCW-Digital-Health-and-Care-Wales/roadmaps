@@ -10,3 +10,7 @@
   Give each such mutation `networkMode: "always"`, so a send made offline settles
   through that replay instead of waiting in TanStack Query's queue with the dialog
   locked.
+- **A routine that makes someone a member of a tenant** locks their `people` row
+  `FOR NO KEY UPDATE`, after the tenant's `'access'` scope and before it commits, as
+  `create_session` does within `redeem_invitation`. Without it `disable-person` can miss the
+  new membership (ADR-015 _STY-259 amendments_).

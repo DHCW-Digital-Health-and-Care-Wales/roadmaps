@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.database import PUBLIC_TENANT_SLUG_SETTING
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.models import (
     Base,
     Category,
@@ -46,7 +47,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.roles import MIGRATION_ROLE
-from roadmaps_api.settings import MIGRATION_DATABASE_URL, DatabaseMode
+from roadmaps_api.settings import MIGRATION_DATABASE_URL
 from roadmaps_api.sheets_import.cli import EXIT_OK, EXIT_QUARANTINED, EXIT_REFUSED, main
 from roadmaps_api.sheets_import.plan import ImportPlan
 from roadmaps_api.sheets_import.sources import DirectorySource

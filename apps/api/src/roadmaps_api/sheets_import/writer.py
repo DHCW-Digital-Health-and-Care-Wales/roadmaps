@@ -36,6 +36,7 @@ from roadmaps_api.database import (
     TENANT_SETTING,
     create_database_engine,
 )
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     Category,
@@ -52,7 +53,6 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.roles import MIGRATION_ROLE, OWNER_ROLE
-from roadmaps_api.settings import DatabaseMode
 from roadmaps_api.sheets_import.plan import ImportPlan, PlannedItem, PlannedRoadmap
 
 ACTOR_REF_PREFIX: Final = "sheets-import:"

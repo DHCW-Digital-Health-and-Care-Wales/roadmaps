@@ -7,7 +7,6 @@ traces go: unset, they go nowhere, in every environment (STY-100 D11). It is the
 OpenTelemetry variable that decides whether spans are exported (`tracing`).
 """
 
-import ipaddress
 import logging
 import os
 import re
@@ -15,14 +14,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NamedTuple, NoReturn, TypedDict, override
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import ArgumentError
-
+from roadmaps_api.database_url import DatabaseMode, load_database_url
 from roadmaps_api.environment import CLOUD_RUN_MARKERS, ENV, Environment, is_on_cloud_run
+from roadmaps_api.url_parts import (
+    has_space_or_control,
+    is_loopback_host,
+    is_loopback_ip,
+    literal_ip,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +57,6 @@ LOCAL_MOCK_OIDC_URL: Final = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
 # provider's client never reaches it, today's Google settings or a later Entra one's
 # (ADR-018 _EPC-023 amendments_).
 SIGN_IN_CLIENT_PREFIXES: Final = ("ROADMAPS_GOOGLE_", "ROADMAPS_ENTRA_")
-# libpq's variables that give a connection another address than its URL's host: refused
-# wherever the mode holds the database to its URL's (`load_database_url`, STY-124 S1,
-# STY-254 S2).
-LIBPQ_ADDRESS_OVERRIDES: Final = ("PGHOSTADDR", "PGSERVICE")
 # The base URL of an OTLP/HTTP receiver, Jaeger's locally (`pnpm api:dev`).
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
 # The service its traces are filed under: `roadmaps-api-<slot>` in a worktree.
@@ -69,22 +67,9 @@ DOMAIN_FORM = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 _DEFAULT_PORTS: Final = {"http": 80, "https": 443}
-_ASCII_SPACE: Final = 0x20
-
-DATABASE_URL_SCHEME: Final = "postgresql+psycopg://"
-# Where the instance's own certificate authority is mounted, and the two queries, in any
-# order, a Cloud SQL IAM URL may have (STY-254 S2). The one path, since the image also
-# holds the public authorities, and `verify-ca` takes any certificate its file vouches for.
-CLOUD_SQL_CA_FILE: Final = "/run/cloud-sql/server-ca.pem"
-CLOUD_SQL_QUERIES: Final = tuple(
-    [("sslmode", mode), ("sslrootcert", CLOUD_SQL_CA_FILE)] for mode in ("verify-ca", "verify-full")
-)
-# A DNS name's last label starts with a letter; an address's shorthand (`127.1`) does not.
-_NAMED_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
-# The same for an origin, where one label is enough (`localhost`).
+# An origin's DNS name, where one label is enough (`localhost`). The last starts with a
+# letter; an address's shorthand (`127.1`) does not.
 _ORIGIN_HOST = re.compile(r"(?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*")
-# Never a connection string, which libpq can expand a database's name from.
-_DATABASE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 # ADR-020's request body limit, one value for every route.
 MAX_BODY_BYTES: Final = 1024 * 1024
 
@@ -92,20 +77,6 @@ MAX_BODY_BYTES: Final = 1024 * 1024
 class ServeMode(StrEnum):
     EDITOR = "editor"
     PUBLIC = "public"
-
-
-class DatabaseMode(StrEnum):
-    """How a process reaches its database, and so which URLs it takes (STY-254 S1, S2).
-
-    Derived from the Cloud Run markers and `ROADMAPS_ENV`, never set (`database_mode`).
-    """
-
-    # Off Cloud Run: the URL's own login and password.
-    PASSWORD = "password"  # noqa: S105 - a mode's name
-    # Hosted `dev`: the sidecar on loopback, by the URL's own password.
-    LOOPBACK = "loopback"
-    # Hosted anywhere else: Cloud SQL over verified TLS, by a metadata server token.
-    CLOUD_SQL_IAM = "cloud_sql_iam"
 
 
 class ParsedOrigin(NamedTuple):
@@ -336,18 +307,6 @@ def _load_google_oidc_settings(
     return raw_id or None, raw_secret or None, parsed_hd or ()
 
 
-def load_database_url(
-    environ: Mapping[str, str], name: str, mode: DatabaseMode, *, invalid: list[str]
-) -> str:
-    """The database URL `environ` gives as `name`, adding to `invalid` what `mode` refuses."""
-    url = environ.get(name, "").strip()
-    if not admits_database_url(url, mode):
-        invalid.append(name)
-    if mode is not DatabaseMode.PASSWORD:
-        invalid.extend(libpq_address_overrides(environ))
-    return url
-
-
 def _load_local_mock_url(
     environ: Mapping[str, str], *, admitted: bool, hosted_dev: bool, invalid: list[str]
 ) -> str | None:
@@ -382,14 +341,13 @@ def _load_environment(environ: Mapping[str, str], invalid: list[str]) -> Environ
         return Environment.PRODUCTION
 
 
-def cli_database_mode(environ: Mapping[str, str]) -> DatabaseMode:
+def cli_database_mode(environ: Mapping[str, str], *, invalid: list[str]) -> DatabaseMode:
     """How a command-line job reaches its database, which reads no other API setting.
 
-    An invalid `ROADMAPS_ENV` takes production's rules, as an unset one does.
+    An invalid `ROADMAPS_ENV` is added to `invalid`, and takes production's rules, as an
+    unset one does.
     """
-    return database_mode(
-        _load_environment(environ, invalid=[]), on_cloud_run=is_on_cloud_run(environ)
-    )
+    return database_mode(_load_environment(environ, invalid), on_cloud_run=is_on_cloud_run(environ))
 
 
 class _SharedFields(TypedDict):
@@ -515,36 +473,20 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     )
 
 
-def migration_url(environ: Mapping[str, str]) -> str:
-    """The migration login's URL, for `roadmaps_api.migrate` and Alembic's command line."""
+def migration_url(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]:
+    """The migration login's URL and its mode, for `roadmaps_api.migrate` and Alembic's CLI."""
     invalid: list[str] = []
-    url = load_database_url(
-        environ, MIGRATION_DATABASE_URL, cli_database_mode(environ), invalid=invalid
-    )
+    mode = cli_database_mode(environ, invalid=invalid)
+    url = load_database_url(environ, MIGRATION_DATABASE_URL, mode, invalid=invalid)
     if invalid:
         refuse(invalid)
-    return url
+    return url, mode
 
 
 def refuse(invalid: list[str]) -> NoReturn:
     """Logs each bad setting's name, never its value, and raises `SettingsError`."""
     logger.error("settings.invalid", extra={"invalid_settings": invalid})
     raise SettingsError(invalid)
-
-
-def is_database_url(url: str) -> bool:
-    """A psycopg URL an engine can be built from, connecting to nothing.
-
-    SQLAlchemy and its dialect refuse others (a query's port that is not a number, say)
-    with an exception that quotes the URL's text.
-    """
-    if not url.startswith(DATABASE_URL_SCHEME):
-        return False
-    try:
-        create_engine(url).dispose()
-    except ArgumentError, ValueError:
-        return False
-    return True
 
 
 def is_http_url(url: str) -> bool:
@@ -557,105 +499,12 @@ def is_http_url(url: str) -> bool:
     return parts.scheme in {"http", "https"} and bool(parts.hostname)
 
 
-def is_loopback_host(hostname: str) -> bool:
-    """Whether `hostname` is `localhost`, `*.localhost` or a loopback IP (never unspecified)."""
-    lowered = hostname.strip("[]").rstrip(".").lower()
-    if lowered == "localhost" or lowered.endswith(".localhost"):
-        return True
-    try:
-        ip = ipaddress.ip_address(lowered)
-    except ValueError:
-        return False
-    return ip.is_loopback
-
-
-def is_loopback_ip(host: str) -> bool:
-    """Whether `host` is a literal loopback IP (bracketed or not), never a name."""
-    ip = _ip_address(host.strip("[]"))
-    return ip is not None and ip.is_loopback
-
-
-def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
-    """The literal IP `host` is, `None` for a name or an IP with a scope ID.
-
-    Python takes any text as a scope ID, so `::1%lo,192.0.2.1` would be one address here
-    and two hosts to libpq.
-    """
-    try:
-        return None if "%" in host else ipaddress.ip_address(host)
-    except ValueError:
-        return None
-
-
 def parse_loopback_ip_http_origin(raw: str) -> str | None:
     """Parses a bare `http://<literal loopback IP>[:port]` origin, the mock provider's."""
     parsed = parse_origin(raw)
     if parsed is None or parsed.scheme != "http" or not is_loopback_ip(parsed.host):
         return None
     return parsed.canonical
-
-
-def libpq_address_overrides(environ: Mapping[str, str]) -> list[str]:
-    """The libpq variables present that could take a connection off its URL's host."""
-    return [name for name in LIBPQ_ADDRESS_OVERRIDES if name in environ]
-
-
-def database_loopback_ip(url: str) -> str | None:
-    """The literal loopback IP a query-free psycopg URL names as its host, else `None`.
-
-    No query is allowed, since libpq could take another host, `hostaddr` or service from
-    one.
-    """
-    if not is_database_url(url):
-        return None
-    parsed = make_url(url)
-    if parsed.query or parsed.host is None:
-        return None
-    # SQLAlchemy has taken an address's brackets off: one left makes the host a name.
-    ip = _ip_address(parsed.host)
-    return parsed.host if ip is not None and ip.is_loopback else None
-
-
-def admits_database_url(url: str, mode: DatabaseMode) -> bool:
-    """Whether a process in `mode` may connect to `url`."""
-    match mode:
-        case DatabaseMode.PASSWORD:
-            return is_database_url(url)
-        case DatabaseMode.LOOPBACK:
-            return database_loopback_ip(url) is not None
-        case DatabaseMode.CLOUD_SQL_IAM:
-            return _is_cloud_sql_iam_url(url)
-
-
-def _is_cloud_sql_iam_url(url: str) -> bool:
-    """Whether a token may be sent to `url`: one remote host, its certificate verified.
-
-    It names its login and database, holds no password, and its query is one of
-    `CLOUD_SQL_QUERIES`, so nothing in it takes the connection elsewhere or weakens its TLS.
-    """
-    if not is_database_url(url):
-        return False
-    parsed = make_url(url)
-    # As written: SQLAlchemy's own reading leaves out a parameter with an empty value.
-    query = sorted(parse_qsl(url.partition("?")[2], keep_blank_values=True))
-    return (
-        parsed.host is not None
-        and _is_remote_host(parsed.host)
-        and bool(parsed.username)
-        # libpq would read the URL's parameters only as far as a NUL.
-        and not has_space_or_control(parsed.username)
-        and _DATABASE_NAME.fullmatch(parsed.database or "") is not None
-        and parsed.password is None
-        and query in CLOUD_SQL_QUERIES
-    )
-
-
-def _is_remote_host(host: str) -> bool:
-    """One address or DNS name off this machine, never a socket's path or a list of hosts."""
-    ip = _ip_address(host)
-    if ip is None:
-        return _NAMED_HOST.fullmatch(host) is not None and not is_loopback_host(host)
-    return not (ip.is_loopback or ip.is_unspecified)
 
 
 def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:
@@ -666,11 +515,6 @@ def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:
     if not all(domains) or not all(DOMAIN_FORM.fullmatch(domain) for domain in domains):
         return None
     return domains
-
-
-def has_space_or_control(raw: str) -> bool:
-    """Whether `raw` contains any whitespace or ASCII control character."""
-    return any(ch.isspace() or ord(ch) < _ASCII_SPACE for ch in raw)
 
 
 def parse_origin(raw: str) -> ParsedOrigin | None:
@@ -693,7 +537,7 @@ def parse_origin(raw: str) -> ParsedOrigin | None:
     except ValueError:
         return None
     hostname = parts.hostname
-    if not hostname or (_ip_address(hostname) is None and not _ORIGIN_HOST.fullmatch(hostname)):
+    if not hostname or (literal_ip(hostname) is None and not _ORIGIN_HOST.fullmatch(hostname)):
         return None
     host_token = f"[{hostname}]" if ":" in hostname else hostname
     expected_netloc = host_token if port is None else f"{host_token}:{port}"

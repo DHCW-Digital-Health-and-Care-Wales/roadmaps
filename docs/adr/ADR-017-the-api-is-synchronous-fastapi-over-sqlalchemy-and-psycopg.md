@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-21, STY-120)
+- Date: 2026-11-21 (last amended 2026-12-23, STY-254)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments, STY-120 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-254 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -33,7 +33,7 @@ _Synced through: STY-221 amendments, STY-120 amendments; sections below are auth
   failed waits: `503 service.unavailable`. Jobs drop statement/lock limits; migrations
   keep libpq defaults; TCP limits hold on hosted Cloud SQL via direct Private-IP TCP with
   `psycopg` 3, `sslmode=verify-ca` and metadata-server IAM tokens (no Unix-socket proxy
-  connector; `STY-120` D10).
+  connector; `STY-120` D10), whose fetch adds about 2 s to a new connection's 2 s.
 - **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`
   (`<key>:<scope>` shares hash); `'lists'`/`'access'` bind `"op"`/path ID.
   `POST /roadmaps` takes client `UUID7` `id`, replays `201` (retired-row visibility).
@@ -629,6 +629,17 @@ _STY-157 amendments_'s `ETag` deferral, it holds; the rest stands.
 - **No `ETag`/`304` on the public read** (D7): closes _STY-157 amendments_'s deferral;
   Cloud CDN serves `Cache-Control: public, max-age=300` with `serve_while_stale = 0` and
   query strings excluded from the cache key (`ADR-020` _STY-120 amendments_).
+
+### STY-254 amendments
+
+Found in the review of `STY-254`, recorded by `CHO-144`. It refines the new-connection row
+of _CHO-049 amendments_'s table; the rest stands.
+
+- **A new Cloud SQL IAM connection may take about 4 s, not 2 s**: before libpq's
+  `connect_timeout` starts, the `do_connect` hook fetches a token from the metadata server,
+  which has 2 s of its own (`TIMEOUT_SECONDS` in
+  `apps/api/src/roadmaps_api/google_metadata.py`). A connection already in the pool fetches
+  none, and `/ready` still answers at its own thread's deadline.
 
 ## Consequences
 

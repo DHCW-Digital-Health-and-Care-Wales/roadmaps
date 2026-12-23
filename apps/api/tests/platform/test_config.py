@@ -2,6 +2,7 @@
 
 import pytest
 
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.platform import config, launch
 from roadmaps_api.platform.config import PlatformConfig, load_config
 from roadmaps_api.platform.invitations import ISSUING_REQUIRES
@@ -12,7 +13,6 @@ from roadmaps_api.settings import (
     ENV,
     GOOGLE_ALLOWED_HD,
     PLATFORM_DATABASE_URL,
-    DatabaseMode,
     SettingsError,
 )
 from tests.platform.conftest import Mount

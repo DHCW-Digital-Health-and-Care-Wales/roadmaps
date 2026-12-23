@@ -87,7 +87,7 @@ resource "google_sql_database" "roadmaps" {
 # The platform operator commands' and the retention purges' accounts, declared before the
 # jobs that run as them (STY-260, STY-267) so that one operator session grants all five
 # caller roles. Until then they can log in and nothing else.
-resource "google_service_account" "dormant" {
+resource "google_service_account" "operations" {
   for_each = {
     platform = "Runs the platform operator commands"
     purge    = "Runs the retention purges"
@@ -106,7 +106,7 @@ resource "google_project_iam_member" "database_login" {
   role    = "roles/cloudsql.instanceUser"
   member  = "serviceAccount:${each.value}"
 
-  depends_on = [google_service_account.dormant, terraform_data.org_policies_enforced]
+  depends_on = [google_service_account.operations, terraform_data.org_policies_enforced]
 }
 
 resource "google_sql_user" "service_account" {
@@ -116,7 +116,7 @@ resource "google_sql_user" "service_account" {
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
   name     = trimsuffix(each.value, ".gserviceaccount.com")
 
-  depends_on = [google_service_account.dormant]
+  depends_on = [google_service_account.operations]
 }
 
 locals {

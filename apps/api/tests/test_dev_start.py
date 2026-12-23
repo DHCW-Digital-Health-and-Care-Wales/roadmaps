@@ -42,7 +42,7 @@ class Steps:
         monkeypatch.setattr(dev_start, "run_seed", self._seed)
 
     def _step(self, name: str):  # noqa: ANN202 - a stand-in of each step's own shape
-        def step(url: str) -> None:
+        def step(url: str, **_options: object) -> None:
             self.taken.append((name, url))
             if self.failing == name:
                 msg = f"{name} failed: {SECRET}"

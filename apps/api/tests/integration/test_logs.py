@@ -17,7 +17,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 from roadmaps_api.database import create_database_engine
-from roadmaps_api.settings import DatabaseMode
+from roadmaps_api.database_url import DatabaseMode
 from tests.harness import PROBE_TABLE
 from tests.support import (
     DOWN_DATABASE_URL,

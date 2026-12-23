@@ -29,6 +29,7 @@ from typing import Final
 
 from sqlalchemy.engine import make_url
 
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.logs import log_config
 from roadmaps_api.migrate import upgrade
 from roadmaps_api.settings import SettingsError
@@ -73,7 +74,7 @@ def main(
         return 1
     try:
         bootstrap(admin_url)
-        upgrade(migration_url(admin_url))
+        upgrade(migration_url(admin_url), mode=DatabaseMode.LOOPBACK)
         run_seed(admin_url, environ=env)
     except Exception:
         logger.exception("dev_start.failed")

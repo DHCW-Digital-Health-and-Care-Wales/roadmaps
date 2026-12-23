@@ -1,6 +1,6 @@
 # CHO-144: Resolve Operator CLI slice review escapes and maintainability findings
 
-- **Status**: Proposed — 10 verified maintainability, test, infrastructure and ADR findings surfaced by the paired full-review audit of `STY-254`, `STY-256` and `STY-259`
+- **Status**: Done — all 10 findings resolved across the API, its tests, `pre-prod` Terraform, the hosting runbook and ADR-015, ADR-017 and ADR-018
 - **Type**: Chore + Refactor + Docs
 - **Area**: Domain + Infrastructure + Docs
 - **Epic**: standalone
@@ -67,8 +67,34 @@ rg -n 'def authenticate\(|Event\(\)\.wait|def cli_database_mode|mode: DatabaseMo
 
 - **D1** (owner, 2026-12-23, slim-vs-full evaluation session): raise one standalone `Proposed` chore capturing all verified issues surfaced by the paired full-review audit of the Operator CLI slice, including maintainability cleanups, hosted `remove-identity --provider local_mock` refusal and in-place ADR reconciliations.
 
+- **D2** (agent, 2026-12-23): no Terraform `moved` block. `STY-264` is still `Proposed`, so no state holds `google_service_account.dormant`.
+- **D3** (agent, 2026-12-23): the host checks that both `settings.py` and `database_url.py` need go in a third module, `url_parts.py`, since `settings.py` imports `database_url.py`.
+
 ## Out of scope
 
 - Changing `platform.refused` alerting or `DEF-060` (already recorded in `STY-268`, `STY-122` and `DEF-060`).
 - Live GCP apply or proof work owned by `STY-264`, `STY-258`, `STY-261` and `STY-269`.
 - Automating project-level non-service-account IAM allow-listing across `pre-prod`/`prod` (owned by `CHO-115`; inherited folder/organisation role checks remain out of band).
+
+## Delivery
+
+### Departures
+
+- S2: `migration_url` returns the URL and its mode, so `migrate.py` calls `cli_database_mode` through it alone and derives the mode once.
+- S3: the redemption race test replaces `test_disabling_refuses_when_someone_joins_a_tenant_while_it_waits`, which took the lock by hand for the same rule.
+
+### Contract for dependents
+
+- **`STY-264`, `STY-260`, `STY-267`**: the platform and purge accounts are `google_service_account.operations["platform"]` and `["purge"]` in Terraform. Their account IDs and grants are unchanged.
+- **Command-line jobs**: `cli_database_mode(environ, invalid=…)` adds an unknown `ROADMAPS_ENV` to the caller's list. The migration and the Sheets import now refuse one, off Cloud Run too, where they used to run under production's rules.
+- **`roadmaps-remove-identity`**: hosted, `--provider local_mock` exits 2 with `platform.invalid_arguments`. `google` and `entra` are taken everywhere.
+- **Setting the Google sign-in secret** starts with a check of who else could read it, on the project and above it (`docs/operations/google-cloud-hosting.md`).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/ci/verify.sh`, whose `pre_prod.tftest.hcl` holds the accounts' grants; `pnpm repo:test`                                                                                                                                                                            |
+| S2       | `test_settings.py` (an unknown environment named by `cli_database_mode` and `migration_url`), `sheets_import/test_cli.py` (named, and a libpq override told apart), `test_database_authentication.py` (named once by a purge; the retry's pauses), `test_database_url.py` |
+| S3       | `platform/test_people.py` (refused before any database), `test_platform_people.py` (the redemption race). With `create_session`'s `FOR NO KEY UPDATE` taken out, the race test failed with "the command never waited"                                                     |
+| S4       | `pnpm test:docs`, `pnpm format:check`                                                                                                                                                                                                                                     |

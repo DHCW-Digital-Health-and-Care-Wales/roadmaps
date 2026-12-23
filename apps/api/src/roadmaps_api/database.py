@@ -7,7 +7,6 @@ authenticates with the service account's own token (ADR-017 _STY-120 amendments_
 """
 
 import logging
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -29,14 +28,15 @@ from sqlalchemy.orm import (
     with_loader_criteria,
 )
 
+from roadmaps_api.database_url import DatabaseMode, admits_database_url
 from roadmaps_api.google_metadata import MetadataError, access_token
 from roadmaps_api.models import SoftEndMixin
-from roadmaps_api.settings import DatabaseMode, admits_database_url
 
 logger = logging.getLogger(__name__)
 
 # About two seconds for a pooled connection, a new connection (libpq's floor) and, for
-# the readiness check, its own queries.
+# the readiness check, its own queries. In Cloud SQL IAM mode a new connection first fetches
+# its token, which has about two seconds of its own (`google_metadata`), so four in all.
 TIMEOUT_SECONDS: Final = 2
 # SQLAlchemy's defaults, named so a test can exhaust the pool.
 POOL_SIZE: Final = 5
@@ -123,7 +123,7 @@ def create_database_engine(
     mode: DatabaseMode,
     retry_connect: bool = False,
 ) -> Engine:
-    """The engine for a URL of `mode`; `authenticate` says what the last two add.
+    """The engine for a URL of `mode`; `install_cloud_sql_login` says what the last two add.
 
     `retry_connect` acts in Cloud SQL IAM mode alone.
     """
@@ -138,11 +138,13 @@ def create_database_engine(
         connect_args=deadlines.connect_args(),
     )
     event.listen(engine, "handle_error", _end_a_connection_left_mid_command)
-    authenticate(engine, url, mode, retry_connect=retry_connect)
+    install_cloud_sql_login(engine, url, mode, retry_connect=retry_connect)
     return engine
 
 
-def authenticate(engine: Engine, url: str, mode: DatabaseMode, *, retry_connect: bool) -> None:
+def install_cloud_sql_login(
+    engine: Engine, url: str, mode: DatabaseMode, *, retry_connect: bool
+) -> None:
     """In Cloud SQL IAM mode, gives each new connection a fresh token as its password.
 
     Any other mode's URL holds its own password. The URL is checked here again, so no
@@ -190,11 +192,7 @@ def _retried(attempt: Callable[[], DBAPIConnection]) -> DBAPIConnection:
             if time.monotonic() + CONNECT_RETRY_PAUSE_SECONDS > closes:
                 raise
             logger.warning("database.connect_retried", exc_info=error)
-        _pause(CONNECT_RETRY_PAUSE_SECONDS)
-
-
-def _pause(seconds: float) -> None:
-    threading.Event().wait(seconds)
+        time.sleep(CONNECT_RETRY_PAUSE_SECONDS)  # noqa: TID251 - a retry interval between attempts
 
 
 def _end_a_connection_left_mid_command(context: ExceptionContext) -> None:

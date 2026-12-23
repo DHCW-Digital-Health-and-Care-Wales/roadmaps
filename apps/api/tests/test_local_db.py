@@ -2,7 +2,8 @@
 
 import pytest
 
-from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError, database_loopback_ip
+from roadmaps_api.database_url import database_loopback_ip
+from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
 from tests.support import Lines
 from tools.local_db import ADMIN_DATABASE_URL, validated_admin_url
 

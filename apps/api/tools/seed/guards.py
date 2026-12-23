@@ -16,7 +16,8 @@ from collections.abc import Mapping
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.pool import NullPool
 
-from roadmaps_api.settings import database_loopback_ip, mock_refusals, refuse
+from roadmaps_api.database_url import database_loopback_ip
+from roadmaps_api.settings import mock_refusals, refuse
 from tools.local_db import ADMIN_DATABASE_URL, SUPERUSER_QUERY
 
 

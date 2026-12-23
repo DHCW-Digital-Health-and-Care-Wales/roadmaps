@@ -5,10 +5,11 @@ from typing import Final
 
 import pytest
 
+from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.platform.config import PlatformConfig
 from roadmaps_api.platform.launch import PINNED, Launch
 from roadmaps_api.platform.runner import InvalidArgumentsError, Job
-from roadmaps_api.settings import EDITOR_ORIGIN, ENV, PLATFORM_DATABASE_URL, DatabaseMode
+from roadmaps_api.settings import EDITOR_ORIGIN, ENV, PLATFORM_DATABASE_URL
 from tests.support import CLOUD_SQL_URL, DOWN_DATABASE_URL, PLANTED
 
 PROJECT: Final = "example-project"

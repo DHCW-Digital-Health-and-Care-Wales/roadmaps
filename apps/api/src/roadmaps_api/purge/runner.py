@@ -15,29 +15,32 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy import TextClause
 
 from roadmaps_api.database import JOB_DEADLINES, create_database_engine
+from roadmaps_api.database_url import DatabaseMode, load_database_url
 from roadmaps_api.logs import log_config
 from roadmaps_api.settings import (
     PURGE_DATABASE_URL,
-    DatabaseMode,
     SettingsError,
     cli_database_mode,
-    load_database_url,
     refuse,
 )
 
 logger = logging.getLogger("roadmaps_api.purge")
 
 
-def _validated_purge_url(environ: Mapping[str, str], mode: DatabaseMode) -> str:
+def _validated_purge_url(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]:
     invalid: list[str] = []
+    mode = cli_database_mode(environ, invalid=invalid)
+    # `ROADMAPS_ENV` is unexpected too: one already refused as invalid is named once.
     unexpected = sorted(
-        key for key in environ if key.startswith("ROADMAPS_") and key != PURGE_DATABASE_URL
+        key
+        for key in environ
+        if key.startswith("ROADMAPS_") and key != PURGE_DATABASE_URL and key not in invalid
     )
     invalid.extend(unexpected)
     url = load_database_url(environ, PURGE_DATABASE_URL, mode, invalid=invalid)
     if invalid:
         refuse(invalid)
-    return url
+    return url, mode
 
 
 def run_purge(
@@ -54,9 +57,8 @@ def run_purge(
         logger.error("purge.invalid_args", extra={"table": table})
         return 2
     env = os.environ if environ is None else environ
-    mode = cli_database_mode(env)
     try:
-        url = _validated_purge_url(env, mode)
+        url, mode = _validated_purge_url(env)
     except SettingsError:
         return 1
 

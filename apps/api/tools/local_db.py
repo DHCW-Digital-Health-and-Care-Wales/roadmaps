@@ -11,12 +11,8 @@ from typing import Final
 
 from sqlalchemy import Connection
 
-from roadmaps_api.settings import (
-    database_loopback_ip,
-    libpq_address_overrides,
-    mock_refusals,
-    refuse,
-)
+from roadmaps_api.database_url import database_loopback_ip, libpq_address_overrides
+from roadmaps_api.settings import mock_refusals, refuse
 
 ADMIN_DATABASE_URL: Final = "ROADMAPS_ADMIN_DATABASE_URL"
 VERSION_TABLE: Final = "alembic_version"

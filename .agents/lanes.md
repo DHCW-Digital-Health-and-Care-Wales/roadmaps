@@ -34,12 +34,14 @@ provider-specific settings through the delegation tool's supported options.
 
 ## When a lane's model is unavailable
 
-1. On a usage limit or a missing provider, rerun the lane with the same brief
-   on the same model through another provider that serves it (Astra: GitHub
-   Copilot or Codex), and name that provider in the PR's Review record.
-2. When no provider you can reach serves it, including a runtime with no
-   cross-provider delegation, run every lane you can, report the missing lane
-   as unavailable and open the PR as a draft
+1. On a usage limit or a missing provider, only Astra has a provider fallback:
+   rerun it with the same brief through Codex (or GitHub Copilot if started on
+   Codex), and name that provider in the PR's Review record. Gemini Neon runs
+   on Antigravity only: never fall back to GitHub Copilot (or any other
+   provider) for Neon.
+2. When a lane's permitted provider is unavailable, including a runtime with
+   no cross-provider delegation, run every lane you can, report the missing
+   lane as unavailable and open the PR as a draft
    (`docs/operations/pull-requests-slim.md`),
    unless the owner accepts a named substitute for that PR.
 

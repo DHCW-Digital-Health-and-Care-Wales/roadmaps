@@ -76,6 +76,17 @@ class Option:
     required: bool = True
 
 
+# The options several commands share.
+PROVIDER: Final = Option(
+    "--provider", "how they sign in: google, or local_mock on a developer's machine"
+)
+REASON: Final = Option(
+    "--reason",
+    "why, kept in the platform audit log for good: a ticket's reference, never personal data",
+    required=False,
+)
+
+
 @dataclass(frozen=True)
 class Launch:
     """A command cleared to run."""

@@ -12,7 +12,7 @@
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
-  11-step path; Steps 1 to 3 (`STY-254`, `STY-262`, `STY-104`) are Done and every other step is
+  11-step path; Steps 1 to 4 (`STY-254`, `STY-262`, `STY-104`, `STY-263`) are Done and every other step is
   `Proposed` except Steps 9 and 11 (`STY-260`, `STY-261`), which are `Placeholder`
   awaiting story grilling
 - **Spans**:
@@ -44,9 +44,10 @@
 
 ## Path
 
-`STY-254`, `STY-262` and `STY-104` landed first, and `STY-255` can run beside the rest.
-`STY-263` and `STY-259` then build on `STY-104`'s runner and `STY-254`'s shared Cloud SQL IAM DB auth
-hook, hosted URL validator, scoped metadata-token helper and connect-only cold-VPC retry.
+`STY-254`, `STY-262`, `STY-104` and `STY-263` landed first, and `STY-255` can run beside the
+rest. `STY-259` then builds, as `STY-263` did, on `STY-104`'s runner and `STY-254`'s shared
+Cloud SQL IAM DB auth hook, hosted URL validator, scoped metadata-token helper and
+connect-only cold-VPC retry.
 All five API stories run locally and need no GCP credentials.
 
 The infrastructure track runs beside them: `pre-prod`'s foundation Terraform (`STY-256`),
@@ -99,7 +100,7 @@ hosting records follow `infra/AGENTS.md` and
 | 1    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)    | Direct private-IP Cloud SQL IAM DB auth (`(url, mode)` validator, scoped metadata token helper, connect-only cold-VPC retry; ✅ Done). `STY-255` (`Proposed`) may run in parallel.                                                                         |
 | 2    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)         | `redeem_invitation` promotes an existing active member on a platform Admin invitation, with its narrow grants and policies (✅ Done; no dependency on Step 1).                                                                                             |
 | 3    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) | Shared fail-closed runner, mounted `/run/roadmaps/platform.json`, `urllib.request` Secret Manager delivery, `CLOUD_RUN_TASK_COUNT != 1` refusal and `create-tenant` (✅ Done).                                                                             |
-| 4    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                             | `invite-admin` (valid-pending refusal) and `revoke-invitation` on Step 3's runner (`Proposed`).                                                                                                                                                            |
+| 4    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                    | `invite-admin` (valid-pending refusal) and `revoke-invitation` on Step 3's runner (✅ Done).                                                                                                                                                               |
 | 5    | [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)         | `lookup-person`, `disable-person`, `enable-person`, `remove-identity` (`sessions.identity_id` nullable `ON DELETE SET NULL`), caller-only disabled-person race fix and local tests (`Proposed`).                                                           |
 | 6    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-256](../EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)               | `pre-prod` foundation Terraform (after `STY-255`), including dormant `platform` & `purge` Cloud SQL IAM logins and `backup_configuration.location = "europe-west2"` (`Proposed`).                                                                          |
 | 7    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)   | [STY-264](../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                            | First live `pre-prod` session (after Step 6, once external `NS` publication lands): org policies, public DNS, foundation apply, passwordless `bootstrap.sql`, all five caller-role grants and the `europe-west2` clean-empty baseline backup (`Proposed`). |

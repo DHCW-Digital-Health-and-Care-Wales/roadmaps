@@ -58,8 +58,9 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
 - **Platform operator command (`STY-104`)**: build one as `STY-104`'s _Contract for
   dependents_ says, from `apps/api/src/roadmaps_api/platform/create_tenant.py`. A
   third-party import at the top of its entry module, or in `launch.py` or
-  `environment.py`, would run before the environment is checked; `test_launch.py` fails on
-  one in `create_tenant`, so give a new entry module the same test.
+  `environment.py`, would run before the environment is checked, so add a new entry module
+  to `test_launch.py`'s import test. `STY-263`'s _Contract for dependents_ names the shared
+  argument rules and test fixtures.
 - **`sessions.identity_id` uses `ON DELETE RESTRICT` (`STY-106`)**: future identity
   unlinking (`EPC-028`) must account for `fk_sessions_identity_id_identities` rather than
   expecting cascading session deletion.

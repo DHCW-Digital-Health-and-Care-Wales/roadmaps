@@ -13,6 +13,8 @@
     "seed": "scripts/api.sh seed",
     "import-sheets": "scripts/api.sh import-sheets",
     "create-tenant": "scripts/api.sh create-tenant",
+    "invite-admin": "scripts/api.sh invite-admin",
+    "revoke-invitation": "scripts/api.sh revoke-invitation",
     "jaeger": "scripts/api.sh jaeger",
     "jaeger:stop": "scripts/api.sh jaeger-stop",
     "openapi": "uv run --locked python -m tools.export_openapi",

@@ -4,8 +4,8 @@ import pytest
 
 from roadmaps_api.platform import config, launch
 from roadmaps_api.platform.config import PlatformConfig, load_config
+from roadmaps_api.platform.invitations import ISSUING_REQUIRES
 from roadmaps_api.platform.launch import Launch
-from roadmaps_api.platform.tenants import REQUIRES
 from roadmaps_api.settings import (
     DATABASE_URL,
     EDITOR_ORIGIN,
@@ -29,7 +29,7 @@ from tests.support import CLOUD_SQL_URL, DOWN_DATABASE_URL, PLANTED
 
 def _load(environ: dict[str, str], *, hosted: bool) -> PlatformConfig:
     started = Launch("create-tenant", {}, environ, hosted, EXECUTION)
-    return load_config(started, requires=REQUIRES)
+    return load_config(started, requires=ISSUING_REQUIRES)
 
 
 @pytest.fixture

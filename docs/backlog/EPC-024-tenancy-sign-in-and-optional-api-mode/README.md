@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 12 of 14 terminal; next selectable: `STY-263` (ready now, `STY-104` and
-  `STY-262` being Done), followed by `STY-259`
+- **Progress**: 13 of 14 terminal; next selectable: `STY-259` (ready now, `STY-104` and
+  `STY-263` being Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -26,8 +26,7 @@ roadmap and family screens fail cleanly against a stub repository until
 
 ## Owner decisions waiting
 
-None — both remaining `EPC-024` stories (`STY-259`, `STY-263`) are grilled and
-`Proposed`.
+None — the one remaining `EPC-024` story (`STY-259`) is grilled and `Proposed`.
 
 ## Findings
 
@@ -135,7 +134,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | CHO-049 | [Every route's database wait has a deadline](../_archive/chores/CHO-049-every-routes-database-wait-has-a-deadline.md)                                                                                                                   | API + Infrastructure + Docs                                   | —                                  | ✅    |
 | STY-104 | [Platform operator CLI runner, out-of-band link delivery and tenant creation](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)          | API                                                           | STY-102, STY-103, STY-106, STY-254 | ✅    |
 | STY-262 | [Promote an existing member who redeems a platform Admin invitation](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)                           | API                                                           | STY-173                            | ✅    |
-| STY-263 | [Platform operator CLI to reissue Admin invitations and revoke open ones](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                                                                                           | API                                                           | STY-104, STY-262                   |       |
+| STY-263 | [Platform operator CLI to reissue Admin invitations and revoke open ones](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)                                 | API                                                           | STY-104, STY-262                   | ✅    |
 | STY-259 | [Platform operator CLI for person lookup, disable/enable and identity removal](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)                                                                  | API                                                           | STY-104, STY-263                   |       |
 | STY-105 | [Route authorisation policy, tenant dependency and same-origin guard](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-105-route-authorisation-policy-tenant-dependency-and-same-origin-guard.md)                          | API                                                           | STY-103                            | ✅    |
 | STY-106 | [OIDC sign-in, server-side sessions, local mock provider and `/me`](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-106-oidc-sign-in-server-side-sessions-local-mock-provider-and-me.md)                                  | API + Infrastructure + CI/CD                                  | STY-093, STY-102, STY-103, STY-105 | ✅    |
@@ -157,7 +156,7 @@ flowchart LR
   STY105 --> STY106
   STY106 --> STY104
   STY173["STY-173 (EPC-025) Redemption"] --> STY262["STY-262 Promote member on redemption (Done)"]
-  STY104 --> STY263["STY-263 invite-admin & revoke-invitation"]
+  STY104 --> STY263["STY-263 invite-admin & revoke-invitation (Done)"]
   STY262 --> STY263
   STY263 --> STY259
   STY104 --> STY259["STY-259 Person lookup, disable/enable & remove-identity"]
@@ -182,8 +181,8 @@ flowchart LR
   `EPC-025`'s `STY-171` (provider domains) unblocks. `STY-110` follows without waiting for
   `STY-104` (D6). `STY-111` also needs `STY-176` and `EPC-026`'s `STY-166` and `STY-175`.
 - **After `STY-106` and `EPC-023`'s `STY-254`**: `STY-104` (platform CLI foundation
-  and `create-tenant`, Done), then `STY-263` (`invite-admin` and `revoke-invitation`, also after
-  `STY-262`'s member promotion, Done), followed by `STY-259`
+  and `create-tenant`, Done), then `STY-263` (`invite-admin` and `revoke-invitation`, Done, also
+  after `STY-262`'s member promotion, Done), followed by `STY-259`
   (`lookup-person`, `disable-person` with real session & multi-tenant invitation
   revocation, `enable-person`, and `remove-identity`).
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,

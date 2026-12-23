@@ -23,7 +23,7 @@ roles and its first Admin invitation. Each command is a single-purpose console s
 running under `roadmaps_platform` via `roadmaps_platform_definer` procedures, reading an
 immutable mounted config file on Cloud Run (refusing `ROADMAPS_*` overrides) and writing
 `platform_audit_log`. Replacement Admin invitations and revocation follow in
-[STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
+[STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md), and person
 commands in
 [STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md).
 
@@ -214,7 +214,7 @@ fields without echoing submitted values
   verbatim. S5 moves to
   [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (building D10); S2 and S6 move to
-  [STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
+  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (building
   D11 and the `invite-admin` parts of D6, D13 and D15). S1 and S4 stay (D14 already
   moved S3), with the shared runner and delivery of D8, D9, D12 and D16 proven through
   `create-tenant`. Where D9 and D14 place `invite-admin` and `revoke-invitation` here, this
@@ -227,7 +227,7 @@ fields without echoing submitted values
 
 - Replacement Admin invitations and revocation (`roadmaps-invite-admin`,
   `roadmaps-revoke-invitation`):
-  [STY-263](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md); promoting
+  [STY-263](STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md); promoting
   an existing member on redemption:
   [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md).
 - Person lookup, disable/enable and identity removal (`roadmaps-lookup-person`,

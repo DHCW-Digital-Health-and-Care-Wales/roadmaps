@@ -1,10 +1,15 @@
 """A platform command as a Cloud Run Job and as a developer runs it."""
 
+from collections.abc import Callable, Mapping
 from typing import Final
 
-from roadmaps_api.platform.launch import PINNED
-from roadmaps_api.settings import EDITOR_ORIGIN, ENV, PLATFORM_DATABASE_URL
-from tests.support import CLOUD_SQL_URL, DOWN_DATABASE_URL
+import pytest
+
+from roadmaps_api.platform.config import PlatformConfig
+from roadmaps_api.platform.launch import PINNED, Launch
+from roadmaps_api.platform.runner import InvalidArgumentsError, Job
+from roadmaps_api.settings import EDITOR_ORIGIN, ENV, PLATFORM_DATABASE_URL, DatabaseMode
+from tests.support import CLOUD_SQL_URL, DOWN_DATABASE_URL, PLANTED
 
 PROJECT: Final = "example-project"
 OUTPUT_SECRET: Final = f"projects/{PROJECT}/secrets/platform-operator-output"
@@ -32,3 +37,26 @@ LOCAL_ENVIRON: Final = {
     PLATFORM_DATABASE_URL: DOWN_DATABASE_URL,
     EDITOR_ORIGIN: "http://localhost:5173",
 }
+
+
+def refused_names(
+    work: Callable[[Job], None],
+    arguments: Mapping[str, str | None],
+    *,
+    hosted: bool = False,
+    domains: tuple[str, ...] = (),
+) -> list[str]:
+    """The options a command's work refuses before it reaches a database, by name alone."""
+    config = PlatformConfig(
+        database_url=DOWN_DATABASE_URL,
+        database_mode=DatabaseMode.PASSWORD,
+        editor_origin="https://roadmaps.example",
+        google_allowed_hd=domains,
+        operator_output_secret="",
+        prints_output=False,
+    )
+    started = Launch("a-command", arguments, {}, hosted, EXECUTION)
+    with pytest.raises(InvalidArgumentsError) as raised:
+        work(Job(started, config))
+    assert PLANTED not in str(raised.value)
+    return raised.value.names

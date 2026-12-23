@@ -60,6 +60,21 @@ pnpm api:create-tenant -- --tenant-slug example-trust --name-en "Example Trust" 
 The last line printed is the invitation link, which works once and for seven days.
 `pnpm api:create-tenant -- --help` lists the options.
 
+If an organisation loses its last Admin, invite another. Someone who is already a member
+becomes an Admin when they accept:
+
+```sh
+pnpm api:invite-admin -- --tenant-slug example-trust --email alex@team.example \
+  --provider local_mock
+```
+
+An organisation can have one open invitation to each email address. Revoke it before
+sending another:
+
+```sh
+pnpm api:revoke-invitation -- --tenant-slug example-trust --email alex@team.example
+```
+
 ## The contract
 
 The two modes have separate OpenAPI documents:

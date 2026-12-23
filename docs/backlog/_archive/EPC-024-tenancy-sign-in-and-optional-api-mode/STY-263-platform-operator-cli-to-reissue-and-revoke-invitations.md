@@ -1,13 +1,13 @@
 # STY-263: Platform operator CLI to reissue Admin invitations and revoke open ones
 
-- **Status**: Proposed — split from `STY-104` S2 and S6 (owner, 2026-12-23); ready now,
-  `STY-104` and `STY-262` being Done
+- **Status**: Done — `roadmaps-invite-admin` and `roadmaps-revoke-invitation` on
+  `STY-104`'s runner
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
-- **Depends on**: [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
+- **Depends on**: [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (hard — shared runner, config loader, Secret Manager delivery and platform audit),
-  [STY-262](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
+  [STY-262](STY-262-promote-an-existing-member-on-platform-admin-invitation-redemption.md)
   (hard — an existing member can redeem what `invite-admin` issues)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §STY-104 / STY-259 amendments; ADR-019 §Platform operators, §STY-104 / STY-259
@@ -91,6 +91,51 @@ writes `platform_audit_log`, and emits an allow-listed post-commit audit event
 
 - Promoting an existing member on redemption (`STY-262`).
 - Person lookup, disable, enable and identity removal
-  ([STY-259](STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)).
+  ([STY-259](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md)).
 - `pre-prod` Cloud Run Jobs and the operator wrapper (`STY-260`), and live proof
   (`STY-261`).
+
+## Delivery
+
+### Departures
+
+- `revoke-invitation --email` takes any ASCII address, not only one in a domain the
+  provider admits: a domain no longer admitted may still hold an open invitation.
+- An invitation `invite-admin` revokes for its inviter (`STY-104` D6) is recorded in the
+  change set that adds the new one, not as a row of its own in `platform_audit_log`.
+
+### Contract for dependents
+
+- **`STY-259`** takes its shared rules from `platform/arguments.py` (`require_valid`, which
+  refuses options by name, `is_provider`, `is_reason`) and its `--reason` and `--provider`
+  options from `platform/launch.py`. A pair of which one is needed is optional in
+  `launch` and checked in the work, as `revoke_invitation` does. Its definers may answer a
+  `refusal` code that the caller raises as `PlatformRefusedError`, which rolls back.
+- The `hosted` and `local_environ` fixtures and `Hosted` are in `tests/platform/hosted.py`,
+  for the integration tests too; `Hosted.assert_only_an_event_printed` is the standing
+  capture check. Add a new entry module to `test_launch.py`'s import test.
+- `roadmaps_platform_definer` now also holds `SELECT` on named columns of `tenants`,
+  `roles` and `invitations`, the four columns that revoke an invitation, each with its
+  policy, and `EXECUTE` on `lookup_invitation`. Its update policy admits only an unrevoked,
+  unredeemed invitation, revoked by a platform job, which `disable-person` can use as it is.
+  A revocation takes `clock_timestamp()`, since an invitation made while the job waited for
+  the access lock is later than its `now()`, and none may be revoked before it was made.
+- **`STY-260`**: `invite-admin` needs all four keys of the mounted file, and hands its link
+  over as `create-tenant` does, its line being `platform.invitation_issued`.
+  `revoke-invitation` needs only `database_url`, delivers nothing and logs
+  `platform.invitations_revoked` with every ID in `invitation_ids`; the file's other keys
+  are still checked where present, which reads the project's ID from the metadata server.
+- **An operator** whose `invite-admin` answers `invitation.already_pending` runs
+  `revoke-invitation` for that email first. `invitation.none_open` means nothing in the
+  tenant matched that is unrevoked, unredeemed and unexpired; `tenant.not_found` that no
+  tenant has the slug. `STY-104`'s note on an execution lost as it commits holds here too:
+  after a lost `invite-admin`, a second answers `invitation.already_pending`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_schema_and_privileges.py` (`roadmaps_app` refused, `roadmaps_platform` alone, the definer's exact grants and policies)                                  |
+| S2       | `apps/api/tests/integration/test_platform_invitations.py` (the rows past the pending limit, the refusals, demote then restore, the replay, a failed delivery, the standing capture test) |
+| S4       | `apps/api/tests/platform/test_invitations.py`, `test_tenants.py` (the shared rules), `test_launch.py`; `scripts/container/verify-image.sh`                                               |
+| S6       | `apps/api/tests/integration/test_platform_invitations.py` (each issuer by email and by ID, what is not open, a queued revocation, `invite-admin` after it)                               |

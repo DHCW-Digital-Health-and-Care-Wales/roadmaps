@@ -24,19 +24,48 @@ variable "service_account" {
 }
 
 variable "image" {
-  description = "The one container's image, by digest."
+  description = "The one container's image: the production image, by digest, from the project's own repository."
   type        = string
 
   validation {
-    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.image))
-    error_message = "The image is pinned by digest (ADR-021: promoted by digest, never rebuilt)."
+    condition     = can(regex("^sha256:[0-9a-f]{64}$", trimprefix(var.image, "${var.region}-docker.pkg.dev/${var.project_id}/roadmaps/roadmaps@")))
+    error_message = "The image is `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps@sha256:<digest>`: this project's own copy, promoted by digest and never rebuilt (ADR-021)."
   }
 }
 
 variable "env" {
   description = "The container's plain environment variables; never a secret's value."
   type        = map(string)
+
+  validation {
+    condition     = lookup(var.env, "ROADMAPS_ENV", "production") == "production"
+    error_message = "ROADMAPS_ENV is `production` or left out: only `dev`'s own stack runs any other (ADR-018 EPC-023 amendments)."
+  }
+  validation {
+    condition     = !contains(keys(var.env), "ROADMAPS_LOCAL_MOCK_OIDC_URL")
+    error_message = "The mock sign-in runs in `dev` alone (ADR-018 EPC-023 amendments)."
+  }
+}
+
+variable "secret_env" {
+  description = "The environment variables Cloud Run reads from Secret Manager as an instance starts, each from one version of a secret in this project."
+  type        = map(object({ secret = string, version = string }))
   default     = {}
+
+  validation {
+    condition     = length(setintersection(keys(var.secret_env), ["ROADMAPS_ENV", "ROADMAPS_LOCAL_MOCK_OIDC_URL"])) == 0
+    error_message = "ROADMAPS_ENV and the mock sign-in's URL are never set from a secret, whose value no check here sees (ADR-018 EPC-023 amendments)."
+  }
+}
+
+variable "sql_ca" {
+  description = "The version of the secret that holds the Cloud SQL server's certificate authority. Cloud Run mounts no regional secret, so it is a global one, replicated to europe-west2 alone."
+  type        = object({ secret = string, version = string })
+}
+
+variable "vpc" {
+  description = "The network and subnet the service sends from, and which traffic goes that way: `ALL_TRAFFIC`, or `PRIVATE_RANGES_ONLY`, which leaves the internet open to it."
+  type        = object({ network = string, subnetwork = string, egress = string })
 }
 
 variable "port" {
@@ -66,14 +95,4 @@ variable "max_instances" {
 variable "probe_host" {
   description = "The Host header the startup probe sends to /ready, the one HTTP probe: one of the API's allowed hosts (STY-118 D2)."
   type        = string
-}
-
-variable "invokers" {
-  description = "The members granted roles/run.invoker on the service; never allUsers or allAuthenticatedUsers (EPC-023 F4)."
-  type        = list(string)
-
-  validation {
-    condition     = length(setintersection(toset(var.invokers), toset(["allUsers", "allAuthenticatedUsers"]))) == 0
-    error_message = "No service grants allUsers or allAuthenticatedUsers the invoker role (EPC-023 F4)."
-  }
 }

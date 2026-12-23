@@ -1,0 +1,259 @@
+# The `pre-prod` stack with no Google credentials: the providers are mocked, and the
+# effective organisation policies and the database's address are given.
+mock_provider "google" {}
+mock_provider "external" {}
+
+variables {
+  project_id = "example-project"
+}
+
+override_data {
+  target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+  values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":true}]}}" } }
+}
+override_data {
+  target = data.external.org_policy["gcp.resourceLocations"]
+  values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\"]}}]}}" } }
+}
+override_data {
+  target = data.external.org_policy["run.allowedIngress"]
+  values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"internal-and-cloud-load-balancing\"]}}]}}" } }
+}
+override_resource {
+  target          = google_sql_database_instance.roadmaps
+  override_during = plan
+  values = {
+    private_ip_address = "database.example"
+    server_ca_cert     = [{ cert = "the server's authority", common_name = "", create_time = "", expiration_time = "", sha1_fingerprint = "" }]
+  }
+}
+
+run "with_no_image_no_api_code_is_planned" {
+  command = plan
+
+  assert {
+    condition     = length(module.service) == 0 && length(google_cloud_run_v2_job.migrate) == 0
+    error_message = "Before Phase 1 sign-off the stack plans nothing that runs the API (STY-120 D2)."
+  }
+}
+
+run "through_the_network_everything_reaches_postgresql_alone" {
+  command = plan
+
+  assert {
+    condition = (
+      google_compute_firewall.deny_egress.destination_ranges == toset(["0.0.0.0/0"])
+      && [for d in google_compute_firewall.deny_egress.deny : d.protocol] == ["all"]
+      && google_compute_firewall.allow_cloud_sql.priority < google_compute_firewall.deny_egress.priority
+      && google_compute_firewall.allow_cloud_sql.destination_ranges == toset(["10.20.0.0/20"])
+      && [for a in google_compute_firewall.allow_cloud_sql.allow : "${a.protocol}:${join(",", a.ports)}"] == ["tcp:5432"]
+    )
+    error_message = "All egress is denied but tcp:5432 to Cloud SQL's peered range (STY-120 D13)."
+  }
+  assert {
+    condition = alltrue([
+      for rule in [google_compute_firewall.deny_egress, google_compute_firewall.allow_cloud_sql] :
+      rule.direction == "EGRESS" && length(coalesce(rule.target_tags, [])) == 0 && length(coalesce(rule.target_service_accounts, [])) == 0
+    ])
+    error_message = "Neither rule names a target, so neither leaves a service or subnet out."
+  }
+  assert {
+    condition     = alltrue([for s in google_compute_subnetwork.this : tonumber(split("/", s.ip_cidr_range)[1]) <= 26 && !s.private_ip_google_access])
+    error_message = "Each subnet has the /26 Direct VPC egress needs, and no path to Google's APIs."
+  }
+}
+
+run "each_login_and_secret_reader_is_named" {
+  command = plan
+
+  assert {
+    condition = toset([for u in google_sql_user.service_account : "${u.type} ${u.name}"]) == toset([
+      for name in ["editor-runtime", "public-runtime", "migrate", "platform", "purge"] :
+      "CLOUD_IAM_SERVICE_ACCOUNT pre-prod-${name}@example-project.iam"
+    ])
+    error_message = "The five accounts log in to PostgreSQL, by IAM, under the name Cloud SQL gives each (STY-256 D3)."
+  }
+  assert {
+    condition     = toset([for m in google_project_iam_member.database_login : m.member]) == toset([for u in google_sql_user.service_account : "serviceAccount:${u.name}.gserviceaccount.com"])
+    error_message = "Each login's account, and no other, may log in."
+  }
+  assert {
+    condition = { for name, b in google_secret_manager_secret_iam_binding.readers : name => b.members } == {
+      cloud-sql-server-ca = toset([
+        "serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com",
+        "serviceAccount:pre-prod-public-runtime@example-project.iam.gserviceaccount.com",
+        "serviceAccount:pre-prod-migrate@example-project.iam.gserviceaccount.com",
+      ])
+      google-client-secret = toset(["serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com"])
+    }
+    error_message = "The editor alone reads the sign-in client's secret; the dormant accounts read neither."
+  }
+}
+
+run "the_migration_comes_before_the_services" {
+  command = plan
+
+  variables {
+    migration_image = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+
+  assert {
+    condition     = length(google_cloud_run_v2_job.migrate) == 1 && length(module.service) == 0
+    error_message = "With migration_image alone, the migration's job exists and no service does."
+  }
+  assert {
+    condition = { for e in google_cloud_run_v2_job.migrate[0].template[0].template[0].containers[0].env : e.name => e.value } == {
+      ROADMAPS_MIGRATION_DATABASE_URL = "postgresql+psycopg://pre-prod-migrate%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+    }
+    error_message = "The migration alone holds the migration login's URL, in the one form the API admits (STY-254 S2)."
+  }
+  assert {
+    condition = (
+      "${google_cloud_run_v2_job.migrate[0].template[0].template[0].containers[0].volume_mounts[0].mount_path}/${google_cloud_run_v2_job.migrate[0].template[0].template[0].volumes[0].secret[0].items[0].path}" == "/run/cloud-sql/server-ca.pem"
+      && google_cloud_run_v2_job.migrate[0].template[0].template[0].volumes[0].secret[0].secret == "cloud-sql-server-ca"
+    )
+    error_message = "The database's certificate authority is mounted where the URL names it."
+  }
+}
+
+run "each_service_takes_its_own_settings" {
+  command = plan
+
+  variables {
+    migration_image              = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    service_image                = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host                  = "editor.example"
+    public_host                  = "public.example"
+    google_client_id             = "example-client"
+    google_client_secret_version = "2"
+    google_allowed_hd            = "example.com"
+  }
+
+  assert {
+    condition     = toset([for s in module.service : s.name]) == toset(["roadmaps", "roadmaps-public"])
+    error_message = "With both images, both services exist."
+  }
+  assert {
+    condition = local.services.roadmaps.env == {
+      ROADMAPS_DATABASE_URL      = "postgresql+psycopg://pre-prod-editor-runtime%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+      ROADMAPS_EDITOR_ORIGIN     = "https://editor.example"
+      ROADMAPS_ALLOWED_HOSTS     = "editor.example"
+      ROADMAPS_GOOGLE_CLIENT_ID  = "example-client"
+      ROADMAPS_GOOGLE_ALLOWED_HD = "example.com"
+      } && local.services.roadmaps.secret_env == {
+      ROADMAPS_GOOGLE_CLIENT_SECRET = { secret = "google-client-secret", version = "2" }
+    }
+    error_message = "The editor takes every setting it needs to start, its client secret by reference."
+  }
+  assert {
+    condition = local.services.roadmaps-public.env == {
+      ROADMAPS_SERVE_MODE    = "public"
+      ROADMAPS_DATABASE_URL  = "postgresql+psycopg://pre-prod-public-runtime%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+      ROADMAPS_ALLOWED_HOSTS = "public.example"
+    } && length(local.services.roadmaps-public.secret_env) == 0
+    error_message = "The public read takes public mode's settings alone, which refuses to start beside another."
+  }
+  assert {
+    condition     = local.services.roadmaps-public.subnet == "isolated" && local.services.roadmaps-public.egress == "ALL_TRAFFIC"
+    error_message = "The public read sends everything through the network, where only PostgreSQL answers (STY-120 D13)."
+  }
+}
+
+run "services_with_no_migration_are_refused" {
+  command = plan
+
+  variables {
+    service_image                = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host                  = "editor.example"
+    public_host                  = "public.example"
+    google_client_id             = "example-client"
+    google_client_secret_version = "2"
+    google_allowed_hd            = "example.com"
+  }
+
+  expect_failures = [var.service_image]
+}
+
+run "services_with_a_setting_missing_are_refused" {
+  command = plan
+
+  variables {
+    migration_image   = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    service_image     = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host       = "editor.example"
+    public_host       = "public.example"
+    google_client_id  = "example-client"
+    google_allowed_hd = "example.com"
+  }
+
+  expect_failures = [var.service_image]
+}
+
+run "a_migration_image_from_another_project_is_refused" {
+  command = plan
+
+  variables {
+    migration_image = "europe-west2-docker.pkg.dev/example-project-dev/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+
+  expect_failures = [var.migration_image]
+}
+
+run "a_service_image_from_another_project_is_refused" {
+  command = plan
+
+  variables {
+    migration_image              = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    service_image                = "europe-west2-docker.pkg.dev/example-project-dev/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host                  = "editor.example"
+    public_host                  = "public.example"
+    google_client_id             = "example-client"
+    google_client_secret_version = "2"
+    google_allowed_hd            = "example.com"
+  }
+
+  expect_failures = [var.service_image]
+}
+
+run "a_secret_version_by_alias_is_refused" {
+  command = plan
+
+  variables {
+    google_client_secret_version = "latest"
+  }
+
+  expect_failures = [var.google_client_secret_version]
+}
+
+run "a_project_that_admits_service_account_keys_fails_closed" {
+  command = plan
+
+  override_data {
+    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}
+
+run "a_project_open_to_other_locations_fails_closed" {
+  command = plan
+
+  override_data {
+    target = data.external.org_policy["gcp.resourceLocations"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\",\"in:us-locations\"]}}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}
+
+run "a_project_that_admits_any_ingress_fails_closed" {
+  command = plan
+
+  override_data {
+    target = data.external.org_policy["run.allowedIngress"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"allowAll\":true}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}

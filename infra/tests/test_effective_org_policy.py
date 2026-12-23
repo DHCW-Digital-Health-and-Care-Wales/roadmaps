@@ -1,4 +1,4 @@
-"""infra/envs/dev/scripts/effective-org-policy.sh's wiring: the URL it reads with the
+"""infra/scripts/effective-org-policy.sh's wiring: the URL it reads with the
 token it was given, and the policy it returns whole as the external protocol's one
 string. Stubs stand in for gcloud and wget; Google's answer itself is STY-126's live
 apply to show."""
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import support
 
-SCRIPT = support.INFRA / "envs" / "dev" / "scripts" / "effective-org-policy.sh"
+SCRIPT = support.INFRA / "scripts" / "effective-org-policy.sh"
 POLICY = {
     "name": "projects/p/policies/gcp.resourceLocations",
     "spec": {

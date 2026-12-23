@@ -9,7 +9,7 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) (hard),
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
-  [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
+  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -121,6 +121,10 @@ for `pre-prod`) are updated without touching §7.
 - **D6** (owner, 2026-12-23, `STY-255` D4): S1's reading of the organisation policies is the
   first one, since the owner cleared the check planned before the Terraform was written.
   Follow the runbook's _Bootstrap `pre-prod` or `prod`_, which no one has yet run live.
+- **D7** (agent, 2026-12-23, `STY-256` delivery): `gcloud` has no `--auto-iam-authn` flag, which
+  S2 names; `gcloud sql instances execute-sql` signs in by IAM when given no user or
+  password. Follow the runbook's _Set up `pre-prod`'s network, database and services_, also not
+  yet run live.
 
 ## Out of scope
 

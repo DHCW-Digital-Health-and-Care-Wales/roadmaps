@@ -11,7 +11,7 @@ out of this public repository, including commit messages and pull requests.
 
 ## What runs where
 
-Operators apply three stacks by hand:
+Operators apply four stacks by hand:
 
 - [Bootstrap](bootstrap/) sets up `dev`'s project access, service accounts, state storage,
   audit logs and alerts. Reapply it to change the [policy checks](bootstrap/policy-check/)
@@ -20,6 +20,9 @@ Operators apply three stacks by hand:
 - [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
   state and config buckets, runtime service accounts and a repository for images
   promoted by digest.
+- [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job
+  and secrets. Each part waits for the step before it, in the
+  [runbook's order](../docs/operations/google-cloud-hosting.md#set-up-pre-prods-network-database-and-services).
 - [DNS](dns/) manages the public zones for pre-production and production. Delegate
   using the assigned nameservers, without granting access between projects.
 

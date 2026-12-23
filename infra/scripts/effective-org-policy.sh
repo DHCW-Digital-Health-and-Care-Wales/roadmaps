@@ -1,13 +1,14 @@
 #!/bin/sh
-# Terraform's external data source (org-policies.tf): reads one organisation policy's
-# effective policy on the project from the Organization Policy API and returns it as
-# {"policy": "<the policy's JSON>"}, for Terraform to judge. Its token comes from the
-# metadata server inside Cloud Build, or from gcloud for an operator, and stays in this
-# process. Runs in hashicorp/terraform's image: POSIX sh, busybox wget and sed.
+# Terraform's external data source (each environment's org-policies.tf): reads one
+# organisation policy's effective policy on the project from the Organization Policy API
+# and returns it as {"policy": "<the policy's JSON>"}, for Terraform to judge. Its token
+# comes from the metadata server inside Cloud Build, or from gcloud for an operator, and
+# stays in this process. Runs in hashicorp/terraform's image: POSIX sh, busybox wget and
+# sed.
 #
 #   echo '{"project": "...", "constraint": "iam.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
 set -eu
-# shellcheck source=infra/envs/dev/scripts/google.sh
+# shellcheck source=infra/scripts/google.sh
 . "$(dirname "$0")/google.sh"
 
 query="$(cat)"

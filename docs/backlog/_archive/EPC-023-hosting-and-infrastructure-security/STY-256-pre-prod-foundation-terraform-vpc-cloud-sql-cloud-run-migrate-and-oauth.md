@@ -1,12 +1,12 @@
 # STY-256: `pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret
 
-- **Status**: Proposed — split from `STY-120` (D3, D5, D8–D11, D13, D16) after Round 1–2 grilling with Opus
+- **Status**: Done — delivered in code; first applied live by `STY-264`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
-  [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard)
+  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-023 amendments, ADR-020, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -178,3 +178,64 @@ Audited at `26cd610bf`:
 - `pre-prod` PITR and restore drill (`STY-266`), Cloud Deploy promotion and `policy-check`
   automation (`STY-265`), the `prod` stack with regional HA (`STY-121`) and the strict IAM
   allow-list (`CHO-115`).
+
+## Delivery
+
+### Departures
+
+- **`gcloud` has no `--auto-iam-authn`** (agent): the epic's records name that flag, but
+  `gcloud sql instances execute-sql` signs in by IAM whenever no user or password is given,
+  so the runbook gives neither.
+- **Egress is denied across the whole network** (agent): S2 asks for the rule on the isolated
+  subnet. The rule names no target, so a later subnet starts closed too. The editor still
+  reaches the internet, since `PRIVATE_RANGES_ONLY` sends only private addresses this way.
+- **PostgreSQL's and the network's own logs are on** (agent): connections, disconnections,
+  lock waits, checkpoints and temporary files, and each subnet's flow logs. Trivy asks for
+  them. `log_error_verbosity = terse` keeps the detail line, which can quote a row's values,
+  out of the server log.
+- **The Google client secret's version is a number in the private variables** (agent), never
+  `latest`, so a new value reaches the service by a reviewed plan.
+- **`service_image` also waits for the five sign-in and host settings** (agent): validation
+  names a missing one, where the API would only fail to start.
+- **The stack creates the empty `roadmaps` database** (agent), which `bootstrap.sql` then
+  hands to its owner role. The job is named `api-migrate`, as Cloud Run takes no colon.
+- **`dev`'s organisation-policy scripts moved** to `infra/scripts/` (agent), as `STY-255`
+  asked, and are otherwise unchanged. The Cloud Run module no longer has a `uri` output,
+  since its services have no `run.app` address.
+
+### Contract for dependents
+
+- `STY-257`: the two services are `module.service["roadmaps"]` and
+  `module.service["roadmaps-public"]` in `infra/envs/pre-prod/application.tf`, each with a
+  `name` output and none before `service_image` is set, so gate each backend the same way.
+  Hosts are `var.editor_host` and `var.public_host`.
+- `STY-264`: follow the runbook's _Set up `pre-prod`'s network, database and services_, from
+  its first stage to the clean backup. Nobody has run it against Google. Google does not
+  document whether one Data API request is one transaction, so the runbook opens its own;
+  nor whether `cloudsqlsuperuser` holds `CREATEROLE` and `CREATEDB`, for which it gives the
+  fallbacks. Its session was run whole on a local PostgreSQL 18, which stands in for neither.
+- `STY-258`:
+  - Run the runbook's migration and service stages, with the client secret's version set
+    before `service_image`.
+  - Three things need live proof: that Cloud Run accepts `default_uri_disabled` with no
+    launch stage (one Google sample calls it a preview); that `roadmaps-public` and
+    `api-migrate` reach the metadata server under `ALL_TRAFFIC`; and that the egress rules
+    bind them, since Google does not say plainly that a rule with no target covers Cloud Run.
+    The first can be asked with `validateOnly=true` (the epic's delivery notes).
+- `STY-260`: add `platform` to `local.secret_readers["cloud-sql-server-ca"]` in `secrets.tf`,
+  whose binding removes any reader it does not list, and mount that secret at
+  `/run/cloud-sql/server-ca.pem`. A third subnet can reach only the database until it has an
+  allow rule of its own, numbered below 65534 and limited to that subnet's range.
+- `STY-266`: change `backup_configuration` in `database.tf` and remove its Trivy exception
+  (`AVD-GCP-0024`) with it. The location is already pinned.
+- `STY-267`: the account and login are `pre-prod-purge`, with no job, start right or CA
+  access: add it to the same readers. Cloud SQL Data Access audit logs are off.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅    | `infra/modules/cloud-run-service/tests/cloud_run_service.tftest.hcl`, with `infra/ci/verify.sh`'s validation, TFLint and Trivy                                                                               |
+| S2 ✅    | `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`through_the_network_everything_reaches_postgresql_alone`); live proof is `STY-258`'s                                                                       |
+| S3 ✅    | `pre_prod.tftest.hcl` (`each_login_and_secret_reader_is_named`); the instance's settings are read in `database.tf` and first applied by `STY-264`                                                            |
+| S4 ✅    | `pre_prod.tftest.hcl` (apply order, each service's settings, refused images and secret aliases, and the three policies that fail closed); the runbook's _Set up `pre-prod`'s network, database and services_ |

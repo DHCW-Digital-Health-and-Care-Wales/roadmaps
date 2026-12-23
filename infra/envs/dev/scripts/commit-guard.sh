@@ -12,8 +12,8 @@
 #   echo '{"repository": "https://...", "state_bucket": "...", "state_object": "dev/default.tfstate",
 #          "commit": "<sha>"}' | commit-guard.sh
 set -eu
-# shellcheck source=infra/envs/dev/scripts/google.sh
-. "$(dirname "$0")/google.sh"
+# shellcheck source=infra/scripts/google.sh
+. "$(dirname "$0")/../../../scripts/google.sh"
 
 query="$(cat)"
 repository="$(field repository)"

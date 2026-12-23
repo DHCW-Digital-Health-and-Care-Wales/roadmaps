@@ -53,9 +53,9 @@ run locally and need no GCP credentials.
 The infrastructure track is what remains, starting with `STY-255`: `pre-prod`'s foundation
 Terraform (`STY-256`), then its first live session (`STY-264`, granting all five caller
 roles and taking the `europe-west2` clean-empty baseline backup) and the edge and
-platform-jobs Terraform (`STY-257`, `STY-260`). `STY-258` joins both tracks, deploying and migrating the application
-and proving the edge live, before the live zero-real-data CLI + CDN `200` + clean-reset
-proof (`STY-261`).
+platform-jobs Terraform (`STY-257`, `STY-260`). `STY-258` joins both tracks, deploying and
+migrating the application and proving the edge live, before the live zero-real-data CLI +
+CDN `200` + clean-reset proof (`STY-261`).
 
 [`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
 parallel and shares every record below. Any real sign-in, in any tenant, waits for

@@ -11,7 +11,7 @@
 
 The PostgreSQL schema, row-level security, sessions, HTTP API (`/api/v1/tenants/{tenantSlug}/…`,
 `STY-105` D2) and API-mode editor URLs (`/$tenantSlug/…`, `STY-109` D3, ADR-019 Option 14)
-delivered by `EPC-024`, `EPC-025` and `EPC-026` are multi-tenant from day one, and
+that `EPC-024` delivered, and `EPC-025` and `EPC-026` complete, are multi-tenant from day one, and
 `/me` returns every active membership a person holds. While Google Workspace admits DHCW
 accounts only (ADR-018 Option 3), `EPC-024`–`EPC-027` keep the editor UI minimal and
 single-tenant (showing the active organisation such as DHCW with no tenant switcher, and
@@ -80,7 +80,7 @@ after Entra ID onboarding in
 ## Out of scope
 
 - Backend multi-tenancy, PostgreSQL RLS, tenant-scoped API routes and `/$tenantSlug/…`
-  editor routes (delivered by `EPC-024`, `EPC-025` and `EPC-026`).
+  editor routes (`EPC-024`, `EPC-025` and `EPC-026`).
 - Entra ID provider registration and identity linking:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 

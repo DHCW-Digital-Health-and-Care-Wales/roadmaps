@@ -26,8 +26,8 @@
 #   network, so the image is ready to run it as a one-off Cloud Run Job.
 # - STY-104 S4, STY-263 S4, STY-259 S5: each platform operator command answers --help
 #   with no network and, by the exact command its Cloud Run Job fixes, takes the image's
-#   own environment beside Cloud Run's; create-tenant then stops at the configuration nothing mounts,
-#   naming the file and no argument's value.
+#   own environment beside Cloud Run's; create-tenant then stops at the configuration
+#   nothing mounts, naming the file and no argument's value.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then

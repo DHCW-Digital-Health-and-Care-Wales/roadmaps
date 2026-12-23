@@ -94,7 +94,8 @@ pnpm api:enable-person -- --person-id <personId>
 ```
 
 To take away one of the ways someone signs in, name its provider. Their last one can’t
-be removed, so disable them instead:
+be removed, so disable them instead. Look them up first if you need to keep its email
+address, such as after an incident, because no audit record holds it:
 
 ```sh
 pnpm api:remove-identity -- --person-id <personId> --provider google

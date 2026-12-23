@@ -115,7 +115,9 @@ AS $fn$
 DECLARE
     v_found record;
 BEGIN
-    -- An execution applies once, so a late repeat undoes no later command (STY-104 D15).
+    -- An execution applies once, so a late repeat undoes no later command (STY-104 D15). Its
+    -- runs take turns, whoever each finds.
+    PERFORM pg_advisory_xact_lock(hashtext(p_action), hashtext(p_execution_id));
     IF EXISTS (
         SELECT 1 FROM public.platform_audit_log AS a
         WHERE a.action = p_action AND a.actor_ref = p_execution_id
@@ -135,8 +137,8 @@ END;
 $fn$;
 
 -- Locks the person `find_person_to_change_internal` found, as `create_session` does, and
--- finds them again: while the lock was awaited, a sign-in may have changed their email, or
--- the same execution may have committed. Returns why the command changes nobody after all.
+-- finds them again, since a sign-in may have changed their email while the lock was awaited.
+-- Returns why the command changes nobody after all.
 CREATE FUNCTION public.lock_person_to_change_internal(
     p_found_id uuid,
     p_action text,
@@ -159,8 +161,8 @@ BEGIN
         p_action, p_execution_id, p_person_id, p_slug, p_email
     );
     RETURN CASE
+        WHEN v_again.refusal IS NOT NULL THEN v_again.refusal
         WHEN v_again.person_id <> p_found_id THEN 'person.access_changed'
-        ELSE v_again.refusal
     END;
 END;
 $fn$;

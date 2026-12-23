@@ -9,8 +9,8 @@ NULL`, and `ck_sessions_identity_unless_revoked` refuses to leave an unrevoked s
   without one. Lock the `people` row, as `create_session` does, and revoke the identity's
   sessions before the delete. The platform's `remove_identity` does this; self-service
   unlinking needs a routine of its own, since the app may not call the platform's. The
-  session a `link` creates carries the linked identity's ID, or removing that identity,
-  which ends only the sessions that name it, leaves it signed in.
+  session a `link` creates must carry the linked identity's ID. Removing an identity ends
+  only the sessions that name it, so any other would stay signed in.
 - **`public.create_sign_in_transaction` still refuses `link`**. Migration
   `0019_invitation_redemption` binds `redeem` by token hash. This epic adds database-side
   binding of `initiating_session_id` and `initiating_person_id` for `link`.

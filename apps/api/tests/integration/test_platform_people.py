@@ -10,7 +10,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, LiteralString
+from typing import Any, Final
 from uuid import UUID, uuid4
 
 import psycopg
@@ -643,42 +643,40 @@ def test_a_change_needs_exactly_one_person_and_applies_once_for_each_execution(
     assert harness.stored_rows(worker_admin) == applied
 
 
-FIRST_RUNS: Final[dict[str, LiteralString]] = {
-    "disable": "SELECT refusal FROM public.disable_person(%s, %s, NULL, NULL, sha256(''), NULL)",
-    "enable": "SELECT refusal FROM public.enable_person(%s, %s, NULL, NULL, NULL)",
-    "remove": "SELECT refusal FROM public.remove_identity(%s, %s, NULL, NULL, 'google', NULL)",
-}
-
-
-@pytest.mark.parametrize("command", CHANGES)
 def test_a_change_queued_behind_its_own_execution_is_not_applied_again(
-    hosted: Hosted, people: People, lines: Lines, command: str
+    hosted: Hosted, people: People, lines: Lines
 ) -> None:
-    main, more = CHANGES[command]
+    """Even to someone else, whom its email may have come to choose."""
     with ThreadPoolExecutor(max_workers=1) as pool:
         with psycopg.connect(libpq_url(harness.platform_url(people.database))) as first:
-            applied = first.execute(FIRST_RUNS[command], (EXECUTION, people.gwen)).fetchone()
+            applied = first.execute(
+                "SELECT refusal FROM public.enable_person(%s, %s, NULL, NULL, NULL)",
+                (EXECUTION, people.huw),
+            ).fetchone()
             assert applied == (None,)
-            job = _waiting(pool, hosted, people, main, _by_id(people.gwen, *more))
+            job = _waiting(pool, hosted, people, enable_person, _by_id(people.gwen))
         assert job.result(timeout=20) == 1
 
     assert _codes(lines) == ["execution.already_applied"]
-    assert len(people.audits()) == 1
+    assert [audit.target_id for audit in people.audits()] == [people.huw]
 
 
 @pytest.mark.parametrize(
-    ("moves", "code"),
-    [(False, "person.not_found"), (True, "person.access_changed")],
-    ids=["to nobody", "to someone else"],
+    ("command", "moves"),
+    [*((command, False) for command in CHANGES), ("disable", True)],
 )
 def test_a_change_by_email_is_refused_when_a_sign_in_changes_the_email_meanwhile(
-    hosted: Hosted, people: People, lines: Lines, code: str, *, moves: bool
+    hosted: Hosted, people: People, lines: Lines, command: str, *, moves: bool
 ) -> None:
-    """A sign-in holds the person's row as it stores the email their provider gave."""
+    """A sign-in holds the person's row as it stores the email their provider gave.
+
+    `moves` gives the email to someone else.
+    """
+    main, more = CHANGES[command]
     with ThreadPoolExecutor(max_workers=1) as pool:
         with people.writing() as session:
             session.scalars(select(Person).where(Person.id == people.gwen).with_for_update()).one()
-            job = _waiting(pool, hosted, people, disable_person, _by_email())
+            job = _waiting(pool, hosted, people, main, [*_by_email(), *more])
             session.get_one(Identity, people.google).email = "gwen.new@dhcw.example"
             if moves:
                 seeding.identity(
@@ -686,10 +684,8 @@ def test_a_change_by_email_is_refused_when_a_sign_in_changes_the_email_meanwhile
                 )
         assert job.result(timeout=20) == 1
 
-    assert _codes(lines) == [code]
+    assert _codes(lines) == ["person.access_changed" if moves else "person.not_found"]
     assert people.audits() == []
-    assert people.read(Person, people.gwen).disabled_at is None
-    assert people.read(Person, people.huw).disabled_at is None
 
 
 def test_a_developer_s_lookup_alone_prints_what_it_found(

@@ -205,6 +205,17 @@ table grants
 - A caller disabled while their write was queued is answered `404`, as a member removed
   meanwhile is.
 
+### EPC-024's delivery notes
+
+This delivery archives the epic, so its notes that hold repo-wide go to its retrospective,
+which owns the guides they belong in:
+
+- `apps/api/AGENTS.md`: a thread's request trace, `TRUNCATE` and `REFERENCES` outside
+  row-level security, `ApiRequestModel`'s docstring, trigger exemptions by role, the purge
+  runner, and how to build a platform operator command.
+- `apps/api/tests/integration/AGENTS.md`: both teardown sites, and planted-value log tests.
+- `docs/AGENTS.md`: public-repository security hygiene, and the threat model kept in step.
+
 ### Contract for dependents
 
 - **Choosing a person**: a new command about one person belongs in
@@ -248,10 +259,10 @@ table grants
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/integration/test_platform_people.py` (every tenant, former members, several matches, no subject, an audit row that survives a failed delivery, audited misses); `apps/api/tests/platform/test_delivery.py` (the quota's boundary)                                                               |
-| S2       | `apps/api/tests/integration/test_platform_people.py` (sessions, invitations and memberships, the kept timestamp, the lock order, what was made while it waited); `test_access_change_races.py` (queued and later writes by a disabled caller); `test_roadmap_assignment_writes.py` (a disabled target)          |
-| S3       | `apps/api/tests/integration/test_platform_people.py`                                                                                                                                                                                                                                                            |
-| S4       | `apps/api/tests/integration/test_platform_people.py` (the kept history, the sole, missing and ambiguous identity, a session started while it waited, the constraint)                                                                                                                                            |
-| S5       | `apps/api/tests/platform/test_people.py`, `test_launch.py`; `apps/api/tests/integration/test_platform_people.py` (one person, once, found again under the lock, and the standing capture test); `test_schema_and_privileges.py` (grants, policies, `roadmaps_app` refused); `scripts/container/verify-image.sh` |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_platform_people.py` (every tenant, former members, several matches, no subject, an audit row that survives a failed delivery, audited misses); `apps/api/tests/platform/test_delivery.py` (the quota's boundary)                                                                                                  |
+| S2       | `apps/api/tests/integration/test_platform_people.py` (sessions, invitations and memberships, the kept timestamp, the lock order, what was made while it waited); `test_access_change_races.py` (queued and later writes by a disabled caller); `test_roadmap_assignment_writes.py` (a disabled target)                                             |
+| S3       | `apps/api/tests/integration/test_platform_people.py`                                                                                                                                                                                                                                                                                               |
+| S4       | `apps/api/tests/integration/test_platform_people.py` (the kept history, the sole, missing and ambiguous identity, a session started while it waited, the constraint)                                                                                                                                                                               |
+| S5       | `apps/api/tests/platform/test_people.py`, `test_launch.py`; `apps/api/tests/integration/test_platform_people.py` (one person, once, found again under the lock, one run of an execution at a time, and the standing capture test); `test_schema_and_privileges.py` (grants, policies, `roadmaps_app` refused); `scripts/container/verify-image.sh` |

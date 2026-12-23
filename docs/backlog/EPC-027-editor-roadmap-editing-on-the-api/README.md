@@ -45,7 +45,7 @@ stays working until
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
 - [STY-246 Q5–Q6](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md#open-questions)
-  — organisation usage item-count presentation and blank optional field placeholders.
+  — aggregate organisation usage item-count presentation and blank optional field placeholders.
 - [STY-247 Q4–Q5](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md#open-questions)
   — focus/filter reset on reinstating the last retired entry and `?includeRetired=true` cache layout.
 - [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)

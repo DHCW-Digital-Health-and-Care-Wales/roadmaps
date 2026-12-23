@@ -67,7 +67,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 
 ## Open questions
 
-- **Q5**: How should `ListChangeConfirmation` present `GET /organisations/{id}/usage` when an organisation is referenced by items across shared drafts and pinned active publications — inline item counts beside each roadmap, or separate summary totals above the roadmap list?
+- **Q5**: How should `ListChangeConfirmation` present `GET /organisations/{id}/usage`'s aggregate `draftItemCount` and `publishedItemCount` totals beside the deduplicated `draftRoadmapIds` and `publishedRoadmapIds` lists (`STY-243` D10) — separate Shared drafts and Active publications blocks each stating its aggregate item count and roadmaps, or one combined summary sentence above a single deduplicated roadmap list with `Published` badges?
 - **Q6**: Should `OrganisationsSection`'s 4-column desktop table / phone cards and `Display preview` show explicit `"None"` / `"No Welsh …"` placeholders for blank optional `abbreviation` and Welsh fields, or omit blank optional values quietly?
 
 ## Decisions

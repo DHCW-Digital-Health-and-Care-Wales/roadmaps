@@ -1,6 +1,6 @@
 # `pre-prod`'s own network, and no default one (EPC-023 F3). Cloud Run sends from two
-# subnets and Cloud SQL is peered in on a private range. There is no Cloud NAT, so nothing
-# sent through this network reaches the internet (ADR-021 STY-120 amendments).
+# subnets and Cloud SQL is peered in on a private range. There is no Cloud NAT and no
+# external address (ADR-021 STY-120 amendments).
 
 resource "google_compute_network" "this" {
   name                    = "roadmaps"
@@ -48,8 +48,9 @@ resource "google_service_networking_connection" "cloud_sql" {
   reserved_peering_ranges = [google_compute_global_address.cloud_sql.name]
 }
 
-# Through this network, everything on it reaches PostgreSQL and nothing else. Neither rule
-# names a target, so no service or subnet is left out for want of a tag.
+# The firewall lets everything on this network connect to PostgreSQL and nothing else.
+# Neither rule names a target, so no service or subnet is left out for want of a tag. Both
+# are IPv4, as every subnet here is.
 resource "google_compute_firewall" "deny_egress" {
   name               = "deny-egress"
   network            = google_compute_network.this.id

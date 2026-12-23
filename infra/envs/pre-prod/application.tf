@@ -102,7 +102,7 @@ resource "google_cloud_run_v2_job" "migrate" {
           secret = local.sql_ca.secret
           items {
             version = local.sql_ca.version
-            path    = "server-ca.pem"
+            path    = basename(local.sql_ca_path)
           }
         }
       }
@@ -119,7 +119,7 @@ resource "google_cloud_run_v2_job" "migrate" {
 
         volume_mounts {
           name       = "cloud-sql-ca"
-          mount_path = "/run/cloud-sql"
+          mount_path = dirname(local.sql_ca_path)
         }
 
         resources {

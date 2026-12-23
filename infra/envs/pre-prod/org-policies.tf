@@ -19,14 +19,19 @@ module "org_policies" {
   effective = { for constraint, policy in data.external.org_policy : constraint => policy.result.policy }
 }
 
+locals {
+  # Whether each policy holds, whichever kind it is.
+  policies_held = merge(module.org_policies.enforced, module.org_policies.restricted)
+}
+
 # Every resource in this stack depends on this, so nothing changes while a policy is off.
 resource "terraform_data" "org_policies_enforced" {
-  input = merge(module.org_policies.enforced, module.org_policies.restricted)
+  input = local.policies_held
 
   lifecycle {
     precondition {
-      condition     = alltrue(values(merge(module.org_policies.enforced, module.org_policies.restricted)))
-      error_message = "Not held to infra/org-policies.json on this project: ${join(", ", [for c, held in merge(module.org_policies.enforced, module.org_policies.restricted) : c if !held])}. DHCW's organisation-policy administrators set it; pre-prod waives none (docs/operations/google-cloud-hosting.md)."
+      condition     = alltrue(values(local.policies_held))
+      error_message = "Not held to infra/org-policies.json on this project: ${join(", ", [for c, held in local.policies_held : c if !held])}. DHCW's organisation-policy administrators set it; pre-prod waives none (docs/operations/google-cloud-hosting.md)."
     }
   }
 }

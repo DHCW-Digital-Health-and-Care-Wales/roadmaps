@@ -27,6 +27,11 @@ override_resource {
     server_ca_cert     = [{ cert = "the server's authority", common_name = "", create_time = "", expiration_time = "", sha1_fingerprint = "" }]
   }
 }
+override_resource {
+  target          = google_compute_subnetwork.this["isolated"]
+  override_during = plan
+  values          = { id = "the isolated subnet" }
+}
 
 run "with_no_image_no_api_code_is_planned" {
   command = plan
@@ -114,6 +119,12 @@ run "the_migration_comes_before_the_services" {
     )
     error_message = "The database's certificate authority is mounted where the URL names it."
   }
+  assert {
+    condition = [
+      for v in google_cloud_run_v2_job.migrate[0].template[0].template[0].vpc_access : "${v.egress} ${v.network_interfaces[0].subnetwork}"
+    ] == ["ALL_TRAFFIC the isolated subnet"]
+    error_message = "The migration sends everything through the isolated subnet (STY-120 D13)."
+  }
 }
 
 run "each_service_takes_its_own_settings" {
@@ -199,20 +210,25 @@ run "a_migration_image_from_another_project_is_refused" {
   expect_failures = [var.migration_image]
 }
 
-run "a_service_image_from_another_project_is_refused" {
+run "a_migration_digest_with_no_repository_is_refused" {
   command = plan
 
   variables {
-    migration_image              = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    service_image                = "europe-west2-docker.pkg.dev/example-project-dev/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    editor_host                  = "editor.example"
-    public_host                  = "public.example"
-    google_client_id             = "example-client"
-    google_client_secret_version = "2"
-    google_allowed_hd            = "example.com"
+    migration_image = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
 
-  expect_failures = [var.service_image]
+  expect_failures = [var.migration_image]
+}
+
+run "a_host_that_is_not_a_bare_name_is_refused" {
+  command = plan
+
+  variables {
+    editor_host = "https://editor.example"
+    public_host = ""
+  }
+
+  expect_failures = [var.editor_host, var.public_host]
 }
 
 run "a_secret_version_by_alias_is_refused" {
@@ -231,17 +247,6 @@ run "a_project_that_admits_service_account_keys_fails_closed" {
   override_data {
     target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
     values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
-  }
-
-  expect_failures = [terraform_data.org_policies_enforced]
-}
-
-run "a_project_open_to_other_locations_fails_closed" {
-  command = plan
-
-  override_data {
-    target = data.external.org_policy["gcp.resourceLocations"]
-    values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\",\"in:us-locations\"]}}]}}" } }
   }
 
   expect_failures = [terraform_data.org_policies_enforced]

@@ -158,6 +158,12 @@ lessons and verified threat-model rows are updated without touching §7.
 - **D8** (agent, 2026-12-23, `STY-254` security review): prove that the metadata server
   narrows the API's database token to `sqlservice.login`, as `STY-254` asks of it and Cloud
   Run's documentation does not state, recording no token.
+- **D9** (agent, 2026-12-23, `STY-256` delivery and reviews): prove live what `STY-256` could
+  not. From the isolated subnet, `api:migrate` and `roadmaps-public` reach PostgreSQL and the
+  metadata server, and a connection to any other address fails, since Google does not say
+  plainly that a firewall rule with no target covers Cloud Run. Before the services'
+  first apply, ask Cloud Run with `validateOnly=true` whether it takes
+  `default_uri_disabled` with no launch stage.
 
 ## Out of scope
 

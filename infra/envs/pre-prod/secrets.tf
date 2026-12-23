@@ -45,18 +45,3 @@ resource "google_secret_manager_secret_version" "cloud_sql_ca" {
     create_before_destroy = true
   }
 }
-
-# Who read, wrote or administered a secret.
-resource "google_project_iam_audit_config" "secret_manager" {
-  project = var.project_id
-  service = "secretmanager.googleapis.com"
-
-  dynamic "audit_log_config" {
-    for_each = ["ADMIN_READ", "DATA_READ", "DATA_WRITE"]
-    content {
-      log_type = audit_log_config.value
-    }
-  }
-
-  depends_on = [terraform_data.org_policies_enforced]
-}

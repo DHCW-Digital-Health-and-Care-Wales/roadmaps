@@ -124,7 +124,8 @@ for `pre-prod`) are updated without touching §7.
 - **D7** (agent, 2026-12-23, `STY-256` delivery): `gcloud` has no `--auto-iam-authn` flag, which
   S2 names; `gcloud sql instances execute-sql` signs in by IAM when given no user or
   password. Follow the runbook's _Set up `pre-prod`'s network, database and services_, also not
-  yet run live.
+  yet run live. S4 also reads back the session's Data API requests from Cloud SQL's Data
+  Access audit logs, which `STY-256` turns on.
 
 ## Out of scope
 

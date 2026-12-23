@@ -28,7 +28,7 @@ variable "image" {
   type        = string
 
   validation {
-    condition     = can(regex("^sha256:[0-9a-f]{64}$", trimprefix(var.image, "${var.region}-docker.pkg.dev/${var.project_id}/roadmaps/roadmaps@")))
+    condition     = startswith(var.image, "${var.region}-docker.pkg.dev/${var.project_id}/roadmaps/roadmaps@") && can(regex("roadmaps@sha256:[0-9a-f]{64}$", var.image))
     error_message = "The image is `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps@sha256:<digest>`: this project's own copy, promoted by digest and never rebuilt (ADR-021)."
   }
 }
@@ -50,7 +50,6 @@ variable "env" {
 variable "secret_env" {
   description = "The environment variables Cloud Run reads from Secret Manager as an instance starts, each from one version of a secret in this project."
   type        = map(object({ secret = string, version = string }))
-  default     = {}
 
   validation {
     condition     = length(setintersection(keys(var.secret_env), ["ROADMAPS_ENV", "ROADMAPS_LOCAL_MOCK_OIDC_URL"])) == 0

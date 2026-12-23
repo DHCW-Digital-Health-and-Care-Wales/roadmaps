@@ -49,10 +49,10 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   Build pastes them into the arguments as text.
 - A trigger never wakes on the `cloud-builds` topic: it takes its wake topic and upstream
   triggers from `wakes` in `infra/cloudbuild/pipeline.json`.
-- `infra/bootstrap/` and `infra/bootstrap-env/` reach Google only when an operator
-  applies them. A grant in `infra/envs/dev/` that admits anyone or lets anyone act as a
-  service account needs its entry in `infra/bootstrap/policy-check.tf` too, or
-  `policy-check` refuses it. Write a member in lowercase and by its primary address, as
+- `infra/bootstrap/`, `infra/bootstrap-env/` and `infra/envs/pre-prod/` reach Google only
+  when an operator applies them. A grant in `infra/envs/dev/` that admits anyone or lets
+  anyone act as a service account needs its entry in `infra/bootstrap/policy-check.tf` too,
+  or `policy-check` refuses it. Write a member in lowercase and by its primary address, as
   IAM returns it, since `policy-check` matches members exactly.
 - An account that updates a Cloud Run service reads every image in its template,
   sidecars included, so grant it each repository the service pulls from.

@@ -52,6 +52,17 @@ run "the_container_takes_its_settings_secrets_and_certificate_authority" {
     )
     error_message = "The certificate authority is mounted at the one path the API admits (STY-254 S2)."
   }
+  assert {
+    condition = [
+      for v in google_cloud_run_v2_service.this.template[0].vpc_access :
+      "${v.egress} ${v.network_interfaces[0].network}/${v.network_interfaces[0].subnetwork}"
+    ] == ["ALL_TRAFFIC network/isolated"]
+    error_message = "What the service sends goes through the subnet it was given, as much of it as asked."
+  }
+  assert {
+    condition     = { for h in google_cloud_run_v2_service.this.template[0].containers[0].startup_probe[0].http_get[0].http_headers : h.name => h.value } == { Host = "editor.example" }
+    error_message = "The startup probe names a host the API admits, or no instance would start (STY-118 D2)."
+  }
 }
 
 run "hosted_dev_is_refused" {
@@ -82,11 +93,21 @@ run "the_mock_sign_in_is_refused" {
   expect_failures = [var.env]
 }
 
-run "neither_is_taken_from_a_secret" {
+run "the_environment_is_not_taken_from_a_secret" {
   command = plan
 
   variables {
     secret_env = { ROADMAPS_ENV = { secret = "environment", version = "1" } }
+  }
+
+  expect_failures = [var.secret_env]
+}
+
+run "the_mock_sign_in_is_not_taken_from_a_secret" {
+  command = plan
+
+  variables {
+    secret_env = { ROADMAPS_LOCAL_MOCK_OIDC_URL = { secret = "mock", version = "1" } }
   }
 
   expect_failures = [var.secret_env]
@@ -97,6 +118,16 @@ run "an_image_by_tag_is_refused" {
 
   variables {
     image = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps:latest"
+  }
+
+  expect_failures = [var.image]
+}
+
+run "a_digest_with_no_repository_is_refused" {
+  command = plan
+
+  variables {
+    image = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
 
   expect_failures = [var.image]

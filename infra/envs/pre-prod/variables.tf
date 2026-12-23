@@ -10,25 +10,21 @@ variable "project_id" {
 }
 
 variable "migration_image" {
-  description = "The production image, by the digest the runbook's verified copy printed, that api-migrate runs. Null until Phase 1 sign-off and bootstrap.sql."
+  description = "The production image, as the runbook's verified copy printed it, that api-migrate runs. Null until Phase 1 sign-off and bootstrap.sql."
   type        = string
   default     = null
 
   validation {
-    condition     = var.migration_image == null || can(regex("^sha256:[0-9a-f]{64}$", trimprefix(var.migration_image, "${local.image_repository}@")))
+    condition     = var.migration_image == null || (startswith(var.migration_image, "${local.image_repository}@") && can(regex("roadmaps@sha256:[0-9a-f]{64}$", var.migration_image)))
     error_message = "The migration's image is `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps@sha256:<digest>`, this project's own copy (ADR-021)."
   }
 }
 
 variable "service_image" {
-  description = "The production image, by the digest the runbook's verified copy printed, that both services run. Null until api-migrate has succeeded from an image that holds every revision this one needs."
+  description = "The production image, as the runbook's verified copy printed it, that both services run; the service module holds it to this project's repository. Null until api-migrate has succeeded from an image that holds every revision this one needs."
   type        = string
   default     = null
 
-  validation {
-    condition     = var.service_image == null || can(regex("^sha256:[0-9a-f]{64}$", trimprefix(var.service_image, "${local.image_repository}@")))
-    error_message = "The services' image is `<region>-docker.pkg.dev/<project>/roadmaps/roadmaps@sha256:<digest>`, this project's own copy (ADR-021)."
-  }
   validation {
     condition     = var.service_image == null || var.migration_image != null
     error_message = "Set migration_image, apply it and run api-migrate before setting service_image: no service starts on a database that has not been migrated."
@@ -46,12 +42,22 @@ variable "editor_host" {
   description = "The editor's host name, with no scheme or port."
   type        = string
   default     = null
+
+  validation {
+    condition     = var.editor_host == null || can(regex("^[a-z0-9-]+([.][a-z0-9-]+)+$", var.editor_host))
+    error_message = "A host name alone, in lowercase, with no scheme, port or path."
+  }
 }
 
 variable "public_host" {
   description = "The public read's host name, with no scheme or port."
   type        = string
   default     = null
+
+  validation {
+    condition     = var.public_host == null || can(regex("^[a-z0-9-]+([.][a-z0-9-]+)+$", var.public_host))
+    error_message = "A host name alone, in lowercase, with no scheme, port or path."
+  }
 }
 
 variable "google_client_id" {

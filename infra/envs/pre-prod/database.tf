@@ -124,6 +124,6 @@ locals {
   # server, and no parameter but these two, since it refuses any other (STY-254 S2).
   database_urls = {
     for name, user in google_sql_user.service_account :
-    name => "postgresql+psycopg://${urlencode(user.name)}@${google_sql_database_instance.roadmaps.private_ip_address}/${google_sql_database.roadmaps.name}?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+    name => "postgresql+psycopg://${urlencode(user.name)}@${google_sql_database_instance.roadmaps.private_ip_address}/${google_sql_database.roadmaps.name}?sslmode=verify-ca&sslrootcert=${local.sql_ca_path}"
   }
 }

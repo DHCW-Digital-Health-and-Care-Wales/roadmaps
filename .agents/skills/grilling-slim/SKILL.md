@@ -8,6 +8,11 @@ out which decisions depend on others. In each round, use `consult-opus-slim` bef
 asking me all the questions we can settle now. Wait for my answers before following
 the branches they open up.
 
+Find every way we solve the same problem. Compare how each behaves from start to
+finish, even where they share an implementation. Recommend the best approach, not
+the smallest change. Ignore rework effort and ask Opus to do the same. Propose
+aligning existing implementations unless there's a strong reason to differ.
+
 Ask numbered questions in chat. Put your recommendation first, explain the
 alternatives and make the consequences tangible with examples. Let me accept your
 recommendations with a single yes.

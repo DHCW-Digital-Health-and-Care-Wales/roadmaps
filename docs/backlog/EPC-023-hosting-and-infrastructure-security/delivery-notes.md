@@ -24,6 +24,9 @@ need beyond it.
   topic: once the message passes its trigger's filter, it reads every build from the API
   and deploys only a verified, policy-checked commit. Never use such a wake as positive
   evidence (`STY-126` D2).
+- **`gcloud` repeats a request whose answer is lost**, up to five times, a `POST` included,
+  and has no setting to stop it (`STY-270`). Before a story runs one that must not happen
+  twice, decide what a second one would do.
 - **Cloud Run checks a template without changing the service**: a v2 `services.patch`
   with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.
 - **Mocked Terraform tests pass with a dependency missing**: in `infra/envs/pre-prod/`,

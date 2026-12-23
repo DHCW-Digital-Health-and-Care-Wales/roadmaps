@@ -13,10 +13,10 @@
   success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
   12-step path; Steps 1 to 6 (`STY-254` with `STY-255`, `STY-262`, `STY-104`, `STY-263`,
-  `STY-259`, `STY-256`), Step 8 (`STY-257`) and Step 9 (`STY-260`) are Done; external DNS is
+  `STY-259`, `STY-256`), Step 8 (`STY-257`), Step 9 (`STY-260`) and Step 10 (`STY-270`) are Done; external DNS is
   live and the `pre-prod`/`prod` organisation-policy preflight completed on 2026-12-23 (`DEF-077`, Done,
-  aligned `infra/org-policies.json` ahead of Step 7 `STY-264`), Steps 7, 10 and 11
-  (`STY-264`, `STY-270`, `STY-258`) are `Proposed`, and Step 12 (`STY-261`) is
+  aligned `infra/org-policies.json` ahead of Step 7 `STY-264`), Steps 7 and 11
+  (`STY-264`, `STY-258`) are `Proposed`, and Step 12 (`STY-261`) is
   `Placeholder` awaiting story grilling
 - **Spans**:
   [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md),
@@ -58,10 +58,10 @@ run locally and need no GCP credentials.
 
 The infrastructure track is what remains. `STY-255` (Done) wrote the project bootstrap,
 organisation policies per environment and image registry, `STY-256` (Done) `pre-prod`'s
-foundation Terraform, `STY-257` (Done) its edge and `STY-260` (Done) its platform operator
-jobs. Next come its first live session
+foundation Terraform, `STY-257` (Done) its edge, `STY-260` (Done) its platform operator
+jobs and `STY-270` (Done) the Python operator wrapper. Next comes its first live session
 (`STY-264`, granting all five caller roles and taking the `europe-west2` clean-empty baseline
-backup) and, in parallel, the Python operator wrapper (`STY-270`). `STY-258` joins both tracks, deploying and
+backup). `STY-258` joins both tracks, deploying and
 migrating the application and proving the edge live, before the live zero-real-data CLI +
 CDN `200` + clean-reset proof (`STY-261`).
 
@@ -115,7 +115,7 @@ hosting records follow `infra/AGENTS.md` and
 | 7    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-264](../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                             | First live `pre-prod` session (after Step 6 and [DEF-077](../_archive/defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md); external `NS` publication is live and the org-policy preflight completed on 2026-12-23): org policies, public DNS, foundation apply, passwordless `bootstrap.sql`, all five caller-role grants and the `europe-west2` clean-empty baseline backup (`Proposed`). |
 | 8    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-257](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md)   | Reusable edge Terraform module in `pre-prod`: HTTPS LB, DNS-01 TLS, Cloud Armor, CDN and restricted request logs (✅ Done).                                                                                                                                                                                                                                                                                                       |
 | 9    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)               | Reusable `infra/modules/platform-operator/` Terraform module for all 7 `pre-prod` platform Cloud Run Jobs (nullable `platform_image`, dedicated subnet + `/30` route + `secretmanager.googleapis.com` private DNS, VPC default-route removal, Terraform-managed `platform-config`, write-only `platform-operator-output`) and dedicated `audit-logs` bucket (`run.googleapis.com` `DATA_WRITE`) (✅ Done).                        |
-| 10   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-270](../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md)                                         | Executable stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`, `--async`, `--flags-file=-`, authoritative envelope check, metadata-only lost-commit recovery, `--resume`, output-only leftover warnings), direct-data tests and invocation runbook (deliverable in parallel with Step 9; `Proposed`).                                                                                                       |
+| 10   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md)                                | Executable stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`, `--async`, `--flags-file=-`, authoritative envelope check, metadata-only lost-commit recovery, `--resume`, output-only leftover warnings), direct-data tests and invocation runbook (Done).                                                                                                                                                  |
 | 11   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-258](../EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                          | Live `pre-prod` application: digest copy including `STY-104`, `STY-262`, `STY-263` and `STY-259`, OAuth client, `api:migrate` and edge proof (`Proposed`).                                                                                                                                                                                                                                                                        |
 | 12   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)            | [STY-261](../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                   | Live zero-real-data `pre-prod` platform CLI proof on a disposable smoke tenant, live `200` CDN cache-hit/`?x=1` proof, Cloud Audit Log join & `--email` DPIA check, and verified `pre-prod`-only baseline restore (`Placeholder`).                                                                                                                                                                                                |
 

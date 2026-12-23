@@ -88,6 +88,9 @@ have no fixed shape, so search for the ones you know too.
 | `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
 | `$CHILD_APEX`     | The verified `pre-prod` apex for the referral check on `prod`                                       |
 | `$NS`             | One of the current zone's four assigned nameservers                                                 |
+| `$JOB`            | A platform operator job's name                                                                      |
+| `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
+| `$VERSION`        | The number of one version of a secret                                                               |
 
 ## What DHCW's platform team provides
 
@@ -1428,6 +1431,180 @@ its evidence.
 | ASVS V1, V2 (injection and validation)                 | None by default, since no ready-made rule reads bodies; an emergency rule when needed                                | Typed, bounded request models, bound SQL parameters and a strict content policy (ADR-017, ADR-020) |
 | ASVS V14, V16 (data protection and logging)            | Every request logged, to a restricted bucket                                                                         | Logs that name routes and IDs, never what a person sent (ADR-018)                                  |
 
+## Run a platform operator job
+
+Seven Cloud Run Jobs act across tenants, for what no screen offers (ADR-019 _Platform
+operators_). Each does one thing, records it in the platform audit log and cannot be given
+another command. They exist in `pre-prod` once `STY-260` is applied, and `STY-261` proves
+them there. Run one through
+[`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py), which needs
+Python 3.11 and a signed-in `gcloud`:
+
+| Job                          | Its arguments                                                               | Output                            |
+| ---------------------------- | --------------------------------------------------------------------------- | --------------------------------- |
+| `roadmaps-create-tenant`     | `--tenant-slug`, `--name-en`, `--email`, `--provider`; may take `--name-cy` | The first Admin's invitation link |
+| `roadmaps-invite-admin`      | `--tenant-slug`, `--email`, `--provider`                                    | An invitation link                |
+| `roadmaps-lookup-person`     | `--person-id`, or `--tenant-slug` and `--email`                             | Their identities and memberships  |
+| `roadmaps-revoke-invitation` | `--tenant-slug`, and `--invitation-id` or `--email`                         | None                              |
+| `roadmaps-disable-person`    | As `roadmaps-lookup-person`                                                 | None                              |
+| `roadmaps-enable-person`     | As `roadmaps-lookup-person`                                                 | None                              |
+| `roadmaps-remove-identity`   | As `roadmaps-lookup-person`, and `--provider`                               | None                              |
+
+Each also takes `--reason`, which is kept for good: give a ticket's reference, never personal
+data. The one provider to invite with is `google`.
+
+**What the operator needs**, expiring within two hours: `run.jobs.get`, `run.jobs.run`,
+`run.jobs.runWithOverrides`, `run.executions.get` and `run.executions.list`, and to read the
+project's logs. The
+three jobs with an output also need to list, read and destroy versions of
+`platform-operator-output`, and nothing else in Secret Manager. The other four need no right
+to any secret, so grant none.
+
+### Start a job
+
+The script's own options come first, then the job, then `--` and the job's arguments:
+
+```sh
+infra/scripts/run_platform_job.py --project "$PROJECT_ID" --prompt-email \
+  roadmaps-invite-admin -- --tenant-slug demo --provider google
+```
+
+`--prompt-email` asks for the job's `--email`, which keeps the address out of the shell's
+history and the list of running processes. It still reaches Cloud Run with the other
+arguments. The region is `europe-west2` unless `--region` names another.
+
+The script prints the execution's name, waits up to 15 minutes for it to finish, and prints
+its output to the terminal once. It destroys the output's secret version straight after, so
+pass a link on privately, then clear the terminal, and never send the output to a file or a
+ticket. It warns before and after the run of any other version still enabled, by number alone:
+someone's run may be going, or their output may have been left behind.
+
+| Exit code | What it means                                                                      |
+| --------- | ---------------------------------------------------------------------------------- |
+| `0`       | The job did its work, and any output was printed and destroyed                     |
+| `1`       | The job refused, and that run changed nothing                                      |
+| `2`       | Nothing was started                                                                |
+| `3`       | The outcome is not known, or the output was not read: [recover it](#recover-a-run) |
+| `4`       | The output was printed, but you must destroy its version with the command shown    |
+| `130`     | Interrupted                                                                        |
+
+### Read a refusal
+
+The script shows a refusal's codes and names, and never a value. `gcloud`'s own errors can
+quote one, so it gives only their status, such as `PERMISSION_DENIED`.
+
+| Shown                                          | What to do                                                                 |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| `platform.invalid_arguments`                   | Correct the options it names                                               |
+| `settings.invalid`                             | The job's own set-up is wrong. Stop, and check the last apply              |
+| `tenant.not_found`, `person.not_found`         | Check the address, or the ID. A lookup that finds nobody is still recorded |
+| `tenant.slug_taken`                            | Choose another address, unless your own earlier run took it                |
+| `invitation.already_pending`                   | Revoke the open invitation first, unless your own earlier run made it      |
+| `invitation.none_open`, `identity.not_found`   | There is nothing to end, or your own earlier run ended it                  |
+| `person.ambiguous`, `identity.ambiguous`       | More than one matches. Look the person up, then use `--person-id`          |
+| `person.access_changed`                        | Their access changed meanwhile. Look them up, then try again               |
+| `identity.sole_remaining`                      | It is their only way in. Run the job that `instead` names                  |
+| `platform.failed`, `execution.already_applied` | The change may have been made: [recover the run](#recover-a-run)           |
+
+**A job can run twice when you asked once.** `gcloud` sends a request again if Google's
+answer is lost, and names only the last run. The second run cannot make the change again, but
+its refusal can hide that the first one worked. If a refusal surprises you, list the job's
+executions and resume the earlier one:
+
+```sh
+gcloud run jobs executions list --project="$PROJECT_ID" --region="$REGION" --job="$JOB"
+```
+
+### Recover a run
+
+Never run a job again to find out what became of it. Pick the run up by its execution's name,
+which starts nothing:
+
+```sh
+infra/scripts/run_platform_job.py --project "$PROJECT_ID" --resume "$EXECUTION"
+```
+
+If the log does not say which version holds the output, the script opens none. It lists the
+versions added while the run was going, with a command for each. That command reads the one
+version named, and prints and destroys it only if it says that this run wrote it:
+
+```sh
+infra/scripts/run_platform_job.py --project "$PROJECT_ID" --resume "$EXECUTION" --version "$VERSION"
+```
+
+A failed run still exits `3` after that. `roadmaps-create-tenant` and `roadmaps-invite-admin`
+hand their link over before they commit, so a link from a failed run may open nothing. Open
+it to see, before you pass it on or run the job again. The other jobs have no output to
+recover: look the person up, or ask a tenant's Admin which invitations are open.
+
+### Without the script
+
+The same steps by hand, for when the script itself fails. Keep `gcloud` from writing what you
+type, or the output, to its log files:
+
+```sh
+export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_LOG_HTTP=false CLOUDSDK_CORE_VERBOSITY=error
+```
+
+1. **Start it once.** `--flags-file=-` reads the arguments as JSON, so a comma in one does not
+   split it. This prints the execution's name:
+
+   ```sh
+   gcloud run jobs execute "$JOB" --project="$PROJECT_ID" --region="$REGION" --async \
+     --format='value(metadata.name)' --flags-file=- <<'JSON'
+   {"--args": ["--tenant-slug", "demo", "--reason", "ticket 1, first try"]}
+   JSON
+   ```
+
+   `$JOB` and its list are one of:
+
+   | `$JOB`                       | `--args`                                                                                                  |
+   | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+   | `roadmaps-create-tenant`     | `["--tenant-slug", "demo", "--name-en", "Demo", "--email", "person@example.com", "--provider", "google"]` |
+   | `roadmaps-invite-admin`      | `["--tenant-slug", "demo", "--email", "person@example.com", "--provider", "google"]`                      |
+   | `roadmaps-lookup-person`     | `["--tenant-slug", "demo", "--email", "person@example.com"]`                                              |
+   | `roadmaps-revoke-invitation` | `["--tenant-slug", "demo", "--email", "person@example.com"]`                                              |
+   | `roadmaps-disable-person`    | `["--person-id", "<person's ID>"]`                                                                        |
+   | `roadmaps-enable-person`     | `["--person-id", "<person's ID>"]`                                                                        |
+   | `roadmaps-remove-identity`   | `["--person-id", "<person's ID>", "--provider", "google"]`                                                |
+
+2. **Wait for it to complete**, until `Completed` is `True` or `False`:
+
+   ```sh
+   gcloud run jobs executions describe "$EXECUTION" --project="$PROJECT_ID" \
+     --region="$REGION" --format='json(metadata.labels,status.conditions,status.completionTime)'
+   ```
+
+3. **Read how it ended.** The filter must give a time, or `gcloud` looks back one day only:
+
+   ```sh
+   gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$JOB\"
+     AND resource.labels.location=\"$REGION\"
+     AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION\"
+     AND log_id(\"run.googleapis.com/stdout\") AND timestamp>=\"<when it started>\"" \
+     --project="$PROJECT_ID" --format='json(jsonPayload)'
+   ```
+
+4. **Only for the three jobs with an output**, read the version its `secret_version` names,
+   never another. If the log names none, list the versions and compare when each was added:
+
+   ```sh
+   gcloud secrets versions list platform-operator-output --project="$PROJECT_ID" \
+     --filter='state=ENABLED' --format='table(name.basename(),createTime)'
+   gcloud secrets versions access --project="$PROJECT_ID" \
+     --secret=platform-operator-output -- "$VERSION"
+   ```
+
+   `execution_id` must be this execution, and `command` the job's name without `roadmaps-`.
+   If either differs it is someone else's: do not use it or destroy it, and tell them.
+
+5. **Destroy it**, which cannot be undone:
+
+   ```sh
+   gcloud secrets versions destroy --project="$PROJECT_ID" \
+     --secret=platform-operator-output -- "$VERSION"
+   ```
+
 ## Roll out `roadmaps-public` (`STY-159`)
 
 `roadmaps-public` is `dev`'s second service, the public read (ADR-021 _STY-159
@@ -1857,6 +2034,10 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-23, `dev`**, an agent, for the owner (`STY-270`): gave the operator account
+  time-bound `roles/logging.viewer` to read how a JSON line reaches Cloud Logging, then
+  removed it and confirmed that the project's IAM bindings matched those before.
 
 - **2026-12-17, `pre-prod` and `prod`**, the owner and an agent (`STY-240` D5):
   - Created `$PROJECT_ID-bootstrap-state` in `europe-west2` (uniform bucket-level access,

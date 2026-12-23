@@ -1,14 +1,13 @@
 # STY-270: Platform operator Cloud Run Job Python wrapper and invocation runbook
 
-- **Status**: Proposed — split from `STY-260` and grilled (2026-12-23, R1–R2 with Opus &
-  Astra); all three hard prerequisites are Done
+- **Status**: Done — delivered in code; first used on live jobs by `STY-261`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
-  [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
-  [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
+  [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
+  [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
+  [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
 - **Binding ADRs**: ADR-018 §STY-104 / STY-259 amendments, ADR-019 §Platform operators,
   §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-021
 - **Delivered**: _(PR link in merge history)_
@@ -168,7 +167,7 @@ identifiers.
   discovered by `infra/ci/verify.sh`), following `infra/AGENTS.md`'s rule to test pure
   decision logic on direct data rather than `subprocess` mock-patch suites.
 - Live end-to-end proof against Google Cloud Run, Cloud Logging and Secret Manager runs in
-  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (including
+  [STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (including
   verifying `--flags-file=-` stdin behaviour against live `gcloud` if not already checked).
 - `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`.
 
@@ -231,10 +230,64 @@ Audited at `ce42f6f51`:
 ## Out of scope
 
 - `pre-prod` Terraform module, network, secrets and `audit-logs` bucket
-  ([STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)).
+  ([STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)).
 - Live `pre-prod` execution proof and custom time-bound operator IAM role
-  ([STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
+  ([STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
 - ~24-hour unread `platform-operator-output` version cleanup and alerting
-  ([STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md)) and standing
+  ([STY-267](../../EPC-023-hosting-and-infrastructure-security/STY-267-pre-prod-retention-purges-and-locked-audit-export.md)) and standing
   PAM / two-person start-right governance
-  ([STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md)).
+  ([STY-268](../../EPC-023-hosting-and-infrastructure-security/STY-268-pre-prod-security-alerts-and-operator-start-rights.md)).
+
+## Delivery
+
+### Departures
+
+- **`gcloud` can start a job twice** (agent). The wrapper asks once and never again, but
+  `gcloud`'s own HTTP layer sends a request up to five times when Google's answer is lost, and
+  has no setting to stop it. It then names only the last run. The jobs' own rules make a second
+  run refuse, find nothing left to do or repeat an audited lookup, so S1 holds for the wrapper
+  alone. The runbook says how to tell, and D2's mechanism is unchanged.
+- **The project is checked by where the execution was asked for** (agent). Cloud Run answers
+  with the project's number, which an operator holding only the planned role cannot turn into
+  its ID. The job and region are checked against the answer itself, and the log lines by all
+  three.
+- **`execution.already_applied` is treated as uncertain** (agent), where D5 lists every
+  `platform.refused` as certain: it means an earlier attempt of the same run was applied, which
+  may have left an output to recover.
+- **An argument that does not print is refused before anything starts** (agent), as is
+  `--help`. `gcloud` reads the arguments as YAML, which changes some control characters, and a
+  job asked for help succeeds having done nothing.
+- **An output job does not start if the secret's versions cannot be listed** (agent), since its
+  output could not be read either.
+- **A job's arguments follow `--`** (agent), and `--prompt-email` asks for `--email`.
+- **A few tests run the wrapper's steps against a stand-in session** (agent), given directly
+  and patching nothing, since what S2 and S4 forbid is a call that is made or not made.
+
+### Contract for dependents
+
+- `STY-261`: `infra/scripts/run_platform_job.py`'s exit codes are in its own docstring. An
+  operator needs `run.jobs.get`, `run.jobs.run`, `run.jobs.runWithOverrides`,
+  `run.executions.get` and to read the project's logs, plus `run.executions.list` to find a run
+  whose start was never confirmed. Only a live job can show that its log lines carry the
+  `run.googleapis.com/execution_name` label and its execution the
+  `cloud.googleapis.com/location` and `run.googleapis.com/job` ones, on which every check
+  here rests.
+- `STY-260`: the wrapper takes the seven job names, their success events and the secret's name
+  as fixed. A new job or event is added to its `JOBS`, and a new option to `NAMED_SETTINGS`, or
+  a refusal shows it as `(withheld)`.
+- `STY-267`: only a run's own operator should destroy its version, so the clean-up is what
+  removes one that nobody accounts for.
+
+### Scenario evidence
+
+The rehearsal ran the real `gcloud` 595.0.0 against a local stand-in for Google's three APIs, in
+a container with no network. It is not kept in the repository. No platform job has run on
+Cloud Run.
+
+| Scenario | Held by                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/tests/test_run_platform_job.py` (`ParseTest`, `GivenToGcloudTest`); the rehearsal, with a prompted email, commas and an emoji sent whole, and a hostile `gcloud` configuration        |
+| S2 ✅    | The same file (`LoggedEventTest`, `DecideTest`, `ShownTest`, `DriveTest.test_an_output_is_shown_once_then_destroyed`); the rehearsal, with `SIGTERM`, `SIGHUP`, Ctrl-C and a closed `stdout` |
+| S3 ✅    | The same file (`DescribedRunTest`, `VersionsTest`, `DriveTest.test_nothing_else_is_shown_or_destroyed`); the rehearsal of a lost log line and `--resume` with `--version`                    |
+| S4 ✅    | The same file (`DriveTest.test_a_job_without_output_never_uses_the_secret`, `ShownTest`); the rehearsal, which counted no Secret Manager call for `roadmaps-disable-person` in any outcome   |
+| S5 ✅    | The runbook's _Run a platform operator job_, whose raw commands ran in the rehearsal as written; `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`                                  |

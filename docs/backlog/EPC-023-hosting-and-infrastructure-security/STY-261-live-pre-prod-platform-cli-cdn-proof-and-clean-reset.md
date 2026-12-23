@@ -8,7 +8,7 @@
 - **Depends on**:
   [STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) (hard),
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
-  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard)
+  [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
   §Platform operators, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020,
   ADR-021
@@ -45,7 +45,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   secret IAM eventual consistency fails). Grant a minimal time-bound custom operator role
   (exact execution/read/scoped-log-view permissions and separate execution-cleanup grant
   settled at grilling, carrying `run.jobs.get` + `run.jobs.run` +
-  `run.jobs.runWithOverrides` + `run.executions.get` and zero `run.jobs.update` — never
+  `run.jobs.runWithOverrides` + `run.executions.get` + `run.executions.list` (which finds a
+  run whose start was never confirmed, `STY-270`) and zero `run.jobs.update` — never
   `roles/run.developer`, plus `STY-260`'s custom `roadmapsPlatformOutputReader`
   list/get/access/destroy role on `platform-operator-output` alone — never
   `roles/secretmanager.secretVersionManager`, which can add/forge versions, and zero
@@ -54,7 +55,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   PAM decision).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
   - Run `roadmaps-create-tenant` via `infra/scripts/run_platform_job.py` (proving
-    `--flags-file=-` stdin passing, `--async` polling and `--resume`) with a clearly
+    `--flags-file=-` stdin passing, `--async` polling and `--resume`, and the log and
+    execution labels `STY-270`'s _Contract for dependents_ lists) with a clearly
     disposable slug and synthetic unassigned email (never redeemed or emailed): prove
     Secret Manager write, exact-version read, envelope check, destroy, zero token in Cloud
     Logging, and live `POST /api/v1/invitations/lookup` returning `200`.

@@ -8,6 +8,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-104` (hard), `STY-263` (hard), `STY-259` (hard),
   [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
+  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
@@ -44,11 +45,13 @@ confirms:
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- **Platform operator Cloud Run Jobs in `prod`**: replicate `STY-260`'s seven single-command
-  Cloud Run Jobs, dedicated subnet / `secretmanager.googleapis.com` private DNS,
-  `/run/roadmaps/platform.json` mount and `platform-operator-output` Secret Manager secret,
-  with `STY-268`'s start rights and `STY-267`'s ~24-hour unread-version clean-up (hard gate
-  before real invitations or lookup hits).
+- **Platform operator Cloud Run Jobs in `prod`**: instantiate `STY-260`'s reusable
+  `infra/modules/platform-operator/` module (seven single-command Cloud Run Jobs, dedicated
+  subnet + `/30` route + `secretmanager.googleapis.com` private DNS, Terraform-managed
+  `/run/roadmaps/platform.json` mount and write-only `platform-operator-output` Secret
+  Manager secret) and `audit-logs` bucket pattern, with `STY-268`'s start rights and
+  `STY-267`'s ~24-hour unread-version clean-up (hard gate before real invitations or lookup
+  hits).
 - **Retention and export in `prod`**: turn on Cloud Run, Cloud SQL and Secret Manager Data
   Access audit logs, then add `STY-267`'s scheduled purges and 2-year retention-locked
   export, with the `platform_audit_log.execution_id` → IAM principal join demonstrated on a

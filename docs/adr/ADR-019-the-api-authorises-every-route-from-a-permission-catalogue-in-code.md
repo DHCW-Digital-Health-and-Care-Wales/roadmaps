@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-23, STY-269)
+- Date: 2026-11-21 (last amended 2026-12-23, STY-260 / STY-270)
 
 ## Binding rules
 
-_Synced through: STY-269 amendments (2026-12-23); sections below are authoritative on conflict._
+_Synced through: STY-260 / STY-270 amendments (2026-12-23); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -40,25 +40,25 @@ _Synced through: STY-269 amendments (2026-12-23); sections below are authoritati
 - **Access hygiene**: removing or demoting the last admin fails under lock (platform job
   replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
   confirmations.
-- **Platform operators (_STY-102_, _STY-104 / STY-259_)**: `create-tenant`,
+- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_)**: `create-tenant`,
   `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
   `enable-person`, `remove-identity` and redaction escalations are single-command
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
-  Hosted jobs run isolated (`python -I` in Cloud Run's immutable `command` with `args`
-  unset, refusing unless `sys.flags.isolated == 1`), refuse all `ROADMAPS_*` env vars,
-  allow-list only exact Cloud Run runtime vars (pinning `HOME=/nonexistent`) plus the
-  image's baked env vars, write `'access'` change sets on tenant-access mutations (`create-tenant`,
-  `invite-admin`, `revoke-invitation`, `disable-person`), read one pinned-version mounted
-  Secret Manager config file (`/run/roadmaps/platform.json`), derive execution IDs
-  strictly from `CLOUD_RUN_EXECUTION` (never a CLI flag), deliver Admin links and
-  `lookup-person` identity metadata out of band via one same-project `europe-west2`
-  Secret Manager secret (`platform-operator-output`, carrying `execution_id` and
-  `command`, write-only adder IAM, never `stdout`/`stderr`, tested), omit emails from
-  `platform_audit_log.details`, and log execution IDs joined to retention-locked Cloud
-  Audit Logs. No DB gate blocks `invite-admin`; JIT/two-person IAM,
+  Hosted jobs run isolated (`python -I` in immutable `command`, `args` unset, refusing
+  unless `sys.flags.isolated == 1`), refuse `ROADMAPS_*` env vars, allow-list exact Cloud
+  Run runtime vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change
+  sets on tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
+  `disable-person`), mount Terraform-managed pinned-version `/run/roadmaps/platform.json`
+  (never `latest`; zero standing runtime/operator write rights), read `CLOUD_RUN_EXECUTION`
+  strictly (no CLI flag), deliver Admin links and `lookup-person` metadata via same-project
+  `europe-west2` `platform-operator-output` (`execution_id`, `command`, write-only adder
+  IAM, never `stdout`/`stderr`, tested), omit emails from `platform_audit_log.details`,
+  join execution IDs to Cloud Audit Logs in dedicated restricted `audit-logs` (2-year
+  locked in `STY-267`), and use `run_platform_job.py` (no auto-opening unrelated versions;
+  output-only leftover warnings). No DB gate blocks `invite-admin`; JIT/two-person IAM,
   audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
-  `pre-prod` resets end before `dhcw` exists (`STY-269`).
+  `pre-prod` resets end before `dhcw` (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -429,6 +429,36 @@ From the owner's answers on 2026-12-23 (`STY-269` D1, D3; `STY-121` D14). These 
   real sign-in. Its copy of the testers' sign-ins and operator actions is confirmed before
   the restore.
 - Every other database, `dhcw`'s and `prod`'s included, keeps `platform_audit_log` for good.
+
+### STY-260 / STY-270 amendments (2026-12-23)
+
+From the owner's `STY-260` grilling (2026-12-23, `STY-260` D4–D8, `STY-270` D1–D4, with
+Opus and Astra). Where these bullets refine _STY-104 / STY-259 amendments_, they hold; the
+rest stands.
+
+- **Terraform-managed `platform-config` versions (`STY-260` D6)**: because all four keys of
+  `/run/roadmaps/platform.json` (`database_url`, `editor_origin`, `google_allowed_hd`,
+  `operator_output_secret`) are non-confidential values already held or derived in
+  Terraform state, Terraform manages `platform-config`'s Secret Manager version
+  (`create_before_destroy = true`) and pins its exact numeric version on all seven jobs
+  (never `latest`), removing out-of-band JSON drift. No runtime or operator service account
+  holds standing write rights on `platform-config`; time-bound operator apply creates
+  versions until `STY-265` grants its bounded `terraform apply` identity add, get and
+  destroy (and access if drift detection is desired, settled in `STY-265`) on
+  `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
+  version-add alert expects a version add only during a reviewed apply).
+- **Dedicated `audit-logs` bucket (`STY-260` D5)**: replaces the earlier
+  _STY-104 / STY-259 amendments_ sentence leaving Cloud Audit Logs in `STY-257`'s 30-day
+  unlocked restricted bucket. `run.googleapis.com` `DATA_WRITE` and all other
+  `cloudaudit.googleapis.com/data_access` logs route to a dedicated restricted
+  `europe-west2` `audit-logs` bucket (excluded from `_Default`, separated from `STY-257`'s
+  `request-logs` bucket) that `STY-267` later widens, extends to two years and locks.
+- **Scoped operator wrapper recovery and leftover warnings (`STY-270` D1–D4)**: the
+  stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`) retrieves only
+  the logged version (or an explicitly named `--resume <execution> --version <number>`
+  recovery version after metadata-only listing) — never automatically opening unrelated
+  `ENABLED` versions — and restricts before/after metadata-only leftover warnings to the
+  three output-producing commands so audit-only operators need zero Secret Manager IAM.
 
 ## Consequences
 

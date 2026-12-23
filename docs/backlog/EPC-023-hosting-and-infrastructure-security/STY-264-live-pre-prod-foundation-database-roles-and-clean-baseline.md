@@ -135,11 +135,19 @@ for `pre-prod`) are updated without touching §7.
   re-reads the effective policies and runs `dig +trace` as formal live proof, reading
   `iam.managed.disableServiceAccountKeyCreation` in place of S1's legacy name, as
   `infra/org-policies.json` now does (`DEF-077`).
+- **D9** (owner, 2026-12-23, `STY-260` D4 & D5): if `STY-260` merges before `STY-264` runs
+  live, Stage 1 also creates `roadmaps` with no `0.0.0.0/0` default route and creates the
+  `audit-logs` bucket (adding `roles/logging.admin`), and Stage 2 reads Admin Activity
+  (`cloudsql.instances.update`) separately from Data Access (`--bucket=audit-logs
+--location="$REGION" --view=_AllLogs`). If `STY-264` runs first, `STY-260`'s Stage 5
+  runbook deletes the existing `0.0.0.0/0` route on `roadmaps` by hand and verifies
+  `gcloud compute routes list` shows none (`delete_default_routes_on_create` acts on
+  network creation only).
 
 ## Out of scope
 
 - Image digest copy, OAuth client, `api:migrate`, Cloud Run services and edge proof
   ([STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)).
-- Platform operator Cloud Run Jobs (`STY-260`) and the live CLI and reset proof
-  (`STY-261`).
+- Platform operator Cloud Run Jobs Terraform (`STY-260`), Python operator wrapper
+  (`STY-270`) and the live CLI and reset proof (`STY-261`).
 - `prod` project bootstrap and foundation (`STY-121`).

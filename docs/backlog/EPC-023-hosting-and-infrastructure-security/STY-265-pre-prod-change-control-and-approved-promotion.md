@@ -95,14 +95,18 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Bounded `terraform apply`** of `infra/bootstrap-env/` and `infra/envs/pre-prod/`: a
   reviewed saved plan from a commit on `main`, never a local working tree under a standing
   personal credential, with each state bucket's readers and writers named and no secret value
-  in state.
+  in state; its bounded apply identity holds version add, get and destroy (and access if
+  drift detection is chosen at grilling; exact role settled here) on `platform-config`
+  alone (`STY-260` D6).
 - **`pre-prod` guard rails**: `policy-check` with no waived policy (`STY-121` D6, D7), a
   budget alert, and alerts on any change to project IAM, an approval setting or Cloud DNS.
 - **The same three controls in `prod`'s project**, because its DNS zone delegates
   `pre-prod`'s name: IAM and DNS change alerts, bounded re-applies of `infra/dns/`, and the
   access review in `STY-121` D8 and D9, all before `pre-prod` holds real data.
 - **Editor egress**: revisit pinned destinations (Cloud NGFW Standard FQDN rules and Cloud
-  NAT, `STY-120` D13) before `pre-prod` holds real data.
+  NAT, `STY-120` D13; adding a custom `0.0.0.0/0` route if Cloud NAT is introduced, since
+  `STY-260` D4 sets `delete_default_routes_on_create = true`) before `pre-prod` holds real
+  data.
 
 ## Decisions
 
@@ -114,6 +118,13 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   approval before the database migrates or anything deploys. A release alone deploys nothing.
   The webhook is used instead of a GitHub-connected release trigger, which would publish
   `pre-prod`'s project ID on public checks for good and put a GitHub token in that project.
+- **D3** (owner, 2026-12-23, `STY-260` D4 & D6): `pre-prod`'s bounded `terraform apply`
+  identity will need version add, get and destroy (and access if drift detection is chosen
+  at grilling) on `platform-config` alone — `secretVersionAdder` alone cannot refresh or
+  destroy rotated versions — plus `roles/iam.roleAdmin` (for `roadmapsPlatformOutputReader`)
+  and `roles/iam.serviceAccountUser` on the `platform` account; adding Cloud NAT for editor
+  egress will add a custom `0.0.0.0/0` route since `google_compute_network.this` sets
+  `delete_default_routes_on_create = true`.
 
 ## Out of scope
 

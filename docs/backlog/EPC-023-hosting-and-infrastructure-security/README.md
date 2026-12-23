@@ -5,12 +5,12 @@
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
   `STY-254`–`STY-257` are Done (`STY-124`–`STY-126` superseding `STY-119`),
   `STY-258` and `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`,
-  `CHO-115` is `Needs grilling`, and remaining story-level decisions for placeholder stories
-  `STY-260`–`STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` stay open below
+  `STY-260` and `CHO-115` are `Needs grilling`, and remaining story-level decisions for
+  placeholder stories `STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` stay open below
 - **Progress**: 15 of 28 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257` Done; `STY-119` Superseded by
   `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-258`,
-  `STY-264` and `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-260`–`STY-261`,
+  `STY-264` and `CHO-069` Proposed; `STY-260` and `CHO-115` Needs grilling; `STY-261`,
   `STY-265`–`STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -44,6 +44,10 @@ address for the editor.
 
 ## Owner decisions waiting
 
+- [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) —
+  Platform-job dedicated subnet and `secretmanager.googleapis.com` private DNS VIP,
+  `run.googleapis.com` `DATA_WRITE` audit log routing ahead of `STY-267`, and whether
+  `infra/scripts/run-platform-job.sh` stays in `STY-260` or splits (Q1–Q3)
 - [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) —
   `prod`'s promotion topology (per-project Cloud Build/Deploy vs dedicated higher-trust
   Cloud Deploy project) and how a `prod` promotion starts (all options requiring an
@@ -96,7 +100,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - Exported static service account JSON keys are rejected for this repository's security
   posture; Cloud Build + Cloud Deploy holds no service account key, and its one stored
   credential is the GitHub connection's token (Design 2). Every environment has
-  `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+  `constraints/iam.disableServiceAccountKeyCreation` (`DEF-077` moves the check to
+  `constraints/iam.managed.disableServiceAccountKeyCreation`) and UK-only
   `constraints/gcp.resourceLocations` enforced, whatever it inherits: each set by DHCW's
   organisation-policy administrators as recorded runbook steps (setting one needs an
   organisation-level role no project identity holds), and each stack reads the effective
@@ -313,7 +318,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      runs (`STY-119` D26, D30), and any service account key created (`STY-126` D3).
    - **Zero service account keys**: every identity is an explicit user-managed Service
      Account inside its own project (F2), and
-     `constraints/iam.disableServiceAccountKeyCreation` plus UK-only
+     `constraints/iam.disableServiceAccountKeyCreation` (`DEF-077` moves the check to
+     `constraints/iam.managed.disableServiceAccountKeyCreation`) plus UK-only
      `constraints/gcp.resourceLocations` (and, in `dev`,
      `constraints/run.managed.requireInvokerIam`) are enforced in every environment,
      whatever is inherited: each set by DHCW's organisation-policy administrators as a
@@ -567,7 +573,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md)                      | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-240`                                                                                        | ✅           |
 | STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md)       | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-255`                                                                                        | ✅           |
 | STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) | Infrastructure + CI/CD + Docs            | `STY-256`                                                                                                   | ✅           |
-| STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`                                                                              |              |
+| STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`, `DEF-077`                                                                   |              |
 | STY-258 | [Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`, `STY-263`, `STY-264`                                             |              |
 | STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                                                                                         | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259`                                            |              |
 | STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                                                                  | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`                                                                                        |              |
@@ -604,6 +610,7 @@ flowchart LR
   S257 --> S260
   S126 --> S264["STY-264: Live pre-prod foundation & clean baseline"]
   S256 --> S264
+  D077["DEF-077: Managed key & expanded UK org-policy check"] --> S264
   S264 --> S258["STY-258: Live pre-prod application & edge proof"]
   S257 --> S258
   S259 --> S258
@@ -688,7 +695,8 @@ flowchart LR
     Certificate Manager DNS-01 + Cloud DNS records, decoded-path per-IP Cloud Armor
     throttles, Cloud CDN, restricted `europe-west2` bucket for LB + Cloud Run request logs)
     wired into `pre-prod`.
-  - **`STY-264`** (after `STY-256`, needing neither the edge nor the platform CLIs) runs
+  - **`STY-264`** (after `STY-256` and `DEF-077`, needing neither the edge nor the
+    platform CLIs) runs
     the first live `pre-prod` session: org-policy and `dig +trace` checks, the bootstrap
     and non-API foundation applies, passwordless IAM `bootstrap.sql` granting all five
     caller roles (`roadmaps_app`, `roadmaps_site_reader`, `roadmaps_migrator`,
@@ -721,7 +729,7 @@ flowchart LR
     tenant, then resets `pre-prod` and retires the clean backup and reset role.
 - **`STY-260` and `STY-261` bring `pre-prod` platform jobs, CDN `200` proof and clean
   reset forward ahead of `STY-121`**:
-  - **`STY-260`** (`Placeholder`, depends on `STY-254`, `STY-256`, `STY-257` plus
+  - **`STY-260`** (`Needs grilling`, depends on `STY-254`, `STY-256`, `STY-257` plus
     `EPC-024`'s `STY-104`, `STY-263` and `STY-259`) adds the seven `pre-prod` platform
     Cloud Run Jobs Terraform definitions (dedicated subnet +
     `secretmanager.googleapis.com` private DNS, `/run/roadmaps/platform.json` mount,
@@ -755,9 +763,10 @@ flowchart LR
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
-  external `NS` propagation (`STY-240`, submitted), the DHCW `run.allowedIngress`
-  org-policy update (`STY-264`) and the Entra registration request can
-  progress in parallel because external approvals carry their own lead time.
+  external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
+  preflight are complete (2026-12-23, answers held privately; `DEF-077` updates
+  `infra/org-policies.json` ahead of `STY-264`), while the Phase 2 Entra registration
+  request continues in parallel because external approval carries its own lead time.
 
 ## Out of scope
 
@@ -777,14 +786,15 @@ flowchart LR
 
 ## Defects
 
-| ID                                                                                                               | Defect                                                                                        | Status |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
-| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)            | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped | Done   |
-| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)            | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts  | Done   |
-| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)               | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed      | Done   |
-| [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)      | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image               | Done   |
-| [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early                    | Done   |
-| [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)     | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout               | Done   |
+| ID                                                                                                               | Defect                                                                                             | Status   |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------- |
+| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)            | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped      | Done     |
+| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)            | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts       | Done     |
+| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)               | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed           | Done     |
+| [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)      | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image                    | Done     |
+| [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early                         | Done     |
+| [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)     | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout                    | Done     |
+| [DEF-077](../defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md)          | `infra/org-policies.json` rejects managed key-creation and expanded UK location effective policies | Proposed |
 
 ## Related
 

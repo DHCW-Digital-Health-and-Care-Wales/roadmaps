@@ -79,9 +79,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   verified in `europe-west2` (ADR-015), Google-managed encryption with no CMEK (D4), and a
   documented restore drill (since restore bypasses history immutability triggers).
 - Enforce every `prod` constraint in `infra/org-policies.json`
-  (`constraints/iam.disableServiceAccountKeyCreation`, UK-only
+  (`constraints/iam.managed.disableServiceAccountKeyCreation` once `DEF-077` lands, UK-only
   `constraints/gcp.resourceLocations`, and `constraints/run.allowedIngress` =
-  `internal-and-cloud-load-balancing`, `STY-120` D5) at project level with zero waivers (D6).
+  `internal-and-cloud-load-balancing`, `STY-120` D5) at project level with zero waivers
+  (D6; organisation-policy preflight completed on 2026-12-23, answers held privately).
 
 ## Decisions
 

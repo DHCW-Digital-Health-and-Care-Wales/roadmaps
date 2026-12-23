@@ -1,8 +1,7 @@
 # STY-260: `pre-prod` platform operator Cloud Run Jobs Terraform and `gcloud` wrapper
 
-- **Status**: Placeholder — split from `STY-122` (2026-12-22); promotes to `Needs grilling`
-  once `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263` and `STY-259` are
-  delivered
+- **Status**: Needs grilling — all six hard prerequisites (`STY-254`, `STY-256`, `STY-257`,
+  `STY-104`, `STY-263`, `STY-259`) are Done; open design questions below ready to settle
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -28,24 +27,36 @@ their dedicated subnet and `secretmanager.googleapis.com` private DNS, mounted
 and `infra/scripts/run-platform-job.sh`. Runs zero live GCP changes; live `pre-prod`
 proof follows in `STY-261`.
 
-## Why this is a placeholder
+## Open questions
 
-Promotes to `Needs grilling` once `STY-254`, `STY-256`, `STY-257`, `STY-104`,
-`STY-263` and `STY-259` are delivered, to settle:
-
-1. **Dedicated third subnet, private DNS and Google API VIP**: confirm using
-   `restricted.googleapis.com` (`199.36.153.4/30`) with a private Cloud DNS zone scoped
-   solely to `secretmanager.googleapis.com` (never `*.googleapis.com`, which could
-   redirect the editor's Google sign-in traffic) and placing all seven platform jobs on
-   that subnet (with `tcp:5432` to Cloud SQL + `tcp:443` to the VIP, noting the residual
-   risk that `tcp:443` to the VIP can reach other Google projects' APIs).
-2. **`run.googleapis.com` `DATA_WRITE` audit log routing**: confirm routing to `STY-257`'s
-   restricted `europe-west2` bucket (excluded from `_Default`) ahead of `STY-267`'s
-   2-year retention-locked audit log export.
+- **Q1**: Dedicated third subnet, private DNS and Google API VIP — how should the seven
+  platform Cloud Run Jobs reach Secret Manager without opening general internet egress?
+  - (a) Dedicated third subnet using `restricted.googleapis.com` (`199.36.153.4/30`) with a
+    private Cloud DNS zone scoped solely to `secretmanager.googleapis.com` (never
+    `*.googleapis.com`, so the editor's Google sign-in traffic is untouched) and VPC egress
+    firewall allowing only `tcp:5432` to Cloud SQL and `tcp:443` to the VIP, accepting the
+    residual risk that `tcp:443` to the VIP can reach other Google projects' APIs
+    (recommended) — keeps zero general internet egress and avoids Cloud NAT.
+  - (b) Route platform jobs through Cloud NAT with destination-pinned Cloud NGFW rules —
+    adds NAT/NGFW cost and complexity ahead of `STY-265`'s editor egress review.
+- **Q2**: `run.googleapis.com` `DATA_WRITE` audit log routing — where should Cloud Run Job
+  execution audit logs land in `pre-prod` ahead of `STY-267`'s 2-year retention-locked export?
+  - (a) Route to `STY-257`'s existing restricted `europe-west2` log bucket (excluded from
+    `_Default`) until `STY-267` adds the 2-year locked export (recommended) — keeps
+    `RunJob` arguments (including `--email`) out of `_Default` with no extra bucket.
+  - (b) Create a separate restricted bucket for platform job audit logs now — splits
+    pre-`STY-267` log management across two restricted buckets.
+- **Q3**: Sizing split (per D2) — should `infra/scripts/run-platform-job.sh` and its shell
+  tests stay in `STY-260` alongside the Terraform, or split into a separate story?
+  - (a) Keep both in `STY-260` (recommended) — one review covers the job definitions,
+    audit-log contract and operator wrapper together before `STY-261`'s live proof.
+  - (b) Split the shell wrapper into its own story — smaller PRs, at the cost of
+    coordinating two reviews before `STY-261` (the wrapper consumes the CLIs' post-commit
+    log and payload contract rather than Terraform's audit-log routing).
 
 ## Rough shape of the work
 
-_Not acceptance criteria — candidate scope to grill once prerequisites settle:_
+_Not acceptance criteria — candidate scope to grill:_
 
 - **Platform Cloud Run Jobs (`infra/envs/pre-prod/`)**: seven single-command Cloud Run
   Jobs (`max_retries = 0`, single task) guarded by a nullable `platform_image` variable

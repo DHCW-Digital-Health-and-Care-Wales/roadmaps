@@ -48,8 +48,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Unread operator secrets**: destroy any `platform-operator-output` version left for about
   24 hours, and alert when that happens. This is a hard gate before any real invitation. The
   secret must split if lookup rights ever widen beyond full platform operators.
-- **Locked export**: turn on Cloud SQL Data Access audit logs (`STY-256` and `STY-260` turn
-  on Secret Manager's and Cloud Run's). Copy the API's structured security events, the
+- **Locked export**: the Data Access audit logs are already on (`STY-256` turns on Cloud
+  SQL's and Secret Manager's, `STY-260` Cloud Run's). Copy the API's structured security events, the
   platform jobs' post-commit audit events (`STY-104` D12) and Cloud Audit Logs to a
   `europe-west2` log bucket, and lock it once the copy is proven on synthetic data. Raw
   request logs stay out unless question 3 says otherwise.

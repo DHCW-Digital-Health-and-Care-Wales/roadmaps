@@ -33,15 +33,18 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   private config bucket (`STY-119` D17, D26): `bootstrap.tfvars.json` (the project's ID
   and number, who writes the config bucket, the operators' own grants, where alerts go,
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
-  the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds only the
-  project's ID and the environment's name. For `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's
-  private governance record until bootstrap creates that project's config bucket, then
-  transfer it there with operator-only access. Operators write the config bucket;
-  `dev-infra-apply` and `dev-policy-checker`
-  hold read-only `objectViewer` on `dev.tfvars.json` alone, and `dev-policy-checker` on
-  `policy-check`'s evaluator too, which the bootstrap uploads beside them; the state
-  buckets are separate, and GCS Data Access audit logs are on. It is never a committed file and never posted in a
-  pull-request `terraform plan` comment (`STY-119` D23).
+  the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds only
+  the project's ID and the environment's name, and `pre-prod.tfvars.json` the project's
+  ID, the images as the verified copy printed them, both host names and the Google
+  sign-in client's ID, admitted domains and secret version, never the secret. For
+  `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's private governance record
+  until bootstrap creates that project's config bucket, then transfer it there with
+  operator-only access. Operators write the config bucket; `dev-infra-apply` and
+  `dev-policy-checker` hold read-only `objectViewer` on `dev.tfvars.json` alone, and
+  `dev-policy-checker` on `policy-check`'s evaluator too, which the bootstrap uploads
+  beside them; the state buckets are separate, and GCS Data Access audit logs are on. It
+  is never a committed file and never posted in a pull-request `terraform plan` comment
+  (`STY-119` D23).
 - **Values only people use** (who approves, who holds the robot account, break-glass):
   DHCW's private governance record, where the cyber security sign-off evidence lives.
 
@@ -635,8 +638,9 @@ again before the project opens to more staff:
    grant, repeat the baseline, explain every difference and revoke the credentials.
 
 Compare the answers with this list and `$ENV`'s part of
-[`infra/org-policies.json`](../../infra/org-policies.json), which the environment's stack
-will refuse to run without (`STY-256`):
+[`infra/org-policies.json`](../../infra/org-policies.json), which
+[the environment's stack](#set-up-pre-prods-network-database-and-services) refuses to
+run without:
 
 - `run.managed.requireInvokerIam` and the older `run.requireInvokerIam` are **not**
   enforced, or do not exist. Services behind the load balancer turn Cloud Run's own
@@ -789,19 +793,337 @@ first deployment still waits for Phase 1 sign-off.
      docker buildx imagetools create --prefer-index=false --tag "$target:$COMMIT" "$source@$digest"
      test "$(gcloud artifacts docker images describe "$target:$COMMIT" \
        --format='value(image_summary.digest)')" = "$digest"
-     echo "copied $digest"
+     echo "copied $target@$digest"
    )
    ```
 
-   `VERIFIED` means the image's SLSA v1.0 provenance, signed by that key, names this digest,
-   this repository, `main`, `build-prod`'s config and trigger, and `$COMMIT`. The scan
-   refuses any `HIGH` or `CRITICAL` finding that has a fix, and any scan it cannot finish
-   (`STY-121` D5). Tags are immutable, so a commit already copied keeps its image for good.
-   Deploy only the digest the block printed as `copied`, never the tag: if the last check
-   fails, the tag names an unverified image, so record it privately and return to the owner.
+   `VERIFIED` means the image's SLSA v1.0 provenance, signed by that key, names this
+   digest, this repository, `main`, `build-prod`'s config and trigger, and `$COMMIT`.
+   The scan refuses any `HIGH` or `CRITICAL` finding that has a fix, and any scan it
+   cannot finish (`STY-121` D5). Tags are immutable, so a commit already copied keeps
+   its image for good. Deploy only the image the block printed as `copied`, by its
+   digest, never the tag: if the last check fails, the tag names an unverified image, so
+   record it privately and return to the owner.
 
 3. **Remove all four grants**, whether or not the copy succeeded, confirm they are gone from
    both projects and both repositories, and revoke both credentials.
+
+## Set up `pre-prod`'s network, database and services
+
+[`infra/envs/pre-prod/`](../../infra/envs/pre-prod/) holds the network, PostgreSQL, the
+secrets, the migration's job and the two services. An operator applies it by hand, under
+the host, account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod),
+whose policy check and stack come first. It goes in four stages, each finished before
+the next:
+
+| Stage                                          | Private variables it adds                                                                           | Waits for                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1. Apply the network, database and secrets     | `project_id`                                                                                        | The bootstrap                |
+| 2. [Set up the database](#set-up-the-database) | None                                                                                                | Phase 1 sign-off             |
+| 3. Apply the migration's job, then run it      | `migration_image`                                                                                   | A verified copy of the image |
+| 4. Apply the services                          | `service_image`, `editor_host`, `public_host` and the three `google_` settings the services require | A migration that succeeded   |
+
+Terraform refuses `service_image` without `migration_image`, but cannot tell whether the
+migration ran, so check that yourself. It also refuses any image outside this project's own
+repository, and any run while an organisation policy is not enforced.
+
+### Apply `infra/envs/pre-prod/`
+
+1. **Grant the operator, each expiring within two hours**:
+   `roles/orgpolicy.policyViewer`, `roles/storage.objectAdmin` on the
+   `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config` buckets,
+   `roles/compute.networkAdmin`, `roles/compute.securityAdmin`, `roles/cloudsql.admin`,
+   `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin` and
+   `roles/resourcemanager.projectIamAdmin`. Stages 3 and 4 also need `roles/run.admin`,
+   `roles/logging.viewer`, `roles/artifactregistry.reader` on the `roadmaps` repository,
+   and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
+2. **Review and apply one saved plan**:
+
+   ```bash
+   (
+     set -eu
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     test -z "$(git status --porcelain --ignored infra/envs/pre-prod)" # No stray variables file.
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     export TF_DATA_DIR="$work/data"
+     vars="$work/pre-prod.tfvars.json"
+     printf 'Copy the private variables to %s, then press Enter.\n' "$vars"
+     read -r
+     terraform -chdir=infra/envs/pre-prod init -input=false -lockfile=readonly \
+       -backend-config="bucket=$PROJECT_ID-pre-prod-state"
+     terraform -chdir=infra/envs/pre-prod plan -input=false -var-file="$vars" \
+       -out="$work/pre-prod.tfplan"
+     terraform -chdir=infra/envs/pre-prod show "$work/pre-prod.tfplan"
+     read -r -p 'Type apply only after reviewing this plan: ' decision
+     test "$decision" = apply
+     terraform -chdir=infra/envs/pre-prod apply "$work/pre-prod.tfplan"
+     gcloud storage cp "$vars" "gs://$PROJECT_ID-config/pre-prod.tfvars.json"
+   )
+   ```
+
+   Refuse any deletion or replacement. Stage 1 makes one network with two subnets, two
+   firewall rules and Cloud SQL's private range; one database server with one database
+   and five logins; two service accounts; five `roles/cloudsql.instanceUser` grants; two
+   secrets, each with its readers; and the audit configuration of Secret Manager and
+   Cloud SQL. It makes no Cloud Run service or job. Stage 3 adds `api-migrate` alone,
+   and stage 4 `roadmaps` and `roadmaps-public` alone.
+
+3. **In stage 3, run the migration**, and go no further unless the command succeeds, which
+   it does only once the job has logged `migrate.done`:
+
+   ```sh
+   gcloud run jobs execute api-migrate --project="$PROJECT_ID" --region="$REGION" --wait
+   ```
+
+   A refused login looks like a slow network: either is retried for about three minutes,
+   each try logged as `database.connect_retried`.
+
+4. **Close access even on failure**, as the bootstrap's last step does.
+
+### Set up the database
+
+The server starts with one empty database, which the five logins can enter but not use.
+[`bootstrap.sql`](../../apps/api/src/roadmaps_api/bootstrap.sql) makes the caller roles
+(ADR-015), and each login is then granted its own one. No password is used. For the length
+of this step the operator's own account is a database administrator, and Cloud SQL's Data
+API, which reaches a private server from outside, is on.
+
+**The administrator is that one operator**, named with the time and reason in DHCW's
+private governance record. Cloud SQL's Admin Activity audit logs, which are always on,
+record who turned the Data API on and off. Its Data Access audit logs, which stage 1
+turns on, record who made and removed the login and each request to the Data API. The
+SQL itself is the file at the commit the session ran from, and the output is kept
+privately.
+
+1. **Grant the operator** `roles/cloudsql.admin`, `roles/cloudsql.instanceUser` and
+   `roles/logging.privateLogViewer`, each expiring within two hours.
+2. **Run the session.** It reads what `cloudsqlsuperuser` may do, then sends one
+   transaction: `bootstrap.sql`, the five grants, then `bootstrap.sql` again, which
+   refuses a login that holds two roles. Last it reads who holds what. Whether it
+   succeeds or fails, it then turns the Data API off and removes the login:
+
+   ```bash
+   (
+     set -euo pipefail
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     admin=$(gcloud config get account | tr '[:upper:]' '[:lower:]') # As Cloud SQL takes it.
+     work=$(mktemp -d)
+     finished=
+     left() { echo "$1" >&2; status=1; }
+     close() {
+       status=$?
+       test -n "$finished" || left 'THE SESSION DID NOT FINISH'
+       gcloud sql instances patch roadmaps --project="$PROJECT_ID" --quiet \
+         --data-api-access=DISALLOW_DATA_API || left 'THE DATA API IS STILL ON'
+       gcloud sql users delete "$admin" --instance=roadmaps --project="$PROJECT_ID" \
+         --quiet || left 'THE ADMINISTRATOR IS STILL THERE'
+       rm -r -- "$work"
+       test "$status" -ne 0 || echo 'SESSION FINISHED AND CLOSED'
+       exit "$status"
+     }
+     trap close EXIT
+
+     bootstrap=apps/api/src/roadmaps_api/bootstrap.sql
+     grant() { printf 'GRANT %s TO "pre-prod-%s@%s.iam";\n' "$1" "$2" "$PROJECT_ID"; }
+     {
+       echo 'BEGIN;'
+       echo 'SET ROLE cloudsqlsuperuser;'
+       cat "$bootstrap"
+       echo 'SET ROLE cloudsqlsuperuser;' # bootstrap.sql ends by leaving the role.
+       grant roadmaps_app editor-runtime
+       grant roadmaps_site_reader public-runtime
+       grant roadmaps_migrator migrate
+       grant roadmaps_platform platform
+       grant roadmaps_purge purge
+       cat "$bootstrap"
+       echo 'COMMIT;'
+     } > "$work/session.sql"
+     cat > "$work/powers.sql" <<'SQL'
+   SELECT rolname, rolcreaterole, rolcreatedb, pg_get_userbyid(datdba) AS database_owner
+   FROM pg_roles CROSS JOIN pg_database
+   WHERE rolname IN ('cloudsqlsuperuser', 'postgres') AND datname = current_database();
+   SQL
+     cat > "$work/check.sql" <<'SQL'
+   SELECT login.rolname AS login, string_agg(held.rolname, ', ' ORDER BY held.rolname) AS holds
+   FROM pg_roles AS login
+   JOIN pg_roles AS held ON pg_has_role(login.oid, held.oid, 'MEMBER')
+   WHERE login.rolcanlogin AND held.rolname IN ('cloudsqlsuperuser', 'roadmaps_app',
+     'roadmaps_site_reader', 'roadmaps_migrator', 'roadmaps_platform', 'roadmaps_purge')
+   GROUP BY login.rolname ORDER BY login.rolname;
+   SQL
+
+     gcloud sql users create "$admin" --instance=roadmaps --project="$PROJECT_ID" \
+       --type=cloud_iam_user --database-roles=cloudsqlsuperuser
+     gcloud sql instances patch roadmaps --project="$PROJECT_ID" --quiet \
+       --data-api-access=ALLOW_DATA_API
+     for file in powers session check; do
+       echo "== $file"
+       gcloud sql instances execute-sql roadmaps --project="$PROJECT_ID" \
+         --database=roadmaps --format=json --sql="@$work/$file.sql" > "$work/$file.json"
+       python3 infra/scripts/sql_answer.py < "$work/$file.json"
+     done
+     finished=yes
+   )
+   ```
+
+   With no `--user`, `execute-sql` logs in as the operator's own account. The Data API
+   can answer a refused statement as a success, so `sql_answer.py` reads each answer and
+   stops the block. Go on only if the block ends with `SESSION FINISHED AND CLOSED`:
+   otherwise put right by hand each thing it names in capitals. Then judge the last
+   answer: each `pre-prod-…` login holds exactly the one role the block granted it.
+   `cloudsqlsuperuser` is held by the operator and by Cloud SQL's own logins, such as
+   `postgres`, and by nothing else; they show the caller roles too, since they
+   administer them.
+
+3. **Confirm it is closed.** The first command prints `DISALLOW_DATA_API`, and the second
+   lists the five service accounts and `postgres` alone:
+
+   ```sh
+   gcloud sql instances describe roadmaps --project="$PROJECT_ID" \
+     --format='value(settings.dataApiAccess)'
+   gcloud sql users list --instance=roadmaps --project="$PROJECT_ID"
+   ```
+
+4. **Take the clean backup**, once step 3 is confirmed and before any migration
+   (`STY-264` S3):
+   `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`.
+5. **Read the session back** from the audit logs, which can take some minutes to arrive.
+   Every line names the operator. There is at least one for each request, for each change to
+   a login, and for turning the Data API on and then off (`instances.update`):
+
+   ```sh
+   gcloud logging read --project="$PROJECT_ID" --freshness=3h \
+     --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)' \
+     'protoPayload.methodName=("cloudsql.instances.update" OR "cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
+   ```
+
+6. Remove every grant, and log the session under
+   [Changes made by hand](#changes-made-by-hand).
+
+Google documents the Data API's limits (0.5 MB and 30 seconds a request), which this
+session is far inside, but not whether `cloudsqlsuperuser` may create roles or give a
+database away. If the second request, the session, fails, nothing it did is kept. If only
+the last one fails, the roles and grants are already in place: run the whole block again,
+which changes nothing it finds done. Otherwise read the error, then use the first of these
+that answers it.
+
+**If the Data API refuses the operator's login or the file, or `cloudsqlsuperuser` cannot
+create a role (`CREATEROLE`) or change the database's owner (`CREATEDB`, and owning it
+now)**, use the built-in `postgres` with a password that lasts only for the session. The
+Data API reads it only from a regional secret:
+
+1. Also grant the operator `roles/secretmanager.admin`, with the same expiry.
+2. In step 2's block, replace the `gcloud sql users create` command with these lines:
+
+   ```bash
+     # A regional secret is reached at its own region's address alone.
+     export CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER="https://secretmanager.$REGION.rep.googleapis.com/"
+     password() { openssl rand -hex 32; }
+     # From a file, since a command's arguments show in the process list, and with gcloud's
+     # own log off, since it would hold them. Joined by &&, since `close` calls this where a
+     # failure alone does not stop it.
+     set_password() {
+       test -n "$1" && printf -- '--password: "%s"\n' "$1" >| "$work/flags.yaml" &&
+         CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud sql users set-password postgres \
+           --instance=roadmaps --project="$PROJECT_ID" --flags-file="$work/flags.yaml"
+     }
+     once=$(password)
+     printf '%s' "$once" | gcloud secrets create bootstrap-postgres \
+       --project="$PROJECT_ID" --location="$REGION" --data-file=-
+     set_password "$once"
+   ```
+
+   and add to the `execute-sql` command `--user=postgres` and
+   `--password-secret-version="projects/$PROJECT_ID/locations/$REGION/secrets/bootstrap-postgres/versions/1"`.
+   In `close`, replace the `gcloud sql users delete` command with these, in this order:
+
+   ```bash
+     gcloud secrets delete bootstrap-postgres --project="$PROJECT_ID" --location="$REGION" \
+       --quiet || left 'THE PASSWORD SECRET IS STILL THERE'
+     set_password "$(password)" || left 'POSTGRES STILL HAS THE SESSION PASSWORD'
+   ```
+
+   The last password is kept nowhere, so no one can log in as `postgres` afterwards.
+
+3. If the cause was what `cloudsqlsuperuser` may do, also leave out both
+   `SET ROLE cloudsqlsuperuser` lines. `bootstrap.sql` then cannot see who holds
+   `cloudsqlsuperuser`, so the check's answer is what proves that no `pre-prod-…` login
+   does.
+4. Confirm as in step 3, and that
+   `gcloud secrets list --project="$PROJECT_ID" --location="$REGION"`, run with the same
+   `export`, is empty. `grep -rl -- '--password: ' "$(gcloud info --format='value(logs.logs_dir)')"`
+   prints nothing.
+
+**Only if DHCW blocks the Data API**, reach the server through a temporary private machine:
+
+1. Grant the operator `roles/compute.instanceAdmin.v1`, `roles/compute.securityAdmin`,
+   `roles/compute.osAdminLogin`, `roles/iap.tunnelResourceAccessor` and
+   `roles/serviceusage.serviceUsageAdmin`, each expiring within two hours, and turn on
+   `iap.googleapis.com`, which is off until then.
+2. Make one machine with no external address and no service account
+   (`--no-address --no-service-account --no-scopes`) on the `editor` subnet with OS Login
+   on, and one firewall rule that lets `35.235.240.0/20`, IAP's own range, reach `tcp:22`
+   on it alone. The network's own rules already let it reach PostgreSQL and nothing else.
+3. Forward a local port with
+   `gcloud compute ssh <machine> --project="$PROJECT_ID" --tunnel-through-iap -- -N -L 5432:<private address>:5432`.
+   Make the operator's login as step 2's block does, and write its three files. Then run
+   `powers`, `session` and `check` in that order with `psql --set=ON_ERROR_STOP=1`,
+   `sslmode=verify-ca`, `sslrootcert` set to the server's authority
+   (`gcloud sql instances describe roadmaps --project="$PROJECT_ID" --format='value(serverCaCert.cert)'`)
+   and `PGPASSWORD` set from `gcloud sql generate-login-token`.
+4. Delete the login, the machine, its disk and the firewall rule, turn
+   `iap.googleapis.com` off again, and remove every grant. With
+   `--project="$PROJECT_ID"` on each, confirm that `gcloud compute instances list` and
+   `gcloud compute disks list` are empty, that `gcloud compute firewall-rules list`
+   shows only `allow-cloud-sql` and `deny-egress`, and that no one holds
+   `roles/iap.tunnelResourceAccessor`.
+
+### Set or rotate the Google sign-in secret
+
+The editor reads its Google client's secret from `google-client-secret`, which Terraform
+makes empty. The value never enters Terraform, a file, a command's arguments or this
+repository. No account but the editor's holds a standing right to read it, and Secret
+Manager's Data Access audit logs record each read. The client itself is made in
+`pre-prod` once Phase 1 is signed off: an Internal web client whose one redirect URI is
+`https://<editor host>/api/v1/auth/callback/google`.
+
+1. **Add a secret to the client** in the Google Cloud console. For a rotation, leave the old
+   one on: Google accepts both.
+2. **Store it**, with `roles/secretmanager.secretVersionManager` on that secret alone,
+   expiring within two hours, which is granted afresh for each later step that needs it.
+   The command prints the new version's number:
+
+   ```bash
+   (
+     set -euo pipefail
+     read -r -s -p 'Client secret: ' secret
+     printf '%s' "$secret" | gcloud secrets versions add google-client-secret \
+       --project="$PROJECT_ID" --data-file=-
+   )
+   ```
+
+3. **Roll it out.** Set `google_client_secret_version` to that number and
+   [apply](#apply-infraenvspre-prod). In a rotation the plan changes `roadmaps` alone.
+   Instances read the secret as they start, so this number, never `latest`, decides which
+   one runs, and the previous number puts the old one back.
+4. **The first time, sign nobody in**: check only that the editor's sign-in page offers
+   Google. The first real sign-in waits for `STY-269`.
+5. **In a rotation, check that sign-in works**, then turn off the old secret on the client,
+   disable its version with `gcloud secrets versions disable`, and check again. Until
+   `STY-269` has signed someone in there is nothing to check, so only confirm that the new
+   version is the one `roadmaps` reads. After a day with no failed sign-in, delete the one
+   and destroy the other. Neither can be undone.
+
+**If a secret may have leaked**, turn it off on the client first. New sign-ins fail until
+step 3 finishes, while people already signed in stay signed in. Then read the audit logs
+for any reader but the editor's account, and tell the owner privately.
 
 ## Roll out `roadmaps-public` (`STY-159`)
 

@@ -8,7 +8,7 @@
 data "external" "org_policy" {
   for_each = toset(module.org_policies.constraints)
 
-  program = ["sh", "${path.module}/scripts/effective-org-policy.sh"]
+  program = ["sh", "${path.module}/../../scripts/effective-org-policy.sh"]
   query = {
     project    = var.project_id
     constraint = each.value

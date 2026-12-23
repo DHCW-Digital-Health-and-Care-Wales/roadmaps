@@ -1,6 +1,6 @@
 # shellcheck shell=sh
-# Shared by the `dev` stack's scripts here (Terraform external data sources and
-# infra-apply's config fetch), sourced, never run: the external protocol's query fields,
+# Shared by the environments' scripts (Terraform external data sources and `dev`'s
+# infra-apply config fetch), sourced, never run: the external protocol's query fields,
 # access-token acquisition (from gcloud for an operator or the metadata server inside
 # Cloud Build, kept in the calling script's process) and GCS JSON API object URLs.
 # POSIX sh, busybox wget and sed, as hashicorp/terraform's image has.

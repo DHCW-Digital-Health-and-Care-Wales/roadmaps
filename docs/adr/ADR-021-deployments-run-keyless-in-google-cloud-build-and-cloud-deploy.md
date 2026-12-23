@@ -281,7 +281,7 @@ amendments above stands.
   residual risk until any environment (`pre-prod` or `prod`) holds real data or Entra is
   added (when Cloud NGFW Standard FQDN rules + Cloud NAT are revisited).
 - **Passwordless IAM `bootstrap.sql` via Cloud SQL Data API** (D11): hosted
-  `bootstrap.sql` runs passwordlessly via Cloud SQL Data API (`--auto-iam-authn`) as a
+  `bootstrap.sql` runs passwordlessly via Cloud SQL Data API (IAM sign-in) as a
   temporary operator `CLOUD_IAM_USER` granted `cloudsqlsuperuser` (`SET ROLE
 cloudsqlsuperuser`, granting caller roles within that session before removing the
   temporary user and confirming `DISALLOW_DATA_API`); an ephemeral `postgres` password

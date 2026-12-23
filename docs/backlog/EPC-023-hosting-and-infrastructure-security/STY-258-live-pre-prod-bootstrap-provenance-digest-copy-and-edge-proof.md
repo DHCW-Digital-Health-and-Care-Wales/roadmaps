@@ -9,7 +9,7 @@
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) (hard),
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
-  [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
+  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
   [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
   [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard), [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
@@ -158,6 +158,12 @@ lessons and verified threat-model rows are updated without touching §7.
 - **D8** (agent, 2026-12-23, `STY-254` security review): prove that the metadata server
   narrows the API's database token to `sqlservice.login`, as `STY-254` asks of it and Cloud
   Run's documentation does not state, recording no token.
+- **D9** (agent, 2026-12-23, `STY-256` delivery and reviews): prove live what `STY-256` could
+  not. From the isolated subnet, `api:migrate` and `roadmaps-public` reach PostgreSQL and the
+  metadata server, and a connection to any other address fails, since Google does not say
+  plainly that a firewall rule with no target covers Cloud Run. Before the services'
+  first apply, ask Cloud Run with `validateOnly=true` whether it takes
+  `default_uri_disabled` with no launch stage.
 
 ## Out of scope
 

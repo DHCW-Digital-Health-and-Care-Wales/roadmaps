@@ -41,7 +41,7 @@ Verified at `3f1ba6df`:
   a header value, so it escapes `main()` as a traceback. A space or tab passes that check:
   such a token is sent and fails as an ordinary 401 line that does not contain it.
 - `rg -n "print-access-token" infra scripts`: three sites. The two Python ones above, and
-  `access_token` in `infra/envs/dev/scripts/google.sh`, whose callers `commit-guard.sh`,
+  `access_token` in `infra/scripts/google.sh`, whose callers `commit-guard.sh`,
   `effective-org-policy.sh` and `fetch-config.sh` take the token through
   `require_access_token`, which already refuses an empty token or one with whitespace
   inside without printing it. Only policy-check is exposed.

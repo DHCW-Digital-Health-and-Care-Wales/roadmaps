@@ -9,8 +9,8 @@
 #
 #   fetch-config.sh <bucket> <object> <destination>
 set -eu
-# shellcheck source=infra/envs/dev/scripts/google.sh
-. "$(dirname "$0")/google.sh"
+# shellcheck source=infra/scripts/google.sh
+. "$(dirname "$0")/../../../scripts/google.sh"
 
 if [ "$#" -ne 3 ]; then
   echo "fetch-config: usage: fetch-config.sh <bucket> <object> <destination>" >&2

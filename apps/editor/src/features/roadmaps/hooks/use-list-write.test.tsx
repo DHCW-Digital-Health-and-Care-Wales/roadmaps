@@ -7,6 +7,10 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import {
+  organisationInputOf,
+  organisationOf,
+} from "@/domain/roadmap/organisation-changes"
+import {
   MEDICINES_AND_DIAGNOSTICS,
   TESTS_SCANS_AND_RESULTS,
 } from "@/domain/roadmap/testing/test-lists"
@@ -18,12 +22,22 @@ import { LET_GO } from "../testing/let-go"
 import { snapshotKeysFor } from "./snapshot-queries"
 import { useAddCategory, useChangeCategory } from "./use-category-changes"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
-import { useAddOrganisation } from "./use-organisation-changes"
+import {
+  useAddOrganisation,
+  useChangeOrganisation,
+} from "./use-organisation-changes"
 
 const [dhcw] = createTestApiSession().memberships
 if (!dhcw) throw new Error("No DHCW membership")
 const both = createTestApiSession({
   memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
+})
+
+const ORGANISATION = organisationOf("dental", {
+  name: { en: "Dental Wales", cy: "" },
+  shortName: { en: "Dental", cy: "" },
+  abbreviation: { en: "", cy: "" },
+  national: false,
 })
 
 /** Each list write, its repository call, a hook that starts it, and what a hold reads. */
@@ -90,6 +104,20 @@ const WRITES = [
           shortName: { en: "Dental", cy: "" },
           abbreviation: { en: "", cy: "" },
           national: false,
+        })
+      }
+    },
+    { write: "organisation", reads: ["organisations"] },
+  ],
+  [
+    "an organisation's change",
+    "changeOrganisation",
+    () => {
+      const { mutate } = useChangeOrganisation()
+      return () => {
+        mutate({
+          organisation: ORGANISATION,
+          input: { ...organisationInputOf(ORGANISATION), national: true },
         })
       }
     },
@@ -199,8 +227,8 @@ describe("a write to a shared list (STY-134 S3, STY-245 S3, STY-246 S1)", () => 
   )
 })
 
-describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14)", () => {
-  it.each([WRITES[1], WRITES[3], WRITES[4]])(
+describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14, STY-275)", () => {
+  it.each([WRITES[1], WRITES[3], WRITES[4], WRITES[5]])(
     "are marked stale by %s, those cached for the tenant it was made in, whoever read them, asking for none",
     async (_name, call, useWrite) => {
       const { queryClient, write, moveTo, answer } = renderHeldWrite(

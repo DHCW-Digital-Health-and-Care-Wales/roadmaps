@@ -8,9 +8,18 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import type { Organisation } from "@/domain/roadmap/organisation"
-import type { NewOrganisationOutcome } from "@/domain/roadmap/organisation-changes"
-import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
+import {
+  organisationInputOf,
+  type NewOrganisationOutcome,
+  type OrganisationChangeOutcome,
+} from "@/domain/roadmap/organisation-changes"
+import type {
+  ListEntryUsage,
+  TenantListsAdminRepository,
+} from "@/domain/roadmap/tenant-lists-admin-repository"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
@@ -23,8 +32,8 @@ import { marked } from "../testing/marked"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { expectWriteHold } from "../testing/write-hold"
 
-// The shared lists page's Organisations tab (STY-246). What a write's hook and the panel
-// share with the other lists, a session's end included, is tested once, beside each.
+// The shared lists page's Organisations tab (STY-246, STY-275). What a write's hook and the
+// panel share with the other lists, a session's end included, is tested once, beside each.
 
 const [PHW, NATIONAL, SWANSEA] = ["phw", "national", "sbuhb"].map(
   (id) =>
@@ -40,6 +49,29 @@ const DENTAL: Organisation = {
 }
 // In neither language's order.
 const ORGANISATIONS = [SWANSEA, PHW, DENTAL, NATIONAL]
+
+function roadmap(id: string, title: string, published: boolean) {
+  // Kept under a UUID that its slug doesn't give away.
+  return createTestRoadmap(id, title, {
+    itemsLocation: `uuid-of-${id}`,
+    published,
+  })
+}
+const ROADMAPS = [
+  roadmap("winter", "Winter Pressures", true),
+  roadmap("audit", "Audit", false),
+]
+const forPhw = (title: string) =>
+  createTestRoadmapItem(title, { organisationIds: [PHW.id] })
+/** Three items for Public Health Wales, two of them on the published roadmap. */
+const ITEMS = {
+  winter: [
+    forPhw("Flu clinics"),
+    forPhw("Vaccines"),
+    createTestRoadmapItem("Beds"),
+  ],
+  audit: [forPhw("Survey")],
+}
 
 const membership =
   createTestApiSession().memberships[0] ?? expect.fail("No DHCW membership")
@@ -97,7 +129,7 @@ interface PageOptions {
   language?: "en" | "cy"
   organisations?: Organisation[]
   /** In place of the in-memory repository's, whose list they share. */
-  addOrganisation?: TenantListsAdminRepository["addOrganisation"]
+  admin?: Partial<TenantListsAdminRepository>
 }
 
 /** The Organisations tab in API mode, by default for an Admin, and its writes. */
@@ -105,15 +137,15 @@ async function renderOrganisations({
   session = ADMIN,
   language = "en",
   organisations = ORGANISATIONS,
-  addOrganisation,
+  admin = {},
 }: PageOptions = {}) {
   const user = userEvent.setup()
-  const repository = createInMemoryRoadmapRepository([], {}, { organisations })
-  const listsAdmin = {
-    ...repository.listsAdmin,
-    ...(addOrganisation && { addOrganisation }),
-  }
+  const repository = createInMemoryRoadmapRepository(ROADMAPS, ITEMS, {
+    organisations,
+  })
+  const listsAdmin = { ...repository.listsAdmin, ...admin }
   const added = vi.spyOn(listsAdmin, "addOrganisation")
+  const changed = vi.spyOn(listsAdmin, "changeOrganisation")
   const rendered = await renderWithProviders({
     authMode: "api",
     authState: apiConnected(session),
@@ -126,8 +158,8 @@ async function renderOrganisations({
     await main().findByRole("tab", { name: /^(Organisations|Sefydliadau)/ }),
   )
 
-  const openPanel = async () => {
-    await user.click(main().getByRole("button", { name: ADD }))
+  const openPanel = async (name: string | RegExp = ADD) => {
+    await user.click(main().getByRole("button", { name }))
     await expectOpeningFocus(() => input("Full name"))
   }
   const fill = async (box: HTMLElement, text: string) => {
@@ -151,29 +183,59 @@ async function renderOrganisations({
     }
     await press("Add organisation")
   }
-  return { ...rendered, user, added, openPanel, fill, press, add }
+  /** Changes Public Health Wales's English short name, as far as what uses it. */
+  const change = async (shortName = "Public Health") => {
+    await openPanel("Change Public Health Wales")
+    await fill(input("Short name"), shortName)
+    await press("Save changes")
+  }
+  const confirm = async () =>
+    user.click(
+      await screen.findByRole("button", { name: "Change organisation" }),
+    )
+  return {
+    ...rendered,
+    repository,
+    user,
+    added,
+    changed,
+    openPanel,
+    fill,
+    press,
+    add,
+    change,
+    confirm,
+  }
 }
 
-describe("The Organisations list (STY-246 S1, D12)", () => {
+describe("The Organisations list (STY-246 S1, D12, STY-275 S3)", () => {
   const TABLES = {
     en: {
       rows: [
-        ["Full name", "Short name", "Abbreviation"],
+        ["Full name", "Short name", "Abbreviation", "Actions"],
         [
           "All Wales (national) NationalWelsh: Cymru gyfan (cenedlaethol)",
           "All WalesWelsh: Cymru gyfan",
           "—None",
+          "Change All Wales (national)",
         ],
-        ["Dental Wales No Welsh name", "Dental", "—None"],
+        [
+          "Dental Wales No Welsh name",
+          "Dental",
+          "—None",
+          "Change Dental Wales",
+        ],
         [
           "Public Health Wales Welsh: Iechyd Cyhoeddus Cymru",
           "Public Health WalesWelsh: Iechyd Cyhoeddus Cymru",
           "PHWWelsh: ICC",
+          "Change Public Health Wales",
         ],
         [
           "Swansea Bay University Health Board Welsh: Bwrdd Iechyd Prifysgol Bae Abertawe",
           "Swansea BayWelsh: Bae Abertawe",
           "SBUHB",
+          "Change Swansea Bay University Health Board",
         ],
       ],
       languages: [
@@ -188,22 +250,30 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
     },
     cy: {
       rows: [
-        ["Enw llawn", "Enw byr", "Talfyriad"],
+        ["Enw llawn", "Enw byr", "Talfyriad", "Camau gweithredu"],
         [
           "Cymru gyfan (cenedlaethol) CenedlaetholSaesneg: All Wales (national)",
           "Cymru gyfanSaesneg: All Wales",
           "—Dim",
+          "Newid Cymru gyfan (cenedlaethol)",
         ],
         [
           "Bwrdd Iechyd Prifysgol Bae Abertawe Saesneg: Swansea Bay University Health Board",
           "Bae AbertaweSaesneg: Swansea Bay",
           "SBUHB",
+          "Newid Bwrdd Iechyd Prifysgol Bae Abertawe",
         ],
-        ["Dental Wales Dim enw Cymraeg", "Dental", "—Dim"],
+        [
+          "Dental Wales Dim enw Cymraeg",
+          "Dental",
+          "—Dim",
+          "Newid Dental Wales",
+        ],
         [
           "Iechyd Cyhoeddus Cymru Saesneg: Public Health Wales",
           "Iechyd Cyhoeddus CymruSaesneg: Public Health Wales",
           "ICCSaesneg: PHW",
+          "Newid Iechyd Cyhoeddus Cymru",
         ],
       ],
       languages: [
@@ -222,7 +292,7 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
   } as const
 
   it.each(["en", "cy"] as const)(
-    "gives all each holds as a table, in %s, the other language under it",
+    "gives an Admin all each holds as a table, in %s, the other language under it, and its Change",
     async (language) => {
       matchMediaQueries(TABLET_WIDTH)
       await renderOrganisations({ language })
@@ -247,10 +317,10 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
         .map((item) => item.textContent),
     ).toEqual(
       entries.map(
-        ([full, short, abbreviated]) =>
+        ([full, short, abbreviated, change]) =>
           `${full}${shortName}${short}${
             abbreviated.startsWith("—") ? "" : `${abbreviation}${abbreviated}`
-          }`,
+          }${change}`,
       ),
     )
     expect(marked(list)).toEqual(TABLES.en.languages)
@@ -262,10 +332,15 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
   ] as const)(
     "gives %s the organisations alone, saying only admins can change them (S3)",
     async (_name, session, language) => {
+      matchMediaQueries(TABLET_WIDTH)
       await renderOrganisations({ session, language })
 
-      expect(main().getAllByRole("listitem")).toHaveLength(4)
-      expect(main().queryByRole("button", { name: ADD })).toBeNull()
+      expect(rows().map((cells) => cells.length)).toEqual([3, 3, 3, 3, 3])
+      expect(
+        main().queryByRole("button", {
+          name: /sefydliad|organisation|^(Change|Newid)/i,
+        }),
+      ).toBeNull()
       expect(
         main().getByText(
           language === "en"
@@ -358,6 +433,7 @@ describe("Adding an organisation (STY-246 S1)", () => {
       "Eye Care Wales NationalWelsh: Gofal Llygaid Cymru",
       "Eye CareWelsh: Gofal Llygaid",
       "ECWWelsh: GLC",
+      "Change Eye Care Wales",
     ])
   })
 
@@ -423,7 +499,7 @@ describe("Adding an organisation (STY-246 S1)", () => {
     "keeps the form, focusing %s, when the API finds it in use, as by a retired organisation",
     async (_what, outcome, abbreviation, at) => {
       const { add } = await renderOrganisations({
-        addOrganisation: () => Promise.resolve(outcome),
+        admin: { addOrganisation: () => Promise.resolve(outcome) },
       })
       await add(abbreviation)
 
@@ -439,7 +515,9 @@ describe("Adding an organisation (STY-246 S1)", () => {
 
   it("keeps the form at the tenant's limit, saying who to ask (CHO-082 D6)", async () => {
     const { add } = await renderOrganisations({
-      addOrganisation: () => Promise.resolve({ status: "limit-reached" }),
+      admin: {
+        addOrganisation: () => Promise.resolve({ status: "limit-reached" }),
+      },
     })
     await add()
 
@@ -450,6 +528,366 @@ describe("Adding an organisation (STY-246 S1)", () => {
     )
     expect(input("Full name")).toHaveValue("Eye Care Wales")
     expect(input("Full name")).not.toBeInvalid()
+  })
+})
+
+describe("Changing an organisation (STY-275 S2)", () => {
+  beforeEach(() => {
+    matchMediaQueries(TABLET_WIDTH)
+  })
+
+  const NEW_PHW = {
+    name: { en: "Public Health Wales Trust", cy: PHW.name.cy },
+    shortName: { en: "Public Health", cy: "" },
+    abbreviation: { en: "", cy: "" },
+    national: true,
+  }
+
+  it("shows what changes and the items on the roadmaps it affects, then changes it, saying when the public site shows it", async () => {
+    const { user, changed, openPanel, fill, press, confirm } =
+      await renderOrganisations()
+    await openPanel("Change Public Health Wales")
+    expect(input("Abbreviation (optional)", "Welsh (optional)")).toHaveValue(
+      "ICC",
+    )
+    await fill(input("Full name"), NEW_PHW.name.en)
+    await fill(input("Short name"), NEW_PHW.shortName.en)
+    await user.clear(input("Short name", "Welsh (optional)"))
+    await user.clear(input("Abbreviation (optional)"))
+    await user.clear(input("Abbreviation (optional)", "Welsh (optional)"))
+    await user.click(
+      dialog().getByRole("checkbox", { name: "National organisation" }),
+    )
+    await press("Save changes")
+
+    const confirmation = await screen.findByRole("dialog", {
+      name: "Change Public Health Wales on its roadmaps?",
+    })
+    const changes = within(confirmation).getAllByRole("definition")
+    expect(changes.map(({ textContent }) => textContent)).toEqual([
+      "Public Health Wales changes to Public Health Wales Trust",
+      "Public Health Wales changes to Public Health",
+      "Iechyd Cyhoeddus Cymru changes to None",
+      "PHW changes to None",
+      "ICC changes to None",
+      "No changes to Yes",
+    ])
+    expect(
+      within(confirmation)
+        .getAllByRole("term")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "Full name enEnglish",
+      "Short name enEnglish",
+      "Short name cyWelsh",
+      "Abbreviation enEnglish",
+      "Abbreviation cyWelsh",
+      "National organisation",
+    ])
+    const published = within(confirmation).getByRole("region", {
+      name: "Published roadmaps (1)",
+    })
+    expect(within(published).getByRole("listitem")).toHaveTextContent(
+      /^Winter Pressures$/,
+    )
+    expect(
+      within(
+        within(confirmation).getByRole("region", {
+          name: "In shared drafts only (1)",
+        }),
+      ).getByRole("listitem"),
+    ).toHaveTextContent(/^Audit$/)
+    // Over the roadmaps, so a long list never pushes them out of sight.
+    for (const said of [
+      "Published versions: 2 items on 1 roadmap",
+      "Shared drafts: 3 items on 2 roadmaps",
+      "Published roadmaps show the change on the public site after its next update.",
+      "This doesn't count private edits that haven't been saved to a shared draft.",
+    ]) {
+      expect(
+        within(confirmation).getByText(said).compareDocumentPosition(published),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+    expect(changed).not.toHaveBeenCalled()
+
+    await confirm()
+    const notice = await findNotice("status")
+    expect(notice).toHaveTextContent(
+      "Public Health Wales Trust changed. The public site shows it after its next update.",
+    )
+    await waitFor(() => {
+      expect(notice).toHaveFocus()
+    })
+    expect(changed).toHaveBeenCalledWith({ organisation: PHW, input: NEW_PHW })
+    // Among the national ones, which come first.
+    expect(rows()[2]).toEqual([
+      "Public Health Wales Trust NationalWelsh: Iechyd Cyhoeddus Cymru",
+      "Public Health",
+      "—None",
+      "Change Public Health Wales Trust",
+    ])
+  })
+
+  it("isn't said to be public when only shared drafts use it", async () => {
+    const { change, confirm } = await renderOrganisations({
+      admin: {
+        getOrganisationUsage: () =>
+          Promise.resolve({
+            draftRoadmapIds: ["uuid-of-winter"],
+            publishedRoadmapIds: [],
+            itemCounts: { drafts: 1, published: 0 },
+          }),
+      },
+    })
+    await change()
+
+    expect(
+      await screen.findByText(
+        "No published version uses this organisation, so the public site won't change.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      dialog().getByText("Shared drafts: 1 item on 1 roadmap"),
+    ).toBeInTheDocument()
+    expect(dialog().queryByText(/^Published versions/)).toBeNull()
+    await confirm()
+    expect((await findNotice("status")).textContent).toBe(
+      "Public Health Wales changed",
+    )
+  })
+
+  it("saves straight away when nothing uses it", async () => {
+    const { changed, openPanel, fill, press } = await renderOrganisations()
+    await openPanel("Change Dental Wales")
+    await fill(input("Abbreviation (optional)"), "DW")
+    await press("Save changes")
+
+    expect(await findNotice("status")).toHaveTextContent("Dental Wales changed")
+    expect(changed).toHaveBeenCalledWith({
+      organisation: DENTAL,
+      input: {
+        ...organisationInputOf(DENTAL),
+        abbreviation: { en: "DW", cy: "" },
+      },
+    })
+  })
+
+  it("closes with nothing sent when nothing changed, and focus back on its button", async () => {
+    const { changed, openPanel, press } = await renderOrganisations()
+    await openPanel("Change Dental Wales")
+    await press("Save changes")
+
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Change Dental Wales" }),
+      ).toHaveFocus()
+    })
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it("previews it, and mentions a short name another uses but never its own, whatever its new name", async () => {
+    const { openPanel, fill } = await renderOrganisations()
+    await openPanel("Change Public Health Wales")
+    expect(
+      dialog().getByText("Display preview").parentElement,
+    ).toHaveTextContent("Public Health Wales (PHW)")
+    const hint = within(
+      dialog().getByRole("group", { name: "Short name" }),
+    ).getByRole("status")
+
+    await fill(input("Full name"), "Public Health Wales Trust")
+    expect(hint).toBeEmptyDOMElement()
+    await fill(input("Short name"), "dental")
+    expect(hint).toHaveTextContent(/^Another organisation uses this short name/)
+  })
+
+  it("says a full name or an abbreviation another has is in use, and reads nothing", async () => {
+    const getOrganisationUsage = vi.fn()
+    const { openPanel, fill, press } = await renderOrganisations({
+      admin: { getOrganisationUsage },
+    })
+    await openPanel("Change Public Health Wales")
+    await fill(input("Full name"), "dental wales")
+    await fill(input("Abbreviation (optional)"), "sbuhb")
+    await press("Save changes")
+
+    expect(input("Full name")).toHaveAccessibleDescription(
+      "Error: This name is already in use. Choose another.",
+    )
+    expect(input("Full name")).toHaveFocus()
+    expect(input("Abbreviation (optional)")).toHaveAccessibleDescription(
+      "Error: This abbreviation is already in use. Choose another.",
+    )
+    expect(getOrganisationUsage).not.toHaveBeenCalled()
+  })
+
+  it.each<
+    [string, OrganisationChangeOutcome, Parameters<typeof input>, string]
+  >([
+    ["name", { status: "name-taken" }, ["Full name"], "name"],
+    [
+      "Welsh abbreviation",
+      { status: "abbreviation-taken", language: "cy" },
+      ["Abbreviation (optional)", "Welsh (optional)"],
+      "abbreviation",
+    ],
+  ])(
+    "returns to the form, focusing the %s, when the API finds it in use",
+    async (_what, outcome, at, said) => {
+      const { change, confirm } = await renderOrganisations({
+        admin: { changeOrganisation: () => Promise.resolve(outcome) },
+      })
+      await change()
+      await confirm()
+
+      await waitFor(() => {
+        expect(input(...at)).toHaveFocus()
+      })
+      expect(input(...at)).toHaveAccessibleDescription(
+        `Error: This ${said} is already in use. Choose another.`,
+      )
+      expect(input("Short name")).toHaveValue("Public Health")
+    },
+  )
+
+  it("asks which to keep of each text someone else changed, then saves against theirs", async () => {
+    const { repository, user, changed, openPanel, fill, press, confirm } =
+      await renderOrganisations()
+    await openPanel("Change Public Health Wales")
+    await fill(input("Full name"), "Health Protection Wales")
+    await fill(input("Short name", "Welsh (optional)"), "Iechyd y Cyhoedd")
+    await fill(input("Abbreviation (optional)"), "HPW")
+    await press("Save changes")
+    await screen.findByRole("button", { name: "Change organisation" })
+    const theirs = {
+      ...organisationInputOf(PHW),
+      name: { en: "Public Health Trust", cy: "Ymddiriedolaeth" },
+      shortName: { en: "PH Trust", cy: "" },
+      abbreviation: { en: "", cy: "" },
+    }
+    await repository.listsAdmin.changeOrganisation({
+      organisation: PHW,
+      input: theirs,
+    })
+    await confirm()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone else has changed this organisation",
+    )
+    expect(
+      dialog()
+        .getAllByRole("definition")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "enEnglishHealth Protection WalescyWelshYmddiriedolaeth",
+      "enEnglishPublic Health TrustcyWelshYmddiriedolaeth",
+      "enEnglishPH TrustcyWelshIechyd y Cyhoedd",
+      "enEnglishPH TrustcyWelshNone",
+      "enEnglishHPWcyWelshICC",
+      "None",
+    ])
+    await press("Use theirs Full name")
+    await press("Keep mine Short name")
+    await press("Keep mine Abbreviation")
+
+    // Named as it is now, not as the page read it.
+    const form = await screen.findByRole("form", {
+      name: "Change Public Health Trust",
+    })
+    expect(
+      within(form)
+        .getAllByRole("textbox")
+        .map((box) => (box as HTMLInputElement).value),
+    ).toEqual([
+      "Public Health Trust",
+      "Ymddiriedolaeth",
+      "PH Trust",
+      "Iechyd y Cyhoedd",
+      "HPW",
+      "ICC",
+    ])
+
+    changed.mockClear()
+    await user.click(within(form).getByRole("button", { name: "Save changes" }))
+    await confirm()
+    await findNotice("status")
+    expect(changed).toHaveBeenCalledWith({
+      organisation: {
+        ...PHW,
+        name: theirs.name,
+        shortName: theirs.shortName,
+        abbreviation: null,
+      },
+      input: {
+        ...theirs,
+        shortName: { en: "PH Trust", cy: "Iechyd y Cyhoedd" },
+        abbreviation: { en: "HPW", cy: "ICC" },
+      },
+    })
+  })
+
+  it.each<[string, OrganisationChangeOutcome["status"], string]>([
+    [
+      "says it is no longer listed",
+      "organisation-not-found",
+      "This organisation is no longer listed, so your change wasn't saved.",
+    ],
+    [
+      "holds the app for a lost answer",
+      "unconfirmed",
+      "The organisation may have been saved",
+    ],
+  ])("closes and %s", async (_what, status, said) => {
+    const { change, confirm } = await renderOrganisations({
+      admin: {
+        changeOrganisation: () =>
+          Promise.resolve({ status } as OrganisationChangeOutcome),
+      },
+    })
+    await change()
+    await confirm()
+
+    if (status === "unconfirmed") await expectWriteHold(said)
+    else expect(await findNotice("alert")).toHaveTextContent(said)
+  })
+
+  it("gives up reading what uses it on Cancel, its late answer saving nothing", async () => {
+    const { held, release, released } = holdCall<
+      Parameters<TenantListsAdminRepository["getOrganisationUsage"]>,
+      ListEntryUsage
+    >(() => Promise.resolve({ draftRoadmapIds: [], publishedRoadmapIds: [] }))
+    const { changed, change, press } = await renderOrganisations({
+      admin: { getOrganisationUsage: held },
+    })
+    await change()
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
+    expect(input("Short name")).toHaveAttribute("readonly")
+    await press("Cancel")
+
+    expect(held.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+    await act(async () => {
+      release()
+      await released
+    })
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it("closes, saying it is no longer listed, once the list read again has it no more", async () => {
+    const { repository, change } = await renderOrganisations({
+      admin: {
+        getOrganisationUsage: () => {
+          vi.spyOn(repository, "listOrganisations").mockResolvedValue([DENTAL])
+          return Promise.reject(new AppError("not-found"))
+        },
+      },
+    })
+    await change()
+
+    expect(await findNotice("alert")).toHaveTextContent(
+      "This organisation is no longer listed, so your change wasn't saved.",
+    )
   })
 })
 
@@ -524,10 +962,32 @@ describe("What the form says as it is filled in (STY-246 D12, D13)", () => {
   })
 })
 
-describe("The open form as the member or tenant changes (STY-246 S3)", () => {
+describe("The open form as the member or tenant changes (STY-246 S3, STY-275 S3)", () => {
+  it("stays on a change once the role may no longer edit the lists, saying so when what uses it is refused", async () => {
+    const { authClient, change } = await renderOrganisations({
+      admin: {
+        getOrganisationUsage: () => Promise.reject(new AppError("forbidden")),
+      },
+    })
+    await change()
+
+    const refused = await screen.findByRole("alert")
+    expect(refused).toHaveTextContent("Couldn't change the organisation")
+    expect(refused).toHaveTextContent(
+      "Your role doesn't let you change organisations. Ask an admin for access.",
+    )
+    expect(refused).toHaveFocus()
+    act(() => {
+      authClient.setState(apiConnected(VIEWER))
+    })
+    expect(input("Short name")).toHaveValue("Public Health")
+  })
+
   it("stays once the role may no longer edit the lists, says so when refused, and leaves focus on the heading", async () => {
     const { authClient, user, add } = await renderOrganisations({
-      addOrganisation: () => Promise.reject(new AppError("forbidden")),
+      admin: {
+        addOrganisation: () => Promise.reject(new AppError("forbidden")),
+      },
     })
     await add()
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -552,7 +1012,7 @@ describe("The open form as the member or tenant changes (STY-246 S3)", () => {
       Promise.resolve({ status: "unconfirmed" as const }),
     )
     const { router, user, heldState, add } = await renderOrganisations({
-      addOrganisation: held,
+      admin: { addOrganisation: held },
     })
     await add()
     await waitFor(() => {

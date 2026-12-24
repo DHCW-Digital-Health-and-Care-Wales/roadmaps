@@ -42,6 +42,21 @@ describe("usageImpact (STY-248 D7, D12)", () => {
     expect(affectsNothing(impact)).toBe(false)
   })
 
+  it("keeps an organisation's item counts as they came, never added up", () => {
+    const itemCounts = { drafts: 4, published: 3 }
+
+    expect(
+      usageImpact(
+        {
+          draftRoadmapIds: ["uuid-of-a"],
+          publishedRoadmapIds: ["uuid-of-a"],
+          itemCounts,
+        },
+        [a],
+      ).usage?.items,
+    ).toEqual(itemCounts)
+  })
+
   it("affects nothing when nothing uses the entry", () => {
     expect(
       affectsNothing(

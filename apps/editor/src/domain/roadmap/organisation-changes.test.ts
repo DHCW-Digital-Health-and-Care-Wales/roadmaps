@@ -4,8 +4,13 @@ import type { LocalisedText } from "./localised-text"
 import type { Organisation } from "./organisation"
 import {
   abbreviationField,
+  changedTexts,
+  changesOrganisation,
   checkOrganisationInput,
+  organisationConflict,
+  organisationInputOf,
   organisationOf,
+  organisationRebasedOn,
   shortNameListed,
   type OrganisationInput,
   type OrganisationInputProblems,
@@ -168,6 +173,237 @@ describe("checkOrganisationInput (STY-246 S1, D14)", () => {
   )
 })
 
+describe("checkOrganisationInput of an organisation being changed (STY-275 S2)", () => {
+  // Every half as no new one may be: uncollapsed, hidden or too long.
+  const OLD = listed({
+    id: "old",
+    name: text("Old  Trust", "Hen\u200b"),
+    shortName: text("Old\u200b", "H".repeat(101)),
+    abbreviation: text("O  T", "Y\u200bH"),
+  })
+  const typedOver = (over: Partial<OrganisationInput>) => ({
+    ...organisationInputOf(OLD),
+    ...over,
+  })
+
+  it.each<[string, Partial<OrganisationInput>]>([
+    ["nothing", {}],
+    ["the English name", { name: text("New", "Hen\u200b") }],
+    ["the Welsh name", { name: text("Old  Trust", "Newydd") }],
+    ["the English short name", { shortName: text("New", "H".repeat(101)) }],
+    ["the Welsh short name", { shortName: text("Old\u200b", "Newydd") }],
+    ["the English abbreviation", { abbreviation: text("NT", "Y\u200bH") }],
+    ["the Welsh abbreviation", { abbreviation: text("O  T", "YN") }],
+    ["whether it is national", { national: true }],
+  ])(
+    "changing %s, leaves every other half exactly as stored",
+    (_what, over) => {
+      const typed = typedOver(over)
+
+      expect(checkOrganisationInput(typed, [OLD], OLD)).toEqual({
+        input: typed,
+        problems: {},
+      })
+    },
+  )
+
+  it("still checks what it changes, among the others listed", () => {
+    const twin = listed({ id: "twin", abbreviation: text("TW") })
+
+    expect(
+      checkOrganisationInput(
+        typedOver({
+          name: text("listed TRUST", "Hen\u200b"),
+          shortName: text(""),
+          abbreviation: text("tw", "Y\u200bH"),
+        }),
+        [OLD, twin],
+        OLD,
+      ).problems,
+    ).toEqual({
+      nameEn: "taken",
+      shortNameEn: "blank",
+      abbreviationEn: "taken",
+    })
+  })
+
+  it.each<
+    [string, LocalisedText | null, LocalisedText, OrganisationInputProblems]
+  >([
+    ["recased, its own is not in use", text("OT"), text("ot"), {}],
+    [
+      "left as it was, one another shows too is not compared again",
+      text("DC", "PD"),
+      text("DC", "PD"),
+      {},
+    ],
+    [
+      "with new English, its own Welsh is not compared again",
+      text("OT", "PD"),
+      text("NT", "PD"),
+      {},
+    ],
+    [
+      "with new English and no Welsh, what Welsh screens show is",
+      text("OT"),
+      text("PD"),
+      { abbreviationEn: "taken" },
+    ],
+    [
+      "with its Welsh cleared, what Welsh screens show is",
+      text("PD", "OT"),
+      text("PD"),
+      { abbreviationEn: "taken" },
+    ],
+    [
+      "given where there was none, it is compared",
+      null,
+      text("DC", "OT"),
+      { abbreviationEn: "taken" },
+    ],
+    [
+      "with its Welsh cleared, its stored English is compared as it is",
+      text("P  D", "YH"),
+      text("P  D"),
+      {},
+    ],
+    ["cleared in both languages, it is none", text("OT", "YH"), text(""), {}],
+    [
+      "cleared in English alone, it needs its English",
+      text("OT", "YH"),
+      text("", "YH"),
+      { abbreviationEn: "needs-english" },
+    ],
+  ])("compares an abbreviation as shown: %s", (_what, own, typed, problems) => {
+    const organisation = listed({ id: "own", abbreviation: own })
+    const other = listed({
+      id: "other",
+      name: text("Other"),
+      abbreviation: text("DC", "PD"),
+    })
+    const spaced = listed({
+      id: "spaced",
+      name: text("Spaced"),
+      abbreviation: text("SP", "P D"),
+    })
+
+    expect(
+      checkOrganisationInput(
+        { ...organisationInputOf(organisation), abbreviation: typed },
+        [organisation, other, spaced],
+        organisation,
+      ).problems,
+    ).toEqual(problems)
+  })
+})
+
+describe("an organisation's change (STY-275 S2)", () => {
+  const OWN = listed({ abbreviation: text("LT", "YR") })
+
+  it.each<[string, Partial<OrganisationInput>, string[], boolean]>([
+    ["nothing", {}, [], false],
+    ["the national flag alone", { national: true }, [], true],
+    [
+      "its Welsh in each text",
+      {
+        abbreviation: text("LT", ""),
+        shortName: text("Listed", "Rhestr"),
+        name: text("Listed Trust", "Ymddiriedolaeth"),
+      },
+      ["name", "shortName", "abbreviation"],
+      true,
+    ],
+  ])("of %s", (_what, over, texts, changes) => {
+    const edit = {
+      organisation: OWN,
+      input: { ...organisationInputOf(OWN), ...over },
+    }
+
+    expect(changedTexts(edit)).toEqual(texts)
+    expect(changesOrganisation(edit)).toBe(changes)
+  })
+
+  it.each<
+    [
+      string,
+      {
+        base: LocalisedText | null
+        sent: LocalisedText
+        current: LocalisedText
+        pending: LocalisedText
+      },
+    ]
+  >([
+    [
+      "the one language it changes, over theirs",
+      {
+        base: text("LT", "YR"),
+        sent: text("LT", "YRh"),
+        current: text("LTW", "YRC"),
+        pending: text("LTW", "YRh"),
+      },
+    ],
+    [
+      "all of it where theirs was cleared, never a Welsh one alone",
+      {
+        base: text("LT", "YR"),
+        sent: text("LT", "YRh"),
+        current: text(""),
+        pending: text("LT", "YRh"),
+      },
+    ],
+    [
+      "none where it was cleared, never their Welsh alone",
+      {
+        base: text("LT"),
+        sent: text(""),
+        current: text("LTW", "YRC"),
+        pending: text(""),
+      },
+    ],
+    [
+      "all of it where there was none, never with their Welsh",
+      {
+        base: null,
+        sent: text("LT"),
+        current: text("LTW", "YRC"),
+        pending: text("LT"),
+      },
+    ],
+  ])(
+    "in conflict over an abbreviation, keeps %s",
+    (_what, { base, sent, current, pending }) => {
+      const organisation = listed({ abbreviation: base })
+
+      expect(
+        organisationConflict(
+          {
+            organisation,
+            input: { ...organisationInputOf(organisation), abbreviation: sent },
+          },
+          "abbreviation",
+          current,
+        ),
+      ).toEqual({ field: "abbreviation", pending, current })
+    },
+  )
+
+  it("is decided against what is held now, no abbreviation as none", () => {
+    const conflict = { pending: text("Mine"), current: text("Theirs", "Eu") }
+
+    expect(
+      organisationRebasedOn(OWN, { field: "shortName", ...conflict }),
+    ).toEqual({ ...OWN, shortName: conflict.current })
+    expect(
+      organisationRebasedOn(OWN, {
+        field: "abbreviation",
+        pending: text("LT"),
+        current: text(""),
+      }),
+    ).toEqual({ ...OWN, abbreviation: null })
+  })
+})
+
 describe("abbreviationField", () => {
   it.each([
     ["en", text("DC", "PD"), "abbreviationEn"],
@@ -194,6 +430,14 @@ describe("shortNameListed (STY-246 D13)", () => {
     expect(shortNameListed({ ...DENTAL, shortName }, LISTED)).toBe(shared)
   })
 
+  it("finds one stored before white space was collapsed", () => {
+    const shortName = text("Mid  Wales")
+
+    expect(
+      shortNameListed({ ...DENTAL, shortName }, [listed({ shortName })]),
+    ).toBe(true)
+  })
+
   it("leaves out the organisation itself, listed once it is saved", () => {
     const saved = organisationOf("dental", DENTAL)
 
@@ -201,6 +445,19 @@ describe("shortNameListed (STY-246 D13)", () => {
     expect(
       shortNameListed(DENTAL, [saved, listed({ shortName: text("Dental") })]),
     ).toBe(true)
+  })
+
+  it("leaves out the organisation being changed by its id, whatever its name becomes", () => {
+    const own = organisationOf("dental", DENTAL)
+    const renamed = { ...DENTAL, name: text("Dental Wales") }
+    const twin = listed({
+      name: text("Dental Wales"),
+      shortName: DENTAL.shortName,
+    })
+
+    expect(shortNameListed(renamed, [own], own.id)).toBe(false)
+    // Its new name is another's, which is refused, but the short name is still shared.
+    expect(shortNameListed(renamed, [own, twin], own.id)).toBe(true)
   })
 })
 

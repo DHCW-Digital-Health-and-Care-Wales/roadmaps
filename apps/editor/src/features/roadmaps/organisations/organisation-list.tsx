@@ -13,21 +13,29 @@ import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { ContentText } from "../components/content-text"
 import { OtherEntryName } from "../shared-lists/entry-name"
+import {
+  ListChangeButton,
+  type ListChange,
+} from "../shared-lists/list-change-button"
 import { sortOrganisations } from "../sort-organisations"
 
 export interface OrganisationListProps {
   labelledBy: string
   organisations: readonly Organisation[]
+  /** Each organisation's Change button; `null` where none may be changed. */
+  change: ListChange<Organisation> | null
 }
 
 /**
  * The organisations with all they hold, national ones first, then by the full name in the
  * interface's language (ADR-014), each text in that language with the other under it: a
  * table from a tablet's width, and on a phone a card each that says the same (STY-246 D12).
+ * Change is by each, in an Actions column of the table, only where they may be changed.
  */
 export function OrganisationList({
   labelledBy,
   organisations,
+  change,
 }: OrganisationListProps) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -50,6 +58,7 @@ export function OrganisationList({
           t("roadmaps.families.organisations.columns.name"),
           shortNameLabel,
           abbreviationLabel,
+          ...(change ? [t("roadmaps.sharedLists.actions")] : []),
         ]}
       >
         {sorted.map((organisation) => (
@@ -72,6 +81,11 @@ export function OrganisationList({
                 </>
               )}
             </ListCell>
+            {change && (
+              <ListCell>
+                <ListChangeButton entry={organisation} change={change} />
+              </ListCell>
+            )}
           </tr>
         ))}
       </ListTable>
@@ -96,6 +110,11 @@ export function OrganisationList({
               />
             )}
           </dl>
+          {change && (
+            <div>
+              <ListChangeButton entry={organisation} change={change} />
+            </div>
+          )}
         </li>
       ))}
     </ul>

@@ -2,33 +2,25 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
-import { Button } from "@/components/ui/button"
 import type { Family } from "@/domain/roadmap/family"
-import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { useLanguage } from "@/i18n"
 
 import { ContentText } from "../components/content-text"
 import { NotPublishedBadge } from "../components/not-published-badge"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { OtherEntryName } from "../shared-lists/entry-name"
-
-/** A family's Change button. */
-interface FamilyChange {
-  /** Its id, so focus can return to it. */
-  id: string
-  /** While another family write is under way. */
-  disabled: boolean
-  onClick: () => void
-}
+import {
+  ListChangeButton,
+  type ListChange,
+} from "../shared-lists/list-change-button"
 
 export interface FamilyEntryProps {
   family: Family
   /** Its roadmaps, in list order. */
   roadmaps: readonly Roadmap[]
   /** `null` for a member who may not change it (STY-133 S2). */
-  change: FamilyChange | null
+  change: ListChange<Family> | null
 }
 
 /**
@@ -37,7 +29,6 @@ export interface FamilyEntryProps {
  */
 export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
   const { t } = useTranslation()
-  const language = useLanguage()
   const links = useWorkspaceLinks()
   return (
     <div className="flex items-stretch gap-3.5">
@@ -53,18 +44,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
               {family.colour}
             </p>
           </div>
-          {change && (
-            <Button
-              id={change.id}
-              variant="secondary"
-              size="sm"
-              disabled={change.disabled}
-              onClick={change.onClick}
-            >
-              {t("roadmaps.sharedLists.change")}{" "}
-              <span className="sr-only">{localise(family.name, language)}</span>
-            </Button>
-          )}
+          {change && <ListChangeButton entry={family} change={change} />}
         </div>
         {roadmaps.length > 0 ? (
           <ul className="flex flex-col gap-1.5">

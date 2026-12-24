@@ -1,10 +1,10 @@
 # STY-275: Change an organisation in API mode, confirming what it affects
 
-- **Status**: Proposed — split from `STY-246` S2 (owner, 2026-12-24); follows `STY-246`
+- **Status**: Done — delivered in the PR below; split from `STY-246` S2 (owner, 2026-12-24)
 - **Type**: Feature + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard, Done — organisations table and cards, input validation, `Display preview` and `"organisation"` write holds), [STY-243](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard, Done — `PATCH /organisations/{organisationId}` and `GET …/usage`), [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — `ListChangeConfirmation`, usage resolver and `ListConflictReview`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard, Done — organisations table and cards, input validation, `Display preview` and `"organisation"` write holds), [STY-243](../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard, Done — `PATCH /organisations/{organisationId}` and `GET …/usage`), [STY-274](STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — `ListChangeConfirmation`, usage resolver and `ListConflictReview`), [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -24,7 +24,7 @@ Lets a Tenant Admin in API mode correct an organisation's names, abbreviation or
 **When** they open Change on an organisation in the side panel, edit one or more fields (`shortNameEn`, `shortNameCy`, `nameEn`, `nameCy`, `national`, plus `abbreviationEn` and `abbreviationCy` if `STY-243` Q1 allows) and save
 **Then**:
 
-- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage`; when any active draft or pinned active publication references the organisation, confirmation shows affected draft and published roadmaps and items ([Tenant Admin persona](../personas/tenant-admin.md) T4), explains that published roadmaps show the change on the public site after its next update and notes that unsaved private edits aren't counted; cancelling writes nothing
+- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage`; when any active draft or pinned active publication references the organisation, confirmation shows affected draft and published roadmaps and items ([Tenant Admin persona](../../personas/tenant-admin.md) T4), explains that published roadmaps show the change on the public site after its next update and notes that unsaved private edits aren't counted; cancelling writes nothing
 - Confirming calls `PATCH /api/v1/tenants/{tenantSlug}/organisations/{organisationId}` with per-field bases, refreshes the organisations cache and announces the outcome accessibly
 - A `409 organisation.conflict` refusal shows per-field Keep mine / Use theirs conflict review across the conflicting fields; `404 request.not_found` announces the organisation is no longer listed; `409 organisation.name_taken` / `organisation.abbreviation_taken` flag the offending field
 - A lost network answer settles cleanly (matching `STY-245` Q4) and enters a tenant-scoped write hold if unconfirmed
@@ -75,6 +75,71 @@ Audited at `552b365e9` (moved from `STY-246`, whose decisions the labels below c
 
 ## Out of scope
 
-- The organisations table, Add and the glossary and `ADR-014` updates ([STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)).
-- Retiring and reinstating organisations ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- The organisations table, Add and the glossary and `ADR-014` updates ([STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)).
+- Retiring and reinstating organisations ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Google Sheets organisation editing (`ADR-014`).
+
+## Delivery
+
+**What the editor writes** (`README.md`, _What the editor writes_): API mode now updates a
+tenant's `organisations` rows (`name_*`, `short_name_*`, `abbreviation_*` and `national`) in
+PostgreSQL through `PATCH /organisations/{organisationId}`. The shared data format is
+unchanged, and the public site shows the updated details on its next read, without any
+roadmap being published again. Google Sheets writes are unchanged (`ADR-014`), and so are the
+API and its migrations.
+
+### Departures
+
+- **S2 is built as `STY-246` D8, D10, D11 and D14 settle it**, as _Starting point_ says: the
+  three texts go as pairs, only the fields that change are sent, and a `404` is `gone` only on
+  a first send.
+- **A `404` from the usage read is `gone` only once the list, read again, lacks the
+  organisation**, as for families and categories. One still listed is a failure in the panel.
+- **The confirmation counts items as well as roadmaps**, "Published versions: 4 items on 2
+  roadmaps", in place of the `"items in published versions"` copy _Tests_ names. The two
+  counts overlap, so they are never added up. Each group's heading has its count too
+  (`STY-246` D11), for organisations alone: `STY-248` D12, which families and categories
+  follow, gives none.
+- **Where the English is blank in the base, the change or their version, `Keep mine` keeps
+  the whole abbreviation.** _Tests_ lists the guards one by one; this is the one rule behind
+  them, and it covers an abbreviation someone else cleared too.
+- **`organisation-writes.test.ts` holds what `PATCH /organisations` adds alone**: its body,
+  its own refusals, their strict `params`, `401` and `404`, a replayed `404` included. The
+  other rows of `CHO-143`'s replay table are the same for every write, and stay in
+  `settle-write.test.ts`, as the epic's `delivery-notes.md` says. A usage read made offline
+  stays in `use-usage-impact.test.ts` for the same reason.
+- **The page's cases are in `families-page-organisations.test.tsx`**, the suite `STY-246`
+  gave organisations, not `families-page.test.tsx`.
+- **The full-stack spec meets one refusal on Change from the API itself**, an abbreviation
+  taken since the page read the list. The name in use is refused by the form's own check.
+- **Categories and families changed with it, but do nothing new**: the three lists share one
+  Change button, one `Actions` heading (moved to `roadmaps.sharedLists.actions`) and one way
+  of showing an outcome.
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/`.
+
+- **`organisation-changes.ts`** (`domain/roadmap/`): `checkOrganisationInput` and
+  `shortNameListed` take the organisation being changed, and leave it out of what they compare.
+  `organisationInputOf` is an organisation as its form holds it, no abbreviation being blank.
+- **`TenantListsAdminRepository.getOrganisationUsage`** answers with `itemCounts` beside the
+  roadmaps' ids, which `ListChangeConfirmation` shows when they are there. `STY-247`'s Retire
+  confirmation reads the same.
+- **`OrganisationList`** takes `change`, `null` for anyone who can't, for its `Actions` column
+  and its phone cards. `STY-247` puts Retire beside `ListChangeButton`
+  (`features/roadmaps/shared-lists/`).
+- **`useListPanel`** returns `outcomeNotice`, the props of the `ListOutcomeNotice` to show, or
+  `null`.
+- **A name or abbreviation a retired organisation holds is refused in neutral words** on Change
+  too, and an organisation that has gone isn't said to be retired, until `STY-276`.
+
+### Scenario evidence
+
+Paths are from `apps/editor/`.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2 ✅    | `src/domain/roadmap/organisation-changes.test.ts`; `src/infrastructure/roadmaps-api/organisation-writes.test.ts`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`; `src/features/roadmaps/shared-lists/change-impact.test.ts`; `src/features/roadmaps/pages/families-page-organisations.test.tsx`; `tests/e2e/full-stack/organisations-admin.spec.ts` |
+| S3 ✅    | `families-page-organisations.test.tsx`, Google Sheets mode included; `src/features/roadmaps/hooks/use-list-write.test.tsx`                                                                                                                                                                                                                                                        |
+| S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `families-page-organisations.test.tsx`, in Welsh; `organisations-admin.spec.ts`; before/after screenshots in the PR                                                                                                                                                                                                                        |

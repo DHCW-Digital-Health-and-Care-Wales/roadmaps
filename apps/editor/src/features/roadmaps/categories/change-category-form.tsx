@@ -14,7 +14,11 @@ import { categoryListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeCategory } from "../hooks/use-category-changes"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
-import { countOf, type ChangeImpact } from "../shared-lists/change-impact"
+import {
+  changedNotice,
+  countOf,
+  type ChangeImpact,
+} from "../shared-lists/change-impact"
 import { changedNames } from "../shared-lists/changed-names"
 import { EntryNames } from "../shared-lists/entry-name"
 import { ListChangeConfirmation } from "../shared-lists/list-change-confirmation"
@@ -95,11 +99,7 @@ export function ChangeCategoryForm({
         onSuccess: (outcome) => {
           switch (outcome.status) {
             case "saved":
-              onDone({
-                kind:
-                  countOf(impact.published) > 0 ? "changedPublic" : "changed",
-                name: outcome.category.name,
-              })
+              onDone(changedNotice(impact, outcome.category.name))
               return
             case "category-not-found":
               onDone({

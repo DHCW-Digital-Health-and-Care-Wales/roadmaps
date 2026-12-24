@@ -48,12 +48,10 @@ export function CategoriesSection({
     editing,
     open,
     busy,
-    notice,
-    noticeRef,
     headingRef,
     start,
     close,
-    dismissNotice,
+    outcomeNotice,
     panel,
   } = useListPanel<Editing>({
     writing,
@@ -129,13 +127,7 @@ export function CategoriesSection({
           )}
         </SidePanel>
       )}
-      {notice && (
-        <ListOutcomeNotice
-          ref={noticeRef}
-          notice={notice}
-          onDismiss={dismissNotice}
-        />
-      )}
+      {outcomeNotice && <ListOutcomeNotice {...outcomeNotice} />}
     </section>
   )
 }

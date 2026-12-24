@@ -6,6 +6,8 @@ import type {
 import type { LocalisedText } from "./localised-text"
 import type {
   NewOrganisationOutcome,
+  OrganisationChangeOutcome,
+  OrganisationEdit,
   OrganisationInput,
 } from "./organisation-changes"
 import type { RepositoryReadOptions } from "./roadmap-repository"
@@ -18,6 +20,11 @@ import type { RepositoryReadOptions } from "./roadmap-repository"
 export interface ListEntryUsage {
   readonly draftRoadmapIds: readonly string[]
   readonly publishedRoadmapIds: readonly string[]
+  /**
+   * For an entry items use, an organisation: how many do, in those shared drafts and in
+   * those published versions. An item in both is in each count, so never add them.
+   */
+  readonly itemCounts?: { readonly drafts: number; readonly published: number }
 }
 
 /**
@@ -45,6 +52,13 @@ export interface TenantListsAdminRepository {
   changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome>
   /** Adds an organisation, as `checkOrganisationInput` gives it. */
   addOrganisation(input: OrganisationInput): Promise<NewOrganisationOutcome>
+  /** The roadmaps and items that use the organisation now; rejects as `getFamilyUsage` does. */
+  getOrganisationUsage(
+    organisationId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<ListEntryUsage>
+  /** Changes what `edit` changes of an organisation, on every item that is for it. */
+  changeOrganisation(edit: OrganisationEdit): Promise<OrganisationChangeOutcome>
 }
 
 /** The lists admin repository for a tenant; `null` in Sheets mode or outside any tenant. */

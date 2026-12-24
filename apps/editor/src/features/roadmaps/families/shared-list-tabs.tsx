@@ -37,7 +37,7 @@ export function SharedListTabs({
   const label = (name: string, list: readonly unknown[] | null) =>
     list === null
       ? name
-      : t("roadmaps.families.tab", { name, total: list.length })
+      : t("roadmaps.sharedLists.counted", { name, total: list.length })
   return (
     <Tabs defaultValue="families">
       <TabsList aria-labelledby={labelledBy}>

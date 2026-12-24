@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test"
-import type { ListEntryUsageResponse } from "@roadmaps/api-types"
+import type {
+  ListEntryUsageResponse,
+  OrganisationUsageResponse,
+} from "@roadmaps/api-types"
 
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { scrollsSideways } from "../fixtures/layout"
@@ -220,6 +223,7 @@ for (const theme of THEMES) {
         "Full name",
         "Short name",
         "Abbreviation",
+        "Actions",
       ])
       await expectAccessible(page, theme)
 
@@ -263,6 +267,69 @@ for (const theme of THEMES) {
       await expect(form.getByRole("alert")).toBeFocused()
       await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 })
       await expectNoAxeViolations(page, theme)
+    })
+
+    test("an organisation's change, confirmed with the items that use it, then in conflict over every text, on a desktop and a phone (STY-275)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn(BETHAN)
+      const usage: OrganisationUsageResponse = {
+        draftRoadmapIds: ["c0ffee00-0000-4000-8000-000000000099"],
+        publishedRoadmapIds: [NHS_WALES_APP],
+        draftItemCount: 1,
+        publishedItemCount: 4,
+      }
+      const organisation = "**/api/v1/tenants/dhcw/organisations/*"
+      await page.route(`${organisation}/usage`, (route) =>
+        route.fulfill({ json: usage }),
+      )
+      // Another Admin's changes between the read and the write.
+      await page.route(organisation, (route) =>
+        route.fulfill({
+          status: 409,
+          json: {
+            code: "organisation.conflict",
+            detail: "Changed since",
+            params: {
+              conflicts: [
+                { field: "abbreviation", current: null },
+                {
+                  field: "shortName",
+                  current: { en: "Cardiff", cy: "Caerdydd" },
+                },
+                {
+                  field: "name",
+                  current: { en: "Cardiff and Vale Trust", cy: null },
+                },
+              ],
+            },
+          },
+        }),
+      )
+      await page.goto("./#/dhcw/families")
+      const main = page.getByRole("main")
+      await main.getByRole("tab", { name: /^Organisations/ }).click()
+      await main.getByRole("button", { name: /^Change Cardiff/ }).click()
+      const form = page.getByRole("form", { name: /^Change Cardiff/ })
+      const field = (pair: string, name: string) =>
+        form.getByRole("group", { name: pair }).getByRole("textbox", { name })
+      await expect(field("Full name", "English")).toBeFocused()
+      await field("Full name", "English").fill("Cardiff and Vale Health Board")
+      await field("Short name", "Welsh (optional)").fill("Caerdydd")
+      await field("Abbreviation", "Welsh (optional)").fill("BIPCAF")
+      await form.getByRole("checkbox").click()
+      await form.getByRole("button", { name: "Save changes" }).click()
+      const confirm = page.getByRole("button", { name: "Change organisation" })
+      await expect(confirm).toBeVisible()
+      await expect(
+        page.getByText("Published versions: 4 items on 1 roadmap"),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+
+      await confirm.click()
+      await page.getByRole("button", { name: "Keep mine Abbreviation" }).focus()
+      await expectAccessible(page, theme)
     })
 
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({

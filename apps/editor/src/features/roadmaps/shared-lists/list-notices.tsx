@@ -25,7 +25,9 @@ export type ListNotice =
   | {
       kind: "gone"
       messageKey:
-        "roadmaps.families.notice.gone" | "roadmaps.families.categories.gone"
+        | "roadmaps.families.notice.gone"
+        | "roadmaps.families.categories.gone"
+        | "roadmaps.families.organisations.gone"
     }
 
 export interface ListOutcomeNoticeProps {

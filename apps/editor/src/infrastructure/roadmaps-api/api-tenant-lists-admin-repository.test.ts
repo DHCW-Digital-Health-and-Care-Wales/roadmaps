@@ -13,6 +13,7 @@ const USAGE = {
   draftRoadmapIds: ["5b0f1c2a-1d2e-4f30-8a41-000000000041"],
   publishedRoadmapIds: ["5b0f1c2a-1d2e-4f30-8a41-000000000042"],
 }
+const ITEMS = { draftItemCount: 5, publishedItemCount: 3 }
 
 function repositoryFor(tenantSlug = "dhcw") {
   const client = createApiHttpClient({
@@ -24,23 +25,29 @@ function repositoryFor(tenantSlug = "dhcw") {
 }
 
 describe.each([
-  ["families", "getFamilyUsage"],
-  ["categories", "getCategoryUsage"],
+  ["families", "getFamilyUsage", USAGE, USAGE],
+  ["categories", "getCategoryUsage", USAGE, USAGE],
+  [
+    "organisations",
+    "getOrganisationUsage",
+    { ...USAGE, ...ITEMS },
+    { ...USAGE, itemCounts: { drafts: 5, published: 3 } },
+  ],
 ] as const)(
-  "ApiTenantListsAdminRepository's usage of its %s (STY-274 S3, STY-245 S2)",
-  (list, read) => {
+  "ApiTenantListsAdminRepository's usage of its %s (STY-274 S3, STY-245 S2, STY-275 S2)",
+  (list, read, answered, usage) => {
     const path = `/api/v1/tenants/dhcw/${list}/${ENTRY_ID}/usage`
 
-    it("gives the ids of the shared drafts and the published versions that use the entry", async () => {
-      answerGet(path, () => HttpResponse.json(USAGE))
+    it("gives the shared drafts and the published versions that use the entry", async () => {
+      answerGet(path, () => HttpResponse.json(answered))
 
-      await expect(repositoryFor()[read](ENTRY_ID)).resolves.toEqual(USAGE)
+      await expect(repositoryFor()[read](ENTRY_ID)).resolves.toEqual(usage)
     })
 
     it("names its tenant and entry as one encoded path segment each", async () => {
       const requests = answerGet(
         `/api/v1/tenants/a%20b/${list}/c%2Fd/usage`,
-        () => HttpResponse.json(USAGE),
+        () => HttpResponse.json(answered),
       )
 
       await repositoryFor("a b")[read]("c/d")

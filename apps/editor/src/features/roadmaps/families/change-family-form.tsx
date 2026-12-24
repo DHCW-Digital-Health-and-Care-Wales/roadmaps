@@ -18,7 +18,7 @@ import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys, useRoadmapScope } from "../roadmap-scope"
 import {
-  countOf,
+  changedNotice,
   membersImpact,
   type ChangeImpact,
 } from "../shared-lists/change-impact"
@@ -132,11 +132,7 @@ export function ChangeFamilyForm({
         onSuccess: (outcome) => {
           switch (outcome.status) {
             case "saved":
-              onDone({
-                kind:
-                  countOf(impact.published) > 0 ? "changedPublic" : "changed",
-                name: outcome.family.name,
-              })
+              onDone(changedNotice(impact, outcome.family.name))
               return
             case "family-not-found":
               onDone({

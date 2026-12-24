@@ -1,5 +1,8 @@
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ListEntryUsage } from "@/domain/roadmap/tenant-lists-admin-repository"
+
+import type { ListNotice } from "./list-notices"
 
 /** Roadmaps a change to a list's entry affects in one way. */
 export interface AffectedRoadmaps {
@@ -19,11 +22,21 @@ export interface ChangeImpact {
     readonly drafts: number
     /** Of `published`, those whose shared draft no longer uses the entry. */
     readonly notInDraft: ReadonlySet<Roadmap>
+    /** For an organisation: how many items use it, in shared drafts and published versions. */
+    readonly items?: ListEntryUsage["itemCounts"]
   } | null
 }
 
 export function countOf({ roadmaps, others }: AffectedRoadmaps): number {
   return roadmaps.length + others
+}
+
+/** Says that the entry, now `name`, changed, and when the public site shows it if it does. */
+export function changedNotice(
+  { published }: ChangeImpact,
+  name: LocalisedText,
+): ListNotice {
+  return { kind: countOf(published) > 0 ? "changedPublic" : "changed", name }
 }
 
 /** Whether nothing uses the entry, so a change to it needs no confirmation. */
@@ -63,7 +76,7 @@ export function namesEvery(
  * says is, never `Roadmap.published` (STY-248 D7, D12).
  */
 export function usageImpact(
-  { draftRoadmapIds, publishedRoadmapIds }: ListEntryUsage,
+  { draftRoadmapIds, publishedRoadmapIds, itemCounts }: ListEntryUsage,
   roadmaps: readonly Roadmap[],
 ): ChangeImpact {
   const drafts = new Set(draftRoadmapIds)
@@ -85,6 +98,7 @@ export function usageImpact(
           ({ itemsLocation }) => !drafts.has(itemsLocation),
         ),
       ),
+      ...(itemCounts && { items: itemCounts }),
     },
   }
 }

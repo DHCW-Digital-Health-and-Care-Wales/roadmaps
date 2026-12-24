@@ -96,16 +96,26 @@ export function ListChangeConfirmation({
           <div className="flex flex-wrap gap-x-6 gap-y-1 font-bold">
             {countOf(published) > 0 && (
               <p>
-                {t("roadmaps.sharedLists.confirm.publishedVersions", {
-                  total: countOf(published),
-                })}
+                {usage.items
+                  ? t("roadmaps.sharedLists.confirm.publishedVersionItems", {
+                      items: usage.items.published,
+                      roadmaps: countOf(published),
+                    })
+                  : t("roadmaps.sharedLists.confirm.publishedVersions", {
+                      total: countOf(published),
+                    })}
               </p>
             )}
             {usage.drafts > 0 && (
               <p>
-                {t("roadmaps.sharedLists.confirm.sharedDrafts", {
-                  total: usage.drafts,
-                })}
+                {usage.items
+                  ? t("roadmaps.sharedLists.confirm.sharedDraftItems", {
+                      items: usage.items.drafts,
+                      roadmaps: usage.drafts,
+                    })
+                  : t("roadmaps.sharedLists.confirm.sharedDrafts", {
+                      total: usage.drafts,
+                    })}
               </p>
             )}
           </div>
@@ -115,6 +125,7 @@ export function ListChangeConfirmation({
         <RoadmapGroup
           heading={t("roadmaps.sharedLists.confirm.published")}
           affected={published}
+          counted={usage?.items !== undefined}
           notInDraft={usage?.notInDraft}
         />
         <RoadmapGroup
@@ -124,6 +135,7 @@ export function ListChangeConfirmation({
               : "roadmaps.sharedLists.confirm.notPublished",
           )}
           affected={unpublished}
+          counted={usage?.items !== undefined}
         />
       </DialogTextBody>
       <DialogFooter>
@@ -148,10 +160,13 @@ export function ListChangeConfirmation({
 function RoadmapGroup({
   heading,
   affected,
+  counted,
   notInDraft,
 }: {
   heading: string
   affected: AffectedRoadmaps
+  /** Whether its heading counts them, as beside item counts (STY-246 D11). */
+  counted: boolean
   notInDraft?: ReadonlySet<Roadmap> | undefined
 }) {
   const { t } = useTranslation()
@@ -162,7 +177,12 @@ function RoadmapGroup({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1.5">
       <h3 id={headingId} className="font-bold">
-        {heading}
+        {counted
+          ? t("roadmaps.sharedLists.counted", {
+              name: heading,
+              total: countOf(affected),
+            })
+          : heading}
       </h3>
       <ul className="flex list-disc flex-col gap-1.5 pl-5">
         {roadmaps.toSorted(titleOrder(language)).map((roadmap) => (

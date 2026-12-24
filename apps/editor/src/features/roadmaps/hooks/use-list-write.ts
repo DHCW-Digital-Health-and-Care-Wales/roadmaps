@@ -5,7 +5,10 @@ import type {
   NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
-import type { NewOrganisationOutcome } from "@/domain/roadmap/organisation-changes"
+import type {
+  NewOrganisationOutcome,
+  OrganisationChangeOutcome,
+} from "@/domain/roadmap/organisation-changes"
 import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
 
 import { useListsAdminRepository } from "../lists-admin-repository-context"
@@ -24,6 +27,7 @@ type ListWriteOutcome =
   | NewCategoryOutcome
   | CategoryChangeOutcome
   | NewOrganisationOutcome
+  | OrganisationChangeOutcome
 
 /**
  * A list write's mutation key in the tab's scope, so the page can tell one is under way

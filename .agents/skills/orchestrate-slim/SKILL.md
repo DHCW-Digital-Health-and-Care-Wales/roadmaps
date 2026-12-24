@@ -11,7 +11,7 @@ top-level thread per item. In each, delegate delivery to a fresh agent using
 When an item gets its own worktree, launch it with `t3_thread_launch` and
 `workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",
 startFromOrigin: true }`. To stack, set `baseRef` to the prerequisite's local branch and
-`startFromOrigin: false`. Naming the new branch `origin/main` hides the remote one.
+`startFromOrigin: false`.
 
 Keep each item to its own independently reviewed PR. Leave PRs open for me by default.
 Only monitor, merge or stack when I authorise it. For monitoring or merging, follow

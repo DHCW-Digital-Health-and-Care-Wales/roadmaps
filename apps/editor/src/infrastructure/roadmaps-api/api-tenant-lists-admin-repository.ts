@@ -30,7 +30,7 @@ interface ApiTenantListsAdminRepositoryOptions {
   tenantSlug: string
 }
 
-/** What changing one tenant's shared lists needs from the API (STY-273, STY-274). */
+/** What changing one tenant's shared lists needs from the API. */
 export class ApiTenantListsAdminRepository implements TenantListsAdminRepository {
   readonly #context: TenantApiContext
 

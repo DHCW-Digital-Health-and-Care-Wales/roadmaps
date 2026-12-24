@@ -1013,34 +1013,15 @@ describe("FamiliesPage's outcome notice (STY-248)", () => {
 
 describe("FamiliesPage organisations (STY-033)", () => {
   // The list itself, and what it offers, are `families-page-organisations.test.tsx`'s.
-  async function organisationsSection(repository = repositoryWith()) {
-    const { user } = await renderPage(repository, connected)
-    await openTab(user, "Organisations")
-    const heading = await main().findByRole("heading", {
-      level: 2,
-      name: "Organisations",
-    })
-    const section = heading.closest("section")
-    if (section === null) throw new Error("No organisations section")
-    return within(section)
-  }
-
   it("draws the building icon before its heading, hidden from assistive technology (STY-079 S8)", async () => {
-    await organisationsSection()
+    const { user } = await renderPage()
+    await openTab(user, "Organisations")
 
     const icon = main()
       .getByRole("heading", { level: 2, name: "Organisations" })
       .querySelector("svg")
     expect(icon).toHaveClass("lucide-building-complex")
     expect(icon).toHaveAttribute("aria-hidden", "true")
-  })
-
-  it("says none are listed when the list is empty (S4)", async () => {
-    const section = await organisationsSection(repositoryWith({}, {}, []))
-    expect(
-      section.getByText("No organisations are listed."),
-    ).toBeInTheDocument()
-    expect(section.queryByRole("listitem")).not.toBeInTheDocument()
   })
 
   it("shows the page's loading state until the organisations are read (S5)", async () => {

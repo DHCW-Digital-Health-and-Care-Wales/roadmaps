@@ -133,7 +133,6 @@ export function CategoriesSection({
         <ListOutcomeNotice
           ref={noticeRef}
           notice={notice}
-          gone={t("roadmaps.families.categories.gone")}
           onDismiss={dismissNotice}
         />
       )}

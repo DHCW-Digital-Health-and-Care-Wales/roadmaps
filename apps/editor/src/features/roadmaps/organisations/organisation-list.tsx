@@ -21,7 +21,7 @@ export interface OrganisationListProps {
 }
 
 /**
- * The organisations with all they hold, All Wales first, then by the full name in the
+ * The organisations with all they hold, national ones first, then by the full name in the
  * interface's language (ADR-014), each text in that language with the other under it: a
  * table from a tablet's width, and on a phone a card each that says the same (STY-246 D12).
  */

@@ -11,6 +11,7 @@ export function useAddOrganisation() {
     ...useListWriteOptions({
       kind: "organisation",
       reads: ["organisations"],
+      // As every organisation write does, though this renames nothing (STY-246 D14).
       marksSnapshots: true,
     }),
     mutationFn: (input: OrganisationInput) =>

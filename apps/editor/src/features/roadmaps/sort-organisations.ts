@@ -8,7 +8,7 @@ import type { Organisation } from "@/domain/roadmap/organisation"
 import { textOrder } from "./title-order"
 
 /**
- * The order every screen shows organisations in (ADR-014): the national one first, then
+ * The order every screen shows organisations in (ADR-014): national ones first, then
  * by `label`, the text that screen shows for each, as people read `language`
  * (`textOrder`), then by ID. The repository promises no order, so a screen sorts what it
  * was given; `organisations` is not changed.

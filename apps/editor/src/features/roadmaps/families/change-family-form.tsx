@@ -139,7 +139,10 @@ export function ChangeFamilyForm({
               })
               return
             case "family-not-found":
-              onDone({ kind: "gone" })
+              onDone({
+                kind: "gone",
+                messageKey: "roadmaps.families.notice.gone",
+              })
               return
             case "members-changed":
               confirm({
@@ -208,7 +211,7 @@ export function ChangeFamilyForm({
           )
         },
         onGone: () => {
-          onDone({ kind: "gone" })
+          onDone({ kind: "gone", messageKey: "roadmaps.families.notice.gone" })
         },
         onError: fail,
       },

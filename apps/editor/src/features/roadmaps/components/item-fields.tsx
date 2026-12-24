@@ -36,7 +36,7 @@ export interface ItemFieldsProps {
  * Each field an item has but its title, under a label, with no empty labels, each cut
  * after three lines with "Show more" to read the rest (STY-066): as a card shows them,
  * and an opened row of the compact view (STY-067 S6, S7). Text keeps its line breaks;
- * its organisations show by short name, the national one first (ADR-014). Nothing
+ * its organisations show by short name, national ones first (ADR-014). Nothing
  * where the item has no field.
  */
 export function ItemFields({

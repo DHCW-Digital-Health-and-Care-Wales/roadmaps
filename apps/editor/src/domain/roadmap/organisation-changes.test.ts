@@ -36,7 +36,7 @@ const problemsOf = (
   organisations: readonly Organisation[] = [],
 ) => checkOrganisationInput({ ...DENTAL, ...over }, organisations).problems
 
-describe("checkOrganisationInput (STY-246 S1, D5)", () => {
+describe("checkOrganisationInput (STY-246 S1, D14)", () => {
   it("collapses the white space in all six texts, as the API does", () => {
     const spaced = text(" A \t b\u00a0", "\u3000C  d ")
 
@@ -186,6 +186,8 @@ describe("shortNameListed (STY-246 D13)", () => {
     [text(" mid  WALES"), true],
     [text("Powys", "Canolbarth Cymru"), true],
     [text("Canolbarth Cymru"), true],
+    // Welsh of white space alone is none, so the English shows in its place.
+    [text("Canolbarth Cymru", "  "), true],
     [text("Mid Wales Trust"), false],
     [text(" "), false],
   ])("of %j is %s", (shortName, shared) => {

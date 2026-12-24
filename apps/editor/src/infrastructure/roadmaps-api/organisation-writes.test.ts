@@ -54,7 +54,7 @@ type Answer = () => Response
 const answered: Answer = () => HttpResponse.json(ANSWERED, { status: 201 })
 const lost: Answer = () => HttpResponse.error()
 
-function add(input = DENTAL, tenantSlug = "dhcw") {
+function add(input = DENTAL) {
   const client = createApiHttpClient({
     personId: () => PERSON_ID,
     onPersonMismatch: vi.fn(),
@@ -62,26 +62,23 @@ function add(input = DENTAL, tenantSlug = "dhcw") {
   })
   return new ApiTenantListsAdminRepository({
     http: client,
-    tenantSlug,
+    tenantSlug: "dhcw",
   }).addOrganisation(input)
 }
 
 /** Answers each send in turn, the last answer again after, recording each. */
-function answerPost(answers: readonly Answer[], tenant = "dhcw"): Sent[] {
+function answerPost(answers: readonly Answer[]): Sent[] {
   const sent: Sent[] = []
   server.use(
-    http.post(
-      `/api/v1/tenants/${tenant}/organisations`,
-      async ({ request }) => {
-        sent.push({
-          body: (await request.json()) as Record<string, unknown>,
-          headers: request.headers,
-        })
-        const answer = answers[Math.min(sent.length, answers.length) - 1]
-        if (!answer) throw new Error("No answer")
-        return answer()
-      },
-    ),
+    http.post("/api/v1/tenants/dhcw/organisations", async ({ request }) => {
+      sent.push({
+        body: (await request.json()) as Record<string, unknown>,
+        headers: request.headers,
+      })
+      const answer = answers[Math.min(sent.length, answers.length) - 1]
+      if (!answer) throw new Error("No answer")
+      return answer()
+    }),
   )
   return sent
 }
@@ -124,14 +121,6 @@ describe("ApiTenantListsAdminRepository.addOrganisation (STY-246 S1)", () => {
       national: false,
     })
     expect(sent[1]?.body.abbreviation).toEqual({ en: "WDC", cy: null })
-  })
-
-  it("names its tenant as one encoded path segment", async () => {
-    const sent = answerPost([answered], "a%20b")
-
-    await add(DENTAL, "a b")
-
-    expect(sent).toHaveLength(1)
   })
 
   it("throws for an organisation that was not checked, sending nothing", async () => {

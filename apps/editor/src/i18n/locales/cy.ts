@@ -1447,7 +1447,7 @@ export const cy = {
         organisationIds: "Sefydliadau",
         details: "Manylion (Saesneg)",
       },
-      organisationChoice: "{{shortName}} ({{abbreviation}})",
+      organisationChoice: "<shortName /> (<abbreviation />)",
       unknownOrganisations_zero:
         "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       unknownOrganisations_one:
@@ -2514,7 +2514,6 @@ export const cy = {
         preview: {
           title: "Rhagolwg",
           empty: "Rhowch enw byr Saesneg i weld sut y bydd yn ymddangos.",
-          label: "<name /> (<abbreviation />)",
           fallback: "Yn defnyddio'r Saesneg lle nad oes Cymraeg",
           note: "Fel hyn y bydd yn ymddangos wrth ddewis sefydliadau eitem. Dim ond yr enw byr sydd ar gardiau eitemau.",
         },

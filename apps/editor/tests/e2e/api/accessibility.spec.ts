@@ -208,7 +208,7 @@ for (const theme of THEMES) {
       })
     }
 
-    test("the organisations, then one being added, wrong, then with a shared short name and its preview, on a desktop and a phone (STY-246)", async ({
+    test("the organisations, then one being added, wrong, then with a shared short name and its preview, then refused, on a desktop and a phone (STY-246)", async ({
       page,
       api,
     }) => {
@@ -240,6 +240,27 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expect(form.getByText(/^Uses English/)).toBeVisible()
       await expectAccessible(page, theme)
+
+      // Refused from the foot of a long form on a phone, it says why where it can be seen.
+      await page.route("**/api/v1/tenants/dhcw/organisations", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              status: 409,
+              json: {
+                code: "organisation.limit_reached",
+                detail: "Full",
+                params: {},
+              },
+            })
+          : route.fallback(),
+      )
+      await field("Full name", "English").fill("Eye Care Wales")
+      await page.setViewportSize({ width: 375, height: 667 })
+      await form.getByText("Display preview").scrollIntoViewIfNeeded()
+      await expect(field("Full name", "English")).not.toBeInViewport()
+      await form.getByRole("button", { name: "Add organisation" }).click()
+      await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 })
+      await expectNoAxeViolations(page, theme)
     })
 
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({

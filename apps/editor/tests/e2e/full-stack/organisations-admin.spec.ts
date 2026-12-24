@@ -4,7 +4,7 @@ import { openAddItemDialog } from "../fixtures/form-dialogs"
 import { addRoadmapAs } from "./fixtures/roadmaps"
 import { IWAN, expect, test } from "./fixtures/test"
 
-// An Admin adds an organisation through the real API (STY-246 S5), in Cwm Aur, under
+// An Admin adds an organisation through the real API (STY-246 S4), in Cwm Aur, under
 // names new to each attempt, so parallel specs and CI's retries never meet them; the
 // seed's organisations are never changed. The form's rules are held by
 // `families-page-organisations.test.tsx`.

@@ -1,5 +1,3 @@
-import { collapseWhiteSpace } from "@/lib/text"
-
 import {
   checkListName,
   englishNameListed,
@@ -7,6 +5,7 @@ import {
   type ListNameProblems,
 } from "./list-entry-name"
 import {
+  collapseText,
   CONTENT_LANGUAGES,
   localise,
   type ContentLanguage,
@@ -169,8 +168,9 @@ function sharedIn(
   text: LocalisedText,
   others: readonly LocalisedText[],
 ): ContentLanguage[] {
+  const collapsed = collapseText(text)
   return CONTENT_LANGUAGES.filter((language) => {
-    const shown = collapseWhiteSpace(localise(text, language)).toLowerCase()
+    const shown = localise(collapsed, language).toLowerCase()
     return (
       shown !== "" &&
       others.some(
@@ -180,6 +180,11 @@ function sharedIn(
   })
 }
 
+/** An abbreviation as an organisation holds it: blank in English, it has none. */
+export function abbreviationOf(abbreviation: LocalisedText) {
+  return abbreviation.en === "" ? null : abbreviation
+}
+
 /** The organisation `input`, once checked, adds under `id`. */
 export function organisationOf(
   id: string,
@@ -187,7 +192,7 @@ export function organisationOf(
 ): Organisation {
   return {
     id,
-    abbreviation: abbreviation.en === "" ? null : abbreviation,
+    abbreviation: abbreviationOf(abbreviation),
     shortName,
     name,
     national,

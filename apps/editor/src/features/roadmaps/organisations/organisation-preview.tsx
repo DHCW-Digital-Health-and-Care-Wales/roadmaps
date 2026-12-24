@@ -2,12 +2,16 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { LanguageTag } from "@/components/layout/language-tag"
 import {
+  collapseText,
   CONTENT_LANGUAGES,
   type ContentLanguage,
   type LocalisedText,
 } from "@/domain/roadmap/localised-text"
-import { organisationLabel } from "@/domain/roadmap/organisation"
-import { collapseWhiteSpace } from "@/lib/text"
+import {
+  organisationLabel,
+  type Organisation,
+} from "@/domain/roadmap/organisation"
+import { abbreviationOf } from "@/domain/roadmap/organisation-changes"
 
 import { WrittenText } from "../components/content-text"
 
@@ -28,8 +32,8 @@ export function OrganisationPreview({
 }: OrganisationPreviewProps) {
   const { t } = useTranslation()
   const typed = {
-    shortName: collapsed(shortName),
-    abbreviation: collapsed(abbreviation),
+    shortName: collapseText(shortName),
+    abbreviation: abbreviationOf(collapseText(abbreviation)),
   }
   return (
     <div className="flex flex-col gap-2 border p-4">
@@ -57,7 +61,9 @@ export function OrganisationPreview({
 function PreviewLine({
   language,
   ...typed
-}: OrganisationPreviewProps & { language: ContentLanguage }) {
+}: Pick<Organisation, "shortName" | "abbreviation"> & {
+  language: ContentLanguage
+}) {
   const { t } = useTranslation()
   const { shortName, abbreviation } = organisationLabel(typed, language)
   const name = (
@@ -72,9 +78,9 @@ function PreviewLine({
       <span className="min-w-0 wrap-anywhere">
         {abbreviation ? (
           <Trans
-            i18nKey="roadmaps.families.organisations.preview.label"
+            i18nKey="roadmaps.edit.organisationChoice"
             components={{
-              name,
+              shortName: name,
               abbreviation: (
                 <WrittenText
                   written={abbreviation.language}
@@ -97,8 +103,4 @@ function PreviewLine({
       </span>
     </p>
   )
-}
-
-function collapsed({ en, cy }: LocalisedText): LocalisedText {
-  return { en: collapseWhiteSpace(en), cy: collapseWhiteSpace(cy) }
 }

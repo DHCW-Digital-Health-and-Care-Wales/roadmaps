@@ -1,3 +1,5 @@
+import { collapseWhiteSpace } from "@/lib/text"
+
 /** A language roadmap content can be written in. */
 export type ContentLanguage = "en" | "cy"
 
@@ -35,4 +37,9 @@ export function localise(
   language: ContentLanguage,
 ): string {
   return resolve(text, language).text
+}
+
+/** `text` as `collapseWhiteSpace` leaves it in each language. */
+export function collapseText({ en, cy }: LocalisedText): LocalisedText {
+  return { en: collapseWhiteSpace(en), cy: collapseWhiteSpace(cy) }
 }

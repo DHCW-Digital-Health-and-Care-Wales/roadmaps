@@ -1524,10 +1524,11 @@ export const en = {
       /**
        * One checkbox of the form's organisations: "Cardiff and Vale (CAVUHB)" (STY-034),
        * or its short name alone when it has no abbreviation or the two are the same
-       * (STY-272). The whole label is marked in the short name's language (ADR-008), so
-       * neither catalogue adds a word to the placeholders and punctuation.
+       * (STY-272), and its preview when one is added (STY-246). The whole label is marked
+       * in the short name's language (ADR-008), so neither catalogue adds a word to the
+       * names and punctuation.
        */
-      organisationChoice: "{{shortName}} ({{abbreviation}})",
+      organisationChoice: "<shortName /> (<abbreviation />)",
       /**
        * Organisations the item names that the list doesn't hold, comma separated
        * ("CAVHB, Mars"): publishing a changed choice drops them (STY-034 S4).
@@ -2588,7 +2589,6 @@ export const en = {
           title: "Display preview",
           /** Until there is an English short name. */
           empty: "Enter an English short name to see how it will show.",
-          label: "<name /> (<abbreviation />)",
           /** Beside the Welsh line, when any of it is the English. */
           fallback: "Uses English where there's no Welsh",
           note: "This is how it shows when choosing an item's organisations. Item cards show only the short name.",

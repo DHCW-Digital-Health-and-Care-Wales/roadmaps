@@ -28,6 +28,7 @@ import type { TagInUse } from "../editing/item-tags"
 import type { PublishAction } from "../editing/pending-changes-store"
 import { TagList } from "../editing/tag-list"
 import { localiseDetails } from "../localise-details"
+import { AS_PLAIN_WORDS } from "../plain-words"
 import { shortNamesOf, sortOrganisations } from "../sort-organisations"
 
 /** Fields that hold paragraphs; the others are one line unless they already break. */
@@ -180,6 +181,7 @@ export function ItemForm({
           ? t("roadmaps.edit.organisationChoice", {
               shortName: shortName.text,
               abbreviation: abbreviation.text,
+              ...AS_PLAIN_WORDS,
             })
           : shortName.text,
         // A label takes one `lang`, the short name's, whatever its abbreviation's

@@ -118,13 +118,17 @@ unchanged (`ADR-014`), and so are the API and its migrations.
   `CHO-143`'s replay table that _Tests_ lists are the same for every write, and stay in
   `settle-write.test.ts`, as the epic's `delivery-notes.md` says.
 - **Organisations have a page suite of their own** (`families-page-organisations.test.tsx`),
-  and a write made offline or let go of is tested once for every list, in
-  `use-list-write.test.tsx`.
+  and what every list shares is tested once: a write made offline or let go of in
+  `use-list-write.test.tsx`, and a form submitted once the session has ended in the
+  families and categories suites. The phone's cards, built from the table's own parts, are
+  checked in English alone.
 - **The full-stack spec meets one refusal from the API itself**, an abbreviation taken as the
   Welsh screens show it, whose `params` the editor parses. The name in use is then refused by
   the form's own check, since a refused write reads the list again.
 - **`useListWriteOptions` calls its snapshot option `marksSnapshots`**, formerly
   `changesEntry`: an added organisation marks them too (D14), though it changes no entry.
+- **A list form's failure notice scrolls into view as it appears**, for families and
+  categories too: this form is long enough to be submitted with its top out of sight.
 - **Google Sheets mode shows the table too**, with the short names, Welsh and national badge it
   didn't before. It still changes nothing.
 
@@ -144,6 +148,8 @@ Paths are from `apps/editor/src/`.
   `OrganisationList`, and `Change` to its phone cards.
 - **`ListSectionHeader`** (`features/roadmaps/shared-lists/`) is each list's heading, with Add
   or the note of who can change it. `BilingualFieldset` takes a `hint`, said politely.
+- **`useOrganisationInputCheck`** is the form's check, for Add and Change alike, and a notice
+  that an entry has gone carries its own words (`messageKey`), to which `STY-275` adds one.
 - **`organisationLabel`** (`domain/roadmap/organisation.ts`) is what an item's form calls an
   organisation, without an abbreviation that repeats the short name.
 - **A name or abbreviation a retired organisation holds is refused in neutral words** until

@@ -143,7 +143,6 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
         <ListOutcomeNotice
           ref={noticeRef}
           notice={notice}
-          gone={t("roadmaps.families.notice.gone")}
           onDismiss={dismissNotice}
         />
       )}

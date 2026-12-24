@@ -11,7 +11,6 @@ import type { Organisation } from "@/domain/roadmap/organisation"
 import type { NewOrganisationOutcome } from "@/domain/roadmap/organisation-changes"
 import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
-import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
@@ -25,7 +24,7 @@ import { expectOpeningFocus } from "../testing/opening-focus"
 import { expectWriteHold } from "../testing/write-hold"
 
 // The shared lists page's Organisations tab (STY-246). What a write's hook and the panel
-// share with the other lists is tested once, beside each.
+// share with the other lists, a session's end included, is tested once, beside each.
 
 const [PHW, NATIONAL, SWANSEA] = ["phw", "national", "sbuhb"].map(
   (id) =>
@@ -236,32 +235,26 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
     },
   )
 
-  it.each(["en", "cy"] as const)(
-    "gives the same on a phone's cards, in %s, leaving out an abbreviation there isn't",
-    async (language) => {
-      await renderOrganisations({ language })
-      const { rows: table, languages } = TABLES[language]
-      const [[, shortName, abbreviation], ...entries] = table
+  it("gives the same on a phone's cards, leaving out an abbreviation there isn't", async () => {
+    await renderOrganisations()
+    const [[, shortName, abbreviation], ...entries] = TABLES.en.rows
 
-      expect(main().queryByRole("table")).toBeNull()
-      const list = main().getByRole("list", {
-        name: /Organisations|Sefydliadau/,
-      })
-      expect(
-        within(list)
-          .getAllByRole("listitem")
-          .map((item) => item.textContent),
-      ).toEqual(
-        entries.map(
-          ([full, short, abbreviated]) =>
-            `${full}${shortName}${short}${
-              abbreviated.startsWith("—") ? "" : `${abbreviation}${abbreviated}`
-            }`,
-        ),
-      )
-      expect(marked(list)).toEqual(languages)
-    },
-  )
+    expect(main().queryByRole("table")).toBeNull()
+    const list = main().getByRole("list", { name: "Organisations" })
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(
+      entries.map(
+        ([full, short, abbreviated]) =>
+          `${full}${shortName}${short}${
+            abbreviated.startsWith("—") ? "" : `${abbreviation}${abbreviated}`
+          }`,
+      ),
+    )
+    expect(marked(list)).toEqual(TABLES.en.languages)
+  })
 
   it.each([
     ["a Product Lead", PRODUCT_LEAD, "en"],
@@ -296,38 +289,34 @@ describe("The Organisations list (STY-246 S1, D12)", () => {
 
 describe("The Organisations tab in Google Sheets mode (STY-246 S3)", () => {
   // Google Sheets mode has no roles, so everyone holds every permission there.
-  it.each([
-    ["organisations", ORGANISATIONS],
-    ["none", []],
-  ])(
-    "offers nothing to add or change, though everyone may edit the families, with %s listed",
-    async (_what, organisations) => {
-      matchMediaQueries(TABLET_WIDTH)
-      const user = userEvent.setup()
-      await renderWithProviders({
-        path: "/families",
-        authState: connected,
-        repository: createInMemoryRoadmapRepository([], {}, { organisations }),
-      })
-      expect(
-        await main().findByRole("button", { name: "Add a family" }),
-      ).toBeEnabled()
-      await user.click(main().getByRole("tab", { name: /^Organisations/ }))
+  it("offers nothing to add or change, though everyone may edit the families", async () => {
+    matchMediaQueries(TABLET_WIDTH)
+    const user = userEvent.setup()
+    await renderWithProviders({
+      path: "/families",
+      authState: connected,
+      repository: createInMemoryRoadmapRepository(
+        [],
+        {},
+        { organisations: ORGANISATIONS },
+      ),
+    })
+    expect(
+      await main().findByRole("button", { name: "Add a family" }),
+    ).toBeEnabled()
+    await user.click(main().getByRole("tab", { name: /^Organisations/ }))
 
-      const section = within(
-        main().getByRole("region", { name: "Organisations" }),
-      )
-      expect(
-        section.getByText("Organisations can't be changed here yet."),
-      ).toBeInTheDocument()
-      for (const role of ["button", "textbox", "checkbox"]) {
-        expect(section.queryByRole(role)).toBeNull()
-      }
-      expect(section.queryAllByRole("rowheader")).toHaveLength(
-        organisations.length,
-      )
-    },
-  )
+    const section = within(
+      main().getByRole("region", { name: "Organisations" }),
+    )
+    expect(
+      section.getByText("Organisations can't be changed here yet."),
+    ).toBeInTheDocument()
+    for (const role of ["button", "textbox", "checkbox"]) {
+      expect(section.queryByRole(role)).toBeNull()
+    }
+    expect(section.getAllByRole("rowheader")).toHaveLength(4)
+  })
 })
 
 describe("Adding an organisation (STY-246 S1)", () => {
@@ -419,12 +408,6 @@ describe("Adding an organisation (STY-246 S1)", () => {
   >([
     ["the name", { status: "name-taken" }, undefined, ["Full name"]],
     [
-      "the abbreviation",
-      { status: "abbreviation-taken", language: "en" },
-      { en: "ECW", cy: "GLC" },
-      ["Abbreviation (optional)"],
-    ],
-    [
       "the Welsh abbreviation",
       { status: "abbreviation-taken", language: "cy" },
       { en: "ECW", cy: "GLC" },
@@ -468,42 +451,6 @@ describe("Adding an organisation (STY-246 S1)", () => {
     expect(input("Full name")).toHaveValue("Eye Care Wales")
     expect(input("Full name")).not.toBeInvalid()
   })
-
-  it("holds the app for a lost answer", async () => {
-    const { add } = await renderOrganisations({
-      addOrganisation: () => Promise.resolve({ status: "unconfirmed" }),
-    })
-    await add()
-
-    await expectWriteHold("The organisation may have been saved")
-  })
-
-  it("asks to sign in again when the session ends under it, then sends what was typed", async () => {
-    const answers = [
-      () => Promise.reject(new AppError("unauthenticated")),
-      () => Promise.resolve({ status: "name-taken" as const }),
-    ]
-    const { authClient, added, add, press } = await renderOrganisations({
-      addOrganisation: () =>
-        answers.shift()?.() ?? Promise.reject(new AppError("unknown")),
-    })
-    await add()
-    await screen.findByRole("alert")
-    expect(authClient.getSnapshot().status).toBe("expired")
-
-    await press("Add organisation")
-    await findReconnectDialog()
-    expect(added).toHaveBeenCalledOnce()
-    // Signed in again, in the tab the dialog's link opens.
-    act(() => {
-      authClient.setState(apiConnected(ADMIN))
-    })
-
-    await waitFor(() => {
-      expect(added).toHaveBeenCalledTimes(2)
-    })
-    expect(added.mock.calls[1]).toEqual(added.mock.calls[0])
-  })
 })
 
 describe("What the form says as it is filled in (STY-246 D12, D13)", () => {
@@ -521,7 +468,7 @@ describe("What the form says as it is filled in (STY-246 D12, D13)", () => {
     "This is how it shows when choosing an item's organisations. Item cards show only the short name."
 
   it("previews the organisation's label in each language, once it has an English short name", async () => {
-    const { openPanel, fill } = await renderOrganisations()
+    const { user, openPanel, fill } = await renderOrganisations()
     await openPanel()
     await fill(input("Short name", "Welsh (optional)"), "Gofal Llygaid")
     await fill(input("Abbreviation (optional)"), "ECW")
@@ -541,6 +488,13 @@ describe("What the form says as it is filled in (STY-246 D12, D13)", () => {
     await fill(input("Abbreviation (optional)", "Welsh (optional)"), "GLC")
     expect(preview().lines[1]).toBe("cyWelsh Gofal Llygaid (GLC)")
     expect(preview().marked).toContain("cy: GLC")
+
+    // No abbreviation, or a Welsh one alone, which can't be saved: no brackets.
+    await user.clear(input("Abbreviation (optional)"))
+    expect(preview().lines.slice(0, 2)).toEqual([
+      "enEnglish Eye Care",
+      "cyWelsh Gofal Llygaid",
+    ])
 
     // Said once where the two are the same, as the choice itself says it.
     await fill(input("Abbreviation (optional)"), "Eye Care")

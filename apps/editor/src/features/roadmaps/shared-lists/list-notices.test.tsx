@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react"
 import { createRef } from "react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { AuthMode } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
@@ -11,7 +11,7 @@ import { connected } from "@/test/connected-state"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import { marked } from "../testing/marked"
-import { ListOutcomeNotice } from "./list-notices"
+import { ListLimitReached, ListOutcomeNotice } from "./list-notices"
 
 function renderNotice(
   kind: "added" | "changed" | "changedPublic",
@@ -24,7 +24,6 @@ function renderNotice(
       <ListOutcomeNotice
         ref={createRef()}
         notice={{ kind, name }}
-        gone="Gone"
         onDismiss={() => undefined}
       />
     </AuthProvider>,
@@ -77,4 +76,20 @@ describe("ListOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
       expect(marked(notice)).toEqual(expected)
     },
   )
+})
+
+describe("a form's notice (STY-246 S1)", () => {
+  it("is scrolled into view as it appears, above a form scrolled to its save button", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView")
+    renderWithI18n(
+      <ListLimitReached
+        title="Full"
+        description="Ask for more."
+        onDismiss={() => undefined}
+      />,
+    )
+
+    expect(scroll.mock.contexts).toEqual([screen.getByRole("alert")])
+    scroll.mockRestore()
+  })
 })

@@ -4,7 +4,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import type { RefObject } from "react"
-import { Trans } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { PinnedFoot } from "@/components/layout/pinned-foot"
@@ -16,16 +16,21 @@ import { ContentText } from "../components/content-text"
 import { useFailureMessages, type WriteSubject } from "../failure-messages"
 import { usePublishTimingKey } from "../publish-timing-key"
 
-/** What a list write did, naming the entry as it is now, or that it had gone. */
+/**
+ * What a list write did, naming the entry as it is now, or that it had gone, in its list's
+ * own words.
+ */
 export type ListNotice =
   | { kind: "added" | "changed" | "changedPublic"; name: LocalisedText }
-  | { kind: "gone" }
+  | {
+      kind: "gone"
+      messageKey:
+        "roadmaps.families.notice.gone" | "roadmaps.families.categories.gone"
+    }
 
 export interface ListOutcomeNoticeProps {
   ref: RefObject<HTMLDivElement | null>
   notice: ListNotice
-  /** That the entry is no longer listed, in its list's own words: only a change can find it so. */
-  gone?: string
   onDismiss: () => void
 }
 
@@ -38,9 +43,9 @@ export interface ListOutcomeNoticeProps {
 export function ListOutcomeNotice({
   ref,
   notice,
-  gone,
   onDismiss,
 }: ListOutcomeNoticeProps) {
+  const { t } = useTranslation()
   const timingKey = usePublishTimingKey()
   const done = notice.kind !== "gone"
   const dwell = useNoticeDwell(done, onDismiss)
@@ -59,7 +64,7 @@ export function ListOutcomeNotice({
         >
           <p className="wrap-anywhere">
             {notice.kind === "gone" ? (
-              gone
+              t(notice.messageKey)
             ) : (
               <Trans
                 i18nKey={
@@ -75,6 +80,14 @@ export function ListOutcomeNotice({
       }
     />
   )
+}
+
+/**
+ * Shows a form's notice as it appears: a long form's save button is in reach while the
+ * top, where its notices are, is scrolled out of view (STY-246). Focus stays on the button.
+ */
+function reveal(notice: HTMLElement | null) {
+  notice?.scrollIntoView({ block: "nearest" })
 }
 
 export interface ListWriteFailedProps {
@@ -95,6 +108,7 @@ export function ListWriteFailed({
   const failures = useFailureMessages()
   return (
     <DismissibleNotice
+      ref={reveal}
       role="alert"
       variant="destructive"
       Icon={CircleAlertIcon}
@@ -120,6 +134,7 @@ export function ListLimitReached({
 }: ListLimitReachedProps) {
   return (
     <DismissibleNotice
+      ref={reveal}
       role="alert"
       variant="warning"
       Icon={TriangleAlertIcon}

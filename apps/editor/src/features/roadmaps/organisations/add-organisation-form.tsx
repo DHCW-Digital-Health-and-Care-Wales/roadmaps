@@ -5,9 +5,7 @@ import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   abbreviationField,
-  checkOrganisationInput,
   shortNameListed,
-  type OrganisationField,
   type OrganisationInput,
 } from "@/domain/roadmap/organisation-changes"
 import { toAppError, type AppError } from "@/lib/errors"
@@ -18,18 +16,8 @@ import {
   ListWriteFailed,
   type ListNotice,
 } from "../shared-lists/list-notices"
-import { useInputCheck } from "../shared-lists/use-input-check"
 import { OrganisationForm } from "./organisation-form"
-
-/** The form's inputs, in the order they are filled in. */
-const FIELDS: readonly OrganisationField[] = [
-  "nameEn",
-  "nameCy",
-  "shortNameEn",
-  "shortNameCy",
-  "abbreviationEn",
-  "abbreviationCy",
-]
+import { useOrganisationInputCheck } from "./use-organisation-input-check"
 
 const BLANK: OrganisationInput = {
   name: { en: "", cy: "" },
@@ -59,10 +47,8 @@ export function AddOrganisationForm({
   const { t } = useTranslation()
   const titleId = useId()
   const add = useAddOrganisation()
-  const { problems, focusRequest, check, refuse } = useInputCheck(
-    FIELDS,
-    (typed: OrganisationInput) => checkOrganisationInput(typed, organisations),
-  )
+  const { problems, focusRequest, check, refuse } =
+    useOrganisationInputCheck(organisations)
   const [values, setValues] = useState(BLANK)
   /** Why the last attempt wrote nothing, where no field is at fault. */
   const [failure, setFailure] = useState<AppError | "limit-reached" | null>(

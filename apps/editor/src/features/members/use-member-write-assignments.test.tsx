@@ -1,7 +1,10 @@
 import { act, waitFor } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 
-import { apiConnected } from "@/domain/auth/testing/test-api-session"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
@@ -402,6 +405,67 @@ it("says the member has gone when the members read after a not-found no longer l
 
   expect(result.current.problem).toBeUndefined()
   expect(result.current.notice).toEqual({ kind: "memberGone", name: "Nia" })
+})
+
+/** Assigns `APP`, then leaves `NOTES` unconfirmed, its replay refused so. */
+const stoppedAtNotes = (replayRefused: "forbidden" | "not-found"): Writes => ({
+  assignLead: (roadmap) =>
+    Promise.resolve(
+      roadmap === APP
+        ? { status: "assigned" }
+        : { status: "unconfirmed", replayRefused },
+    ),
+})
+
+it.each(["forbidden", "not-found"] as const)(
+  "checks the session when an assignment's replay was refused as %s, still saying it isn't confirmed (CHO-143 S1)",
+  async (replayRefused) => {
+    const { submit, result, authClient } = setup(stoppedAtNotes(replayRefused))
+
+    await submit(save(nia, { assign: [APP, NOTES] }))
+
+    expect(authClient.refreshSession).toHaveBeenCalledOnce()
+    expect(result.current.problem).toEqual({
+      kind: "assignments",
+      role: null,
+      saved: { assign: [APP], unassign: [] },
+      failed: { roadmap: NOTES, write: "assign", why: "unconfirmed" },
+    })
+    expect(result.current.notice).toBeNull()
+  },
+)
+
+it.each(["forbidden", "not-found"] as const)(
+  "says the member has gone when an assignment's replay was refused as %s and the members no longer list them (CHO-143 S1, STY-169 D7)",
+  async (replayRefused) => {
+    let listed = [me, nia, huw]
+    const { submit, result } = setup(stoppedAtNotes(replayRefused), {
+      listMembers: () => Promise.resolve(listed),
+    })
+    listed = [me, huw]
+
+    await submit(save(nia, { assign: [APP, NOTES] }))
+
+    expect(result.current.problem).toBeUndefined()
+    expect(result.current.notice).toEqual({ kind: "memberGone", name: "Nia" })
+  },
+)
+
+it("says nothing when an assignment's replay was refused and the session shows the person's own membership ended (CHO-143 S1)", async () => {
+  const { submit, result, authClient } = setup(stoppedAtNotes("not-found"))
+  vi.mocked(authClient.refreshSession).mockImplementation(() => {
+    authClient.setState(
+      apiConnected(
+        createTestApiSession({ ...MANAGER_SESSION, memberships: [] }),
+      ),
+    )
+    return Promise.resolve()
+  })
+
+  await submit(save(nia, { assign: [APP, NOTES] }))
+
+  expect(result.current.problem).toBeUndefined()
+  expect(result.current.notice).toBeNull()
 })
 
 it("lets a 401 reach the query client, which ends the session, keeping the panel open (ADR-018)", async () => {

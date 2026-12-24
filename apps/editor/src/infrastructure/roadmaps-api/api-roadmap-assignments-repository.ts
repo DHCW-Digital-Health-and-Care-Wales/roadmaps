@@ -1,4 +1,5 @@
 import {
+  type ErrorCode,
   zAssignmentWriteResponse,
   zRoadmapAssignmentsResponse,
 } from "@roadmaps/api-types"
@@ -6,13 +7,15 @@ import {
 import type {
   AssignOutcome,
   UnassignOutcome,
+  UnconfirmedAssignment,
 } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
+import { accessRefusal } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
-import { settleWrite } from "./settle-write"
+import { refusalByCode, settleWrite } from "./settle-write"
 
 export interface ApiRoadmapAssignmentsRepositoryOptions {
   http: ApiHttpClient
@@ -21,10 +24,33 @@ export interface ApiRoadmapAssignmentsRepositoryOptions {
 }
 
 /**
+ * Settles an assignment write to `landed`, the status `refusals` names or `unconfirmed`,
+ * with the refusal of its replay that calls for the session to be checked (STY-168 D6).
+ */
+async function settleAssignment<Landed extends string, Refusal extends string>(
+  send: (idempotencyKey: string) => Promise<unknown>,
+  landed: Landed,
+  refusals: Partial<Record<ErrorCode, Refusal>>,
+): Promise<{ status: Landed | Refusal } | UnconfirmedAssignment> {
+  const settled = await settleWrite(send, refusalByCode(refusals))
+  switch (settled.status) {
+    case "answered":
+      return { status: landed }
+    case "refused":
+      return { status: settled.refusal }
+    case "unconfirmed":
+      return {
+        status: "unconfirmed",
+        replayRefused: accessRefusal(settled.error),
+      }
+  }
+}
+
+/**
  * One tenant's roadmap assignments on the API (STY-168 D5): the single tenant-wide read
  * (STY-177) and the writes to one roadmap's leads (STY-167), each roadmap named by the
- * API's id for it, which a listed `Roadmap` holds as `itemsLocation`. A write repeats a
- * lost answer once under the same key, off the write hold (D6).
+ * API's id for it, which a listed `Roadmap` holds as `itemsLocation`. A write is
+ * settled by `settleWrite`, off the write hold (D6).
  */
 export class ApiRoadmapAssignmentsRepository implements RoadmapAssignmentsRepository {
   readonly #http: ApiHttpClient
@@ -57,15 +83,15 @@ export class ApiRoadmapAssignmentsRepository implements RoadmapAssignmentsReposi
     personId: string,
   ): Promise<AssignOutcome> {
     const path = this.#assignmentPath(roadmap, personId)
-    const { status } = await settleWrite(
+    return settleAssignment(
       (idempotencyKey) =>
         this.#http.put(path, zAssignmentWriteResponse, { idempotencyKey }),
+      "assigned",
       {
         "assignment.not_eligible": "not-eligible",
         "request.not_found": "not-found",
       } as const,
     )
-    return { status: status === "answered" ? "assigned" : status }
   }
 
   async unassignLead(
@@ -73,12 +99,12 @@ export class ApiRoadmapAssignmentsRepository implements RoadmapAssignmentsReposi
     personId: string,
   ): Promise<UnassignOutcome> {
     const path = this.#assignmentPath(roadmap, personId)
-    const { status } = await settleWrite(
+    return settleAssignment(
       (idempotencyKey) =>
         this.#http.delete(path, zAssignmentWriteResponse, { idempotencyKey }),
+      "unassigned",
       { "request.not_found": "not-found" } as const,
     )
-    return { status: status === "answered" ? "unassigned" : status }
   }
 
   #assignmentPath(roadmap: Pick<Roadmap, "itemsLocation">, personId: string) {

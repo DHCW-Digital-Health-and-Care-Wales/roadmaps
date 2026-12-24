@@ -428,11 +428,6 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
       () => errorEnvelope(409, "roadmap.snapshot_unreadable"),
       { kind: "unknown", status: 409, retryable: false },
     ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ published: true }),
-      { kind: "invalid-response", retryable: false },
-    ],
   ])("rejects %s, sending it once", async (_name, answer, expected) => {
     const repository = repositoryFor()
     const sent = answerStateWrite(answer)
@@ -533,6 +528,17 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
     expect(sent).toHaveLength(2)
     expect(reads).toEqual([])
   })
+
+  it.each(STATE_WRITES)(
+    "%s: is unconfirmed when the replay finds no roadmap, retired since the write may have landed (CHO-143 S1)",
+    async (_name, change) => {
+      loseFirstAnswer(() => errorEnvelope(404, "request.not_found"))
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "unconfirmed" })
+    },
+  )
 
   it("is unconfirmed when the replay is lost too, sending it no more", async () => {
     const repository = repositoryFor()

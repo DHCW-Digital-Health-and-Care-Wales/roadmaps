@@ -800,6 +800,29 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
     ])
   })
 
+  it("doesn't say a change went unsaved when nothing confirmed it, though others saved (CHO-143 S1)", async () => {
+    const { user } = await renderMembers({
+      writes: {
+        assignLead: vi
+          .fn<RoadmapAssignmentsRepository["assignLead"]>()
+          .mockResolvedValueOnce({ status: "assigned" })
+          .mockResolvedValue({ status: "unconfirmed" }),
+      },
+    })
+    const panel = await openManage(user, "Nia Williams")
+    await checklistHeading(panel)
+    await user.click(panel.getByRole("checkbox", { name: "NHS Wales App" }))
+    await user.click(panel.getByRole("checkbox", { name: "Patient messaging" }))
+
+    await user.click(saveButton(panel))
+
+    const alert = await panel.findByText(/^We couldn't confirm the change to/)
+    expect(alert.closest("[role=alert]")).toHaveTextContent(
+      "Assigned: NHS Wales App.",
+    )
+    expect(panel.queryByText("Not all changes were saved")).toBeNull()
+  })
+
   it("holds what saved when the read after a partial failure fails too, so a retry sends only what is left (D7)", async () => {
     const assignLead = vi
       .fn<RoadmapAssignmentsRepository["assignLead"]>()

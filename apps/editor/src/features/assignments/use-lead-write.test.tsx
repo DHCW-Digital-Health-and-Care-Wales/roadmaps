@@ -291,6 +291,51 @@ it.each(["assign", "unassign"] as const)(
   },
 )
 
+it.each([
+  ["assign", "forbidden"],
+  ["unassign", "not-found"],
+] as const)(
+  "checks the session, reads both again and says an %s is unconfirmed when its replay was refused as %s (CHO-143 S1)",
+  async (kind, replayRefused) => {
+    const unconfirmed = () =>
+      Promise.resolve({ status: "unconfirmed" as const, replayRefused })
+    const { authClient, submit, results, invalidated } = setup({
+      assignLead: unconfirmed,
+      unassignLead: unconfirmed,
+    })
+
+    await submit({ kind, lead: RHYS })
+
+    expect(authClient.refreshSession).toHaveBeenCalledOnce()
+    expect(results).toEqual([
+      { kind: "problem", problem: { kind: "unconfirmed" } },
+    ])
+    expect(invalidated(assignments)).toBe(true)
+    expect(invalidated(roadmaps.list())).toBe(true)
+  },
+)
+
+it("checks the session before reading whether the person's own unassignment landed, when its replay was refused (CHO-143 S1)", async () => {
+  const { authClient, submit, results, queryClient } = setup({
+    unassignLead: () =>
+      Promise.resolve({ status: "unconfirmed", replayRefused: "forbidden" }),
+  })
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      expect(authClient.refreshSession).toHaveBeenCalledOnce()
+      if (queryKey?.includes("roadmap-assignments"))
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
+          updatedAt: Date.now() + 10,
+        })
+      return Promise.resolve()
+    },
+  )
+
+  await submit({ kind: "unassign", lead: ME })
+
+  expect(results).toEqual([{ kind: "left", discarded: false }])
+})
+
 it("names a lead who may no longer be assigned, and reads who may be again (D6)", async () => {
   const { submit, results, invalidated } = setup({
     assignLead: () => Promise.resolve({ status: "not-eligible" }),

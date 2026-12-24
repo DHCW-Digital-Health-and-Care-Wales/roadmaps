@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { AppError, type AppErrorKind, isAppError, toAppError } from "./errors"
+import {
+  accessRefusal,
+  AppError,
+  type AppErrorKind,
+  isAppError,
+  toAppError,
+} from "./errors"
 
 describe("AppError", () => {
   it("is an Error carrying its kind, with the kind as the default message", () => {
@@ -52,6 +58,15 @@ describe("isAppError", () => {
     expect(isAppError(new Error("network"))).toBe(false)
     expect(isAppError({ kind: "network", retryable: true })).toBe(false)
     expect(isAppError(undefined)).toBe(false)
+  })
+})
+
+describe("accessRefusal", () => {
+  it("recognises a refusal for permission, or one finding nothing, by its kind", () => {
+    expect(accessRefusal(new AppError("forbidden"))).toBe("forbidden")
+    expect(accessRefusal(new AppError("not-found"))).toBe("not-found")
+    expect(accessRefusal(new AppError("unauthenticated"))).toBeUndefined()
+    expect(accessRefusal(undefined)).toBeUndefined()
   })
 })
 

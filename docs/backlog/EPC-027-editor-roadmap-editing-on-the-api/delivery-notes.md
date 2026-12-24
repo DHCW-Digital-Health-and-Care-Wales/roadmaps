@@ -12,17 +12,28 @@ What agents delivering or reviewing this epic's stories need, beside
   `useWriteHold()` and the scope's store, never a store or key without a tenant, and a
   page's state held per roadmap is keyed by tenant and roadmap, as `RoadmapView` is
   (`STY-142`).
-- **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post` or `patch`, no
-  `signal`, and settles only a lost answer (`AppError("network")`) by one re-read, never
-  by sending again (`STY-129` and `STY-134`, `ApiRoadmapRepository.addRoadmap`,
-  `addFamily` and `changeFamily`). A roadmap's saves, publish and unpublish are the
-  exception (`STY-149`, `STY-150` D1): `sendReplayingOnce` sends one once more under the
-  same key, and the API answers the roadmap as it now is (`STY-148`), so read that answer,
-  not the request. `PUT …/scratch` and `POST /tags` are never replayed. Assigning and
-  unassigning a lead replay too (`STY-168` D6), through `settleWrite`
-  (`infrastructure/roadmaps-api/settle-write.ts`, shared with member writes), and stay
-  off `WriteHoldProvider` as member writes do (`DEF-015`, `STY-113` D11): their answer
-  changes no roadmap, so the hook refetches the assignments and roadmaps list instead.
+- **A write to the API** under an `Idempotency-Key` settles through `settleWrite`
+  (`infrastructure/roadmaps-api/settle-write.ts`, `CHO-143`), which hands `send` its key;
+  pass that to `ApiHttpClient.post` or `patch`, with no `signal`. Only a write whose
+  answer is lost, or is an unreadable 2xx, is sent once more, under the same key. Parse
+  the domain value inside `send`, so that a bad one counts as unreadable. A replay answers
+  with what the API holds now, so read that answer, not the request, and use `replayed`
+  where the difference matters. This supersedes `STY-134` D4 and `STY-129`'s re-read rule.
+  - The route's mapper is its replay allowlist: name only refusals the API can't answer
+    once the first send has landed, nearly always because it answers an exact replay before
+    it checks them. `request.not_found` and `scratch.version_conflict` settle a first send
+    only. A replay refused with anything else is `unconfirmed`, and copy for it never says
+    nothing was changed; but a 401 always rejects, on either send.
+  - `settle-write.test.ts` holds which refusals settle a write, so an adapter's tests hold
+    only what its own route adds.
+  - Roadmap, family and publication writes hold on `unconfirmed` (`useWriteHold`). Member,
+    invitation and assignment writes stay off `WriteHoldProvider` (`DEF-015`, `STY-113`
+    D11, `STY-168` D6): they refetch what they changed, and check the session when a
+    replay was refused as `forbidden` or `not-found`.
+  - `PUT`/`DELETE …/scratch` (guarded by `expectedVersion`) and `POST /tags` (the next save
+    converges) are the only tenant writes sent without it.
+  - Every mutation runs offline at once (`networkMode: "always"` in `createQueryClient()`),
+    so none waits unsent behind a locked dialog. Set it on no hook.
 - **A refusal naming choices no longer listed is named from the lists as cached when the
   write began** (`STY-149`): the read after it lists them no more, so `usePublish` and
   `usePublishedState` take `cachedChoiceLists` at the start and the notice names what

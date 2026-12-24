@@ -151,9 +151,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   /**
    * Creates the roadmap (STY-128), under an id and an idempotency key new to this call:
    * the API checks the short name and the choices as it writes, so nothing is read first.
-   * `signal` cancels only until the write is sent. A write whose answer is lost is
-   * settled by one read of the roadmaps, never sent again: its id listed is the roadmap
-   * added (STY-040 S7).
+   * `signal` cancels only until the write is sent. A write whose answer is lost is sent
+   * once more under its key (`settleWrite`, CHO-143).
    */
   addRoadmap(
     unchecked: NewRoadmapInput,
@@ -165,8 +164,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   /**
    * Adds the family in English alone (STY-132), under an id and an idempotency key new
    * to this call: the API checks the name as it writes, so nothing is read first.
-   * `signal` cancels only until the write is sent. A write whose answer is lost is
-   * settled by one read of the families, never sent again (STY-134 D4).
+   * `signal` cancels only until the write is sent. A write whose answer is lost is sent
+   * once more under its key (`settleWrite`, CHO-143).
    */
   addFamily(
     unchecked: FamilyInput,
@@ -180,8 +179,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * the fields changed, as the API keeps them, under an idempotency key new to this call.
    * The roadmaps the confirmation named are not checked: they follow the family wherever
    * it is written, so this is never `members-changed` (STY-134 D1). `signal` cancels only
-   * until the write is sent; a write whose answer is lost is settled by one read of the
-   * families, never sent again (STY-134 D4).
+   * until the write is sent; a write whose answer is lost is sent once more under its key
+   * (`settleWrite`, CHO-143).
    */
   changeFamily(
     unchecked: FamilyEdit,

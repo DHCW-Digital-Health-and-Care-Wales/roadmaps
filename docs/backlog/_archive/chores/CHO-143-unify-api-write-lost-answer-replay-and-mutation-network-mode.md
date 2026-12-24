@@ -1,9 +1,9 @@
 # CHO-143: Unify API write lost-answer replay and mutation network mode
 
-- **Status**: Proposed — agreed with the owner during `STY-245` grilling (2026-12-23, R1–R2, with Opus); no API dependency (must land before `STY-248`)
+- **Status**: Done
 - **Type**: Chore + Refactor + Docs
 - **Area**: Domain + Infrastructure + Features/UI + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-015 §History, ADR-017 §Idempotent writes, §Errors
 - **Delivered**: _(PR link in merge history)_
@@ -96,4 +96,50 @@ Audited at `fd50a82f8`:
 
 - Changing Google Sheets mode's lost-answer settlement (`settleLostNewRoadmap`, `familyHeld`).
 - Adding replay to `PUT`/`DELETE …/scratch` or `POST /tags` (justified exceptions in S2).
-- Adding new API endpoints or editor UI for categories ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)), organisations ([STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)) or retire/reinstate ([STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Adding new API endpoints or editor UI for categories ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)), organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)) or retire/reinstate ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+
+## Delivery
+
+One reviewable diff, so D2's split was not needed. The shared data source's format, what
+is written to it and the public site are unchanged.
+
+### Scenario evidence
+
+Paths are from `apps/editor/src/`.
+
+| Scenario    | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅       | `infrastructure/roadmaps-api/settle-write.test.ts` and `send-replaying-once.test.ts`: what replays, what a first send and a replay each settle as, 401 and malformed params                                                                                                                                                                                                                                                             |
+| S1 table ✅ | `infrastructure/roadmaps-api/`: `api-roadmap-repository.test.ts`, `api-roadmap-repository-lists.test.ts`, `api-roadmap-repository-publish.test.ts`, `api-roadmap-scratch-repository-save.test.ts`, `api-members-repository.test.ts` and `api-roadmap-assignments-repository.test.ts`; the session and membership recheck in `features/assignments/use-lead-write.test.tsx` and `features/members/use-member-write-assignments.test.tsx` |
+| S2 ✅       | The same adapter suites, each write answered on its replay; `pnpm knip` and `noUnusedLocals` hold the deletions                                                                                                                                                                                                                                                                                                                         |
+| S3 ✅       | `lib/query-client.test.ts`; offline submits in `features/roadmaps/hooks/use-family-changes.test.tsx`, `use-member-write`, `use-invitation-write` and `use-lead-write` tests                                                                                                                                                                                                                                                             |
+
+### Departures
+
+- **`settleWrite` returns the route's own refusal**: `{ status: "refused", refusal }`, not
+  `{ status: "refused", error, replayed }`. Each route passes one mapper naming its
+  refusals, and that mapper is the replay allowlist; the helper alone withholds the two
+  codes that settle a first send only (`request.not_found`, `scratch.version_conflict`).
+- **`replayRefused` carries the recheck signal**: an `unconfirmed` assignment says whether
+  its replay was refused as `forbidden` or `not-found`, so both consumers check the
+  session without reading an error.
+- **Every mapped code was checked in `apps/api/`**: none can be answered once the first
+  send has landed, as the exact replay is answered before they are checked. One is checked
+  earlier: a revoke's `invitation.not_pending` for a redeemed invitation, which still
+  proves the revoke never landed, since no invitation can be both revoked and redeemed. A
+  code that can follow a landed send belongs in `FIRST_SEND_ONLY`.
+- **An unconfirmed assignment no longer sits under _Not all changes were saved_** in the
+  member panel, since it may have saved.
+- **A re-invite that finds nothing checks the session too**, as creating an invitation
+  does: the person's own membership may have ended.
+
+### Supersedes
+
+`STY-134` D4 and `STY-129`'s re-read rule. Amends `STY-168` D6: an unreadable 2xx replays
+once too.
+
+### Contract for dependents
+
+The rule for a further write is in
+[EPC-027's delivery notes](../../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
+(_A write to the API_).

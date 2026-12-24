@@ -8,6 +8,7 @@ import type {
   IssuedInvitation,
   InvitationOutcome,
 } from "@/domain/members/invitation"
+import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { membersKeysFor } from "./members-queries"
@@ -143,6 +144,25 @@ it("leaves a replacement session alone when a write answers after sign-out", asy
   reading.release()
   expect(await fresh).toEqual([])
 })
+
+it.each([{ create }, { reissue: "old" }])(
+  "checks the session when the API finds nothing, as the person's own membership may have ended, %j",
+  async (request) => {
+    const { result, authClient } = setup(() =>
+      Promise.reject(new AppError("not-found")),
+    )
+    if (authClient.mode !== "api") throw new Error("Expected API mode")
+
+    act(() => {
+      result.current.submit(request)
+    })
+
+    await waitFor(() => {
+      expect(result.current.problem).toBe("gone")
+    })
+    expect(authClient.refreshSession).toHaveBeenCalledOnce()
+  },
+)
 
 it("lets the adapter settle a submission made offline instead of queuing it until reconnect", async () => {
   const { result } = setup(() => Promise.resolve({ status: "unconfirmed" }))

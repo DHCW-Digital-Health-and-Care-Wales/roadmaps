@@ -89,7 +89,6 @@ export function usePublishRoadmapChanges(
     mutationKey,
     mutationFn: ({ changes }: PublishCall) =>
       repositoryInScope(repository).publishRoadmapChanges(roadmapId, changes),
-    retry: false,
     onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
     // Nothing of a session or tenant let go of since it began, as its cache may be the
     // next person's (STY-149 S3).

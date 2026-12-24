@@ -313,35 +313,15 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
     })
   })
 
-  it.each([
-    [
-      "a server failure",
-      () => errorEnvelope(500, "server.internal_error"),
-      { kind: "unknown", status: 500 },
-    ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ name: "x" }, { status: 201 }),
-      { kind: "invalid-response", retryable: false },
-    ],
-    [
-      "a family whose colour is not #rrggbb",
-      (each: Sent) =>
-        HttpResponse.json(
-          { ...addedFamily(each), colour: "teal" },
-          { status: 201 },
-        ),
-      { kind: "invalid-response", retryable: false },
-    ],
-  ])("rejects %s, sending it once", async (_name, answer, expected) => {
-    const sent = answerFamilyWrite("post", answer)
+  it("rejects a server failure, sending it once", async () => {
+    const sent = answerFamilyWrite("post", () =>
+      errorEnvelope(500, "server.internal_error"),
+    )
 
-    const error: unknown = await repositoryFor()
-      .addFamily(newFamily)
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected)
+    await expect(repositoryFor().addFamily(newFamily)).rejects.toMatchObject({
+      kind: "unknown",
+      status: 500,
+    })
     expect(sent).toHaveLength(1)
   })
 
@@ -565,26 +545,14 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     },
   )
 
-  it.each([
-    [
-      "a server failure",
-      () => errorEnvelope(500, "server.internal_error"),
-      { kind: "unknown", status: 500 },
-    ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ name: "x" }),
-      { kind: "invalid-response", retryable: false },
-    ],
-  ])("rejects %s, sending it once", async (_name, answer, expected) => {
-    const sent = answerFamilyWrite("patch", answer)
+  it("rejects a server failure, sending it once", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      errorEnvelope(500, "server.internal_error"),
+    )
 
-    const error: unknown = await repositoryFor()
-      .changeFamily(changeOf({ colour: "#00796b" }))
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected)
+    await expect(
+      repositoryFor().changeFamily(changeOf({ colour: "#00796b" })),
+    ).rejects.toMatchObject({ kind: "unknown", status: 500 })
     expect(sent).toHaveLength(1)
   })
 
@@ -654,97 +622,59 @@ describe("ApiRoadmapRepository's family writes, cancelled (STY-134 S1)", () => {
   )
 })
 
-describe("ApiRoadmapRepository's family writes, once their answer is lost (STY-134 S2, D4)", () => {
-  /**
-   * Loses the write's answer, then lists `listed(sent)` when the families are read
-   * again.
-   */
+// Which replays settle a write is `settleWrite`'s: these hold what each family write
+// makes of one.
+describe("ApiRoadmapRepository's family writes, once their answer is lost (CHO-143 S1)", () => {
+  /** Loses the write's first answer, then answers its replay with `replay`. */
   function loseAnswer(
     method: "post" | "patch",
-    listed: (sent: Sent | undefined) => Response,
+    replay: (sent: Sent) => Response,
   ) {
-    const sent = answerFamilyWrite(method, () => HttpResponse.error())
-    const reads = answerGet("/api/v1/tenants/dhcw/families", () =>
-      listed(sent[0]),
+    const sent = answerFamilyWrite(method, (each) =>
+      sent.length === 1 ? HttpResponse.error() : replay(each),
     )
-    return { sent, reads }
+    return sent
   }
 
-  it("adds: saved, as listed, when the families read again hold its id, read once and never sent again", async () => {
-    const { sent, reads } = loseAnswer("post", (each) =>
-      HttpResponse.json({
-        families: each ? [...FAMILIES, addedFamily(each)] : FAMILIES,
-      }),
-    )
-
-    const outcome = await repositoryFor().addFamily(newFamily)
-
-    expect(outcome).toEqual({
-      status: "saved",
-      family: {
-        id: sent[0]?.body.id,
-        name: { en: "Shared Care", cy: "" },
-        colour: "#00796b",
-      },
-    })
-    expect(reads).toHaveLength(1)
-    expect(sent).toHaveLength(1)
-  })
-
-  it("changes: saved, as listed, when the families read again hold the change, read once and never sent again", async () => {
-    const changed = { ...FAMILIES[0], colour: "#00796b" }
-    const { sent, reads } = loseAnswer("patch", () =>
-      HttpResponse.json({ families: [changed, FAMILIES[1]] }),
-    )
-
-    await expect(
-      repositoryFor().changeFamily(changeOf({ colour: "#00796b" })),
-    ).resolves.toEqual({
-      status: "saved",
-      family: { ...SINGLE_RECORD, colour: "#00796b" },
-    })
-    expect(reads).toHaveLength(1)
-    expect(sent).toHaveLength(1)
-  })
-
-  it("adds: name-taken when another family has its name", async () => {
-    const { sent } = loseAnswer("post", () =>
-      HttpResponse.json({ families: FAMILIES }),
-    )
-
-    await expect(
-      repositoryFor().addFamily({ name: "single record", colour: "#00796b" }),
-    ).resolves.toEqual({ status: "name-taken" })
-    expect(sent).toHaveLength(1)
-  })
-
   it.each(FAMILY_WRITES)(
-    "%s rejects as the write did when the families read again don't settle it",
-    async (_name, method, write) => {
-      const { sent } = loseAnswer(method, () =>
-        HttpResponse.json({ families: FAMILIES }),
-      )
+    "%s is saved, as the replay under the same key and body answers it",
+    async (_name, method, write, answer) => {
+      const sent = loseAnswer(method, answer)
 
-      const error: unknown = await write(repositoryFor()).catch(
-        (reason: unknown) => reason,
-      )
+      const outcome = await write(repositoryFor())
 
-      expect(error).toMatchObject({ kind: "network", retryable: true })
-      expect(sent).toHaveLength(1)
+      expect(outcome.status).toBe("saved")
+      const [first, replay] = sent
+      expect(sent).toHaveLength(2)
+      expect(replay?.body).toEqual(first?.body)
+      expect(replay?.headers.get("Idempotency-Key")).toBe(
+        first?.headers.get("Idempotency-Key"),
+      )
     },
   )
 
   it.each(FAMILY_WRITES)(
-    "%s is unconfirmed when the families can't be read again",
+    "%s is unconfirmed when its replay finds no family, retired since it may have been written",
     async (_name, method, write) => {
-      const { sent } = loseAnswer(method, () =>
-        errorEnvelope(503, "service.unavailable"),
+      loseAnswer(method, () => errorEnvelope(404, "request.not_found"))
+
+      await expect(write(repositoryFor())).resolves.toEqual({
+        status: "unconfirmed",
+      })
+    },
+  )
+
+  it.each(FAMILY_WRITES)(
+    "%s takes an answer whose colour is not #rrggbb as one it can't read, unconfirmed once replayed",
+    async (_name, method, write) => {
+      const sent = answerFamilyWrite(method, () =>
+        HttpResponse.json({ ...FAMILIES[0], colour: "teal" }),
       )
 
       await expect(write(repositoryFor())).resolves.toEqual({
         status: "unconfirmed",
       })
-      expect(sent).toHaveLength(1)
+      expect(sent).toHaveLength(2)
     },
   )
 })

@@ -63,6 +63,9 @@ export function createQueryClient({
         refetchOnWindowFocus: false,
         retry: shouldRetryQuery,
       },
+      // Sends a write made offline, which fails at once, rather than queueing it while
+      // its dialog waits, or sending it later unseen (CHO-143 S3).
+      mutations: { networkMode: "always" },
     },
   })
 }

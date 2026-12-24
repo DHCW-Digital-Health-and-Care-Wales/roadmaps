@@ -24,7 +24,11 @@ import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import type { HeldState } from "@/features/roadmaps/editing/held-state"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import type { WriteStart } from "@/features/roadmaps/write-hold/write-hold-context"
-import type { AppErrorKind } from "@/lib/errors"
+import {
+  type AccessRefusal,
+  type AppErrorKind,
+  isAccessRefusal,
+} from "@/lib/errors"
 
 import {
   writeAssignments,
@@ -295,8 +299,6 @@ async function leftOnCheck(
   return false
 }
 
-type RefusalKind = "forbidden" | "not-found"
-
 /**
  * A save's role change no answer confirmed, which held back its assignment writes
  * (STY-169 D7): the member and assignments read again, waited for, so the panel shows
@@ -382,13 +384,14 @@ async function settleRoleChanged(
  * write that didn't land, the save settles only once every list it may have changed
  * is read again, so the checklist's baseline has caught up before Save changes can
  * retry only what is left; a refusal for permission, or one finding nothing, checks
- * the session first, and a member no longer listed closes the panel.
+ * the session first, and a member no longer listed closes the panel. An unconfirmed write
+ * whose replay was refused either way is checked the same (CHO-143 S1).
  */
 async function settleAssignmentsWritten(
   deps: MemberWriteDeps,
   change: Extract<MemberChange, { kind: "access" }>,
   changed: ChangedRole | null,
-  { saved, failed }: AssignmentsWritten,
+  { saved, failed, refused }: AssignmentsWritten,
   bound: Bound,
 ): Promise<MemberChangeResult> {
   const { member } = change
@@ -418,10 +421,10 @@ async function settleAssignmentsWritten(
     assignmentKeysFor(bound.tenantSlug),
     roadmapKeysFor(bound.tenantSlug).list(),
   )
-  if (failed.why === "forbidden" || failed.why === "notFound") {
+  if (refused) {
     if (!(await checkOwnMembership(deps, bound)) || bound.scope.letGo())
       return {}
-    if (failed.why === "notFound" && !(await stillListed(deps, bound, member)))
+    if (!(await stillListed(deps, bound, member)))
       return { notice: { kind: "memberGone", name: member.displayName } }
   }
   return {
@@ -535,7 +538,7 @@ export async function sendMemberChange(
 async function settleSelfRemovalRefusal(
   deps: MemberWriteDeps,
   bound: Bound,
-  kind: RefusalKind,
+  kind: AccessRefusal,
 ): Promise<MemberChangeResult> {
   if (await leftOnCheck(deps, bound, kind === "not-found")) return {}
   if (kind === "not-found") return { notice: { kind: "refresh" } }
@@ -548,7 +551,7 @@ async function settleSelfRoleRefusal(
   member: Member,
   role: MemberRole,
   bound: Bound,
-  kind: RefusalKind,
+  kind: AccessRefusal,
 ): Promise<MemberChangeResult> {
   const own = await checkOwnMembership(deps, bound)
   if (!own || bound.scope.letGo()) return {}
@@ -598,7 +601,7 @@ export async function settleRefused(
   bound: Bound,
   kind: AppErrorKind,
 ): Promise<MemberChangeResult> {
-  if (kind !== "forbidden" && kind !== "not-found") {
+  if (!isAccessRefusal(kind)) {
     if (change.kind === "revoke" && change.invitation.status === "expired")
       return { notice: { kind: "dismissFailed" } }
     return { problem: "failed" }

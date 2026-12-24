@@ -78,9 +78,10 @@ export interface RoadmapRepository {
    * at all, not published. Re-reads first, as `planNewRoadmap` settles it, and writes
    * nothing when the short name is in use or a family or category chosen is no longer
    * listed. Rejects with `AppError('invalid-data')` when the data source has nothing
-   * usable to start a roadmap from, and never retries. A write whose answer is lost is
-   * settled by one re-read that looks for this very write (`settleLostNewRoadmap`);
-   * `signal` cancels only the reads.
+   * usable to start a roadmap from. A write whose answer is lost is settled by one
+   * re-read that looks for this very write (a spreadsheet's, `settleLostNewRoadmap`) or,
+   * where the data source applies a key once, sent once more under it, as
+   * `publishRoadmapChanges`' is; `signal` cancels only the reads.
    */
   addRoadmap(
     input: NewRoadmapInput,
@@ -92,7 +93,7 @@ export interface RoadmapRepository {
    * list first: `name-taken` when another family now has the name; `limit-reached`, from
    * the API alone, when the tenant is at its limit of families (CHO-082). Rejects with
    * `AppError('invalid-data')` when the data source has no usable family list. A write
-   * whose answer is lost is settled by a re-read; `signal` cancels only the reads.
+   * whose answer is lost is settled as `addRoadmap`'s is; `signal` cancels only the reads.
    */
   addFamily(
     input: FamilyInput,

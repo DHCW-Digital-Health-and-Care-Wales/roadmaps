@@ -3,12 +3,12 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done, with defects
+  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251` and `CHO-143` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `DEF-056` needs grilling (`CHO-143`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed`).
+  `DEF-056` needs grilling (`STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed`).
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 36 of 48 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21), `CHO-143`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` (tenant-wide tag suggestions, with `STY-252`) are `Proposed`.
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` done; `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` (tenant-wide tag suggestions, with `STY-252`) are `Proposed`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -43,7 +43,7 @@ stays working until
   [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
-  — Needs grilling. (`CHO-143`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q5–Q7, `STY-247` Q4–Q5 and `STY-253` Q1–Q2 settled.)
+  — Needs grilling. (`STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q5–Q7, `STY-247` Q4–Q5 and `STY-253` Q1–Q2 settled.)
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
   tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
   redaction UI and Welsh content editing UI.
@@ -152,15 +152,15 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
   `STY-193` (discard shared draft) and `STY-194` (scratch expiry warning).
 
-_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24; all `Proposed`, following `shared-lists-ux-analysis`):_
+_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24; `CHO-143` done, the rest `Proposed`, following `shared-lists-ux-analysis`):_
 
 - **`CHO-143` (unified replay-allowlist lost-answer recovery & mutation `networkMode`)**:
-  prerequisite chore (zero API dependency) upgrading `settleWrite` into one strict
+  done; `settleWrite` is one strict
   replay-allowlist helper across all existing idempotent change-set API writes
   (`addRoadmap`, `addFamily`, `changeFamily`, members, invitations, assignments, saves,
-  publish/unpublish), deleting API-only `settleLostNewFamily` / `settleLostFamilyChange`
-  ahead of `STY-248`, and setting `defaultOptions.mutations = { networkMode: "always" }`
-  once in `createQueryClient()`.
+  publish/unpublish), API-only `settleLostNewFamily` / `settleLostFamilyChange` are
+  deleted, and `defaultOptions.mutations = { networkMode: "always" }` is set once in
+  `createQueryClient()`.
 - **`STY-248` (Families side panel, section tabs & outcome notices)**: move `FamiliesSection` add/change
   onto the settled `SidePanel` shell (`STY-078`) across Google Sheets and API modes, ship top
   section tabs (`Families | Categories | Organisations`) and `PinnedFoot` outcome notices, and
@@ -304,9 +304,9 @@ snapshot views and slimmed pinned header) and `STY-251`
 follow the core drafting and publishing stories.
 For Tenant Admin shared-lists management, with
 [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
-(2026-12-21), complete [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
-(unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`,
-zero API dependency so it can land early, and required before `STY-248`) and `EPC-019`'s
+(2026-12-21) and [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
+(unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`)
+done, complete `EPC-019`'s
 `STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel
 across Sheets and API modes and ships top section tabs and `PinnedFoot` outcome notices, with no
 new API need; `STY-274` follows `STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired
@@ -339,7 +339,7 @@ ahead.
 
 ## Chores
 
-- [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (`Proposed`)
+- [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) ✅
 
 ## Defects
 

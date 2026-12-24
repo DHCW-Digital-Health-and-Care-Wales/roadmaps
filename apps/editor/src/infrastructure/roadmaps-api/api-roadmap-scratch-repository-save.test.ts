@@ -478,17 +478,19 @@ describe("ApiRoadmapScratchRepository.saveAndPublish & saveDraft (STY-226 S1–S
   )
 
   it.each([
-    ["save-draft", "save"],
-    ["save-and-publish", "save-and-publish"],
+    ["save-draft", "save", 403, "authz.forbidden"],
+    ["save-draft", "save", 404, "request.not_found"],
+    ["save-and-publish", "save-and-publish", 403, "authz.forbidden"],
+    ["save-and-publish", "save-and-publish", 404, "request.not_found"],
   ] as const)(
-    "returns unconfirmed when a lost %s answer replays into 403 authz.forbidden (STY-217)",
-    async (mode, route) => {
+    "returns unconfirmed when a lost %s answer (POST …/%s) replays into %i %s (STY-217, CHO-143 S1)",
+    async (mode, route, status, code) => {
       let calls = 0
       server.use(
         http.post(`${ROADMAP_PATH}/${route}`, () => {
           calls += 1
           if (calls === 1) return HttpResponse.error()
-          return errorEnvelope(403, "authz.forbidden")
+          return errorEnvelope(status, code)
         }),
       )
 

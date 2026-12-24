@@ -10,10 +10,10 @@ import type {
   PublishSnapshotOutcome,
   UnpublishRoadmapOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
-import { AppError, isAppError } from "@/lib/errors"
+import { AppError } from "@/lib/errors"
 
-import { ApiError } from "./api-error"
-import { sendReplayingOnce } from "./send-replaying-once"
+import type { ApiError } from "./api-error"
+import { settleWrite } from "./settle-write"
 import { roadmapPath, type TenantApiContext } from "./tenant-api-context"
 import { toRoadmap } from "./to-roadmap"
 
@@ -21,25 +21,33 @@ type PinnedPublishResult =
   | Exclude<PublishSnapshotOutcome, { status: "snapshot-unreadable" }>
   | { readonly status: "snapshot-unreadable"; readonly error: ApiError }
 
-/**
- * Settles publication refusals shared by publish and unpublish: a replayed 403 may
- * follow a landed first send, so it is `unconfirmed` (STY-217, STY-218 D7); a roadmap
- * that is gone, whether the API's `request.not_found` or absent from the tenant's list,
- * is `roadmap-not-found` whether unknown or retired (STY-141 S3).
- */
-function commonPublicationRefusal(
-  replayed: boolean,
-  error: unknown,
-): { readonly status: "unconfirmed" | "roadmap-not-found" } | null {
-  if (error instanceof ApiError) {
-    if (replayed && error.kind === "forbidden") return { status: "unconfirmed" }
-    if (error.code === "request.not_found") {
-      return { status: "roadmap-not-found" }
-    }
-  } else if (isAppError(error) && error.kind === "not-found") {
-    return { status: "roadmap-not-found" }
+/** What a refused publish came to; a `conflict` is settled by reading the roadmaps. */
+function publishRefusal(
+  error: ApiError,
+):
+  | Extract<
+      PinnedPublishResult,
+      { status: "roadmap-not-found" | "snapshot-unreadable" }
+    >
+  | { readonly status: "conflict" }
+  | null {
+  switch (error.code) {
+    case "roadmap.snapshot_unreadable":
+      return { status: "snapshot-unreadable", error }
+    case "roadmap.publication_conflict":
+      return { status: "conflict" }
+    default:
+      return missingRoadmap(error)
   }
-  return null
+}
+
+/** A roadmap that is gone, unknown or retired alike (STY-141 S3). */
+function missingRoadmap(
+  error: ApiError,
+): { readonly status: "roadmap-not-found" } | null {
+  return error.code === "request.not_found"
+    ? { status: "roadmap-not-found" }
+    : null
 }
 
 /**
@@ -78,12 +86,14 @@ export async function sendPinnedPublish({
     snapshotId: input.snapshotId,
     expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
   }
-  const sent = await sendReplayingOnce((idempotencyKey) =>
-    context.http.post(
-      `${roadmapPath(context, roadmapUuid)}/publish`,
-      zRoadmapResponse,
-      { body, idempotencyKey },
-    ),
+  const sent = await settleWrite(
+    (idempotencyKey) =>
+      context.http.post(
+        `${roadmapPath(context, roadmapUuid)}/publish`,
+        zRoadmapResponse,
+        { body, idempotencyKey },
+      ),
+    publishRefusal,
   )
   if (sent.status === "unconfirmed") return { status: "unconfirmed" }
   if (sent.status === "answered") {
@@ -98,14 +108,8 @@ export async function sendPinnedPublish({
     }
   }
 
-  const { error, replayed } = sent
-  const common = commonPublicationRefusal(replayed, error)
-  if (common) return common
-  if (!(error instanceof ApiError)) throw error
-  if (error.code === "roadmap.snapshot_unreadable") {
-    return { status: "snapshot-unreadable", error }
-  }
-  if (error.code !== "roadmap.publication_conflict") throw error
+  const { refusal } = sent
+  if (refusal.status !== "conflict") return refusal
   const current = (await readRoadmaps()).find(
     ({ itemsLocation }) => itemsLocation === roadmapUuid,
   )
@@ -118,8 +122,8 @@ export async function sendPinnedPublish({
  * Shared API-mode unpublish (`POST …/unpublish`, `{}` without a version guard or note;
  * STY-185 D4, STY-218 D5, D7): replays once under one `Idempotency-Key`, returns the
  * authoritative roadmap when unpublished, and treats a replay answering with a newer
- * publication or a replayed `403` as `unconfirmed` so a later publication takes
- * precedence until Refresh (`D6`).
+ * publication, or refused with a `403` or `404`, as `unconfirmed` so a later publication
+ * takes precedence until Refresh (`D6`).
  */
 export async function sendUnpublish({
   context,
@@ -129,12 +133,14 @@ export async function sendUnpublish({
   readonly roadmapUuid: string
 }): Promise<UnpublishRoadmapOutcome> {
   const body: UnpublishRoadmapRequest = {}
-  const sent = await sendReplayingOnce((idempotencyKey) =>
-    context.http.post(
-      `${roadmapPath(context, roadmapUuid)}/unpublish`,
-      zRoadmapResponse,
-      { body, idempotencyKey },
-    ),
+  const sent = await settleWrite(
+    (idempotencyKey) =>
+      context.http.post(
+        `${roadmapPath(context, roadmapUuid)}/unpublish`,
+        zRoadmapResponse,
+        { body, idempotencyKey },
+      ),
+    missingRoadmap,
   )
   if (sent.status === "unconfirmed") return { status: "unconfirmed" }
   if (sent.status === "answered") {
@@ -150,7 +156,5 @@ export async function sendUnpublish({
       replayed: sent.replayed,
     }
   }
-  const common = commonPublicationRefusal(sent.replayed, sent.error)
-  if (common !== null) return common
-  throw sent.error
+  return sent.refusal
 }

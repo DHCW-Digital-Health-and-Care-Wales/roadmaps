@@ -88,7 +88,12 @@ export interface CategoryRef {
 
 /** An organisation that a roadmap's items can be for. */
 export interface OrganisationRef {
-  /** Its code, such as "CAVUHB" or "P&I"; `organisationId()` makes its filter id. */
+  /**
+   * Stable and URL-safe, such as "cavuhb" or "pi": its `org` value in filter URLs.
+   * One key names one organisation across the snapshot.
+   */
+  key: string
+  /** The label shown beside its name, such as "CAVUHB" or "P&I". */
   code: string
   shortName: Localised
   name: Localised
@@ -97,11 +102,10 @@ export interface OrganisationRef {
 }
 
 /**
- * An organisation in the filter: an `OrganisationRef` with its `org` id in filter URLs
- * and its group in the dropdown (src/lib/organisations.ts).
+ * An organisation in the filter: an `OrganisationRef` with its group in the dropdown
+ * (src/lib/organisations.ts).
  */
 export interface Organisation extends OrganisationRef {
-  id: string
   group: OrganisationGroupId
 }
 
@@ -124,7 +128,7 @@ export interface RoadmapItem {
   phase?: Localised | undefined
   tags?: Localised[] | undefined
   details?: Outlines | undefined
-  /** Codes of who the work is for, each one of its roadmap's `organisations`. */
+  /** Keys of who the work is for, each one of its roadmap's `organisations`. */
   organisations?: string[] | undefined
 }
 

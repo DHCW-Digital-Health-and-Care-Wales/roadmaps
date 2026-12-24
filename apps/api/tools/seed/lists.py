@@ -31,6 +31,7 @@ class CategorySpec:
 
 @dataclass(frozen=True)
 class OrganisationSpec:
+    key: str
     code: str
     short_name: str
     name_en: str
@@ -73,70 +74,87 @@ PUBLIC_SITE_CATEGORIES: Final[tuple[CategorySpec, ...]] = (
 )
 
 NHS_WALES_ORGANISATIONS: Final[tuple[OrganisationSpec, ...]] = (
-    OrganisationSpec("National", "All Wales", "All Wales", "Cymru gyfan", national=True),
     OrganisationSpec(
+        "national", "National", "All Wales", "All Wales", "Cymru gyfan", national=True
+    ),
+    OrganisationSpec(
+        "abuhb",
         "ABUHB",
         "Aneurin Bevan",
         "Aneurin Bevan University Health Board",
         "Bwrdd Iechyd Prifysgol Aneurin Bevan",
     ),
     OrganisationSpec(
+        "bcuhb",
         "BCUHB",
         "Betsi Cadwaladr",
         "Betsi Cadwaladr University Health Board",
         "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
     ),
     OrganisationSpec(
+        "cavuhb",
         "CAVUHB",
         "Cardiff and Vale",
         "Cardiff and Vale University Health Board",
         "Bwrdd Iechyd Prifysgol Caerdydd a\u2019r Fro",
     ),
     OrganisationSpec(
+        "ctmuhb",
         "CTMUHB",
         "Cwm Taf Morgannwg",
         "Cwm Taf Morgannwg University Health Board",
         "Bwrdd Iechyd Prifysgol Cwm Taf Morgannwg",
     ),
     OrganisationSpec(
+        "hduhb",
         "HDUHB",
         "Hywel Dda",
         "Hywel Dda University Health Board",
         "Bwrdd Iechyd Prifysgol Hywel Dda",
     ),
-    OrganisationSpec("PTHB", "Powys", "Powys Teaching Health Board", "Bwrdd Iechyd Addysgu Powys"),
     OrganisationSpec(
+        "pthb", "PTHB", "Powys", "Powys Teaching Health Board", "Bwrdd Iechyd Addysgu Powys"
+    ),
+    OrganisationSpec(
+        "sbuhb",
         "SBUHB",
         "Swansea Bay",
         "Swansea Bay University Health Board",
         "Bwrdd Iechyd Prifysgol Bae Abertawe",
     ),
     OrganisationSpec(
+        "vunhst",
         "VUNHST",
         "Velindre",
         "Velindre University NHS Trust",
         "Ymddiriedolaeth GIG Prifysgol Felindre",
     ),
     OrganisationSpec(
+        "wast",
         "WAST",
         "Welsh Ambulance",
         "Welsh Ambulance Services University NHS Trust",
         "Ymddiriedolaeth GIG Prifysgol Gwasanaethau Ambiwlans Cymru",
     ),
-    OrganisationSpec("PHW", "Public Health Wales", "Public Health Wales", "Iechyd Cyhoeddus Cymru"),
     OrganisationSpec(
+        "phw", "PHW", "Public Health Wales", "Public Health Wales", "Iechyd Cyhoeddus Cymru"
+    ),
+    OrganisationSpec(
+        "heiw",
         "HEIW",
         "Health Education and Improvement Wales",
         "Health Education and Improvement Wales",
         "Addysg a Gwella Iechyd Cymru",
     ),
     OrganisationSpec(
+        "dhcw",
         "DHCW",
         "Digital Health and Care Wales",
         "Digital Health and Care Wales",
         "Iechyd a Gofal Digidol Cymru",
     ),
     OrganisationSpec(
+        "pi",
         "P&I",
         "Performance and Improvement",
         "NHS Wales Performance and Improvement",
@@ -228,18 +246,21 @@ TENANT_LISTS: Final[dict[str, TenantListsSpec]] = {
             _ORG_BY_CODE["SBUHB"],
             _ORG_BY_CODE["WAST"],
             OrganisationSpec(
+                "ca-acute",
                 "CA-ACUTE",
                 "Cwm Aur Acute",
                 "Cwm Aur Acute Hospitals",
                 "Ysbytai Acíwt Cwm Aur",
             ),
             OrganisationSpec(
+                "ca-comm",
                 "CA-COMM",
                 "Cwm Aur Community",
                 "Cwm Aur Community Health Clusters",
                 "Clystyrau Iechyd Cymunedol Cwm Aur",
             ),
             OrganisationSpec(
+                "ca-mh",
                 "CA-MH",
                 "Cwm Aur Mental Health",
                 "Cwm Aur Mental Health & Crisis Teams",
@@ -297,18 +318,21 @@ TENANT_LISTS: Final[dict[str, TenantListsSpec]] = {
             _ORG_BY_CODE["SBUHB"],
             _ORG_BY_CODE["BCUHB"],
             OrganisationSpec(
+                "gm-cancer",
                 "GM-CANCER",
                 "Glan Môr Cancer Centre",
                 "Glan Môr Regional Cancer Centre",
                 "Canolfan Ganser Ranbarthol Glan Môr",
             ),
             OrganisationSpec(
+                "gm-genomics",
                 "GM-GENOMICS",
                 "Wales Genomics Service",
                 "All Wales Medical Genomics Service",
                 "Gwasanaeth Genomeg Feddygol Cymru Gyfan",
             ),
             OrganisationSpec(
+                "gm-trials",
                 "GM-TRIALS",
                 "Glan Môr Research Hub",
                 "Glan Môr Clinical Trials & Biobank Hub",

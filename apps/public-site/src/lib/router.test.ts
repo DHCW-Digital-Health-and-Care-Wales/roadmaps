@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { findOrganisation } from "./roadmaps"
+import { itemMatches } from "./roadmap-helpers"
+import { findOrganisation, getRoadmaps, setRoadmaps } from "./roadmaps"
 import { NO_ORG_FILTER, type Organisation } from "./types"
 import {
   dataPathFor,
@@ -56,9 +57,9 @@ describe("pathFor", () => {
 })
 
 // An organisation the example data names.
-const organisation = (id: string): Organisation => {
-  const found = findOrganisation(id)
-  if (!found) throw new Error(`The example data has no organisation ${id}`)
+const organisation = (key: string): Organisation => {
+  const found = findOrganisation(key)
+  if (!found) throw new Error(`The example data has no organisation ${key}`)
   return found
 }
 const cardiff = organisation("cavuhb")
@@ -78,6 +79,32 @@ describe("orgFilterFromSearch", () => {
   ])("%s gives %o", (search, filter) => {
     expect(orgFilterFromSearch(search)).toEqual(filter)
   })
+})
+
+// DEF-065: codes that fold alike, `P&I` and `PI`, are told apart by key.
+it("filters by one of two organisations whose codes differ in punctuation alone", () => {
+  const initial = getRoadmaps()
+  const [first] = initial
+  if (!first) throw new Error("The example data has no roadmap")
+  const organisations = [
+    { ...cardiff, key: "pi", code: "P&I" },
+    { ...cardiff, key: "pi-2", code: "PI" },
+  ]
+  setRoadmaps([{ ...first, organisations }])
+  try {
+    const item = {
+      title: { en: "Card", cy: "" },
+      description: { en: "", cy: "" },
+      organisations: ["pi-2"],
+    }
+    const matches = (search: string) =>
+      itemMatches(item, orgFilterFromSearch(search))
+    expect(orgFilterFromSearch("?org=pi").org?.code).toBe("P&I")
+    expect(orgFilterFromSearch("?org=pi-2").org?.code).toBe("PI")
+    expect([matches("?org=pi"), matches("?org=pi-2")]).toEqual([false, true])
+  } finally {
+    setRoadmaps(initial)
+  }
 })
 
 describe("withOrgFilter", () => {

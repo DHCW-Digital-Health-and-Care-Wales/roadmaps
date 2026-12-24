@@ -1,13 +1,13 @@
 # STY-272: Organisations carry bilingual short names and optional bilingual abbreviations
 
-- **Status**: Proposed — split from `DEF-065` S3–S5 (owner, 2026-12-24); follows `DEF-065`
-  and lands ahead of `CHO-134`
+- **Status**: Proposed — split from `DEF-065` S3–S5 (owner, 2026-12-24); `DEF-065` is
+  done, so it can start; lands ahead of `CHO-134`
 - **Type**: Feature + Refactor + Copy + Docs
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-  (hard — immutable `organisations.key` carries the public site's identity before `code`
-  goes)
+- **Depends on**: [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  (hard, Done — immutable `organisations.key` carries the public site's identity before
+  `code` goes)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-014, ADR-015, ADR-017
 - **Delivered**: _(PR link in merge history)_
 
@@ -193,7 +193,7 @@ production data
 ## Out of scope
 
 - Immutable `organisations.key` and the public site's identity on it
-  ([DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
+  ([DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
 - Adding or changing an organisation
   ([STY-243](STY-243-tenant-organisation-create-and-update-api.md)).
 - Welsh full-name uniqueness across the four lists

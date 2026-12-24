@@ -218,6 +218,7 @@ def _write_lists(session: Session, batch: _Batch, plan: ImportPlan) -> _ListIds:
         organisations = {
             organisation.code: Organisation(
                 tenant_id=tenant_id,
+                key=organisation.key,
                 code=organisation.code,
                 short_name=organisation.short_name_en,
                 name_en=organisation.name_en,

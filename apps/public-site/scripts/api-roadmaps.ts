@@ -82,6 +82,7 @@ function details(text: LocalisedTextResponse | null): Outlines | undefined {
 const organisationRef = (
   organisation: PublicOrganisationResponse,
 ): OrganisationRef => ({
+  key: organisation.key,
   code: organisation.code,
   shortName: { en: organisation.shortName, cy: "" },
   name: localised(organisation.name),
@@ -101,7 +102,7 @@ function toItem(item: PublicRoadmapItemResponse): RoadmapItem {
     details: details(item.details),
     organisations:
       item.organisations.length > 0
-        ? item.organisations.map((organisation) => organisation.code)
+        ? item.organisations.map((organisation) => organisation.key)
         : undefined,
   }
 }
@@ -115,8 +116,8 @@ function toRoadmap(roadmap: PublicRoadmapResponse): Roadmap {
   for (const item of roadmap.items) {
     items[item.placement].push(toItem(item))
     for (const organisation of item.organisations) {
-      if (!organisations.has(organisation.code)) {
-        organisations.set(organisation.code, organisationRef(organisation))
+      if (!organisations.has(organisation.key)) {
+        organisations.set(organisation.key, organisationRef(organisation))
       }
     }
   }

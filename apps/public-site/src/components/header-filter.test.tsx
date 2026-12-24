@@ -7,7 +7,7 @@ import { LanguageProvider } from "./language-provider"
 
 // As the public read API gives it: no Welsh short name (STY-158 D5).
 const englishOnly: Organisation = {
-  id: "hb",
+  key: "hb",
   code: "HB",
   group: "other-nhs-wales-bodies",
   shortName: { en: "Board", cy: "" },

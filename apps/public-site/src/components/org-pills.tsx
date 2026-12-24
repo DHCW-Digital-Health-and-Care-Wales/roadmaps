@@ -32,7 +32,7 @@ export function OrgPills({
       const button = event.currentTarget
       keepInPlace(button.closest("[data-filter-card]") ?? button, () => {
         setOrgFilter(
-          organisation.id === filter.org?.id
+          organisation.key === filter.org?.key
             ? NO_ORG_FILTER
             : { org: organisation, includeNational: filter.includeNational },
         )
@@ -46,22 +46,22 @@ export function OrgPills({
         {strings.filter.organisations}{" "}
       </span>
       {organisations.map((organisation) => {
-        const { id, national } = organisation
+        const { key, national } = organisation
         const short = <ContentText value={organisation.shortName} />
         const Icon = national ? MapIcon : Building2
         if (!hasJs) {
           return (
-            <span key={id} className={pillClasses.pill}>
+            <span key={key} className={pillClasses.pill}>
               <Icon aria-hidden="true" />
               {short}
             </span>
           )
         }
-        const pressed = id === filter.org?.id
+        const pressed = key === filter.org?.key
         const included = !pressed && national && includesAllWales(filter)
         return (
           <button
-            key={id}
+            key={key}
             type="button"
             aria-pressed={pressed}
             title={

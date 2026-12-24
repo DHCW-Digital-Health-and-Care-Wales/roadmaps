@@ -18,7 +18,7 @@ the exact same name on a Welsh screen — either through matching Welsh names or
 entry's Welsh name equals another entry's English-only fallback — whereas English screens
 refuse duplicates cleanly.
 
-Raised during [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+Raised during [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
 grilling after settling equal per-language displayed uniqueness (`en` and
 `coalesce(cy, en)`) for organisation abbreviations. A single entry may freely hold the
 same English and Welsh word or omit Welsh; the gap is only between **two different**

@@ -238,6 +238,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [DEF-059](defects/DEF-059-two-repository-script-tests-fail-now-and-then-under-host-load.md) | Two repository script tests fail now and then under host load | Won't fix |
 | [DEF-061](defects/DEF-061-the-trivy-scan-s-test-passes-a-scan-step-that-swallows-its-exit-status.md) | The Trivy scan's test passes a scan step that swallows its exit status | Done |
 | [DEF-062](defects/DEF-062-the-infra-tests-stay-green-without-deploy-devs-provenance-refusal-and-three-other-guards.md) | The infra tests stay green without deploy-dev's provenance refusal and three other guards | Done |
+| [DEF-065](defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) | Organisation codes the API admits can fail the public site's sync (immutable `organisations.key`) | Done |
 | [DEF-068](defects/DEF-068-a-database-url-the-driver-refuses-stops-the-api-with-a-traceback.md) | A database URL the driver refuses stops the API with a traceback | Done |
 | [DEF-070](defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md) | Pinned notices clip the bottom of the focus outline | Done |
 | [DEF-071](defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md) | The Members page `Show all` and `Show fewer` toggle looks like another roadmap link (EPC-027) | Done |

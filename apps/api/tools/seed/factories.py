@@ -218,6 +218,7 @@ class CategoryInput:
 @dataclass(frozen=True, kw_only=True)
 class OrganisationInput:
     tenant_id: UUID
+    key: str
     code: str
     short_name: str
     name_en: str
@@ -792,6 +793,7 @@ def create_organisation(session: Session, data: OrganisationInput) -> Organisati
     """Creates and flushes an `Organisation`, retired by `retired_at`, in a lists change set."""
     organisation = Organisation(
         tenant_id=data.tenant_id,
+        key=data.key,
         code=data.code,
         short_name=data.short_name,
         name_en=data.name_en,

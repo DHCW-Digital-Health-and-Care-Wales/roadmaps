@@ -4,7 +4,7 @@
 - **Type**: Chore + Docs
 - **Area**: API + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard — delivers `organisations.key`), [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard — delivers `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
+- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — delivered `organisations.key`), [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard — delivers `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
@@ -234,7 +234,7 @@ production data ahead of go-live
   rather than assumed from the SQL manual (matching `ChangeSetRepository.summaries_for`'s
   existing `ORDER BY change_summaries.id`).
 - **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D4, with Opus): Sequence
-  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
   ahead of `CHO-134` so `DEF-065` updates `sign_off_lists_change_set_internal` at
   `schema_version = 3` (without rewriting any stored immutable `public.snapshots` rows)
   with immutable `organisations.key`, optional bilingual `abbreviation_{en,cy}` and

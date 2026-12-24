@@ -793,6 +793,20 @@ def _tenant_list_table_args(
     )
 
 
+# A category's or organisation's key, the public site's stable name for it (STY-157 D8,
+# DEF-065 D1).
+LIST_KEY_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+LIST_KEY_MAX_LENGTH: Final = 64
+
+
+def _list_key_table_args(table: str) -> tuple[UniqueConstraint | CheckConstraint, ...]:
+    return (
+        UniqueConstraint("tenant_id", "key", name=f"uq_{table}_tenant_id_key"),
+        CheckConstraint(f"key ~ '{LIST_KEY_PATTERN}'", name="key_format"),
+        _max_length("key", LIST_KEY_MAX_LENGTH),
+    )
+
+
 FAMILY_COLOUR_PATTERN: Final = "^#[0-9a-f]{6}$"
 
 
@@ -808,11 +822,6 @@ class Family(_TenantListEntry, Base):
     colour: Mapped[str] = mapped_column(Text, nullable=False)
 
 
-# A category's key, the public site's stable name for it (STY-157 D8).
-CATEGORY_KEY_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
-CATEGORY_KEY_MAX_LENGTH: Final = 64
-
-
 class Category(_TenantListEntry, Base):
     """A tenant's category, an area of care a roadmap belongs to (ADR-015).
 
@@ -824,9 +833,7 @@ class Category(_TenantListEntry, Base):
     __tablename__ = "categories"
     __table_args__ = (
         *_tenant_list_table_args("categories", name_max_length=LIST_NAME_MAX_LENGTH),
-        UniqueConstraint("tenant_id", "key", name="uq_categories_tenant_id_key"),
-        CheckConstraint(f"key ~ '{CATEGORY_KEY_PATTERN}'", name="key_format"),
-        _max_length("key", CATEGORY_KEY_MAX_LENGTH),
+        *_list_key_table_args("categories"),
         CheckConstraint("position >= 1", name="position_positive"),
     )
 
@@ -837,14 +844,16 @@ class Category(_TenantListEntry, Base):
 class Organisation(_TenantListEntry, Base):
     """A tenant's organisation an item is for, All Wales `national` (ADR-014, STY-130).
 
-    Its code, like its English name, stays reserved, folded, across active and retired
-    organisations; its short name need not be unique, nor is one organisation alone
-    national (D2).
+    Its `key` is unique within its tenant across active and retired organisations and
+    never changes, so the public site's filter addresses keep working (DEF-065 D1). Its
+    code, like its English name, stays reserved, folded, across the same rows; its short
+    name need not be unique, nor is one organisation alone national (D2).
     """
 
     __tablename__ = "organisations"
     __table_args__ = (
         *_tenant_list_table_args("organisations", name_max_length=LIST_NAME_MAX_LENGTH),
+        *_list_key_table_args("organisations"),
         CheckConstraint("btrim(code) <> ''", name="code_non_blank"),
         _max_length("code", ORGANISATION_CODE_MAX_LENGTH),
         CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
@@ -857,6 +866,7 @@ class Organisation(_TenantListEntry, Base):
         ),
     )
 
+    key: Mapped[str] = mapped_column(Text, nullable=False)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     short_name: Mapped[str] = mapped_column(Text, nullable=False)
     national: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))

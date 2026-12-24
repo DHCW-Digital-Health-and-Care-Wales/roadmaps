@@ -542,7 +542,7 @@ editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
   future single-product consumers), resolving the tenant slug in a short lookup transaction
   and reading publications, pinned `schema_version = 2` snapshots and live lists in one
   `REPEATABLE READ READ ONLY` transaction. Responses omit all internal UUIDv7s (identifying
-  records by `tenant.slug`, `roadmap.slug`, `category.key` and `organisation.code`), carry
+  records by `tenant.slug`, `roadmap.slug`, `category.key` and `organisation.key`, the last by `DEF-065`), carry
   bilingual OGL v3.0 attribution (`licence.name` and `licence.url` as `LocalisedTextResponse`
   linking both English and Welsh National Archives URLs, plus `Link: <…>; rel="license"`),
   sort tags and organisations deterministically under `COLLATE "C"`, answer

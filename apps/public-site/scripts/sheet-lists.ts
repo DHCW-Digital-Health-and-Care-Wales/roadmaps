@@ -46,26 +46,30 @@ export const SHEET_CATEGORIES: CategoryRef[] = categories.map(
 )
 
 const organisation = (
+  key: string,
   code: string,
   shortName: [string, string],
   name: [string, string],
   national = false,
 ): OrganisationRef => ({
+  key,
   code,
   shortName: { en: shortName[0], cy: shortName[1] },
   name: { en: name[0], cy: name[1] },
   national,
 })
 
-/** The "Organisations" column's values, by code, in display order. */
+/** The "Organisations" column's values, each a code, in display order. */
 export const SHEET_ORGANISATIONS: OrganisationRef[] = [
   organisation(
+    "national",
     "National",
     ["All Wales", "Cymru gyfan"],
     ["All Wales (national)", "Cymru gyfan (cenedlaethol)"],
     true,
   ),
   organisation(
+    "abuhb",
     "ABUHB",
     ["Aneurin Bevan", "Aneurin Bevan"],
     [
@@ -74,6 +78,7 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "bcuhb",
     "BCUHB",
     ["Betsi Cadwaladr", "Betsi Cadwaladr"],
     [
@@ -82,6 +87,7 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "cavuhb",
     "CAVUHB",
     ["Cardiff and Vale", "Caerdydd a’r Fro"],
     [
@@ -90,6 +96,7 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "ctmuhb",
     "CTMUHB",
     ["Cwm Taf Morgannwg", "Cwm Taf Morgannwg"],
     [
@@ -98,16 +105,19 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "hduhb",
     "HDUHB",
     ["Hywel Dda", "Hywel Dda"],
     ["Hywel Dda University Health Board", "Bwrdd Iechyd Prifysgol Hywel Dda"],
   ),
   organisation(
+    "pthb",
     "PTHB",
     ["Powys", "Powys"],
     ["Powys Teaching Health Board", "Bwrdd Iechyd Addysgu Powys"],
   ),
   organisation(
+    "sbuhb",
     "SBUHB",
     ["Swansea Bay", "Bae Abertawe"],
     [
@@ -116,11 +126,13 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "vunhst",
     "VUNHST",
     ["Velindre", "Felindre"],
     ["Velindre University NHS Trust", "Ymddiriedolaeth GIG Prifysgol Felindre"],
   ),
   organisation(
+    "wast",
     "WAST",
     ["Welsh Ambulance Services", "Gwasanaethau Ambiwlans Cymru"],
     [
@@ -129,21 +141,25 @@ export const SHEET_ORGANISATIONS: OrganisationRef[] = [
     ],
   ),
   organisation(
+    "phw",
     "PHW",
     ["Public Health Wales", "Iechyd Cyhoeddus Cymru"],
     ["Public Health Wales", "Iechyd Cyhoeddus Cymru"],
   ),
   organisation(
+    "heiw",
     "HEIW",
     ["HEIW", "AaGIC"],
     ["Health Education and Improvement Wales", "Addysg a Gwella Iechyd Cymru"],
   ),
   organisation(
+    "dhcw",
     "DHCW",
     ["Digital Health and Care Wales", "Iechyd a Gofal Digidol Cymru"],
     ["Digital Health and Care Wales", "Iechyd a Gofal Digidol Cymru"],
   ),
   organisation(
+    "pi",
     "P&I",
     ["Performance and Improvement", "Perfformiad a Gwella"],
     ["NHS Wales Performance and Improvement", "Perfformiad a Gwella GIG Cymru"],

@@ -51,7 +51,7 @@ export function OrgFilterDisclosure({
 
   const { org, includeNational } = filter
   const options = getOrganisations().filter(
-    (o) => organisations.some((w) => w.id === o.id) || o.id === org?.id,
+    (o) => organisations.some((w) => w.key === o.key) || o.key === org?.key,
   )
   if (!hasJs || options.length === 0) return null
 
@@ -86,7 +86,7 @@ export function OrgFilterDisclosure({
           id={ORG_SELECT_ID}
           ref={selectRef}
           aria-describedby={`${id}-org-hint`}
-          value={org?.id ?? ""}
+          value={org?.key ?? ""}
           onChange={(event) => {
             const { value } = event.target
             setOrgFilter({
@@ -104,8 +104,8 @@ export function OrgFilterDisclosure({
                   const { text: name, lang: shown } = resolve(o.name, lang)
                   return (
                     <option
-                      key={o.id}
-                      value={o.id}
+                      key={o.key}
+                      value={o.key}
                       lang={shown === lang ? undefined : shown}
                     >
                       {o.national ? name : `${name} (${o.code})`}

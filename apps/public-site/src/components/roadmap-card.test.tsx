@@ -133,7 +133,7 @@ describe("RoadmapCard", () => {
       outcome: loc("Result"),
       details: { en: [{ text: "One", level: 0 }], cy: [] },
       tags: [loc("Web")],
-      organisations: ["National"],
+      organisations: ["national"],
     })
     const footer = container.querySelector("details")?.parentElement
     const children = Array.from(footer?.children ?? [])
@@ -167,7 +167,7 @@ describe("RoadmapCard", () => {
     renderCard({
       title: loc("Card"),
       description: loc(""),
-      organisations: ["National", "CAVUHB", "SBUHB"],
+      organisations: ["national", "cavuhb", "sbuhb"],
     })
     const card = within(screen.getByRole("article"))
     const pressed = (name: string) =>

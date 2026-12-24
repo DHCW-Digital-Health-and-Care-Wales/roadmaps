@@ -11,6 +11,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { organisationDirectory } from "../src/lib/organisations.ts"
 import { syncRoadmaps } from "./sync.ts"
 import {
   answer,
@@ -18,6 +19,7 @@ import {
   type LocalApi,
   roadmap,
   serveApi,
+  text,
 } from "./test/public-api.ts"
 
 describe("syncRoadmaps", () => {
@@ -53,6 +55,51 @@ describe("syncRoadmaps", () => {
 
     const written: unknown = JSON.parse(readFileSync(output, "utf8"))
     expect(written).toMatchObject([{ slug: "choose-pharmacy" }])
+  })
+
+  // DEF-065: `P&I` and `PI` once made one filter id, which failed every sync.
+  it("syncs two organisations whose codes fold alike, and one's take-down after", async () => {
+    const naming = (slug: string, key: string, code: string) =>
+      roadmap(slug, {
+        items: [
+          {
+            title: text("Card"),
+            description: null,
+            expectedOutcome: null,
+            phase: null,
+            details: null,
+            placement: "now",
+            tags: [],
+            organisations: [
+              { key, code, shortName: code, name: text(code), national: false },
+            ],
+          },
+        ],
+      })
+    const improvement = naming("improvement", "pi", "P&I")
+    const portal = naming("portal", "pi-2", "PI")
+    let published = [improvement, portal]
+    const env = await apiEnv((request, reply) => {
+      json(answer(published))(request, reply)
+    })
+    const sync = async () => {
+      const roadmaps = await syncRoadmaps({ env, argv: [], output })
+      expect(JSON.parse(readFileSync(output, "utf8"))).toEqual(roadmaps)
+      return roadmaps
+    }
+
+    const both = await sync()
+    expect(both.map((r) => r.items.now[0]?.organisations)).toEqual([
+      ["pi"],
+      ["pi-2"],
+    ])
+    expect(organisationDirectory(both).map((o) => [o.key, o.code])).toEqual([
+      ["pi", "P&I"],
+      ["pi-2", "PI"],
+    ])
+
+    published = [improvement]
+    expect((await sync()).map((r) => r.slug)).toEqual(["improvement"])
   })
 
   // One failure in the read, one in the snapshot's own checks after it.

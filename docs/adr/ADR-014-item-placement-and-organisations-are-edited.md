@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-13, EPC-007 grilling rounds 1–4, Q1–Q25); amends
   ADR-011 and ADR-012
-- Date: 2026-11-13 (last amended 2026-11-16, STY-051)
+- Date: 2026-11-13 (last amended 2026-12-24, DEF-065)
 
 ## Context
 
@@ -105,6 +105,21 @@ Decided with the owner on 2026-11-16, on the wayfinder map
   alone (#107 point 1: rows already in order stay).
 - The rest of _Placement_ stands: a placement is a pending edit, one field for
   conflicts, chosen from the card's Move menu or the form, never unplaced.
+
+### DEF-065 amendments
+
+From `DEF-065` D1 and D6. Where these bullets refine _Organisations_ above, they hold; the
+rest stands.
+
+- **An organisation has an immutable `key`** beside its `code`: ASCII lower-case words
+  joined by hyphens, never changed or reused, so a renamed organisation is still the same
+  one. The database's rows and the Sheets adapters' built-in lists give the 14 NHS Wales
+  organisations the same keys (`cavuhb`, `pi`).
+- **The public site knows an organisation by its key**: in filter addresses (`?org=`), in
+  its built-in groups and on each item. The `code` is the label it shows and what a
+  spreadsheet cell holds, never an identity.
+- **The editor does not read the key**: it keeps the repository's `id`, and the tenant API
+  leaves the key out.
 
 ## Consequences
 

@@ -56,13 +56,13 @@ class SnapshotListsRepository:
         ).all()
 
     def organisations(self, ids: Collection[UUID]) -> Sequence[Organisation]:
-        """The organisations of `ids`, active or retired, national first, then by code."""
+        """The organisations of `ids`, active or retired, national first, then by key."""
         if not ids:
             return ()
         return self._session.scalars(
             select(Organisation)
             .where(Organisation.tenant_id == self._tenant_id, Organisation.id.in_(ids))
             .order_by(
-                Organisation.national.desc(), Organisation.code.collate(BYTEWISE), Organisation.id
+                Organisation.national.desc(), Organisation.key.collate(BYTEWISE), Organisation.id
             )
         ).all()

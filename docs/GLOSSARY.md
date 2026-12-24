@@ -147,7 +147,8 @@ _Avoid_: Stage, status
 One of the NHS Wales bodies a roadmap item's work is for, such as Cardiff and Vale
 University Health Board, or **All Wales** for national work; shared with the public
 site, which filters by it (ADR-011). Each has a code (`CAVUHB`), a short name (`Cardiff
-and Vale`) and a full name. The repository serves the list; in Sheets it is the built-in
+and Vale`), a full name and a **key** (`cavuhb`) that never changes, which the public site
+uses in its filter addresses. The repository serves the list; in Sheets it is the built-in
 list (ADR-014).
 _Avoid_: Health board (only some are), customer
 

@@ -1,53 +1,61 @@
 import { describe, expect, it } from "vitest"
-import { organisationDirectory, organisationId } from "./organisations"
+import { SHEET_ORGANISATIONS } from "../../scripts/sheet-lists"
+import { organisationDirectory } from "./organisations"
 import type { OrganisationRef, Roadmap } from "./types"
 
-const ref = (code: string, national = false): OrganisationRef => ({
-  code,
-  shortName: { en: `${code} short`, cy: "" },
-  name: { en: `${code} name`, cy: "" },
+const ref = (key: string, national = false): OrganisationRef => ({
+  key,
+  code: key.toUpperCase(),
+  shortName: { en: `${key} short`, cy: "" },
+  name: { en: `${key} name`, cy: "" },
   national,
 })
 
 const withOrganisations = (organisations: OrganisationRef[]) =>
   ({ organisations }) as Roadmap
 
-describe("organisationId", () => {
-  it.each([
-    ["CAVUHB", "cavuhb"],
-    ["P&I", "pi"],
-    ["National", "national"],
-    [" Ynys Môn ", "ynysmon"],
-  ])("makes %s the filter id %s", (code, id) => {
-    expect(organisationId(code)).toBe(id)
-  })
-})
+const listed = (...roadmaps: OrganisationRef[][]) =>
+  organisationDirectory(roadmaps.map(withOrganisations)).map((o) => [
+    o.key,
+    o.group,
+  ])
 
 describe("organisationDirectory", () => {
-  it("lists each organisation once, grouped, built-in ones in their order and the rest by code", () => {
-    const directory = organisationDirectory([
-      withOrganisations([ref("P&I"), ref("WAST"), ref("ZZZ"), ref("CAVUHB")]),
-      withOrganisations([
-        { ...ref("cavuhb"), name: { en: "Later copy", cy: "" } },
-        ref("Islands", true),
-        ref("AAA"),
-        ref("National", true),
-        ref("ABUHB"),
-      ]),
+  // Every live filter URL holds one of these keys, so none may change.
+  it("keeps each built-in organisation's key, group and order", () => {
+    expect(listed([...SHEET_ORGANISATIONS].reverse())).toEqual([
+      ["national", "all-wales"],
+      ["abuhb", "health-boards"],
+      ["bcuhb", "health-boards"],
+      ["cavuhb", "health-boards"],
+      ["ctmuhb", "health-boards"],
+      ["hduhb", "health-boards"],
+      ["pthb", "health-boards"],
+      ["sbuhb", "health-boards"],
+      ["vunhst", "nhs-trusts"],
+      ["wast", "nhs-trusts"],
+      ["phw", "nhs-trusts"],
+      ["heiw", "special-health-authorities"],
+      ["dhcw", "special-health-authorities"],
+      ["pi", "other-nhs-wales-bodies"],
     ])
-    expect(directory.map((o) => [o.id, o.group])).toEqual([
+  })
+
+  it("lists each organisation once, built-in ones first in their group and the rest by code", () => {
+    expect(
+      listed(
+        [ref("pi"), ref("zzz"), ref("cavuhb")],
+        [ref("cavuhb"), ref("islands", true), ref("aaa")],
+        [ref("national", true), ref("cavuhb-2")],
+      ),
+    ).toEqual([
       ["national", "all-wales"],
       ["islands", "all-wales"],
-      ["abuhb", "health-boards"],
       ["cavuhb", "health-boards"],
-      ["wast", "nhs-trusts"],
       ["pi", "other-nhs-wales-bodies"],
       ["aaa", "other-nhs-wales-bodies"],
+      ["cavuhb-2", "other-nhs-wales-bodies"],
       ["zzz", "other-nhs-wales-bodies"],
     ])
-    expect(directory.find((o) => o.id === "cavuhb")).toMatchObject({
-      code: "CAVUHB",
-      name: { en: "CAVUHB name", cy: "" },
-    })
   })
 })

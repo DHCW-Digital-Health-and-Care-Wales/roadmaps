@@ -9,17 +9,17 @@ const UNINITIALISED = "Roadmaps snapshot has not been loaded yet."
 
 let currentRoadmaps: Roadmap[] | null = null
 let currentOrganisations: readonly Organisation[] | null = null
-let byId = new Map<string, Organisation>()
+let byKey = new Map<string, Organisation>()
 
 const subscribeNever = () => () => undefined
 
 /** Installs `next` as the active roadmap snapshot and rebuilds the organisation directory. */
 export function setRoadmaps(next: Roadmap[]): void {
   const organisations = organisationDirectory(next)
-  const index = new Map(organisations.map((o) => [o.id, o]))
+  const index = new Map(organisations.map((o) => [o.key, o]))
   currentRoadmaps = next
   currentOrganisations = organisations
-  byId = index
+  byKey = index
 }
 
 /** The active roadmap snapshot; throws if read before `setRoadmaps` runs. */
@@ -43,10 +43,10 @@ export function getOrganisations(): readonly Organisation[] {
   return currentOrganisations
 }
 
-/** The organisation with this `org` id in filter URLs, if the roadmaps name it. */
-export function findOrganisation(id: string | null): Organisation | undefined {
+/** The organisation with this key, its `org` in filter URLs, if the roadmaps name it. */
+export function findOrganisation(key: string | null): Organisation | undefined {
   if (currentOrganisations === null) throw new Error(UNINITIALISED)
-  return id === null ? undefined : byId.get(id)
+  return key === null ? undefined : byKey.get(key)
 }
 
 /**

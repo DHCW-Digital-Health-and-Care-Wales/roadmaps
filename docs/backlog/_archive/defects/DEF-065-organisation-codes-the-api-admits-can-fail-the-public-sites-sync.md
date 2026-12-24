@@ -1,7 +1,6 @@
 # DEF-065: Organisation codes the API admits can fail the public site's sync
 
-- **Status**: Proposed — add immutable `organisations.key` and key `apps/public-site` on
-  it; abbreviations and short names split to `STY-272` (owner, 2026-12-24, D8)
+- **Status**: Done
 - **Severity**: Low today, higher once organisations can be written — two organisations
   the API holds as different, such as `P&I` and `PI`, fail every API sync of the tenant,
   take-downs included; no route writes an organisation yet, so only a seed or the database
@@ -29,7 +28,7 @@ immutable ASCII `key` (matching categories and roadmap slugs) that drives public
 filter URLs, built-in grouping and snapshot references, with Google Sheets mode working
 unchanged. That alone lets both organisations sync. Replacing `code` with an optional
 bilingual `abbreviation` and making short names bilingual follow in
-[STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md).
+[STY-272](../../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md).
 
 ## Reproduce
 
@@ -257,7 +256,7 @@ None.
   (`shared-lists-ux-analysis`) to design an intuitive bilingual English/Welsh editing
   pattern for Organisations' three bilingual pairs (`Full name`, `Short name`, optional
   `Abbreviation`) alongside Families and Categories, and file
-  [CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)
+  [CHO-141](../../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)
   (`Needs grilling`, `EPC-026`) for the parallel `coalesce(name_cy, name_en)` Welsh
   displayed-name uniqueness gap across all four tenant lists. NFC/NFD composed-vs-decomposed
   accent normalisation and collation-sensitive `lower()` on non-ASCII text remain
@@ -280,7 +279,7 @@ None.
   `REINDEX CONCURRENTLY` OID swap). Changes: S2, S3.
 - **D8** (owner, 2026-12-24, refine-sizing 1a): split by size, reversing D4's one
   three-commit PR. S3, S4 and S5's `ADR-008` and `replacing-google-sheets.md` updates move
-  verbatim to [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md),
+  verbatim to [STY-272](../../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md),
   which builds D2, D3, D7 (2) and D4's `ADR-017` waiver. S2 and the `key` parts of S5 stay
   and fix the defect alone. Both land ahead of `CHO-134`, so v4 is still frozen once.
 - **D9** (agent, 2026-12-24): until `STY-272` lands, `code` stays the label, the unique
@@ -288,3 +287,63 @@ None.
   "abbreviations" as `code`. S5's three commits, screenshots, abbreviation and short-name
   columns and `ADR-017` waiver go with `STY-272`: this migration only adds a column, and no
   route writes an organisation. S5's deploy order still applies here.
+
+## Delivery
+
+### Departures
+
+- **S1** is superseded by D1 and S2, so nothing refuses the pair: both organisations sync.
+- **S2, the site's `Organisation.id`** (agent): it only repeated the key, so it is gone and
+  the site reads `key` throughout.
+- **S2, `code` in a snapshot** (agent): with the empty-folded-code refine deleted, any code
+  is admitted, since a label can no longer fail a sync.
+- **S2, one category per key** (agent): the shared check now also refuses roadmaps that
+  give one category key different names or positions. Both sources read the lists once per
+  sync, so neither can produce that.
+- **S2, a seeded organisation that isn't built in** (agent): the seeder gives Cwm Aur's and
+  Glan Môr's own ones keyed words (`ca-acute`), where the migration's backfill of the same
+  code gives `caacute`. Only a local or `dev` database seeded earlier holds the second.
+- **S5** is delivered for `key` alone, as D8 and D9 say.
+
+### Shared contract changes
+
+What the public site reads changes in four places. The editor writes what it did before, in
+both modes, and no spreadsheet changes.
+
+- **Public read API**: each organisation (`PublicOrganisationResponse`, in
+  `openapi-public.json` and `@roadmaps/api-types/public`) gains a required `key`. An item's
+  organisations come national first, then by `key`, where they came by `code`.
+- **`<slug>/roadmap.json`** and the site's snapshot: each entry in `organisations` gains
+  `key`, and an item's `organisations` holds keys (`cavuhb`) where it held codes
+  (`CAVUHB`). `?org=` values stay as they were for all 14 built-in organisations.
+- **`'lists'` snapshots**: each organisation entry gains `key`, still at
+  `schema_version = 3`. Snapshots already stored hold none.
+- **`'lists'` change summaries**: an organisation added or removed records its `key`.
+
+The tenant API is unchanged in shape: `RoadmapOrganisationResponse` leaves `key` out (D6).
+The organisations of a snapshot preview (`GET …/snapshots/{snapshotId}`) come in the new
+order.
+
+### Contract for dependents
+
+- **Deploy order**: migrate and deploy the API before building or syncing the public site
+  with `ROADMAPS_SOURCE=api`. Against an older API the sync refuses the answer and keeps the
+  last snapshot.
+- **`STY-272`** replaces `code` with nothing else to move: no address, group, item or check
+  on the public site reads it. The next revision replaces the two lists routines from
+  `0026_organisation_keys.sql`. `code` still matches and quotes sheet cells in
+  `sheet-lists.ts`, `parse-roadmap.ts` and `sheets_import/`, and still orders a group's
+  organisations that aren't built in (`compareOrganisations`).
+- **An organisation write route** inserts a `key` and never updates one: the database
+  refuses the update, and `uq_organisations_tenant_id_key` a key already taken, by a retired
+  organisation too. The format and bound are `models.LIST_KEY_PATTERN` and
+  `LIST_KEY_MAX_LENGTH`, which categories share.
+
+### Scenario evidence
+
+| Scenario           | Held by                                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2 ✅, database    | `apps/api/tests/integration/test_organisation_keys.py` (the backfill: 14 built-in keys, collisions, codes with no letters, retired rows); `test_schema_and_privileges.py` (`key` inserted, never updated); `test_lists_change_sets.py` (a retired organisation's key stays reserved); `test_migrations.py`                                      |
+| S2 ✅, API         | `test_public_read.py` (`key` and its order); `test_sheets_import.py` and `tests/sheets_import/test_lists.py` (the import's keys are the site's)                                                                                                                                                                                                 |
+| S2 ✅, public site | `scripts/sync.test.ts` (`P&I` and `PI` sync from the API, then one is unpublished); `src/lib/router.test.ts` (`?org=` tells them apart); `src/lib/organisations.test.ts` (14 built-in keys, groups and order); `scripts/roadmap-schema.test.ts` (key format, repeats, one key with two contents); `scripts/parse-roadmap.test.ts` (Sheets mode) |
+| S5 ✅, `key` parts | `test_snapshots.py` and `test_lists_change_sets.py` (the version 3 snapshot and the summaries); `test_plpgsql_check.py`; `pnpm api:contract:check`                                                                                                                                                                                              |

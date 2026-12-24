@@ -131,6 +131,7 @@ def test_parse_and_resolve_orders_items_and_resolves_lists_by_reader_rank() -> N
     org_national = Organisation(
         id=uuid7(),
         tenant_id=tenant_id,
+        key="z9",
         code="Z9",
         short_name="All Wales",
         name_en="All Wales",
@@ -140,6 +141,7 @@ def test_parse_and_resolve_orders_items_and_resolves_lists_by_reader_rank() -> N
     org_local = Organisation(
         id=uuid7(),
         tenant_id=tenant_id,
+        key="a1",
         code="A1",
         short_name="Local",
         name_en="Local Board",

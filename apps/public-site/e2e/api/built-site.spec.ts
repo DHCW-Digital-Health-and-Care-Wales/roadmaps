@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, test, type Page, type TestInfo } from "@playwright/test"
 import { CONTENT_LICENCE } from "../../src/lib/links.ts"
-import { organisationId } from "../../src/lib/organisations.ts"
 import type { Localised, Roadmap } from "../../src/lib/types.ts"
 import { validateSnapshot } from "../../scripts/roadmap-schema.ts"
 import {
@@ -86,7 +85,7 @@ test.describe("accessibility (axe)", () => {
     ...roadmaps.map((r): [string, string] => [r.slug, `${r.slug}/`]),
   ]
   if (firstOrganisation) {
-    const filter = `?org=${organisationId(firstOrganisation.code)}`
+    const filter = `?org=${firstOrganisation.key}`
     const [first] = roadmaps
     pages.push(["filtered landing", filter])
     if (first) pages.push(["filtered roadmap", `${first.slug}/${filter}`])
@@ -109,7 +108,7 @@ test("the filtered pages on a phone, for a person to look at", async ({
   page,
 }, testInfo) => {
   test.skip(!firstOrganisation, "No roadmap names an organisation")
-  const filter = `?org=${organisationId(firstOrganisation?.code ?? "")}`
+  const filter = `?org=${firstOrganisation?.key ?? ""}`
   await page.setViewportSize({ width: 375, height: 800 })
   for (const lang of LANGS) {
     await gotoReady(page, `${lang}/${filter}`)

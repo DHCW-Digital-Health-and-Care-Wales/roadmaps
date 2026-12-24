@@ -153,6 +153,7 @@ ORGANISATION_COLUMNS: Final = frozenset(
     {
         "id",
         "tenant_id",
+        "key",
         "code",
         "short_name",
         "name_en",
@@ -284,9 +285,9 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     # An assignment is inserted active and only ever ended (STY-127 D3).
     ("roadmap_assignments", "INSERT"): frozenset({"tenant_id", "roadmap_id", "person_id"}),
     ("roadmap_assignments", "UPDATE"): frozenset({"ended_at", "updated_at"}),
-    # As families and categories (STY-130 D3).
+    # As families and categories (STY-130 D3), an organisation's key too (DEF-065 S2).
     ("organisations", "INSERT"): ORGANISATION_COLUMNS,
-    ("organisations", "UPDATE"): ORGANISATION_COLUMNS - {"id", "tenant_id", "created_at"},
+    ("organisations", "UPDATE"): ORGANISATION_COLUMNS - {"id", "tenant_id", "key", "created_at"},
     ("tags", "INSERT"): TAG_COLUMNS,
     ("tags", "UPDATE"): TAG_COLUMNS - {"id", "tenant_id", "created_at"},
     # An item's keys never change, and a link is added or removed alone (STY-135 S2).

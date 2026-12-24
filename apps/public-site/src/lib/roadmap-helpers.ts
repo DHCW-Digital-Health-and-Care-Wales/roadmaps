@@ -10,7 +10,6 @@ import {
   toCategory,
   type Category,
 } from "./content"
-import { organisationId } from "./organisations"
 import { getOrganisations } from "./roadmaps"
 import { compareText, fold } from "./text"
 import {
@@ -98,8 +97,8 @@ export const showsPlacement = (id: Placement, total: number): boolean =>
 
 /** The organisations an item is for, in display order. */
 export function itemOrganisations(item: RoadmapItem): Organisation[] {
-  const ids = new Set((item.organisations ?? []).map(organisationId))
-  return getOrganisations().filter((o) => ids.has(o.id))
+  const keys = new Set(item.organisations)
+  return getOrganisations().filter((o) => keys.has(o.key))
 }
 
 /**
@@ -114,7 +113,7 @@ export function itemMatches(
   if (!org) return true
   const orgs = itemOrganisations(item)
   return (
-    orgs.some((o) => o.id === org.id) ||
+    orgs.some((o) => o.key === org.key) ||
     (includeNational && orgs.some((o) => o.national))
   )
 }
@@ -189,13 +188,11 @@ export function organisationsWithWork(roadmaps: Roadmap[]): Organisation[] {
   const used = new Set(
     roadmaps.flatMap((roadmap) =>
       PLACEMENT_IDS.flatMap((id) =>
-        roadmap.items[id].flatMap((item) =>
-          (item.organisations ?? []).map(organisationId),
-        ),
+        roadmap.items[id].flatMap((item) => item.organisations ?? []),
       ),
     ),
   )
-  return getOrganisations().filter((o) => used.has(o.id))
+  return getOrganisations().filter((o) => used.has(o.key))
 }
 
 /**

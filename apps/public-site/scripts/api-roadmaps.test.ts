@@ -14,6 +14,7 @@ import {
 } from "./test/public-api.ts"
 
 const cardiff = {
+  key: "cavuhb",
   code: "CAVUHB",
   shortName: "Cardiff and Vale",
   name: text(
@@ -23,6 +24,7 @@ const cardiff = {
   national: false,
 }
 const national = {
+  key: "national",
   code: "National",
   shortName: "All Wales",
   name: text("All Wales (national)", "Cymru gyfan (cenedlaethol)"),
@@ -149,7 +151,7 @@ describe("toSnapshot", () => {
         outcome: { en: "Why", cy: "" },
         phase: { en: "Beta", cy: "Beta" },
         tags: [{ en: "Apps", cy: "Apiau" }],
-        organisations: ["National", "CAVUHB"],
+        organisations: ["national", "cavuhb"],
       },
       { title: { en: "Bare", cy: "" }, description: { en: "", cy: "" } },
     ])
@@ -169,6 +171,7 @@ describe("toSnapshot", () => {
 
     expect(mapped?.organisations).toEqual([
       {
+        key: "cavuhb",
         code: "CAVUHB",
         shortName: { en: "Cardiff and Vale", cy: "" },
         name: {
@@ -178,6 +181,7 @@ describe("toSnapshot", () => {
         national: false,
       },
       {
+        key: "national",
         code: "National",
         shortName: { en: "All Wales", cy: "" },
         name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },

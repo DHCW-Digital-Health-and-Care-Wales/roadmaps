@@ -29,9 +29,18 @@ from tests import harness, seeding
 HASH_ONE = hashlib.sha256(b"lists-payload-1").digest()
 HASH_TWO = hashlib.sha256(b"lists-payload-2").digest()
 FAMILY_SUMMARY_FIELDS = {"name_en", "name_cy", "colour", "retired_at"}
-# A category added names its key and position too (STY-157 S7).
+# A category added names its key and position too (STY-157 S7), an organisation its key
+# (DEF-065 S5).
 CATEGORY_SUMMARY_FIELDS = {"key", "position", "name_en", "name_cy", "retired_at"}
-ORGANISATION_SUMMARY_FIELDS = {"code", "short_name", "name_en", "name_cy", "national", "retired_at"}
+ORGANISATION_SUMMARY_FIELDS = {
+    "key",
+    "code",
+    "short_name",
+    "name_en",
+    "name_cy",
+    "national",
+    "retired_at",
+}
 TAG_SUMMARY_FIELDS = {"name_en", "name_cy", "retired_at"}
 OPEN_LISTS_INTERNAL = (
     "SELECT change_set_id FROM public.open_lists_change_set_internal("
@@ -109,7 +118,8 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
 ) -> None:
     # Raw SQL, in one transaction rolled back under a lists change set opened on it: each
     # table's seeded entry is retired, then an insert of its name (or an organisation's
-    # code) differing only in case and spaces is the write the unique index refuses.
+    # code) differing only in case and spaces, or of its key, is the write the unique
+    # index refuses.
     for table, insert, index in (
         (
             "families",
@@ -130,18 +140,26 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
         (
             "organisations",
             (
-                "INSERT INTO public.organisations (tenant_id, code, short_name, name_en)"
-                " VALUES (%s, 'Other', 'Other', ' cavuhb ORGANISATION ')"
+                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                " VALUES (%s, 'other', 'Other', 'Other', ' cavuhb ORGANISATION ')"
             ),
             "uq_organisations_tenant_id_name_en_key",
         ),
         (
             "organisations",
             (
-                "INSERT INTO public.organisations (tenant_id, code, short_name, name_en)"
-                " VALUES (%s, ' cavuhb ', 'CAVUHB short', 'Another name')"
+                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                " VALUES (%s, 'other', ' cavuhb ', 'CAVUHB short', 'Another name')"
             ),
             "uq_organisations_tenant_id_code_key",
+        ),
+        (
+            "organisations",
+            (
+                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                " VALUES (%s, 'cavuhb', 'Other', 'Other', 'Another name')"
+            ),
+            "uq_organisations_tenant_id_key",
         ),
         (
             "tags",
@@ -191,6 +209,7 @@ def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summar
         family.updated_at = retired_at
         added_organisation = Organisation(
             tenant_id=lists_env.tenant_a,
+            key="phw",
             code="PHW",
             short_name="Public Health Wales",
             name_en="Public Health Wales",
@@ -255,6 +274,7 @@ def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summar
             s for s in summaries if s.action == "added" and s.entity_type == "organisation"
         )
         assert added_organisation_summary.new_value == {
+            "key": "phw",
             "code": "PHW",
             "short_name": "Public Health Wales",
             "name_en": "Public Health Wales",
@@ -460,8 +480,8 @@ def test_rls_isolates_tenants_across_the_four_lists(
                 " VALUES (:t, 'elsewhere', 1, 'Elsewhere')"
             ),
             (
-                "INSERT INTO public.organisations (tenant_id, code, short_name, name_en)"
-                " VALUES (:t, 'X', 'Elsewhere', 'Elsewhere')"
+                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                " VALUES (:t, 'x', 'X', 'Elsewhere', 'Elsewhere')"
             ),
             "INSERT INTO public.tags (tenant_id, name_en) VALUES (:t, 'Elsewhere')",
         ):
@@ -635,6 +655,7 @@ def test_a_delete_in_a_lists_change_set_records_a_removed_summary(
             lists_env.organisation_a,
             "removed",
             {
+                "key": "cavuhb",
                 "code": "CAVUHB",
                 "short_name": "CAVUHB short",
                 "name_en": "CAVUHB organisation",

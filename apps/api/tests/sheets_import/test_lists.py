@@ -34,12 +34,16 @@ def test_the_categories_are_the_public_site_s_in_its_order() -> None:
 def test_the_organisations_are_the_public_site_s_fourteen_in_its_order() -> None:
     section = _section("export const SHEET_ORGANISATIONS", "\n]\n")
     pair = rf"\[{_SPACE}{_STRING},{_SPACE}{_STRING},?{_SPACE}\]"
-    pattern = rf"organisation\({_SPACE}{_STRING},{_SPACE}{pair},{_SPACE}{pair},?{_SPACE}(true)?"
+    pattern = (
+        rf"organisation\({_SPACE}{_STRING},{_SPACE}{_STRING},"
+        rf"{_SPACE}{pair},{_SPACE}{pair},?{_SPACE}(true)?"
+    )
     entries = re.findall(pattern, section)
 
     assert len(entries) == 14
     assert entries == [
         (
+            o.key,
             o.code,
             o.short_name_en,
             o.short_name_cy,

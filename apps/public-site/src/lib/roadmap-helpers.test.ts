@@ -43,9 +43,9 @@ const loc = (en: string) => ({ en, cy: "" })
 const [productA, productB] = snapshot
 if (!productA || !productB)
   throw new Error("The example data has too few roadmaps")
-const organisation = (id: string): Organisation => {
-  const found = organisationDirectory(snapshot).find((o) => o.id === id)
-  if (!found) throw new Error(`The example data has no organisation ${id}`)
+const organisation = (key: string): Organisation => {
+  const found = organisationDirectory(snapshot).find((o) => o.key === key)
+  if (!found) throw new Error(`The example data has no organisation ${key}`)
   return found
 }
 const cardiff: OrgFilter = {
@@ -187,13 +187,13 @@ describe("itemMatches", () => {
 
   it.each<[string, string[] | undefined, OrgFilter, boolean]>([
     ["anything without a filter", undefined, NO_ORG_FILTER, true],
-    ["its own organisation", ["CAVUHB", "SBUHB"], cardiff, true],
-    ["not another organisation", ["SBUHB"], cardiff, false],
+    ["its own organisation", ["cavuhb", "sbuhb"], cardiff, true],
+    ["not another organisation", ["sbuhb"], cardiff, false],
     ["not an item with no organisations", undefined, cardiff, false],
-    ["all-Wales work when included", ["National"], cardiff, true],
-    ["not all-Wales work when left out", ["National"], cardiffOnly, false],
-    ["all-Wales work for all of Wales", ["National"], allWales, true],
-    ["not one organisation for all of Wales", ["CAVUHB"], allWales, false],
+    ["all-Wales work when included", ["national"], cardiff, true],
+    ["not all-Wales work when left out", ["national"], cardiffOnly, false],
+    ["all-Wales work for all of Wales", ["national"], allWales, true],
+    ["not one organisation for all of Wales", ["cavuhb"], allWales, false],
   ])("matches %s", (_, organisations, filter, expected) => {
     expect(itemMatches(item(organisations), filter)).toBe(expected)
   })
@@ -269,7 +269,7 @@ describe("emptyText", () => {
 
 describe("organisationsWithWork", () => {
   it("lists the organisations with any items, in display order", () => {
-    expect(organisationsWithWork(snapshot).map((o) => o.id)).toEqual([
+    expect(organisationsWithWork(snapshot).map((o) => o.key)).toEqual([
       "national",
       "bcuhb",
       "cavuhb",

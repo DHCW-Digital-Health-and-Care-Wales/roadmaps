@@ -95,6 +95,7 @@ export const zPublicLicenceResponse = z.object({
  */
 export const zPublicOrganisationResponse = z.object({
     code: z.string(),
+    key: z.string(),
     name: zLocalisedTextResponse,
     national: z.boolean(),
     shortName: z.string()

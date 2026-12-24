@@ -196,9 +196,12 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
             .order_by(Category.position)
         ).all()
         organisations = session.execute(
-            select(Organisation.code, Organisation.short_name, Organisation.name_cy).where(
-                Organisation.tenant_id == tenant
-            )
+            select(
+                Organisation.key,
+                Organisation.code,
+                Organisation.short_name,
+                Organisation.name_cy,
+            ).where(Organisation.tenant_id == tenant)
         ).all()
         product_a = roadmaps["producta"]
         family_name = session.scalar(select(Family.name_en).where(Family.id == product_a.family_id))
@@ -257,7 +260,7 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
     }
     assert categories == [(c.key, c.position, c.name_en, c.name_cy) for c in plan.categories]
     assert sorted(organisations) == sorted(
-        (o.code, o.short_name_en, o.name_cy) for o in plan.organisations
+        (o.key, o.code, o.short_name_en, o.name_cy) for o in plan.organisations
     )
     assert (family_name, category_key, product_a.last_updated, product_a.product_lead) == (
         "Single Record",
@@ -307,7 +310,7 @@ def raw_list_rows(tenant: UUID) -> dict[str, Base]:
         "families": Family(tenant_id=tenant, name_en="Raw", colour="#000000"),
         "categories": Category(tenant_id=tenant, name_en="Raw", key="raw", position=1),
         "organisations": Organisation(
-            tenant_id=tenant, name_en="Raw", code="RAW", short_name="Raw"
+            tenant_id=tenant, name_en="Raw", key="raw", code="RAW", short_name="Raw"
         ),
         "tags": Tag(tenant_id=tenant, name_en="Raw"),
     }

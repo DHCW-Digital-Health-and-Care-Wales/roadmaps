@@ -24,14 +24,15 @@ None — [STY-078](STY-078-settle-on-one-way-to-edit-after-the-trial.md) is `Pro
 
 Audited at `bd635d9` on 2026-11-19.
 
-| Dialog                             | Built on                | Scrolls today | Footer holds                          |
-| ---------------------------------- | ----------------------- | ------------- | ------------------------------------- |
-| Roadmap dialog (add, edit details) | `FormDialog` (`Dialog`) | Whole popup   | Add or Done, Cancel; adding's failure |
-| Item dialog (add, edit)            | `FormDialog` (`Dialog`) | Whole popup   | Done or Add item, Add another, Cancel |
-| Conflict review                    | `Dialog`                | Whole popup   | Publish, Close                        |
-| Removal                            | `Dialog`                | Whole popup   | Move to Not doing, Remove, Cancel     |
-| Ten questions (discard, publish…)  | `AlertDialog`           | Short, never  | Their answers                         |
-| Navigation drawer                  | `Sheet` (left, navy)    | Its own list  | —                                     |
+<!-- prettier-ignore -->
+| Dialog | Built on | Scrolls today | Footer holds |
+| --- | --- | --- | --- |
+| Roadmap dialog (add, edit details) | `FormDialog` (`Dialog`) | Whole popup | Add or Done, Cancel; adding's failure |
+| Item dialog (add, edit) | `FormDialog` (`Dialog`) | Whole popup | Done or Add item, Add another, Cancel |
+| Conflict review | `Dialog` | Whole popup | Publish, Close |
+| Removal | `Dialog` | Whole popup | Move to Not doing, Remove, Cancel |
+| Ten questions (discard, publish…) | `AlertDialog` | Short, never | Their answers |
+| Navigation drawer | `Sheet` (left, navy) | Its own list | — |
 
 `rg -n "<DialogContent|<AlertDialogContent|<FormDialog\b|<SheetContent" src -g '*.tsx' -g '!*.test.tsx'`
 reproduces the table.
@@ -117,12 +118,13 @@ glossary keeps "sheet" away from the Product Lead's words.
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                                   | Area                               | Depends on       | State |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------- | ----- |
-| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E                  | —                | ✅    |
-| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md)                     | Features/UI + i18n + E2E           | STY-076          | ✅    |
-| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md)     | Features/UI + E2E                  | STY-077          | ✅    |
-| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md)                                                                                       | Features/UI + i18n (en + cy) + E2E | STY-077, STY-083 |       |
+<!-- prettier-ignore -->
+| ID | Story | Area | Depends on | State |
+| --- | --- | --- | --- | --- |
+| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E | — | ✅ |
+| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md) | Features/UI + i18n + E2E | STY-076 | ✅ |
+| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md) | Features/UI + E2E | STY-077 | ✅ |
+| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md) | Features/UI + i18n (en + cy) + E2E | STY-077, STY-083 | |
 
 ## Sequencing
 

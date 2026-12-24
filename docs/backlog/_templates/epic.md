@@ -71,11 +71,12 @@ catalogue ownership. A story cites the item rather than copying it. Use stable
 
 ## Stories
 
-| ID        | Story                                        | Area        | Depends on | State      |
-| --------- | -------------------------------------------- | ----------- | ---------- | ---------- |
-| STY-{nnn} | [<title>](STY-{nnn}-x.md)                    | Domain      | —          |            |
-| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-x.md) | Features/UI | STY-{nnn}  | ✅         |
-| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-y.md) | Features/UI | —          | ✗ Won't do |
+<!-- prettier-ignore -->
+| ID | Story | Area | Depends on | State |
+| --- | --- | --- | --- | --- |
+| STY-{nnn} | [<title>](STY-{nnn}-x.md) | Domain | — | |
+| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-x.md) | Features/UI | STY-{nnn} | ✅ |
+| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-y.md) | Features/UI | — | ✗ Won't do |
 
 _State is blank for live rows, ✅ for Done, `✗ Won't do` / `✗ Superseded by
 STY-{nnn}` for the others. A story's own `Depends on` is canonical; this column

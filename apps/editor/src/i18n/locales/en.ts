@@ -31,6 +31,8 @@ export const en = {
     tryAgain: "Try again",
     /** A page notice's close button, read by assistive technology. */
     dismiss: "Dismiss message",
+    /** The languages content is written in, beside their `EN` and `CY` tags (STY-274). */
+    contentLanguages: { en: "English", cy: "Welsh" },
     /**
      * People's names as one list (`formatNameList`, STY-168 D9): "Carys Evans, Rhys
      * Pritchard and Nia Williams", or the first few and a count of the rest.
@@ -882,6 +884,45 @@ export const en = {
           "<name />, contains roadmaps with unpublished draft changes",
         containsBoth:
           "<name />, contains roadmaps with your private edits or unpublished draft changes",
+      },
+    },
+    /** Adding and changing an entry of any shared list, whichever list it is in (STY-274). */
+    sharedLists: {
+      /** An entry's name, over its English and its Welsh. */
+      name: "Name",
+      welshOptional: "Welsh (optional)",
+      /** In place of an entry's Welsh, when it has none. */
+      noWelsh: "None",
+      /** Asked before a change that affects roadmaps. */
+      confirm: {
+        /** Between a field's old and new value, where a sighted reader sees an arrow. */
+        changesTo: "changes to",
+        /** How many use the entry, each said only when any does (API mode). */
+        publishedVersions: "Published versions: {{total, number}}",
+        sharedDrafts: "Shared drafts: {{total, number}}",
+        privateEdits:
+          "This doesn't count private edits that haven't been saved to a shared draft.",
+        /** Over the roadmaps the change affects, each once. */
+        published: "Published roadmaps",
+        draftsOnly: "In shared drafts only",
+        /** Google Sheets mode, in place of `draftsOnly`. */
+        notPublished: "Not published",
+        /** After a roadmap whose published version uses the entry and whose shared draft doesn't. */
+        notInDraft: "(no longer in its shared draft)",
+        /** Ends a list, for roadmaps that couldn't be named. */
+        others_one: "+ {{count, number}} other roadmap",
+        others_other: "+ {{count, number}} other roadmaps",
+        /** Returns to the form, with what was typed. */
+        back: "Back to edit",
+      },
+      /** A change stopped by someone else's. */
+      refused: {
+        description:
+          "Nothing was saved. Choose which to keep for each, then save again.",
+        yours: "Your change",
+        theirs: "Current value",
+        keepMine: "Keep mine",
+        useTheirs: "Use theirs",
       },
     },
     /** A roadmap whose own family or category differs from the lists' (STY-027 S4, S8). */
@@ -2391,12 +2432,10 @@ export const en = {
       heading: "Families",
       /** Under the heading, to a member whose role may not change the families (STY-133). */
       readOnly: "Only admins can add or change families.",
-      /** Under a family's name. */
-      welshName: "Welsh: <name />",
+      /** Under a family's name in the interface's language: its name in the other one. */
+      otherName: "Welsh: <name />",
       noWelshName: "No Welsh name",
       noRoadmaps: "No roadmaps",
-      /** Beside a published roadmap, in the confirmation. */
-      published: "Published",
       /** Followed by the family's name, for assistive technology. */
       change: "Change",
       add: "Add a family",
@@ -2428,30 +2467,23 @@ export const en = {
       confirm: {
         title: "Change <name /> on its roadmaps?",
         roadmaps_zero: "It has no roadmaps now.",
-        roadmaps_one: "This changes {{count, number}} roadmap:",
-        roadmaps_other: "This changes all {{count, number}} roadmaps:",
+        roadmaps_one: "This changes {{count, number}} roadmap.",
+        roadmaps_other: "This changes all {{count, number}} roadmaps.",
         public:
           "Published roadmaps show the change on the public site after its next nightly update.",
         publicApi:
           "Published roadmaps show the change on the public site after its next update.",
         notPublic: "None of them is published, so nothing will be public.",
+        /** API mode, for a family only shared drafts use (STY-274). */
+        notPublicApi:
+          "No published version uses this family, so the public site won't change.",
         /** When a re-read found different roadmaps in the family (S8). */
         membersChanged:
           "The roadmaps in this family have changed. Check them again.",
         action: "Change family",
-        /** Returns to the form, with what was typed. */
-        back: "Back to edit",
       },
       /** A change stopped by someone else's (S5). */
-      refused: {
-        title: "Someone else has changed this family",
-        description:
-          "Nothing was saved. Choose which to keep for each, then save again.",
-        yours: "Your change",
-        theirs: "Current value",
-        keepMine: "Keep mine",
-        useTheirs: "Use theirs",
-      },
+      refused: { title: "Someone else has changed this family" },
       notice: {
         added: "<name /> added",
         changed: "<name /> changed",

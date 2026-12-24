@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { Label } from "@/components/ui/label"
 
@@ -15,6 +15,10 @@ export interface FormFieldProps {
   /** The control's id, which the label, the hint and the message are tied to. */
   id: string
   label: string
+  /** `sm` under a legend that names what the field is one of. */
+  labelSize?: ComponentProps<typeof Label>["size"]
+  /** Beside the label and no part of the control's name, as a `LanguageTag` is. */
+  tag?: ReactNode
   /** Said of the field under its label, whatever it holds. */
   hint?: ReactNode
   /** What is wrong with the field, as an instruction. */
@@ -32,6 +36,8 @@ export interface FormFieldProps {
 export function FormField({
   id,
   label,
+  labelSize,
+  tag,
   hint,
   error,
   errorBelow = false,
@@ -45,7 +51,12 @@ export function FormField({
   const message = error && <FieldError id={errorId}>{error}</FieldError>
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-2">
+        {tag}
+        <Label htmlFor={id} size={labelSize}>
+          {label}
+        </Label>
+      </div>
       {Boolean(hint) && (
         <p id={hintId} className="text-muted-foreground">
           {hint}

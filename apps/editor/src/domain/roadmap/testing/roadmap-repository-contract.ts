@@ -1682,11 +1682,11 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
   })
 
   describe("adding a family (STY-029)", () => {
-    it("adds it to the end of the list with a new ID and no Welsh name (S2)", async () => {
+    it("adds it to the end of the list with a new ID and no Welsh name, whatever was typed (S2, ADR-013)", async () => {
       const repository = setup.withRoadmaps(fixtures)
 
       const outcome = await repository.addFamily({
-        name: "Screening",
+        name: { en: "Screening", cy: "Sgrinio" },
         colour: "#00796b",
       })
 
@@ -1708,7 +1708,10 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
       const repository = setup.withRoadmaps(fixtures)
 
       await expect(
-        repository.addFamily({ name: "single-record", colour: "#00796b" }),
+        repository.addFamily({
+          name: { en: "single-record", cy: "" },
+          colour: "#00796b",
+        }),
       ).resolves.toEqual({ status: "name-taken" })
       expect(await repository.listFamilies()).toStrictEqual([
         singleRecord,
@@ -1727,7 +1730,12 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
       }
 
       const outcome = await repository.changeFamily(
-        recolour({ changes: { name: "Medicines", colour: "#00796b" } }),
+        recolour({
+          changes: {
+            name: { en: "Medicines", cy: "Meddyginiaethau newydd" },
+            colour: "#00796b",
+          },
+        }),
       )
 
       expect(outcome).toEqual({ status: "saved", family: changed })
@@ -1755,7 +1763,7 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
       await expect(
         repository.changeFamily({
           family: singleRecord,
-          changes: { name: "Shared Care Record" },
+          changes: { name: { en: "Shared Care Record", cy: "" } },
           members: [],
         }),
       ).resolves.toMatchObject({ status: "saved" })
@@ -1803,7 +1811,7 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
 
       await expect(
         repository.changeFamily(
-          recolour({ changes: { name: "SINGLE RECORD" } }),
+          recolour({ changes: { name: { en: "SINGLE RECORD", cy: "" } } }),
         ),
       ).resolves.toEqual({ status: "name-taken" })
       expect(await repository.listRoadmaps()).toStrictEqual(fixtures)
@@ -1830,7 +1838,7 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
         "adding",
         (repository: RoadmapRepository, signal?: AbortSignal) =>
           repository.addFamily(
-            { name: "Screening", colour: "#00796b" },
+            { name: { en: "Screening", cy: "" }, colour: "#00796b" },
             { signal },
           ),
       ],

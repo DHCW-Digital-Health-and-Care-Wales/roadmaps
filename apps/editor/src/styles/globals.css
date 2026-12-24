@@ -173,6 +173,12 @@
   --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-text);
   --status-danger-border: var(--dhcw-nhsw-colour-tag-red-text);
 
+  /* Content written in Welsh, beside `--status-info-*` for English (`LanguageTag`,
+     STY-274): DHCW's plum tag. */
+  --language-cy-bg: var(--dhcw-nhsw-colour-tag-pink-background);
+  --language-cy-fg: var(--dhcw-nhsw-colour-tag-pink-text);
+  --language-cy-border: var(--dhcw-nhsw-colour-tag-pink-text);
+
   /* The navy header band, the same in both themes (STY-016 D4): DHCW's page-background
      blue, with white text and DHCW's grey border. Its controls hover a step lighter. */
   --header: var(--dhcw-nhswales-page-background-blue);
@@ -246,6 +252,9 @@
   --status-danger-bg: var(--dhcw-nhsw-colour-tag-red-text);
   --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-background);
   --status-danger-border: var(--dhcw-nhsw-colour-tag-red-background);
+  --language-cy-bg: var(--dhcw-nhsw-colour-tag-pink-text);
+  --language-cy-fg: var(--dhcw-nhsw-colour-tag-pink-background);
+  --language-cy-border: var(--dhcw-nhsw-colour-tag-pink-background);
 
   --snapshot-frame: var(--dhcw-nhsw-colour-tag-pink-background);
   --snapshot-frame-foreground: var(--dhcw-nhswales-primary-button-shadow);
@@ -356,6 +365,9 @@
   --color-status-danger-bg: var(--status-danger-bg);
   --color-status-danger-fg: var(--status-danger-fg);
   --color-status-danger-border: var(--status-danger-border);
+  --color-language-cy-bg: var(--language-cy-bg);
+  --color-language-cy-fg: var(--language-cy-fg);
+  --color-language-cy-border: var(--language-cy-border);
   --color-header: var(--header);
   --color-header-foreground: var(--header-foreground);
   --color-header-hover: var(--header-hover);

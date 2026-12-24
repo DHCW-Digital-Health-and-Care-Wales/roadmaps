@@ -33,7 +33,7 @@ their own and a roadmap points at them by key.
   family; every write that sets its category writes `Category` from the category's
   `Name`. A family's `Name (cy)` is the owner's to fill in the tab; the editor copies it
   and never edits it, and a rename leaves it as it is (round 2 Q7, round 3 Q1, round 4
-  Q6). Editing Welsh names comes later.
+  Q6). Only API mode edits Welsh names (ADR-008, _STY-274 amendments_).
 - **A row out of step is shown from the list, flagged and fixable** (round 2 Q4): a
   linked row whose copied cells differ from its family or category shows the list's
   values and offers to rewrite the row.

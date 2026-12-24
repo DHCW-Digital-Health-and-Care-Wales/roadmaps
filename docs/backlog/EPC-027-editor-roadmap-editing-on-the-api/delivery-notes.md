@@ -216,3 +216,9 @@ What agents delivering or reviewing this epic's stories need, beside
   message for someone in the panel goes inside it. In a full-stack spec, check that a save
   left the page alone by where the row sits on screen, never `scrollY`, which moves when a
   spec beside it adds a row above.
+- **What changing a shared list's entry affects comes from the API's usage, never from cached
+  roadmaps (`STY-274`)**: read it with `useUsageImpact` and show it with
+  `ListChangeConfirmation`. The API's ids are `Roadmap.itemsLocation`, not `Roadmap.id`, so
+  give a test's roadmaps a slug and a UUID that differ. `queryClient.query` settles a
+  cancelled read with an earlier answer if one is cached, so the hook drops that first. See
+  archived `STY-274` _Contract for dependents_.

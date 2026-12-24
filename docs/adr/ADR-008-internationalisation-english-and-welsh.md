@@ -1,7 +1,7 @@
 # ADR-008: Internationalisation — English and Welsh
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-24, STY-272)
+- Date: 2026-11-10 (last amended 2026-12-24, STY-274)
 
 ## Context
 
@@ -125,6 +125,19 @@ to the `STY-095` marking rule, in both apps:
   back to English. Everywhere else each part is marked on its own.
 - **Welsh abbreviations are held only where the body uses one on its own Welsh-language
   site**, and take the fluent Welsh speaker's review before launch, as all Welsh here does.
+
+### STY-274 amendments
+
+From the owner's `shared-lists-ux-analysis` decisions (2026-12-21), built first for families in
+`STY-274`; the rest stands:
+
+- **A reference-list entry's names are a pair, English with optional Welsh, edited together in
+  API mode**: families now, categories and organisations as their forms arrive. They are short
+  official names, so they don't wait for the later pass that lets people write roadmap prose
+  (titles, visions, outcomes) in Welsh. Google Sheets mode keeps them read-only (ADR-013).
+- **Each input of the pair is labelled with its language, tagged `EN` or `CY`, and carries no
+  `lang`**, as `DEF-042` D1 settles for form controls. Everywhere else the name is content,
+  marked as the `STY-095` rule sets.
 
 ## Consequences
 

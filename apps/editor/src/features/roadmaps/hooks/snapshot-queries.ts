@@ -174,3 +174,18 @@ export function invalidateRoadmapSnapshotLists(
     queryKey: snapshotKeysFor(personId, tenantSlug).lists(roadmapId),
   })
 }
+
+/**
+ * Marks every snapshot cached for a tenant stale, whichever roadmap's, once a change to a
+ * shared list may have renamed what they show (STY-274). Only one a page is showing is
+ * read again at once.
+ */
+export function invalidateTenantSnapshots(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+): Promise<void> {
+  if (tenantSlug === null) return Promise.resolve()
+  return queryClient.invalidateQueries({
+    queryKey: [...tenantQueryKey(tenantSlug), "snapshots"],
+  })
+}

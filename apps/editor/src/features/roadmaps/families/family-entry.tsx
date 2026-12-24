@@ -4,7 +4,9 @@ import { Trans, useTranslation } from "react-i18next"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Button } from "@/components/ui/button"
 import type { Family } from "@/domain/roadmap/family"
+import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { useLanguage } from "@/i18n"
 
 import { ContentText, WrittenText } from "../components/content-text"
 import { NotPublishedBadge } from "../components/not-published-badge"
@@ -28,9 +30,14 @@ export interface FamilyEntryProps {
   change: FamilyChange | null
 }
 
-/** A family as listed (S1): its colour, names and roadmaps, and Change. */
+/**
+ * A family as listed (S1): its colour, its name in the interface's language with the other
+ * under it (STY-248 D12), its roadmaps, and Change.
+ */
 export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
   const { t } = useTranslation()
+  const language = useLanguage()
+  const other = language === "cy" ? "en" : "cy"
   const links = useWorkspaceLinks()
   return (
     <div className="flex items-stretch gap-3.5">
@@ -39,16 +46,18 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h3 className="text-heading-s wrap-break-word">
-              <WrittenText written="en" text={family.name.en} />
+              <ContentText value={family.name} />
             </h3>
             <p className="text-body-xs text-muted-foreground">
               {family.name.cy === "" ? (
                 t("roadmaps.families.noWelshName")
               ) : (
                 <Trans
-                  i18nKey="roadmaps.families.welshName"
+                  i18nKey="roadmaps.families.otherName"
                   components={{
-                    name: <WrittenText written="cy" text={family.name.cy} />,
+                    name: (
+                      <WrittenText written={other} text={family.name[other]} />
+                    ),
                   }}
                 />
               )}
@@ -66,7 +75,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
               onClick={change.onClick}
             >
               {t("roadmaps.families.change")}{" "}
-              <span className="sr-only">{family.name.en}</span>
+              <span className="sr-only">{localise(family.name, language)}</span>
             </Button>
           )}
         </div>

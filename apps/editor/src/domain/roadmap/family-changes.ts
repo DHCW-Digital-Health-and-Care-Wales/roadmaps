@@ -2,29 +2,36 @@ import { collapseWhiteSpace, isVisibleText, nameKey } from "@/lib/text"
 
 import { isHexColour } from "./colour"
 import type { Family } from "./family"
+import { tooLong } from "./field-length"
 import { createItemId, createUnusedId } from "./item-id"
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
 
-/** What a Product Lead types to add or change a family (ADR-013): English only. */
+/** The most code points a family's name may hold in either language, as the API bounds it. */
+export const FAMILY_NAME_MAX_LENGTH = 300
+
+/** What a person types to add or change a family (ADR-013). */
 export interface FamilyInput {
-  name: string
+  /** Its Welsh is optional, `""` for none. Google Sheets writes the English alone. */
+  name: LocalisedText
   /** `#rrggbb`. */
   colour: string
 }
 
-export type FamilyField = keyof FamilyInput
-
-/** Why a family's name or colour can't be saved (STY-029 S6). */
+/** Why a family's names or colour can't be saved (STY-029 S6), by the control at fault. */
 export interface FamilyInputProblems {
   /**
-   * Blank, holding a character that cannot be seen (CHO-080), or another family's name,
-   * folded as names match.
+   * Blank, over `FAMILY_NAME_MAX_LENGTH`, holding a character that cannot be seen
+   * (CHO-080), or another family's name, folded as names match.
    */
-  name?: "blank" | "invisible-character" | "taken"
+  nameEn?: "blank" | "too-long" | "invisible-character" | "taken"
+  nameCy?: "too-long" | "invisible-character"
   /** Not `#rrggbb`. */
   colour?: "invalid"
 }
+
+/** One control of a family's form. */
+export type FamilyFormField = keyof FamilyInputProblems
 
 /** A family's change, as confirmed: the family as read, its changed fields, its roadmaps. */
 export interface FamilyEdit {
@@ -38,22 +45,19 @@ export interface FamilyEdit {
 
 /**
  * A field someone else changed since the page read it: its current value differs from both
- * its base and its pending value, as ADR-012 finds a roadmap's conflicts. The API compares
- * a name as one pair (STY-243 D9), so there `current`, its English, may equal either when
- * its Welsh alone changed.
+ * its base and the value sent, as ADR-012 finds a roadmap's conflicts. The API compares a
+ * name as one pair (STY-243 D9). A name's `pending` is what keeping this change comes to:
+ * the languages this edit changes over the current name, so someone else's change to the
+ * other language is never undone.
  */
-export type FamilyConflict = {
-  base: string
-  pending: string
-  current: string
-} & (
+export type FamilyConflict =
   | {
       field: "name"
-      /** The Welsh name now beside the English one `current` holds; `""` for none. */
-      currentCy: string
+      base: LocalisedText
+      pending: LocalisedText
+      current: LocalisedText
     }
-  | { field: "colour" }
-)
+  | { field: "colour"; base: string; pending: string; current: string }
 
 /** A field's value as the data source holds it now, a name in both its languages. */
 export type HeldFamilyField =
@@ -86,52 +90,70 @@ interface Settled {
 }
 
 /**
- * The input trimmed, each run of white space in its name one space as the API keeps a
- * list's name (CHO-077), its colour lower case, and what is wrong with it among
- * `families`. `own` is the family being changed, as read, which may keep its own name,
- * even one the rule for a new name would refuse (CHO-080 D5).
+ * The input as it would be saved, and what is wrong with it among `families`: names
+ * trimmed, each run of white space one space as the API keeps them (CHO-077), the colour
+ * lower case. `own` is the family being changed, as read: a name left as it was, in either
+ * language, keeps its stored text and is not checked (CHO-080 D5).
  */
 export function checkFamilyInput(
   { name, colour }: FamilyInput,
   families: readonly Family[],
   own?: Family,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
+  const en = checkedName(name.en, own?.name.en)
+  const cy = checkedName(name.cy, own?.name.cy)
   const input = {
-    name: collapseWhiteSpace(name),
+    name: { en: en.text, cy: cy.text },
     colour: colour.trim().toLowerCase(),
   }
   const problems: FamilyInputProblems = {}
-  if (input.name === "") problems.name = "blank"
-  else if (
-    !isVisibleText(input.name) &&
-    (!own || renamed(own, name, input.name))
-  ) {
-    problems.name = "invisible-character"
-  } else if (nameTaken(input.name, families, own?.id)) problems.name = "taken"
+  if (en.changed) {
+    const problem =
+      input.name.en === ""
+        ? "blank"
+        : (textProblem(input.name.en) ??
+          (nameTaken(input.name.en, families, own?.id) ? "taken" : null))
+    if (problem) problems.nameEn = problem
+  }
+  if (cy.changed && input.name.cy !== "") {
+    const problem = textProblem(input.name.cy)
+    if (problem) problems.nameCy = problem
+  }
   if (!isHexColour(input.colour)) problems.colour = "invalid"
   return { input, problems }
 }
 
 /**
- * Whether `typed`, collapsed as `checked`, renames `base`. A name typed as `base` holds
- * it, outer spaces aside, does not, though checking collapses its inner white space: a
- * name stored before names were collapsed stays as it is until it is renamed (CHO-077).
+ * A name in one language as it would be saved, and whether that changes `stored`. One
+ * typed as it is stored, outer spaces aside, does not, though checking collapses its inner
+ * white space: a name stored before names were collapsed stays as it is until it is
+ * renamed (CHO-077).
  */
-function renamed(base: Family, typed: string, checked: string): boolean {
-  return typed.trim() !== base.name.en.trim() && checked !== base.name.en
+function checkedName(
+  typed: string,
+  stored: string | undefined,
+): { text: string; changed: boolean } {
+  const text = collapseWhiteSpace(typed)
+  if (stored !== undefined && [text, typed.trim()].includes(stored.trim())) {
+    return { text: stored, changed: false }
+  }
+  return { text, changed: true }
 }
 
-/**
- * The fields of `typed`, as `checkFamilyInput` gave them (`checked`), that change `base`.
- */
+/** What is wrong with a name that isn't blank, whichever its language. */
+function textProblem(name: string): "too-long" | "invisible-character" | null {
+  if (tooLong(name, FAMILY_NAME_MAX_LENGTH)) return "too-long"
+  return isVisibleText(name) ? null : "invisible-character"
+}
+
+/** The fields of `input`, as `checkFamilyInput` gave it, that change `base`. */
 export function changedFamilyFields(
   base: Family,
-  typed: FamilyInput,
-  checked: FamilyInput,
+  { name, colour }: FamilyInput,
 ): Partial<FamilyInput> {
   return {
-    ...(renamed(base, typed.name, checked.name) ? { name: checked.name } : {}),
-    ...(checked.colour === base.colour ? {} : { colour: checked.colour }),
+    ...(sameText(name, base.name) ? {} : { name }),
+    ...(colour === base.colour ? {} : { colour }),
   }
 }
 
@@ -145,8 +167,8 @@ export function familyMembers(
 
 /**
  * A new family from checked input, with an ID in the `Item ID` format that no row of the
- * list holds (`takenIds`), and no Welsh name; refused when the list, as read now, has
- * the name.
+ * list holds (`takenIds`), and no Welsh name, which Google Sheets mode never writes
+ * (ADR-013); refused when the list, as read now, has the name.
  */
 export function planNewFamily(
   input: FamilyInput,
@@ -154,7 +176,7 @@ export function planNewFamily(
   takenIds: ReadonlySet<string> = new Set(),
   newId: () => string = createItemId,
 ): Settled | { kind: "write"; family: Family } {
-  if (nameTaken(input.name, families)) {
+  if (nameTaken(input.name.en, families)) {
     return { kind: "settled", outcome: { status: "name-taken" } }
   }
   const id = createUnusedId(
@@ -163,14 +185,14 @@ export function planNewFamily(
   )
   return {
     kind: "write",
-    family: { id, name: { en: input.name, cy: "" }, colour: input.colour },
+    family: { id, name: { en: input.name.en, cy: "" }, colour: input.colour },
   }
 }
 
 /**
- * The family as it will be written, and its roadmaps, from the lists as read now
- * (ADR-013): a field not changed keeps its current value, and the Welsh name is never
- * changed. Settled, writing nothing, when the family is gone, a field changed is in
+ * The family as a spreadsheet will hold it, and its roadmaps, from the lists as read now
+ * (ADR-013): a field not changed keeps its current value, and so does the Welsh name,
+ * whatever `edit` says of it. Settled, writing nothing, when the family is gone, a field changed is in
  * conflict, its roadmaps are not those confirmed, or another family has the new name.
  */
 export function planFamilyChange(
@@ -202,7 +224,7 @@ export function planFamilyChange(
 
   if (
     changes.name !== undefined &&
-    nameTaken(changes.name, current.families, family.id)
+    nameTaken(changes.name.en, current.families, family.id)
   ) {
     return { kind: "settled", outcome: { status: "name-taken" } }
   }
@@ -211,7 +233,7 @@ export function planFamilyChange(
     kind: "write",
     family: {
       id: family.id,
-      name: { en: changes.name ?? family.name.en, cy: family.name.cy },
+      name: { en: changes.name?.en ?? family.name.en, cy: family.name.cy },
       colour: changes.colour ?? family.colour,
     },
     members: found,
@@ -239,15 +261,19 @@ export function fieldChange(
   held: HeldFamilyField,
 ): FamilyConflict | null {
   if (held.field === "name") {
-    return changes.name === undefined
-      ? null
-      : {
-          field: "name",
-          base: family.name.en,
-          pending: changes.name,
-          current: held.current.en,
-          currentCy: held.current.cy,
-        }
+    if (changes.name === undefined) return null
+    const { name: base } = family
+    const { name: sent } = changes
+    const { current } = held
+    return {
+      field: "name",
+      base,
+      pending: {
+        en: sent.en === base.en ? current.en : sent.en,
+        cy: sent.cy === base.cy ? current.cy : sent.cy,
+      },
+      current,
+    }
   }
   return changes.colour === undefined
     ? null
@@ -261,11 +287,11 @@ export function fieldChange(
 
 /**
  * The base a field in conflict is decided against, once seen: `family` with that field as
- * the data source holds it now, a name's Welsh too, or the API would refuse it again.
+ * the data source holds it now, a name in both languages, or the API would refuse it again.
  */
 export function rebasedOn(family: Family, conflict: FamilyConflict): Family {
   return conflict.field === "name"
-    ? { ...family, name: { en: conflict.current, cy: conflict.currentCy } }
+    ? { ...family, name: conflict.current }
     : { ...family, colour: conflict.current }
 }
 
@@ -281,9 +307,24 @@ function familyFieldChanges(
   return held.flatMap((field) => fieldChange(edit, field) ?? [])
 }
 
-/** Whether someone else changed a field since its base, to another value than this. */
-function inConflict({ base, pending, current }: FamilyConflict): boolean {
+/**
+ * Whether someone else changed a field in the spreadsheet since its base, to another value
+ * than this: a name by its English alone, the only one written there (ADR-013).
+ */
+function inConflict(conflict: FamilyConflict): boolean {
+  const { base, pending, current } =
+    conflict.field === "name"
+      ? {
+          base: conflict.base.en,
+          pending: conflict.pending.en,
+          current: conflict.current.en,
+        }
+      : conflict
   return current !== base && current !== pending
+}
+
+function sameText(a: LocalisedText, b: LocalisedText): boolean {
+  return a.en === b.en && a.cy === b.cy
 }
 
 function nameTaken(

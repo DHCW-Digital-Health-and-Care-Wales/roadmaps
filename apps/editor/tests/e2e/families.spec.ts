@@ -104,10 +104,14 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   const dialog = page.getByRole("dialog", {
     name: "Change Single Record on its roadmaps?",
   })
-  await expect(dialog.getByRole("listitem")).toHaveText([
-    "Product A roadmap Published",
-    "Product C roadmap",
-  ])
+  await expect(
+    dialog
+      .getByRole("region", { name: "Published roadmaps" })
+      .getByRole("listitem"),
+  ).toHaveText(["Product A roadmap"])
+  await expect(
+    dialog.getByRole("region", { name: "Not published" }).getByRole("listitem"),
+  ).toHaveText(["Product C roadmap"])
   await expect(dialog).toContainText("after its next nightly update")
   await expect(dialog).not.toContainText("Welsh")
   await dialog.getByRole("button", { name: "Back to edit" }).click()
@@ -179,11 +183,9 @@ test("keeps a one-word family name inside the panel on a phone, and a long confi
   // The shortest window that pins the panel's buttons, so its middle scrolls alone.
   await page.setViewportSize({ width: 640, height: 500 })
   await expectNoAxeViolations(page, "light", { only: "[role=dialog]" })
-  const list = dialog.getByRole("region")
-  await list.focus()
+  await dialog.getByRole("region", { name: `Change ${name}` }).focus()
   await page.keyboard.press("End")
-  const last = dialog.getByText("Published roadmaps show the change")
-  await expect(last).toBeInViewport()
+  await expect(dialog.getByRole("listitem").last()).toBeInViewport()
 
   // Someone moves a roadmap out of the family before this is confirmed.
   sheets.coLead("Roadmaps", "Extra0", "Family", "Medicines & Diagnostics")

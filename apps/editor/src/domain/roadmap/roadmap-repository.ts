@@ -89,8 +89,8 @@ export interface RoadmapRepository {
   ): Promise<NewRoadmapOutcome>
   /**
    * Adds a family to the end of the family list (ADR-013), from input `checkFamilyInput`
-   * passed: a new ID, the English name and the colour, and no Welsh name. Re-reads the
-   * list first: `name-taken` when another family now has the name; `limit-reached`, from
+   * passed: a new ID, its names and its colour; Google Sheets mode leaves its Welsh name
+   * blank. Re-reads the list first: `name-taken` when another family now has the name; `limit-reached`, from
    * the API alone, when the tenant is at its limit of families (CHO-082). Rejects with
    * `AppError('invalid-data')` when the data source has no usable family list. A write
    * whose answer is lost is settled as `addRoadmap`'s is; `signal` cancels only the reads.
@@ -101,8 +101,9 @@ export interface RoadmapRepository {
   ): Promise<FamilyOutcome>
   /**
    * Renames or recolours a family and, in the same all-or-nothing write, every roadmap
-   * in it, whose family name and colour are copied from the list (ADR-013); the Welsh
-   * name is never changed. Re-reads the list and the roadmaps first, as `planFamilyChange`
+   * in it, whose family name and colour are copied from the list (ADR-013). The API
+   * changes the Welsh name too, and compares a name as one pair; Google Sheets mode never
+   * does either, and re-reads the list and the roadmaps first, as `planFamilyChange`
    * settles them. Rejects as `addFamily` does.
    */
   changeFamily(

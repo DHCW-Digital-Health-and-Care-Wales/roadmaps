@@ -13,6 +13,7 @@ import {
   type FamilyInputProblems,
 } from "./family-changes"
 import type { Family } from "./family"
+import type { LocalisedText } from "./localised-text"
 import {
   MEDICINES_AND_DIAGNOSTICS,
   SINGLE_RECORD,
@@ -33,6 +34,11 @@ const roadmaps = [
   createTestRoadmap("c", "c", { familyId: MEDICINES_AND_DIAGNOSTICS.id }),
 ]
 
+/** A name in English, and in Welsh if given. */
+const named = (en: string, cy = "") => ({ en, cy })
+/** Single Record renamed in English alone, its Welsh as it was. */
+const renamed = (en: string) => named(en, SINGLE_RECORD.name.cy)
+
 /** IDs handed out in turn. */
 function idsOf(...ids: string[]) {
   return () => ids.shift() ?? "exhausted"
@@ -46,14 +52,14 @@ function edit(
 }
 
 describe("checkFamilyInput", () => {
-  it("trims the name and the colour, and lower-cases the colour", () => {
+  it("trims the names and the colour, and lower-cases the colour", () => {
     expect(
       checkFamilyInput(
-        { name: "  Screening ", colour: " #00796B " },
+        { name: named("  Screening ", " Sgrinio "), colour: " #00796B " },
         TEST_FAMILIES,
       ),
     ).toEqual({
-      input: { name: "Screening", colour: "#00796b" },
+      input: { name: named("Screening", "Sgrinio"), colour: "#00796b" },
       problems: {},
     })
   })
@@ -63,11 +69,17 @@ describe("checkFamilyInput", () => {
     [" Single\tScreening\u00a0", "Single Screening"],
     ["\u3000Sgrinio\u2003\u2003Sengl\r\n", "Sgrinio Sengl"],
   ])(
-    "collapses each run of white space in the name %j to one space, as the API does",
+    "collapses each run of white space in either name %j to one space, as the API does",
     (name, kept) => {
       expect(
-        checkFamilyInput({ name, colour: "#00796b" }, TEST_FAMILIES),
-      ).toEqual({ input: { name: kept, colour: "#00796b" }, problems: {} })
+        checkFamilyInput(
+          { name: named(name, name), colour: "#00796b" },
+          TEST_FAMILIES,
+        ),
+      ).toEqual({
+        input: { name: named(kept, kept), colour: "#00796b" },
+        problems: {},
+      })
     },
   )
 
@@ -76,23 +88,42 @@ describe("checkFamilyInput", () => {
     ["   ", "blank"],
     [" \t\u00a0\u3000\ufeff\n", "blank"],
     ["Can\u200bcer", "invisible-character"],
+    ["🦷".repeat(300), null],
+    ["🦷".repeat(301), "too-long"],
     ["Single  Record", "taken"],
     ["single\u00a0\tRECORD", "taken"],
     ["single record", "taken"],
     ["Single-Recórd", "taken"],
     [" MEDICINES and diagnostics", null],
     ["Medicines Diagnostics", "taken"],
-  ] as const)("finds the name %j %s", (name, problem) => {
+  ] as const)("finds the English name %j %s", (name, problem) => {
     expect(
-      checkFamilyInput({ name, colour: "#00796b" }, TEST_FAMILIES).problems
-        .name,
-    ).toBe(problem ?? undefined)
+      checkFamilyInput({ name: named(name), colour: "#00796b" }, TEST_FAMILIES)
+        .problems,
+    ).toEqual(problem ? { nameEn: problem } : {})
+  })
+
+  it.each([
+    ["", null],
+    [" \t\u00a0\n", null],
+    ["Can\u200bser", "invisible-character"],
+    ["🦷".repeat(300), null],
+    ["🦷".repeat(301), "too-long"],
+    // Another family's: `CHO-141` settles what a Welsh duplicate is.
+    ["Cofnod Sengl", null],
+  ] as const)("finds the Welsh name %j %s", (name, problem) => {
+    expect(
+      checkFamilyInput(
+        { name: named("Screening", name), colour: "#00796b" },
+        TEST_FAMILIES,
+      ).problems,
+    ).toEqual(problem ? { nameCy: problem } : {})
   })
 
   it("lets a family keep its own name, in any case or spacing", () => {
     expect(
       checkFamilyInput(
-        { name: "SINGLE  record", colour: "#12a3c9" },
+        { name: named("SINGLE  record"), colour: "#12a3c9" },
         TEST_FAMILIES,
         SINGLE_RECORD,
       ).problems,
@@ -107,28 +138,52 @@ describe("checkFamilyInput", () => {
     [
       "changed, the character left in",
       "Single\u200bRecords",
-      { name: "invisible-character" },
+      { nameEn: "invisible-character", nameCy: "invisible-character" },
     ],
     ["retyped without it", "Single Records", {}],
   ])(
-    "lets a family keep a name it could not be given, %s",
+    "lets a family keep a name it could not be given, in either language, %s",
     (_case, name, problems) => {
       const own = {
         ...SINGLE_RECORD,
-        name: { en: "Single\u200bRecord", cy: "" },
+        name: named("Single\u200bRecord", "Single\u200bRecord"),
       }
 
       expect(
-        checkFamilyInput({ name, colour: "#00796b" }, [own], own).problems,
+        checkFamilyInput(
+          { name: named(name, name), colour: "#00796b" },
+          [own],
+          own,
+        ).problems,
       ).toEqual(problems)
     },
   )
 
+  it("checks one language's name without the other's, left as it was", () => {
+    const own = {
+      ...SINGLE_RECORD,
+      // Its English matches another family's, and its Welsh holds a hidden character.
+      name: named("medicines diagnostics", "Cof\u200bnod"),
+    }
+    const families = [own, MEDICINES_AND_DIAGNOSTICS]
+    const check = (name: LocalisedText) =>
+      checkFamilyInput({ name, colour: own.colour }, families, own).problems
+
+    expect(check(named(own.name.en, "Meddyginiaethau"))).toEqual({})
+    expect(check(named("Screening", own.name.cy))).toEqual({})
+    expect(check(named("", "a\u200bb"))).toEqual({
+      nameEn: "blank",
+      nameCy: "invisible-character",
+    })
+  })
+
   // The format's cases are `isHexColour`'s (colour.test.ts).
   it("refuses a colour that is not #rrggbb", () => {
     expect(
-      checkFamilyInput({ name: "Screening", colour: "teal" }, TEST_FAMILIES)
-        .problems,
+      checkFamilyInput(
+        { name: named("Screening"), colour: "teal" },
+        TEST_FAMILIES,
+      ).problems,
     ).toEqual({ colour: "invalid" })
   })
 })
@@ -137,58 +192,76 @@ describe("changedFamilyFields", () => {
   /** A family stored before names were collapsed (CHO-077). */
   const spaced: Family = {
     ...SINGLE_RECORD,
-    name: { en: "Single  Record", cy: "Cofnod Sengl" },
+    name: named("Single  Record", "Cofnod  Sengl"),
   }
+
+  /** Its English as typed, beside its Welsh as stored. */
+  const spacedWith = (en: string) => named(en, spaced.name.cy)
 
   it.each<[string, Family, FamilyInput, Partial<FamilyInput>]>([
     [
       "an untouched name stored with inner spaces",
       spaced,
-      { name: "Single  Record", colour: spaced.colour },
+      { name: spacedWith("Single  Record"), colour: spaced.colour },
       {},
     ],
     [
       "only the colour, beside such a name",
       spaced,
-      { name: "Single  Record", colour: "#00796B" },
+      { name: spacedWith("Single  Record"), colour: "#00796B" },
       { colour: "#00796b" },
     ],
     [
       "such a name typed with its outer spaces only",
       spaced,
-      { name: " Single  Record\t", colour: spaced.colour },
+      { name: spacedWith(" Single  Record\t"), colour: spaced.colour },
       {},
     ],
     [
       "such a name retyped with one space",
       spaced,
-      { name: "Single Record", colour: spaced.colour },
-      { name: "Single Record" },
+      { name: spacedWith("Single Record"), colour: spaced.colour },
+      { name: spacedWith("Single Record") },
     ],
     [
       "a name typed with inner spaces that collapses to its own",
       SINGLE_RECORD,
-      { name: "Single   Record", colour: SINGLE_RECORD.colour },
+      { name: renamed("Single   Record"), colour: SINGLE_RECORD.colour },
       {},
     ],
     [
       "a new name, collapsed",
       SINGLE_RECORD,
-      { name: "Shared  Care Record", colour: SINGLE_RECORD.colour },
-      { name: "Shared Care Record" },
+      { name: renamed("Shared  Care Record"), colour: SINGLE_RECORD.colour },
+      { name: renamed("Shared Care Record") },
+    ],
+    [
+      "a Welsh name alone, its English as stored",
+      spaced,
+      {
+        name: named("Single  Record", "Cofnod  Unigol"),
+        colour: spaced.colour,
+      },
+      { name: named("Single  Record", "Cofnod Unigol") },
+    ],
+    [
+      "a Welsh name cleared",
+      SINGLE_RECORD,
+      { name: named("Single Record", " "), colour: SINGLE_RECORD.colour },
+      { name: named("Single Record") },
     ],
   ])("changes %s as checked", (_case, base, typed, changed) => {
     const { input } = checkFamilyInput(typed, TEST_FAMILIES, base)
 
-    expect(changedFamilyFields(base, typed, input)).toEqual(changed)
+    expect(changedFamilyFields(base, input)).toEqual(changed)
   })
 })
 
 describe("planNewFamily", () => {
-  it("gives a new family an ID no row holds, and a blank Welsh name", () => {
+  it("gives a new family an ID no row holds, and a blank Welsh name whatever was typed", () => {
     expect(
       planNewFamily(
-        { name: "Screening", colour: "#00796b" },
+        { name: named("Screening", "Sgrinio"), colour: "#00796b" },
         TEST_FAMILIES,
         new Set([SINGLE_RECORD.id, "takenxxx"]),
         idsOf(SINGLE_RECORD.id, "takenxxx", "newidaaa"),
@@ -197,7 +270,7 @@ describe("planNewFamily", () => {
       kind: "write",
       family: {
         id: "newidaaa",
-        name: { en: "Screening", cy: "" },
+        name: named("Screening"),
         colour: "#00796b",
       },
     })
@@ -206,7 +279,7 @@ describe("planNewFamily", () => {
   it("refuses a name another family has, folded", () => {
     expect(
       planNewFamily(
-        { name: "single-record", colour: "#00796b" },
+        { name: named("single-record"), colour: "#00796b" },
         TEST_FAMILIES,
       ),
     ).toEqual({ kind: "settled", outcome: { status: "name-taken" } })
@@ -218,7 +291,7 @@ describe("planFamilyChange", () => {
 
   it("renames the family, keeping its colour and Welsh name, with its members", () => {
     expect(
-      planFamilyChange(edit({ name: "Shared Care Record" }), current),
+      planFamilyChange(edit({ name: renamed("Shared Care Record") }), current),
     ).toEqual({
       kind: "write",
       family: {
@@ -231,23 +304,26 @@ describe("planFamilyChange", () => {
 
   it("takes an unedited field as the family now holds it", () => {
     const recoloured = { ...SINGLE_RECORD, colour: "#ff0000" }
-    const plan = planFamilyChange(edit({ name: "Shared Care Record" }), {
-      families: [recoloured, MEDICINES_AND_DIAGNOSTICS],
-      roadmaps,
-    })
+    const plan = planFamilyChange(
+      edit({ name: renamed("Shared Care Record") }),
+      {
+        families: [recoloured, MEDICINES_AND_DIAGNOSTICS],
+        roadmaps,
+      },
+    )
     expect(plan.kind === "write" && plan.family.colour).toBe("#ff0000")
   })
 
   it("refuses a field a co-lead changed since, showing each side", () => {
-    const renamed = {
+    const theirs = {
       ...SINGLE_RECORD,
       name: { en: "Single Records", cy: "" },
       colour: "#ff0000",
     }
     expect(
       planFamilyChange(
-        edit({ name: "Shared Care Record", colour: "#00796b" }),
-        { families: [renamed, MEDICINES_AND_DIAGNOSTICS], roadmaps },
+        edit({ name: renamed("Shared Care Record"), colour: "#00796b" }),
+        { families: [theirs, MEDICINES_AND_DIAGNOSTICS], roadmaps },
       ),
     ).toEqual({
       kind: "settled",
@@ -256,10 +332,9 @@ describe("planFamilyChange", () => {
         conflicts: [
           {
             field: "name",
-            base: "Single Record",
-            pending: "Shared Care Record",
-            current: "Single Records",
-            currentCy: "",
+            base: SINGLE_RECORD.name,
+            pending: named("Shared Care Record"),
+            current: named("Single Records"),
           },
           {
             field: "colour",
@@ -272,14 +347,26 @@ describe("planFamilyChange", () => {
     })
   })
 
+  it("neither finds a conflict in a Welsh name changed in the spreadsheet, nor writes one (ADR-013)", () => {
+    const theirs = { ...SINGLE_RECORD, name: named("Single Record", "Arall") }
+    const plan = planFamilyChange(
+      edit({ name: named("Shared Care Record", "Fy un i") }),
+      { families: [theirs, MEDICINES_AND_DIAGNOSTICS], roadmaps },
+    )
+
+    expect(plan.kind === "write" && plan.family.name).toEqual(
+      named("Shared Care Record", "Arall"),
+    )
+  })
+
   it("is no conflict when a co-lead made the same change", () => {
-    const renamed = {
+    const theirs = {
       ...SINGLE_RECORD,
-      name: { en: "Shared Care Record", cy: "" },
+      name: named("Shared Care Record", "Cofnod Unigol"),
     }
     expect(
-      planFamilyChange(edit({ name: "Shared Care Record" }), {
-        families: [renamed, MEDICINES_AND_DIAGNOSTICS],
+      planFamilyChange(edit({ name: renamed("Shared Care Record") }), {
+        families: [theirs, MEDICINES_AND_DIAGNOSTICS],
         roadmaps,
       }).kind,
     ).toBe("write")
@@ -305,13 +392,16 @@ describe("planFamilyChange", () => {
 
   it("refuses a name another family took since", () => {
     expect(
-      planFamilyChange(edit({ name: "medicines-diagnostics" }), current),
+      planFamilyChange(
+        edit({ name: renamed("medicines-diagnostics") }),
+        current,
+      ),
     ).toEqual({ kind: "settled", outcome: { status: "name-taken" } })
   })
 
   it("is not found once the family is gone", () => {
     expect(
-      planFamilyChange(edit({ name: "Shared Care Record" }), {
+      planFamilyChange(edit({ name: renamed("Shared Care Record") }), {
         families: [MEDICINES_AND_DIAGNOSTICS],
         roadmaps,
       }),
@@ -329,16 +419,40 @@ describe("familyHeld", () => {
   })
 })
 
-describe("rebasedOn", () => {
-  it("takes a name in conflict in both its languages, though only its Welsh changed (STY-273)", () => {
-    const welshChanged = fieldChange(edit({ name: "Shared Care" }), {
+describe("a name's conflict, as the API finds it (STY-243 D9, STY-248 D9)", () => {
+  it.each<[string, LocalisedText, LocalisedText, LocalisedText]>([
+    [
+      "their Welsh, with this change's English",
+      renamed("Shared Care"),
+      named("Single Record", "Cofnod Unigol"),
+      named("Shared Care", "Cofnod Unigol"),
+    ],
+    [
+      "their English, with this change's Welsh",
+      named("Single Record", "Cofnod Unigol"),
+      renamed("Shared Care"),
+      named("Shared Care", "Cofnod Unigol"),
+    ],
+    [
+      "neither of theirs, once both are changed here",
+      named("Shared Care", ""),
+      named("One Record", "Un Cofnod"),
+      named("Shared Care", ""),
+    ],
+  ])("keeps %s", (_case, sent, current, pending) => {
+    const conflict = fieldChange(edit({ name: sent }), {
       field: "name",
-      current: { en: "Single Record", cy: "Cofnod Unigol" },
+      current,
     })
+    if (conflict === null) throw new Error("No conflict")
 
-    expect(welshChanged && rebasedOn(SINGLE_RECORD, welshChanged)).toEqual({
-      ...SINGLE_RECORD,
-      name: { en: "Single Record", cy: "Cofnod Unigol" },
+    expect(conflict).toEqual({
+      field: "name",
+      base: SINGLE_RECORD.name,
+      pending,
+      current,
     })
+    // Decided against both languages, or the API would refuse it again.
+    expect(rebasedOn(SINGLE_RECORD, conflict).name).toEqual(current)
   })
 })

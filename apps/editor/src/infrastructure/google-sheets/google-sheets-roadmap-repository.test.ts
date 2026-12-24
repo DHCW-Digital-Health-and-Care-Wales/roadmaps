@@ -3902,7 +3902,10 @@ describe("GoogleSheetsRoadmapRepository", () => {
     }
     const rename = {
       family: singleRecord,
-      changes: { name: "Shared Care Record", colour: "#00796b" },
+      changes: {
+        name: { en: "Shared Care Record", cy: "Cofnod Sengl" },
+        colour: "#00796b",
+      },
       members: ["producta"],
     }
 
@@ -3912,7 +3915,10 @@ describe("GoogleSheetsRoadmapRepository", () => {
       nextItemIds.push("fc29g5b9", "skipped1", "newfamxx")
 
       await expect(
-        httpRepository().addFamily({ name: "Screening", colour: "#00796b" }),
+        httpRepository().addFamily({
+          name: { en: "Screening", cy: "" },
+          colour: "#00796b",
+        }),
       ).resolves.toEqual({
         status: "saved",
         family: {
@@ -3971,7 +3977,10 @@ describe("GoogleSheetsRoadmapRepository", () => {
           ),
       })
 
-      await httpRepository().addFamily({ name: "Screening", colour: "#00796b" })
+      await httpRepository().addFamily({
+        name: { en: "Screening", cy: "" },
+        colour: "#00796b",
+      })
 
       const families = spreadsheet
         .tabs()
@@ -4013,7 +4022,7 @@ describe("GoogleSheetsRoadmapRepository", () => {
 
       await httpRepository().changeFamily({
         ...rename,
-        changes: { name: "Shared Care Record" },
+        changes: { name: { en: "Shared Care Record", cy: "Cofnod Sengl" } },
       })
 
       expect(
@@ -4078,7 +4087,7 @@ describe("GoogleSheetsRoadmapRepository", () => {
       await expect(
         httpRepository().changeFamily({
           family: singleRecord,
-          changes: { name: "Shared Care Record" },
+          changes: { name: { en: "Shared Care Record", cy: "Cofnod Sengl" } },
           members: ["producta"],
         }),
       ).rejects.toMatchObject({ kind: "network" })

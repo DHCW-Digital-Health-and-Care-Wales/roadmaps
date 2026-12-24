@@ -4,14 +4,15 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { PinnedFoot } from "@/components/layout/pinned-foot"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
-import { WrittenText } from "../components/content-text"
+import { ContentText } from "../components/content-text"
 import { usePublishTimingKey } from "../publish-timing-key"
 
-/** What a family write did, naming the family in English, or that it had gone. */
+/** What a family write did, naming the family as it is now, or that it had gone. */
 export type FamilyNotice =
-  | { kind: "added" | "changed" | "changedPublic"; name: string }
+  | { kind: "added" | "changed" | "changedPublic"; name: LocalisedText }
   | { kind: "gone" }
 
 export interface FamilyOutcomeNoticeProps {
@@ -59,7 +60,7 @@ export function FamilyOutcomeNotice({
                     : `roadmaps.families.notice.${notice.kind}`
                 }
                 components={{
-                  name: <WrittenText written="en" text={notice.name} />,
+                  name: <ContentText value={notice.name} />,
                 }}
               />
             )}

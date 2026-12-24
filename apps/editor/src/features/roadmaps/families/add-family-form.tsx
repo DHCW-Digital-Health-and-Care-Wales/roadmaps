@@ -17,6 +17,8 @@ import { useFamilyInputCheck } from "./use-family-input-check"
 export interface AddFamilyFormProps {
   /** The family list as cached, which a new name must not match (S6). */
   families: readonly Family[]
+  /** Whether the family can be given a Welsh name: API mode only (ADR-013, STY-274). */
+  bilingual: boolean
   /** Whether saving is available: only with a usable family list (S7). */
   available: boolean
   /** A write is under way, or the panel is sliding away. */
@@ -25,14 +27,15 @@ export interface AddFamilyFormProps {
   onDone: (notice: FamilyNotice | null) => void
 }
 
-const EMPTY: FamilyInput = { name: "", colour: "" }
+const EMPTY: FamilyInput = { name: { en: "", cy: "" }, colour: "" }
 
 /**
- * The side panel's form that adds a family with its name and colour and no Welsh name
- * (S2). Refused, it stays open with what was typed, saying why.
+ * The side panel's form that adds a family with its name and colour (S2) and, where it
+ * can have one, a Welsh name. Refused, it stays open with what was typed, saying why.
  */
 export function AddFamilyForm({
   families,
+  bilingual,
   available,
   busy,
   onDone,
@@ -55,14 +58,14 @@ export function AddFamilyForm({
       onSuccess: (outcome) => {
         switch (outcome.status) {
           case "saved":
-            onDone({ kind: "added", name: outcome.family.name.en })
+            onDone({ kind: "added", name: outcome.family.name })
             return
           case "unconfirmed":
             // The app is held, saying the family may have been added (DEF-015).
             onDone(null)
             return
           case "name-taken":
-            refuse({ name: "taken" })
+            refuse({ nameEn: "taken" })
             return
           case "limit-reached":
             setLimitReached(true)
@@ -88,6 +91,7 @@ export function AddFamilyForm({
       </DialogHeader>
       <FamilyForm
         labelledBy={titleId}
+        bilingual={bilingual}
         values={values}
         problems={problems}
         focusRequest={focusRequest}

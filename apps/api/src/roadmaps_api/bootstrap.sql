@@ -49,15 +49,12 @@ BEGIN
     FOREACH role_name IN ARRAY (ARRAY['roadmaps_owner'] || caller_roles || definer_roles) LOOP
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = role_name) THEN
             EXECUTE format('CREATE ROLE %I NOLOGIN', role_name);
-        ELSIF NOT runner.rolsuper AND NOT EXISTS (
-            SELECT FROM pg_auth_members
-            WHERE roleid = role_name::regrole AND member = runner.oid AND admin_option
-        ) THEN
-            RAISE EXCEPTION 'bootstrap: % exists and % cannot administer it',
-                role_name, current_user;
         END IF;
 
-        -- Each attribute the runner may set, on every run.
+        -- Each attribute the runner may set, on every run. Catching insufficient_privilege
+        -- asks PostgreSQL's own role-administration check rather than pg_auth_members:
+        -- Cloud SQL's cloudsqlsuperuser administers roles it creates without an
+        -- admin_option row there (DEF-079).
         attributes := ARRAY['NOLOGIN', 'NOCREATEROLE', 'PASSWORD NULL'];
         IF runner.rolsuper THEN
             attributes := attributes || ARRAY['NOSUPERUSER'];
@@ -71,7 +68,13 @@ BEGIN
         IF runner.rolsuper OR runner.rolbypassrls THEN
             attributes := attributes || ARRAY['NOBYPASSRLS'];
         END IF;
-        EXECUTE format('ALTER ROLE %I %s', role_name, array_to_string(attributes, ' '));
+        BEGIN
+            EXECUTE format('ALTER ROLE %I %s', role_name, array_to_string(attributes, ' '));
+        EXCEPTION
+            WHEN insufficient_privilege THEN
+                RAISE EXCEPTION 'bootstrap: % exists and % cannot administer it',
+                    role_name, current_user;
+        END;
 
         SELECT string_agg(attribute, ', ') INTO found
         FROM pg_roles,

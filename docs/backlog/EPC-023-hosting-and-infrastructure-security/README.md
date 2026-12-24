@@ -801,6 +801,7 @@ flowchart LR
 | [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early | Done |
 | [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md) | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout | Done |
 | [DEF-077](../_archive/defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location effective policies | Done |
+| [DEF-079](../_archive/defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 | Done |
 
 ## Related
 

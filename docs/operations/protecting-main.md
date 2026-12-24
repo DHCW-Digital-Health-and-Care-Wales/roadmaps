@@ -17,6 +17,12 @@ on a branch up to date with `main`. The owner is its one bypass actor, through a
 request only: nobody pushes straight to `main`, and the owner merges a pull request past
 its conditions with `gh pr merge <n> --squash --admin`.
 
+GitHub refuses that command for a pull request in a stack. Merge a stack from the bottom, one
+at a time, with
+`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge-async -f sha=<head> -f merge_method=squash -F bypass_rules=true`,
+which answers before it has merged. GitHub then rebases the next one onto `main`, and its new
+head needs its own _CI result_.
+
 _CI result_ is the gate job in `.github/workflows/ci.yml`
 ([the workflow](github-pages-deployment.md#the-workflow)). A pull request's run takes
 that workflow from the pull request itself, so the check shows the change passed its

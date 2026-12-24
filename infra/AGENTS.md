@@ -33,6 +33,11 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   on a Google behaviour its documentation does not state plainly, ask the owner to have it
   tried once in `dev` with a throwaway resource, logged in the runbook's _Changes made by
   hand_; make no IAM grant for it unless the owner asks.
+- A mocked test also passes with a dependency missing. Terraform orders only what one
+  resource references in another, so add `depends_on` where one needs another it does not
+  reference (an account addressed by a string, the sink that replaces `_Default`), or a first
+  apply can fail or lose data. Read a new resource's edges in `terraform graph`, on a copy
+  without the `backend` block.
 - Unit-test `infra/` Python scripts on their pure decision logic (policy evaluation,
   allow-lists, diffing, input validation) with direct data rather than multi-endpoint
   cloud URL fakes, failure-banner matrices or `urllib`/`subprocess` mock-patch suites.

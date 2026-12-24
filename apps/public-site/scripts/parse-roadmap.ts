@@ -407,9 +407,9 @@ function parseTags(ctx: RowContext): Localised[] | undefined {
 }
 
 /**
- * Reads the comma-separated organisation codes, giving each in its
- * SHEET_ORGANISATIONS spelling and order. Codes that aren't dropdown options are
- * left out with a warning.
+ * Reads the comma-separated organisation codes, giving each one's key in
+ * SHEET_ORGANISATIONS' order. Codes that aren't dropdown options are left out with a
+ * warning.
  */
 function parseOrganisations(ctx: RowContext): string[] | undefined {
   // Read directly, not with readText(), as Organisations has no Welsh column.
@@ -428,10 +428,10 @@ function parseOrganisations(ctx: RowContext): string[] | undefined {
       ctx.line,
     )
   }
-  const codes = SHEET_ORGANISATIONS.filter((org) => found.has(org)).map(
-    (org) => org.code,
+  const keys = SHEET_ORGANISATIONS.filter((org) => found.has(org)).map(
+    (org) => org.key,
   )
-  return codes.length > 0 ? codes : undefined
+  return keys.length > 0 ? keys : undefined
 }
 
 function toItem(ctx: RowContext): RoadmapItem {
@@ -561,7 +561,7 @@ export function parseRoadmap(listing: Listing, sheet: Worksheet): Roadmap {
     slug,
     sheetName: listing.sheet,
     meta: listing.meta,
-    organisations: SHEET_ORGANISATIONS.filter((org) => used.has(org.code)),
+    organisations: SHEET_ORGANISATIONS.filter((org) => used.has(org.key)),
     items,
   }
 }

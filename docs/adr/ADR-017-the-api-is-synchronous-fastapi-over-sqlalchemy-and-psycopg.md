@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-23, STY-254)
+- Date: 2026-11-21 (last amended 2026-12-24, DEF-065)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments, STY-254 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -640,6 +640,14 @@ of _CHO-049 amendments_'s table; the rest stands.
   which has 2 s of its own (`TIMEOUT_SECONDS` in
   `apps/api/src/roadmaps_api/google_metadata.py`). A connection already in the pool fetches
   none, and `/ready` still answers at its own thread's deadline.
+
+### DEF-065 amendments
+
+From `DEF-065` D1. Where this bullet refines _STY-157 amendments_ above, it holds; the rest
+stands.
+
+- **The public read identifies an organisation by `organisation.key`**, immutable as
+  `category.key` is, in place of `organisation.code`, which stays in the answer as a label.
 
 ## Consequences
 

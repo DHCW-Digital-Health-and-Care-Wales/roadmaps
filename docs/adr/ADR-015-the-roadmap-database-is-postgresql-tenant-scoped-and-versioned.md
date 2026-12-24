@@ -1,17 +1,17 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, CHO-101)
+- Date: 2026-11-20 (last amended 2026-12-24, DEF-065)
 
 ## Binding rules
 
-_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments; sections below are authoritative on conflict._
+_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF-065 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
   `roadmaps_app`.
 - **Schema**: Normalised tables, `CHECK` not enums, tenant lists, item `position`,
-  immutable `categories.key`, `position >= 1`, global `roadmap_items.id` (no
+  immutable `categories.key` and `organisations.key`, `position >= 1`, global `roadmap_items.id` (no
   `public_id`), free-text Product Lead, `last_updated` `date <= UTC+14`. Roadmaps/list
   entries retire (names reserved, never deleted); clearing optional English clears
   `*_cy`; independent hyphen-per-level `details_en`/`_cy` (`<= 8000` chars,
@@ -1123,6 +1123,23 @@ _STY-166 amendments_ and _STY-259 amendments_ to the tenant's lists; the rest st
   the role changed. Its lock order is `tenant_scopes('lists')` → `memberships` → list
   entries, and it takes neither the access scope nor an assignment. It and
   `disable_person` do not wait for each other.
+
+### DEF-065 amendments
+
+From `DEF-065` D1, D6, D8 and D9. Where these bullets refine _STY-130 and STY-132_,
+_STY-157_ and _STY-184 amendments_ above, they hold; the rest stands.
+
+- **`organisations` gains an immutable `key`**, as `categories` has: the same slug format
+  and bound, unique within its tenant across active and retired rows, and outside
+  `roadmaps_app`'s column-scoped `UPDATE`. The public site identifies an organisation by it,
+  so two whose codes differ only in punctuation (`P&I` and `PI`) stay apart there. The
+  tenant API does not expose it.
+- **Snapshot and public reads order organisations by key**: `national DESC,
+key COLLATE "C", id`, in place of by `code`.
+- **New `'lists'` snapshots and summaries hold it at `schema_version = 3`**: stored
+  snapshots are never rewritten, so a version 3 one from before this holds no organisation
+  `key`. That is accepted only before launch, while no production data exists; `CHO-134`
+  defines version 4.
 
 ## Consequences
 

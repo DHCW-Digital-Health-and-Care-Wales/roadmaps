@@ -34,9 +34,9 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
 - Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
   `'migration'` data fix for earlier saved snapshot content and an owner-level database fix
   for `change_sets.note` (`ADR-015` _STY-184_ and _STY-224 amendments_)
-- Before cut-over or any real-data import: deliver
-  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-  (immutable `organisations.key`), then
+- Before cut-over or any real-data import: after
+  [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  (immutable `organisations.key`, done), deliver
   [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
   (optional bilingual `abbreviation` and bilingual `shortName`, closing `STY-158` D5's
   Welsh organisation short-name question), followed by

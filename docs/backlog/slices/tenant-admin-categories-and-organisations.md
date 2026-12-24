@@ -15,14 +15,14 @@
   ahead of `STY-247`, and split by size 2026-12-24 into `STY-272`–`STY-276`), UX prototype
   gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; steps 1–2 (`CHO-101` and `CHO-080`) are done, the other 20 are
-  `Proposed`
+  bypasses agreed; steps 1–3 (`CHO-101`, `CHO-080` and `DEF-065`) are done, the other
+  19 are `Proposed`
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) (plus standalone
   prerequisite
-  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md))
+  [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md))
 - **Binding ADRs**:
   [ADR-002](../../adr/ADR-002-layered-architecture-and-repository-boundary.md),
   [ADR-005](../../adr/ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md),
@@ -90,7 +90,7 @@ review):
   `Display preview`, in-panel `Change` confirmation (including adding
   `GET /families/{id}/usage`, now in `STY-273`), dedicated conflict-only panel review and
   calm browsing cards. `STY-242`–`STY-244` are grilled and `Proposed` with it in hand.
-  `CHO-101` and `CHO-080` are done; the other 20 steps (`DEF-065`, `STY-272`, `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`) are `Proposed`
+  `CHO-101`, `CHO-080` and `DEF-065` are done; the other 19 steps (`STY-272`, `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`) are `Proposed`
   (`CHO-143` has zero API dependency and
   may land even before `CHO-082`), and Step 22 (`STY-253`, once `STY-252` lands) can run
   independently of the shared-lists UI stories.
@@ -222,7 +222,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | ---- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)                                        | Add `STY-175`'s `FOR SHARE` `hold_caller_membership` guard to existing `'lists'` write routes (✅ Done).                                                                                                                                                                                                                                             |
 | 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                              | Apply `CHO-080`'s rule (refuse `Cc`, non-emoji `Cf` & non-visible names; allow RGI emojis) via `wire.VISIBLE_TEXT`, editor & importer (✅ Done).                                                                                                                                                                                                     |
-| 3    | Standalone                                                                  | [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                                    | Add immutable `organisations.key` and move `apps/public-site` onto `org.key`, ahead of `STY-272` (`Proposed`).                                                                                                                                                                                                                                       |
+| 3    | Standalone                                                                  | [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                           | Add immutable `organisations.key` and move `apps/public-site` onto `org.key`, ahead of `STY-272` (✅ Done).                                                                                                                                                                                                                                          |
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)        | Rename `code` to optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness) and promote `short_name` to bilingual across the database, API, editor and public site, ahead of `CHO-134` (`Proposed`).                                                                                                                                         |
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                             | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `STY-272`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`).                                                                     |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                                                                                                                                        |

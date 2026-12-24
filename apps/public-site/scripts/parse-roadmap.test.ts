@@ -342,19 +342,20 @@ describe("Organisations", () => {
   const cards = (...values: string[]) =>
     roadmapOf(...values).items.now.map((item) => item.organisations)
   const codes = SHEET_ORGANISATIONS.map((organisation) => organisation.code)
+  const keys = SHEET_ORGANISATIONS.map((organisation) => organisation.key)
   const rowWarnings = () => takeWarnings().filter((w) => w.row !== undefined)
 
-  it("accepts every dropdown value, ignoring case and spaces", () => {
+  it("reads every dropdown value as its key, ignoring case and spaces", () => {
     expect(cards(codes.join(", "), " cavuhb ,NATIONAL")).toEqual([
-      codes,
-      ["National", "CAVUHB"],
+      keys,
+      ["national", "cavuhb"],
     ])
     expect(rowWarnings()).toEqual([])
   })
 
-  it("puts codes in list order, drops repeats and leaves blank cells out", () => {
+  it("puts keys in list order, drops repeats and leaves blank cells out", () => {
     expect(cards("WAST, ABUHB\nWAST,", "")).toEqual([
-      ["ABUHB", "WAST"],
+      ["abuhb", "wast"],
       undefined,
     ])
     expect(rowWarnings()).toEqual([])
@@ -363,14 +364,14 @@ describe("Organisations", () => {
   it("lists the roadmap's organisations its cards are for, in list order", () => {
     expect(roadmapOf("WAST, p&i", "national").organisations).toEqual(
       SHEET_ORGANISATIONS.filter((organisation) =>
-        ["National", "WAST", "P&I"].includes(organisation.code),
+        ["national", "wast", "pi"].includes(organisation.key),
       ),
     )
   })
 
   it("warns about an unknown code and leaves it out", () => {
     expect(cards("CAVUHB, Cardiff", "Dentistry")).toEqual([
-      ["CAVUHB"],
+      ["cavuhb"],
       undefined,
     ])
     const [first, second, ...rest] = rowWarnings()

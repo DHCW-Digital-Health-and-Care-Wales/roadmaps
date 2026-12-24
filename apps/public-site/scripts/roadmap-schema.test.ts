@@ -30,10 +30,16 @@ describe("roadmap snapshot schema", () => {
   const nowItem = (data: Roadmaps) =>
     firstRoadmap(data).items.now[0] as unknown as Record<string, unknown>
   const organisation = {
-    code: "",
+    key: "ynys-mon",
+    code: "YM",
     shortName: { en: "Short", cy: "" },
     name: { en: "Name", cy: "" },
     national: false,
+  }
+  const category = {
+    key: "gp-community-services",
+    name: { en: "Another name", cy: "" },
+    position: 2,
   }
   it.each<[string, (data: Roadmaps) => unknown, RegExp]>([
     ["duplicate slugs", ([a]) => [a, a], /Duplicate URL slugs/],
@@ -94,51 +100,58 @@ describe("roadmap snapshot schema", () => {
       /not one of its roadmap's organisations/,
     ],
     [
-      "an organisation code with no letters or digits",
+      "an organisation key that is not URL-safe",
+      (data) => {
+        firstRoadmap(data).organisations.push({ ...organisation, key: "P&I" })
+        return data
+      },
+      /Invalid organisation key/,
+    ],
+    [
+      "an organisation key over 64 characters",
       (data) => {
         firstRoadmap(data).organisations.push({
           ...organisation,
-          code: "&&",
+          key: "a".repeat(65),
         })
         return data
       },
-      /Organisation code with no letters or digits/,
+      /<=64 characters/,
     ],
     [
-      "two organisation codes that make the same filter id",
+      "one organisation listed twice by a roadmap",
       (data) => {
-        firstRoadmap(data).organisations.push({
+        firstRoadmap(data).organisations.push(organisation, organisation)
+        return data
+      },
+      /Duplicate organisation keys/,
+    ],
+    [
+      "two roadmaps whose organisations share a key but not a name",
+      (data) => {
+        const [first, second] = data
+        first?.organisations.push(organisation)
+        second?.organisations.push({
           ...organisation,
-          code: "Cav-UHB",
+          name: { en: "Another name", cy: "" },
         })
         return data
       },
-      /Organisation codes "CAVUHB" and "Cav-UHB" make the same filter id/,
+      /Organisation key "ynys-mon" is not the same in every roadmap/,
     ],
     [
-      "two roadmaps whose organisation codes make the same filter id",
+      "two roadmaps whose categories share a key but not a name",
       (data) => {
         const [, second] = data
-        second?.organisations.push({ ...organisation, code: "cav uhb" })
+        if (second) second.meta.category = category
         return data
       },
-      /Organisation codes "CAVUHB" and "cav uhb" make the same filter id/,
+      /Category key "gp-community-services" is not the same in every roadmap/,
     ],
-    // A code is quoted escaped, so a line break in it cannot start a line of the
-    // sync's output (a CI workflow command, say).
+    // A key is quoted escaped, so a line break in it cannot start a line of the sync's
+    // output (a CI workflow command, say).
     [
-      "two organisation codes that make the same filter id, one with a line break",
-      (data) => {
-        firstRoadmap(data).organisations.push({
-          ...organisation,
-          code: "Cav\nUHB",
-        })
-        return data
-      },
-      /Organisation codes "CAVUHB" and "Cav\\nUHB" make the same filter id/,
-    ],
-    [
-      "an unlisted organisation code with a line break",
+      "an unlisted organisation key with a line break",
       (data) => {
         nowItem(data).organisations = ["Card\niff"]
         return data

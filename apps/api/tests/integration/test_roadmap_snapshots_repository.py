@@ -590,7 +590,7 @@ def test_snapshot_lists_repository_resolves_active_and_retired_entries_in_public
     assert family_ids == {fam_active_id, fam_retired_id}
     assert category_ids == {cat_active_id, cat_retired_id}
     assert tag_names == ["Alpha", "e-health", "Ehealth", "Legacy", "zeta", "Éclair"]
-    assert org_codes == ["z9", "B1", "a3", "b2", "old"]
+    assert org_codes == ["z9", "a3", "B1", "b2", "old"]
 
     # Unset `app.tenant_id` fails closed under forced RLS.
     with sessions(info=session_info(person_id=caller)) as session:

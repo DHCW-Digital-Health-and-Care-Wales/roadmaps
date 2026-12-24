@@ -67,6 +67,7 @@ class PublicTag:
 
 @dataclass(frozen=True)
 class PublicOrganisation:
+    key: str
     code: str
     short_name: str
     name: LocalisedText
@@ -138,6 +139,7 @@ def _public_tag(tag: Tag) -> PublicTag:
 
 def _public_organisation(entry: Organisation) -> PublicOrganisation:
     return PublicOrganisation(
+        key=entry.key,
         code=entry.code,
         short_name=entry.short_name,
         name=LocalisedText(en=entry.name_en, cy=entry.name_cy),

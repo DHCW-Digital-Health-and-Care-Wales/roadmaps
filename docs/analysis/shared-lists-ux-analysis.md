@@ -3,7 +3,7 @@
 - **Date**: 2026-12-21 · **Base**: `e60e7aa88` · **Shape**: hybrid desktop/phone comparison frames with working interactive controls (only documents, agent guides and one prototype page added)
 - **Question**: How should a Tenant Admin (`lists:edit`) in API mode view, add, change,
   retire and reinstate their tenant's shared lists — **Families**, **Categories** and
-  **Organisations** (carrying [DEF-065](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s
+  **Organisations** (carrying [DEF-065](../backlog/_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)'s
   three bilingual pairs: `Full name`, `Short name` and optional `Abbreviation`) — in the
   settled right-hand side panel (`STY-078`), with clear draft-and-published impact
   confirmation, per-field conflict review, calm read-only views for Product Leads and
@@ -24,7 +24,7 @@
     [STY-243](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)
     and
     [STY-244](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md),
-    plus [DEF-065](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+    plus [DEF-065](../backlog/_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
     (immutable `organisations.key`) and its split
     [STY-272](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
     (optional bilingual `abbreviation`, bilingual `shortName`),
@@ -292,5 +292,5 @@ Owner decisions recorded on **21 December 2026** and distilled into the Decision
 - [EPC-019: Edit panels that keep their buttons in view](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) ([STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md))
 - [EPC-026: Roadmaps, lists and versioned API](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md) (`STY-242`–`STY-244`, `STY-272`, `STY-273`)
 - [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md) (`STY-245`–`STY-248`, `STY-271`, `STY-274`–`STY-276`)
-- [DEF-065: Organisation identity and bilingual fields](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+- [DEF-065: Organisation identity and bilingual fields](../backlog/_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
 - [ADR-008](../adr/ADR-008-internationalisation-english-and-welsh.md), [ADR-013](../adr/ADR-013-families-and-categories-defined-once.md), [ADR-014](../adr/ADR-014-item-placement-and-organisations-are-edited.md), [ADR-015](../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md)

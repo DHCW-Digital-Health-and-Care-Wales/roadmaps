@@ -6,7 +6,7 @@ import { LanguageProvider } from "./language-provider"
 import { OrgPills } from "./org-pills"
 
 const organisation = (shortName: Organisation["shortName"]): Organisation => ({
-  id: "hb",
+  key: "hb",
   code: "HB",
   group: "other-nhs-wales-bodies",
   shortName,
@@ -27,7 +27,7 @@ describe("OrgPills", () => {
         <OrgPills
           organisations={[
             organisation({ en: "Board", cy: "" }),
-            { ...organisation({ en: "Wales", cy: "Cymru" }), id: "w" },
+            { ...organisation({ en: "Wales", cy: "Cymru" }), key: "w" },
           ]}
         />
       </LanguageProvider>,

@@ -200,6 +200,7 @@ def text(en: str, cy: str | None = None) -> dict[str, str | None]:
 
 def organisation(code: str, *, name: str | None = None, national: bool = False) -> dict[str, Any]:
     return {
+        "key": code.lower(),
         "code": code,
         "shortName": f"{code} short",
         "name": text(name or f"{code} organisation"),
@@ -273,11 +274,11 @@ ALPHA = {
                         {"name": text("zeta", "Zeta newydd")},
                         {"name": text("Éclair", "Éclair cy")},
                     ],
-                    # National first, then by code, byte by byte.
+                    # National first, then by key, byte by byte.
                     organisations=[
                         organisation("z9", national=True),
-                        organisation("B1"),
                         organisation("a3", name="A3 renamed"),
+                        organisation("B1"),
                         organisation("b2"),
                     ],
                 ),

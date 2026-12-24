@@ -20,6 +20,7 @@ class BuiltInCategory:
 
 @dataclass(frozen=True)
 class BuiltInOrganisation:
+    key: str
     code: str
     short_name_en: str
     short_name_cy: str
@@ -50,9 +51,15 @@ BUILT_IN_CATEGORIES: Final = _categories(
 
 
 def _organisation(
-    code: str, short_name: tuple[str, str], name: tuple[str, str], *, national: bool = False
+    key: str,
+    code: str,
+    short_name: tuple[str, str],
+    name: tuple[str, str],
+    *,
+    national: bool = False,
 ) -> BuiltInOrganisation:
     return BuiltInOrganisation(
+        key=key,
         code=code,
         short_name_en=short_name[0],
         short_name_cy=short_name[1],
@@ -64,22 +71,26 @@ def _organisation(
 
 BUILT_IN_ORGANISATIONS: Final = (
     _organisation(
+        "national",
         "National",
         ("All Wales", "Cymru gyfan"),
         ("All Wales (national)", "Cymru gyfan (cenedlaethol)"),
         national=True,
     ),
     _organisation(
+        "abuhb",
         "ABUHB",
         ("Aneurin Bevan", "Aneurin Bevan"),
         ("Aneurin Bevan University Health Board", "Bwrdd Iechyd Prifysgol Aneurin Bevan"),
     ),
     _organisation(
+        "bcuhb",
         "BCUHB",
         ("Betsi Cadwaladr", "Betsi Cadwaladr"),
         ("Betsi Cadwaladr University Health Board", "Bwrdd Iechyd Prifysgol Betsi Cadwaladr"),
     ),
     _organisation(
+        "cavuhb",
         "CAVUHB",
         ("Cardiff and Vale", "Caerdydd a\u2019r Fro"),
         (
@@ -88,31 +99,37 @@ BUILT_IN_ORGANISATIONS: Final = (
         ),
     ),
     _organisation(
+        "ctmuhb",
         "CTMUHB",
         ("Cwm Taf Morgannwg", "Cwm Taf Morgannwg"),
         ("Cwm Taf Morgannwg University Health Board", "Bwrdd Iechyd Prifysgol Cwm Taf Morgannwg"),
     ),
     _organisation(
+        "hduhb",
         "HDUHB",
         ("Hywel Dda", "Hywel Dda"),
         ("Hywel Dda University Health Board", "Bwrdd Iechyd Prifysgol Hywel Dda"),
     ),
     _organisation(
+        "pthb",
         "PTHB",
         ("Powys", "Powys"),
         ("Powys Teaching Health Board", "Bwrdd Iechyd Addysgu Powys"),
     ),
     _organisation(
+        "sbuhb",
         "SBUHB",
         ("Swansea Bay", "Bae Abertawe"),
         ("Swansea Bay University Health Board", "Bwrdd Iechyd Prifysgol Bae Abertawe"),
     ),
     _organisation(
+        "vunhst",
         "VUNHST",
         ("Velindre", "Felindre"),
         ("Velindre University NHS Trust", "Ymddiriedolaeth GIG Prifysgol Felindre"),
     ),
     _organisation(
+        "wast",
         "WAST",
         ("Welsh Ambulance Services", "Gwasanaethau Ambiwlans Cymru"),
         (
@@ -121,21 +138,25 @@ BUILT_IN_ORGANISATIONS: Final = (
         ),
     ),
     _organisation(
+        "phw",
         "PHW",
         ("Public Health Wales", "Iechyd Cyhoeddus Cymru"),
         ("Public Health Wales", "Iechyd Cyhoeddus Cymru"),
     ),
     _organisation(
+        "heiw",
         "HEIW",
         ("HEIW", "AaGIC"),
         ("Health Education and Improvement Wales", "Addysg a Gwella Iechyd Cymru"),
     ),
     _organisation(
+        "dhcw",
         "DHCW",
         ("Digital Health and Care Wales", "Iechyd a Gofal Digidol Cymru"),
         ("Digital Health and Care Wales", "Iechyd a Gofal Digidol Cymru"),
     ),
     _organisation(
+        "pi",
         "P&I",
         ("Performance and Improvement", "Perfformiad a Gwella"),
         ("NHS Wales Performance and Improvement", "Perfformiad a Gwella GIG Cymru"),

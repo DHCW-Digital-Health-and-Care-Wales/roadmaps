@@ -85,6 +85,11 @@ and [Welsh](https://dhcw-digital-health-and-care-wales.github.io/product-roadmap
 pages and [roadmap.json](https://dhcw-digital-health-and-care-wales.github.io/product-roadmaps/nhs-wales-app/roadmap.json).
 Changing a spreadsheet tab’s short name can break all three links.
 
+In `roadmap.json`, each entry in `organisations` has a `key`, such as `cavuhb`. An
+item’s `organisations` lists those keys, and `?org=` in a page address takes the same
+one. A key never changes. Use it to identify an organisation, and use `code`, such as
+`CAVUHB`, only as a label.
+
 The [JSON format](scripts/roadmap-schema.ts) isn’t versioned. Roadmap content uses
 the Open Government Licence v3.0 and the [code uses MIT](../../LICENSE).
 The [English](src/i18n/locales/en.ts) and [Welsh](src/i18n/locales/cy.ts) catalogues

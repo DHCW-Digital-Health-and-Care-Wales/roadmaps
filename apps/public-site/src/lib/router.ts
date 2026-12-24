@@ -92,7 +92,7 @@ export function useView(): View {
 }
 
 /**
- * The filter in a query string: `org=<id>`, plus `all=no` to leave out
+ * The filter in a query string: `org=<key>`, plus `all=no` to leave out
  * all-Wales work. An `org` that no roadmap names is ignored, and `all=no` means
  * nothing when the organisation is all of Wales itself.
  */
@@ -114,7 +114,7 @@ export function withOrgFilter(href: string, filter: OrgFilter): string {
   params.delete("org")
   params.delete("all")
   if (filter.org) {
-    params.set("org", filter.org.id)
+    params.set("org", filter.org.key)
     if (!filter.org.national && !filter.includeNational) {
       params.set("all", "no")
     }
@@ -129,7 +129,7 @@ function splitAt(value: string, separator: string): [string, string] {
 }
 
 const sameOrgFilter = (a: OrgFilter, b: OrgFilter) =>
-  a.org?.id === b.org?.id && a.includeNational === b.includeNational
+  a.org?.key === b.org?.key && a.includeNational === b.includeNational
 
 const subscribePopState = (onChange: () => void) => {
   window.addEventListener("popstate", onChange)

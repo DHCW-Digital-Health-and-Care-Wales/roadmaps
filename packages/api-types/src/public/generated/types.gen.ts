@@ -89,6 +89,10 @@ export type PublicOrganisationResponse = {
      * Code
      */
     code: string;
+    /**
+     * Key
+     */
+    key: string;
     name: LocalisedTextResponse;
     /**
      * National

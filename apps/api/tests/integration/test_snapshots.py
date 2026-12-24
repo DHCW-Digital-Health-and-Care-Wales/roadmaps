@@ -3,11 +3,12 @@
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
 off, by a person or internally, stores one snapshot built from its own tenant's working
 rows alone: `schema_version = 3` of all four lists, each category with its key and
-position (STY-157 S7), and `2` of a roadmap, naming its family and category by key,
-never by name or colour, without the interim `published`, and with its own items alone
-in their page's order, each naming its tags and organisations by key, beside the
-tenant's lists revision; that `roadmaps_app` reads only its tenant's snapshots; and that
-nobody updates, deletes or truncates one, so a version 1 or 2 snapshot stays as stored.
+position (STY-157 S7) and each organisation with its key (DEF-065 S5), and `2` of a
+roadmap, naming its family and category by key, never by name or colour, without the
+interim `published`, and with its own items alone in their page's order, each naming its
+tags and organisations by key, beside the tenant's lists revision; that `roadmaps_app`
+reads only its tenant's snapshots; and that nobody updates, deletes or truncates one, so a
+version 1 or 2 snapshot stays as stored.
 """
 
 import hashlib
@@ -162,7 +163,11 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         added_tag = Tag(tenant_id=env.tenant_a, name_en="Data sharing", name_cy="Rhannu data")
         session.add(added_tag)
         added_organisation = Organisation(
-            tenant_id=env.tenant_a, code="DHCW", short_name="DHCW", name_en="DHCW full"
+            tenant_id=env.tenant_a,
+            key="dhcw",
+            code="DHCW",
+            short_name="DHCW",
+            name_en="DHCW full",
         )
         session.add(added_organisation)
         session.flush()
@@ -199,6 +204,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
     organisations = {
         env.organisation_a: {
             "id": str(env.organisation_a),
+            "key": "national",
             "code": "National",
             "short_name": "National short",
             "name_en": "National organisation",
@@ -208,6 +214,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         },
         added_organisation_id: {
             "id": str(added_organisation_id),
+            "key": "dhcw",
             "code": "DHCW",
             "short_name": "DHCW",
             "name_en": "DHCW full",

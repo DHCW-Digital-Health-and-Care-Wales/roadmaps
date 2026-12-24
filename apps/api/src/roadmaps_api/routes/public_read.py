@@ -60,6 +60,7 @@ class PublicTagResponse(ApiResponseModel):
 
 
 class PublicOrganisationResponse(ApiResponseModel):
+    key: str
     code: str
     short_name: str
     name: LocalisedTextResponse
@@ -113,6 +114,7 @@ def _category(category: PublicCategory | None) -> PublicCategoryResponse | None:
 
 def _organisation(organisation: PublicOrganisation) -> PublicOrganisationResponse:
     return PublicOrganisationResponse(
+        key=organisation.key,
         code=organisation.code,
         short_name=organisation.short_name,
         name=localised(organisation.name),

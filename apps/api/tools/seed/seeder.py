@@ -535,6 +535,7 @@ def _seed_tenant_lists(
                 ctx.session,
                 OrganisationInput(
                     tenant_id=tenant.id,
+                    key=organisation.key,
                     code=organisation.code,
                     short_name=organisation.short_name,
                     name_en=organisation.name_en,

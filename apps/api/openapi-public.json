@@ -151,6 +151,10 @@
             "title": "Code",
             "type": "string"
           },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
           "name": {
             "$ref": "#/components/schemas/LocalisedTextResponse"
           },
@@ -164,6 +168,7 @@
           }
         },
         "required": [
+          "key",
           "code",
           "shortName",
           "name",

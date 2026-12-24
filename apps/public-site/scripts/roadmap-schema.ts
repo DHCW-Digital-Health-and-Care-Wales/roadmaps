@@ -2,17 +2,17 @@
  * Schema for .data/roadmaps.json. The sync checks it before writing, and a
  * unit test checks the example data, so a parser bug can't ship silently.
  */
+import { isDeepStrictEqual } from "node:util"
 import { z } from "zod"
 import { MAX_OUTLINE_LEVEL } from "../src/lib/outline.ts"
-import { organisationId } from "../src/lib/organisations.ts"
 import {
   PLACEMENT_IDS,
-  type OrganisationRef,
   type Placement,
   type Roadmap,
 } from "../src/lib/types.ts"
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const MAX_KEY_LENGTH = 64
 
 const localised = z
   .strictObject({ en: z.string(), cy: z.string() })
@@ -46,18 +46,14 @@ const outline = z
   )
 
 const category = z.strictObject({
-  key: z.string().max(64).regex(SLUG, "Invalid category key"),
+  key: z.string().max(MAX_KEY_LENGTH).regex(SLUG, "Invalid category key"),
   name: nonEmpty,
   position: z.int().min(1),
 })
 
 const organisation = z.strictObject({
-  code: z
-    .string()
-    .refine(
-      (code) => organisationId(code) !== "",
-      "Organisation code with no letters or digits",
-    ),
+  key: z.string().max(MAX_KEY_LENGTH).regex(SLUG, "Invalid organisation key"),
+  code: z.string(),
   shortName: nonEmpty,
   name: nonEmpty,
   national: z.boolean(),
@@ -83,20 +79,18 @@ const items = z.array(item)
 const quote = (value: string) => JSON.stringify(value)
 
 /**
- * Names the first two organisation codes that make the same filter id (as
- * `organisationId()` makes it), which the filter could not tell apart.
+ * The keys that stand for more than one category or organisation across the roadmaps:
+ * the site shows one of each per key, so every roadmap must name it alike.
  */
-function sameFilterId(organisations: OrganisationRef[]): string | undefined {
-  const codes = new Map<string, string>()
-  for (const { code } of organisations) {
-    const id = organisationId(code)
-    const earlier = codes.get(id)
-    if (earlier !== undefined && earlier !== code) {
-      return `Organisation codes ${quote(earlier)} and ${quote(code)} make the same filter id`
-    }
-    codes.set(id, code)
+function inconsistentKeys(refs: { key: string }[]): string[] {
+  const first = new Map<string, { key: string }>()
+  const clashes = new Set<string>()
+  for (const ref of refs) {
+    const earlier = first.get(ref.key)
+    if (!earlier) first.set(ref.key, ref)
+    else if (!isDeepStrictEqual(earlier, ref)) clashes.add(ref.key)
   }
-  return undefined
+  return [...clashes]
 }
 
 const roadmap = z
@@ -114,7 +108,12 @@ const roadmap = z
       serviceDescription: localised,
       productLead: z.string(),
     }),
-    organisations: z.array(organisation),
+    organisations: z
+      .array(organisation)
+      .refine(
+        (refs) => new Set(refs.map((ref) => ref.key)).size === refs.length,
+        "Duplicate organisation keys",
+      ),
     items: z.strictObject(
       Object.fromEntries(PLACEMENT_IDS.map((id) => [id, items])) as Record<
         Placement,
@@ -123,15 +122,15 @@ const roadmap = z
     ),
   })
   .superRefine(({ organisations, items }, context) => {
-    const listed = new Set(organisations.map((o) => o.code))
+    const listed = new Set(organisations.map((o) => o.key))
     for (const placement of PLACEMENT_IDS) {
       items[placement].forEach((entry, index) => {
-        for (const code of entry.organisations ?? []) {
-          if (listed.has(code)) continue
+        for (const key of entry.organisations ?? []) {
+          if (listed.has(key)) continue
           context.addIssue({
             code: "custom",
             path: ["items", placement, index, "organisations"],
-            message: `${quote(code)} is not one of its roadmap's organisations`,
+            message: `${quote(key)} is not one of its roadmap's organisations`,
           })
         }
       })
@@ -146,8 +145,18 @@ const snapshotSchema = z
     "Duplicate URL slugs",
   )
   .superRefine((roadmaps, context) => {
-    const clash = sameFilterId(roadmaps.flatMap((r) => r.organisations))
-    if (clash) context.addIssue({ code: "custom", message: clash })
+    const named = {
+      Category: roadmaps.flatMap((r) => r.meta.category ?? []),
+      Organisation: roadmaps.flatMap((r) => r.organisations),
+    }
+    for (const [kind, refs] of Object.entries(named)) {
+      for (const key of inconsistentKeys(refs)) {
+        context.addIssue({
+          code: "custom",
+          message: `${kind} key ${quote(key)} is not the same in every roadmap`,
+        })
+      }
+    }
   }) satisfies z.ZodType<Roadmap[]>
 
 /** Throws a readable error if the snapshot doesn't match the schema. */

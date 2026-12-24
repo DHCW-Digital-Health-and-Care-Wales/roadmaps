@@ -1,7 +1,7 @@
 import type { Category } from "./category"
 import {
   checkListName,
-  englishNameListed,
+  englishNameTaken,
   nameOver,
   sameName,
   type ListNameProblems,
@@ -59,7 +59,7 @@ export function checkCategoryName(
   own?: Category,
 ): { name: LocalisedText; problems: ListNameProblems } {
   return checkListName(typed, own?.name, (en) =>
-    englishNameListed(en, categories, own?.id),
+    englishNameTaken(en, categories, own?.id),
   )
 }
 

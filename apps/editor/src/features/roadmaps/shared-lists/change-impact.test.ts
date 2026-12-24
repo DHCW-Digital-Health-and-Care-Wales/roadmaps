@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest"
 
+import {
+  RETIRED_CATEGORY,
+  TESTS_SCANS_AND_RESULTS,
+} from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
 import {
   affectsNothing,
   membersImpact,
   namesEvery,
+  notFoundNotice,
   usageImpact,
 } from "./change-impact"
 
@@ -88,5 +93,26 @@ describe("membersImpact", () => {
       unpublished: { roadmaps: [a], others: 0 },
       usage: null,
     })
+  })
+})
+
+describe("notFoundNotice (STY-276 S5)", () => {
+  const GONE = {
+    kind: "gone",
+    messageKey: "roadmaps.families.categories.gone",
+  }
+
+  it.each([
+    [
+      "retired since",
+      [TESTS_SCANS_AND_RESULTS, RETIRED_CATEGORY],
+      { kind: "retiredMeanwhile", name: RETIRED_CATEGORY.name },
+    ],
+    ["no longer listed", [TESTS_SCANS_AND_RESULTS], GONE],
+    ["in a list that wasn't read again", null, GONE],
+  ])("says what became of an entry %s", (_what, readAgain, notice) => {
+    expect(
+      notFoundNotice("categories", RETIRED_CATEGORY.id, readAgain),
+    ).toEqual(notice)
   })
 })

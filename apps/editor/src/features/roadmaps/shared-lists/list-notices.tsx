@@ -17,12 +17,18 @@ import { useFailureMessages, type WriteSubject } from "../failure-messages"
 import { usePublishTimingKey } from "../publish-timing-key"
 
 /**
- * What a list write did, naming the entry as it is now, or that it had gone, in its list's
- * own words.
+ * What a list write did, naming the entry as it is now; that someone had retired the entry
+ * meanwhile, so nothing was saved (STY-276); or that it had gone, in its list's own words.
  */
 export type ListNotice =
   | {
-      kind: "added" | "changed" | "changedPublic" | "retired" | "reinstated"
+      kind:
+        | "added"
+        | "changed"
+        | "changedPublic"
+        | "retired"
+        | "reinstated"
+        | "retiredMeanwhile"
       name: LocalisedText
     }
   | {
@@ -42,7 +48,7 @@ export interface ListOutcomeNoticeProps {
 /**
  * A list write's outcome as a page notice at the foot of the screen, in view however far
  * down the list the change was made (STY-248 D8): a confirmation that clears itself after
- * a dwell, or, when the entry had gone, a warning that stays until dismissed. Focus comes
+ * a dwell, or, when nothing was saved, a warning that stays until dismissed. Focus comes
  * here when the panel or dialog closes.
  */
 export function ListOutcomeNotice({
@@ -52,7 +58,7 @@ export function ListOutcomeNotice({
 }: ListOutcomeNoticeProps) {
   const { t } = useTranslation()
   const timingKey = usePublishTimingKey()
-  const done = notice.kind !== "gone"
+  const done = notice.kind !== "gone" && notice.kind !== "retiredMeanwhile"
   const dwell = useNoticeDwell(done, onDismiss)
   return (
     <PinnedFoot

@@ -14,6 +14,8 @@ import { BilingualFieldset } from "../shared-lists/bilingual-fieldset"
 import { ListEntryForm } from "../shared-lists/list-entry-form"
 
 export interface CategoryFormProps {
+  /** Whether it adds a category, so reinstating a retired one may do instead. */
+  action: "add" | "change"
   labelledBy: string
   name: LocalisedText
   /** What the last attempt found wrong, each shown by its input. */
@@ -37,6 +39,7 @@ export interface CategoryFormProps {
  * itself: the caller checks on submit and passes the problems back.
  */
 export function CategoryForm({
+  action,
   name,
   problems,
   focusRequest,
@@ -66,6 +69,8 @@ export function CategoryForm({
         return t("roadmaps.edit.tooLong", { max: LIST_NAME_MAX_LENGTH })
       case "taken":
         return t("roadmaps.families.categories.taken")
+      case "taken-by-retired":
+        return t(`roadmaps.families.categories.takenByRetired.${action}`)
       default:
         return t(`roadmaps.sharedLists.errors.${problem}`)
     }

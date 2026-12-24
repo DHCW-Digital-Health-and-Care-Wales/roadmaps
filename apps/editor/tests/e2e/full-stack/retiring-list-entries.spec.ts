@@ -12,7 +12,8 @@ import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { IWAN, expect, test } from "./fixtures/test"
 
 // An Admin retires a category and an organisation in use, through the real API, then
-// reinstates them (STY-247 S4), in Cwm Aur, under names new to each attempt, so parallel
+// reinstates them (STY-247 S4), pointed to the category on trying to add its name again
+// (STY-276 S4), in Cwm Aur, under names new to each attempt, so parallel
 // specs and CI's retries never meet them. They share the tenant's lists, so nothing here
 // counts entries or expects the Retired view to go. The dialogs, the views and focus are
 // held by `families-page-retirement.test.tsx`.
@@ -127,6 +128,17 @@ test("an Admin retires a category and an organisation, kept by the roadmap and i
 
   // Nothing new is offered either.
   await expectOffered(page, roadmapUrl, { category, shortName }, false)
+
+  // Its name is still the category's, so an Admin adding it is pointed to Reinstate.
+  await openTab(page, "Categories")
+  await main(page).getByRole("button", { name: "Add a category" }).click()
+  await addCategory.getByLabel("English").fill(category)
+  await addCategory.getByRole("button", { name: "Add category" }).click()
+  await expect(addCategory.getByLabel("English")).toHaveAccessibleDescription(
+    "Error: A retired category already uses this name. You can reinstate it under Retired, or choose another name.",
+  )
+  await addCategory.getByRole("button", { name: "Cancel" }).click()
+  await expect(addCategory).toBeHidden()
 
   for (const [tab, entry, one] of [
     ["Categories", category, "category"],

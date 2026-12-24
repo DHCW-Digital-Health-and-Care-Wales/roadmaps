@@ -23,7 +23,7 @@ export interface FamilyInput {
 /** Why a family's names or colour can't be saved (STY-029 S6), by the control at fault. */
 export interface FamilyInputProblems {
   /** `taken` is another family's name, folded as names match. */
-  nameEn?: ListNameProblems["en"]
+  nameEn?: ListNameProblems<"taken">["en"]
   nameCy?: ListNameProblems["cy"]
   /** Not `#rrggbb`. */
   colour?: "invalid"
@@ -103,7 +103,7 @@ export function checkFamilyInput(
   own?: Family,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
   const checked = checkListName(name, own?.name, (en) =>
-    nameTaken(en, families, own?.id),
+    nameTaken(en, families, own?.id) ? "taken" : null,
   )
   const input = { name: checked.name, colour: colour.trim().toLowerCase() }
   const { en, cy } = checked.problems

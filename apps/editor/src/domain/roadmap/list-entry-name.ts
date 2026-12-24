@@ -5,6 +5,7 @@
 
 import { collapseWhiteSpace, isVisibleText } from "@/lib/text"
 
+import { activeEntries } from "./active-entries"
 import { tooLong } from "./field-length"
 import { CONTENT_LANGUAGES, type LocalisedText } from "./localised-text"
 
@@ -15,11 +16,17 @@ export const LIST_NAME_MAX_LENGTH = 300
 type NameTextProblem = "too-long" | "invisible-character"
 
 /**
- * Why an entry's names can't be saved, by language. Only its English must be given, and
- * must be its own.
+ * Another entry already has it. `taken-by-retired` when only a retired one does, which an
+ * Admin could reinstate instead (STY-276).
  */
-export interface ListNameProblems {
-  en?: "blank" | NameTextProblem | "taken"
+export type TakenProblem = "taken" | "taken-by-retired"
+
+/**
+ * Why an entry's names can't be saved, by language. Only its English must be given, and
+ * must be its own; `Taken` is how a list says that it isn't.
+ */
+export interface ListNameProblems<Taken extends TakenProblem = TakenProblem> {
+  en?: "blank" | NameTextProblem | Taken
   cy?: NameTextProblem
 }
 
@@ -27,23 +34,23 @@ export interface ListNameProblems {
  * `typed` as it would be saved, trimmed and each run of white space one space as the API
  * keeps it (CHO-077), and what is wrong with it. `stored` is the name of the entry being
  * changed: a language left as it was keeps its stored text and is not checked (CHO-080
- * D5). `taken` tells whether another entry has an English name. `maxLength` bounds a text
+ * D5). `takenBy` tells whether another entry has an English name. `maxLength` bounds a text
  * shorter than a name.
  */
-export function checkListName(
+export function checkListName<Taken extends TakenProblem>(
   typed: LocalisedText,
   stored: LocalisedText | undefined,
-  taken: (en: string) => boolean,
+  takenBy: (en: string) => Taken | null,
   maxLength = LIST_NAME_MAX_LENGTH,
-): { name: LocalisedText; problems: ListNameProblems } {
+): { name: LocalisedText; problems: ListNameProblems<Taken> } {
   const en = checkedText(typed.en, stored?.en)
   const cy = checkedText(typed.cy, stored?.cy)
-  const problems: ListNameProblems = {}
+  const problems: ListNameProblems<Taken> = {}
   if (en.changed) {
     const problem =
       en.text === ""
         ? "blank"
-        : (textProblem(en.text, maxLength) ?? (taken(en.text) ? "taken" : null))
+        : (textProblem(en.text, maxLength) ?? takenBy(en.text))
     if (problem) problems.en = problem
   }
   if (cy.changed && cy.text !== "") {
@@ -76,18 +83,35 @@ function textProblem(text: string, maxLength: number): NameTextProblem | null {
 }
 
 /**
- * Whether an entry other than `ownId` has the English name `en`, as the API tells names
- * apart: by case alone, so "Môn" may stand beside "Mon". A first check over the entries
- * as last read, retired ones too, as they keep their names; the API has the last word.
+ * What `holders`, the entries that already have a name or an abbreviation, come to for
+ * another that asks for it, or `null` with none.
  */
-export function englishNameListed(
+export function takenProblem(
+  holders: readonly { readonly retiredAt: string | null }[],
+): TakenProblem | null {
+  if (holders.length === 0) return null
+  return activeEntries(holders).length > 0 ? "taken" : "taken-by-retired"
+}
+
+/**
+ * Whether an entry other than `ownId` has the English name `en`, as the API tells names
+ * apart: by case alone, so "Môn" may stand beside "Mon". `entries` are those last read,
+ * retired ones too, as they keep their names; the API has the last word.
+ */
+export function englishNameTaken(
   en: string,
-  entries: readonly { readonly id: string; readonly name: LocalisedText }[],
+  entries: readonly {
+    readonly id: string
+    readonly name: LocalisedText
+    readonly retiredAt: string | null
+  }[],
   ownId?: string,
-): boolean {
+): TakenProblem | null {
   const folded = collapseWhiteSpace(en).toLowerCase()
-  return entries.some(
-    ({ id, name }) => id !== ownId && name.en.trim().toLowerCase() === folded,
+  return takenProblem(
+    entries.filter(
+      ({ id, name }) => id !== ownId && name.en.trim().toLowerCase() === folded,
+    ),
   )
 }
 

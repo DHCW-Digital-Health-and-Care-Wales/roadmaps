@@ -25,6 +25,8 @@ import { ListEntryForm } from "../shared-lists/list-entry-form"
 import { OrganisationPreview } from "./organisation-preview"
 
 export interface OrganisationFormProps {
+  /** Whether it adds an organisation, so reinstating a retired one may do instead. */
+  action: "add" | "change"
   labelledBy: string
   values: OrganisationInput
   /** What the last attempt found wrong, each shown by its input. */
@@ -65,6 +67,7 @@ function createInputRefs(): Record<
  * Checks nothing itself: the caller checks on submit and passes the problems back.
  */
 export function OrganisationForm({
+  action,
   values,
   problems,
   focusRequest,
@@ -102,6 +105,14 @@ export function OrganisationForm({
         return text === "abbreviation"
           ? t("roadmaps.families.organisations.errors.abbreviationTaken")
           : t("roadmaps.families.organisations.errors.nameTaken")
+      case "taken-by-retired":
+        return text === "abbreviation"
+          ? t(
+              `roadmaps.families.organisations.errors.abbreviationTakenByRetired.${action}`,
+            )
+          : t(
+              `roadmaps.families.organisations.errors.nameTakenByRetired.${action}`,
+            )
     }
   }
   const fieldset = (

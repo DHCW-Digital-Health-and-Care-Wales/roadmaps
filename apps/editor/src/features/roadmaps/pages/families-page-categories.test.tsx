@@ -302,7 +302,7 @@ describe("Adding a category (STY-245 S1)", () => {
     expect(calls.addCategory).not.toHaveBeenCalled()
   })
 
-  it("keeps the form, with the name at fault, when the API finds it in use, as by a retired category", async () => {
+  it("keeps the form, with the name at fault, when the API finds it in use, though the list read again doesn't say by which", async () => {
     const { add } = await renderCategories({
       admin: { addCategory: () => Promise.resolve({ status: "name-taken" }) },
     })
@@ -329,6 +329,9 @@ describe("Adding a category (STY-245 S1)", () => {
     const notice = await screen.findByRole("alert")
     expect(notice).toHaveTextContent(
       "Your organisation has reached its category limit",
+    )
+    expect(notice).toHaveTextContent(
+      "Retired categories count towards the limit too.",
     )
     expect(notice).toHaveTextContent(
       "contact Digital Health and Care Wales support",

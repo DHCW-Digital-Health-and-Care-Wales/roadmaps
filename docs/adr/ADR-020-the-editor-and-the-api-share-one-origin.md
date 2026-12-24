@@ -293,6 +293,7 @@ a per-admin invitation creation rate cap remains deferred until invitations are 
   invitations per tenant under the `'access'` scope lock, refusing further creates with
   `409 invitation.pending_limit_reached`, while permitting a 1-for-1 `reissue` of an
   already-valid pending invitation at 100.
+- **Tenant lists have application-level caps too**, set in `ADR-015` _CHO-082 amendments_.
 
 ### STY-120 amendments
 

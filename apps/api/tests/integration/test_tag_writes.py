@@ -26,6 +26,7 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSummary, Snapshot, Tag, TenantScope
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.services import tags as tags_service
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
@@ -181,6 +182,9 @@ def _refusal(code: str, detail: str) -> dict[str, Any]:
 
 NOT_FOUND: Final = _refusal("request.not_found", "Nothing is found at this path.")
 TAG_RETIRED: Final = _refusal("tag.retired", "This tag has been retired.")
+LIMIT_REACHED: Final = _refusal(
+    "tag.limit_reached", "This tenant has too many tags to add another."
+)
 IDEMPOTENCY_CONFLICT: Final = _refusal(
     "request.idempotency_conflict",
     "This request's key or id was already used for another request.",
@@ -414,6 +418,38 @@ def test_a_name_taken_past_the_match_answers_as_a_reused_id_does(
 
     assert (response.status_code, response.json()) == (409, IDEMPOTENCY_CONFLICT)
     assert _written(worker_database, tags_env.alpha) == before
+
+
+# The tenant's limit of tags (CHO-082 S1).
+
+
+def test_a_tenant_at_its_limit_adds_no_tag_and_every_other_answer_stands(
+    send: Send,
+    tags_env: TagsFixture,
+    worker_database: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Room for one more beside the active tag and the retired one, both counted, and not
+    # the other tenant's.
+    monkeypatch.setattr(tags_service, "MAX_TAGS", 3)
+    last, key = _new_tag(), uuid.uuid4()
+    assert send(last, key=key).status_code == 201
+    before = _written(worker_database, tags_env.alpha)
+
+    refused = send(_new_tag(name={"en": "One too many"}))
+    matched = send(_new_tag(name={"en": "clinical safety"}))
+    retired = send(_new_tag(name={"en": "Old tag"}))
+    replay = send(last, key=key)
+
+    assert (refused.status_code, refused.json()) == (409, LIMIT_REACHED)
+    assert (matched.status_code, matched.json()["id"]) == (200, str(tags_env.tag))
+    assert (retired.status_code, retired.json()) == (409, TAG_RETIRED)
+    assert (replay.status_code, replay.json()["id"]) == (201, last["id"])
+    assert _written(worker_database, tags_env.alpha) == before
+
+    _seeded_change(worker_database, tags_env.alpha, uuid.UUID(last["id"]), retired_at=SEED_TIME)
+    replay_since_retired = send(last, key=key)
+    assert (replay_since_retired.status_code, replay_since_retired.json()) == (404, NOT_FOUND)
 
 
 # Concurrent writers: the tenant's lists scope queues them, so the second sees the first.

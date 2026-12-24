@@ -1,5 +1,6 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { Conflict, ItemTarget } from "@/domain/roadmap/roadmap-changes"
 import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
@@ -90,6 +91,11 @@ export type ControllerSaveResult =
       readonly removed: readonly ItemTarget[]
     }
   | { readonly kind: "not-listed"; readonly unlisted: readonly UnlistedNames[] }
+  | {
+      readonly kind: "tag-limit-reached"
+      readonly overLimit: readonly LocalisedText[]
+      readonly retired: readonly LocalisedText[]
+    }
   | { readonly kind: "snapshot-unreadable" }
   | { readonly kind: "roadmap-not-found" }
   | { readonly kind: "failed"; readonly error: AppErrorKind }
@@ -327,6 +333,42 @@ async function settleRefusedOutcome(
   }
 }
 
+/** An outcome that saved nothing and needs only the roadmap read back. */
+async function settleUnsavedOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<
+    SaveActionOutcome,
+    {
+      status:
+        | "not-listed"
+        | "tag-limit-reached"
+        | "roadmap-not-found"
+        | "snapshot-unreadable"
+    }
+  >,
+): Promise<ControllerSaveResult> {
+  const { letGo } = await ctx.readBackFor(outcome, null)
+  if (letGo) return { kind: "let-go" }
+  switch (outcome.status) {
+    case "not-listed":
+      return {
+        kind: "not-listed",
+        unlisted: unlistedNames(outcome.unlisted, ctx.lists),
+      }
+    case "tag-limit-reached":
+      return {
+        kind: "tag-limit-reached",
+        overLimit: outcome.overLimit,
+        retired: outcome.retired,
+      }
+    case "roadmap-not-found":
+      ctx.store.removeRoadmap(ctx.roadmapId)
+      return { kind: "roadmap-not-found" }
+    case "snapshot-unreadable":
+      return { kind: "snapshot-unreadable" }
+  }
+}
+
 /**
  * Shared API-mode save runner for `usePublish` (`mode: "save-draft"` and atomic
  * `mode: "save-and-publish"`, STY-187 D7–D11, STY-217): binds write scope at start,
@@ -400,22 +442,10 @@ export function useControllerSave(
       case "let-go":
         return { kind: "let-go" }
       case "not-listed":
+      case "tag-limit-reached":
       case "roadmap-not-found":
       case "snapshot-unreadable":
-        break
+        return settleUnsavedOutcome(ctx, outcome)
     }
-    const { letGo } = await ctx.readBackFor(outcome, null)
-    if (letGo) return { kind: "let-go" }
-    if (outcome.status === "not-listed") {
-      return {
-        kind: "not-listed",
-        unlisted: unlistedNames(outcome.unlisted, ctx.lists),
-      }
-    }
-    if (outcome.status === "roadmap-not-found") {
-      ctx.store.removeRoadmap(ctx.roadmapId)
-      return { kind: "roadmap-not-found" }
-    }
-    return { kind: "snapshot-unreadable" }
   }
 }

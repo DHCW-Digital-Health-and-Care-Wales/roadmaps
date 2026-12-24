@@ -1,16 +1,17 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, CHO-134)
+- Date: 2026-11-20 (last amended 2026-12-24, CHO-082)
 
 ## Binding rules
 
-_Synced through: CHO-134 amendments; sections below are authoritative on conflict._
+_Synced through: CHO-082 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
   `roadmaps_app`.
-- **Schema**: Normalised tables, `CHECK` not enums, tenant lists, item `position`,
+- **Schema**: Normalised tables, `CHECK` not enums, tenant lists (API cap: 10,000 tags, 200 others), item
+  `position`,
   immutable `categories.key` and `organisations.key`, `position >= 1`, global `roadmap_items.id` (no
   `public_id`), free-text Product Lead, `last_updated` `date <= UTC+14`. Roadmaps/list
   entries retire (names reserved, never deleted); clearing optional English clears
@@ -35,7 +36,7 @@ _Synced through: CHO-134 amendments; sections below are authoritative on conflic
   order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
   `roadmap_assignments`, lists, `roadmap_scratches` (bounded by timeouts, rate ceiling,
   `disable-person`), refusing a caller found disabled `404`; `'lists'` writes hold the
-  membership alike, right after their open. Platform and redemption
+  membership alike, after open. Platform and redemption
   routines lock access scopes by `tenant_id`, then `people`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
@@ -69,13 +70,12 @@ _Synced through: CHO-134 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
-  on mismatch), and every publish path validates via the shared v2 parser and list
+  (converging `200` when active already matches, else `409 roadmap.publication_conflict`), and every publish path validates via the shared v2 parser and list
   resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
   scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
   `GET …/snapshots/{snapshotId}` previews with current tenant lists (active and retired)
-  through the same shared v2 parser and resolver (`PublicReadService` omits internal IDs
+  through that parser and resolver (`PublicReadService` omits internal IDs
   and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
@@ -1228,6 +1228,31 @@ handle every version). The rest stands.
   `'migration'` or `'redaction'` that writes tags alone); rebuilding the snapshot and
   comparing it with the last on every sign-off (each `POST /tags` would read three lists and
   the previous snapshot).
+
+### CHO-082 amendments
+
+From the owner's `CHO-082` grilling (2026-12-19, `CHO-082` D1–D7, with Opus). They add to
+_Model the domain, not the spreadsheet_ and _History_, and replace nothing.
+
+- **The API adds no entry past a list's cap**: 10,000 tags, and 200 each of families,
+  categories and organisations, per tenant. The caps are constants
+  (`roadmaps_api.list_limits`), the same for every tenant. Retired entries count, since
+  their names stay reserved and `'lists'` snapshots hold them.
+- **The service counts under the `'lists'` lock**, after the replay and any existing-tag
+  check and right before the insert, so two requests cannot both take the last place. A
+  refusal is `409` with the list's own code (`tag.limit_reached`, `family.limit_reached`)
+  and empty `params`, and stores nothing. At the cap it also hides a name or ID already
+  taken.
+- **No database constraint holds the caps**: `roadmaps-import-sheets` and the seeder can
+  pass them (the importer warns), and changes to entries work at or past a cap.
+- **Accepted residual: one person can use up a tenant's tags.** Any `tags:edit` holder, or
+  whoever has taken over their session, can add tags until nobody in that tenant can add
+  another. No per-person write limit stops them, and retiring tags frees no place. Other
+  tenants, existing tags and saves that add no tag are unaffected. The operator recovers by:
+  1. running `disable-person` (`ADR-018`) to stop them;
+  2. finding what they added through `change_sets` and `change_summaries`;
+  3. raising the constant for every tenant and releasing it, until an operator can raise it
+     for one (`IDA-008`).
 
 ## Consequences
 

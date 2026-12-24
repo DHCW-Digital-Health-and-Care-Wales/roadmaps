@@ -37,6 +37,11 @@ class TenantListsRepository:
         """
         return self._active(Organisation, Organisation.national.desc())
 
+    def count(self, model: type[Family | Category | Organisation | Tag]) -> int:
+        """How many entries the tenant's list of `model` holds, active and retired."""
+        statement = select(func.count()).select_from(model)
+        return self._session.scalar(statement.where(model.tenant_id == self._tenant_id)) or 0
+
     def family(self, family_id: UUID) -> Family | None:
         """The family, active or retired, if the tenant has it."""
         statement = select(Family).where(

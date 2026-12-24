@@ -12,6 +12,7 @@ from uuid import UUID
 from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
+from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.lists import TenantListsRepository
@@ -71,6 +72,22 @@ def organisation_entry(organisation: Organisation) -> RoadmapOrganisation:
         name=LocalisedText(en=organisation.name_en, cy=organisation.name_cy),
         national=organisation.national,
     )
+
+
+def refuse_past_cap(
+    lists: TenantListsRepository,
+    model: type[Family | Category | Organisation | Tag],
+    *,
+    cap: int,
+    code: ErrorCode,
+) -> None:
+    """Refuses one more entry with `code` once the tenant's list holds `cap` (CHO-082 S1).
+
+    Call it in the transaction's open lists change set, just before the insert: the
+    scope's lock then holds every other lists writer, so none adds an entry past the count.
+    """
+    if lists.count(model) >= cap:
+        raise ApiError(code)
 
 
 class ListsService:

@@ -1886,6 +1886,21 @@ export const en = {
               "Nothing was saved to the shared draft. Change these choices, then save again.",
           },
         },
+        /**
+         * An API-mode save stopped by new tags past the organisation's limit (CHO-082 S2):
+         * a line naming them, one naming any retired tags, then what to do.
+         */
+        tagLimit: {
+          title: "Your organisation has reached its tag limit",
+          notAdded_one: "New tag that couldn't be added: <names />",
+          notAdded_other: "New tags that couldn't be added: <names />",
+          retired_one: "Tag no longer listed: <names />",
+          retired_other: "Tags no longer listed: <names />",
+          change:
+            "Nothing was saved to the shared draft. Remove the tags named here or use existing ones, then save again.",
+          support:
+            "If your organisation needs more tags, contact Digital Health and Care Wales support.",
+        },
         /** A publish stopped by someone else's changes, reviewed field by field. */
         refused: {
           /** While any field or order is still to decide. */
@@ -2444,6 +2459,12 @@ export const en = {
         failed: {
           add: "Couldn't add the family",
           change: "Couldn't change the family",
+        },
+        /** In the Add form, which keeps what was typed (CHO-082 S2). */
+        limitReached: {
+          title: "Your organisation has reached its product family limit",
+          description:
+            "The family wasn't added. If your organisation needs more product families, contact Digital Health and Care Wales support.",
         },
       },
       categories: {

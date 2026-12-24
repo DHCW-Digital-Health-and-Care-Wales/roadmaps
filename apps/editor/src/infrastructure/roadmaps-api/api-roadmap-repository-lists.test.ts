@@ -289,11 +289,18 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
     })
   })
 
-  it("is name-taken when the API finds the name in use", async () => {
-    answerFamilyWrite("post", () => refusal("family.name_taken"))
+  it.each([
+    ["name-taken", "the API finds the name in use", "family.name_taken"],
+    [
+      "limit-reached",
+      "the tenant is at its limit of families (CHO-082 S2)",
+      "family.limit_reached",
+    ],
+  ] as const)("is %s when %s", async (status, _when, code) => {
+    answerFamilyWrite("post", () => refusal(code))
 
     await expect(repositoryFor().addFamily(newFamily)).resolves.toEqual({
-      status: "name-taken",
+      status,
     })
   })
 

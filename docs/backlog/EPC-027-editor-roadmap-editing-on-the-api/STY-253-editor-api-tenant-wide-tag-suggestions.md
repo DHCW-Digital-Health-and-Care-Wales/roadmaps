@@ -4,7 +4,7 @@
 - **Type**: Feature + Copy
 - **Area**: API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order)
+- **Depends on**: [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017 §The contract with the editor, ADR-019
 - **Delivered**: _(PR link in merge history)_
 

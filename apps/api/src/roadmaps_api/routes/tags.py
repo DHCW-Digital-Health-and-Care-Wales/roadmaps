@@ -41,7 +41,8 @@ def match_or_add_tag(
     """Answers the tenant's active tag of the name (`200`), or adds it (`201`) (STY-144).
 
     The name matches ignoring case and outer white space; a retired tag of the name answers
-    `tag.retired`. An exact retry of an addition answers the tag as it is now, with `201`
+    `tag.retired`, and a new name in a tenant at its limit of tags `tag.limit_reached`
+    (CHO-082). An exact retry of an addition answers the tag as it is now, with `201`
     again and no `Location`.
     """
     listed = tags.match_or_add_tag(

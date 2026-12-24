@@ -135,9 +135,10 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
     const retiredSave = ctx.controller.saveDraft()
     await flushMicrotasks()
     ctx.double.tagResolutions[0]?.control.resolve({
-      status: "retired",
-      retired: [{ en: "Existing Tag", cy: "" }],
+      status: "refused",
       resolved: [],
+      retired: [{ en: "Existing Tag", cy: "" }],
+      overLimit: [],
     })
     await expect(retiredSave).resolves.toEqual({
       status: "not-listed",
@@ -206,6 +207,72 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
     await expect(nextSave).resolves.toEqual(savedDraft)
     expect(ctx.double.discards).toHaveLength(0)
     expect(ctx.controller.getSnapshot().version).toBeNull()
+  })
+
+  it("refuses a Save whose new tags pass the tenant's limit, staying synced with every edit pending and writing back only the tag IDs resolved beside them (CHO-082 S2)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    ctx.store.update(roadmap.id, (c) =>
+      addNewItem(
+        c,
+        {
+          title: "New card",
+          placement: "now",
+          tags: "Existing Tag, Too many, Retired",
+        },
+        items,
+        () => NEW_ITEM_ID,
+      ),
+    )
+    await flushMicrotasks()
+    ctx.double.writes[0]?.control.resolve(
+      written(VERSION_1, T1, {
+        pendingTags: [{ id: PENDING_TAG_1, en: "Existing Tag", cy: "" }],
+      }),
+    )
+    await flushMicrotasks()
+    const edits = ctx.store.getSnapshot().changes.get(roadmap.id)
+
+    const saving = ctx.controller.saveDraft({ today: "2026-12-24" })
+    await flushMicrotasks()
+    const existing = { id: EXISTING_TAG_ID, en: "Existing Tag", cy: "Tag" }
+    ctx.double.tagResolutions[0]?.control.resolve({
+      status: "refused",
+      resolved: [
+        {
+          requestedId: PENDING_TAG_1,
+          requestedEn: "Existing Tag",
+          tag: existing,
+        },
+      ],
+      retired: [{ en: "Retired", cy: "" }],
+      overLimit: [{ en: "Too many", cy: "" }],
+    })
+
+    await expect(saving).resolves.toEqual({
+      status: "tag-limit-reached",
+      overLimit: [{ en: "Too many", cy: "" }],
+      retired: [{ en: "Retired", cy: "" }],
+    })
+    await flushMicrotasks()
+    expect(ctx.double.draftSaves).toHaveLength(0)
+    expect(ctx.store.getSnapshot().changes.get(roadmap.id)).toEqual(edits)
+
+    // The write-back alone, without the date a Save would have marked.
+    expect(ctx.double.writes).toHaveLength(2)
+    expect(ctx.double.writes[1]?.input).toMatchObject({
+      expectedVersion: VERSION_1,
+      resolvedTags: [existing],
+    })
+    expect(ctx.double.writes[1]?.input.changes).toEqual(edits)
+    ctx.double.writes[1]?.control.resolve(
+      written(VERSION_2, T2, { resolvedTags: [existing] }),
+    )
+    await flushMicrotasks()
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: VERSION_2,
+    })
   })
 
   it("keeps one stable pending-tag UUIDv7 map per roadmap across untag/re-tag and preserves resolvedTags across writes (D9, STY-225)", async () => {

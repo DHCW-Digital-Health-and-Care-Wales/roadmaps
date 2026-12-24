@@ -167,3 +167,54 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
     expect(onDismiss).not.toHaveBeenCalled()
   })
 })
+
+describe("PublishOutcomeNotice at the tenant's tag limit (CHO-082 S2)", () => {
+  it.each([
+    {
+      language: "en",
+      retired: [],
+      title: "Your organisation has reached its tag limit",
+      lines: [
+        "New tag that couldn't be added: Telehealth",
+        "Nothing was saved to the shared draft. Remove the tags named here or use existing ones, then save again.",
+        "If your organisation needs more tags, contact Digital Health and Care Wales support.",
+        "Your private edits are kept.",
+      ],
+    },
+    {
+      language: "cy",
+      retired: [{ en: "Paper forms", cy: "" }],
+      title: "Mae eich sefydliad wedi cyrraedd ei derfyn tagiau",
+      lines: [
+        "Tag newydd nad oedd modd ei ychwanegu: Telehealth",
+        "Tag nad yw wedi'i restru mwyach: Paper forms",
+        "Chafodd dim byd ei gadw i'r drafft a rennir. Tynnwch y tagiau sydd wedi'u henwi yma neu defnyddiwch rai sy'n bodoli eisoes, yna cadwch eto.",
+        "Os oes angen rhagor o dagiau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+        "Mae eich golygiadau preifat wedi'u cadw.",
+      ],
+    },
+  ] as const)(
+    "names the tags, any retired ones apart, and says what to do, in $language",
+    async ({ language, retired, title, lines }) => {
+      await renderInScope(
+        <PublishOutcomeNotice
+          ref={{ current: null }}
+          notice={{
+            kind: "tag-limit-reached",
+            action: "draft",
+            overLimit: [{ en: "Telehealth", cy: "" }],
+            retired,
+          }}
+          onDismiss={vi.fn()}
+        />,
+        { language },
+      )
+
+      const notice = screen.getByRole("alert")
+      expect(notice).toHaveTextContent(title)
+      expect(
+        [...notice.querySelectorAll("p")].map((line) => line.textContent),
+      ).toEqual(lines)
+    },
+  )
+})

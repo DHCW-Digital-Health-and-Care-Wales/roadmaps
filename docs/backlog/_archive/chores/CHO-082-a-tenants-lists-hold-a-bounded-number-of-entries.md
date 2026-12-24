@@ -1,10 +1,10 @@
 # CHO-082: A tenant's lists hold a bounded number of entries
 
-- **Status**: Proposed — cap all four tenant lists (`10,000` tags; `200` each for families, categories and organisations) counting active and retired entries under the `'lists'` lock now that `CHO-134` has moved tags off `'lists'` snapshots, with per-list `409` codes, typed editor outcomes, support-recourse en/cy copy and non-blocking importer warnings (D1–D7)
+- **Status**: Done
 - **Type**: Chore
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + Docs
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (Done — `hold_caller_membership` runs right after `open` ahead of the cap check)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-144](../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (Done — `hold_caller_membership` runs right after `open` ahead of the cap check)
 - **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -171,7 +171,7 @@ and `PATCH` updates.
   `ADR-015` Option 31; an over-cap import can start higher under D7) and settles
   `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
 - **D3** (owner, 2026-12-19, grilling R2 #1a–#2a & R3 #1b, with Opus): Pair `CHO-082`
-  with hard prerequisite [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
+  with hard prerequisite [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (moving `tags` off `'lists'` snapshots into `O(1)` `change_summaries`), and set the
   global `Final` code constants to **`10,000` tags** (pure abuse ceiling) and **`200` each
   for families, categories and organisations** in a shared pure module
@@ -219,9 +219,46 @@ and `PATCH` updates.
 
 ## Out of scope
 
-- Moving `tags` out of `'lists'` snapshots into `change_summaries` ([CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md), hard prerequisite).
-- Tenant-wide tag read API and editor tag suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)) and tenant-wide tag search ([IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
-- Per-tenant runtime cap overrides via a platform operator CLI job ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md)).
-- Unified one-click removal of refused (over-limit and retired) tags from pending edits ([IDA-009](../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).
-- Tag rename, retire and reinstate ([IDA-005](../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)), family retire and reinstate ([IDA-004](../../ideas/IDA-004-retire-and-reinstate-product-families.md)), and category and organisation write routes ([STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)–[STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
+- Moving `tags` out of `'lists'` snapshots into `change_summaries` ([CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md), hard prerequisite).
+- Tenant-wide tag read API and editor tag suggestions ([STY-252](../../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)) and tenant-wide tag search ([IDA-010](../../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
+- Per-tenant runtime cap overrides via a platform operator CLI job ([IDA-008](../../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md)).
+- Unified one-click removal of refused (over-limit and retired) tags from pending edits ([IDA-009](../../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).
+- Tag rename, retire and reinstate ([IDA-005](../../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)), family retire and reinstate ([IDA-004](../../../ideas/IDA-004-retire-and-reinstate-product-families.md)), and category and organisation write routes ([STY-242](../../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)–[STY-244](../../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
 - The size of roadmap snapshots and the number of roadmap saves.
+
+## Delivery
+
+### Departures
+
+- **A Save refused only for retired tags keeps the notice it had** (agent): S2 asks for one
+  refusal from `resolveTags`, which there is, and one API-only outcome. That outcome
+  (`tag-limit-reached`) covers any refusal naming a tag over the limit, with retired tags on
+  their own line. With none over it, the notice about tags no longer in use already says
+  what to do, and one about a limit would be wrong.
+- **No Playwright spec** (agent): the refusals add no browser behaviour that jsdom cannot
+  hold.
+
+### Shared contract changes
+
+What the editor writes to a spreadsheet does not change (`README.md`, _What the editor
+writes_), and there is no migration. `POST /tags` and `POST /families` can each answer one
+more `409` (`tag.limit_reached`, `family.limit_reached`), both with empty `params`.
+
+### Contract for dependents
+
+- **`STY-242`, `STY-243`**: call `refuse_past_cap` (`services/lists.py`) right before the
+  insert, with `MAX_CATEGORIES` or `MAX_ORGANISATIONS` (`list_limits.py`) and an `ErrorCode`
+  of the list's own. A key derived for the new entry can come after it.
+- **`STY-244`**: a retired entry keeps its place, so neither retiring nor reinstating calls it.
+- **`STY-252`**: 10,000 bounds what the API adds. An import can hold more.
+
+### Scenario evidence
+
+| Scenario                  | Held by                                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅, families           | `test_family_writes.py` (up to the limit with retired families counted and another tenant's not; nothing written; name and ID hidden; replay; `PATCH`; two at once)                |
+| S1 ✅, tags               | `test_tag_writes.py` (refused; an active match `200`; a retired one `409 tag.retired`; replay)                                                                                     |
+| S1 ✅, codes and contract | `api-error.test.ts`; `pnpm api:contract:check`                                                                                                                                     |
+| S2 ✅, Save               | `api-roadmap-scratch-repository-save.test.ts` (the whole batch); `scratch-sync-tags.test.ts` and `use-publish-draft-save.test.tsx` (edits kept); `publish-outcome-notice.test.tsx` |
+| S2 ✅, Add family         | `api-roadmap-repository-lists.test.ts`; `families-page.test.tsx`                                                                                                                   |
+| S3 ✅                     | `tests/sheets_import/test_validate.py`                                                                                                                                             |

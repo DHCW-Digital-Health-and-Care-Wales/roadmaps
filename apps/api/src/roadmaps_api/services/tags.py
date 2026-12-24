@@ -5,9 +5,9 @@ folded as its unique index folds it, answers in place of a new one: an active ta
 is, with nothing written (D4); a retired one is refused, since only reinstating it would
 list it again. Otherwise the tag is added under the editor's id, in one transaction that
 opens and signs off a `'lists'` change set, whose change summary is the tag's history: no
-snapshot holds a tag (ADR-015 _CHO-134 amendments_). The tenant's lists share one
-change-set slot, so a request's hash names its operation: a key replays only the request
-that used it (D3).
+snapshot holds a tag (ADR-015 _CHO-134 amendments_). A tenant at its limit of tags adds
+no more (CHO-082). The tenant's lists share one change-set slot, so a request's hash names
+its operation: a key replays only the request that used it (D3).
 """
 
 from dataclasses import dataclass
@@ -18,12 +18,14 @@ from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
+from roadmaps_api.list_limits import MAX_TAGS
 from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.models import Tag
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
-from roadmaps_api.services.lists import RoadmapTag, tag_entry
+from roadmaps_api.services.lists import RoadmapTag, refuse_past_cap, tag_entry
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
@@ -84,7 +86,8 @@ class TagsService:
         In order: a caller removed, disabled or moved to another role meanwhile is refused
         (CHO-101); an exact replay answers the tag it added as it is now, or not found once
         retired; an active tag of the name answers as it is, with no change set kept; a
-        retired one answers `tag.retired`, with none kept; otherwise the tag is added.
+        retired one answers `tag.retired`, with none kept; a tenant at its limit of tags is
+        refused, with none kept (CHO-082 S1); otherwise the tag is added.
         Nothing about the id is checked before the insert, so an id in use answers alike
         whatever tenant holds it.
         """
@@ -110,6 +113,7 @@ class TagsService:
                 matched = tag_entry(named)
                 session.rollback()
                 return ListedTag(tag=matched, added=False)
+            refuse_past_cap(lists, Tag, cap=MAX_TAGS, code=ErrorCode.TAG_LIMIT_REACHED)
             lists.add_tag(tag.id, name=tag.name)
             change_sets.sign_off(opened.change_set_id)
             session.commit()

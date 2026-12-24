@@ -481,6 +481,11 @@ describe("UI phase predicates (STY-186)", () => {
       "warning",
     ],
     [
+      "API-mode tag-limit refusal uses warning tone",
+      { phase: "synced", draftMode: true, outcomeKind: "tag-limit-reached" },
+      "warning",
+    ],
+    [
       "API-mode incomplete-publication recovery notice uses warning tone",
       { phase: "synced", draftMode: true, outcomeKind: "saved-not-published" },
       "warning",

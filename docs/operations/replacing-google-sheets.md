@@ -147,6 +147,8 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    rename yet. The report file gives the cell's first 200 characters with the hidden one
    escaped, so one further on is not shown. Retype the name in the spreadsheet wherever
    it appears, then run the dry run again: it names only the first such tag in each
-   cell.
+   cell. A `family.over_limit_additions_refused` or `tag.over_limit_additions_refused`
+   warning does not stop the import, but nobody can add another until the limit in
+   `apps/api/src/roadmaps_api/list_limits.py` is raised (`CHO-082`).
    Record the change in an ADR that amends ADR-002, then delete
    `apps/editor/src/infrastructure/google-sheets/` once nothing uses it.

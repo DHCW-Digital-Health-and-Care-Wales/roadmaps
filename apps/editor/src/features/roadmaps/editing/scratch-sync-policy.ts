@@ -296,6 +296,7 @@ export function roadmapFootTone({
   if (
     outcomeKind === "refused" ||
     outcomeKind === "not-listed" ||
+    outcomeKind === "tag-limit-reached" ||
     outcomeKind === "saved-not-published"
   ) {
     return "warning"

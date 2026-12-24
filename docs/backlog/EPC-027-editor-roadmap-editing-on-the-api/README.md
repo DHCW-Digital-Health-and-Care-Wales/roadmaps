@@ -318,7 +318,7 @@ adds `Change`; `STY-271` follows `STY-244`, `STY-245` and `STY-246` (preferring 
 retired-reference reads, edit forms, conflict review and item-named `not-listed` notices ship
 first; `STY-247` follows `STY-244`, `STY-245`, `STY-275` and `STY-271`; `STY-276` follows
 `STY-247`; `STY-253` (organisation-wide tag
-suggestions) follows `EPC-026`'s `STY-252` (hard) and `CHO-082` (preferred order) and is
+suggestions) follows `EPC-026`'s `STY-252` (hard; `CHO-082`, its preferred order, is done) and is
 independent of `STY-248`.
 Remaining post-parity
 `EPC-027` stories

@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
+from roadmaps_api.list_limits import MAX_FAMILIES
 from roadmaps_api.models import ChangeSet, ChangeSummary, Family, Snapshot, TenantScope
 from roadmaps_api.repositories.lists import TenantListsRepository
 from tests import harness, seeding
@@ -211,6 +212,13 @@ IDEMPOTENCY_CONFLICT: Final = {
 }
 
 
+LIMIT_REACHED: Final = {
+    "detail": "This tenant has too many families to add another.",
+    "code": "family.limit_reached",
+    "params": {},
+}
+
+
 def _family_conflict(*conflicts: tuple[str, str]) -> dict[str, Any]:
     return {
         "detail": "This family was changed by someone else.",
@@ -219,6 +227,18 @@ def _family_conflict(*conflicts: tuple[str, str]) -> dict[str, Any]:
             "conflicts": [{"field": field, "current": current} for field, current in conflicts]
         },
     }
+
+
+def _fill(worker_database: str, tenant_id: uuid.UUID, total: int) -> None:
+    """Brings the tenant to `total` families, those it has, retired ones too, included."""
+    with harness.admin_session(worker_database) as session:
+        held = session.scalar(
+            select(func.count()).select_from(Family).where(Family.tenant_id == tenant_id)
+        )
+        with seeding.lists_change_set(session, tenant_id, f"fill-{total}"):
+            for n in range(total - (held or 0)):
+                seeding.family(session, tenant_id, f"Filler {total} {n}")
+        session.commit()
 
 
 # S1: adding a family.
@@ -440,6 +460,49 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
     answers = {name: (refusal.status_code, refusal.json()) for name, refusal in refusals.items()}
     assert answers == dict.fromkeys(refusals, (409, IDEMPOTENCY_CONFLICT))
     assert _written(worker_database, families_env.alpha) == before
+
+
+# The tenant's limit of families (CHO-082 S1).
+
+
+def test_a_tenant_adds_families_to_its_limit_retired_ones_counted_and_no_further(
+    send: Send, families_env: FamiliesFixture, worker_database: str
+) -> None:
+    # One is retired, and another tenant's family counts for nothing.
+    _fill(worker_database, families_env.alpha, MAX_FAMILIES - 1)
+    last, key = _new_family(), uuid.uuid4()
+    assert send(last, key=key).status_code == 201
+    before = _written(worker_database, families_env.alpha)
+    new = {"name": {"en": "One too many"}}
+
+    refusals = {
+        "a new name": send(_new_family(**new)),
+        "a name in use": send(_new_family(name={"en": "Nursing"})),
+        "an existing family's id": send(_new_family(id=str(families_env.family), **new)),
+        "another tenant's id": send(_new_family(id=str(families_env.other_tenant_family), **new)),
+    }
+    replay = send(last, key=key)
+
+    answers = {name: (refusal.status_code, refusal.json()) for name, refusal in refusals.items()}
+    assert answers == dict.fromkeys(refusals, (409, LIMIT_REACHED))
+    assert (replay.status_code, replay.json()["id"]) == (201, last["id"])
+    assert _written(worker_database, families_env.alpha) == before
+
+
+def test_a_family_is_changed_in_a_tenant_past_its_limit(
+    send: Send, families_env: FamiliesFixture, worker_database: str
+) -> None:
+    # As an import may leave it.
+    _fill(worker_database, families_env.alpha, MAX_FAMILIES + 1)
+
+    changed = send(
+        {"nameEn": {"base": "Nursing", "value": "Community nursing"}},
+        family_id=families_env.family,
+    )
+    added = send(_new_family())
+
+    assert (changed.status_code, changed.json()["name"]["en"]) == (200, "Community nursing")
+    assert (added.status_code, added.json()) == (409, LIMIT_REACHED)
 
 
 def test_a_key_used_on_a_roadmap_is_refused(
@@ -842,6 +905,23 @@ def test_two_changes_from_one_base_race_and_the_second_answers_a_conflict(
         "conflicts": [{"field": "colour", "current": won.json()["colour"]}]
     }
     assert len(_change_sets(worker_database, families_env.alpha)) == 1
+
+
+def test_two_families_race_for_the_last_place_and_one_is_refused(
+    app: FastAPI, client: TestClient, families_env: FamiliesFixture, worker_database: str
+) -> None:
+    _fill(worker_database, families_env.alpha, MAX_FAMILIES - 1)
+
+    def add(name_en: str) -> Call:
+        headers = _headers(app, families_env)
+        body = _new_family(name={"en": name_en})
+        return lambda client: client.post(FAMILIES, headers=headers, json=body)
+
+    responses = _race(client, add("Diagnostics"), add("Radiology"))
+
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    [refused] = [r.json() for r in responses if r.status_code == 409]
+    assert refused == LIMIT_REACHED
 
 
 def test_two_families_with_one_name_race_and_the_second_answers_name_taken(

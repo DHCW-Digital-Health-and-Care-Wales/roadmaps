@@ -29,7 +29,7 @@
     [STY-272](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
     (optional bilingual `abbreviation`, bilingual `shortName`),
     [CHO-080](../backlog/_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
-    and [CHO-082](../backlog/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
+    and [CHO-082](../backlog/_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
     (`200`-entry cap across active and retired entries).
   - Binding ADRs: `ADR-002`, `ADR-005`, `ADR-008`, `ADR-010`, `ADR-013`, `ADR-014`,
     `ADR-015`, `ADR-017`, `ADR-019`, `ADR-020`.

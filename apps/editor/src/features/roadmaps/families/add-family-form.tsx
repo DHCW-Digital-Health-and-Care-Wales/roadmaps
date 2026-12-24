@@ -1,9 +1,11 @@
+import { TriangleAlertIcon } from "lucide-react"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { FamilyInput } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
-import { toAppError, type AppError } from "@/lib/errors"
+import { AppError, toAppError } from "@/lib/errors"
 
 import { useAddFamily } from "../hooks/use-family-changes"
 import { FamilyForm } from "./family-form"
@@ -22,7 +24,10 @@ export interface AddFamilyFormProps {
 
 const EMPTY: FamilyInput = { name: "", colour: "" }
 
-/** Adds a family with its name and colour and no Welsh name (S2). */
+/**
+ * Adds a family with its name and colour and no Welsh name (S2). Refused, it stays open
+ * with what was typed, saying why.
+ */
 export function AddFamilyForm({
   families,
   available,
@@ -36,20 +41,35 @@ export function AddFamilyForm({
     useFamilyInputCheck(families)
   const [values, setValues] = useState(EMPTY)
   const [error, setError] = useState<AppError | null>(null)
+  const [limitReached, setLimitReached] = useState(false)
 
   const submit = () => {
     const input = check(values)
     if (input === null) return
     setError(null)
+    setLimitReached(false)
     add.mutate(input, {
       onSuccess: (outcome) => {
-        if (outcome.status === "saved") {
-          onAdded({ kind: "added", name: outcome.family.name.en })
-        } else if (outcome.status === "unconfirmed") {
-          // The app is held, saying the family may have been added (DEF-015).
-          onCancel()
-        } else {
-          refuse({ name: "taken" })
+        switch (outcome.status) {
+          case "saved":
+            onAdded({ kind: "added", name: outcome.family.name.en })
+            return
+          case "unconfirmed":
+            // The app is held, saying the family may have been added (DEF-015).
+            onCancel()
+            return
+          case "name-taken":
+            refuse({ name: "taken" })
+            return
+          case "limit-reached":
+            setLimitReached(true)
+            return
+          case "refused":
+          case "members-changed":
+          case "family-not-found":
+            // A change's outcomes, which no addition comes to.
+            setError(new AppError("unknown"))
+            return
         }
       },
       onError: (cause) => {
@@ -71,6 +91,20 @@ export function AddFamilyForm({
             setError(null)
           }}
         />
+      )}
+      {limitReached && (
+        <DismissibleNotice
+          role="alert"
+          variant="warning"
+          Icon={TriangleAlertIcon}
+          title={t("roadmaps.families.notice.limitReached.title")}
+          onDismiss={() => {
+            setLimitReached(false)
+          }}
+          className="max-w-2xl"
+        >
+          <p>{t("roadmaps.families.notice.limitReached.description")}</p>
+        </DismissibleNotice>
       )}
       <FamilyForm
         labelledBy={titleId}

@@ -12,6 +12,7 @@ from typing import Final
 
 import pytest
 
+from roadmaps_api.list_limits import MAX_FAMILIES, MAX_TAGS
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.sheets_import.findings import Finding
 from roadmaps_api.sheets_import.plan import PlannedRoadmap, Validation
@@ -567,6 +568,38 @@ def test_a_derived_family_s_and_a_tag_s_name_that_cannot_be_seen_are_warned_of()
         ("A", 2, "Labels (cy)", UNSEEN),
     ]
     assert [tag.name.en for tag in validation.plan.tags] == ["Can\u200bcer", "Carers"]
+
+
+def test_lists_past_the_api_s_limits_are_warned_of_and_planned_whole() -> None:
+    def sheet(families: int, tags: int) -> Validation:
+        # Fifty tags to an item.
+        names = [f"Tag {n}" for n in range(tags)]
+        return run(
+            [{"Sheet": "A"}],
+            {
+                "A": [
+                    {**ITEM, "Labels": ", ".join(names[start : start + 50])}
+                    for start in range(0, tags, 50)
+                ]
+            },
+            families=[
+                {"ID": f"f{n}", "Name": f"Family {n}", "Colour": "#12a3c9"} for n in range(families)
+            ],
+        )
+
+    at_limit = sheet(MAX_FAMILIES, MAX_TAGS)
+    past_limit = sheet(MAX_FAMILIES + 1, MAX_TAGS + 1)
+
+    assert warnings_of(at_limit) == []
+    assert past_limit.quarantined == ()
+    assert (len(past_limit.plan.families), len(past_limit.plan.tags)) == (201, 10_001)
+    assert reasons(past_limit.warnings)[:2] == [
+        ("Roadmaps", None, None, "family.over_limit_additions_refused"),
+        ("Roadmaps", None, None, "tag.over_limit_additions_refused"),
+    ]
+    assert past_limit.warnings[1].context == (
+        "10001 planned, limit 10000: the API refuses additions until it is raised"
+    )
 
 
 def test_white_space_an_edit_would_collapse_and_emoji_are_not_warned_of() -> None:

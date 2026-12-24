@@ -5,7 +5,8 @@ here, none loosened (ADR-015 _Model the domain, not the spreadsheet_, `STY-164` 
 a rule refuses is quarantined with its tab, 1-based row, column and a reason code; a
 quarantined roadmap keeps its items out too. What the database takes but the owner should
 still fix (a partly translated `Details (cy)`, a header the import ignores, a list's or a
-tag's name holding a character that cannot be seen, `CHO-080`) is a warning.
+tag's name holding a character that cannot be seen, `CHO-080`; more families or tags than
+the API adds to, `CHO-082`) is a warning.
 
 Rules that compare rows are judged among rows that passed on their own, in sheet order,
 the first keeping its value: a derived family's colour and Welsh name, and a tag's Welsh
@@ -16,9 +17,10 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID, uuid7
 
+from roadmaps_api.list_limits import MAX_FAMILIES, MAX_TAGS
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
@@ -153,7 +155,12 @@ class _Validator:
                 roadmaps=tuple(planned),
             ),
             quarantined=tuple(self._quarantined),
-            warnings=tuple(self._warnings),
+            # The lists' own first, so neither the summary's nor the report's cap drops them.
+            warnings=(
+                *_over_limit("family", len(planned_families), MAX_FAMILIES),
+                *_over_limit("tag", len(tags), MAX_TAGS),
+                *self._warnings,
+            ),
             counts=Counts(
                 roadmaps_read=len(roadmaps),
                 roadmaps_valid=len(planned),
@@ -453,6 +460,17 @@ class _Validator:
                         en = tag.en if known is None else known.name.en
                         tags[key] = PlannedTag(key=key, name=LocalisedText(en=en, cy=tag.cy))
         return list(tags.values())
+
+
+def _over_limit(entry: Literal["family", "tag"], planned: int, limit: int) -> list[Finding]:
+    """The warning that a planned list passes the API's limit, if it does (CHO-082 S3).
+
+    All of it is imported; its reason says, as its context spells out, what follows.
+    """
+    if planned <= limit:
+        return []
+    note = f"{planned} planned, limit {limit}: the API refuses additions until it is raised"
+    return [Finding(INDEX_TAB, None, None, f"{entry}.over_limit_additions_refused", note)]
 
 
 def _planned_roadmap(roadmap: _Roadmap) -> PlannedRoadmap:

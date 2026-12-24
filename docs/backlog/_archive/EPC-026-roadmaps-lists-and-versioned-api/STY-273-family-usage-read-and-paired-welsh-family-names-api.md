@@ -71,7 +71,7 @@ Audited at `d609287cf` (moved from `STY-242`):
 
 ## Out of scope
 
-- Category routes ([STY-242](../../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)) and organisation routes ([STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)).
+- Category routes ([STY-242](STY-242-tenant-category-create-and-update-api.md)) and organisation routes ([STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)).
 - The editor's Welsh family field and usage confirmation ([STY-274](../../EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
 - Retiring and reinstating families (`IDA-004`).
 
@@ -137,4 +137,4 @@ there is no migration.
 | S3 ✅, authorisation | `test_authorisation.py` (both routes in `CALL_SPECS`; another tenant's family under the caller's own path)                                                                     |
 | S3 ✅, contract      | `pnpm api:contract:check`; `api-roadmap-repository-lists.test.ts`, `family-changes.test.ts`; `families-admin.spec.ts` (full stack)                                             |
 | S5 ✅                | `test_list_changes.py` (text, flags and pairs); `test_family_writes.py` (Welsh set, changed and cleared; the other language as stored, with no summary row; pairs in conflict) |
-| S6 ✅                | `test_family_usage.py`                                                                                                                                                         |
+| S6 ✅                | `test_list_usage.py`                                                                                                                                                           |

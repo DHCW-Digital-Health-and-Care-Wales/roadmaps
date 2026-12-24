@@ -9,7 +9,9 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
+from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.repositories.list_usage import ListEntryUsage
+from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.services.lists import (
     ListsSvc,
     RoadmapCategory,
@@ -19,8 +21,10 @@ from roadmaps_api.services.lists import (
 )
 from roadmaps_api.wire import (
     ApiResponseModel,
+    ListNameChange,
     LocalisedTextResponse,
     localised,
+    localised_text,
     optional_localised,
 )
 
@@ -83,6 +87,11 @@ def usage_response(usage: ListEntryUsage) -> ListEntryUsageResponse:
         draft_roadmap_ids=list(usage.draft_roadmap_ids),
         published_roadmap_ids=list(usage.published_roadmap_ids),
     )
+
+
+def name_change(change: ListNameChange) -> ListFieldChange[LocalisedText]:
+    """Maps a request's change of a list entry's name to the one its service takes."""
+    return ListFieldChange(base=localised_text(change.base), value=localised_text(change.value))
 
 
 def category_response(category: RoadmapCategory) -> RoadmapCategoryResponse:

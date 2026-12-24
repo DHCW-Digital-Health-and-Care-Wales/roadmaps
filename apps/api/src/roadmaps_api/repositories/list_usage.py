@@ -31,6 +31,9 @@ class ListUsageRepository:
     def of_family(self, family_id: UUID) -> ListEntryUsage:
         return self._of(Roadmap.family_id, family_id)
 
+    def of_category(self, category_id: UUID) -> ListEntryUsage:
+        return self._of(Roadmap.category_id, category_id)
+
     def _of(self, column: InstrumentedAttribute[UUID | None], entry_id: UUID) -> ListEntryUsage:
         """The roadmaps whose `column` names the entry, now or in the snapshot they publish.
 

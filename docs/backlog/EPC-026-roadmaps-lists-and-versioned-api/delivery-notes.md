@@ -81,7 +81,7 @@ What agents delivering or reviewing this epic's stories need, beside
   editor's tag input collapses it takes `wire.COLLAPSED_TEXT`, after refusing what it must
   not collapse.
 - **A tenant list's name is collapsed at its wire model** (`STY-144`, `CHO-077`): every
-  list's name a request writes (families', tags', and categories' and organisations' when
+  list's name a request writes (families', categories', tags', and organisations' when
   their write routes land) is trimmed with each inner run of white space one space, then
   bounded. A family's, category's or organisation's takes `wire.ListNameRequest` (or
   `wire.ListNameChange` for a rename, `STY-273`); a tag's takes `COLLAPSED_TEXT` after
@@ -159,10 +159,9 @@ What agents delivering or reviewing this epic's stories need, beside
   person's real membership `role_id`, as `tests/roadmap_saves.as_caller` does, and a test
   hook that ends or changes that membership or assignment after the hold waits on its own
   transaction; a race against an access change follows `test_access_change_races.py`.
-- **A `'lists'` write holds its caller's membership too** (`CHO-101`): call
-  `hold_caller_membership` right after `ListsChangeSetRepository.open`, before a replay is
-  answered or a list entry read, and add the write to `list_writes` in
-  `test_access_change_races.py`.
+- **A `'lists'` write opens through `list_changes.open_lists_change`** (`CHO-101`,
+  `STY-242`), which holds its caller's membership too: answer a replay and read a list entry
+  only after it, and add the write to `list_writes` in `test_access_change_races.py`.
 - **A change to a list entry shares `services/list_changes.py`** (`STY-273`): each field is a
   `ListFieldChange` (a bilingual one a whole `LocalisedText`, so either language changed
   since is one conflict) for `canonical`, `refuse_conflicts`, `value_after` and `listed`. A
@@ -170,6 +169,11 @@ What agents delivering or reviewing this epic's stories need, beside
   hold (`wire.read_changed_languages`), which is safe only because `refuse_conflicts`
   compares the whole pair with the stored one. What a list's entry is used by is `repositories/list_usage.py`, read in
   `begin_one_snapshot`.
+- **A new category's key comes from `list_key.free_list_key`** (`STY-242`), given every key
+  the tenant's list holds, retired entries' included, read after the open: the lists lock
+  makes it free, so `uq_categories_tenant_id_key` is left out of the route's conflicts and
+  answers `500`. Nothing about the id or the name is read before the insert, or an id
+  another tenant holds would answer differently from one of the caller's own.
 - **A route that adds a list entry calls `refuse_past_cap` right before the insert**
   (`CHO-082`): after the replay and any match on an existing entry, with the list's
   constant from `list_limits.py` and an `ErrorCode` of its own. At the cap an ID already

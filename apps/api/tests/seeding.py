@@ -45,7 +45,7 @@ from roadmaps_api.models import (
     Tenant,
 )
 from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind
-from roadmaps_api.short_name import short_name_slug
+from roadmaps_api.text import slug
 from tests import harness
 from tools.seed.factories import (
     CategoryInput,
@@ -376,16 +376,26 @@ def family(
     )
 
 
-def category(session: Session, tenant_id: UUID, name_en: str, position: int = 1) -> Category:
+def category(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    position: int = 1,
+    *,
+    name_cy: str | None = None,
+    category_id: UUID | None = None,
+) -> Category:
     """An active category keyed by its name's slug; call inside `lists_change_set`."""
     return create_category(
         session,
         CategoryInput(
             tenant_id=tenant_id,
-            key=short_name_slug(name_en),
+            key=slug(name_en),
             position=position,
             name_en=name_en,
+            name_cy=name_cy,
             created_at=SEED_TIME,
+            category_id=category_id,
         ),
     )
 

@@ -19,6 +19,7 @@ _ECMASCRIPT_WHITE_SPACE: Final = (
     "\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 )
 _MARK: Final = frozenset({"Mn", "Mc", "Me"})
+_NOT_A_Z_OR_DIGIT: Final = re.compile(r"[^a-z0-9]+")
 _WHITE_SPACE_RUN: Final = re.compile(f"[{re.escape(_ECMASCRIPT_WHITE_SPACE)}]+")
 _ZERO_WIDTH_JOINER: Final = "\u200d"
 _BLACK_FLAG: Final = "\U0001f3f4"
@@ -85,3 +86,12 @@ def fold_text(value: str) -> str:
     """Lower case with accents removed: `Ŵ` folds to `w`."""
     decomposed = unicodedata.normalize("NFKD", value)
     return "".join(ch for ch in decomposed if unicodedata.category(ch) not in _MARK).lower()
+
+
+def slug(value: str) -> str:
+    """The text folded to `a` to `z` and digits, a hyphen for each run of anything else.
+
+    `Môn & Rural Care` is `mon-rural-care`. A letter that folds to no other, as `ß` or `ł`,
+    is such a run too, so text with no letter or digit left is an empty slug.
+    """
+    return _NOT_A_Z_OR_DIGIT.sub("-", fold_text(value)).strip("-")

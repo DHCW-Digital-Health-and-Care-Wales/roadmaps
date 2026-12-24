@@ -24,7 +24,7 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "request.method_not_allowed": { kind: "unknown", retryable: false },
   "request.invalid": { kind: "unknown", retryable: false },
   // A write's own refusals, which the repository reads by code and params (STY-128,
-  // STY-132, STY-144, STY-154, STY-185, CHO-082).
+  // STY-132, STY-144, STY-154, STY-185, STY-242, CHO-082).
   "request.idempotency_conflict": { kind: "unknown", retryable: false },
   "roadmap.short_name_taken": { kind: "unknown", retryable: false },
   "roadmap.choice_not_listed": { kind: "unknown", retryable: false },
@@ -36,6 +36,9 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "family.name_taken": { kind: "unknown", retryable: false },
   "family.conflict": { kind: "unknown", retryable: false },
   "family.limit_reached": { kind: "unknown", retryable: false },
+  "category.name_taken": { kind: "unknown", retryable: false },
+  "category.conflict": { kind: "unknown", retryable: false },
+  "category.limit_reached": { kind: "unknown", retryable: false },
   "tag.retired": { kind: "unknown", retryable: false },
   "tag.limit_reached": { kind: "unknown", retryable: false },
   // An invitation write's refusals, which `ApiMembersRepository` reads by code into

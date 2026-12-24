@@ -6,6 +6,7 @@ route of their own, and the body limit a route that reads no body. The server te
 """
 
 import contextlib
+import hashlib
 import json
 import logging
 import re
@@ -285,6 +286,12 @@ def after_first(
     """
     with _on_first(engine, "after_cursor_execute", sql, act) as triggered_by:
         yield triggered_by
+
+
+def canonical_hash(canonical: dict[str, Any]) -> bytes:
+    """The hash a change set keeps of its request, worked out apart from the code under test."""
+    text = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(text.encode()).digest()
 
 
 def make_principal(

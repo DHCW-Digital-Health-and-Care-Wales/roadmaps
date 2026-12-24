@@ -1,10 +1,10 @@
 # STY-242: Tenant category create and update API
 
-- **Status**: Proposed — grilled (2026-12-21) and split by size (2026-12-24, D11); everything it depends on is done, so it can start
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done), [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done), [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `'lists'` snapshots to `schema_version = 4`), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done), [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — shared `ListFieldChange[T]`, conflict and `listed` helpers, `ListEntryUsageResponse` and the usage-query pattern), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done), [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard, Done), [STY-175](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-175-guard-roadmap-writes-against-access-changes.md) (hard, Done); [STY-243](STY-243-tenant-organisation-create-and-update-api.md) and [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (`Proposed`, grilling settled — not delivery dependencies); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done), [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done), [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `'lists'` snapshots to `schema_version = 4`), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done), [STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — shared `ListFieldChange[T]`, conflict and `listed` helpers, `ListEntryUsageResponse` and the usage-query pattern), [STY-128](STY-128-families-categories-and-create-roadmap-api.md) (hard, Done), [STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard, Done), [STY-175](STY-175-guard-roadmap-writes-against-access-changes.md) (hard, Done); [STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) and [STY-244](../../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (`Proposed`, grilling settled — not delivery dependencies); [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §History, §STY-130 and STY-132 amendments, §STY-157 amendments, §STY-166 amendments; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-128 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -14,7 +14,7 @@ Lets a Tenant Admin add new categories, update their English and optional Welsh 
 
 ## Scope
 
-API routes (`POST /categories`, `PATCH /categories/{categoryId}`, `GET /categories/{categoryId}/usage`, with paired bilingual `name: { base: { en, cy }, value: { en, cy } }` per D9), neutral shared slug helper (`text.slug`, D7), `STY-273`'s shared `ListFieldChange[T]` / conflict / `listed` and usage helpers, service and repository methods inheriting `CHO-080`'s settled invisible-character rule, `CHO-082`'s `200`-entry active-plus-retired category cap via `refuse_past_cap` and `CHO-101`'s `hold_caller_membership`, new `409` `ErrorCode`s (`category.name_taken`, `category.conflict`, `category.limit_reached`), regenerated OpenAPI and `@roadmaps/api-types`, exhaustive `BY_CODE` mappings in the editor's infrastructure error table, and real-PostgreSQL integration, concurrency and authorisation-matrix tests. State in the PR what category writes persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
+API routes (`POST /categories`, `PATCH /categories/{categoryId}`, `GET /categories/{categoryId}/usage`, with paired bilingual `name: { base: { en, cy }, value: { en, cy } }` per D9), neutral shared slug helper (`text.slug`, D7), `STY-273`'s shared `ListFieldChange[T]` / conflict / `listed` and usage helpers, service and repository methods inheriting `CHO-080`'s settled invisible-character rule, `CHO-082`'s `200`-entry active-plus-retired category cap via `refuse_past_cap` and `CHO-101`'s `hold_caller_membership`, new `409` `ErrorCode`s (`category.name_taken`, `category.conflict`, `category.limit_reached`), regenerated OpenAPI and `@roadmaps/api-types`, exhaustive `BY_CODE` mappings in the editor's infrastructure error table, and real-PostgreSQL integration, concurrency and authorisation-matrix tests. State in the PR what category writes persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
 
 ## Acceptance criteria
 
@@ -75,7 +75,7 @@ Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation (including
 - **D3** (owner, 2026-12-18): Add `lists:edit`-gated `GET /categories/{categoryId}/usage` (`Cache-Control: no-store`, `404` before counting) covering both active drafts and pinned active-publication snapshots, excluding retired roadmaps and private scratches. Adds S4.
 - **D4** (owner, 2026-12-18): Sequence `CHO-101`, `CHO-080` and `CHO-082` ahead of `STY-242` as hard dependencies so `POST`/`PATCH` inherit membership `FOR SHARE` locking, `CHO-080`'s `wire.VISIBLE_TEXT` rule and `CHO-082`'s list cap; extract shared generic `FieldChange[T]` helpers instead of copying `services/families.py`. Adds S5.
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D1–D4 & R3 #1b): `POST /categories` enforces `CHO-082`'s `200`-entry active-plus-retired cap via the shared `refuse_past_cap` helper (`409 category.limit_reached`, `params = {}`), checked after `is_replay` and before key derivation/`INSERT`; `PATCH /categories` stays unblocked at or over cap; `'lists'` snapshots are `schema_version = 4` once `CHO-134` lands ahead of `CHO-082`.
-- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Add `lists:edit`-gated `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage` alongside S4 (`Cache-Control: no-store`, `404` before counting, returning separate non-retired shared-draft and pinned active-publication roadmap IDs, excluding retired roadmaps and private scratches, covered in `CALL_SPECS` and integration tests) so `STY-274`'s family rename confirmation reports published-only family references accurately. Adds S6. Resolves former Q4(a): keep `GET /categories` / `RoadmapCategoryResponse` as `{ id, name }` sorted alphabetically (with client locale sorting in Welsh) and keep internal `key` hidden from Admin UI until `IDA-002`.
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design)): Add `lists:edit`-gated `GET /api/v1/tenants/{tenantSlug}/families/{familyId}/usage` alongside S4 (`Cache-Control: no-store`, `404` before counting, returning separate non-retired shared-draft and pinned active-publication roadmap IDs, excluding retired roadmaps and private scratches, covered in `CALL_SPECS` and integration tests) so `STY-274`'s family rename confirmation reports published-only family references accurately. Adds S6. Resolves former Q4(a): keep `GET /categories` / `RoadmapCategoryResponse` as `{ id, name }` sorted alphabetically (with client locale sorting in Welsh) and keep internal `key` hidden from Admin UI until `IDA-002`.
 - **D7** (owner, 2026-12-21, grilling R1 #1a, with Opus): Resolves Q1(a) (paired with `STY-243` D8) — extract a neutral accent-folding slug helper (`text.slug`, using `text.fold_text` NFKD + `[^a-z0-9]+` → `-`, strip outer `-`, callable by `short_name_slug` without coupling list keys to roadmap short-name vectors); on `POST /categories`, derive the base from `text.slug(normalised_name.en)` alone (e.g. English `"Môn & Rural Care"` / Welsh `"Gofal Gwledig"` → `mon-rural-care`), truncate to 54 chars (`base[:54].rstrip("-")`, fallback `'category'` when empty), try the unsuffixed base first, and append the first free `-2`, `-3`, … suffix only on collision with the tenant's active + retired keys under the `'lists'` lock (no `409 category.key_taken`; leave `uq_categories_tenant_id_key` unmapped in `CATEGORY_CONFLICTS` so a lock-invariant breach fails `500`). Do **not** reserve DHCW's `BUILT_IN_CATEGORY_KEYS` (or `BUILT_IN_GROUPS`) in `apps/api`: runtime API code holds zero hardcoded categories or organisations, DHCW's cut-over keys come from `roadmaps-import-sheets`, and the residual multi-tenant key-collision risk (plus a renamed built-in category keeping its legacy description) is accepted until unpromoted ideas `IDA-003` and `IDA-006` replace or scope the public site's lookup maps. Changes: S1.
 - **D8** (agent, 2026-12-21, grilling R1 audit with Opus): Pins S1–S6 wire and SQL contracts:
   - **Usage endpoints (`S4`, `S6`)**: share `ListEntryUsageResponse { draftRoadmapIds: list[UUID], publishedRoadmapIds: list[UUID] }` (deduplicated, `ORDER BY id`, a roadmap may appear in both; `STY-243` extends with item counts), running in `begin_one_snapshot` (`REPEATABLE READ READ ONLY`): existence check (`404` before counting, active or retired allowed) then one advisory `UNION ALL` query explicitly writing `publications.ended_at IS NULL`, joining `snapshots` on `(tenant_id, id = publication.snapshot_id)` (plus `scope = 'roadmap'`, `scope_id = publication.roadmap_id`) and `roadmaps` (`retired_at IS NULL`), comparing `content->>'category_id'` / `'family_id'` against `CAST(:id AS text)`.
@@ -86,8 +86,8 @@ Follow `apps/api/AGENTS.md` seams: pure unit tests for key derivation (including
   - `PATCH /categories/{categoryId}` uses paired `name: { base: { en, cy }, value: { en, cy } }` (`409 category.conflict` reports `field: "name"` with `current: { en, cy }`).
   - Shared `ListFieldChange[T]` binds `T` to `str | bool | LocalisedText | None` (separate from `roadmap_merge.FieldValue`), `ListNameBase` keeps `en`/`cy` trimmed-only (`REQUEST_TEXT`, no `COLLAPSED_TEXT`, no `VISIBLE_TEXT`, `cy = None` default), any language half of `value` equal to the same half of `base` (compared trimmed-only) is treated as untouched — skipping `COLLAPSED_TEXT`/`VISIBLE_TEXT` and writing nothing to that column so single-language edits never fail on or silently rewrite legacy imported text in the other language (`CHO-077` D2, `CHO-080` D5) — explicit top-level `"name": null` is treated as omitted, both `base` and `value` keys are required inside `name`, `*.conflict` serialises `LocalisedText` explicitly to `{ en, cy }`, and `change_summaries` still logs only whichever of `name_en`/`name_cy` actually changed (`IS DISTINCT FROM`). Changes: S2, S5.
 - **D10** (agent, 2026-12-21, aligned with `STY-244` D7): Clarifies D6's `{ id, name }` wording — `STY-242` keeps `RoadmapCategoryResponse` as `{ id, name }` on delivery, and `STY-244` D7 subsequently adds required-nullable `retiredAt: datetime | null` (`{ id, name, retiredAt }`), keeping internal `key` and `position` hidden and alphabetical/locale sorting unchanged until `IDA-002`.
-- **D11** (owner, 2026-12-24, refine-sizing 3a): split by size. S5 and S6 move verbatim to [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md), which landed first and built the family and shared-helper parts of D1, D4, D6, D8 and D9. S1, S2, S3 and S4 stay and reuse those helpers. Where D4, D6, D8 and D9 place the shared helpers, `PATCH /families`, family usage or the editor's `lists.ts` update here, this entry supersedes them.
-- **D12** (agent, 2026-12-24, `STY-273` delivery): records the shared code as built, where D8 or D9 describes it otherwise. A repository's change method takes the whole entry, not a presence-keyed `changes` mapping: `list_changes.value_after` gives each field's value, the current one when not supplied, and the ORM leaves an unchanged column out of the `UPDATE`, so clearing and omission stay apart. `PATCH` takes `wire.ListNameChange` for `name`, whose base is `LocalisedTextRequest` (D9's `ListNameBase`). `_listed` is `services/list_changes.listed`. See _Contract for dependents_ in [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md).
+- **D11** (owner, 2026-12-24, refine-sizing 3a): split by size. S5 and S6 move verbatim to [STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md), which landed first and built the family and shared-helper parts of D1, D4, D6, D8 and D9. S1, S2, S3 and S4 stay and reuse those helpers. Where D4, D6, D8 and D9 place the shared helpers, `PATCH /families`, family usage or the editor's `lists.ts` update here, this entry supersedes them.
+- **D12** (agent, 2026-12-24, `STY-273` delivery): records the shared code as built, where D8 or D9 describes it otherwise. A repository's change method takes the whole entry, not a presence-keyed `changes` mapping: `list_changes.value_after` gives each field's value, the current one when not supplied, and the ORM leaves an unchanged column out of the `UPDATE`, so clearing and omission stay apart. `PATCH` takes `wire.ListNameChange` for `name`, whose base is `LocalisedTextRequest` (D9's `ListNameBase`). `_listed` is `services/list_changes.listed`. See _Contract for dependents_ in [STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md).
 
 ## Starting point
 
@@ -102,7 +102,65 @@ Audited at `d609287cf`:
 
 ## Out of scope
 
-- The shared list-change and usage helpers, `PATCH /families` Welsh names and family usage ([STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md)).
+- The shared list-change and usage helpers, `PATCH /families` Welsh names and family usage ([STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md)).
 - Category reordering (`IDA-002`) and custom category icons, colours or descriptions (`IDA-003`).
-- Retiring and reinstating categories ([STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
-- Editor repository wiring and Admin Categories UI ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
+- Retiring and reinstating categories ([STY-244](../../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
+- Editor repository wiring and Admin Categories UI ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
+
+## Delivery
+
+### Departures
+
+- **S2's `nameEn` and `nameCy` are the paired `name`** (D9): the body is
+  `{ name: { base: { en, cy }, value: { en, cy } } }`, and a name conflicts as a whole.
+- **The position is worked out in the `INSERT`** (agent), from the tenant's highest under
+  the `'lists'` lock, rather than by a read of its own.
+- **`PATCH`'s `name` is required** (agent), as the only field a category's change has. D9
+  treats a `null` as a field not sent, and a body that sends no field is refused, so the
+  contract now says so: `{}` and `{ "name": null }` each answer `422` at `name`.
+
+### Shared contract changes
+
+The API can now add rows to `categories` (`id`, `key`, `position`, `name_en`, `name_cy`) and
+change `name_en` and `name_cy` on one, each in a signed-off `'lists'` change set. No client
+calls the routes until `STY-245`, and there is no migration. What the editor writes to a
+spreadsheet does not change (`README.md`, _What the editor writes_).
+
+The public site's contract does not change. It reads the live list rows through the API, so a
+renamed category shows its new name on the site's next read, with no roadmap published again,
+under the same `key`; a new category shows once a published roadmap uses it. The
+`schema_version = 4` `'lists'` snapshots are not part of what it reads.
+
+- `POST /categories` and `PATCH /categories/{categoryId}` answer `{ id, name }`; neither
+  shows the key or position (D10).
+- `GET /categories/{categoryId}/usage` answers `{ draftRoadmapIds, publishedRoadmapIds }`.
+- New codes: `category.name_taken`, `category.conflict` and `category.limit_reached`, each
+  `409`. A category's `category.conflict` names `name`, with `current: { en, cy }`.
+
+### Contract for dependents
+
+- **`STY-243` and `STY-244`, the open**: `list_changes.open_lists_change` opens a `'lists'`
+  change set and holds the caller's membership; every list write now goes through it.
+- **`STY-243`, keys**: `list_key.free_list_key(text, fallback=…, taken=…)` gives the key. It
+  takes one text: pass the first of the abbreviation, short name and name whose `text.slug`
+  is not empty (`STY-243` D8). `routes/lists.name_change` maps a request's name change.
+- **`STY-243`, usage tests**: `test_list_usage.py` runs one scenario for each list a roadmap
+  names directly; an organisation hangs off items, so it needs its own.
+- **`STY-244`**: a category's position counts retired ones and never moves, so reinstating
+  puts it back where it was. A replayed add or rename of a retired category answers `404`.
+- **`STY-245`**: a rename sends both languages, and one left as its base is kept as stored.
+  At the cap, a name or id already in use answers `category.limit_reached`. The public site's
+  data names a category by its key, which keeps the first English name for good, whatever it
+  is renamed to, so the add form may need to say so.
+
+### Scenario evidence
+
+| Scenario             | Held by                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅                | `test_list_key.py` (the key); `test_category_writes.py` (row, change set, replay, names and ids in use, limit, two Admins at once)         |
+| S2 ✅                | `test_category_writes.py` (each language set, changed, cleared or left as stored; conflicts, no-op, two Admins at once)                    |
+| S3 ✅, validation    | `test_category_request.py`; `test_category_writes.py` (nothing echoed or written)                                                          |
+| S3 ✅, access races  | `test_access_change_races.py` (adding and renaming a category, in both orders)                                                             |
+| S3 ✅, authorisation | `test_authorisation.py` (the three routes in `CALL_SPECS`; another tenant's category under the caller's own path, and its id on a new one) |
+| S3 ✅, contract      | `pnpm api:contract:check`; `api-error.test.ts`                                                                                             |
+| S4 ✅                | `test_list_usage.py`                                                                                                                       |

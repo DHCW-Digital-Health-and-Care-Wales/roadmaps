@@ -8,18 +8,16 @@ where the API counts code points, so an astral letter makes the editor the stric
 `fixtures/short-names/vectors.json` holds the cases both sides test.
 """
 
-import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
-from roadmaps_api.text import fold_text, trim
+from roadmaps_api.text import slug, trim
 
 type ShortNameProblem = Literal["blank", "invalid-character", "too-long", "no-address"]
 
 _PERMITTED_SYMBOLS: Final = frozenset(" -")
-_NOT_A_Z_OR_DIGIT: Final = re.compile(r"[^a-z0-9]+")
 
 
 @dataclass(frozen=True)
@@ -37,7 +35,7 @@ def _is_permitted(character: str) -> bool:
 
 def short_name_slug(short_name: str) -> str:
     """The short name's slug: `Community Nursing` is `community-nursing` (ADR-009)."""
-    return _NOT_A_Z_OR_DIGIT.sub("-", fold_text(short_name)).strip("-")
+    return slug(short_name)
 
 
 def check_short_name(typed: str) -> CheckedShortName:

@@ -55,6 +55,9 @@ class ErrorCode(StrEnum):
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
     FAMILY_LIMIT_REACHED = "family.limit_reached"
+    CATEGORY_NAME_TAKEN = "category.name_taken"
+    CATEGORY_CONFLICT = "category.conflict"
+    CATEGORY_LIMIT_REACHED = "category.limit_reached"
     TAG_RETIRED = "tag.retired"
     TAG_LIMIT_REACHED = "tag.limit_reached"
     INVITATION_ALREADY_PENDING = "invitation.already_pending"
@@ -150,6 +153,18 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.FAMILY_LIMIT_REACHED: (
         HTTPStatus.CONFLICT,
         "This tenant has too many families to add another.",
+    ),
+    ErrorCode.CATEGORY_NAME_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This category name is already in use.",
+    ),
+    ErrorCode.CATEGORY_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This category was changed by someone else.",
+    ),
+    ErrorCode.CATEGORY_LIMIT_REACHED: (
+        HTTPStatus.CONFLICT,
+        "This tenant has too many categories to add another.",
     ),
     ErrorCode.TAG_RETIRED: (
         HTTPStatus.CONFLICT,

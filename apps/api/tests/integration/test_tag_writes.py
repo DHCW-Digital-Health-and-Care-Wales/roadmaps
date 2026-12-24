@@ -7,7 +7,6 @@ classified is `test_unique_violations.py`'s; what the wire model admits and refu
 `test_tag_request.py`'s.
 """
 
-import hashlib
 import json
 import threading
 import uuid
@@ -29,7 +28,13 @@ from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services import tags as tags_service
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
+from tests.support import (
+    RESPONSE_HEADERS,
+    SAME_ORIGIN_HEADERS,
+    canonical_hash,
+    make_principal,
+    make_settings,
+)
 
 TAGS: Final = "/api/v1/tenants/alpha/tags"
 SUBMITTED: Final = "submitted-value-never-echoed"
@@ -124,11 +129,6 @@ def send(app: FastAPI, client: TestClient, tags_env: TagsFixture) -> Send:
 
 def _new_tag(**fields: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON values
     return {"id": str(uuid.uuid7()), "name": {"en": "Accessibility", "cy": "Hygyrchedd"}, **fields}
-
-
-def _request_hash(canonical: dict[str, Any]) -> bytes:
-    text = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return hashlib.sha256(text.encode()).digest()
 
 
 def _change_sets(worker_database: str, tenant_id: uuid.UUID) -> list[ChangeSet]:
@@ -226,7 +226,7 @@ def test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set(
         change_set.idempotency_key,
         change_set.revision,
     ) == ("lists", None, "list_change", tags_env.admin, str(key), before.lists_revision + 1)
-    assert change_set.request_hash == _request_hash(
+    assert change_set.request_hash == canonical_hash(
         {
             "op": "tag.create",
             "id": str(tag_id),

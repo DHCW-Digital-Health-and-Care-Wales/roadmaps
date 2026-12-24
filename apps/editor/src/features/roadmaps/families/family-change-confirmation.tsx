@@ -98,10 +98,12 @@ export function FamilyChangeConfirmation({
 /** Each value changed, before and after: a name's languages apart, tagged if `bilingual`. */
 function useChangedFields(
   family: Family,
-  { name = family.name, colour = family.colour }: Partial<FamilyInput>,
+  changes: Partial<FamilyInput>,
   bilingual: boolean,
 ): ChangedField[] {
   const { t } = useTranslation()
+  const name = changes.name ?? family.name
+  const colour = changes.colour ?? family.colour
   return [
     ...(bilingual
       ? changedNames(family.name, name)

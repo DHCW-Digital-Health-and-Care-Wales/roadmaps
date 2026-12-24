@@ -1,10 +1,11 @@
 import { activeEntries } from "./active-entries"
 import {
   checkListName,
-  englishNameListed,
+  englishNameTaken,
   LIST_NAME_MAX_LENGTH,
   nameOver,
   sameName,
+  takenProblem,
   type ListNameProblems,
 } from "./list-entry-name"
 import {
@@ -115,12 +116,12 @@ export function checkOrganisationInput(
 ): { input: OrganisationInput; problems: OrganisationInputProblems } {
   const stored = own && organisationInputOf(own)
   const name = checkListName(typed.name, stored?.name, (en) =>
-    englishNameListed(en, organisations, own?.id),
+    englishNameTaken(en, organisations, own?.id),
   )
   const shortName = checkListName(
     typed.shortName,
     stored?.shortName,
-    () => false,
+    () => null,
     ORGANISATION_MAX_LENGTH.shortName,
   )
   const abbreviation = checkAbbreviation(
@@ -166,33 +167,41 @@ function checkAbbreviation(
   const { name: text, problems: found } = checkListName(
     typed,
     stored,
-    () => false,
+    () => null,
     ORGANISATION_MAX_LENGTH.abbreviation,
   )
   if (text.en === "" && text.cy === "") return { text, problems: {} }
   const problems = byField("abbreviation", found)
   if (text.en === "") problems.abbreviationEn = "needs-english"
-  for (const language of abbreviationListedIn(text, others)) {
-    if (stored && localise(stored, language) === localise(text, language)) {
-      continue
-    }
-    problems[abbreviationField(language, text)] ??= "taken"
+  const compared = CONTENT_LANGUAGES.filter(
+    (language) =>
+      !stored || localise(stored, language) !== localise(text, language),
+  )
+  // A blank Welsh one is put right in the English, whichever language it is taken in.
+  const fieldOf = (language: ContentLanguage) =>
+    abbreviationField(language, text)
+  for (const field of new Set(compared.map(fieldOf))) {
+    const holders = compared
+      .filter((language) => fieldOf(language) === field)
+      .flatMap((language) => abbreviationHolders(text, language, others))
+    const taken = takenProblem(holders)
+    if (taken) problems[field] ??= taken
   }
   return { text, problems }
 }
 
 /**
- * The languages in which an organisation listed shows the same abbreviation, a blank
- * Welsh one showing the English, as the API tells them apart: by case alone, so "P&I" may
- * stand beside "PI". `abbreviation` is as it would be saved.
+ * The organisations listed that show the same abbreviation in `language`, a blank Welsh one
+ * showing the English, as the API tells them apart: by case alone, so "P&I" may stand
+ * beside "PI". `text` is the abbreviation as it would be saved.
  */
-export function abbreviationListedIn(
-  abbreviation: LocalisedText,
+export function abbreviationHolders(
+  text: LocalisedText,
+  language: ContentLanguage,
   organisations: readonly Organisation[],
-): ContentLanguage[] {
-  return sharedIn(
-    abbreviation,
-    organisations.flatMap(({ abbreviation }) => abbreviation ?? []),
+): Organisation[] {
+  return organisations.filter(
+    ({ abbreviation }) => abbreviation && showsAs(text, language, abbreviation),
   )
 }
 
@@ -228,23 +237,29 @@ export function shortNameListed(
   )
 }
 
-/**
- * The languages in which one of `others` shows as `text` does, whatever its case. Inner
- * white space counts, as the API compares it, so give `text` as it would be saved.
- */
+/** The languages in which one of `others` shows as `text` does. */
 function sharedIn(
   text: LocalisedText,
   others: readonly LocalisedText[],
 ): ContentLanguage[] {
-  return CONTENT_LANGUAGES.filter((language) => {
-    const shown = localise(text, language).trim().toLowerCase()
-    return (
-      shown !== "" &&
-      others.some(
-        (other) => localise(other, language).trim().toLowerCase() === shown,
-      )
-    )
-  })
+  return CONTENT_LANGUAGES.filter((language) =>
+    others.some((other) => showsAs(text, language, other)),
+  )
+}
+
+/**
+ * Whether `other` shows as `text` does in `language`, whatever its case. Inner white space
+ * counts, as the API compares it, so give `text` as it would be saved.
+ */
+function showsAs(
+  text: LocalisedText,
+  language: ContentLanguage,
+  other: LocalisedText,
+): boolean {
+  const shown = localise(text, language).trim().toLowerCase()
+  return (
+    shown !== "" && localise(other, language).trim().toLowerCase() === shown
+  )
 }
 
 /** An abbreviation as an organisation holds it: blank in English, it has none. */

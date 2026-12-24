@@ -16,8 +16,13 @@ import {
   planNewFamily,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
-import { englishNameListed, sameName } from "@/domain/roadmap/list-entry-name"
+import { englishNameTaken, sameName } from "@/domain/roadmap/list-entry-name"
 import { planListMatch } from "@/domain/roadmap/list-match"
+import {
+  CONTENT_LANGUAGES,
+  type ContentLanguage,
+  type LocalisedText,
+} from "@/domain/roadmap/localised-text"
 import {
   planNewRoadmap,
   settleLostNewRoadmap,
@@ -25,7 +30,7 @@ import {
 } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
-  abbreviationListedIn,
+  abbreviationHolders,
   changedTexts,
   organisationConflict,
   organisationInputOf,
@@ -77,6 +82,17 @@ import { inStep } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { writtenItems } from "@/domain/roadmap/testing/written-items"
 import { AppError } from "@/lib/errors"
+
+/** The first language `abbreviation` is taken in among `organisations`, as the API says it. */
+function abbreviationTakenIn(
+  abbreviation: LocalisedText,
+  organisations: readonly Organisation[],
+): ContentLanguage | undefined {
+  return CONTENT_LANGUAGES.find(
+    (language) =>
+      abbreviationHolders(abbreviation, language, organisations).length > 0,
+  )
+}
 
 /** When every entry it retires was retired. */
 const RETIRED_AT = "2026-12-01T09:00:00Z"
@@ -454,7 +470,7 @@ export function createInMemoryRoadmapRepository(
     addCategory: (name) =>
       respond(undefined, (): NewCategoryOutcome => {
         const categories = categoryList()
-        if (englishNameListed(name.en, categories)) {
+        if (englishNameTaken(name.en, categories)) {
           return { status: "name-taken" }
         }
         const category = {
@@ -469,7 +485,9 @@ export function createInMemoryRoadmapRepository(
       respond(undefined, (list): CategoryChangeOutcome => {
         const { category: base, name } = edit
         const categories = categoryList()
-        const category = categories.find(({ id }) => id === base.id)
+        const category = activeEntries(categories).find(
+          ({ id }) => id === base.id,
+        )
         if (!category) return { status: "category-not-found" }
         const { name: current } = category
         if (!sameName(current, base.name) && !sameName(current, name)) {
@@ -478,7 +496,7 @@ export function createInMemoryRoadmapRepository(
             conflict: categoryConflict(edit, { ...current }),
           }
         }
-        if (englishNameListed(name.en, categories, base.id)) {
+        if (englishNameTaken(name.en, categories, base.id)) {
           return { status: "name-taken" }
         }
         category.name = { ...name }
@@ -492,10 +510,10 @@ export function createInMemoryRoadmapRepository(
     addOrganisation: (input) =>
       respond(undefined, (): NewOrganisationOutcome => {
         const listed = organisationList()
-        if (englishNameListed(input.name.en, listed)) {
+        if (englishNameTaken(input.name.en, listed)) {
           return { status: "name-taken" }
         }
-        const [language] = abbreviationListedIn(input.abbreviation, listed)
+        const language = abbreviationTakenIn(input.abbreviation, listed)
         if (language) return { status: "abbreviation-taken", language }
         const organisation = organisationOf(createItemId(), input)
         listed.push(structuredClone(organisation))
@@ -524,7 +542,9 @@ export function createInMemoryRoadmapRepository(
       respond(undefined, (): OrganisationChangeOutcome => {
         const { organisation: base, input } = edit
         const listed = organisationList()
-        const organisation = listed.find(({ id }) => id === base.id)
+        const organisation = activeEntries(listed).find(
+          ({ id }) => id === base.id,
+        )
         if (!organisation) return { status: "organisation-not-found" }
         const others = listed.filter((each) => each !== organisation)
         const read = organisationInputOf(base)
@@ -538,15 +558,12 @@ export function createInMemoryRoadmapRepository(
           )
           .map((text) => organisationConflict(edit, text, { ...held[text] }))
         if (conflicts.length > 0) return { status: "refused", conflicts }
-        if (
-          texts.includes("name") &&
-          englishNameListed(input.name.en, others)
-        ) {
+        if (texts.includes("name") && englishNameTaken(input.name.en, others)) {
           return { status: "name-taken" }
         }
-        const [language] = texts.includes("abbreviation")
-          ? abbreviationListedIn(input.abbreviation, others)
-          : []
+        const language = texts.includes("abbreviation")
+          ? abbreviationTakenIn(input.abbreviation, others)
+          : undefined
         if (language) return { status: "abbreviation-taken", language }
         const changed = Object.fromEntries(
           texts.map((text) => [text, { ...input[text] }]),

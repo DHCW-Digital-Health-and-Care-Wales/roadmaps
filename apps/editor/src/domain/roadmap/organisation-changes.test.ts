@@ -174,6 +174,68 @@ describe("checkOrganisationInput (STY-246 S1, D14)", () => {
   )
 })
 
+describe("What a retired organisation alone holds (STY-276 S2, S5)", () => {
+  const retiredAt = "2026-12-01T09:00:00Z"
+  const retired = listed({
+    id: "retired",
+    name: text("Old Trust"),
+    abbreviation: text("OT", "HY"),
+    retiredAt,
+  })
+
+  it.each<[string, Partial<OrganisationInput>, OrganisationInputProblems]>([
+    [
+      "its full name",
+      { name: text("old  TRUST") },
+      { nameEn: "taken-by-retired" },
+    ],
+    [
+      "its abbreviation in each language",
+      { abbreviation: text("ot", "hy") },
+      {
+        abbreviationEn: "taken-by-retired",
+        abbreviationCy: "taken-by-retired",
+      },
+    ],
+    [
+      "its Welsh abbreviation, as English with no Welsh of its own",
+      { abbreviation: text("HY") },
+      { abbreviationEn: "taken-by-retired" },
+    ],
+    [
+      "one text of its own, and one of an active organisation's",
+      { name: text("Old Trust"), abbreviation: text("ACT") },
+      { nameEn: "taken-by-retired", abbreviationEn: "taken" },
+    ],
+  ])("is told apart in %s", (_what, over, problems) => {
+    const active = listed({ abbreviation: text("ACT") })
+
+    expect(problemsOf(over, [retired, active])).toEqual(problems)
+  })
+
+  it("isn't enough to reinstate where an active one shows the same abbreviation in the other language", () => {
+    // With no Welsh, "HY" is the retired one's in English and the active one's in Welsh.
+    const english = listed({ ...retired, abbreviation: text("HY", "OT") })
+    const active = listed({ abbreviation: text("ACT", "HY") })
+
+    expect(problemsOf({ abbreviation: text("HY") }, [english, active])).toEqual(
+      { abbreviationEn: "taken" },
+    )
+  })
+
+  it("isn't compared with what a change leaves as it was", () => {
+    const own = listed({ id: "own", abbreviation: text("OT", "NEW") })
+
+    expect(
+      checkOrganisationInput(
+        { ...organisationInputOf(own), abbreviation: text("OT", "HY") },
+        [own, retired],
+        own,
+      ).problems,
+    ).toEqual({ abbreviationCy: "taken-by-retired" })
+  })
+})
+
 describe("checkOrganisationInput of an organisation being changed (STY-275 S2)", () => {
   // Every half as no new one may be: uncollapsed, hidden or too long.
   const OLD = listed({

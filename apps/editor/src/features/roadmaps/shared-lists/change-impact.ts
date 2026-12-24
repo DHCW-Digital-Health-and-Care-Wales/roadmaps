@@ -1,4 +1,6 @@
+import type { Category } from "@/domain/roadmap/category"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ListEntryUsage } from "@/domain/roadmap/tenant-lists-admin-repository"
 
@@ -37,6 +39,26 @@ export function changedNotice(
   name: LocalisedText,
 ): ListNotice {
   return { kind: countOf(published) > 0 ? "changedPublic" : "changed", name }
+}
+
+/** Says that an entry is no longer listed. */
+export function goneNotice(list: "categories" | "organisations"): ListNotice {
+  return { kind: "gone", messageKey: `roadmaps.families.${list}.gone` }
+}
+
+/**
+ * Says why the entry with `id` wasn't there to change, by its list as read again since, or
+ * `null` when it wasn't: it was retired, so it can be reinstated, or it is no longer listed.
+ */
+export function notFoundNotice(
+  list: "categories" | "organisations",
+  id: string,
+  readAgain: readonly (Category | Organisation)[] | null,
+): ListNotice {
+  const entry = readAgain?.find((each) => each.id === id)
+  return entry && entry.retiredAt !== null
+    ? { kind: "retiredMeanwhile", name: entry.name }
+    : goneNotice(list)
 }
 
 /** Whether nothing uses the entry, so a change to it needs no confirmation. */

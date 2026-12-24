@@ -987,6 +987,8 @@ export const cy = {
         changed: "<name /> wedi'i newid",
         retired: "<name /> wedi'i ymddeol. Mae i'w weld o dan Wedi'u hymddeol.",
         reinstated: "<name /> wedi'i adfer. Mae modd ei ddewis eto.",
+        retiredMeanwhile:
+          "Mae <name /> wedi'i ymddeol, felly chafodd eich newid mo'i gadw. Gallwch ei adfer o dan Wedi'u hymddeol.",
         changedPublic:
           "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
         changedPublicApi:
@@ -2508,6 +2510,11 @@ export const cy = {
         add: "Ychwanegu categori",
         submit: "Ychwanegu'r categori",
         taken: "Mae'r enw hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
+        takenByRetired: {
+          add: "Mae categori wedi'i ymddeol eisoes yn defnyddio'r enw hwn. Gallwch ei adfer o dan Wedi'u hymddeol, neu ddewis enw arall.",
+          change:
+            "Mae categori wedi'i ymddeol eisoes yn defnyddio'r enw hwn. Dewiswch enw arall.",
+        },
         notPublic:
           "Does dim fersiwn a gyhoeddwyd yn defnyddio'r categori hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
         confirm: "Newid y categori",
@@ -2537,7 +2544,7 @@ export const cy = {
         limitReached: {
           title: "Mae eich sefydliad wedi cyrraedd ei derfyn categorïau",
           description:
-            "Chafodd y categori mo'i ychwanegu. Os oes angen rhagor o gategorïau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+            "Chafodd y categori mo'i ychwanegu. Mae categorïau wedi'u hymddeol hefyd yn cyfrif tuag at y terfyn. Os oes angen rhagor o gategorïau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
         },
       },
       organisations: {
@@ -2574,6 +2581,16 @@ export const cy = {
             "Mae'r enw hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
           abbreviationTaken:
             "Mae'r talfyriad hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
+          nameTakenByRetired: {
+            add: "Mae sefydliad wedi'i ymddeol eisoes yn defnyddio'r enw hwn. Gallwch ei adfer o dan Wedi'u hymddeol, neu ddewis enw arall.",
+            change:
+              "Mae sefydliad wedi'i ymddeol eisoes yn defnyddio'r enw hwn. Dewiswch enw arall.",
+          },
+          abbreviationTakenByRetired: {
+            add: "Mae sefydliad wedi'i ymddeol eisoes yn defnyddio'r talfyriad hwn. Gallwch ei adfer o dan Wedi'u hymddeol, neu ddewis talfyriad arall.",
+            change:
+              "Mae sefydliad wedi'i ymddeol eisoes yn defnyddio'r talfyriad hwn. Dewiswch dalfyriad arall.",
+          },
         },
         preview: {
           title: "Rhagolwg",
@@ -2612,7 +2629,7 @@ export const cy = {
         limitReached: {
           title: "Mae'r rhestr sefydliadau yn llawn",
           description:
-            "Chafodd y sefydliad mo'i ychwanegu. Os oes angen rhagor o sefydliadau yn y rhestr, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+            "Chafodd y sefydliad mo'i ychwanegu. Mae sefydliadau wedi'u hymddeol hefyd yn cyfrif tuag at y terfyn. Os oes angen rhagor o sefydliadau yn y rhestr, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
         },
       },
     },

@@ -967,6 +967,9 @@ export const en = {
         changed: "<name /> changed",
         retired: "<name /> retired. You can find it under Retired.",
         reinstated: "<name /> reinstated. It can be chosen again.",
+        /** Someone retired it while its form was open, and a retired entry can't be changed. */
+        retiredMeanwhile:
+          "<name /> has been retired, so your change wasn't saved. You can reinstate it under Retired.",
         changedPublic:
           "<name /> changed. The public site shows it after its next nightly update.",
         changedPublicApi:
@@ -2572,8 +2575,14 @@ export const en = {
         columns: { category: "Category" },
         add: "Add a category",
         submit: "Add category",
-        /** A retired category may have the name. */
+        /** Also when it isn't known whether a retired category has the name. */
         taken: "This name is already in use. Choose another.",
+        /** Only a retired category has the name: reinstating it may do instead of adding one. */
+        takenByRetired: {
+          add: "A retired category already uses this name. You can reinstate it under Retired, or choose another name.",
+          change:
+            "A retired category already uses this name. Choose another name.",
+        },
         /** For a category only shared drafts use. */
         notPublic:
           "No published version uses this category, so the public site won't change.",
@@ -2607,7 +2616,7 @@ export const en = {
         limitReached: {
           title: "Your organisation has reached its category limit",
           description:
-            "The category wasn't added. If your organisation needs more categories, contact Digital Health and Care Wales support.",
+            "The category wasn't added. Retired categories count towards the limit too. If your organisation needs more categories, contact Digital Health and Care Wales support.",
         },
       },
       /** The organisations an item can be for: a table, which an admin changes in API mode (STY-246). */
@@ -2648,10 +2657,21 @@ export const en = {
           /** A Welsh abbreviation was given alone. */
           "needs-english":
             "Enter an English abbreviation too, or clear the Welsh one",
-          /** A retired organisation may have either. */
+          /** Each also when it isn't known whether a retired organisation has it. */
           nameTaken: "This name is already in use. Choose another.",
           abbreviationTaken:
             "This abbreviation is already in use. Choose another.",
+          /** Only a retired organisation has it: reinstating that may do instead of adding one. */
+          nameTakenByRetired: {
+            add: "A retired organisation already uses this name. You can reinstate it under Retired, or choose another name.",
+            change:
+              "A retired organisation already uses this name. Choose another name.",
+          },
+          abbreviationTakenByRetired: {
+            add: "A retired organisation already uses this abbreviation. You can reinstate it under Retired, or choose another abbreviation.",
+            change:
+              "A retired organisation already uses this abbreviation. Choose another abbreviation.",
+          },
         },
         /** How the organisation will show, a line for each interface language. */
         preview: {
@@ -2698,7 +2718,7 @@ export const en = {
         limitReached: {
           title: "The list of organisations is full",
           description:
-            "The organisation wasn't added. If you need more organisations in the list, contact Digital Health and Care Wales support.",
+            "The organisation wasn't added. Retired organisations count towards the limit too. If you need more organisations in the list, contact Digital Health and Care Wales support.",
         },
       },
     },

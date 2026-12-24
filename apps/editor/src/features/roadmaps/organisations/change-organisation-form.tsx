@@ -18,10 +18,16 @@ import { organisationListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeOrganisation } from "../hooks/use-organisation-changes"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
-import { changedNotice, type ChangeImpact } from "../shared-lists/change-impact"
+import {
+  changedNotice,
+  goneNotice,
+  notFoundNotice,
+  type ChangeImpact,
+} from "../shared-lists/change-impact"
 import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { useUsageImpact } from "../shared-lists/use-usage-impact"
 import { OrganisationChangeConfirmation } from "./organisation-change-confirmation"
 import { OrganisationConflictReview } from "./organisation-conflict-review"
@@ -41,11 +47,6 @@ export interface ChangeOrganisationFormProps {
   busy: boolean
   /** Closes the panel, with what the write did, if anything. */
   onDone: (notice: ListNotice | null) => void
-}
-
-const GONE: ListNotice = {
-  kind: "gone",
-  messageKey: "roadmaps.families.organisations.gone",
 }
 
 /** What the organisation is to hold, and the roadmaps it is confirmed against. */
@@ -76,10 +77,9 @@ export function ChangeOrganisationForm({
   )
   const usage = useUsageImpact(open)
   const [base, setBase] = useState(organisation)
-  const { problems, focusRequest, check, refuse } = useOrganisationInputCheck(
-    organisations,
-    base,
-  )
+  const markWriteStart = useListSinceWrite(organisationList)
+  const { problems, focusRequest, check, refuseTaken } =
+    useOrganisationInputCheck(organisations, base)
   const [values, setValues] = useState(() => organisationInputOf(organisation))
   const {
     step,
@@ -96,6 +96,7 @@ export function ChangeOrganisationForm({
   } = useChangeSteps<Asked, OrganisationConflict>()
 
   const write = ({ input, impact }: Asked) => {
+    const listSince = markWriteStart()
     change.mutate(
       { organisation: base, input },
       {
@@ -105,11 +106,13 @@ export function ChangeOrganisationForm({
               onDone(changedNotice(impact, outcome.organisation.name))
               return
             case "organisation-not-found":
-              onDone(GONE)
+              onDone(
+                notFoundNotice("organisations", organisation.id, listSince()),
+              )
               return
             case "name-taken":
               backToFix()
-              refuse({ nameEn: "taken" })
+              refuseTaken("nameEn", input, listSince())
               return
             case "abbreviation-taken": {
               const field = abbreviationField(
@@ -117,7 +120,7 @@ export function ChangeOrganisationForm({
                 input.abbreviation,
               )
               backToFix()
-              refuse({ [field]: "taken" })
+              refuseTaken(field, input, listSince())
               return
             }
             case "refused":
@@ -156,7 +159,7 @@ export function ChangeOrganisationForm({
           proceed({ input, impact }, write)
         },
         onGone: () => {
-          onDone(GONE)
+          onDone(goneNotice("organisations"))
         },
         onError: fail,
       },
@@ -198,6 +201,7 @@ export function ChangeOrganisationForm({
         />
       ) : (
         <OrganisationForm
+          action="change"
           labelledBy={titleId}
           values={values}
           problems={problems}

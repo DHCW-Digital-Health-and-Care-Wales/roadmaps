@@ -10,12 +10,16 @@ import {
 } from "@/domain/roadmap/organisation-changes"
 import { toAppError, type AppError } from "@/lib/errors"
 
+import { organisationListQueryOptions } from "../hooks/roadmap-queries"
 import { useAddOrganisation } from "../hooks/use-organisation-changes"
+import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 import {
   ListLimitReached,
   ListWriteFailed,
   type ListNotice,
 } from "../shared-lists/list-notices"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { OrganisationForm } from "./organisation-form"
 import { useOrganisationInputCheck } from "./use-organisation-input-check"
 
@@ -47,7 +51,10 @@ export function AddOrganisationForm({
   const { t } = useTranslation()
   const titleId = useId()
   const add = useAddOrganisation()
-  const { problems, focusRequest, check, refuse } =
+  const markWriteStart = useListSinceWrite(
+    organisationListQueryOptions(useRoadmapRepository(), useRoadmapKeys()),
+  )
+  const { problems, focusRequest, check, refuseTaken } =
     useOrganisationInputCheck(organisations)
   const [values, setValues] = useState(BLANK)
   /** Why the last attempt wrote nothing, where no field is at fault. */
@@ -62,6 +69,7 @@ export function AddOrganisationForm({
     const input = check(values)
     if (input === null) return
     setFailure(null)
+    const listSince = markWriteStart()
     add.mutate(input, {
       onSuccess: (outcome) => {
         switch (outcome.status) {
@@ -73,14 +81,14 @@ export function AddOrganisationForm({
             onDone(null)
             return
           case "name-taken":
-            refuse({ nameEn: "taken" })
+            refuseTaken("nameEn", input, listSince())
             return
           case "abbreviation-taken": {
             const field = abbreviationField(
               outcome.language,
               input.abbreviation,
             )
-            refuse({ [field]: "taken" })
+            refuseTaken(field, input, listSince())
             return
           }
           case "limit-reached":
@@ -102,6 +110,7 @@ export function AddOrganisationForm({
         </DialogTitle>
       </DialogHeader>
       <OrganisationForm
+        action="add"
         labelledBy={titleId}
         values={values}
         problems={problems}

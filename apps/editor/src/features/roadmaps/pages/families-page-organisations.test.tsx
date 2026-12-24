@@ -415,7 +415,7 @@ describe("Adding an organisation (STY-246 S1)", () => {
     expect(added).not.toHaveBeenCalled()
   })
 
-  it("refuses a retired organisation's full name and abbreviation, which it keeps, though not its short name (STY-271 S1)", async () => {
+  it("points to a retired organisation that has the full name or abbreviation, sending nothing, but lets its short name be used (STY-271 S1, STY-276 S2)", async () => {
     const { added, openPanel, fill, press } = await renderOrganisations({
       organisations: [...ORGANISATIONS, RETIRED_ORGANISATION],
     })
@@ -427,10 +427,10 @@ describe("Adding an organisation (STY-246 S1)", () => {
     await press("Add organisation")
 
     expect(input("Full name")).toHaveAccessibleDescription(
-      "Error: This name is already in use. Choose another.",
+      "Error: A retired organisation already uses this name. You can reinstate it under Retired, or choose another name.",
     )
     expect(input("Abbreviation (optional)")).toHaveAccessibleDescription(
-      "Error: This abbreviation is already in use. Choose another.",
+      "Error: A retired organisation already uses this abbreviation. You can reinstate it under Retired, or choose another abbreviation.",
     )
     expect(added).not.toHaveBeenCalled()
   })
@@ -457,7 +457,7 @@ describe("Adding an organisation (STY-246 S1)", () => {
       ["Abbreviation (optional)"],
     ],
   ])(
-    "keeps the form, focusing %s, when the API finds it in use, as by a retired organisation",
+    "keeps the form, focusing %s, when the API finds it in use, though the list read again doesn't say by which",
     async (_what, outcome, abbreviation, at) => {
       const { add } = await renderOrganisations({
         admin: { addOrganisation: () => Promise.resolve(outcome) },
@@ -484,6 +484,9 @@ describe("Adding an organisation (STY-246 S1)", () => {
 
     const notice = await screen.findByRole("alert")
     expect(notice).toHaveTextContent("The list of organisations is full")
+    expect(notice).toHaveTextContent(
+      "Retired organisations count towards the limit too.",
+    )
     expect(notice).toHaveTextContent(
       "contact Digital Health and Care Wales support",
     )

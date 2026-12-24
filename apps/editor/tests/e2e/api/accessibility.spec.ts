@@ -337,7 +337,7 @@ for (const theme of THEMES) {
       await expectAccessible(page, theme)
     })
 
-    test("an organisation retired with what uses it, unread, then read, and a retired one reinstated, on a desktop and a phone (STY-247)", async ({
+    test("an organisation retired with what uses it, unread, then read, a retired one reinstated, and one retired while it was being changed, on a desktop and a phone (STY-247, STY-276)", async ({
       page,
       api,
     }) => {
@@ -345,13 +345,16 @@ for (const theme of THEMES) {
       const retiredAt = "2026-12-01T10:00:00Z"
       const [allWales, ...organisations] = DHCW_ORGANISATIONS
       const unbroken = { en: "Reorganised".repeat(9), cy: null }
+      let retiredMeanwhile: string | null = null
       const path = "**/api/v1/tenants/dhcw/organisations"
       await page.route(`${path}?*`, (route) =>
         route.fulfill({
           json: {
             organisations: [
               { ...allWales, name: unbroken, retiredAt },
-              ...organisations,
+              ...organisations.map((each) =>
+                each.id === retiredMeanwhile ? { ...each, retiredAt } : each,
+              ),
             ],
           },
         }),
@@ -419,6 +422,27 @@ for (const theme of THEMES) {
         .getByRole("heading")
         .evaluate((title) => title.scrollWidth > title.clientWidth)
       expect(overflows, "A name with nowhere to break wraps").toBe(false)
+      await dialog.getByRole("button", { name: "Cancel" }).click()
+      await expect(dialog).toBeHidden()
+
+      // Another Admin retires it between the read and the write.
+      await page.route(`${path}/*`, (route) => {
+        retiredMeanwhile = DHCW_ORGANISATIONS[2].id
+        return route.fulfill({
+          status: 404,
+          json: { code: "request.not_found", detail: "Not found", params: {} },
+        })
+      })
+      await main.getByRole("button", { name: /^Active / }).click()
+      await main.getByRole("button", { name: /^Change Cardiff/ }).click()
+      await page
+        .getByRole("group", { name: "Full name" })
+        .getByRole("textbox", { name: "English" })
+        .fill("Cardiff and Vale Health Board")
+      await page.getByRole("button", { name: "Save changes" }).click()
+      await page.getByRole("button", { name: "Change organisation" }).click()
+      await expect(main.getByRole("alert")).toContainText("has been retired")
+      await expectAccessible(page, theme)
     })
 
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({

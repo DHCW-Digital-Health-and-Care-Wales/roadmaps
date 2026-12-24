@@ -244,6 +244,7 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
   })
 
   it("shows the tenant's families, categories and organisations, read-only to a Product Lead (STY-133)", async () => {
+    const user = userEvent.setup()
     serveRoadmaps()
 
     await renderApi("/dhcw/families")
@@ -254,11 +255,17 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     expect(
       main().getByRole("link", { name: "Welsh Clinical Portal" }),
     ).toBeInTheDocument()
-    expect(main().getByText("Public Health & Apps")).toBeInTheDocument()
-    expect(main().getByText(/^All Wales$/)).toBeInTheDocument()
     expect(
       main().getByText("Only admins can add or change families."),
     ).toBeInTheDocument()
+    expect(main().queryByRole("alert")).not.toBeInTheDocument()
+
+    await user.click(main().getByRole("tab", { name: "Categories (1)" }))
+    expect(main().getByText("Public Health & Apps")).toBeInTheDocument()
+    expect(main().queryByRole("alert")).not.toBeInTheDocument()
+
+    await user.click(main().getByRole("tab", { name: "Organisations (1)" }))
+    expect(main().getByText(/^All Wales$/)).toBeInTheDocument()
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 })

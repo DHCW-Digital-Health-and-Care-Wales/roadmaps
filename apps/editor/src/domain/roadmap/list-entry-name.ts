@@ -95,8 +95,8 @@ export function takenProblem(
 
 /**
  * How an entry other than `ownId` has the English name `en`, or `null` if none has, as the
- * API tells names apart: by case alone, so "Môn" may stand beside "Mon". `entries` are those last read,
- * retired ones too, as they keep their names; the API has the last word.
+ * API tells names apart: by case alone, so "Môn" may stand beside "Mon". `entries` are
+ * those last read, retired ones too, as they keep their names; the API has the last word.
  */
 export function englishNameTaken(
   en: string,

@@ -5,12 +5,12 @@
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
   `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270` and `CHO-145` are Done (`STY-124`–`STY-126` superseding
   `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`) and `CHO-069` are `Proposed`,
-  `STY-266` and `CHO-115` are `Needs grilling`, and remaining story-level decisions for
+  `STY-266`, `CHO-115` and `CHO-147` are `Needs grilling`, and remaining story-level decisions for
   placeholder stories `STY-261`, `STY-265`, `STY-267`–`STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 19 of 30 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+- **Progress**: 19 of 31 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145` Done; `STY-119`
   Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258` and `STY-264`; `STY-258`
-  and `CHO-069` Proposed; `STY-266` and `CHO-115` Needs grilling;
+  and `CHO-069` Proposed; `STY-266`, `CHO-115` and `CHO-147` Needs grilling;
   `STY-261`, `STY-265`, `STY-267`–`STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -75,6 +75,10 @@ address for the editor.
   standing platform-team / organisation-level custom roles and `group:` bindings are
   handled, and the temporary-role clean-up sequence across bootstrap, re-apply and incident
   response (Q1–Q4)
+- [CHO-147](../chores/CHO-147-operator-audit-log-review-script.md)
+  — Implementation language (Python 3 stdlib vs shell), how private scope IDs are passed,
+  truncation/pagination handling, summary grouping with `--expect-empty`, and blocking
+  output paths inside a Git working tree (Q1–Q5)
 - Phase 2 Entra registration ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md))
   — Who in NHS Wales approves the Entra app registration and its lead time
 
@@ -583,6 +587,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) | API + E2E | `STY-118`, `STY-126`, `STY-122`, `CHO-070` | |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md) | Infrastructure + Docs | `STY-121` | |
 | CHO-145 | [Request logs leave `_Default` only once their own bucket takes them](../_archive/chores/CHO-145-request-logs-leave-default-only-once-their-bucket-takes-them.md) | Infrastructure | — | ✅ |
+| CHO-147 | [Read-only operator audit-log review script](../chores/CHO-147-operator-audit-log-review-script.md) | Infrastructure + Docs | — | |
 
 ## Sequencing
 
@@ -769,6 +774,11 @@ flowchart LR
   and `pre-prod` (`STY-122`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
+- **`CHO-147` standalone** (`Needs grilling`, no hard prerequisite): adds a strictly
+  read-only operator audit-log review script under `infra/scripts/` so independent
+  cross-scope reviews (`STY-121` D15 ahead of `STY-265`/`STY-269`, plus future manual or
+  break-glass sessions) can be run repeatably from a clean host without hand-assembled
+  `gcloud logging read` filters.
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
   preflight are complete (2026-12-23, answers held privately; `DEF-077`, Done,

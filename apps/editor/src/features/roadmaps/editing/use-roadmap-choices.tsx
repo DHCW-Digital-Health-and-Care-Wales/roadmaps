@@ -100,7 +100,6 @@ export function useRoadmapChoices(needed: boolean) {
       label: t("roadmaps.edit.categoryRetired", {
         name: localise(name, language),
       }),
-      disabled: !held,
       onlyWhileChosen: !held,
       hint: t(
         `roadmaps.edit.retiredHint.${held ? "keepCategory" : "replaceCategory"}`,
@@ -108,24 +107,19 @@ export function useRoadmapChoices(needed: boolean) {
     }
   }
 
-  /**
-   * The category shown, when the list doesn't hold it: by its name as read, or, chosen
-   * since, by none, as the name shown is still the one before it.
-   */
+  /** The category shown, when the list doesn't hold it. */
   const missingCategoryOptions = (
     { read, shown }: EditedRoadmap,
     categories: readonly Category[],
   ): ChoiceOption[] => {
     const id = shown.categoryId
     if (id === null || categories.some((each) => each.id === id)) return []
-    if (id === read.categoryId && read.category) {
-      return [{ value: id, ...labelOf(read.category) }]
-    }
+    const name = nameAsRead({ read, shown }, "categoryId")
+    if (name) return [{ value: id, ...labelOf(name) }]
     return [
       {
         value: id,
         label: t("roadmaps.edit.nameUnavailable"),
-        disabled: true,
         onlyWhileChosen: true,
         hint: t("roadmaps.edit.retiredHint.unavailableCategory"),
       },
@@ -158,21 +152,15 @@ export function useRoadmapChoices(needed: boolean) {
       ? lists.families && familyOptions(edited?.shown ?? null, lists.families)
       : lists.categories && categoryOptions(edited, lists.categories)
 
-  /**
-   * How `field` shows without its list: by the name read with the roadmap, or, chosen
-   * since, by none, as the name shown is still the one before it.
-   */
+  /** How `field` shows without its list: a spreadsheet may name one it gives no ID. */
   const withoutList = (
     edited: EditedRoadmap | null,
     field: RoadmapChoiceField,
   ): ShownContent => {
-    const value = valueOf(edited?.shown ?? null, field)
-    if (value === "") return unmarked(t(NONE[field]))
-    const name =
-      edited && value === valueOf(edited.read, field)
-        ? edited.read[field === "familyId" ? "family" : "category"]
-        : null
-    return name ? content(name) : unmarked(t("roadmaps.edit.nameUnavailable"))
+    const name = edited && nameAsRead(edited, field)
+    if (name) return content(name)
+    const chosen = valueOf(edited?.shown ?? null, field) !== ""
+    return unmarked(t(chosen ? "roadmaps.edit.nameUnavailable" : NONE[field]))
   }
 
   /**
@@ -235,6 +223,18 @@ const NONE = {
   familyId: "roadmaps.edit.noFamily",
   categoryId: "roadmaps.edit.noCategory",
 } as const satisfies Record<RoadmapChoiceField, string>
+
+/**
+ * The name of `field`'s choice as read with the roadmap; `null` for one chosen since,
+ * whose own name only its list has, as the roadmap shown still gives the one before it.
+ */
+function nameAsRead(
+  { read, shown }: EditedRoadmap,
+  field: RoadmapChoiceField,
+): LocalisedText | null {
+  if (valueOf(shown, field) !== valueOf(read, field)) return null
+  return read[field === "familyId" ? "family" : "category"]
+}
 
 /** The ID `shown` has chosen for `field`; `""` for none, as a roadmap being added has. */
 function valueOf(shown: Roadmap | null, field: RoadmapChoiceField): string {

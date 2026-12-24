@@ -42,6 +42,7 @@ const NOT_LISTED: PublishOutcome = {
     fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
     items: [
       {
+        itemId: null,
         title: { en: "First item", cy: "Eitem gyntaf" },
         tags: [
           { en: "Wheelchair users", cy: "" },
@@ -50,6 +51,7 @@ const NOT_LISTED: PublishOutcome = {
         organisationIds: ["sbuhb", "unknown-organisation"],
       },
       {
+        itemId: null,
         title: { en: "Second item", cy: "" },
         tags: [],
         organisationIds: [RETIRED_ORGANISATION.id],
@@ -122,7 +124,7 @@ describe("A publish refused for choices no longer listed (STY-149 S3)", () => {
       lines: [
         "Family: Medicines & Diagnostics",
         "Tags on “First item”: Wheelchair users, Carers",
-        "Organisation on “First item”: Swansea Bay",
+        "Organisations on “First item”: Swansea Bay, Name unavailable",
         "Organisation on “Second item”: Velindre",
         "Nothing was published. Change these choices, then publish again.",
         "Your changes are kept in this tab.",
@@ -135,7 +137,7 @@ describe("A publish refused for choices no longer listed (STY-149 S3)", () => {
       lines: [
         "Teulu: Medicines & Diagnostics",
         "Tagiau ar “Eitem gyntaf”: Wheelchair users, Gofalwyr",
-        "Sefydliad ar “Eitem gyntaf”: Bae Abertawe",
+        "Sefydliadau ar “Eitem gyntaf”: Bae Abertawe, Dydy'r enw ddim ar gael",
         "Sefydliad ar “Second item”: Felindre",
         "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
         "Mae eich newidiadau wedi'u cadw yn y tab hwn.",

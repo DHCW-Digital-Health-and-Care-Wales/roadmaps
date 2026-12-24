@@ -172,6 +172,7 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
             fields: [],
             items: [
               {
+                itemId: null,
                 title: { en: "First item", cy: "" },
                 tags: [{ en: "Carers", cy: "" }],
                 organisationIds: [],

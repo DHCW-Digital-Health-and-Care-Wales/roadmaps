@@ -498,7 +498,9 @@ export interface UnlistedChoices {
 
 /** The choices no longer listed that one item was given. */
 export interface UnlistedItemChoices {
-  /** The item's title, its pending edit applied, as its card shows it. */
+  /** The item's ID, a new item's own; `null` for one the spreadsheet gives none. */
+  itemId: string | null
+  /** The item's title as it was sent: as loaded, with its pending edit. */
   title: LocalisedText
   /** The tags that are retired, by their names as the item holds them. */
   tags: LocalisedText[]
@@ -506,11 +508,18 @@ export interface UnlistedItemChoices {
   organisationIds: string[]
 }
 
-/** The title of an edited or new item as its card shows it: its pending English. */
-export function pendingTitle(entry: ItemChanges | NewItem): LocalisedText {
-  if ("values" in entry) return { en: entry.values.title, cy: "" }
-  const { title } = entry.item
-  return { ...title, en: entry.fields.title?.value ?? title.en }
+/** The ID and title that name an edited or new item in a refusal, its title as sent. */
+export function refusedItem(
+  entry: ItemChanges | NewItem,
+): Pick<UnlistedItemChoices, "itemId" | "title"> {
+  if ("values" in entry) {
+    return { itemId: entry.id, title: { en: entry.values.title, cy: "" } }
+  }
+  const { id, title } = entry.item
+  return {
+    itemId: id,
+    title: { ...title, en: entry.fields.title?.value ?? title.en },
+  }
 }
 
 /**

@@ -203,7 +203,7 @@ export type SaveScratchOutcome =
   | {
       readonly status: "tag-limit-reached"
       readonly overLimit: readonly LocalisedText[]
-      readonly retired: UnlistedItemChoices[]
+      readonly retired: readonly UnlistedItemChoices[]
     }
   | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 

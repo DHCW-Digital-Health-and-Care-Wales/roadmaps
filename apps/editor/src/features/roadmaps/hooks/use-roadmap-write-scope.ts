@@ -2,7 +2,11 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { use } from "react"
 
 import { type AuthClient, heldApiSessionOf } from "@/domain/auth/auth-client"
-import { type Conflict, isChoiceField } from "@/domain/roadmap/roadmap-changes"
+import {
+  type Conflict,
+  isChoiceField,
+  type NotListedRefusal,
+} from "@/domain/roadmap/roadmap-changes"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AuthContext } from "@/features/auth/auth-context"
 import { useAuth } from "@/features/auth/use-auth"
@@ -80,7 +84,8 @@ interface RoadmapWriteOutcome {
 function mayHaveStaleLists(
   outcome: RoadmapWriteOutcome | null | undefined,
 ): boolean {
-  if (outcome?.status === "not-listed") return true
+  const notListed: NotListedRefusal["status"] = "not-listed"
+  if (outcome?.status === notListed) return true
   return (
     outcome?.conflicts?.some(
       (each) => each.subject === "roadmap" && isChoiceField(each.field),

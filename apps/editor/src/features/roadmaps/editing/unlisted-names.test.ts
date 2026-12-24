@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import type { UnlistedChoices } from "@/domain/roadmap/roadmap-changes"
+import {
+  NO_CHANGES,
+  type UnlistedChoices,
+} from "@/domain/roadmap/roadmap-changes"
 import {
   MEDICINES_AND_DIAGNOSTICS,
   RETIRED_CATEGORY,
@@ -11,8 +14,10 @@ import {
   RETIRED_ORGANISATION,
   TEST_ORGANISATIONS,
 } from "@/domain/roadmap/testing/test-organisations"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
-import { type ChoiceLists, unlistedNames } from "./unlisted-names"
+import { editItem } from "./pending-changes"
+import { type ChoiceLists, retiredTags, unlistedNames } from "./unlisted-names"
 
 const LISTS: ChoiceLists = {
   families: TEST_FAMILIES,
@@ -31,11 +36,17 @@ const UNLISTED: UnlistedChoices = {
   ],
   items: [
     {
+      itemId: "booking",
       title: BOOKING,
       tags: [CARERS],
       organisationIds: [RETIRED_ORGANISATION.id, "cavuhb"],
     },
-    { title: RESULTS, tags: [], organisationIds: ["sbuhb"] },
+    {
+      itemId: "results",
+      title: RESULTS,
+      tags: [],
+      organisationIds: ["sbuhb"],
+    },
   ],
 }
 
@@ -71,11 +82,44 @@ describe("unlistedNames (STY-149 S3, STY-271 S3)", () => {
       { families: [], categories: [], organisations: [] },
     ],
   ])(
-    "names no choice it can't, leaving out the lines with none left, given %s",
+    "leaves out a family and a category it can't name, but says which items have an organisation it can't, given %s",
     (_name, lists) => {
       expect(unlistedNames(UNLISTED, lists)).toEqual([
         { list: "tags", item: BOOKING, names: [CARERS] },
+        { list: "organisations", item: BOOKING, names: [null] },
+        { list: "organisations", item: RESULTS, names: [null] },
       ])
     },
   )
+
+  it("titles an item as its card shows it now: as a co-lead renamed it, but for a title edited here", () => {
+    const booking = createTestRoadmapItem("Book appointments", {
+      id: "booking",
+    })
+    const results = createTestRoadmapItem("See test results", { id: "results" })
+    const renamed = { en: "Results in the app", cy: "Canlyniadau yn yr ap" }
+    const page = {
+      items: [
+        { ...booking, title: { en: "Book a visit", cy: "Trefnu ymweliad" } },
+        { ...results, title: renamed },
+      ],
+      changes: editItem(
+        editItem(NO_CHANGES, undefined, booking, 0, { title: "Bookings" }),
+        undefined,
+        results,
+        1,
+        { organisationIds: "sbuhb" },
+      ),
+    }
+    const edited = { en: "Bookings", cy: "Trefnu ymweliad" }
+
+    expect(
+      unlistedNames({ ...UNLISTED, fields: [] }, LISTS, page).map(
+        (each) => "item" in each && each.item,
+      ),
+    ).toEqual([edited, edited, renamed])
+    expect(retiredTags(UNLISTED.items, page)).toEqual([
+      { item: edited, names: [CARERS] },
+    ])
+  })
 })

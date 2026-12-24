@@ -14,11 +14,14 @@ export interface ChoiceOption {
   lang?: ContentLanguage | undefined
   /** Its colour, shown beside the field while it is chosen; `null` for none. */
   colour?: string | null
-  /** Shown while it is the value, but never chosen (STY-031 S4, STY-271 S2). */
+  /** Offered, but can't be chosen, as none for an item to place (STY-031 S4). */
   disabled?: boolean
   /** Retired, so marked beside its label where there is room to (STY-271 S2). */
   retired?: boolean
-  /** Not offered unless it is chosen already: what a save would refuse (STY-271 S2). */
+  /**
+   * Shown only while it is chosen, and never to choose: what a save would refuse
+   * (STY-271 S2).
+   */
   onlyWhileChosen?: boolean
   /** Said under the field's label while the choice is offered, or in a select chosen. */
   hint?: ReactNode
@@ -74,7 +77,7 @@ export function ChoiceField({
                   key={option.value}
                   value={option.value}
                   lang={option.lang}
-                  disabled={option.disabled}
+                  disabled={option.disabled ?? option.onlyWhileChosen}
                 >
                   {option.label}
                 </NativeSelectOption>

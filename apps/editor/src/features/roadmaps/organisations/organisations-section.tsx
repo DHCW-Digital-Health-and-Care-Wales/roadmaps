@@ -28,8 +28,8 @@ function changeId(organisation: Organisation): string {
 }
 
 /**
- * The organisations a new item can be for, so none retired (STY-271), in full, and, for a member who may edit the lists
- * in API mode, Change by each and Add above them, either opening the side panel (STY-246,
+ * The active organisations in full (STY-271) and, for a member who may edit the lists in
+ * API mode, Change by each and Add above them, either opening the side panel (STY-246,
  * STY-275). Anyone else sees them read-only, with a note of who can change them; Google
  * Sheets mode changes them for no one (ADR-014). The API's repository decides that, as the
  * permission is always given in Google Sheets mode. A panel already open when a session

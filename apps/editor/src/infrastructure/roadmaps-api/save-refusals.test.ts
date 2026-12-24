@@ -299,11 +299,13 @@ describe("refusedSave (STY-149 S2, STY-186 D9)", () => {
         fields: [{ field: "familyId", id: NEW_FAMILY }],
         items: [
           {
+            itemId: BOOKING_EDIT.item.id,
             title: { en: " Book appointments ", cy: "Trefnu apwyntiadau" },
             tags: [{ en: "Paper forms", cy: "Ffurflenni papur" }],
             organisationIds: [ORG_2],
           },
           {
+            itemId: NEW_ITEM,
             title: { en: "Video calls", cy: "" },
             tags: [{ en: "Carers", cy: "" }],
             organisationIds: [],

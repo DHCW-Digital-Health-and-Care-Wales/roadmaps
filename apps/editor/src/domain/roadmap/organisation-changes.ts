@@ -105,8 +105,8 @@ export type OrganisationChangeOutcome =
 /**
  * An organisation as it would be saved, its texts as `checkListName` keeps them, and what
  * is wrong with each among `organisations`. A first check over those last read, retired
- * ones too, as they keep their names; the API has the last word. `own` is the organisation being changed,
- * as read: what is left as it was is not checked.
+ * ones too, as they keep their names; the API has the last word. `own` is the organisation
+ * being changed, as read: what is left as it was is not checked.
  */
 export function checkOrganisationInput(
   typed: OrganisationInput,

@@ -578,9 +578,18 @@ export function createInMemoryRoadmapRepository(
         const organisationIds = organisationIdsOf(value).filter(
           (id) => retired.has(id) && !item.organisationIds.includes(id),
         )
-        return organisationIds.length > 0
-          ? [{ title: item.title, tags: [], organisationIds }]
-          : []
+        if (organisationIds.length === 0) return []
+        const title = given.find(
+          (each) => each.item === item && each.field === "title",
+        )
+        return [
+          {
+            itemId: item.id,
+            title: { ...item.title, en: title?.value ?? item.title.en },
+            tags: [],
+            organisationIds,
+          },
+        ]
       }),
     }
     return unlisted.fields.length + unlisted.items.length > 0

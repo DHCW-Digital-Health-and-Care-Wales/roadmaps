@@ -263,9 +263,10 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
 /**
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
  * failure or a refusal interrupts and stays until dismissed or the next attempt, saying
- * the changes are kept. A refusal names each choice no longer listed, and the item it is on
- * (STY-149 S3, STY-271 S3), and each new tag past the tenant's limit (CHO-082 S2). It shows at the foot, where Publish was
- * pressed (STY-052 D14), and focus comes here when the publish dialog closes.
+ * the changes are kept. A refusal names each choice no longer listed, and the item it is
+ * on (STY-149 S3, STY-271 S3), and each new tag past the tenant's limit (CHO-082 S2). It shows at the
+ * foot, where Publish was pressed (STY-052 D14), and focus comes here when the publish
+ * dialog closes.
  */
 export function PublishOutcomeNotice({
   ref,
@@ -342,7 +343,8 @@ interface NamedLineProps {
   readonly i18nKey:
     | `roadmaps.publish.notice.notListed.${UnlistedNames["list"]}`
     | `roadmaps.publish.notice.tagLimit.${"notAdded" | "retired"}`
-  readonly names: readonly LocalisedText[]
+  /** The names, `null` for what no list names. */
+  readonly names: readonly (LocalisedText | null)[]
   /** The title of the item given them, where the line names one. */
   readonly item?: LocalisedText
 }
@@ -352,6 +354,7 @@ interface NamedLineProps {
  * listed, separated as the item cards separate tags, in both languages.
  */
 function NamedLine({ i18nKey, names, item }: NamedLineProps) {
+  const { t } = useTranslation()
   return (
     <Trans
       i18nKey={i18nKey}
@@ -362,9 +365,13 @@ function NamedLine({ i18nKey, names, item }: NamedLineProps) {
           <>
             {names.map((name, index) => (
               // Two tags may share a name in English, never with the same Welsh too.
-              <Fragment key={`${name.en}\u0000${name.cy}`}>
+              <Fragment key={name ? `${name.en}\u0000${name.cy}` : ""}>
                 {index > 0 && ", "}
-                <ContentText value={name} />
+                {name ? (
+                  <ContentText value={name} />
+                ) : (
+                  t("roadmaps.edit.nameUnavailable")
+                )}
               </Fragment>
             ))}
           </>

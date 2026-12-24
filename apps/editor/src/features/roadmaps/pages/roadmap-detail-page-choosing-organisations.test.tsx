@@ -462,15 +462,10 @@ describe("Retired organisations on an item (STY-271 S2)", () => {
     })
   }
 
-  it("shows one on a card as any other, with nothing said of it", async () => {
-    await renderRetired()
-
+  it("shows one the shared draft holds calmly on its card, says so in the form with the field shut, and lets it be unticked and ticked again before a save", async () => {
+    const { user, repository } = await renderRetired()
     expect(organisationsOf("Held")).toBe("Cardiff and Vale, Velindre")
     expect(within(card("Held")).queryByText(/retired/i)).toBeNull()
-  })
-
-  it("offers one the shared draft holds, says so with the field shut, and lets it be unticked and ticked again before a save", async () => {
-    const { user, repository } = await renderRetired()
     const form = await openEditItemDialog(user, "Held")
     expect(
       form.getByRole("button", { name: "Change organisations" }),
@@ -497,26 +492,25 @@ describe("Retired organisations on an item (STY-271 S2)", () => {
     ])
   })
 
-  it("offers none the item doesn't hold", async () => {
-    const { user } = await renderRetired()
-
-    const group = await openOrganisations(user, "Other")
-
-    expect(group.queryByRole("checkbox", { name: /Velindre/ })).toBeNull()
-    expect(editItemDialog().queryByText(/retired/)).toBeNull()
-  })
-
-  it("keeps one ticked as it is retired, saying to untick it, and its checkbox under the focus until the field shuts", async () => {
+  it("offers none the item doesn't hold, but keeps one ticked as it is retired, saying to untick it, and its checkbox under the focus until the field shuts", async () => {
     const { user, repository, queryClient } = await renderRetired()
     const group = await openOrganisations(user, "Other")
+    expect(group.queryByRole("checkbox", { name: /Velindre/ })).toBeNull()
+    expect(editItemDialog().queryByText(/retired/)).toBeNull()
     await user.click(
       group.getByRole("checkbox", { name: "Swansea Bay (SBUHB)" }),
     )
+    const hywelDda = group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" })
+    await user.click(hywelDda)
+    await user.click(hywelDda)
     repository.retire("sbuhb")
+    // Unticked before it was retired, so never chosen while it was.
+    repository.retire("hduhb")
     await readAgain(queryClient)
 
     const box = await group.findByRole("checkbox", { name: SWANSEA_BAY })
     expect(box).toBeChecked()
+    expect(group.queryByRole("checkbox", { name: /Hywel Dda/ })).toBeNull()
     expect(editItemDialog().getByText(UNTICK)).toBeVisible()
     await user.click(box)
 

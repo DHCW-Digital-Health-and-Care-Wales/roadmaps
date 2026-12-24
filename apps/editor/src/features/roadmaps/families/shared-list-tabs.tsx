@@ -24,8 +24,9 @@ export interface SharedListTabsProps {
 
 /**
  * The shared lists, a tab each with how many entries it shows (STY-248 D6), none of them
- * retired (STY-271), the families open first. A tab's section is unmounted as another opens, and its notice with it, so
- * one `PinnedFoot` at most is ever up (D8). Key it by its tenant.
+ * retired (STY-271), the families open first. A tab's section is unmounted as another
+ * opens, and its notice with it, so one `PinnedFoot` at most is ever up (D8). Key it by its
+ * tenant.
  */
 export function SharedListTabs({
   labelledBy,

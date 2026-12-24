@@ -115,6 +115,9 @@ shared data format. Google Sheets reads and writes are unchanged, each entry it 
 - **`AddRoadmapForm`'s cases are in `roadmaps-page-adding.test.tsx`**, the suite that holds
   that form, not `roadmap-detail-page-choices.test.tsx`; the settlement's outcomes are in
   `use-roadmap-write-scope.test.tsx`.
+- **A refused item is titled as its card shows it once the page is read again**, not as it
+  was sent, since a co-lead may have renamed it. One whose organisations no list names keeps
+  its line, saying "Name unavailable".
 - **`tag-limit-reached` names each retired tag's item too**, as _Starting point_ asks.
 - **One API-mode axe journey was added** (`tests/e2e/api/accessibility.spec.ts`) for S4's
   zero violations, which jsdom can't see: both forms, the refusal and the conflict review.
@@ -132,11 +135,10 @@ Paths are from `apps/editor/src/`.
   `InMemoryRoadmapRepository.retire(id)` retires an entry in a page test.
 - **`STY-276`**: the duplicate name and abbreviation checks still compare with retired
   entries, in neutral words. `shortNameListed` leaves them out, as nothing new can have one.
-- **`ShownChoices`** (`features/roadmaps/components/`) shows chosen entries where a retired
-  one should be told apart. Cards and Product details don't use it (`4A`).
 - **`UnlistedChoices.items`** (`domain/roadmap/roadmap-changes.ts`) and
-  `tag-limit-reached`'s `retired` give each refused item's title with its tags and
-  organisations.
+  `tag-limit-reached`'s `retired` give each refused item's ID and its title as sent, with its
+  tags and organisations. `unlistedNames` and `retiredTags`
+  (`features/roadmaps/editing/unlisted-names.ts`) turn them into a notice's lines.
 
 ### Scenario evidence
 

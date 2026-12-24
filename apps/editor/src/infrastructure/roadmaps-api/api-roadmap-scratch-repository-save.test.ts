@@ -380,6 +380,7 @@ describe("ApiRoadmapScratchRepository.saveAndPublish & saveDraft (STY-226 S1–S
         fields: [],
         items: [
           {
+            itemId: BOOKING_ID,
             title: { en: " Book appointments ", cy: "Trefnu apwyntiadau" },
             tags: [{ en: "Wheelchair users", cy: "" }],
             organisationIds: [],

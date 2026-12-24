@@ -20,8 +20,8 @@ import {
   type ItemChanges,
   itemValue,
   organisationIdsValue,
-  pendingTitle,
   type PublishOutcome,
+  refusedItem,
   type RemovalConflict,
   type RoadmapChanges,
   type UnlistedChoices,
@@ -366,7 +366,7 @@ function unlistedOf(
         throw outsideContract("roadmap.choice_not_listed")
       }
       return {
-        title: pendingTitle(entry),
+        ...refusedItem(entry),
         tags: [...new Set(tagIds)].map((id) => {
           const name = tagNames.get(id)
           if (!name) throw outsideContract("roadmap.choice_not_listed")

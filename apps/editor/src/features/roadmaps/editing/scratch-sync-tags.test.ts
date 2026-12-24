@@ -146,6 +146,7 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
         fields: [],
         items: [
           {
+            itemId: NEW_ITEM_ID,
             title: { en: "New card", cy: "" },
             tags: [{ en: "Existing Tag", cy: "" }],
             organisationIds: [],
@@ -249,6 +250,7 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
         fields: [],
         items: [
           {
+            itemId: NEW_ITEM_ID,
             title: { en: "New card", cy: "" },
             tags: [patients],
             organisationIds: [],
@@ -303,6 +305,7 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
       overLimit: [{ en: "Too many", cy: "" }],
       retired: [
         {
+          itemId: NEW_ITEM_ID,
           title: { en: "New card", cy: "" },
           tags: [{ en: "Retired", cy: "" }],
           organisationIds: [],

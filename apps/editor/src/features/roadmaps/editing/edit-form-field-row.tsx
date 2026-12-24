@@ -178,7 +178,9 @@ function ManyChoiceField({
       summary={summary(chosen)}
       none={none}
       hint={
-        (hint !== undefined || hinted.length > 0) && (
+        hinted.length === 0 ? (
+          hint
+        ) : (
           <>
             {hint !== undefined && <p>{hint}</p>}
             {hinted.map(({ value, hint }) => (
@@ -216,8 +218,8 @@ function ChoiceCheckboxes({
   onToggle: (option: string, checked: boolean) => void
 }) {
   const { t } = useTranslation()
-  // One offered only while chosen stays until the field shuts once it is unticked, so
-  // its checkbox doesn't go from under the focus on it.
+  // One offered only while chosen stays, once it is unticked, until the field shuts, so its
+  // checkbox doesn't go from under the focus on it. One retired after it was unticked goes.
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set())
   const offered = options.filter(
     ({ value, onlyWhileChosen }) =>
@@ -233,7 +235,9 @@ function ChoiceCheckboxes({
         checked={ticked.has(option.value)}
         disabled={disabled}
         onCheckedChange={(checked) => {
-          if (!checked) setUnticked(new Set([...unticked, option.value]))
+          if (!checked && option.onlyWhileChosen) {
+            setUnticked(new Set([...unticked, option.value]))
+          }
           onToggle(option.value, checked)
         }}
       />

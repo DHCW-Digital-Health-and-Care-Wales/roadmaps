@@ -20,7 +20,7 @@ import { createExternalStore } from "@/lib/external-store"
 import { openConflicts } from "./conflicts"
 import { countChanges } from "./pending-changes"
 import { settleOrders } from "./pending-orders"
-import type { UnlistedNames } from "./unlisted-names"
+import type { RetiredTags, UnlistedNames } from "./unlisted-names"
 
 /**
  * What saving pending edits is called: `"publish"` or `"save"` in Google Sheets mode
@@ -127,7 +127,7 @@ export type PublishNotice = { action: PublishAction } & (
   | {
       kind: "tag-limit-reached"
       overLimit: readonly LocalisedText[]
-      retired: readonly UnlistedNames[]
+      retired: readonly RetiredTags[]
     }
   /** Stored snapshot could not be read on atomic `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
   | { kind: "snapshot-unreadable" }

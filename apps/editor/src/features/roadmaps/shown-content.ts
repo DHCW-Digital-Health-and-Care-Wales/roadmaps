@@ -40,7 +40,7 @@ export function showWritten(
 /** Between the parts of a value shown as one text, as an item's tags. */
 export const PART_SEPARATOR = ", "
 
-/** Text with no `lang` of its own: interface copy, or a value in no language, as an ID. */
+/** Text with no `lang` of its own: interface copy, or a value in no language. */
 export function unmarked(text: string): ShownContent {
   return { text, lang: undefined }
 }

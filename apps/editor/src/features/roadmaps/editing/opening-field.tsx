@@ -127,14 +127,19 @@ export function OpeningField({
           <span className="sr-only">{subject}</span>
         </CollapsibleTrigger>
       </div>
-      {hintId !== undefined && (
-        <div
-          id={hintId}
-          className="flex flex-col gap-1.5 text-muted-foreground"
-        >
-          {hint}
-        </div>
-      )}
+      {hintId !== undefined &&
+        (typeof hint === "string" ? (
+          <p id={hintId} className="text-muted-foreground">
+            {hint}
+          </p>
+        ) : (
+          <div
+            id={hintId}
+            className="flex flex-col gap-1.5 text-muted-foreground"
+          >
+            {hint}
+          </div>
+        ))}
       {error && errorId && <FieldError id={errorId}>{error}</FieldError>}
       {!open &&
         (summary === null ? (

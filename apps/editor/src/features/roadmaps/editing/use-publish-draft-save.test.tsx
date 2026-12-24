@@ -372,7 +372,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
         saves[0]?.control.resolve({
           status: "tag-limit-reached",
           overLimit,
-          retired: [{ title: item, tags, organisationIds: [] }],
+          retired: [{ itemId: null, title: item, tags, organisationIds: [] }],
         })
         await saving
       })
@@ -382,7 +382,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
         action: "draft",
         kind: "tag-limit-reached",
         overLimit,
-        retired: [{ list: "tags", item, names: tags }],
+        retired: [{ item, names: tags }],
       })
       expect(changes.get(roadmap.id)).toEqual(CHANGES)
       expect(onSaved).not.toHaveBeenCalled()

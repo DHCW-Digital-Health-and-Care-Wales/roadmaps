@@ -11,7 +11,7 @@ import {
   type ItemChanges,
   type NewItem,
   pendingTags as pendingItemTags,
-  pendingTitle,
+  refusedItem,
   type RoadmapChanges,
   tagNameKey,
   tagsOf,
@@ -471,7 +471,7 @@ export function itemsGivenRetiredTags(
     const given = new Set(names.map(tagNameKey))
     const tags = retired.filter(({ en }) => given.has(tagNameKey(en)))
     return tags.length > 0
-      ? [{ title: pendingTitle(entry), tags, organisationIds: [] }]
+      ? [{ ...refusedItem(entry), tags, organisationIds: [] }]
       : []
   })
 }

@@ -80,18 +80,17 @@ const CONFLICTS: Conflict[] = [
   },
 ]
 
-async function renderReview(
-  language: Language,
-  names: { category?: string; organisation?: string } = {},
-) {
-  const category = {
-    ...RETIRED_CATEGORY,
-    name: { en: RETIRED_CATEGORY.name.en, cy: names.category ?? "" },
-  }
-  const organisation = {
-    ...RETIRED_ORGANISATION,
-    shortName: { en: "Velindre", cy: names.organisation ?? "" },
-  }
+/** A retired category and organisation named in English alone. */
+const category = {
+  ...RETIRED_CATEGORY,
+  name: { en: RETIRED_CATEGORY.name.en, cy: "" },
+}
+const organisation = {
+  ...RETIRED_ORGANISATION,
+  shortName: { en: "Velindre", cy: "" },
+}
+
+function renderReview(language: Language) {
   const repository = createInMemoryRoadmapRepository(
     [],
     {},
@@ -100,7 +99,7 @@ async function renderReview(
       organisations: [...TEST_ORGANISATIONS, organisation],
     },
   )
-  const rendered = await renderInScope(
+  return renderInScope(
     <ConflictReviewDialog
       open
       onClose={vi.fn()}
@@ -117,7 +116,6 @@ async function renderReview(
     />,
     { authState: connected, language, repository },
   )
-  return { ...rendered, repository, category }
 }
 
 /** What each conflict says the shared draft holds now. */
@@ -167,10 +165,7 @@ describe("ConflictReviewDialog with a retired category and organisations (STY-27
   )
 
   it("says a category is retired once the list is read again, having listed it as active", async () => {
-    const { queryClient, category } = await renderReview("en", {
-      category: "Gofal",
-      organisation: "Felindre",
-    })
+    const { queryClient } = await renderReview("en")
     const categories = roadmapKeysFor(null).categories()
     await waitFor(() => {
       expect(theirs()[0]).toHaveTextContent("Legacy Primary Care Retired")

@@ -26,6 +26,12 @@ steps:
         token="$$(curl --fail --silent --show-error --retry 3 --header 'Metadata-Flavor: Google' \
           http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
           | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')"
+        case "$$token" in
+          "" | *[[:space:]]*)
+            echo "policy-check: FAIL: the build's access token is empty or malformed"
+            exit 1
+            ;;
+        esac
         printf 'Authorization: Bearer %s\n' "$$token" \
           | curl --fail --silent --show-error --retry 3 --output /workspace/policy_check.py \
             --header @- "$$1"

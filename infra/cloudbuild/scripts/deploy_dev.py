@@ -69,7 +69,7 @@ PIPELINE_PATH = ROOT / "infra" / "cloudbuild" / "pipeline.json"
 # Each service's containers, containers/<service>.json.
 CONTAINERS = ROOT / "infra" / "envs" / "dev" / "containers"
 PINNED_KEY = ROOT / "infra" / "cloudbuild" / "provenance-key.json"
-METADATA_TOKEN = (
+METADATA_TOKEN_URL = (
     "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
 )
 
@@ -1056,12 +1056,20 @@ def _json_object(
     return answer
 
 
-def access_token() -> str:
+def access_token(sleep: Callable[[float], None] = time.sleep) -> str:
     """The build's own access token, from the metadata server: `gcloud` fetching one asks
     for an ID token too, which dev-app-deployer is refused (DEF-080)."""
     what = "getting access token"
-    request = urllib.request.Request(METADATA_TOKEN, headers={"Metadata-Flavor": "Google"})
-    token = _json_object(what, lambda: _read_json(request)).get("access_token")
+    request = urllib.request.Request(METADATA_TOKEN_URL, headers={"Metadata-Flavor": "Google"})
+    for delay in (1, 2, None):
+        try:
+            answer = _json_object(what, lambda: _read_json(request))
+            break
+        except Failed:
+            if delay is None:
+                raise
+            sleep(delay)
+    token = answer.get("access_token")
     if not isinstance(token, str) or not token or any(ch.isspace() for ch in token):
         raise Failed(what, "the metadata server gave an empty or malformed token")
     return token

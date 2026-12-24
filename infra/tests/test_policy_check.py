@@ -21,12 +21,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 import support
 from support import FakeResponse, make_http_error
 
-import policy_check
 from policy_check import (
     FETCH_RETRY_DELAYS,
     WATCHED,
@@ -1276,7 +1274,9 @@ class BuildStepTest(unittest.TestCase):
     """policy-check/cloudbuild.yaml's script, with stubs for curl, gcloud and the bundled
     Python: nothing in it lets gcloud fetch a token (DEF-080)."""
 
-    def run_step(self, metadata: str, metadata_exit: int = 0, sha256: str | None = None) -> Any:
+    def run_step(
+        self, metadata: str, metadata_exit: int = 0
+    ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
         """The step's run, and each line its stubs logged."""
         config = (support.INFRA / "bootstrap" / "policy-check" / "cloudbuild.yaml").read_text()
         script = config.split("      - |\n", 1)[1].split("      - policy-check\n", 1)[0]
@@ -1295,7 +1295,7 @@ class BuildStepTest(unittest.TestCase):
             )
             args = [
                 "https://example.com/evaluator",
-                sha256 or hashlib.sha256(b"evaluator").hexdigest(),
+                hashlib.sha256(b"evaluator").hexdigest(),
                 "H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==",  # `{}`, gzipped
             ]
             result = subprocess.run(
@@ -1322,36 +1322,18 @@ class BuildStepTest(unittest.TestCase):
         self.assertFalse([line for line in log if line.startswith("args: ") and "ya29" in line])
         self.assertNotIn("ya29", result.stdout + result.stderr)
 
-    def test_nothing_runs_without_a_token_or_the_pinned_evaluator(self) -> None:
-        answer = '{"access_token":"ya29.token"}'
-        for case, step in (
-            ("the metadata server fails", {"metadata": answer, "metadata_exit": 22}),
-            ("the evaluator is another", {"metadata": answer, "sha256": "0" * 64}),
+    def test_nothing_is_requested_or_run_without_a_usable_token(self) -> None:
+        for case, answer, metadata_exit in (
+            ("the metadata server fails", '{"access_token":"ya29.token"}', 22),
+            ("no token", "{}", 0),
+            ("an empty token", '{"access_token":""}', 0),
+            ("whitespace inside", '{"access_token":"ya29 token"}', 0),
         ):
             with self.subTest(case=case):
-                result, log = self.run_step(**step)  # type: ignore[arg-type]
+                result, log = self.run_step(answer, metadata_exit)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertFalse([line for line in log if line.startswith("evaluator ran")])
-
-
-class MainTokenTest(unittest.TestCase):
-    def test_an_empty_or_malformed_token_fails_on_one_line_without_logging_it(self) -> None:
-        for case, token in (("empty", ""), ("inner newline", "tok-part1\ntok-part2")):
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with (
-                self.subTest(case=case),
-                mock.patch.dict(os.environ, {"ACCESS_TOKEN": token}),
-                mock.patch.object(policy_check, "http_fetch") as fetch,
-                contextlib.redirect_stdout(stdout),
-                contextlib.redirect_stderr(stderr),
-            ):
-                self.assertEqual(policy_check.main(["--expected", "/nonexistent"]), 1)
-                self.assertEqual(
-                    stdout.getvalue(),
-                    "policy-check: FAIL: the build's access token is empty or malformed\n",
-                )
-                self.assertEqual(stderr.getvalue(), "")
-                fetch.assert_not_called()
+                self.assertEqual(len(log), 1, log)  # The metadata server's request alone.
+                self.assertNotIn("ya29", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

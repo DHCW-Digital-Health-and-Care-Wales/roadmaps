@@ -123,13 +123,15 @@ calls no `gcloud`, and its step hands the evaluator the token it fetched the eva
 
 - **S2 is outstanding**, so this record is not Done. It needs S1 on `main`, an operator's
   apply of `infra/bootstrap/`, then a push that deploys to `dev`.
-- `policy-check` also refuses an empty or malformed token on one line that does not hold it,
-  before any request, which is `DEF-064`'s S1. That record is left for the owner to triage.
+- `policy-check`'s step also refuses an empty token, or one with whitespace inside, on one
+  line that does not hold it and before the token is used, which is `DEF-064`'s S1. That
+  record is left for the owner to triage.
 - The step no longer puts the token on `curl`'s command line, as it did before.
+- `deploy-dev` asks the metadata server up to three times, since `gcloud` retried too.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                          |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`, `MainTokenTest`); no change to either account's roles, and `WATCHED` keeps the permission |
-| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                                     |
+| Scenario | Held by                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`); no change to either account's roles, and `WATCHED` keeps the permission |
+| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                    |

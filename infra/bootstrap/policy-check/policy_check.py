@@ -18,7 +18,7 @@ grants are DHCW's organisation administrators' to check, out of band (STY-119 D3
 
     ACCESS_TOKEN=<token> INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
 
-ACCESS_TOKEN is the build's own, which its step reads from the metadata server. The other
+ACCESS_TOKEN is the build's own, which its step reads and checks (cloudbuild.yaml). The other
 two name the infra-apply build that woke the check and its commit, both empty for a
 scheduled run; anyone who can start a build can choose them, so they are validated before
 any use.
@@ -485,14 +485,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     infra_build = os.environ.get("INFRA_BUILD_ID", "")
     commit = os.environ.get("CHECKED_COMMIT", "")
-    token = os.environ.get("ACCESS_TOKEN", "")
-    if not token or any(ch.isspace() for ch in token):
-        print("policy-check: FAIL: the build's access token is empty or malformed")
-        return 1
     with open(args.expected, encoding="utf-8") as file:
         expected = json.load(file)
 
-    fetch = http_fetch(token)
+    fetch = http_fetch(os.environ["ACCESS_TOKEN"])
 
     violations = []
     if infra_build or commit:

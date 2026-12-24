@@ -171,7 +171,7 @@ What agents delivering or reviewing this epic's stories need, beside
   list's entry is used by is `repositories/list_usage.py`, read in `begin_one_snapshot`. A
   suite of a list's writes takes its caller, answers, history and races from
   `tests/list_writes.py`.
-- **Retiring or reinstating a list entry goes through `services/list_retirement.set_retired`**
+- **Retiring or reinstating a list entry goes through `services/list_changes.set_retired`**
   (`STY-244`), which a category and an organisation share: it finds the entry active or
   retired, answers a replay as the entry is now and never moves it again, and keeps nothing
   for one already so. `TenantListsRepository.set_retired` reads `retired_at` back before the

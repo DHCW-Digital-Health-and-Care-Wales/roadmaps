@@ -102,7 +102,7 @@ Audited at `de71a0d7c`:
 - **S2's `POST …/save-and-publish` races are in `test_roadmap_save.py`** (agent), beside
   `POST …/save`'s and `POST /roadmaps`': both saves are one service call with a publish mode.
   `POST …/publish` chooses no list entry, so `test_publish_roadmap.py` shows instead that a
-  retirement does not wait for one.
+  retirement does not wait for one. The races share `tests.support.queue_behind`.
 - **Steps (1) and (2) of D8's order are one call**, `list_changes.open_lists_change`, as
   `STY-242` left it.
 
@@ -150,8 +150,8 @@ The `'lists'` snapshots are not part of what it reads.
 | Scenario             | Held by                                                                                                                                                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1 ✅                | `test_list_retirement.py` (both lists: row, change set, history, replay after a move back, no-op, change refused while retired, past the cap, refusals); reserved names, keys and abbreviations in `test_category_writes.py` and `test_organisation_writes.py`                                          |
-| S2 ✅                | `test_roadmap_save.py` (creating, saving, and saving and publishing, each against a retirement that commits first, comes second or rolls back; entries kept, let go of and refused again); `test_publish_roadmap.py` (retired while a snapshot naming them is published)                                |
+| S2 ✅                | `test_roadmap_save.py` (creating, saving, and saving and publishing, each against a retirement that commits first, comes second or rolls back; entries kept, let go of and refused again); `test_publish_roadmap.py` (retired before a snapshot naming them is published, and while one is)             |
 | S3 ✅                | `test_list_entries_query.py`; `test_tenant_lists_read.py` (default and `?includeRetired=true` for a Viewer and a Product Lead, another tenant's member); `test_roadmap_snapshots_api.py`, `test_roadmap_save.py` (`retiredAt` on a snapshot and a roadmap); `test_publish_roadmap.py` (the public read) |
-| S4 ✅, races         | `test_access_change_races.py` (each move in both orders, and a replay)                                                                                                                                                                                                                                  |
+| S4 ✅, races         | `test_access_change_races.py` (a retirement and a reinstatement in both orders, and a retirement's replay)                                                                                                                                                                                              |
 | S4 ✅, authorisation | `test_authorisation.py` (the four routes in `CALL_SPECS`; another tenant's entries under the caller's own path)                                                                                                                                                                                         |
 | S4 ✅, contract      | `pnpm api:contract:check`; the editor's typecheck and adapter tests                                                                                                                                                                                                                                     |

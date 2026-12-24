@@ -29,9 +29,9 @@ from roadmaps_api.services.list_changes import (
     on_the_wire,
     open_lists_change,
     refuse_conflicts,
+    set_retired,
     value_after,
 )
-from roadmaps_api.services.list_retirement import set_retired
 from roadmaps_api.services.lists import RoadmapOrganisation, organisation_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -226,11 +226,9 @@ class OrganisationsService:
         return set_retired(
             tenant,
             idempotency_key=idempotency_key,
-            request={
-                "op": "organisation.retire" if retired else "organisation.reinstate",
-                "organisationId": str(organisation_id),
-            },
-            find=lambda lists: lists.organisation(organisation_id),
+            kind="organisation",
+            entry_id=organisation_id,
+            find=TenantListsRepository.organisation,
             entry=organisation_entry,
             retired=retired,
         )

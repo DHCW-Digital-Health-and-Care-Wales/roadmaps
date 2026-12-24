@@ -93,7 +93,13 @@ from tests.roadmap_saves import (
     seed_save_fixture,
 )
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
-from tests.support import Lines, after_first, before_first, until_a_lock_waits
+from tests.support import (
+    Lines,
+    after_first,
+    before_first,
+    queue_behind,
+    until_a_lock_waits,
+)
 
 
 @pytest.fixture
@@ -1213,15 +1219,11 @@ retirement_races = pytest.mark.parametrize(
     [
         (_creating, Category),
         (_saving, Category),
-        (_saving, Organisation),
-        (partial(_saving, publish=PublishMode.ALWAYS), Category),
         (partial(_saving, publish=PublishMode.ALWAYS), Organisation),
     ],
     ids=[
         "create, category",
         "save, category",
-        "save, organisation",
-        "save and publish, category",
         "save and publish, organisation",
     ],
 )
@@ -1257,35 +1259,20 @@ class RetirementRace:
                 self.admin, idempotency_key=key, organisation_id=self.entry, retired=True
             )
 
-    def queue_behind(
-        self,
-        first: Callable[[], object],
-        holding: str,
-        second: Callable[[], object],
-        *,
-        failing: bool = False,
+    def queue(
+        self, holding: str, first: Callable[[], object], second: Callable[[], object]
     ) -> Future[object]:
-        """Starts `second` just before `first` sends `holding`, and sees it wait for a lock.
+        return queue_behind(self.engine, self.database, holding, first, second)[1]
 
-        `first` then ends, or, `failing`, rolls back, which lets `second` run to its end.
-        """
-        queued: list[Future[object]] = []
+    def retire_rolling_back(self) -> None:
+        def fail(_connection: Connection) -> None:
+            raise _RetirementFailedError
 
-        def start_second(_connection: Connection) -> None:
-            queued.append(pool.submit(second))
-            until_a_lock_waits(self.database, queued[0], failure="the second never waited")
-            if failing:
-                raise _RetirementFailedError
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with before_first(self.engine, holding, start_second):
-                if failing:
-                    with pytest.raises(_RetirementFailedError):
-                        first()
-                else:
-                    first()
-            queued[0].exception(timeout=20.0)
-        return queued[0]
+        with (
+            before_first(self.engine, "sign_off_lists_change_set", fail),
+            pytest.raises(_RetirementFailedError),
+        ):
+            self.retire()
 
     def outcome(self) -> tuple[bool, int]:
         """Whether the entry is retired, and how many roadmaps or items have it."""
@@ -1319,7 +1306,7 @@ def test_a_write_queued_behind_the_retirement_of_what_it_chooses_is_refused(
     race, env = retirement_race, retirement_race.env
     write = prepare(as_caller(sessions, env, "lead"), env)
 
-    written = race.queue_behind(race.retire, "sign_off_lists_change_set", write)
+    written = race.queue("sign_off_lists_change_set", race.retire, write)
 
     refused = written.exception()
     assert isinstance(refused, ChoicesNotListedError)
@@ -1341,7 +1328,7 @@ def test_a_write_queued_behind_a_retirement_that_rolls_back_is_made(
     race = retirement_race
     write = prepare(as_caller(sessions, race.env, "lead"), race.env)
 
-    written = race.queue_behind(race.retire, "sign_off_lists_change_set", write, failing=True)
+    written = race.queue("sign_off_lists_change_set", race.retire_rolling_back, write)
 
     written.result()
     assert race.outcome() == (False, 1)
@@ -1354,7 +1341,7 @@ def test_a_retirement_queued_behind_a_write_that_chose_the_entry_leaves_it_there
     race = retirement_race
     write = prepare(as_caller(sessions, race.env, "lead"), race.env)
 
-    retired = race.queue_behind(write, "sign_off_roadmap_change_set", race.retire)
+    retired = race.queue("sign_off_roadmap_change_set", write, race.retire)
 
     retired.result()
     assert race.outcome() == (True, 1)

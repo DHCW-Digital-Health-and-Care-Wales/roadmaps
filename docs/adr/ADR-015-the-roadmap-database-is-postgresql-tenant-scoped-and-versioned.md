@@ -14,7 +14,8 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
   retired: 10,000 tags, 200 per other list), item `position`, immutable `categories.key`
   and `organisations.key`, `position >= 1`, global `roadmap_items.id` (no
   `public_id`), free-text Product Lead, `last_updated` `date <= UTC+14`. Roadmaps/list
-  entries retire (names reserved, never deleted); clearing optional English clears
+  entries retire (names reserved, never deleted; members may read retired
+  categories/organisations); clearing optional English clears
   `*_cy`; independent hyphen-per-level `details_en`/`_cy` (`<= 8000` chars,
   whole-outline fallback).
 - **Tenancy**: `tenant_id` on tenant-owned rows/FKs; shared tables: `tenants`,
@@ -56,8 +57,9 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows
   (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`,
   `retire`/`reinstate`, saves) keep no change set (dropping any `note`). Standalone
-  `publish`/`unpublish` accept optional notes (in `request_hash`); a save's `note` sits on `'save'` when it commits
-  (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
+  `publish`/`unpublish` accept optional notes (in `request_hash`); a save's `note` sits
+  on `'save'` when it commits (paired `'publish'` `NULL`), else on the `'publish'` it
+  alone commits.
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` alongside other hashed inputs); `note` never enters logs
@@ -70,14 +72,14 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else
-  `409 roadmap.publication_conflict`), and every publish path validates via the shared v2
-  parser and list resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
-  scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
+  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
+  on mismatch), and every publish path validates via the shared v2 parser and list
+  resolver (`409 roadmap.snapshot_unreadable`, rolling back saves, preserving scratches).
+  Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
-  `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included;
-  members may read retired categories/organisations) through them
-  (`PublicReadService` omits internal IDs and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
+  `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included)
+  through that parser/resolver (`PublicReadService` omits internal IDs and
+  `short_name`; `lists_revision` history: `STY-192`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
   never access).
@@ -1259,7 +1261,7 @@ _Model the domain, not the spreadsheet_ and _History_, and replace nothing.
 
 ### STY-244 amendments
 
-From `STY-244` D4, D6, D7 and D8. They extend _History_, _STY-130 and STY-132 amendments_ and
+From `STY-244` D7 and D8. They extend _History_, _STY-130 and STY-132 amendments_ and
 _CHO-101 amendments_ above to retiring and reinstating a category or an organisation; the
 rest stands.
 
@@ -1274,8 +1276,9 @@ rest stands.
   `tenant_scopes('lists')` while it holds another contended lock, so no cycle passes through
   it. A roadmap write that newly chooses the entry holds it `FOR SHARE`: whichever commits
   first, the other waits, and the roadmap write is refused only when the entry was retired
-  first. Accepted residual: a retirement waiting for a slow save holds the lists scope, so
-  other `'lists'` writes queue behind it until its `lock_timeout` (`503`).
+  first. Accepted residual: a retirement waiting for a slow save, or for overlapping writes
+  that newly choose the entry (each may take `FOR SHARE` while it waits), holds the lists
+  scope, so other `'lists'` writes queue behind it until its `lock_timeout` (`503`).
 - **Any tenant member may read retired categories and organisations**, with when each was
   retired, through `?includeRetired=true`; without it the list reads answer active entries
   alone. A roadmap's category and a snapshot's lists carry the same `retiredAt`. Accepted

@@ -12,7 +12,6 @@ answers, is `test_roadmap_save.py`'s; the route and its wire, `test_roadmap_save
 
 import uuid
 from collections.abc import Callable, Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
@@ -65,7 +64,7 @@ from tests.support import (
     Lines,
     assert_unreadable_snapshot_logged,
     before_first,
-    until_a_lock_waits,
+    queue_behind,
 )
 
 # A Product Lead's role without `roadmaps:publish`: no shipped role is one (ADR-019), so
@@ -800,20 +799,9 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
         rename(sessions, env)
 
     run_first, run_second = (save, write_list) if first == "save" else (write_list, save)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        second: list[Future[object]] = []
+    _, second = queue_behind(engine, worker_database, holding, run_first, run_second)
 
-        def start_second(_connection: Connection) -> None:
-            second.append(pool.submit(run_second))
-            until_a_lock_waits(
-                worker_database, second[0], failure="the second write never waited for the first"
-            )
-
-        with before_first(engine, holding, start_second) as triggered:
-            run_first()
-        second[0].result(timeout=20.0)
-
-    assert triggered
+    second.result()
     after = _kept(worker_database, env)
     assert after.active is not None
     assert after.titles[-1] == "Roadmap roadmap"

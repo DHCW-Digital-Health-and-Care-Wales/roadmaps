@@ -1,4 +1,4 @@
-"""What the writes to a tenant's lists share: their open, and a change's bases and conflicts.
+"""What the writes to a tenant's lists share: their open, a change's conflicts, and retiring.
 
 A `PATCH` of an entry gives each field it changes the value the editor showed (`base`) and
 the one it becomes (`value`), a bilingual field as one `{ en, cy }` pair, so a change to
@@ -6,9 +6,9 @@ either language since conflicts with a change to the other (STY-242 D9). Apart f
 `roadmap_merge.FieldChange`, whose values a scratch edits.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -18,7 +18,10 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.change_set import ChangeSetOpenResult, ListsChangeSetRepository
+from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
+from roadmaps_api.services.idempotency import request_hash as hash_of
+from roadmaps_api.services.unique_violations import IDEMPOTENCY_CONFLICTS, answering_conflicts
 
 # A list entry's field: English text or a colour, a flag, bilingual text, or none.
 type ListFieldValue = str | bool | LocalisedText | None
@@ -88,3 +91,46 @@ def listed[Entry: (Family, Category, Organisation, Tag)](entry: Entry | None) ->
 def on_the_wire(value: ListFieldValue) -> object:
     """The value as JSON holds it, in a request's hash or a conflict: a pair as `{ en, cy }`."""
     return {"en": value.en, "cy": value.cy} if isinstance(value, LocalisedText) else value
+
+
+def set_retired[Row: (Category, Organisation), Entry](  # noqa: PLR0913 - one keyword per part
+    tenant: TenantContext,
+    *,
+    idempotency_key: UUID,
+    kind: Literal["category", "organisation"],
+    entry_id: UUID,
+    find: Callable[[TenantListsRepository, UUID], Row | None],
+    entry: Callable[[Row], Entry],
+    retired: bool,
+) -> Entry:
+    """Retires the tenant's entry, or reinstates it, in a signed-off `'lists'` change set.
+
+    It is retired, never deleted (ADR-015 Option 15): the roadmaps and items that have it keep
+    it, and its name, key and abbreviation stay reserved. Neither move adds a row, so neither
+    meets a cap (STY-244 D4). A replay answers the entry as it is now and never moves it again,
+    even if another request has moved it back since. An entry already so is answered with
+    nothing kept, not even the key, which a later retry then uses afresh.
+    """
+    request = {
+        "op": f"{kind}.{'retire' if retired else 'reinstate'}",
+        f"{kind}Id": str(entry_id),
+    }
+    with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
+        change_sets, opened = open_lists_change(
+            session, tenant, idempotency_key=idempotency_key, request_hash=hash_of(request)
+        )
+        lists = TenantListsRepository(session, tenant.tenant_id)
+        row = find(lists, entry_id)
+        if row is None:
+            raise ApiError(ErrorCode.NOT_FOUND)
+        current = entry(row)
+        if opened.is_replay:
+            return current
+        if (row.retired_at is not None) is retired:
+            session.rollback()
+            return current
+        lists.set_retired(row, retired=retired)
+        moved = entry(row)
+        change_sets.sign_off(opened.change_set_id)
+        session.commit()
+        return moved

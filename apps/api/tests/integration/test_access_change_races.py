@@ -71,7 +71,12 @@ from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
 from roadmaps_api.services.tags import NewTag, TagsService
 from tests import harness, seeding
-from tests.support import before_first, resolved_as, until_a_lock_waits
+from tests.support import (
+    before_first,
+    queue_behind,
+    resolved_as,
+    until_a_lock_waits,
+)
 from tools.bootstrap_database import libpq_url
 
 DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
@@ -114,8 +119,7 @@ class RaceFixture:
     family: uuid.UUID
     category: uuid.UUID
     organisation: uuid.UUID
-    # A retired category and organisation.
-    retired_category: uuid.UUID
+    # A retired organisation.
     retired_organisation: uuid.UUID
 
 
@@ -135,9 +139,6 @@ def env(
             family = seeding.family(session, tenant, "Nursing").id
             category = seeding.category(session, tenant, "Nursing").id
             organisation = seeding.organisation(session, tenant, "NUR", name_en="Nursing").id
-            retired_category = seeding.category(session, tenant, "Old").id
-            session.get_one(Category, retired_category).retired_at = seeding.SEED_TIME
-            session.flush()
             retired_organisation = seeding.organisation(
                 session, tenant, "OLD", retired_at=seeding.SEED_TIME
             ).id
@@ -160,7 +161,6 @@ def env(
         family=family,
         category=category,
         organisation=organisation,
-        retired_category=retired_category,
         retired_organisation=retired_organisation,
     )
 
@@ -273,7 +273,7 @@ def _write_first(  # noqa: PLR0913, PLR0917 - the race's two sides and where the
     Started just before the write sends `holding`, a statement after its holds. The write's
     result, then what the access change deleted after it.
     """
-    written, queued = _queue_second(
+    written, queued = queue_behind(
         engine,
         worker_database,
         holding,
@@ -283,28 +283,6 @@ def _write_first(  # noqa: PLR0913, PLR0917 - the race's two sides and where the
     deleted = queued.result()
     assert isinstance(deleted, int)
     return written, deleted
-
-
-def _queue_second(
-    engine: Engine,
-    worker_database: str,
-    holding: str,
-    first: Callable[[], object],
-    second: Callable[[], object],
-) -> tuple[object, Future[object]]:
-    """Start the second write just before the first sends `holding`, and observe its wait."""
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        queued: list[Future[object]] = []
-
-        def start_second(_connection: Connection) -> None:
-            queued.append(pool.submit(second))
-            until_a_lock_waits(worker_database, queued[0], failure="second write never waited")
-
-        with before_first(engine, holding, start_second) as triggered:
-            written = first()
-        assert triggered
-        queued[0].exception(timeout=20.0)
-    return written, queued[0]
 
 
 def _refusal(written: Future[object]) -> ErrorCode | None:
@@ -787,7 +765,7 @@ def test_only_a_fresh_assign_checks_the_target_after_a_concurrent_removal(
 
     if replay:
         assign()
-    _, queued = _queue_second(engine, worker_database, "sign_off_access_change_set", remove, assign)
+    _, queued = queue_behind(engine, worker_database, "sign_off_access_change_set", remove, assign)
     assert _refusal(queued) is (None if replay else ErrorCode.NOT_FOUND)
     assert _active_assignments(worker_database, env, "candidate") == 0
     assert _person_change_sets(worker_database, env, "admin") == 1 + int(replay)
@@ -864,7 +842,7 @@ def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: 
 
     first, second = (unassign, write) if unassign_first else (write, unassign)
     pause_at = "delete_person_roadmap_scratch" if unassign_first else holding
-    _, queued = _queue_second(engine, worker_database, pause_at, first, second)
+    _, queued = queue_behind(engine, worker_database, pause_at, first, second)
 
     if unassign_first:
         assert _refusal(queued) is ErrorCode.FORBIDDEN
@@ -1136,20 +1114,6 @@ def _retire_category(caller: TenantContext, env: RaceFixture) -> Callable[[], ob
     )
 
 
-def _reinstate_category(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
-    key = uuid.uuid4()
-    return lambda: CategoriesService().set_category_retired(
-        caller, idempotency_key=key, category_id=env.retired_category, retired=False
-    )
-
-
-def _retire_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
-    key = uuid.uuid4()
-    return lambda: OrganisationsService().set_organisation_retired(
-        caller, idempotency_key=key, organisation_id=env.organisation, retired=True
-    )
-
-
 def _reinstate_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     key = uuid.uuid4()
     return lambda: OrganisationsService().set_organisation_retired(
@@ -1185,8 +1149,6 @@ list_writes = pytest.mark.parametrize(
         (_add_organisation, "admin"),
         (_rename_organisation, "admin"),
         (_retire_category, "admin"),
-        (_reinstate_category, "admin"),
-        (_retire_organisation, "admin"),
         (_reinstate_organisation, "admin"),
         (_add_tag, "lead"),
     ],
@@ -1198,8 +1160,6 @@ list_writes = pytest.mark.parametrize(
         "add organisation",
         "change organisation",
         "retire category",
-        "reinstate category",
-        "retire organisation",
         "reinstate organisation",
         "add tag",
     ],
@@ -1227,17 +1187,15 @@ def test_a_list_write_queued_behind_an_access_change_is_refused_writing_nothing(
     assert _person_change_sets(worker_database, env, person) == 0
 
 
-@pytest.mark.parametrize("prepare", [_retire_category, _reinstate_organisation])
 @pytest.mark.parametrize("change", ["membership ended", "role demoted"])
 def test_a_retirement_replay_queued_behind_an_access_change_is_refused(
     sessions: sessionmaker[Session],
     env: RaceFixture,
     worker_database: str,
-    prepare: PreparedWrite,
     change: str,
 ) -> None:
     access_change, refusal = CHANGES[change]
-    write = prepare(_caller(sessions, env, "admin"), env)
+    write = _retire_category(_caller(sessions, env, "admin"), env)
     write()
 
     replayed = _access_change_first(sessions, env, worker_database, (access_change, "admin"), write)

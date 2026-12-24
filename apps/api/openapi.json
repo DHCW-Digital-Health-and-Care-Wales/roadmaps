@@ -4970,7 +4970,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/reinstate": {
       "post": {
-        "description": "Lists a retired category again in its old place, even at the limit (STY-244 S1).\n\nOne active already answers alike and writes nothing; a replay answers the category as\nit is now.",
+        "description": "Lists a retired category again in its old place, even at the limit (STY-244 S1).\n\nReinstating a category that is not retired answers `200` with it and writes nothing. A\nreplay answers `200` with the category as it is now.",
         "operationId": "reinstate_category_api_v1_tenants__tenantSlug__categories__categoryId__reinstate_post",
         "parameters": [
           {
@@ -5029,7 +5029,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/retire": {
       "post": {
-        "description": "Retires a category, so nothing new may choose it (STY-244 S1).\n\nThe roadmaps that have it keep it, and its name and key stay reserved. One retired\nalready answers alike and writes nothing; a replay answers the category as it is now.",
+        "description": "Retires a category, so nothing new may choose it (STY-244 S1).\n\nThe roadmaps that have it keep it, and its name and key stay reserved. Retiring a\ncategory that is already retired answers `200` with it and writes nothing. A replay\nanswers `200` with the category as it is now.",
         "operationId": "retire_category_api_v1_tenants__tenantSlug__categories__categoryId__retire_post",
         "parameters": [
           {
@@ -5875,7 +5875,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/reinstate": {
       "post": {
-        "description": "Lists a retired organisation again, even at the limit (STY-244 S1).\n\nOne active already answers alike and writes nothing; a replay answers the organisation as\nit is now.",
+        "description": "Lists a retired organisation again, even at the limit (STY-244 S1).\n\nReinstating an organisation that is not retired answers `200` with it and writes\nnothing. A replay answers `200` with the organisation as it is now.",
         "operationId": "reinstate_organisation_api_v1_tenants__tenantSlug__organisations__organisationId__reinstate_post",
         "parameters": [
           {
@@ -5934,7 +5934,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/retire": {
       "post": {
-        "description": "Retires an organisation, so nothing new may choose it (STY-244 S1).\n\nThe items that have it keep it, and its name, key and abbreviation stay reserved. One\nretired already answers alike and writes nothing; a replay answers the organisation as\nit is now.",
+        "description": "Retires an organisation, so nothing new may choose it (STY-244 S1).\n\nThe items that have it keep it, and its name, key and abbreviation stay reserved.\nRetiring an organisation that is already retired answers `200` with it and writes\nnothing. A replay answers `200` with the organisation as it is now.",
         "operationId": "retire_organisation_api_v1_tenants__tenantSlug__organisations__organisationId__retire_post",
         "parameters": [
           {

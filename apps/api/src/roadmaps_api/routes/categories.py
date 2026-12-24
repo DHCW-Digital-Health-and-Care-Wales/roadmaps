@@ -103,8 +103,9 @@ def retire_category(
 ) -> RoadmapCategoryResponse:
     """Retires a category, so nothing new may choose it (STY-244 S1).
 
-    The roadmaps that have it keep it, and its name and key stay reserved. One retired
-    already answers alike and writes nothing; a replay answers the category as it is now.
+    The roadmaps that have it keep it, and its name and key stay reserved. Retiring a
+    category that is already retired answers `200` with it and writes nothing. A replay
+    answers `200` with the category as it is now.
     """
     retired = categories.set_category_retired(
         tenant, idempotency_key=idempotency_key, category_id=category_id, retired=True
@@ -124,8 +125,8 @@ def reinstate_category(
 ) -> RoadmapCategoryResponse:
     """Lists a retired category again in its old place, even at the limit (STY-244 S1).
 
-    One active already answers alike and writes nothing; a replay answers the category as
-    it is now.
+    Reinstating a category that is not retired answers `200` with it and writes nothing. A
+    replay answers `200` with the category as it is now.
     """
     reinstated = categories.set_category_retired(
         tenant, idempotency_key=idempotency_key, category_id=category_id, retired=False

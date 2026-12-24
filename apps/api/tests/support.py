@@ -14,7 +14,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Generator
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -497,6 +497,31 @@ def until_a_lock_waits(database: str, other: Future[object], *, failure: str) ->
         return row is not None and row[0] > 0
 
     poll_until(waiting, timeout=20.0, failure=failure)
+
+
+def queue_behind(
+    engine: Engine,
+    database: str,
+    holding: str,
+    first: Callable[[], object],
+    second: Callable[[], object],
+) -> tuple[object, Future[object]]:
+    """Starts `second` just before `first` sends `holding`, and sees it wait for a lock.
+
+    Returns what `first` gave, and `second` once it has ended.
+    """
+    queued: list[Future[object]] = []
+
+    def start_second(_connection: Connection) -> None:
+        queued.append(pool.submit(second))
+        until_a_lock_waits(database, queued[0], failure="the second never waited for the first")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with before_first(engine, holding, start_second) as triggered:
+            given = first()
+        assert triggered
+        queued[0].exception(timeout=20.0)
+    return given, queued[0]
 
 
 def wait_until_serving(base_url: str, *, timeout: float) -> None:

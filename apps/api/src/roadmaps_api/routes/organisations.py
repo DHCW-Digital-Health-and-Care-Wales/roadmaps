@@ -232,9 +232,9 @@ def retire_organisation(
 ) -> RoadmapOrganisationResponse:
     """Retires an organisation, so nothing new may choose it (STY-244 S1).
 
-    The items that have it keep it, and its name, key and abbreviation stay reserved. One
-    retired already answers alike and writes nothing; a replay answers the organisation as
-    it is now.
+    The items that have it keep it, and its name, key and abbreviation stay reserved.
+    Retiring an organisation that is already retired answers `200` with it and writes
+    nothing. A replay answers `200` with the organisation as it is now.
     """
     retired = organisations.set_organisation_retired(
         tenant, idempotency_key=idempotency_key, organisation_id=organisation_id, retired=True
@@ -254,8 +254,8 @@ def reinstate_organisation(
 ) -> RoadmapOrganisationResponse:
     """Lists a retired organisation again, even at the limit (STY-244 S1).
 
-    One active already answers alike and writes nothing; a replay answers the organisation as
-    it is now.
+    Reinstating an organisation that is not retired answers `200` with it and writes
+    nothing. A replay answers `200` with the organisation as it is now.
     """
     reinstated = organisations.set_organisation_retired(
         tenant, idempotency_key=idempotency_key, organisation_id=organisation_id, retired=False

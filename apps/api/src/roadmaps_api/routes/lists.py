@@ -1,8 +1,8 @@
 """The tenant's families, categories and organisations: the choices any member reads.
 
-Families and categories are STY-128 S1's; organisations STY-131 S1's; the retired among the
-last two STY-244 S3's, whose `retiredAt` tells them from a choice. A tag's answer is
-shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
+Families and categories are STY-128 S1's; organisations STY-131 S1's. The categories and
+organisations can be read with the retired ones, which carry a `retiredAt` (STY-244 S3). A
+tag's answer is shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
 """
 
 from datetime import datetime

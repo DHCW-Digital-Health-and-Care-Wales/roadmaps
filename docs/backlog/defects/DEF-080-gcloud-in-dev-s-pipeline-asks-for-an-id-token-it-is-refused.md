@@ -32,7 +32,7 @@ At commit `07891e17e` on the default branch:
      AND protoPayload.methodName=\"GenerateIdToken\" AND protoPayload.status.code=7
      AND timestamp>=\"$SINCE\" AND timestamp<\"$UNTIL\"" --project="$PROJECT_ID" \
      --format='value(timestamp,protoPayload.authenticationInfo.principalEmail)'
-   gcloud builds list --project="$PROJECT_ID" --region="$REGION" \
+   gcloud builds list --project="$PROJECT_ID" --region="$REGION" --limit=unlimited \
      --filter="createTime>=\"$SINCE\" AND createTime<\"$UNTIL\"" \
      --format='value(createTime,substitutions.TRIGGER_NAME,status)'
    ```
@@ -56,11 +56,13 @@ nothing unless there were builds.
 ## Cause
 
 - **Verified** from the audit logs: the refusals above, and none for `dev-prod-builder` or
-  `dev-tools-builder`. Taken in order, each `dev-app-deployer` refusal falls 33 to 63 seconds
-  into its own build, and each `dev-policy-checker` one 29 to 50 seconds after its build began.
-- **Inferred**: which trigger each build came from, since the logs hold only trigger IDs. The
-  counts, the start times and the 23 pushes to `main` in the window fit `pipeline.json`. The
-  two failing accounts are the only ones whose builds use the `google-cloud-cli` image.
+  `dev-tools-builder`. In time order, each `dev-app-deployer` refusal falls 33 to 63 seconds
+  after the matching start of the one trigger with 92 builds, and each `dev-policy-checker`
+  one 29 to 50 seconds after that of a pair of triggers with 25.
+- **Inferred**: that each build makes one refusal, and which trigger is which, since the logs
+  name a trigger only by its ID. The counts, the start times and the 23 pushes to `main` in
+  the window fit `pipeline.json`, and the two failing accounts are the only ones whose builds
+  use the `google-cloud-cli` image.
 - **Suspected**, from reading `gcloud`'s source at 595.0.0 (the pinned image is 596.0.0):
   on a machine whose account comes from the metadata server, each refresh of `gcloud`'s
   access token also asks for an ID token (`_RefreshGoogleAuthIdToken` in
@@ -78,7 +80,7 @@ nothing unless there were builds.
 ### S1: Neither build lets `gcloud` fetch its own token
 
 **Given** the `deploy-dev` and `policy-check` builds
-**When** `pnpm repo:test` runs
+**When** `pnpm infra:verify` runs
 **Then** a test shows that each reads its access token from the metadata server, and that any
 `gcloud` call left is given that token
 **And** neither account has gained `iam.serviceAccounts.getOpenIdToken`, which `policy-check`

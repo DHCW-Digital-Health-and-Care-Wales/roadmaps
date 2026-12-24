@@ -42,6 +42,8 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   `docs/backlog/_archive/` in the same change that sets it. Its row in its epic is
   marked, not deleted; its row in `docs/backlog/README.md` moves, marked, to
   `docs/backlog/_archive/README.md`. An epic whose rows are all terminal moves too.
+- A table under `<!-- prettier-ignore -->` is one that many branches edit. Keep the marker,
+  and leave its rows unpadded, so that a longer cell changes one row and not the whole table.
 - A record that departs from its claim says so in Delivery; an owner's change
   of mind is a Decisions entry. Never reword the Acceptance criteria.
 - After any record change (an owner's answer, a moved obligation, a new or edited

@@ -35,13 +35,14 @@ None blocks any other story.
 
 Audited at `400c90c` on 2026-11-14.
 
-| Where                 | Adding                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| Roadmap list          | no action; the empty list says the spreadsheet lists no roadmaps                           |
-| Roadmap page          | Edit and Move on each item; nothing adds one; an empty roadmap shows "No items yet"        |
-| Families page         | "Add a family", written at once: the one add the editor has (STY-029)                      |
-| Repository            | no call adds a roadmap or an item (`rg -n "add" src/domain/roadmap/roadmap-repository.ts`) |
-| Connected spreadsheet | a Product Lead copies the `Template` tab and types a row in the roadmap index              |
+<!-- prettier-ignore -->
+| Where | Adding |
+| --- | --- |
+| Roadmap list | no action; the empty list says the spreadsheet lists no roadmaps |
+| Roadmap page | Edit and Move on each item; nothing adds one; an empty roadmap shows "No items yet" |
+| Families page | "Add a family", written at once: the one add the editor has (STY-029) |
+| Repository | no call adds a roadmap or an item (`rg -n "add" src/domain/roadmap/roadmap-repository.ts`) |
+| Connected spreadsheet | a Product Lead copies the `Template` tab and types a row in the roadmap index |
 
 ### F1 — A roadmap is started in the spreadsheet, in two places that must agree
 
@@ -206,24 +207,25 @@ planned, by the PR that wrote STY-080 to STY-082.
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                       | Area                                                                | Depends on                | State |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------- | ----- |
-| STY-040 | [The repository adds a roadmap](../_archive/EPC-011-adding-roadmaps-and-items/STY-040-the-repository-adds-a-roadmap.md)                                                     | Domain + Infrastructure + Docs                                      | —                         | ✅    |
-| STY-041 | [A Product Lead adds a roadmap](../_archive/EPC-011-adding-roadmaps-and-items/STY-041-add-a-roadmap.md)                                                                     | Features/UI + i18n (en + cy) + E2E                                  | STY-040                   | ✅    |
-| STY-042 | [A roadmap's page shows About in a panel, and says when it is empty](../_archive/EPC-011-adding-roadmaps-and-items/STY-042-the-roadmap-page-about-panel-and-empty-state.md) | Features/UI + i18n (en + cy) + E2E                                  | —                         | ✅    |
-| STY-043 | [“About this roadmap” is edited in the roadmap dialog](../_archive/EPC-011-adding-roadmaps-and-items/STY-043-edit-about-in-the-roadmap-dialog.md)                           | Features/UI + i18n (en + cy) + E2E                                  | STY-041                   | ✅    |
-| STY-044 | [An item is edited in a dialog](../_archive/EPC-011-adding-roadmaps-and-items/STY-044-edit-an-item-in-a-dialog.md)                                                          | Features/UI + i18n (en + cy) + E2E                                  | STY-041                   | ✅    |
-| STY-045 | [The repository publishes a new item](../_archive/EPC-011-adding-roadmaps-and-items/STY-045-the-repository-publishes-a-new-item.md)                                         | Domain + Infrastructure + Docs                                      | —                         | ✅    |
-| STY-046 | [A Product Lead adds an item](../_archive/EPC-011-adding-roadmaps-and-items/STY-046-add-an-item.md)                                                                         | Features/UI + i18n (en + cy) + E2E                                  | STY-042, STY-044, STY-045 | ✅    |
-| STY-047 | [The publish dialog names the new items](../_archive/EPC-011-adding-roadmaps-and-items/STY-047-a-new-item-in-the-publish-dialog.md)                                         | Features/UI + i18n (en + cy) + E2E                                  | STY-046                   | ✅    |
-| STY-048 | [A Product Lead removes a roadmap](STY-048-remove-a-roadmap.md)                                                                                                             | to be decided                                                       | —                         |       |
-| STY-049 | [A Product Lead removes a published item](../_archive/EPC-011-adding-roadmaps-and-items/STY-049-remove-a-published-item.md)                                                 | Features/UI + i18n (en + cy) + E2E                                  | STY-070                   | ✅    |
-| STY-050 | [A Product Lead reorders the items in a placement](../_archive/EPC-011-adding-roadmaps-and-items/STY-050-reorder-items-in-a-placement.md)                                   | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | STY-051                   | ✅    |
-| STY-051 | [A moved item goes last in its new placement](../_archive/EPC-011-adding-roadmaps-and-items/STY-051-a-moved-item-goes-last-in-its-new-placement.md)                         | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | —                         | ✅    |
-| STY-070 | [The repository publishes a removed item](../_archive/EPC-011-adding-roadmaps-and-items/STY-070-the-repository-publishes-a-removed-item.md)                                 | Domain + Infrastructure + Docs                                      | —                         | ✅    |
-| STY-080 | [A Product Lead adds items where they will go, by title alone (quick add)](../_archive/EPC-011-adding-roadmaps-and-items/STY-080-quick-add-items-where-they-go.md)          | Features/UI + i18n (en + cy) + E2E                                  | —                         | ✅    |
-| STY-081 | [A quick add title opens in the item dialog for its other details](../_archive/EPC-011-adding-roadmaps-and-items/STY-081-expand-quick-add-into-the-item-dialog.md)          | Features/UI + i18n (en + cy) + E2E                                  | STY-080                   | ✅    |
-| STY-082 | [The publish dialog flags a new item that has only a title](../_archive/EPC-011-adding-roadmaps-and-items/STY-082-the-publish-dialog-flags-a-title-only-item.md)            | Features/UI + i18n (en + cy) + E2E                                  | STY-080                   | ✅    |
+<!-- prettier-ignore -->
+| ID | Story | Area | Depends on | State |
+| --- | --- | --- | --- | --- |
+| STY-040 | [The repository adds a roadmap](../_archive/EPC-011-adding-roadmaps-and-items/STY-040-the-repository-adds-a-roadmap.md) | Domain + Infrastructure + Docs | — | ✅ |
+| STY-041 | [A Product Lead adds a roadmap](../_archive/EPC-011-adding-roadmaps-and-items/STY-041-add-a-roadmap.md) | Features/UI + i18n (en + cy) + E2E | STY-040 | ✅ |
+| STY-042 | [A roadmap's page shows About in a panel, and says when it is empty](../_archive/EPC-011-adding-roadmaps-and-items/STY-042-the-roadmap-page-about-panel-and-empty-state.md) | Features/UI + i18n (en + cy) + E2E | — | ✅ |
+| STY-043 | [“About this roadmap” is edited in the roadmap dialog](../_archive/EPC-011-adding-roadmaps-and-items/STY-043-edit-about-in-the-roadmap-dialog.md) | Features/UI + i18n (en + cy) + E2E | STY-041 | ✅ |
+| STY-044 | [An item is edited in a dialog](../_archive/EPC-011-adding-roadmaps-and-items/STY-044-edit-an-item-in-a-dialog.md) | Features/UI + i18n (en + cy) + E2E | STY-041 | ✅ |
+| STY-045 | [The repository publishes a new item](../_archive/EPC-011-adding-roadmaps-and-items/STY-045-the-repository-publishes-a-new-item.md) | Domain + Infrastructure + Docs | — | ✅ |
+| STY-046 | [A Product Lead adds an item](../_archive/EPC-011-adding-roadmaps-and-items/STY-046-add-an-item.md) | Features/UI + i18n (en + cy) + E2E | STY-042, STY-044, STY-045 | ✅ |
+| STY-047 | [The publish dialog names the new items](../_archive/EPC-011-adding-roadmaps-and-items/STY-047-a-new-item-in-the-publish-dialog.md) | Features/UI + i18n (en + cy) + E2E | STY-046 | ✅ |
+| STY-048 | [A Product Lead removes a roadmap](STY-048-remove-a-roadmap.md) | to be decided | — | |
+| STY-049 | [A Product Lead removes a published item](../_archive/EPC-011-adding-roadmaps-and-items/STY-049-remove-a-published-item.md) | Features/UI + i18n (en + cy) + E2E | STY-070 | ✅ |
+| STY-050 | [A Product Lead reorders the items in a placement](../_archive/EPC-011-adding-roadmaps-and-items/STY-050-reorder-items-in-a-placement.md) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | STY-051 | ✅ |
+| STY-051 | [A moved item goes last in its new placement](../_archive/EPC-011-adding-roadmaps-and-items/STY-051-a-moved-item-goes-last-in-its-new-placement.md) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | — | ✅ |
+| STY-070 | [The repository publishes a removed item](../_archive/EPC-011-adding-roadmaps-and-items/STY-070-the-repository-publishes-a-removed-item.md) | Domain + Infrastructure + Docs | — | ✅ |
+| STY-080 | [A Product Lead adds items where they will go, by title alone (quick add)](../_archive/EPC-011-adding-roadmaps-and-items/STY-080-quick-add-items-where-they-go.md) | Features/UI + i18n (en + cy) + E2E | — | ✅ |
+| STY-081 | [A quick add title opens in the item dialog for its other details](../_archive/EPC-011-adding-roadmaps-and-items/STY-081-expand-quick-add-into-the-item-dialog.md) | Features/UI + i18n (en + cy) + E2E | STY-080 | ✅ |
+| STY-082 | [The publish dialog flags a new item that has only a title](../_archive/EPC-011-adding-roadmaps-and-items/STY-082-the-publish-dialog-flags-a-title-only-item.md) | Features/UI + i18n (en + cy) + E2E | STY-080 | ✅ |
 
 ## Sequencing
 

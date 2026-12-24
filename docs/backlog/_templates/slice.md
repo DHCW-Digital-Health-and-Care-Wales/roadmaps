@@ -31,9 +31,10 @@ _Short bullets linking completed records this slice builds on._
 _One or two lines explaining the ordering and linking shared contracts (delivery notes,
 runbooks)._
 
-| Step | Epic           | Story                       | Scope to cover (or link to existing story) |
-| ---- | -------------- | --------------------------- | ------------------------------------------ |
-| 1    | _link to epic_ | `STY-{nnn}` link / `To add` | _one-line summary of the step_             |
+<!-- prettier-ignore -->
+| Step | Epic | Story | Scope to cover (or link to existing story) |
+| --- | --- | --- | --- |
+| 1 | _link to epic_ | `STY-{nnn}` link / `To add` | _one-line summary of the step_ |
 
 ## Bypassed by this slice
 

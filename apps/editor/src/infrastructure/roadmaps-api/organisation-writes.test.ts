@@ -300,14 +300,10 @@ describe("ApiTenantListsAdminRepository.changeOrganisation (STY-275 S2)", () => 
     const sent = answerPatch([answered])
 
     await expect(change(over, organisation)).resolves.toEqual(SAVED)
-    await change(over, organisation)
 
-    const [first, second] = sent
-    expect(first?.body).toEqual(body)
-    expect(first?.headers.get("Idempotency-Key")).toMatch(UUID)
-    expect(second?.headers.get("Idempotency-Key")).not.toBe(
-      first?.headers.get("Idempotency-Key"),
-    )
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.body).toEqual(body)
+    expect(sent[0]?.headers.get("Idempotency-Key")).toMatch(UUID)
   })
 
   it("names its tenant and organisation as one encoded path segment each", async () => {

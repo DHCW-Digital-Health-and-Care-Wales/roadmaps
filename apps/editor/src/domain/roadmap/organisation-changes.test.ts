@@ -261,6 +261,12 @@ describe("checkOrganisationInput of an organisation being changed (STY-275 S2)",
       text("DC", "OT"),
       { abbreviationEn: "taken" },
     ],
+    [
+      "with its Welsh cleared, its stored English is compared as it is",
+      text("P  D", "YH"),
+      text("P  D"),
+      {},
+    ],
     ["cleared in both languages, it is none", text("OT", "YH"), text(""), {}],
     [
       "cleared in English alone, it needs its English",
@@ -275,11 +281,16 @@ describe("checkOrganisationInput of an organisation being changed (STY-275 S2)",
       name: text("Other"),
       abbreviation: text("DC", "PD"),
     })
+    const spaced = listed({
+      id: "spaced",
+      name: text("Spaced"),
+      abbreviation: text("SP", "P D"),
+    })
 
     expect(
       checkOrganisationInput(
         { ...organisationInputOf(organisation), abbreviation: typed },
-        [organisation, other],
+        [organisation, other, spaced],
         organisation,
       ).problems,
     ).toEqual(problems)

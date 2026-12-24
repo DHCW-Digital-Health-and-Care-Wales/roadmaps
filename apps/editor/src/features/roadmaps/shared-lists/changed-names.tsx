@@ -10,7 +10,7 @@ import { EntryNameIn, EntryNameLabel } from "./entry-name"
 import type { ChangedField } from "./list-change-confirmation"
 
 /**
- * An entry's name, or another text of its under a `key` of its own, before and after, for
+ * An entry's name, or another of its texts under its own `key`, before and after, for
  * `ListChangeConfirmation`: each language it changes in apart, under `label`, by default
  * tagged with the language.
  */

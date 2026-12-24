@@ -29,11 +29,10 @@ function changeId(organisation: Organisation): string {
 /**
  * The organisations an item can be for, in full, and, for a member who may edit the lists
  * in API mode, Change by each and Add above them, either opening the side panel (STY-246,
- * STY-275). Anyone else sees them
- * read-only, with a note of who can change them; Google Sheets mode changes them for no one
- * (ADR-014). The API's repository decides that, as the permission is always given in Google
- * Sheets mode. A panel already open when a session check finds the role lost stays open,
- * with what was typed.
+ * STY-275). Anyone else sees them read-only, with a note of who can change them; Google
+ * Sheets mode changes them for no one (ADR-014). The API's repository decides that, as the
+ * permission is always given in Google Sheets mode. A panel already open when a session
+ * check finds the role lost stays open, with what was typed.
  */
 export function OrganisationsSection({
   organisations,

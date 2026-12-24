@@ -1,5 +1,8 @@
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ListEntryUsage } from "@/domain/roadmap/tenant-lists-admin-repository"
+
+import type { ListNotice } from "./list-notices"
 
 /** Roadmaps a change to a list's entry affects in one way. */
 export interface AffectedRoadmaps {
@@ -26,6 +29,14 @@ export interface ChangeImpact {
 
 export function countOf({ roadmaps, others }: AffectedRoadmaps): number {
   return roadmaps.length + others
+}
+
+/** Says that the entry, now `name`, changed, and when the public site shows it if it does. */
+export function changedNotice(
+  { published }: ChangeImpact,
+  name: LocalisedText,
+): ListNotice {
+  return { kind: countOf(published) > 0 ? "changedPublic" : "changed", name }
 }
 
 /** Whether nothing uses the entry, so a change to it needs no confirmation. */

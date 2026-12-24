@@ -97,7 +97,9 @@ API and its migrations.
   organisation**, as for families and categories. One still listed is a failure in the panel.
 - **The confirmation counts items as well as roadmaps**, "Published versions: 4 items on 2
   roadmaps", in place of the `"items in published versions"` copy _Tests_ names. The two
-  counts overlap, so they are never added up.
+  counts overlap, so they are never added up. Each group's heading has its count too
+  (`STY-246` D11), for organisations alone: `STY-248` D12, which families and categories
+  follow, gives none.
 - **Where the English is blank in the base, the change or their version, `Keep mine` keeps
   the whole abbreviation.** _Tests_ lists the guards one by one; this is the one rule behind
   them, and it covers an abbreviation someone else cleared too.

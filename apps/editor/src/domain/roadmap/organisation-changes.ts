@@ -183,7 +183,7 @@ function checkAbbreviation(
 /**
  * The languages in which an organisation listed shows the same abbreviation, a blank
  * Welsh one showing the English, as the API tells them apart: by case alone, so "P&I" may
- * stand beside "PI".
+ * stand beside "PI". `abbreviation` is as it would be saved.
  */
 export function abbreviationListedIn(
   abbreviation: LocalisedText,
@@ -216,25 +216,27 @@ export function shortNameListed(
 ): boolean {
   const others = organisations.filter((listed) =>
     ownId === undefined
-      ? !sharedIn(name, [listed.name]).includes("en")
+      ? !sharedIn(collapseText(name), [listed.name]).includes("en")
       : listed.id !== ownId,
   )
   return (
     sharedIn(
-      shortName,
+      collapseText(shortName),
       others.map(({ shortName }) => shortName),
     ).length > 0
   )
 }
 
-/** The languages in which one of `others` shows as `text` does, whatever its case. */
+/**
+ * The languages in which one of `others` shows as `text` does, whatever its case. Inner
+ * white space counts, as the API compares it, so give `text` as it would be saved.
+ */
 function sharedIn(
   text: LocalisedText,
   others: readonly LocalisedText[],
 ): ContentLanguage[] {
-  const collapsed = collapseText(text)
   return CONTENT_LANGUAGES.filter((language) => {
-    const shown = localise(collapsed, language).toLowerCase()
+    const shown = localise(text, language).trim().toLowerCase()
     return (
       shown !== "" &&
       others.some(

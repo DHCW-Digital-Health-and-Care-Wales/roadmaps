@@ -11,7 +11,7 @@ import { useLanguage } from "@/i18n"
 import { WrittenText } from "../components/content-text"
 
 /**
- * A list entry's name, or another text of its, in one language, or that it has none there:
+ * A list entry's name, or another of its texts, in one language, or that it has none there:
  * its Welsh, or the English too of a text it can do without.
  */
 export function EntryNameIn({

@@ -891,7 +891,7 @@ export const en = {
       /** An entry's name, over its English and its Welsh. */
       name: "Name",
       welshOptional: "Welsh (optional)",
-      /** In place of an entry's Welsh, when it has none. */
+      /** In place of an entry's Welsh, or of an abbreviation in either language, when it has none. */
       noWelsh: "None",
       /** Under an entry's name in the interface's language: its name in the other one. */
       otherName: "Welsh: <name />",
@@ -2476,7 +2476,10 @@ export const en = {
       readOnly: "Only admins can add or change families.",
       noRoadmaps: "No roadmaps",
       add: "Add a family",
-      /** A section's tab, with how many entries it lists; its heading alone without a list. */
+      /**
+       * A section's tab, with how many entries it lists, its heading alone without a list; or
+       * a confirmation's group of roadmaps, with how many.
+       */
       tab: "{{name}} ({{total, number}})",
       /** In place of the families and Add, without a usable list (S7). */
       unavailable: {

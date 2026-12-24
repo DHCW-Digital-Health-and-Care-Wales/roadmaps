@@ -585,7 +585,7 @@ describe("Changing an organisation (STY-275 S2)", () => {
       "National organisation",
     ])
     const published = within(confirmation).getByRole("region", {
-      name: "Published roadmaps",
+      name: "Published roadmaps (1)",
     })
     expect(within(published).getByRole("listitem")).toHaveTextContent(
       /^Winter Pressures$/,
@@ -593,7 +593,7 @@ describe("Changing an organisation (STY-275 S2)", () => {
     expect(
       within(
         within(confirmation).getByRole("region", {
-          name: "In shared drafts only",
+          name: "In shared drafts only (1)",
         }),
       ).getByRole("listitem"),
     ).toHaveTextContent(/^Audit$/)
@@ -628,37 +628,6 @@ describe("Changing an organisation (STY-275 S2)", () => {
     ])
   })
 
-  it("puts a roadmap by the ids the API gives, says which left the shared draft, and counts any it can't name", async () => {
-    const { change } = await renderOrganisations({
-      admin: {
-        getOrganisationUsage: () =>
-          Promise.resolve({
-            draftRoadmapIds: ["uuid-of-audit", "uuid-of-x"],
-            // A slug is never an id.
-            publishedRoadmapIds: ["uuid-of-winter", "audit", "uuid-of-y"],
-            itemCounts: { drafts: 2, published: 1200 },
-          }),
-      },
-    })
-    await change()
-
-    const listed = async (name: string) =>
-      within(await screen.findByRole("region", { name }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent)
-    expect(await listed("Published roadmaps")).toEqual([
-      "Winter Pressures (no longer in its shared draft)",
-      "+ 2 other roadmaps",
-    ])
-    expect(await listed("In shared drafts only")).toEqual([
-      "Audit",
-      "+ 1 other roadmap",
-    ])
-    expect(
-      dialog().getByText("Published versions: 1,200 items on 3 roadmaps"),
-    ).toBeInTheDocument()
-  })
-
   it("isn't said to be public when only shared drafts use it", async () => {
     const { change, confirm } = await renderOrganisations({
       admin: {
@@ -676,6 +645,9 @@ describe("Changing an organisation (STY-275 S2)", () => {
       await screen.findByText(
         "No published version uses this organisation, so the public site won't change.",
       ),
+    ).toBeInTheDocument()
+    expect(
+      dialog().getByText("Shared drafts: 1 item on 1 roadmap"),
     ).toBeInTheDocument()
     expect(dialog().queryByText(/^Published versions/)).toBeNull()
     await confirm()

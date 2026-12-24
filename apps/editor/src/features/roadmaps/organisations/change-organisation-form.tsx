@@ -18,7 +18,7 @@ import { organisationListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeOrganisation } from "../hooks/use-organisation-changes"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
-import { countOf, type ChangeImpact } from "../shared-lists/change-impact"
+import { changedNotice, type ChangeImpact } from "../shared-lists/change-impact"
 import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
@@ -102,11 +102,7 @@ export function ChangeOrganisationForm({
         onSuccess: (outcome) => {
           switch (outcome.status) {
             case "saved":
-              onDone({
-                kind:
-                  countOf(impact.published) > 0 ? "changedPublic" : "changed",
-                name: outcome.organisation.name,
-              })
+              onDone(changedNotice(impact, outcome.organisation.name))
               return
             case "organisation-not-found":
               onDone(GONE)

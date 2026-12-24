@@ -1,6 +1,12 @@
 /** A language roadmap content can be written in. */
 export type ContentLanguage = "en" | "cy"
 
+/** In the order both are shown and edited. */
+export const CONTENT_LANGUAGES = [
+  "en",
+  "cy",
+] as const satisfies readonly ContentLanguage[]
+
 /** Content in English and Welsh (ADR-009). The Welsh is optional: `""` means none. */
 export interface LocalisedText {
   en: string

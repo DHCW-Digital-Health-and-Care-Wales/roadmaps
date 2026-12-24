@@ -5,6 +5,7 @@ import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import {
   familyHeld,
+  familyMembers,
   planFamilyChange,
   planNewFamily,
   type FamilyOutcome,
@@ -91,6 +92,13 @@ export interface InMemoryRoadmapRepositoryOptions {
    * adapter makes them.
    */
   newItemId?: (() => string) | undefined
+  /**
+   * Whether it writes families as the API does (STY-274): in both languages, and never
+   * `members-changed`. Give it with `listsAdminRepositoryFor`, which puts the page in API
+   * mode. It finds conflicts by the English name alone, so script one over a Welsh name.
+   * Defaults to Google Sheets mode's way.
+   */
+  api?: boolean | undefined
 }
 
 export interface InMemoryRoadmapRepository extends RoadmapRepository {
@@ -128,6 +136,7 @@ export function createInMemoryRoadmapRepository(
     noStartingPoint = false,
     otherNames = [],
     newItemId = createItemId,
+    api = false,
   }: InMemoryRoadmapRepositoryOptions = {},
 ): InMemoryRoadmapRepository {
   const roadmaps =
@@ -464,16 +473,31 @@ export function createInMemoryRoadmapRepository(
         const families = familyList()
         const plan = planNewFamily(input, families)
         if (plan.kind === "settled") return plan.outcome
-        return writeFamily(plan.family, () => {
-          families.push(structuredClone(plan.family))
+        const family = api ? { ...plan.family, name: input.name } : plan.family
+        return writeFamily(family, () => {
+          families.push(structuredClone(family))
         })
       }),
     changeFamily: (edit, { signal } = {}) =>
       respond(signal, (list) => {
         const families = familyList()
-        const plan = planFamilyChange(edit, { families, roadmaps: list })
+        const plan = planFamilyChange(
+          api
+            ? {
+                ...edit,
+                members: familyMembers(list, edit.family.id).map(
+                  ({ id }) => id,
+                ),
+              }
+            : edit,
+          { families, roadmaps: list },
+        )
         if (plan.kind === "settled") return plan.outcome
-        const { family, members } = plan
+        const { members } = plan
+        const family =
+          api && edit.changes.name
+            ? { ...plan.family, name: edit.changes.name }
+            : plan.family
         return writeFamily(family, () => {
           const at = families.findIndex(({ id }) => id === family.id)
           families[at] = structuredClone(family)

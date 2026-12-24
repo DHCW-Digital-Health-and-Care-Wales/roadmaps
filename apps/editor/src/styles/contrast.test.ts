@@ -56,6 +56,7 @@ const TEXT_PAIRS: readonly (readonly [
   ["status-warning-fg", "background"],
   ["status-warning-fg", "card"],
   ["status-danger-fg", "status-danger-bg"],
+  ["language-cy-fg", "language-cy-bg"],
   ["header-foreground", "header"],
   ["header-foreground", "header-hover"],
   ["sidebar-foreground", "sidebar"],

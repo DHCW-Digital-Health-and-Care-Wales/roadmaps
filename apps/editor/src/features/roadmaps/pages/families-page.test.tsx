@@ -104,10 +104,10 @@ function panelForm(name: string) {
 }
 
 /** The side panel's form, once it has opened from the button it is named as. */
-async function openForm(user: User, name: string) {
+async function openForm(user: User, name: string, first = "Name") {
   await user.click(await main().findByRole("button", { name }))
   const form = panelForm(name)
-  await expectOpeningFocus(() => form.getByLabelText("Name"))
+  await expectOpeningFocus(() => form.getByLabelText(first))
   return form
 }
 
@@ -119,11 +119,35 @@ function openChange(user: User, family = "Single Record") {
   return openForm(user, `Change ${family}`)
 }
 
+/** API mode's Add form, which asks for a name in both languages. */
+function openApiAdd(user: User) {
+  return openForm(user, "Add a family", "English")
+}
+
+/** API mode's Change form, which asks for a name in both languages. */
+function openApiChange(user: User, family = "Single Record") {
+  return openForm(user, `Change ${family}`, "English")
+}
+
+/** API mode's lists admin repository, by which no roadmap uses any family. */
+const listsAdminRepositoryFor = () => ({
+  getFamilyUsage: () =>
+    Promise.resolve({ draftRoadmapIds: [], publishedRoadmapIds: [] }),
+})
+
 /** The panel's confirmation of a change to Single Record. */
 function findConfirmation() {
   return screen.findByRole("dialog", {
     name: "Change Single Record on its roadmaps?",
   })
+}
+
+/** The roadmaps a confirmation names under `heading`. */
+function roadmapsUnder(dialog: HTMLElement, heading: string) {
+  const group = within(dialog).getByRole("region", { name: heading })
+  return within(group)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent)
 }
 
 /** Opens the tab whose name starts with `name`. */
@@ -143,24 +167,44 @@ function writeButtons() {
   return main().queryAllByRole("button", { name: /^(Add a family|Change)/ })
 }
 
-describe("A family's names, each in one language (DEF-033 S1)", () => {
-  it.each<["en" | "cy", string, string[]]>([
-    ["cy", "Cymraeg: Cofnod Sengl", ["en: Single Record"]],
-    ["en", "Welsh: Cofnod Sengl", ["cy: Cofnod Sengl"]],
+describe("A family's names, the interface's language first (DEF-033 S1, STY-248 D12)", () => {
+  it.each<["en" | "cy", string, string, string, string[]]>([
+    [
+      "en",
+      "Single Record",
+      "Change",
+      "Welsh: Cofnod Sengl",
+      ["cy: Cofnod Sengl"],
+    ],
+    [
+      "cy",
+      "Cofnod Sengl",
+      "Newid",
+      "Saesneg: Single Record",
+      ["en: Single Record"],
+    ],
+    ["en", "Medicines & Diagnostics", "Change", "No Welsh name", []],
+    [
+      "cy",
+      "Medicines & Diagnostics",
+      "Newid",
+      "Dim enw Cymraeg",
+      ["en: Medicines & Diagnostics"],
+    ],
   ])(
-    "are marked where they differ from the %s interface",
-    async (language, welshLine, expected) => {
+    "shows in %s the name %s, by which its %s button goes, then %s",
+    async (language, name, change, otherLine, expected) => {
       await renderPage(repositoryWith(), connected, language)
 
-      const heading = await main().findByRole("heading", {
-        level: 3,
-        name: "Single Record",
-      })
-      // The heading and the line under it that gives the Welsh name.
+      const heading = await main().findByRole("heading", { level: 3, name })
+      // The heading and the line under it that gives the other language's name.
       const names = heading.parentElement
       if (names === null) throw new Error("No family names")
-      expect(names).toHaveTextContent(welshLine)
+      expect(names).toHaveTextContent(otherLine)
       expect(marked(names)).toEqual(expected)
+      expect(
+        main().getByRole("button", { name: `${change} ${name}` }),
+      ).toBeInTheDocument()
     },
   )
 })
@@ -311,7 +355,7 @@ describe("FamiliesPage (STY-029)", () => {
     expect(addFamily).not.toHaveBeenCalled()
   })
 
-  it("names each roadmap and marks the published ones before a change (S3, S9)", async () => {
+  it("names the change and each roadmap, the published ones apart, before it is made (S3, S9, STY-248 D12)", async () => {
     const changeFamily = vi.fn<RoadmapRepository["changeFamily"]>()
     const { user } = await renderPage(repositoryWith({ changeFamily }))
 
@@ -321,10 +365,14 @@ describe("FamiliesPage (STY-029)", () => {
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
     const dialog = await findConfirmation()
-    expect(dialog).toHaveTextContent("This changes all 2 roadmaps:")
-    const items = within(dialog).getAllByRole("listitem")
-    expect(items.map((item) => item.textContent)).toEqual([
-      "Product A roadmap Published",
+    expect(dialog).toHaveTextContent(
+      "NameSingle Record changes to Shared Care Record",
+    )
+    expect(dialog).toHaveTextContent("This changes all 2 roadmaps.")
+    expect(roadmapsUnder(dialog, "Published roadmaps")).toEqual([
+      "Product A roadmap",
+    ])
+    expect(roadmapsUnder(dialog, "Not published")).toEqual([
       "Product B roadmap",
     ])
     expect(dialog).toHaveTextContent("after its next nightly update")
@@ -510,7 +558,7 @@ describe("FamiliesPage (STY-029)", () => {
     await findNotice("status")
     expect(changeFamily).toHaveBeenLastCalledWith({
       family: { ...SINGLE_RECORD, colour: "#ff0000" },
-      changes: { name: "Records" },
+      changes: { name: { en: "Records", cy: "Cofnod Sengl" } },
       members: ["producta", "productb"],
     })
   })
@@ -537,7 +585,7 @@ describe("FamiliesPage (STY-029)", () => {
     await within(dialog).findByText(
       "The roadmaps in this family have changed. Check them again.",
     )
-    expect(dialog).toHaveTextContent("This changes 1 roadmap:")
+    expect(dialog).toHaveTextContent("This changes 1 roadmap.")
     expect(within(dialog).getByRole("heading", { level: 2 })).toHaveFocus()
     await user.click(
       within(dialog).getByRole("button", { name: "Change family" }),
@@ -774,10 +822,9 @@ describe("FamiliesPage's side panel (STY-248)", () => {
     conflicts: [
       {
         field: "name",
-        base: SINGLE_RECORD.name.en,
-        pending: "Shared Care Record",
-        current: "One Record",
-        currentCy: "Un Cofnod",
+        base: SINGLE_RECORD.name,
+        pending: { en: "Shared Care Record", cy: "Un Cofnod" },
+        current: { en: "One Record", cy: "Un Cofnod" },
       },
       {
         field: "colour",
@@ -1109,12 +1156,16 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
     const user = userEvent.setup()
     const rendered = await renderWithProviders({
       authMode: "api",
+      listsAdminRepositoryFor,
       authState: apiConnected(session),
       path: "/dhcw/families",
       repository: repositoryWith(),
       language,
     })
-    await main().findByRole("heading", { level: 3, name: "Single Record" })
+    await main().findByRole("heading", {
+      level: 3,
+      name: SINGLE_RECORD.name[language],
+    })
     return { user, ...rendered }
   }
 
@@ -1193,6 +1244,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
     const user = userEvent.setup()
     const { router } = await renderWithProviders({
       authMode: "api",
+      listsAdminRepositoryFor,
       authState: apiConnected(session),
       path: "/cwm-aur/families",
       repository: repositoryWith(),
@@ -1204,7 +1256,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
         params: { tenantSlug: "dhcw" },
       }),
     )
-    const form = await openChange(user)
+    const form = await openApiChange(user)
     await user.type(form.getByLabelText("Colour"), "0")
 
     await act(() =>
@@ -1223,7 +1275,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
 
   it("returns focus to the Families heading when a form closes once its button has gone with the role", async () => {
     const { user, authClient } = await renderTenantPage(admin)
-    const form = await openAdd(user)
+    const form = await openApiAdd(user)
 
     act(() => {
       authClient.setState(apiConnected(viewer))
@@ -1251,8 +1303,8 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
 
   /** An Admin's addition, started from the page. */
   async function startAddition(user: User) {
-    const form = await openAdd(user)
-    await user.type(form.getByLabelText("Name"), "Dental")
+    const form = await openApiAdd(user)
+    await user.type(form.getByLabelText("English"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796b")
     return {
       form,
@@ -1263,7 +1315,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
 
   /** An Admin's change, started from the page. */
   async function startChange(user: User) {
-    const form = await openChange(user, "Medicines & Diagnostics")
+    const form = await openApiChange(user, "Medicines & Diagnostics")
     await user.clear(form.getByLabelText("Colour"))
     await user.type(form.getByLabelText("Colour"), "#00796b")
     return {
@@ -1285,6 +1337,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
     const user = userEvent.setup()
     const { router } = await renderWithProviders({
       authMode: "api",
+      listsAdminRepositoryFor,
       authState: apiConnected(both),
       path: "/cwm-aur/families",
       repositoryFor: (tenantSlug) => (tenantSlug === "cwm-aur" ? cwmAur : dhcw),
@@ -1339,6 +1392,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
       const user = userEvent.setup()
       const { authClient } = await renderWithProviders({
         authMode: "api",
+        listsAdminRepositoryFor,
         authState: apiConnected(admin),
         path: "/dhcw/families",
         repository: { ...repositoryWith(), [call]: write },
@@ -1369,44 +1423,23 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   )
 })
 
-describe("family change timing copy in API mode (DEF-058 S1)", () => {
-  it("uses neutral timing copy when changing a family with published roadmaps in API mode", async () => {
-    const admin = createTestApiSession({
-      memberships: [{ ...membership, permissions: ["lists:edit"] }],
-    })
-    const user = userEvent.setup()
-    await renderWithProviders({
-      authMode: "api",
-      authState: apiConnected(admin),
-      path: "/dhcw/families",
-      repository: repositoryWith(),
-    })
-
+describe("FamilyForm's name in Google Sheets mode (STY-274 S2)", () => {
+  it("is its English alone, held to what the API can keep, and never its Welsh (ADR-013)", async () => {
+    const repository = repositoryWith()
+    const changeFamily = vi.spyOn(repository, "changeFamily")
+    const { user } = await renderPage(repository)
     const form = await openChange(user)
+    expect(form.getAllByRole("textbox")).toHaveLength(2)
+    expect(form.queryByText(/Welsh/)).not.toBeInTheDocument()
+
     await user.clear(form.getByLabelText("Name"))
-    await user.type(form.getByLabelText("Name"), "Shared Care Record")
+    await user.click(form.getByLabelText("Name"))
+    await user.paste("a".repeat(301))
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
-    const dialog = await findConfirmation()
-    expect(dialog).toHaveTextContent(
-      "Published roadmaps show the change on the public site after its next update.",
+    expect(form.getByLabelText("Name")).toHaveAccessibleDescription(
+      "Error: Use 300 characters or fewer",
     )
-
-    await user.click(
-      within(dialog).getByRole("button", { name: "Change family" }),
-    )
-    expect(await findNotice("status")).toHaveTextContent(
-      "Shared Care Record changed. The public site shows it after its next update.",
-    )
-  })
-})
-
-describe("FamilyForm's name (STY-134 S3, D2)", () => {
-  it("is bounded as the API bounds a family's name", async () => {
-    const { user } = await renderPage()
-
-    const form = await openChange(user)
-
-    expect(form.getByLabelText("Name")).toHaveAttribute("maxlength", "300")
+    expect(changeFamily).not.toHaveBeenCalled()
   })
 })

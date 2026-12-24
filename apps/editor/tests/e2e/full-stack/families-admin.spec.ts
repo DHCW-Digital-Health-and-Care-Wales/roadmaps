@@ -24,7 +24,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
 
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
-  await add.getByLabel("Name").fill(added)
+  await add.getByLabel("English").fill(added)
   await add.getByLabel("Colour").fill("#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
   await expect(main.getByRole("status")).toHaveText(
@@ -35,7 +35,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
 
   await main.getByRole("button", { name: `Change ${added}` }).click()
   const change = page.getByRole("form", { name: `Change ${added}` })
-  await change.getByLabel("Name").fill(renamed)
+  await change.getByLabel("English").fill(renamed)
   await change.getByLabel("Colour").fill("#5b2d8e")
   await change.getByRole("button", { name: "Save changes" }).click()
   await expect(main.getByRole("status")).toHaveText(
@@ -53,11 +53,11 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   const otherMain = other.getByRole("main")
   await otherMain.getByRole("button", { name: "Add a family" }).click()
   const otherAdd = other.getByRole("form", { name: "Add a family" })
-  await otherAdd.getByLabel("Name").fill(`Clinics ${suffix}`)
+  await otherAdd.getByLabel("English").fill(`Clinics ${suffix}`)
   await otherAdd.getByLabel("Colour").fill("#00796b")
   await otherAdd.getByRole("button", { name: "Add family" }).click()
   await expect(otherMain.getByRole("status")).toHaveText(/added/)
-  await late.getByLabel("Name").fill(`clinics ${suffix}`)
+  await late.getByLabel("English").fill(`clinics ${suffix}`)
   await late.getByLabel("Colour").fill("#00796b")
   const refusal = page.waitForResponse(
     (response) =>
@@ -70,6 +70,42 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await expect(late.getByText("Another family has this name")).toBeVisible()
 })
 
+test("an Admin gives a family a Welsh name, changes it and clears it, each kept across a reload (STY-274)", async ({
+  page,
+}) => {
+  const suffix = crypto.randomUUID().slice(0, 8)
+  const english = `Pathology ${suffix}`
+  await page.goto("./#/cwm-aur/families")
+  await signInAs(page, IWAN)
+  const main = page.getByRole("main")
+  const entry = main
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { level: 3, name: english }) })
+  await main.getByRole("button", { name: "Add a family" }).click()
+  const add = page.getByRole("form", { name: "Add a family" })
+  await add.getByLabel("English").fill(english)
+  await add.getByLabel("Welsh (optional)").fill(`Patholeg ${suffix}`)
+  await add.getByLabel("Colour").fill("#a0522d")
+  await add.getByRole("button", { name: "Add family" }).click()
+  await expect(main.getByRole("status")).toHaveText(`${english} added`)
+  await page.reload()
+  await expect(entry).toContainText(`Welsh: Patholeg ${suffix}`)
+
+  const form = page.getByRole("form", { name: `Change ${english}` })
+  for (const { welsh, line } of [
+    { welsh: `Profion ${suffix}`, line: `Welsh: Profion ${suffix}` },
+    { welsh: "", line: "No Welsh name" },
+  ]) {
+    await main.getByRole("button", { name: `Change ${english}` }).click()
+    await form.getByLabel("Welsh (optional)").fill(welsh)
+    // Nothing uses the family yet, as the API's usage says, so nothing is asked.
+    await form.getByRole("button", { name: "Save changes" }).click()
+    await expect(main.getByRole("status")).toHaveText(`${english} changed`)
+    await page.reload()
+    await expect(entry).toContainText(line)
+  }
+})
+
 test("recolouring a family part-way down the list says so in view, where focus goes, and leaves the page where it was, on a desktop and a phone (STY-248)", async ({
   page,
 }) => {
@@ -80,7 +116,7 @@ test("recolouring a family part-way down the list says so in view, where focus g
   const main = page.getByRole("main")
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
-  await add.getByLabel("Name").fill(name)
+  await add.getByLabel("English").fill(name)
   await add.getByLabel("Colour").fill("#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
   const notice = main.getByRole("status")

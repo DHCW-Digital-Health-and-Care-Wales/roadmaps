@@ -19,6 +19,7 @@ export const cy = {
     tryAgain: "Rhoi cynnig arall arni",
     close: "Cau",
     dismiss: "Cau'r neges",
+    contentLanguages: { en: "Saesneg", cy: "Cymraeg" },
     nameList: {
       separator: ", ",
       last: "{{names}} a {{last}}",
@@ -921,6 +922,37 @@ export const cy = {
       },
     },
     familiesLink: "Teuluoedd, categorïau a sefydliadau",
+    sharedLists: {
+      name: "Enw",
+      welshOptional: "Cymraeg (dewisol)",
+      noWelsh: "Dim",
+      confirm: {
+        changesTo: "yn newid i",
+        publishedVersions: "Fersiynau a gyhoeddwyd: {{total, number}}",
+        sharedDrafts: "Drafftiau a rennir: {{total, number}}",
+        privateEdits:
+          "Dydy hyn ddim yn cyfrif golygiadau preifat sydd heb eu cadw i ddrafft a rennir.",
+        published: "Mapiau trywydd wedi'u cyhoeddi",
+        draftsOnly: "Mewn drafftiau a rennir yn unig",
+        notPublished: "Heb eu cyhoeddi",
+        notInDraft: "(ddim yn ei ddrafft a rennir mwyach)",
+        others_zero: "+ {{count, number}} map trywydd arall",
+        others_one: "+ {{count, number}} map trywydd arall",
+        others_two: "+ {{count, number}} fap trywydd arall",
+        others_few: "+ {{count, number}} map trywydd arall",
+        others_many: "+ {{count, number}} map trywydd arall",
+        others_other: "+ {{count, number}} o fapiau trywydd eraill",
+        back: "Yn ôl i olygu",
+      },
+      refused: {
+        description:
+          "Chafodd dim byd ei gadw. Dewiswch pa un i'w gadw ar gyfer pob un, yna cadwch eto.",
+        yours: "Eich newid",
+        theirs: "Gwerth presennol",
+        keepMine: "Cadw fy un i",
+        useTheirs: "Defnyddio'u un nhw",
+      },
+    },
     lists: {
       outOfStep: "Yn wahanol i'w deulu neu gategori",
       familyNotListed: "Teulu heb ei restru",
@@ -2346,10 +2378,9 @@ export const cy = {
         "Doedd dim modd adnewyddu'r teuluoedd, y categorïau a'r sefydliadau",
       heading: "Teuluoedd",
       readOnly: "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
-      welshName: "Cymraeg: <name />",
+      otherName: "Saesneg: <name />",
       noWelshName: "Dim enw Cymraeg",
       noRoadmaps: "Dim mapiau trywydd",
-      published: "Wedi'i gyhoeddi",
       change: "Newid",
       add: "Ychwanegu teulu",
       tab: "{{name}} ({{total, number}})",
@@ -2376,32 +2407,25 @@ export const cy = {
       confirm: {
         title: "Newid <name /> ar ei fapiau trywydd?",
         roadmaps_zero: "Does ganddo ddim mapiau trywydd nawr.",
-        roadmaps_one: "Mae hyn yn newid {{count, number}} map trywydd:",
-        roadmaps_two: "Mae hyn yn newid y ddau fap trywydd:",
-        roadmaps_few: "Mae hyn yn newid y {{count, number}} map trywydd:",
-        roadmaps_many: "Mae hyn yn newid y {{count, number}} map trywydd:",
+        roadmaps_one: "Mae hyn yn newid {{count, number}} map trywydd.",
+        roadmaps_two: "Mae hyn yn newid y ddau fap trywydd.",
+        roadmaps_few: "Mae hyn yn newid y {{count, number}} map trywydd.",
+        roadmaps_many: "Mae hyn yn newid y {{count, number}} map trywydd.",
         roadmaps_other:
-          "Mae hyn yn newid pob un o'r {{count, number}} map trywydd:",
+          "Mae hyn yn newid pob un o'r {{count, number}} map trywydd.",
         public:
           "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
         publicApi:
           "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         notPublic:
           "Does dim un ohonyn nhw wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+        notPublicApi:
+          "Does dim fersiwn a gyhoeddwyd yn defnyddio'r teulu hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
         membersChanged:
           "Mae'r mapiau trywydd yn y teulu hwn wedi newid. Gwiriwch nhw eto.",
         action: "Newid y teulu",
-        back: "Yn ôl i olygu",
       },
-      refused: {
-        title: "Mae rhywun arall wedi newid y teulu hwn",
-        description:
-          "Chafodd dim byd ei gadw. Dewiswch pa un i'w gadw ar gyfer pob un, yna cadwch eto.",
-        yours: "Eich newid",
-        theirs: "Gwerth presennol",
-        keepMine: "Cadw fy un i",
-        useTheirs: "Defnyddio'u un nhw",
-      },
+      refused: { title: "Mae rhywun arall wedi newid y teulu hwn" },
       notice: {
         added: "<name /> wedi'i ychwanegu",
         changed: "<name /> wedi'i newid",

@@ -6,6 +6,7 @@ export { ApiRoadmapAssignmentsRepository } from "./api-roadmap-assignments-repos
 export { ApiRoadmapRepository } from "./api-roadmap-repository"
 export { ApiRoadmapScratchRepository } from "./api-roadmap-scratch-repository"
 export { ApiRoadmapSnapshotsRepository } from "./api-roadmap-snapshots-repository"
+export { ApiTenantListsAdminRepository } from "./api-tenant-lists-admin-repository"
 export {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,

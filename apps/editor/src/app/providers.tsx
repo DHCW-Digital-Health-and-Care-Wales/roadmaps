@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { AuthClient } from "@/domain/auth/auth-client"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import type { RoadmapSnapshotsRepositoryFor } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type { TenantListsAdminRepositoryFor } from "@/domain/roadmap/tenant-lists-admin-repository"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
@@ -23,6 +24,7 @@ import {
 import type { HeldState } from "@/features/roadmaps/editing/held-state"
 import { HeldStateContext } from "@/features/roadmaps/editing/held-state-context"
 import { PendingChangesProvider } from "@/features/roadmaps/editing/pending-changes-provider"
+import { ListsAdminRepositoryProvider } from "@/features/roadmaps/lists-admin-repository-context"
 import {
   RoadmapRepositoryProvider,
   type RoadmapRepositoryFor,
@@ -41,6 +43,8 @@ export interface AppServices {
   readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
   /** A tenant's snapshots repository; none in Sheets mode or outside a tenant (STY-229 D1). */
   readonly snapshotsRepositoryFor: RoadmapSnapshotsRepositoryFor
+  /** What changing a tenant's shared lists needs; none in Sheets mode or outside a tenant (STY-274). */
+  readonly listsAdminRepositoryFor: TenantListsAdminRepositoryFor
   /** A tenant's members repository; none in Sheets mode or outside a tenant (STY-113 D10). */
   readonly membersRepositoryFor: MembersRepositoryFor
   /** A tenant's roadmap assignments repository; none in Sheets mode or outside a tenant (STY-168 D5). */
@@ -81,26 +85,30 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                   <SnapshotsRepositoryProvider
                     repositoryFor={services.snapshotsRepositoryFor}
                   >
-                    <MembersRepositoryProvider
-                      repositoryFor={services.membersRepositoryFor}
+                    <ListsAdminRepositoryProvider
+                      repositoryFor={services.listsAdminRepositoryFor}
                     >
-                      <AssignmentsRepositoryProvider
-                        repositoryFor={services.assignmentsRepositoryFor}
+                      <MembersRepositoryProvider
+                        repositoryFor={services.membersRepositoryFor}
                       >
-                        <HeldStateContext value={services.heldState}>
-                          <PendingChangesProvider>
-                            <WriteHoldProvider
-                              store={services.heldState.writeHold}
-                            >
-                              <AppInfoProvider info={services.appInfo}>
-                                {children}
-                              </AppInfoProvider>
-                              <SessionWarning />
-                            </WriteHoldProvider>
-                          </PendingChangesProvider>
-                        </HeldStateContext>
-                      </AssignmentsRepositoryProvider>
-                    </MembersRepositoryProvider>
+                        <AssignmentsRepositoryProvider
+                          repositoryFor={services.assignmentsRepositoryFor}
+                        >
+                          <HeldStateContext value={services.heldState}>
+                            <PendingChangesProvider>
+                              <WriteHoldProvider
+                                store={services.heldState.writeHold}
+                              >
+                                <AppInfoProvider info={services.appInfo}>
+                                  {children}
+                                </AppInfoProvider>
+                                <SessionWarning />
+                              </WriteHoldProvider>
+                            </PendingChangesProvider>
+                          </HeldStateContext>
+                        </AssignmentsRepositoryProvider>
+                      </MembersRepositoryProvider>
+                    </ListsAdminRepositoryProvider>
                   </SnapshotsRepositoryProvider>
                 </RoadmapRepositoryProvider>
               </ReconnectDialogProvider>

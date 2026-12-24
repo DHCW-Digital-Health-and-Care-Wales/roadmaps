@@ -1,10 +1,10 @@
 # STY-274: Edit Welsh family names with usage-backed confirmation, and share the list controls
 
-- **Status**: Proposed — split from `STY-248` S2 and part of S1 (owner, 2026-12-24); follows `STY-248` and `STY-273`
+- **Status**: Done — delivered in the PR below; split from `STY-248` S2 and part of S1 (owner, 2026-12-24)
 - **Type**: Feature + Refactor + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard, Done — side-panel add, change, confirm and conflict steps, section tabs and `PinnedFoot` notices), [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — paired `name` on `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard, Done — side-panel add, change, confirm and conflict steps, section tabs and `PinnedFoot` notices), [STY-273](../EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — paired `name` on `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -86,6 +86,61 @@ Audited at `a7f20924e` (moved from `STY-248`, whose decisions the labels below c
 
 ## Out of scope
 
-- Moving family forms onto the side panel, section tabs and `PinnedFoot` notices ([STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
-- Editing Categories ([STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
+- Moving family forms onto the side panel, section tabs and `PinnedFoot` notices ([STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
+- Editing Categories ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](../../EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
 - Google Sheets Welsh family name editing (`ADR-013`), and retiring families (`IDA-004`).
+
+## Delivery
+
+**What the editor writes** (`README.md`, _What the editor writes_): API mode now writes the
+optional `families.name_cy` through `POST` and `PATCH /families`. The shared data format is
+unchanged, and the public site shows a changed Welsh family name on its next read, with no
+roadmap republished. Google Sheets writes are unchanged (`ADR-013`), and so is the API.
+
+### Departures
+
+- **A name over 300 characters is now an error beside the field, in both modes**, no longer
+  cut off by the input's `maxlength`, which counts UTF-16 units and not code points.
+- **`nameCy` in S2 is one paired `name`** (D3), so a conflict in either language shows one
+  card with both. `Keep mine` keeps the caller's own changed languages over the current ones.
+- **The shared confirmation and conflict review serve Google Sheets mode too**. There the
+  confirmation still counts from cached `roadmaps`, now under `Published roadmaps` and
+  `Not published`, and shows what changes. The bilingual fieldset is API mode's alone.
+- **A `404` closes the panel only once the families, read again, no longer list the family.**
+  If that read fails, or still lists it, the failure shows and what was typed stays.
+- **Some tests sit lower than _Tests_ says**: the usage read's mechanics in a hook test, not
+  the page's; the confirmation and conflict review through the family components that use
+  them; and the `403` and `404` mapping in `api-error.ts`'s own tests, not again for this read.
+- **The full-stack spec keeps to one family per test**, as `cwm-aur` is shared by specs
+  running beside it. The usage confirmation and conflicts run in the API-mode axe journey and
+  the page tests, with answers served by the test.
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/`.
+
+- **`TenantListsAdminRepository`** (`domain/roadmap/tenant-lists-admin-repository.ts`) comes
+  from `useListsAdminRepository(tenantSlug)` and is `null` in Google Sheets mode. Tests get
+  `null` too unless `renderWithProviders` is given `listsAdminRepositoryFor`.
+- **`useUsageImpact`** (`features/roadmaps/shared-lists/use-usage-impact.ts`) takes whether
+  the panel is open, and its `read` takes an entry's id, its list's query and its usage read.
+  It gives up as the panel closes or its tenant's page goes, calls `onGone` only when the
+  list, read again, no longer has the entry, and reads the roadmap list once more when it
+  doesn't name every id. `affectsNothing(impact)` says to save without asking.
+- **`ListChangeConfirmation`**, **`ListConflictReview`**, **`BilingualFieldset`** and
+  **`EntryNames`** (`features/roadmaps/shared-lists/`) take their list's own words as props;
+  words common to every list are under `roadmaps.sharedLists`. `LanguageTag` is in
+  `components/layout/`.
+- **`useChangeFamily` marks the tenant's `"snapshots"` stale** (`invalidateTenantSnapshots`)
+  as saved versions show a list's current names. A category or organisation write needs the same.
+
+### Scenario evidence
+
+Paths are from `apps/editor/`.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `src/features/roadmaps/shared-lists/`; `src/features/roadmaps/families/family-change-confirmation.test.tsx` and `family-conflict-review.test.tsx`; `src/features/roadmaps/pages/families-page.test.tsx`                                                                     |
+| S2 ✅    | `src/domain/roadmap/family-changes.test.ts`; `src/infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `src/features/roadmaps/pages/families-page-usage.test.tsx`; for Google Sheets, `families-page.test.tsx` and `google-sheets-roadmap-repository.test.ts` |
+| S3 ✅    | `src/features/roadmaps/shared-lists/use-usage-impact.test.ts`; `families-page-usage.test.tsx`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`                                                                                                  |
+| S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `src/styles/contrast.test.ts`; `tests/e2e/full-stack/families-admin.spec.ts`; `tests/e2e/families.spec.ts`; `ADR-008` _STY-274 amendments_; before/after screenshots in the PR                                                       |

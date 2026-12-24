@@ -14,12 +14,14 @@ import type { Category } from "@/domain/roadmap/category"
 import { isHexColour } from "@/domain/roadmap/colour"
 import type { Family } from "@/domain/roadmap/family"
 import {
+  changedFamilyFields,
   checkFamilyInput,
   fieldChange,
   type FamilyEdit,
   type FamilyInput,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import { AppError } from "@/lib/errors"
@@ -65,6 +67,11 @@ const zFamilyConflictParams = z.object({
     )
     .check(z.minLength(1), z.maxLength(2)),
 })
+
+/** A name as the API takes it: `null` for no Welsh. */
+function toNameRequest({ en, cy }: LocalisedText) {
+  return { en, cy: cy || null }
+}
 
 /**
  * What a refused family addition came to: its name in use, or the tenant at its limit of
@@ -192,7 +199,7 @@ export async function addFamily(
 
   const body: CreateFamilyRequest = {
     id: createUuid7(),
-    name: { en: input.name, cy: null },
+    name: toNameRequest(input.name),
     colour: input.colour,
   }
   return settleFamilyWrite(
@@ -211,15 +218,15 @@ export async function changeFamily(
   unchecked: FamilyEdit,
   { signal }: RepositoryReadOptions = {},
 ): Promise<FamilyOutcome> {
-  const { family, changes } = unchecked
+  const { family } = unchecked
   const { input, problems } = checkFamilyInput(
-    {
-      name: changes.name ?? family.name.en,
-      colour: changes.colour ?? family.colour,
-    },
+    { name: family.name, colour: family.colour, ...unchecked.changes },
     [],
     family,
   )
+  // The fields changed, as the API keeps them; a name's language left as it was goes back
+  // as read, which the API leaves as it is stored.
+  const changes = changedFamilyFields(family, input)
   if (
     Object.keys(problems).length > 0 ||
     (changes.name === undefined && changes.colour === undefined)
@@ -230,23 +237,17 @@ export async function changeFamily(
   }
   signal?.throwIfAborted()
 
-  // The fields changed, as the API keeps them: trimmed, the colour lower case.
-  const edit: FamilyEdit = { ...unchecked, changes: {} }
   const body: ChangeFamilyRequest = {}
   if (changes.name !== undefined) {
-    edit.changes.name = input.name
-    // The editor has no Welsh field yet (STY-274): the Welsh name goes back as read,
-    // which the API leaves as it is stored.
-    const cy = family.name.cy || null
     body.name = {
-      base: { en: family.name.en, cy },
-      value: { en: input.name, cy },
+      base: toNameRequest(family.name),
+      value: toNameRequest(changes.name),
     }
   }
   if (changes.colour !== undefined) {
-    edit.changes.colour = input.colour
-    body.colour = { base: family.colour, value: input.colour }
+    body.colour = { base: family.colour, value: changes.colour }
   }
+  const edit: FamilyEdit = { ...unchecked, changes }
 
   return settleFamilyWrite(
     (idempotencyKey) =>

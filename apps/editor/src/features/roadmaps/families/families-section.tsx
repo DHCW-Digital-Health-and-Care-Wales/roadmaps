@@ -11,6 +11,7 @@ import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
 import { useFocusNoticeOnClose } from "../editing/use-focus-notice-on-close"
 import { useFamilyWriting } from "../hooks/use-family-changes"
+import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { AddFamilyForm } from "./add-family-form"
 import { ChangeFamilyForm } from "./change-family-form"
@@ -57,7 +58,9 @@ function openerId(editing: Editing): string {
  */
 export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
   const { t } = useTranslation()
-  const mayEdit = useTenantPermission(use(RoadmapScopeContext), "lists:edit")
+  const tenantSlug = use(RoadmapScopeContext)
+  const mayEdit = useTenantPermission(tenantSlug, "lists:edit")
+  const bilingual = useListsAdminRepository(tenantSlug) !== null
   // Kept once the panel closes, which it shows until it has slid away.
   const [editing, setEditing] = useState<Opening | null>(null)
   const [open, setOpen] = useState(false)
@@ -101,12 +104,13 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
       onDone: close,
     }
     return opening.kind === "add" ? (
-      <AddFamilyForm key={opening.count} {...form} />
+      <AddFamilyForm key={opening.count} bilingual={bilingual} {...form} />
     ) : (
       <ChangeFamilyForm
         key={opening.count}
         family={opening.family}
         roadmaps={roadmaps}
+        open={open}
         {...form}
       />
     )

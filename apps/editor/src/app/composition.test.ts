@@ -74,6 +74,8 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.scratchRepositoryFor(null)).toBeNull()
     expect(services.snapshotsRepositoryFor("dhcw")).toBeNull()
     expect(services.snapshotsRepositoryFor(null)).toBeNull()
+    expect(services.listsAdminRepositoryFor("dhcw")).toBeNull()
+    expect(services.listsAdminRepositoryFor(null)).toBeNull()
     expect(services.heldState.scratchSync.controllerFor("dhcw", "a")).toBeNull()
   })
 })
@@ -228,6 +230,35 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(
       await cwmAur?.getSnapshot({ itemsLocation: roadmapUuid }, snapshotUuid),
     ).toMatchObject({ status: "loaded", snapshot: { note: "from cwm-aur" } })
+  })
+
+  it("reads what uses each tenant's families through that tenant's one lists admin repository, and none outside a tenant (STY-274)", async () => {
+    const familyId = "c0ffee00-0000-4000-8000-000000000061"
+    const uuids: Record<string, string> = {
+      dhcw: "c0ffee00-0000-4000-8000-000000000071",
+      "cwm-aur": "c0ffee00-0000-4000-8000-000000000072",
+    }
+    server.use(
+      http.get(
+        `/api/v1/tenants/:tenantSlug/families/${familyId}/usage`,
+        ({ params }) =>
+          HttpResponse.json({
+            draftRoadmapIds: [uuids[String(params.tenantSlug)]],
+            publishedRoadmapIds: [],
+          }),
+      ),
+    )
+    const { listsAdminRepositoryFor } = await composeSignedIn()
+
+    expect(listsAdminRepositoryFor(null)).toBeNull()
+    expect(listsAdminRepositoryFor("dhcw")).toBe(
+      listsAdminRepositoryFor("dhcw"),
+    )
+    for (const [tenantSlug, uuid] of Object.entries(uuids)) {
+      expect(
+        await listsAdminRepositoryFor(tenantSlug)?.getFamilyUsage(familyId),
+      ).toEqual({ draftRoadmapIds: [uuid], publishedRoadmapIds: [] })
+    }
   })
 
   it("wires one scratch repository per tenant sharing that tenant's items revisions, isolated across tenants and cleared on sign-out (STY-225 S2, ADR-018)", async () => {

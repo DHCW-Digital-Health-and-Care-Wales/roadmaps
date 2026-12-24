@@ -1,23 +1,29 @@
 import { TriangleAlertIcon } from "lucide-react"
-import { useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import { LanguageTag } from "@/components/layout/language-tag"
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { DialogFooter, DialogTextBody } from "@/components/ui/dialog"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { useSessionAction } from "@/features/auth/session-action"
+import type { FamilyInput } from "@/domain/roadmap/family-changes"
+import type { Family } from "@/domain/roadmap/family"
+import { CONTENT_LANGUAGES } from "@/domain/roadmap/localised-text"
 
-import { ContentText } from "../components/content-text"
 import { usePublishTimingKey } from "../publish-timing-key"
+import { countOf, type ChangeImpact } from "../shared-lists/change-impact"
+import { EntryNameIn } from "../shared-lists/entry-name"
+import {
+  ListChangeConfirmation,
+  type ChangedField,
+} from "../shared-lists/list-change-confirmation"
 import { FamiliesUnavailable } from "./families-unavailable"
 
 export interface FamilyChangeConfirmationProps {
   /** The id of the panel's title. */
   labelledBy: string
-  /** The roadmaps the change rewrites: a new list is a new question, shown from its top. */
-  members: readonly Roadmap[]
+  /** Whether names are in both languages, each tagged with its own (API mode). */
+  bilingual: boolean
+  family: Family
+  changes: Partial<FamilyInput>
+  impact: ChangeImpact
   /** Whether a re-read found these roadmaps different from those confirmed (S8). */
   membersChanged: boolean
   busy: boolean
@@ -27,15 +33,13 @@ export interface FamilyChangeConfirmationProps {
   onBack: () => void
 }
 
-/**
- * The panel's step before a change that rewrites roadmaps, naming each and marking those
- * published, and when the public site shows it (S3). Says nothing about Welsh (S9).
- * "Back to edit" returns to the form and writes nothing. Confirmed after the session has
- * expired, it asks to reconnect first, then saves (STY-057).
- */
+/** The panel's step before a family change that affects roadmaps (S3). */
 export function FamilyChangeConfirmation({
   labelledBy,
-  members,
+  bilingual,
+  family,
+  changes,
+  impact,
   membersChanged,
   busy,
   available,
@@ -44,75 +48,89 @@ export function FamilyChangeConfirmation({
 }: FamilyChangeConfirmationProps) {
   const { t } = useTranslation()
   const timingKey = usePublishTimingKey()
-  const published = members.some((roadmap) => roadmap.published)
-  const confirm = useSessionAction(onConfirm)
-  const bodyRef = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = 0
-  }, [members])
+  const published = countOf(impact.published)
+  const total = published + countOf(impact.unpublished)
+  const changedFields = useChangedFields(family, changes, bilingual)
+  const notPublicKey = impact.usage
+    ? "roadmaps.families.confirm.notPublicApi"
+    : "roadmaps.families.confirm.notPublic"
 
   return (
-    <>
-      <DialogTextBody ref={bodyRef} aria-labelledby={labelledBy}>
-        {!available && <FamiliesUnavailable role="alert" />}
-        {membersChanged && (
-          <Alert variant="warning">
-            <TriangleAlertIcon aria-hidden="true" />
-            <AlertContent>
-              <AlertDescription>
-                {t("roadmaps.families.confirm.membersChanged")}
-              </AlertDescription>
-            </AlertContent>
-          </Alert>
-        )}
+    <ListChangeConfirmation
+      labelledBy={labelledBy}
+      changes={changedFields}
+      impact={impact}
+      notice={
+        <>
+          {!available && <FamiliesUnavailable role="alert" />}
+          {membersChanged && (
+            <Alert variant="warning">
+              <TriangleAlertIcon aria-hidden="true" />
+              <AlertContent>
+                <AlertDescription>
+                  {t("roadmaps.families.confirm.membersChanged")}
+                </AlertDescription>
+              </AlertContent>
+            </Alert>
+          )}
+        </>
+      }
+      confirmLabel={t("roadmaps.families.confirm.action")}
+      busy={busy}
+      available={available}
+      onConfirm={onConfirm}
+      onBack={onBack}
+    >
+      {impact.usage === null && (
+        <p>{t("roadmaps.families.confirm.roadmaps", { count: total })}</p>
+      )}
+      {total > 0 && (
         <p>
-          {t("roadmaps.families.confirm.roadmaps", { count: members.length })}
+          {t(
+            published > 0
+              ? timingKey("roadmaps.families.confirm.public")
+              : notPublicKey,
+          )}
         </p>
-        {members.length > 0 && (
-          <>
-            <ul className="flex list-disc flex-col gap-1.5 pl-5">
-              {members.map((roadmap) => (
-                <li key={roadmap.id} className="wrap-anywhere">
-                  <span className="font-bold">
-                    <ContentText value={roadmap.title} />
-                  </span>
-                  {roadmap.published && (
-                    <>
-                      {" "}
-                      <Badge variant="info">
-                        {t("roadmaps.families.published")}
-                      </Badge>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <p>
-              {t(
-                published
-                  ? timingKey("roadmaps.families.confirm.public")
-                  : "roadmaps.families.confirm.notPublic",
-              )}
-            </p>
-          </>
-        )}
-      </DialogTextBody>
-      <DialogFooter>
-        <Button
-          disabled={busy || !available}
-          focusableWhenDisabled
-          aria-busy={busy}
-          onClick={(event) => {
-            confirm(event.currentTarget)
-          }}
-        >
-          {t("roadmaps.families.confirm.action")}
-        </Button>
-        <Button variant="secondary" disabled={busy} onClick={onBack}>
-          {t("roadmaps.families.confirm.back")}
-        </Button>
-      </DialogFooter>
-    </>
+      )}
+    </ListChangeConfirmation>
   )
+}
+
+/** Each value changed, before and after: a name's languages apart, tagged if `bilingual`. */
+function useChangedFields(
+  family: Family,
+  { name, colour }: Partial<FamilyInput>,
+  bilingual: boolean,
+): ChangedField[] {
+  const { t } = useTranslation()
+  const names = CONTENT_LANGUAGES.filter(
+    (language) =>
+      name !== undefined && name[language] !== family.name[language],
+  )
+  return [
+    ...names.map((language) => ({
+      key: `name-${language}`,
+      field: bilingual ? (
+        <>
+          {t("roadmaps.sharedLists.name")}{" "}
+          <LanguageTag language={language} named />
+        </>
+      ) : (
+        t("roadmaps.families.form.name")
+      ),
+      from: <EntryNameIn name={family.name} language={language} />,
+      to: name && <EntryNameIn name={name} language={language} />,
+    })),
+    ...(colour === undefined
+      ? []
+      : [
+          {
+            key: "colour",
+            field: t("roadmaps.families.form.colour"),
+            from: family.colour,
+            to: colour,
+          },
+        ]),
+  ]
 }

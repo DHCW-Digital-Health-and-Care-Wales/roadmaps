@@ -454,8 +454,8 @@ only:
 - to add a family: a new `Families` row after the last row in use, with an `ID` in the
   `Item ID` format, the `Name` as typed, trimmed with each inner run of white space one
   space, and the `Colour` in lower case, its `Name (cy)` left blank, appended by Google
-  so a family a co-lead added meanwhile is kept. A new or changed `Name` holding a
-  character that can't be seen is refused;
+  so a family a co-lead added meanwhile is kept. A new or changed `Name` over 300
+  characters, or holding a character that can't be seen, is refused;
 - to rename or recolour one: its `Families` row's `Name` (written as a new family's is)
   or `Colour`, whichever changed (a `Name` left as read is not rewritten), and on the
   index row of each roadmap in the family (linked by ID, or by name if it has no ID) its

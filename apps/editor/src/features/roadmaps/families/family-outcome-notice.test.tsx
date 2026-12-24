@@ -3,6 +3,7 @@ import { createRef } from "react"
 import { describe, expect, it } from "vitest"
 
 import type { AuthMode } from "@/domain/auth/auth-client"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
 import type { Language } from "@/i18n"
@@ -16,12 +17,13 @@ function renderNotice(
   kind: "added" | "changed" | "changedPublic",
   language: Language,
   mode: AuthMode,
+  name: LocalisedText,
 ) {
   renderWithI18n(
     <AuthProvider client={createFakeAuthClient(connected, { mode })}>
       <FamilyOutcomeNotice
         ref={createRef()}
-        notice={{ kind, name: "Single Record" }}
+        notice={{ kind, name }}
         onDismiss={() => undefined}
       />
     </AuthProvider>,
@@ -30,21 +32,47 @@ function renderNotice(
   return screen.getByRole("status")
 }
 
-describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1)", () => {
-  it.each<
-    ["added" | "changed" | "changedPublic", Language, AuthMode, string[]]
-  >([
-    ["added", "cy", "sheets", ["en: Single Record"]],
-    ["changed", "cy", "sheets", ["en: Single Record"]],
-    ["changedPublic", "cy", "sheets", ["en: Single Record"]],
-    ["changedPublic", "cy", "api", ["en: Single Record"]],
-    ["added", "en", "sheets", []],
-  ])(
-    "marks the family's English name, %s in %s (%s mode)",
-    (kind, language, mode, expected) => {
-      const notice = renderNotice(kind, language, mode)
+const PAIRED = { en: "Single Record", cy: "Cofnod Sengl" }
+const ENGLISH_ONLY = { en: "Single Record", cy: "" }
 
-      expect(notice).toHaveTextContent("Single Record")
+// Since STY-274 a notice names the family in the interface's language, where DEF-033's
+// always gave its English: only English shown for want of Welsh is still marked.
+describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
+  it.each<
+    [
+      "added" | "changed" | "changedPublic",
+      Language,
+      AuthMode,
+      LocalisedText,
+      string,
+      string[],
+    ]
+  >([
+    [
+      "added",
+      "cy",
+      "sheets",
+      ENGLISH_ONLY,
+      "Single Record",
+      ["en: Single Record"],
+    ],
+    ["changed", "cy", "sheets", PAIRED, "Cofnod Sengl", []],
+    ["changedPublic", "cy", "sheets", PAIRED, "Cofnod Sengl", []],
+    [
+      "changedPublic",
+      "cy",
+      "api",
+      ENGLISH_ONLY,
+      "Single Record",
+      ["en: Single Record"],
+    ],
+    ["added", "en", "sheets", PAIRED, "Single Record", []],
+  ])(
+    "names the family in the interface's language, %s in %s (%s mode)",
+    (kind, language, mode, name, shown, expected) => {
+      const notice = renderNotice(kind, language, mode, name)
+
+      expect(notice).toHaveTextContent(shown)
       expect(marked(notice)).toEqual(expected)
     },
   )

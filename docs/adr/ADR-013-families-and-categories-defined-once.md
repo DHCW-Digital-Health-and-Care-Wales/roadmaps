@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
   ADR-012
-- Date: 2026-11-12 (last amended 2026-11-14, STY-040)
+- Date: 2026-11-12 (last amended 2026-12-24, STY-274)
 
 ## Context
 
@@ -61,6 +61,11 @@ their own and a roadmap points at them by key.
 name, or `Template`'s, whether or not the tab exists. A family or category chosen for a
 new roadmap is copied to its row as a publish copies one, and one no longer in its list
 refuses the add.
+
+### STY-274 amendment
+
+"Editing Welsh names comes later" becomes: API mode edits a family's Welsh name with its
+English one (ADR-008, _STY-274 amendments_). Google Sheets mode still never does.
 
 ## Consequences
 

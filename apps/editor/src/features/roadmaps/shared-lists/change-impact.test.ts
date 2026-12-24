@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest"
+
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+
+import {
+  affectsNothing,
+  membersImpact,
+  namesEvery,
+  usageImpact,
+} from "./change-impact"
+
+/** A roadmap whose slug is not where its items are kept, which the API's ids name. */
+const roadmap = (id: string, published: boolean) =>
+  createTestRoadmap(id, id, { itemsLocation: `uuid-of-${id}`, published })
+const a = roadmap("a", false)
+const b = roadmap("b", true)
+const c = roadmap("c", true)
+
+describe("usageImpact (STY-248 D7, D12)", () => {
+  it("puts each roadmap in one group by the ids alone, whatever its `published`", () => {
+    const impact = usageImpact(
+      {
+        draftRoadmapIds: ["uuid-of-a", "uuid-of-b"],
+        publishedRoadmapIds: ["uuid-of-a", "uuid-of-c"],
+      },
+      [a, b, c],
+    )
+
+    expect(impact.published).toEqual({ roadmaps: [a, c], others: 0 })
+    expect(impact.unpublished).toEqual({ roadmaps: [b], others: 0 })
+    expect(impact.usage).toEqual({ drafts: 2, notInDraft: new Set([c]) })
+  })
+
+  it("counts an id no roadmap has in the group it belongs to, never matching a slug", () => {
+    const impact = usageImpact(
+      { draftRoadmapIds: ["a", "x"], publishedRoadmapIds: ["x", "y", "b"] },
+      [a, b, c],
+    )
+
+    expect(impact.published).toEqual({ roadmaps: [], others: 3 })
+    expect(impact.unpublished).toEqual({ roadmaps: [], others: 1 })
+    expect(affectsNothing(impact)).toBe(false)
+  })
+
+  it("affects nothing when nothing uses the entry", () => {
+    expect(
+      affectsNothing(
+        usageImpact({ draftRoadmapIds: [], publishedRoadmapIds: [] }, [a]),
+      ),
+    ).toBe(true)
+  })
+})
+
+describe("namesEvery", () => {
+  it.each([
+    [["uuid-of-a"], ["uuid-of-b"], true],
+    [["uuid-of-a", "uuid-of-x"], [], false],
+    [[], ["a"], false],
+  ])("of drafts %j and published %j is %s", (drafts, published, expected) => {
+    expect(
+      namesEvery({ draftRoadmapIds: drafts, publishedRoadmapIds: published }, [
+        a,
+        b,
+      ]),
+    ).toBe(expected)
+  })
+})
+
+describe("membersImpact", () => {
+  it("splits a spreadsheet's roadmaps by whether each is published", () => {
+    expect(membersImpact([a, b, c])).toEqual({
+      published: { roadmaps: [b, c], others: 0 },
+      unpublished: { roadmaps: [a], others: 0 },
+      usage: null,
+    })
+  })
+})

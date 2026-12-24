@@ -1,106 +1,59 @@
-import { TriangleAlertIcon } from "lucide-react"
-import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DismissibleNotice } from "@/components/layout/dismissible-notice"
-import { Button } from "@/components/ui/button"
-import { DialogBody, DialogClose, DialogFooter } from "@/components/ui/dialog"
 import type { FamilyConflict } from "@/domain/roadmap/family-changes"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import { WrittenText } from "../components/content-text"
+import { EntryNames } from "../shared-lists/entry-name"
+import { ListConflictReview } from "../shared-lists/list-conflict-review"
 
 export interface FamilyConflictReviewProps {
   conflicts: readonly FamilyConflict[]
+  /** Whether a name is shown in both languages: API mode only (ADR-013, STY-274). */
+  bilingual: boolean
   onKeepMine: (conflict: FamilyConflict) => void
   onUseTheirs: (conflict: FamilyConflict) => void
 }
 
-/**
- * The panel's step for a change someone else's stopped (S5): each field they changed
- * beside this one, to keep or give up one by one, each choice applied as it is made
- * (STY-248 D9). Nothing was written.
- */
+/** The panel's step for a family change someone else's stopped (S5). */
 export function FamilyConflictReview({
   conflicts,
+  bilingual,
   onKeepMine,
   onUseTheirs,
 }: FamilyConflictReviewProps) {
   const { t } = useTranslation()
+  const shownName = (name: LocalisedText) =>
+    bilingual ? (
+      <EntryNames name={name} />
+    ) : (
+      <WrittenText written="en" text={name.en} />
+    )
   return (
-    <>
-      <DialogBody>
-        <DismissibleNotice
-          role="alert"
-          variant="warning"
-          Icon={TriangleAlertIcon}
-          title={t("roadmaps.families.refused.title")}
-        >
-          <p>{t("roadmaps.families.refused.description")}</p>
-          <ul className="mb-4 flex flex-col gap-4">
-            {conflicts.map((conflict) => {
-              const field = t(`roadmaps.families.form.${conflict.field}`)
-              // The name being changed is the English one; a colour is in no language.
-              const shown = (value: string) =>
-                conflict.field === "name" ? (
-                  <WrittenText written="en" text={value} />
-                ) : (
-                  value
-                )
-              return (
-                <li
-                  key={conflict.field}
-                  className="flex flex-col gap-3 border-t border-border pt-4"
-                >
-                  <p className="font-bold">{field}</p>
-                  <dl className="grid gap-3 sm:grid-cols-2">
-                    <ConflictValue
-                      label={t("roadmaps.families.refused.yours")}
-                      value={shown(conflict.pending)}
-                    />
-                    <ConflictValue
-                      label={t("roadmaps.families.refused.theirs")}
-                      value={shown(conflict.current)}
-                    />
-                  </dl>
-                  <div className="flex flex-wrap gap-3">
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        onKeepMine(conflict)
-                      }}
-                    >
-                      {t("roadmaps.families.refused.keepMine")}{" "}
-                      <span className="sr-only">{field}</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        onUseTheirs(conflict)
-                      }}
-                    >
-                      {t("roadmaps.families.refused.useTheirs")}{" "}
-                      <span className="sr-only">{field}</span>
-                    </Button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </DismissibleNotice>
-      </DialogBody>
-      <DialogFooter>
-        <DialogClose>{t("common.cancel")}</DialogClose>
-      </DialogFooter>
-    </>
-  )
-}
-
-function ConflictValue({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border border-border bg-card p-3">
-      <dt className="font-bold">{label}</dt>
-      <dd className="wrap-anywhere">{value}</dd>
-    </div>
+    <ListConflictReview
+      title={t("roadmaps.families.refused.title")}
+      conflicts={conflicts.map((conflict) => ({
+        key: conflict.field,
+        ...(conflict.field === "name"
+          ? {
+              field: bilingual
+                ? t("roadmaps.sharedLists.name")
+                : t("roadmaps.families.form.name"),
+              yours: shownName(conflict.pending),
+              theirs: shownName(conflict.current),
+            }
+          : {
+              field: t("roadmaps.families.form.colour"),
+              yours: conflict.pending,
+              theirs: conflict.current,
+            }),
+        onKeepMine: () => {
+          onKeepMine(conflict)
+        },
+        onUseTheirs: () => {
+          onUseTheirs(conflict)
+        },
+      }))}
+    />
   )
 }

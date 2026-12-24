@@ -1,0 +1,90 @@
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { ListEntryUsage } from "@/domain/roadmap/tenant-lists-admin-repository"
+
+/** Roadmaps a change to a list's entry affects in one way. */
+export interface AffectedRoadmaps {
+  readonly roadmaps: readonly Roadmap[]
+  /** How many more there are, which couldn't be named. */
+  readonly others: number
+}
+
+/** What a change to an entry of a shared list affects, each roadmap in one group. */
+export interface ChangeImpact {
+  /** Those the public site shows the change on. */
+  readonly published: AffectedRoadmaps
+  /** The rest: in shared drafts only or, in Google Sheets mode, not published. */
+  readonly unpublished: AffectedRoadmaps
+  /** API mode's usage, which counts published versions and shared drafts apart. */
+  readonly usage: {
+    readonly drafts: number
+    /** Of `published`, those whose shared draft no longer uses the entry. */
+    readonly notInDraft: ReadonlySet<Roadmap>
+  } | null
+}
+
+export function countOf({ roadmaps, others }: AffectedRoadmaps): number {
+  return roadmaps.length + others
+}
+
+/** Whether nothing uses the entry, so a change to it needs no confirmation. */
+export function affectsNothing({ published, unpublished }: ChangeImpact) {
+  return countOf(published) + countOf(unpublished) === 0
+}
+
+/** Google Sheets mode's: the entry's roadmaps, by whether each is published. */
+export function membersImpact(members: readonly Roadmap[]): ChangeImpact {
+  return {
+    published: {
+      roadmaps: members.filter(({ published }) => published),
+      others: 0,
+    },
+    unpublished: {
+      roadmaps: members.filter(({ published }) => !published),
+      others: 0,
+    },
+    usage: null,
+  }
+}
+
+/** Whether `roadmaps` names every roadmap in `usage`. */
+export function namesEvery(
+  { draftRoadmapIds, publishedRoadmapIds }: ListEntryUsage,
+  roadmaps: readonly Roadmap[],
+): boolean {
+  const known = new Set(roadmaps.map(({ itemsLocation }) => itemsLocation))
+  return [...draftRoadmapIds, ...publishedRoadmapIds].every((id) =>
+    known.has(id),
+  )
+}
+
+/**
+ * API mode's, from the ids the API gives. They are split before `roadmaps` names them, so
+ * one it doesn't list still counts where it belongs, and what is published is what the API
+ * says is, never `Roadmap.published` (STY-248 D7, D12).
+ */
+export function usageImpact(
+  { draftRoadmapIds, publishedRoadmapIds }: ListEntryUsage,
+  roadmaps: readonly Roadmap[],
+): ChangeImpact {
+  const drafts = new Set(draftRoadmapIds)
+  const published = new Set(publishedRoadmapIds)
+  const named = (ids: ReadonlySet<string>): AffectedRoadmaps => {
+    const found = roadmaps.filter(({ itemsLocation }) => ids.has(itemsLocation))
+    return { roadmaps: found, others: ids.size - found.length }
+  }
+  const affected = named(published)
+  return {
+    published: affected,
+    unpublished: named(
+      new Set(draftRoadmapIds.filter((id) => !published.has(id))),
+    ),
+    usage: {
+      drafts: drafts.size,
+      notInDraft: new Set(
+        affected.roadmaps.filter(
+          ({ itemsLocation }) => !drafts.has(itemsLocation),
+        ),
+      ),
+    },
+  }
+}

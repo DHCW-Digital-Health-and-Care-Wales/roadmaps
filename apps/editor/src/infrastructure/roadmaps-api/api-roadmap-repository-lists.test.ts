@@ -63,6 +63,8 @@ const SINGLE_RECORD: Family = {
   name: { en: "Single Record", cy: "Cofnod Sengl" },
   colour: "#12a3c9",
 }
+/** Its new names, its English alone changed. */
+const SHARED_CARE = { en: "Shared Care", cy: "Cofnod Sengl" }
 /** The `name` that renames it: its Welsh name goes back as it was read. */
 const RENAMED = {
   base: { en: "Single Record", cy: "Cofnod Sengl" },
@@ -93,7 +95,10 @@ function answerFamilyWrite(
   return sent
 }
 
-const newFamily = { name: "  Shared Care ", colour: " #00796B" }
+const newFamily = {
+  name: { en: "  Shared Care ", cy: " " },
+  colour: " #00796B",
+}
 
 /** The family the API answers an addition with: what was sent. */
 function addedFamily({ body }: Sent) {
@@ -260,7 +265,7 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
 })
 
 describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
-  it("POSTs the checked input in English alone under a new UUIDv7 id and idempotency key, as the signed-in person", async () => {
+  it("POSTs the checked input, a blank Welsh name as null, under a new UUIDv7 id and idempotency key, as the signed-in person", async () => {
     const sent = answerFamilyWrite("post", (each) =>
       HttpResponse.json(addedFamily(each), { status: 201 }),
     )
@@ -281,6 +286,22 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
     expect(second?.headers.get("Idempotency-Key")).not.toBe(
       first?.headers.get("Idempotency-Key"),
     )
+  })
+
+  it("POSTs its Welsh name, collapsed as the API keeps it (STY-274 S2)", async () => {
+    const sent = answerFamilyWrite("post", (each) =>
+      HttpResponse.json(addedFamily(each), { status: 201 }),
+    )
+
+    await repositoryFor().addFamily({
+      name: { en: "Shared Care", cy: " Gofal  a Rennir " },
+      colour: "#00796b",
+    })
+
+    expect(sent[0]?.body.name).toEqual({
+      en: "Shared Care",
+      cy: "Gofal a Rennir",
+    })
   })
 
   it("is saved, as the API answers it", async () => {
@@ -329,7 +350,7 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
     const sent = answerFamilyWrite("post", () => HttpResponse.json({}))
 
     const error: unknown = await repositoryFor()
-      .addFamily({ name: " ", colour: "#00796b" })
+      .addFamily({ name: { en: " ", cy: "" }, colour: "#00796b" })
       .catch((reason: unknown) => reason)
 
     expect(error).toMatchObject({ kind: "unknown" })
@@ -339,7 +360,24 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
 
 describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
   it.each([
-    ["its name", { name: "Shared Care" }, { name: RENAMED }],
+    ["its English name", { name: SHARED_CARE }, { name: RENAMED }],
+    [
+      "its Welsh name",
+      { name: { en: "Single Record", cy: "Cofnod Unigol" } },
+      {
+        name: {
+          base: RENAMED.base,
+          value: { en: "Single Record", cy: "Cofnod Unigol" },
+        },
+      },
+    ],
+    [
+      "its Welsh name, cleared to null,",
+      { name: { en: "Single Record", cy: "" } },
+      {
+        name: { base: RENAMED.base, value: { en: "Single Record", cy: null } },
+      },
+    ],
     [
       "its colour",
       { colour: "#00796b" },
@@ -347,7 +385,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     ],
     [
       "both",
-      { name: "Shared Care", colour: "#00796b" },
+      { name: SHARED_CARE, colour: "#00796b" },
       {
         name: RENAMED,
         colour: { base: "#12a3c9", value: "#00796b" },
@@ -380,7 +418,10 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     )
 
     await repositoryFor().changeFamily(
-      changeOf({ name: "  Shared Care ", colour: " #00796B" }),
+      changeOf({
+        name: { en: "  Shared Care ", cy: "Cofnod Sengl" },
+        colour: " #00796B",
+      }),
     )
 
     expect(sent[0]?.body).toEqual({
@@ -405,6 +446,27 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     })
   })
 
+  it("sends the language left alone exactly as stored, though it could not be given now (CHO-080 D5)", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      HttpResponse.json(FAMILIES[0]),
+    )
+    const stored = {
+      ...SINGLE_RECORD,
+      name: { en: "Single  \u200bRecord", cy: "" },
+    }
+
+    await repositoryFor().changeFamily(
+      changeOf({ name: { en: stored.name.en, cy: "Cofnod  Sengl" } }, stored),
+    )
+
+    expect(sent[0]?.body).toEqual({
+      name: {
+        base: { en: "Single  \u200bRecord", cy: null },
+        value: { en: "Single  \u200bRecord", cy: "Cofnod Sengl" },
+      },
+    })
+  })
+
   it("sends no Welsh name as null, both sides", async () => {
     const sent = answerFamilyWrite("patch", () =>
       HttpResponse.json(FAMILIES[0]),
@@ -412,7 +474,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     const english = { ...SINGLE_RECORD, name: { en: "Single Record", cy: "" } }
 
     await repositoryFor().changeFamily(
-      changeOf({ name: "Shared Care" }, english),
+      changeOf({ name: { en: "Shared Care", cy: "" } }, english),
     )
 
     expect(sent[0]?.body).toEqual({
@@ -447,7 +509,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
 
     await expect(
       repositoryFor().changeFamily({
-        ...changeOf({ name: "Shared Care" }),
+        ...changeOf({ name: SHARED_CARE }),
         members: ["a-roadmap-that-left"],
       }),
     ).resolves.toEqual({
@@ -487,10 +549,10 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
         conflicts: [
           {
             field: "name",
-            base: "Single Record",
-            pending: "Shared Care",
-            current: "Care Record",
-            currentCy: "Cofnod Gofal",
+            base: SINGLE_RECORD.name,
+            // Their Welsh stays, as this change is to the English alone.
+            pending: { en: "Shared Care", cy: "Cofnod Gofal" },
+            current: { en: "Care Record", cy: "Cofnod Gofal" },
           },
           {
             field: "colour",
@@ -506,7 +568,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
 
     await expect(
       repositoryFor().changeFamily(
-        changeOf({ name: "Shared Care", colour: "#00796b" }),
+        changeOf({ name: SHARED_CARE, colour: "#00796b" }),
       ),
     ).resolves.toEqual(outcome)
   })

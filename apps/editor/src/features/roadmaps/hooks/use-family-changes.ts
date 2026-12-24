@@ -1,4 +1,8 @@
-import { useIsMutating, useMutation } from "@tanstack/react-query"
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import type {
   FamilyEdit,
@@ -12,6 +16,7 @@ import { useRoadmapScope } from "../roadmap-scope"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useWriteStamp } from "../write-hold/write-hold-context"
 import type { WriteStamp } from "../write-hold/write-hold-store"
+import { invalidateTenantSnapshots } from "./snapshot-queries"
 
 /**
  * A family write's mutation key in the tab's scope, so the page can tell one is under way
@@ -70,11 +75,22 @@ export function useAddFamily() {
   })
 }
 
-/** Renames or recolours a family and its roadmaps (STY-029 S4). */
+/**
+ * Renames or recolours a family and its roadmaps (STY-029 S4). A tenant's saved snapshots
+ * name their family as the list does now, so any cached are read again when next shown.
+ */
 export function useChangeFamily() {
   const repository = useRoadmapRepository()
+  const queryClient = useQueryClient()
+  const tenantSlug = useRoadmapScope()
+  const { onMutate, onSettled, ...options } = useFamilyWriteOptions()
   return useMutation({
-    ...useFamilyWriteOptions(),
+    ...options,
+    onMutate: () => ({ ...onMutate(), tenantSlug }),
+    onSettled: (outcome, error, edit, scope) => {
+      void invalidateTenantSnapshots(queryClient, scope?.tenantSlug ?? null)
+      return onSettled(outcome, error, edit, scope)
+    },
     mutationFn: (edit: FamilyEdit) =>
       repositoryInScope(repository).changeFamily(edit),
   })

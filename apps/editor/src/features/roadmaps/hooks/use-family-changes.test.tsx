@@ -13,6 +13,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { LET_GO } from "../testing/let-go"
+import { snapshotKeysFor } from "./snapshot-queries"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
 
 const [dhcw] = createTestApiSession().memberships
@@ -29,7 +30,7 @@ const WRITES = [
     () => {
       const { mutate } = useAddFamily()
       return () => {
-        mutate({ name: "Dental", colour: "#00796b" })
+        mutate({ name: { en: "Dental", cy: "" }, colour: "#00796b" })
       }
     },
   ],
@@ -145,6 +146,32 @@ describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
 
         expect(heldState.writeHold.getSnapshot()).toBeNull()
       },
+    )
+  })
+})
+
+describe("useChangeFamily's snapshots (STY-274)", () => {
+  it("marks those cached for the tenant it was made in stale, whoever read them, asking for none", async () => {
+    const { queryClient, write, moveTo, answer } = renderHeldWrite(
+      "changeFamily",
+      WRITES[1][2],
+    )
+    const detail = (tenantSlug: string) =>
+      snapshotKeysFor("a-person", tenantSlug).detail("producta", "a-snapshot")
+    for (const slug of ["dhcw", "cwm-aur"]) {
+      queryClient.setQueryData(detail(slug), { status: "not-found" })
+    }
+
+    await write()
+    moveTo("cwm-aur")
+    await answer()
+
+    expect(queryClient.getQueryState(detail("dhcw"))).toMatchObject({
+      isInvalidated: true,
+      fetchStatus: "idle",
+    })
+    expect(queryClient.getQueryState(detail("cwm-aur"))?.isInvalidated).toBe(
+      false,
     )
   })
 })

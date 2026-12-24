@@ -7,6 +7,7 @@ import {
   withRoadmapIndex,
   type FakeTab,
 } from "./fixtures/fake-sheets"
+import { scrollsSideways } from "./fixtures/layout"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
@@ -104,10 +105,14 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   const dialog = page.getByRole("dialog", {
     name: "Change Single Record on its roadmaps?",
   })
-  await expect(dialog.getByRole("listitem")).toHaveText([
-    "Product A roadmap Published",
-    "Product C roadmap",
-  ])
+  await expect(
+    dialog
+      .getByRole("region", { name: "Published roadmaps" })
+      .getByRole("listitem"),
+  ).toHaveText(["Product A roadmap"])
+  await expect(
+    dialog.getByRole("region", { name: "Not published" }).getByRole("listitem"),
+  ).toHaveText(["Product C roadmap"])
   await expect(dialog).toContainText("after its next nightly update")
   await expect(dialog).not.toContainText("Welsh")
   await dialog.getByRole("button", { name: "Back to edit" }).click()
@@ -140,7 +145,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   )
 })
 
-test("keeps a one-word family name inside the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
+test("keeps one-word family names inside the page and the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
   page,
   sheets,
 }) => {
@@ -158,16 +163,19 @@ test("keeps a one-word family name inside the panel on a phone, and a long confi
     ...EXAMPLE_LISTS,
   ]
   sheets.coLead("Families", "fc29g5b9", "Name", name)
+  sheets.coLead("Families", "fc29g5b9", "Name (cy)", name.repeat(2))
   const overflowsAcross = (box: Locator) =>
     box.evaluate((element) => element.scrollWidth > element.clientWidth)
 
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto("./#/families")
   await connect(page)
-  await page
+  const change = page
     .getByRole("main")
     .getByRole("button", { name: `Change ${name}` })
-    .click()
+  await expect(change).toBeVisible()
+  expect.soft(await scrollsSideways(page)).toBe(false)
+  await change.click()
   const dialog = page.getByRole("dialog")
   const form = page.getByRole("form", { name: `Change ${name}` })
   await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
@@ -179,11 +187,9 @@ test("keeps a one-word family name inside the panel on a phone, and a long confi
   // The shortest window that pins the panel's buttons, so its middle scrolls alone.
   await page.setViewportSize({ width: 640, height: 500 })
   await expectNoAxeViolations(page, "light", { only: "[role=dialog]" })
-  const list = dialog.getByRole("region")
-  await list.focus()
+  await dialog.getByRole("region", { name: `Change ${name}` }).focus()
   await page.keyboard.press("End")
-  const last = dialog.getByText("Published roadmaps show the change")
-  await expect(last).toBeInViewport()
+  await expect(dialog.getByRole("listitem").last()).toBeInViewport()
 
   // Someone moves a roadmap out of the family before this is confirmed.
   sheets.coLead("Roadmaps", "Extra0", "Family", "Medicines & Diagnostics")

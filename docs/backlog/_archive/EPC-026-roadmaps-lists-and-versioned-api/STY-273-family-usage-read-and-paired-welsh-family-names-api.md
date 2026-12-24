@@ -72,7 +72,7 @@ Audited at `d609287cf` (moved from `STY-242`):
 ## Out of scope
 
 - Category routes ([STY-242](STY-242-tenant-category-create-and-update-api.md)) and organisation routes ([STY-243](STY-243-tenant-organisation-create-and-update-api.md)).
-- The editor's Welsh family field and usage confirmation ([STY-274](../../EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
+- The editor's Welsh family field and usage confirmation ([STY-274](../EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
 - Retiring and reinstating families (`IDA-004`).
 
 ## Delivery

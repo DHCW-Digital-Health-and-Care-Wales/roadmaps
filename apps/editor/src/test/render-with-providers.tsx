@@ -26,6 +26,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import type { RoadmapSnapshotsRepositoryFor } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type { TenantListsAdminRepositoryFor } from "@/domain/roadmap/tenant-lists-admin-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -75,6 +76,11 @@ interface TestServicesOptions {
   scratchRepositoryFor?: RoadmapScratchRepositoryFor
   /** Each tenant's snapshots repository. Defaults to none, as Sheets mode has. */
   snapshotsRepositoryFor?: RoadmapSnapshotsRepositoryFor
+  /**
+   * Each tenant's lists admin repository. Defaults to none, as Sheets mode has: a test of
+   * the shared lists in API mode passes one, or runs Sheets mode's path.
+   */
+  listsAdminRepositoryFor?: TenantListsAdminRepositoryFor
   /** Each tenant's members repository. Defaults to none, as Sheets mode has. */
   membersRepositoryFor?: MembersRepositoryFor
   /** Each tenant's assignments repository. Defaults to none, as Sheets mode has. */
@@ -119,6 +125,7 @@ function createTestServices({
   repositoryFor = () => repository,
   scratchRepositoryFor = () => null,
   snapshotsRepositoryFor = () => null,
+  listsAdminRepositoryFor = () => null,
   membersRepositoryFor = () => null,
   assignmentsRepositoryFor = () => null,
   appInfo = { version: "test" },
@@ -163,6 +170,7 @@ function createTestServices({
       roadmapRepositoryFor: repositoryFor,
       scratchRepositoryFor,
       snapshotsRepositoryFor,
+      listsAdminRepositoryFor,
       membersRepositoryFor,
       assignmentsRepositoryFor,
       heldState,

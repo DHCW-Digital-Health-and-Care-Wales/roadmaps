@@ -14,7 +14,16 @@ from typing import Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import Header
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
@@ -239,6 +248,40 @@ class ListNameRequest(ApiRequestModel):
 
     en: ListNameValue
     cy: ListNameValue | None = None
+
+
+class ListNameChange(ApiRequestModel):
+    """The name the editor showed (`base`) and the one it becomes (`value`), both languages.
+
+    A Welsh name absent or `null` is none, so a `value` without one clears it. The base is
+    only trimmed, so it matches a name stored before names were collapsed or refused for a
+    character that cannot be seen; a language the change leaves as its base is kept just as
+    the base has it, and one it changes is read as a new name is (STY-242 D9).
+    """
+
+    base: LocalisedTextRequest
+    value: ListNameRequest
+
+    @field_validator("value", mode="wrap")
+    @classmethod
+    def _keep_untouched_languages(
+        cls,
+        sent: Any,  # noqa: ANN401 - any input, as sent
+        validate: ValidatorFunctionWrapHandler,
+        info: ValidationInfo,
+    ) -> ListNameRequest:
+        base = info.data.get("base")
+        if base is None or not isinstance(sent, Mapping):
+            return validate(sent)
+        untouched = {
+            language: text
+            for language, text in (("en", base.en), ("cy", base.cy))
+            if isinstance(half := sent.get(language), str) and trim(half) == text
+        }
+        # Each is valid as stored, so a name any list takes stands in for it while the
+        # rest is read, and it is then put back.
+        value = validate({**sent, **dict.fromkeys(untouched, "untouched")})
+        return value.model_copy(update=untouched)
 
 
 _TAG_NAME_SEPARATOR: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)

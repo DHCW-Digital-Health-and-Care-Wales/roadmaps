@@ -25,6 +25,7 @@ from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
+from roadmaps_api.services.list_changes import listed
 from roadmaps_api.services.lists import RoadmapTag, refuse_past_cap, tag_entry
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -99,10 +100,7 @@ class TagsService:
             )
             hold_caller_membership(session, tenant)
             if opened.is_replay:
-                added = lists.tag(tag.id)
-                if added is None or added.retired_at is not None:
-                    raise ApiError(ErrorCode.NOT_FOUND)
-                return ListedTag(tag=tag_entry(added), added=True)
+                return ListedTag(tag=tag_entry(listed(lists.tag(tag.id))), added=True)
             # The scope's lock, taken by the open, holds every other lists writer until
             # this transaction ends, so no tag of the name can be added after this read.
             if (named := lists.tag_named(tag.name.en)) is not None:

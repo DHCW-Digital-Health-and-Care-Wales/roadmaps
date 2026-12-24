@@ -22,6 +22,7 @@ describe("FamilyConflictReview (DEF-033 S1)", () => {
             base: "Single Record",
             pending: "Shared Record",
             current: "One Record",
+            currentCy: "Un Cofnod",
           },
           {
             field: "colour",

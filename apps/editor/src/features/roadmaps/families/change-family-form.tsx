@@ -4,6 +4,7 @@ import { Trans, useTranslation } from "react-i18next"
 import {
   changedFamilyFields,
   familyMembers,
+  rebasedOn,
   type FamilyConflict,
   type FamilyInput,
 } from "@/domain/roadmap/family-changes"
@@ -155,11 +156,7 @@ export function ChangeFamilyForm({
   }
 
   const decide = (conflict: FamilyConflict, keep: "mine" | "theirs") => {
-    setBase((current) =>
-      conflict.field === "name"
-        ? { ...current, name: { ...current.name, en: conflict.current } }
-        : { ...current, colour: conflict.current },
-    )
+    setBase((current) => rebasedOn(current, conflict))
     if (keep === "theirs") {
       setValues((current) => ({
         ...current,

@@ -88,7 +88,7 @@
       },
       "ChangeFamilyRequest": {
         "additionalProperties": false,
-        "description": "A change to the English name, the colour or both; never the Welsh name (D2).",
+        "description": "A change to the name, in either language, the colour or both.",
         "properties": {
           "colour": {
             "anyOf": [
@@ -100,10 +100,10 @@
               }
             ]
           },
-          "nameEn": {
+          "name": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FamilyNameChange"
+                "$ref": "#/components/schemas/ListNameChange"
               },
               {
                 "type": "null"
@@ -366,30 +366,6 @@
           "value"
         ],
         "title": "FamilyColourChange",
-        "type": "object"
-      },
-      "FamilyNameChange": {
-        "additionalProperties": false,
-        "description": "The English name the editor showed (`base`) and the one it becomes (`value`).\n\nThe new name is collapsed as a new family's is; the base only trimmed, so it matches a\nname stored before names were collapsed (CHO-077 D2).",
-        "properties": {
-          "base": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Base",
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "base",
-          "value"
-        ],
-        "title": "FamilyNameChange",
         "type": "object"
       },
       "GetRoadmapScratchResponse": {
@@ -685,6 +661,51 @@
           "revision"
         ],
         "title": "LatestSnapshotResponse",
+        "type": "object"
+      },
+      "ListEntryUsageResponse": {
+        "description": "The roadmaps not retired that use a list entry, by id; one may be in both.\n\n`draftRoadmapIds` name it in their shared draft, `publishedRoadmapIds` in the snapshot\ntheir active publication pins.",
+        "properties": {
+          "draftRoadmapIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Draftroadmapids",
+            "type": "array"
+          },
+          "publishedRoadmapIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Publishedroadmapids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draftRoadmapIds",
+          "publishedRoadmapIds"
+        ],
+        "title": "ListEntryUsageResponse",
+        "type": "object"
+      },
+      "ListNameChange": {
+        "additionalProperties": false,
+        "description": "The name the editor showed (`base`) and the one it becomes (`value`), both languages.\n\nA Welsh name absent or `null` is none, so a `value` without one clears it. The base is\nonly trimmed, so it matches a name stored before names were collapsed or refused for a\ncharacter that cannot be seen; a language the change leaves as its base is kept just as\nthe base has it, and one it changes is read as a new name is (STY-242 D9).",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/LocalisedTextRequest"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ListNameRequest"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ListNameChange",
         "type": "object"
       },
       "ListNameRequest": {
@@ -4570,6 +4591,55 @@
           }
         },
         "summary": "Change Family"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/families/{familyId}/usage": {
+      "get": {
+        "description": "The roadmaps a change to the family, active or retired, would show on (STY-273 S6).",
+        "operationId": "get_family_usage_api_v1_tenants__tenantSlug__families__familyId__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "familyId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Familyid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEntryUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Family Usage"
       }
     },
     "/api/v1/tenants/{tenantSlug}/invitations": {

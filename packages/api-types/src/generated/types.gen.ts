@@ -62,11 +62,11 @@ export type CategoriesResponse = {
 /**
  * ChangeFamilyRequest
  *
- * A change to the English name, the colour or both; never the Welsh name (D2).
+ * A change to the name, in either language, the colour or both.
  */
 export type ChangeFamilyRequest = {
     colour?: FamilyColourChange | null;
-    nameEn?: FamilyNameChange | null;
+    name?: ListNameChange | null;
 };
 
 /**
@@ -198,25 +198,6 @@ export type FamiliesResponse = {
  * The colour the editor showed (`base`) and the one it becomes (`value`).
  */
 export type FamilyColourChange = {
-    /**
-     * Base
-     */
-    base: string;
-    /**
-     * Value
-     */
-    value: string;
-};
-
-/**
- * FamilyNameChange
- *
- * The English name the editor showed (`base`) and the one it becomes (`value`).
- *
- * The new name is collapsed as a new family's is; the base only trimmed, so it matches a
- * name stored before names were collapsed (CHO-077 D2).
- */
-export type FamilyNameChange = {
     /**
      * Base
      */
@@ -389,6 +370,40 @@ export type LatestSnapshotResponse = {
      * Revision
      */
     revision: number;
+};
+
+/**
+ * ListEntryUsageResponse
+ *
+ * The roadmaps not retired that use a list entry, by id; one may be in both.
+ *
+ * `draftRoadmapIds` name it in their shared draft, `publishedRoadmapIds` in the snapshot
+ * their active publication pins.
+ */
+export type ListEntryUsageResponse = {
+    /**
+     * Draftroadmapids
+     */
+    draftRoadmapIds: Array<string>;
+    /**
+     * Publishedroadmapids
+     */
+    publishedRoadmapIds: Array<string>;
+};
+
+/**
+ * ListNameChange
+ *
+ * The name the editor showed (`base`) and the one it becomes (`value`), both languages.
+ *
+ * A Welsh name absent or `null` is none, so a `value` without one clears it. The base is
+ * only trimmed, so it matches a name stored before names were collapsed or refused for a
+ * character that cannot be seen; a language the change leaves as its base is kept just as
+ * the base has it, and one it changes is read as a new name is (STY-242 D9).
+ */
+export type ListNameChange = {
+    base: LocalisedTextRequest;
+    value: ListNameRequest;
 };
 
 /**
@@ -2323,6 +2338,37 @@ export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses = {
 };
 
 export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses[keyof ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses];
+
+export type GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Familyid
+         */
+        familyId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/families/{familyId}/usage';
+};
+
+export type GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetError = GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetErrors[keyof GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetErrors];
+
+export type GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListEntryUsageResponse;
+};
+
+export type GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponse = GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponses[keyof GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponses];
 
 export type ListInvitationsApiV1TenantsTenantSlugInvitationsGetData = {
     body?: never;

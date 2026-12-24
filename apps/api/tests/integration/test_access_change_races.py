@@ -54,7 +54,8 @@ from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
 )
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
-from roadmaps_api.services.families import FamiliesService, FamilyChange, FieldChange, NewFamily
+from roadmaps_api.services.families import FamiliesService, FamilyChange, NewFamily
+from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.services.members import MembersService
 from roadmaps_api.services.roadmap_assignments import RoadmapAssignmentsService
 from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
@@ -1052,12 +1053,14 @@ def _add_family(caller: TenantContext, _env: RaceFixture) -> Callable[[], object
 
 def _rename_family(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     key = uuid.uuid4()
+    name = ListFieldChange(
+        base=LocalisedText(en="Nursing", cy=None),
+        value=LocalisedText(en="Community nursing", cy=None),
+    )
     return lambda: FamiliesService().change_family(
         caller,
         idempotency_key=key,
-        change=FamilyChange(
-            family_id=env.family, name_en=FieldChange(base="Nursing", value="Community nursing")
-        ),
+        change=FamilyChange(family_id=env.family, name=name),
     )
 
 
@@ -1105,10 +1108,16 @@ def test_a_list_write_queued_behind_an_access_change_is_refused_writing_nothing(
     assert _person_change_sets(worker_database, env, person) == 0
 
 
-def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(
-    sessions: sessionmaker[Session], engine: Engine, env: RaceFixture, worker_database: str
+@list_writes
+def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    person: str,
 ) -> None:
-    write = _add_family(_caller(sessions, env, "admin"), env)
+    write = prepare(_caller(sessions, env, person), env)
 
     _write_first(
         sessions,
@@ -1116,11 +1125,11 @@ def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(
         env,
         worker_database,
         "sign_off_lists_change_set",
-        (_end_membership, "admin"),
+        (_end_membership, person),
         write,
     )
 
-    assert _person_change_sets(worker_database, env, "admin") == 1
+    assert _person_change_sets(worker_database, env, person) == 1
 
 
 @list_writes

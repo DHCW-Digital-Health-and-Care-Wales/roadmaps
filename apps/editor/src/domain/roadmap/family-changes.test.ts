@@ -4,8 +4,10 @@ import {
   changedFamilyFields,
   checkFamilyInput,
   familyHeld,
+  fieldChange,
   planFamilyChange,
   planNewFamily,
+  rebasedOn,
   settleLostFamilyChange,
   settleLostNewFamily,
   type FamilyEdit,
@@ -259,6 +261,7 @@ describe("planFamilyChange", () => {
             base: "Single Record",
             pending: "Shared Care Record",
             current: "Single Records",
+            currentCy: "",
           },
           {
             field: "colour",
@@ -406,7 +409,10 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
     expect(
       settleLostFamilyChange(
         edit({ name: "Shared Care", colour: "#00796b" }),
-        listedAs({ name: { en: "Care Record", cy: "" }, colour: "#00796b" }),
+        listedAs({
+          name: { en: "Care Record", cy: "Cofnod Gofal" },
+          colour: "#00796b",
+        }),
       ),
     ).toEqual({
       status: "refused",
@@ -416,6 +422,7 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
           base: "Single Record",
           pending: "Shared Care",
           current: "Care Record",
+          currentCy: "Cofnod Gofal",
         },
       ],
     })
@@ -438,5 +445,19 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
     ],
   ])("is unsettled when the change is %s", (_case, changes) => {
     expect(settleLostFamilyChange(edit(changes), TEST_FAMILIES)).toBeNull()
+  })
+})
+
+describe("rebasedOn", () => {
+  it("takes a name in conflict in both its languages, though only its Welsh changed (STY-273)", () => {
+    const welshChanged = fieldChange(edit({ name: "Shared Care" }), {
+      field: "name",
+      current: { en: "Single Record", cy: "Cofnod Unigol" },
+    })
+
+    expect(welshChanged && rebasedOn(SINGLE_RECORD, welshChanged)).toEqual({
+      ...SINGLE_RECORD,
+      name: { en: "Single Record", cy: "Cofnod Unigol" },
+    })
   })
 })

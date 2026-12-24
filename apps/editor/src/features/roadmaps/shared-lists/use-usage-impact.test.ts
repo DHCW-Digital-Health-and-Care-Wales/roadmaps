@@ -244,6 +244,32 @@ describe("useUsageImpact (STY-274 S3)", () => {
     },
   )
 
+  it("isn't said to be gone by the list as cached, when the session ends as it is read again", async () => {
+    const { held, release } = holdCall(() =>
+      Promise.resolve([MEDICINES_AND_DIAGNOSTICS]),
+    )
+    const { read, handlers, authClient, queryClient } = renderUsage({
+      readUsage: () => Promise.reject(new AppError("not-found")),
+      listFamilies: held,
+    })
+    queryClient.setQueryData(KEYS.families(), [MEDICINES_AND_DIAGNOSTICS])
+    const done = read()
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
+
+    act(() => {
+      authClient.setState({ status: "expired", session: SESSION })
+    })
+    release()
+    await act(() => done)
+
+    expectOnly(handlers, "onError")
+    expect(handlers.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "unauthenticated" }),
+    )
+  })
+
   it.each([
     [
       "the session expires",

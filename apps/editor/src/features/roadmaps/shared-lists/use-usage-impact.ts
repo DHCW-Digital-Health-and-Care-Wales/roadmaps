@@ -103,7 +103,12 @@ export function useUsageImpact(open: boolean) {
         })
       } catch (cause) {
         if (!isAppError(cause) || cause.kind !== "not-found") throw cause
+        const answers = () =>
+          queryClient.getQueryState(list.queryKey)?.dataUpdateCount
+        const before = answers()
         const entries = await queryClient.query({ ...list, ...NOW })
+        // One cancelled as the session ends comes back with what was cached before.
+        if (answers() === before) throw new CancelledError()
         if (entries?.every(({ id }) => id !== entryId)) return null
         throw cause
       }

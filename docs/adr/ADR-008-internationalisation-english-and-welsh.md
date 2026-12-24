@@ -134,7 +134,8 @@ From the owner's `shared-lists-ux-analysis` decisions (2026-12-21), built first 
 - **A reference-list entry's names are a pair, English with optional Welsh, edited together in
   API mode**: families now, categories and organisations as their forms arrive. They are short
   official names, so they don't wait for the later pass that lets people write roadmap prose
-  (titles, visions, outcomes) in Welsh. Google Sheets mode keeps them read-only (ADR-013).
+  (titles, visions, outcomes) in Welsh. Google Sheets mode keeps the
+  Welsh ones read-only (ADR-013).
 - **Each input of the pair is labelled with its language, tagged `EN` or `CY`, and carries no
   `lang`**, as `DEF-042` D1 settles for form controls. Everywhere else the name is content,
   marked as the `STY-095` rule sets.

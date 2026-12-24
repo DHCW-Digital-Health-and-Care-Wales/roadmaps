@@ -101,6 +101,7 @@ export function ChangeFamilyForm({
   const titleId = useId()
   const change = useChangeFamily()
   const admin = useListsAdminRepository(useRoadmapScope())
+  const bilingual = admin !== null
   const keys = useRoadmapKeys()
   const familyList = familyListQueryOptions(useRoadmapRepository(), keys)
   const usage = useUsageImpact(open)
@@ -264,7 +265,7 @@ export function ChangeFamilyForm({
       {conflicts.length > 0 ? (
         <FamilyConflictReview
           conflicts={conflicts}
-          bilingual={admin !== null}
+          bilingual={bilingual}
           onKeepMine={(conflict) => {
             decide(conflict, "pending")
           }}
@@ -275,7 +276,7 @@ export function ChangeFamilyForm({
       ) : confirming ? (
         <FamilyChangeConfirmation
           labelledBy={titleId}
-          bilingual={admin !== null}
+          bilingual={bilingual}
           family={base}
           changes={confirming.changes}
           impact={confirming.impact}
@@ -293,7 +294,7 @@ export function ChangeFamilyForm({
       ) : (
         <FamilyForm
           labelledBy={titleId}
-          bilingual={admin !== null}
+          bilingual={bilingual}
           values={values}
           problems={problems}
           focusRequest={focusRequest}

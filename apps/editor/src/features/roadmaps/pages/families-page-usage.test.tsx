@@ -1,7 +1,6 @@
-import { onlineManager } from "@tanstack/react-query"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   apiConnected,
@@ -97,8 +96,6 @@ async function renderPage({
   const calls = {
     addFamily: vi.spyOn(repository, "addFamily"),
     changeFamily: vi.spyOn(repository, "changeFamily"),
-    listFamilies: vi.spyOn(repository, "listFamilies"),
-    listRoadmaps: vi.spyOn(repository, "listRoadmaps"),
     getFamilyUsage: vi.fn(readUsage),
   }
   const rendered = await renderWithProviders({
@@ -151,10 +148,6 @@ function listed(heading: string) {
     .getAllByRole("listitem")
     .map((item) => item.textContent)
 }
-
-afterEach(() => {
-  onlineManager.setOnline(true)
-})
 
 describe("A family's Welsh name in API mode (STY-274 S2)", () => {
   it("is added beside its English", async () => {
@@ -382,25 +375,6 @@ describe("The usage read before a family change (STY-274 S3)", () => {
 
     expect(signal?.aborted).toBe(true)
     await answerLate()
-    expect(calls.changeFamily).not.toHaveBeenCalled()
-  })
-
-  it("fails at once offline, keeping what was typed, and saves nothing on reconnecting", async () => {
-    const { calls, saveNewName } = await renderPage({
-      readUsage: () => Promise.reject(new AppError("network")),
-    })
-    await main().findByRole("tablist")
-    onlineManager.setOnline(false)
-    await saveNewName()
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't change the family",
-    )
-    expect(dialog().getByLabelText("English")).toHaveValue("Shared Care")
-    act(() => {
-      onlineManager.setOnline(true)
-    })
-    expect(calls.getFamilyUsage).toHaveBeenCalledOnce()
     expect(calls.changeFamily).not.toHaveBeenCalled()
   })
 

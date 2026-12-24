@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
   ADR-012
-- Date: 2026-11-12 (last amended 2026-11-14, STY-040)
+- Date: 2026-11-12 (last amended 2026-12-24, STY-274)
 
 ## Context
 
@@ -33,7 +33,7 @@ their own and a roadmap points at them by key.
   family; every write that sets its category writes `Category` from the category's
   `Name`. A family's `Name (cy)` is the owner's to fill in the tab; the editor copies it
   and never edits it, and a rename leaves it as it is (round 2 Q7, round 3 Q1, round 4
-  Q6). Only API mode edits Welsh names (ADR-008, _STY-274 amendments_).
+  Q6). Editing Welsh names comes later.
 - **A row out of step is shown from the list, flagged and fixable** (round 2 Q4): a
   linked row whose copied cells differ from its family or category shows the list's
   values and offers to rewrite the row.
@@ -61,6 +61,11 @@ their own and a roadmap points at them by key.
 name, or `Template`'s, whether or not the tab exists. A family or category chosen for a
 new roadmap is copied to its row as a publish copies one, and one no longer in its list
 refuses the add.
+
+### STY-274 amendment
+
+"Editing Welsh names comes later" becomes: API mode edits a family's Welsh name with its
+English one (ADR-008, _STY-274 amendments_). Google Sheets mode still never does.
 
 ## Consequences
 

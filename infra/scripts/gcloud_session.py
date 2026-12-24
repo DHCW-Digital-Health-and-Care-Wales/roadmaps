@@ -1,5 +1,5 @@
-"""One `gcloud` call as an operator's script makes it, in the operator's own session: with
-no prompt, no log file and an error that quotes nothing it was sent or answered.
+"""What the operators' scripts share: a `gcloud` call in the operator's own session, with no
+prompt, no log file and an error that quotes nothing it was sent or answered, and stderr.
 
 Standard library only, for Python 3.11 or later; its unit tests are
 infra/tests/test_gcloud_session.py.
@@ -30,8 +30,7 @@ class GcloudError(Exception):
 
 
 def child_environment(environ: Mapping[str, str]) -> dict[str, str]:
-    """The operator's environment, with every way gcloud could write a value down turned off,
-    and its offer to enable an API that is not.
+    """The operator's environment, with every way gcloud could write a value down turned off.
 
     A variable outranks what `gcloud config set` left in the operator's configuration.
     """
@@ -41,6 +40,7 @@ def child_environment(environ: Mapping[str, str]) -> dict[str, str]:
         "CLOUDSDK_CORE_LOG_HTTP": "false",
         "CLOUDSDK_CORE_VERBOSITY": "error",
         "CLOUDSDK_CORE_DISABLE_PROMPTS": "1",
+        # With prompts off, gcloud would answer its own offer to enable an API.
         "CLOUDSDK_CORE_SHOULD_PROMPT_TO_ENABLE_API": "false",
         # Its answers are read here, and what it is sent is UTF-8 whatever the locale.
         "CLOUDSDK_CORE_USER_OUTPUT_ENABLED": "true",

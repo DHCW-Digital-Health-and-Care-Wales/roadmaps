@@ -15,6 +15,7 @@ from typing import Any
 
 import support  # noqa: F401 # puts the scripts on the path
 
+from gcloud_session import GcloudError
 from review_operator_audit_logs import (
     COMPLETE,
     EXIT_INCOMPLETE,
@@ -29,10 +30,13 @@ from review_operator_audit_logs import (
     BucketReview,
     Bundle,
     Call,
+    RefusedError,
     Scope,
     ScopeReview,
     ancestors,
     audit_filter,
+    cautions,
+    credentials,
     described,
     every_bucket,
     exit_code,
@@ -40,6 +44,7 @@ from review_operator_audit_logs import (
     manifest,
     missing_buckets,
     parse,
+    review_bucket,
     run_status,
     summary,
     truncated,
@@ -64,12 +69,13 @@ def an_entry(
     *,
     code: int | None = None,
     resource: str = "a-resource",
+    time: str = "2026-01-01T10:00:00.123456789Z",
     who: dict[str, Any] | None = None,
     **payload: Any,
 ) -> dict[str, Any]:
     return {
         "logName": f"projects/example-project/logs/cloudaudit.googleapis.com%2F{log}",
-        "timestamp": "2026-01-01T10:00:00.123456789Z",
+        "timestamp": time,
         "protoPayload": {
             "serviceName": service,
             "methodName": method,
@@ -82,7 +88,7 @@ def an_entry(
 
 
 def a_call(**entry: Any) -> Call:
-    return described(an_entry(**entry), OPERATOR)
+    return described(an_entry(**entry), OPERATOR, END)
 
 
 def a_review(
@@ -128,6 +134,7 @@ class ParseTest(unittest.TestCase):
             ([*who, *where, "--start", "2026-01-01T09:00:00", *WINDOW[2:]], "UTC"),
             ([*who, *where, "--start", "2026-01-01T09:00:00+01:00", *WINDOW[2:]], "UTC"),
             ([*who, *where, "--start", "yesterday", *WINDOW[2:]], "UTC"),
+            ([*who, *where, "--start", "2026-01-01T09:00:00.1234567Z", *WINDOW[2:]], "microsecond"),
             ([*who, *where, "--start", "2026-01-01T12:00:00Z", *WINDOW[2:]], "before --end"),
             ([*who, *where, *WINDOW[:2], "--end", "2026-01-02T09:00:00Z"], "in the past"),
         ):
@@ -163,12 +170,14 @@ class FilterTest(unittest.TestCase):
         )
         self.assertEqual(
             audit_filter(OPERATOR, START, END),
-            'timestamp>="2026-01-01T09:00:00Z" AND timestamp<"2026-01-01T12:00:00Z" AND '
+            'timestamp>="2026-01-01T09:00:00Z" AND ((timestamp<"2026-01-01T12:00:00Z" AND '
             f"((({activity} OR {data_access} OR {system_event} OR {policy}) AND "
             f'({who}.principalEmail="{OPERATOR}" OR {who}.principalSubject={names} OR '
             f'{who}.serviceAccountDelegationInfo.firstPartyPrincipal.principalEmail="{OPERATOR}"'
             f" OR {who}.serviceAccountDelegationInfo.principalSubject={names})) OR "
-            f"{activity} OR {policy} OR ({data_access} AND protoPayload.status.code=7))",
+            f"{activity} OR {policy} OR ({data_access} AND protoPayload.status.code=7)))"
+            # Since then, whatever could have destroyed any of those.
+            f' OR ({activity} AND protoPayload.serviceName="logging.googleapis.com"))',
         )
 
     def test_keeps_a_quote_inside_its_string(self) -> None:
@@ -189,7 +198,7 @@ class DiscoveryTest(unittest.TestCase):
             "a": {"nextPageToken": "b"},
             "b": {"buckets": self.listed("europe-west2/buckets/audit-logs")},
         }
-        buckets = every_bucket(pages.__getitem__)
+        buckets = list(every_bucket(pages.__getitem__))
         self.assertEqual(
             [(bucket.location, bucket.id) for bucket in buckets],
             [("global", "_Required"), ("global", "_Default"), ("europe-west2", "audit-logs")],
@@ -205,7 +214,31 @@ class DiscoveryTest(unittest.TestCase):
             {"buckets": [{"name": "projects/123/locations/global/buckets/a"}]},
         ):
             with self.subTest(page=page), self.assertRaises((KeyError, ValueError)):
-                every_bucket(lambda _, page=page: page)
+                list(every_bucket(lambda _, page=page: page))
+
+    def test_keeps_the_buckets_found_before_a_page_fails(self) -> None:
+        pages = {"": {"buckets": self.listed("global/buckets/_Default"), "nextPageToken": "a"}}
+        found = every_bucket(pages.__getitem__)
+        self.assertEqual(next(found).id, "_Default")
+        with self.assertRaises(KeyError):
+            next(found)
+
+    def test_questions_a_bucket_that_may_not_be_the_one_written_to(self) -> None:
+        before, after = "2026-01-01T08:00:00.123456789Z", "2026-01-01T13:00:00Z"
+        for state, told in (
+            ({}, []),
+            ({"createTime": before, "updateTime": before, "lifecycleState": "ACTIVE"}, []),
+            ({"createTime": after, "updateTime": after}, ["created 2026-01-01T13:00:00Z"]),
+            ({"createTime": before, "updateTime": after}, ["last changed 2026-01-01T13:00:00Z"]),
+            ({"lifecycleState": "DELETE_REQUESTED"}, ["its state is DELETE_REQUESTED"]),
+        ):
+            with self.subTest(state=state):
+                (listed,) = self.listed("global/buckets/a")
+                (bucket,) = every_bucket(lambda _, page={"buckets": [listed | state]}: page)
+                said = cautions(bucket, START)
+                self.assertEqual(len(said), len(told))
+                for caution, expected in zip(said, told, strict=True):
+                    self.assertIn(expected, caution)
 
     def test_takes_only_a_whole_chain_of_ancestors(self) -> None:
         project = {"type": "project", "id": PROJECT.id}
@@ -292,9 +325,43 @@ class DescribedTest(unittest.TestCase):
             ({"log": "policy"}, (refused,)),
             ({"code": 5}, (refused,)),
             ({"who": by_another}, (delegated,)),
+            # Google may name a delegate only in a form this does not read.
+            (
+                {"who": {"principalEmail": RUNTIME, "serviceAccountDelegationInfo": [{}]}},
+                (delegated,),
+            ),
         ):
             with self.subTest(entry=entry):
                 self.assertEqual(a_call(**entry).highlights, expected)
+
+    def test_a_logging_change_after_the_window_is_no_part_of_the_session(self) -> None:
+        change = {
+            "method": "google.logging.v2.LoggingServiceV2.DeleteLog",
+            "service": "logging.googleapis.com",
+        }
+        during, later = a_call(**change), a_call(**change, time="2026-01-01T12:00:00Z")
+        self.assertEqual((during.later, later.later), (False, True))
+        self.assertIn("after --end", *later.highlights)
+        self.assertEqual(run_status([a_review(later)]), NO_PRINCIPAL_ENTRIES)
+
+
+class CredentialsTest(unittest.TestCase):
+    def test_names_whose_access_the_review_has_or_refuses(self) -> None:
+        core = {"core": {"account": COLLEAGUE}}
+        auth = {"impersonate_service_account": RUNTIME, "client_secret": "a-secret"}
+        self.assertEqual(
+            credentials({**core, "auth": auth}, {}),
+            {"reviewing_account": COLLEAGUE, "impersonated_service_account": RUNTIME},
+        )
+        for config, environ in (
+            ({}, {}),
+            (core, {"CLOUDSDK_AUTH_ACCESS_TOKEN": "a-token"}),
+            ({**core, "auth": {"access_token_file": "a-file"}}, {}),
+            ({**core, "auth": {"credential_file_override": "a-file"}}, {}),
+        ):
+            with self.subTest(config=config), self.assertRaises(RefusedError) as refused:
+                credentials(config, environ)
+            self.assertNotIn("a-token", str(refused.exception))
 
 
 class StatusTest(unittest.TestCase):
@@ -311,8 +378,9 @@ class StatusTest(unittest.TestCase):
             " --start 2026-01-01T10:00:00.123456Z --end 2026-01-01T12:00:00Z",
             truncated(times, 1, START, END) or "",
         )
-        at_once = ["2026-01-01T09:00:00Z"] * 2
-        self.assertIn("raise --limit", truncated(at_once, 1, START, END) or "")
+        # All at one moment, or the last one after the window: no two windows would part them.
+        for together in (["2026-01-01T09:00:00Z"] * 2, [times[0], "2026-01-01T12:00:00Z"]):
+            self.assertIn("raise --limit", truncated(together, 1, START, END) or "")
 
     def test_anything_unread_outranks_finding_nobody(self) -> None:
         by_operator, by_another = a_call(), a_call(who={"principalEmail": COLLEAGUE})
@@ -365,20 +433,34 @@ class WrittenTest(unittest.TestCase):
         self.assertIn(f"     1  data_access | {call} | denied (7) | {COLLEAGUE}\n", others)
         self.assertNotIn(RUNTIME, others)
         self.assertIn("projects/example-project global/_Default: 0 (OK)", others)
-        self.assertIn(f"| a.Method | a-resource | ok | {by_runtime}\n", highlights)
+        self.assertIn(f"| a.Method | ok | {by_runtime} | a-resource\n", highlights)
         self.assertIn("IAM changes: 0\n", highlights)
         for said in ("Status: INCOMPLETE", "Warning: a warning", "TRUNCATED: too many"):
             self.assertIn(said, own)
 
+    def test_highlights_give_the_first_time_whatever_its_precision(self) -> None:
+        first, second = "2026-01-01T10:00:00Z", "2026-01-01T10:00:00.5Z"
+        calls = [a_call(method="SetIamPolicy", time=time) for time in (second, first)]
+        text = summary(COMPLETE, self.options, [a_review(*calls)], [])
+        self.assertIn(f"     2  {first} | SetIamPolicy", text)
+
     def test_summary_holds_nothing_a_terminal_acts_on(self) -> None:
         call = a_call(method="SetIamPolicy", resource="\x1b[2Ja\nStatus: COMPLETE\x9b\u202e")
         text = summary(COMPLETE, self.options, [a_review(call)], [])
-        self.assertIn("[2JaStatus: COMPLETE |", text)
+        self.assertIn("[2JaStatus: COMPLETE\n", text)
         self.assertTrue(text.replace("\n", "").isprintable())
 
     def test_manifest_holds_each_buckets_state_and_what_was_asked(self) -> None:
         review = a_review(a_call(), problems={EXPIRED: "why"}, failures=["It lists no x."])
-        held = manifest(INCOMPLETE, self.options, [review], ["a warning"], {"a-file.json": "0f"})
+        held = manifest(
+            INCOMPLETE,
+            self.options,
+            [review],
+            ["a warning"],
+            {"a-file.json": "0f"},
+            {"reviewing_account": COLLEAGUE},
+        )
+        self.assertEqual(held["reviewing_account"], COLLEAGUE)
         self.assertEqual(json.loads(json.dumps(held)), held)
         self.assertEqual(held["filter"], audit_filter(OPERATOR, START, END))
         self.assertEqual(
@@ -396,6 +478,10 @@ class WrittenTest(unittest.TestCase):
                 "location": "global",
                 "id": "_Required",
                 "retention_days": 400,
+                "created": None,
+                "updated": None,
+                "lifecycle_state": "ACTIVE",
+                "restricted_fields": [],
                 "status": EXPIRED,
                 "problems": {EXPIRED: "why"},
                 "entries": 1,
@@ -413,8 +499,41 @@ class WrittenTest(unittest.TestCase):
         self.assertEqual((self.out / "a.json").stat().st_mode & 0o777, 0o600)
         with self.assertRaises(FileExistsError):
             bundle.write("a.json", b"{}")
-        with self.assertRaises(FileExistsError):
+        with self.assertRaises(RefusedError):
             Bundle(self.out)
+
+    def test_a_bucket_is_whole_only_if_all_of_it_was_read(self) -> None:
+        bundle = Bundle(self.out)
+        lasting = Bucket("global", "lasting", 36_500)
+        one, gone = json.dumps([an_entry()]).encode(), GcloudError("refused")
+        for number, (bucket, answer, status, entries) in enumerate(
+            (
+                (lasting, one, "OK", 1),
+                (lasting, b"[]", "OK", 0),
+                # Read all the same, for what is left in it.
+                (Bucket("global", "short", 1), one, EXPIRED, 1),
+                (Bucket("global", "blank", 36_500, restricted_fields=("a",)), one, FAILED, 1),
+                (lasting, b"{}", FAILED, 0),
+                (lasting, b'""', FAILED, 0),
+                (lasting, b"null", FAILED, 0),
+                (lasting, b"", FAILED, 0),
+                (lasting, b"[{}]", FAILED, 0),
+                (lasting, gone, FAILED, 0),
+            )
+        ):
+
+            def read(*_: Any, answer: bytes | Exception = answer) -> bytes:
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+
+            with self.subTest(answer=answer, bucket=bucket.id):
+                found = BucketReview(bucket)
+                scope = Scope("folder", str(number))
+                review_bucket(scope, found, self.options, bundle, read)
+                self.assertEqual((found.status, len(found.calls)), (status, entries))
+                if entries:
+                    self.assertEqual((self.out / str(found.file)).read_bytes(), answer)
 
 
 if __name__ == "__main__":

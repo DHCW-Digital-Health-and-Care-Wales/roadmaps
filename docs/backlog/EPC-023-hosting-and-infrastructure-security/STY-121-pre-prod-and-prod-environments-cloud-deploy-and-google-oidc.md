@@ -182,6 +182,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   inherited scopes for the `STY-264` session window (an operator on a clean host captures
   that window by `2027-01-22` — with `CHO-147` if ready, or by hand if not — before 30-day
   Data Access and Policy Denied retention begins expiring on `2027-01-23`, `CHO-147` D1).
+  `CHO-147` has since delivered its script (2026-12-24): follow
+  [_Review an operator session's audit logs_](../../operations/google-cloud-hosting.md#review-an-operator-sessions-audit-logs).
 - **D16** (owner, 2026-12-24, `STY-268` D5 & D7, with Opus): `STY-265` applies `prod`'s
   initial `infra/bootstrap-env/` (importing `STY-240`'s state bucket, with minimal IAM/DNS
   alerts); `STY-268` adds the shared alert module and `projectIamAdmin`/`bootstrap-apply`

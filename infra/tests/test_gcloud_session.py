@@ -24,7 +24,6 @@ class ChildEnvironmentTest(unittest.TestCase):
         self.assertEqual(given["CLOUDSDK_CORE_LOG_HTTP"], "false")
         self.assertEqual(given["CLOUDSDK_CORE_VERBOSITY"], "error")
         self.assertEqual(given["CLOUDSDK_CORE_DISABLE_PROMPTS"], "1")
-        # Prompts off, gcloud would answer its own offer to enable an API.
         self.assertEqual(given["CLOUDSDK_CORE_SHOULD_PROMPT_TO_ENABLE_API"], "false")
 
 

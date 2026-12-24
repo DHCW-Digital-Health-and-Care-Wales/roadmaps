@@ -15,10 +15,11 @@ is there and passes no judgement.
 
 It exits 0 when every bucket was read whole, and otherwise:
 
-    1    INCOMPLETE: something was not read, had expired or was cut short by --limit
+    1    INCOMPLETE: something was not read, had expired or was cut short by --limit;
+         or it stopped, and left a directory without manifest.json, which is not a review
     2    it was refused, and nothing was written
     3    NO_PRINCIPAL_ENTRIES: all was read, and nothing names the principal
-    130  interrupted; a directory without manifest.json is not a review
+    130  interrupted, which leaves such a directory too
 
 Standard library only, for Python 3.11 or later; its unit tests are
 infra/tests/test_review_operator_audit_logs.py.
@@ -66,6 +67,7 @@ VIEW = "_AllLogs"
 # Every project, folder and organisation has both.
 STANDARD_BUCKETS = {"_Required", "_Default"}
 PERMISSION_DENIED = 7
+LOGGING_SERVICE = "logging.googleapis.com"
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 NUMBER = re.compile(r"[0-9]+")
@@ -74,23 +76,25 @@ BUCKET_NAME = re.compile(r"[a-z]+/[^/]+/locations/([a-z0-9-]+)/buckets/([A-Za-z0
 IAM_POLICY_METHOD = re.compile(r"set_?iam(?:policy|permissions)", re.IGNORECASE)
 KEY_METHOD = re.compile(r"(?:Create|Upload)ServiceAccountKey|hmacKeys\.create", re.IGNORECASE)
 
-HIGHLIGHTS = (
-    "IAM changes",
-    "Service account keys created",
-    "Logging and audit configuration changes",
-    "Failures and denials",
-    "Delegated calls",
-)
+IAM_CHANGES = "IAM changes"
+KEYS_CREATED = "Service account keys created"
+AUDIT_CHANGES = "Logging and audit configuration changes"
+REFUSALS = "Failures and denials"
+DELEGATED = "Delegated calls"
+LATER_CHANGES = "Logging changes after --end, which can destroy entries of the session"
+HIGHLIGHTS = (IAM_CHANGES, KEYS_CREATED, AUDIT_CHANGES, REFUSALS, DELEGATED, LATER_CHANGES)
 
 BLIND_SPOTS = """\
 What this review cannot show:
 - Successful Data Access under another principal, unless it names the principal as delegating.
 - Entries an exclusion dropped before storage, or a sink sent to a bucket not listed above.
-- Entries deleted while a bucket's retention was shorter than it is now, and fields a bucket
-  restricts that the reviewing account may not read.
+- Entries deleted since, with their log or bucket or under a shorter retention: only the
+  Logging change that did it.
 - Data Access in services that do not log it, such as iamcredentials unless configured.
 - Principals Google redacts: a refused read may name nobody, and be under Other principals.
+- Calls a Google service made for the principal that name them only as the original caller.
 - Google Workspace sign-ins and group membership changes, and billing accounts.
+- What was above a project before it was moved.
 - What is above a folder named with --folder, unless a --project under it was named too.
 - Projects that were not named."""
 
@@ -114,6 +118,11 @@ class Bucket:
     location: str
     id: str
     retention_days: int
+    # Google gives neither for a standard bucket nobody has changed.
+    created: datetime | None = None
+    updated: datetime | None = None
+    lifecycle: str = "ACTIVE"
+    restricted_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -129,6 +138,8 @@ class Call:
     actor: str
     # Whether --principal made it, or is in its chain of delegation.
     by_principal: bool
+    # A Logging change made after --end, which is no part of the session.
+    later: bool
     highlights: tuple[str, ...]
 
 
@@ -146,7 +157,7 @@ class BucketReview:
 
     @property
     def principal_entries(self) -> int:
-        return sum(call.by_principal for call in self.calls)
+        return sum(call.by_principal and not call.later for call in self.calls)
 
 
 @dataclass
@@ -158,10 +169,10 @@ class ScopeReview:
     @property
     def status(self) -> str:
         """Its own and its buckets'."""
-        found = {problem for bucket in self.buckets for problem in bucket.problems}
+        problems = {problem for bucket in self.buckets for problem in bucket.problems}
         if self.failures:
-            found.add(FAILED)
-        return "+".join(sorted(found)) or "OK"
+            problems.add(FAILED)
+        return "+".join(sorted(problems)) or "OK"
 
 
 # What is typed
@@ -183,6 +194,8 @@ def utc(value: str) -> datetime:
         moment = None
     if moment is None or moment.utcoffset() != timedelta(0):
         raise argparse.ArgumentTypeError("not a time in UTC, such as 2026-01-01T09:00:00Z")
+    if re.search(r"[.,][0-9]{7}", value):
+        raise argparse.ArgumentTypeError("more precise than a microsecond, which would be lost")
     return moment
 
 
@@ -253,7 +266,8 @@ def aliases(principal: str) -> list[str]:
 
 
 def audit_filter(principal: str, start: datetime, end: datetime) -> str:
-    """All that the principal did, and everyone's changes and refusals.
+    """All that the principal did and everyone's changes and refusals, and since then every
+    change to Logging, which could have destroyed any of those.
 
     A comparison with a list holds if it does for any item in it.
     """
@@ -282,14 +296,17 @@ def audit_filter(principal: str, start: datetime, end: datetime) -> str:
         )
     )
     return (
-        f'timestamp>="{written(start)}" AND timestamp<"{written(end)}"'
-        f" AND ((({every_log}) AND ({by_principal})) OR {by_anyone})"
+        f'timestamp>="{written(start)}" AND ('
+        f'(timestamp<"{written(end)}" AND ((({every_log}) AND ({by_principal})) OR {by_anyone}))'
+        f' OR ({log("activity")} AND protoPayload.serviceName="{LOGGING_SERVICE}"))'
     )
 
 
-def every_bucket(page: Callable[[str], Mapping[str, Any]]) -> list[Bucket]:
-    """All the buckets of a scope, given what answers a page token, the first being empty."""
-    buckets: dict[tuple[str, str], Bucket] = {}
+def every_bucket(page: Callable[[str], Mapping[str, Any]]) -> Iterator[Bucket]:
+    """The buckets of a scope, given what answers a page token, the first being empty.
+
+    Each page's are given before the next is asked for, which can fail.
+    """
     token, seen = "", {""}
     while True:
         answer = page(token)
@@ -297,11 +314,21 @@ def every_bucket(page: Callable[[str], Mapping[str, Any]]) -> list[Bucket]:
             named = BUCKET_NAME.fullmatch(listed["name"])
             if named is None:
                 raise ValueError
-            location, name = named.groups()
-            buckets[location, name] = Bucket(location, name, int(listed["retentionDays"]))
+            created, updated = (
+                timestamp(listed[key]) if key in listed else None
+                for key in ("createTime", "updateTime")
+            )
+            yield Bucket(
+                *named.groups(),
+                int(listed["retentionDays"]),
+                created,
+                updated,
+                listed.get("lifecycleState", "ACTIVE"),
+                tuple(listed.get("restrictedFields", [])),
+            )
         token = answer.get("nextPageToken", "")
         if not token:
-            return list(buckets.values())
+            return
         if token in seen:
             raise ValueError
         seen.add(token)
@@ -329,7 +356,7 @@ def ancestors(answer: Iterable[Mapping[str, str]], project: str) -> list[Scope]:
 # What the entries say
 
 
-def described(entry: Mapping[str, Any], principal: str) -> Call:
+def described(entry: Mapping[str, Any], principal: str, end: datetime) -> Call:
     payload = entry["protoPayload"]
     log_type = urllib.parse.unquote(entry["logName"]).rpartition("/")[2]
     service = payload.get("serviceName", "")
@@ -337,28 +364,26 @@ def described(entry: Mapping[str, Any], principal: str) -> Call:
     who = payload.get("authenticationInfo", {})
     actor = who.get("principalEmail") or who.get("principalSubject") or "(not named)"
     delegates = [
-        name
+        delegate.get("firstPartyPrincipal", {}).get("principalEmail")
+        or delegate.get("principalSubject")
+        or "(not named)"
         for delegate in who.get("serviceAccountDelegationInfo", [])
-        for name in (
-            delegate.get("firstPartyPrincipal", {}).get("principalEmail"),
-            delegate.get("principalSubject"),
-        )
-        if name
     ]
     code = payload.get("status", {}).get("code", 0)
     outcome = {0: "ok", PERMISSION_DENIED: "denied (7)"}.get(code, f"error ({code})")
     named = {actor, who.get("principalSubject", ""), *delegates}
     # Cloud Logging's own comparisons ignore case.
     known = {alias.casefold() for alias in aliases(principal)}
-    applies = (
-        IAM_POLICY_METHOD.search(method)
+    changes_logging = service == LOGGING_SERVICE and log_type == "activity"
+    later = timestamp(entry["timestamp"]) >= end
+    applies = {
+        IAM_CHANGES: IAM_POLICY_METHOD.search(method)
         or (service == "iam.googleapis.com" and log_type == "activity"),
-        KEY_METHOD.search(method),
-        (service == "logging.googleapis.com" and log_type == "activity")
-        or '"auditConfigDeltas":' in json.dumps(payload),
-        outcome != "ok" or log_type == "policy",
-        bool(delegates),
-    )
+        KEYS_CREATED: KEY_METHOD.search(method),
+        AUDIT_CHANGES: changes_logging or '"auditConfigDeltas":' in json.dumps(payload),
+        REFUSALS: outcome != "ok" or log_type == "policy",
+        DELEGATED: delegates,
+    }
     return Call(
         time=entry["timestamp"],
         log_type=log_type,
@@ -368,9 +393,8 @@ def described(entry: Mapping[str, Any], principal: str) -> Call:
         outcome=outcome,
         actor=f"{actor} (delegated by {', '.join(delegates)})" if delegates else actor,
         by_principal=any(name.casefold() in known for name in named),
-        highlights=tuple(
-            name for name, applied in zip(HIGHLIGHTS, applies, strict=True) if applied
-        ),
+        later=later,
+        highlights=(LATER_CHANGES,) if later else tuple(name for name in applies if applies[name]),
     )
 
 
@@ -389,12 +413,27 @@ def truncated(times: Sequence[str], limit: int, start: datetime, end: datetime) 
     if len(times) <= limit:
         return None
     split = timestamp(times[-1])
-    if split <= start:
-        return f"more than {limit} entries at one moment: raise --limit"
+    if not start < split < end:
+        return f"more than {limit} entries, which no two windows would part: raise --limit"
     return (
         f"more than {limit} entries: review --start {written(start)} --end {written(split)}, then"
         f" --start {written(split)} --end {written(end)}"
     )
+
+
+def cautions(bucket: Bucket, start: datetime) -> list[str]:
+    """What a reviewer should ask about a bucket that was read whole."""
+    told = []
+    if bucket.created and bucket.created > start:
+        told.append(
+            f"created {written(bucket.created)}, after --start: one of its name may have been"
+            " deleted, with its entries"
+        )
+    elif bucket.updated and bucket.updated > start:
+        told.append(f"last changed {written(bucket.updated)}, after --start")
+    if bucket.lifecycle != "ACTIVE":
+        told.append(f"its state is {bucket.lifecycle}")
+    return told
 
 
 def principal_entries(reviews: Iterable[ScopeReview]) -> int:
@@ -448,7 +487,7 @@ def summary(
         lines += grouped(reviews, by_principal=by_principal)
     lines += [
         "",
-        "Highlights in what was read: first time | method | resource | outcome | acting principal",
+        "Highlights in what was read: first time | method | outcome | acting principal | resource",
     ]
     lines += highlighted(reviews)
     lines += ["", *BLIND_SPOTS.splitlines()]
@@ -463,7 +502,7 @@ def grouped(reviews: Iterable[ScopeReview], *, by_principal: bool) -> Iterator[s
             rows = Counter(
                 (call.log_type, call.service, call.method, call.outcome, call.actor)
                 for call in found.calls
-                if call.by_principal == by_principal
+                if call.by_principal == by_principal and not call.later
             )
             where = f"{review.scope.name} {found.bucket.location}/{found.bucket.id}"
             yield f"  {where}: {rows.total()} ({found.status})"
@@ -474,14 +513,15 @@ def grouped(reviews: Iterable[ScopeReview], *, by_principal: bool) -> Iterator[s
 def highlighted(reviews: Sequence[ScopeReview]) -> Iterator[str]:
     calls = sorted(
         (call for review in reviews for found in review.buckets for call in found.calls),
-        key=lambda call: call.time,
+        key=lambda call: timestamp(call.time),
     )
     for highlight in HIGHLIGHTS:
         first: dict[tuple[str, ...], str] = {}
         rows: Counter[tuple[str, ...]] = Counter()
         for call in calls:
             if highlight in call.highlights:
-                row = (call.method, call.resource, call.outcome, call.actor)
+                # Whoever names a resource could forge the columns after it.
+                row = (call.method, call.outcome, call.actor, call.resource)
                 first.setdefault(row, call.time)
                 rows[row] += 1
         yield f"  {highlight}: {rows.total()}"
@@ -495,9 +535,11 @@ def manifest(
     reviews: Sequence[ScopeReview],
     warnings: list[str],
     digests: Mapping[str, str],
+    reviewer: Mapping[str, Any],
 ) -> dict[str, Any]:
     return {
         "status": status,
+        **reviewer,
         "principal": options.principal,
         "principal_entries": principal_entries(reviews),
         "start": written(options.start),
@@ -517,6 +559,10 @@ def manifest(
                         "location": found.bucket.location,
                         "id": found.bucket.id,
                         "retention_days": found.bucket.retention_days,
+                        "created": found.bucket.created and written(found.bucket.created),
+                        "updated": found.bucket.updated and written(found.bucket.updated),
+                        "lifecycle_state": found.bucket.lifecycle,
+                        "restricted_fields": list(found.bucket.restricted_fields),
                         "status": found.status,
                         "problems": found.problems,
                         "entries": len(found.calls),
@@ -538,7 +584,10 @@ class Bundle:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
         self.digests: dict[str, str] = {}
-        directory.mkdir(mode=0o700)
+        try:
+            directory.mkdir(mode=0o700)
+        except OSError as error:
+            raise RefusedError(f"--out-dir could not be made: {error.strerror}.") from None
 
     def write(self, name: str, content: bytes) -> str:
         """Its SHA-256. Refuses to write over a file."""
@@ -559,17 +608,22 @@ def gcloud_json(doing: str, *arguments: str) -> Any:
         raise GcloudError(f"gcloud's answer {doing} is not JSON.") from None
 
 
-def reviewer() -> dict[str, Any]:
-    """Who is reviewing, with what: read from gcloud's own configuration."""
-    config = gcloud_json("reading its configuration", "config", "list")
+def credentials(config: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, Any]:
+    """Whose access the review has, from gcloud's own configuration."""
     account = config.get("core", {}).get("account")
     if not account:
         raise RefusedError("gcloud has no active account: run gcloud auth login.")
+    settings = config.get("auth", {})
+    # Each of these is used in place of the active account, and need not be its own.
+    if (
+        environ.get("CLOUDSDK_AUTH_ACCESS_TOKEN")
+        or settings.get("access_token_file")
+        or settings.get("credential_file_override")
+    ):
+        raise RefusedError("gcloud is given a credential that names nobody: use gcloud auth login.")
     return {
         "reviewing_account": account,
-        # Impersonation, or a credential that need not be the account's.
-        "gcloud_auth_settings": config.get("auth", {}),
-        "gcloud_version": gcloud_json("reading its version", "version").get("Google Cloud SDK"),
+        "impersonated_service_account": settings.get("impersonate_service_account"),
     }
 
 
@@ -608,10 +662,12 @@ def scopes_to_review(options: argparse.Namespace) -> list[ScopeReview]:
 
 
 def find_buckets(review: ScopeReview) -> None:
+    buckets: dict[tuple[str, str], Bucket] = {}
     try:
         token = run_gcloud("getting an access token", ["auth", "print-access-token"])
         access_token = token.decode().strip()
-        buckets = every_bucket(lambda page: bucket_page(review.scope, access_token, page))
+        for bucket in every_bucket(lambda page: bucket_page(review.scope, access_token, page)):
+            buckets[bucket.location, bucket.id] = bucket
     except GcloudError as error:
         review.failures.append(str(error))
     except urllib.error.HTTPError as error:
@@ -621,40 +677,55 @@ def find_buckets(review: ScopeReview) -> None:
     except (AttributeError, KeyError, TypeError, ValueError):
         review.failures.append("The list of its log buckets is not in a form this knows.")
     else:
-        review.failures += [f"It lists no {name} bucket." for name in missing_buckets(buckets)]
-        review.buckets = [BucketReview(bucket) for bucket in buckets]
+        missing = missing_buckets(buckets.values())
+        review.failures += [f"It lists no {name} bucket." for name in missing]
+    review.buckets = [BucketReview(bucket) for bucket in buckets.values()]
 
 
-def read_bucket(
-    scope: Scope, found: BucketReview, options: argparse.Namespace, bundle: Bundle
+def read_logs(scope: Scope, bucket: Bucket, options: argparse.Namespace) -> bytes:
+    return run_gcloud(
+        "reading the logs",
+        [
+            "logging",
+            "read",
+            audit_filter(options.principal, options.start, options.end),
+            f"--{scope.kind}={scope.id}",
+            f"--location={bucket.location}",
+            f"--bucket={bucket.id}",
+            f"--view={VIEW}",
+            "--order=asc",
+            f"--limit={options.limit + 1}",
+            "--format=json",
+        ],
+        seconds=READ_SECONDS,
+    )
+
+
+def review_bucket(
+    scope: Scope,
+    found: BucketReview,
+    options: argparse.Namespace,
+    bundle: Bundle,
+    read: Callable[[Scope, Bucket, argparse.Namespace], bytes] = read_logs,
 ) -> None:
     bucket = found.bucket
     try:
-        raw = run_gcloud(
-            "reading the logs",
-            [
-                "logging",
-                "read",
-                audit_filter(options.principal, options.start, options.end),
-                f"--{scope.kind}={scope.id}",
-                f"--location={bucket.location}",
-                f"--bucket={bucket.id}",
-                f"--view={VIEW}",
-                "--order=asc",
-                f"--limit={options.limit + 1}",
-                "--format=json",
-            ],
-            seconds=READ_SECONDS,
-        )
+        raw = read(scope, bucket, options)
         entries = json.loads(raw)
+        if not isinstance(entries, list):
+            raise ValueError
         file = f"{scope.kind}.{scope.id}.{bucket.location}.{bucket.id}.json"
         bundle.write(file, raw)
         found.file = file
-        found.calls = [described(entry, options.principal) for entry in entries]
+        found.calls = [described(entry, options.principal, options.end) for entry in entries]
         if why := truncated(
             [call.time for call in found.calls], options.limit, options.start, options.end
         ):
             found.problems[TRUNCATED] = why
+        if bucket.restricted_fields:
+            found.problems[FAILED] = (
+                f"it restricts {', '.join(bucket.restricted_fields)}, which may be missing"
+            )
     except GcloudError as error:
         found.problems[FAILED] = str(error)
     except (AttributeError, KeyError, TypeError, ValueError):
@@ -664,33 +735,43 @@ def read_bucket(
         found.problems[EXPIRED] = why
 
 
-def collect(options: argparse.Namespace, started: datetime) -> int:
-    who = reviewer()
-    bundle = Bundle(options.out_dir)
+def collect(
+    options: argparse.Namespace, reviewer: Mapping[str, Any], bundle: Bundle, started: datetime
+) -> str:
+    """The run's status, once the whole bundle is written."""
     warnings = []
     if options.end > started - INGESTION_LAG:
         warnings.append("--end is under an hour ago: some entries may not have arrived yet")
+    if reviewer["reviewing_account"].casefold() == options.principal.casefold():
+        warnings.append("the reviewing account is the principal's own")
     reviews = scopes_to_review(options)
     for review in reviews:
         say(printable(f"Reading {review.scope.name}"))
         find_buckets(review)
         for found in review.buckets:
-            read_bucket(review.scope, found, options, bundle)
+            review_bucket(review.scope, found, options, bundle)
+            where = f"{review.scope.name} {found.bucket.location}/{found.bucket.id}"
+            warnings += [f"{where}: {told}" for told in cautions(found.bucket, options.start)]
     status = run_status(reviews)
-    text = summary(status, options, reviews, warnings)
-    bundle.write("summary.txt", text.encode())
-    recorded = {
-        **manifest(status, options, reviews, warnings, bundle.digests),
-        **who,
-        "started": written(started),
-    }
-    digest = bundle.write("manifest.json", json.dumps(recorded, indent=2).encode() + b"\n")
-    print(text)
-    print(f"manifest.json SHA-256: {digest}")
+    bundle.write("summary.txt", summary(status, options, reviews, warnings).encode())
+    recorded = manifest(status, options, reviews, warnings, bundle.digests, reviewer)
+    bundle.write("manifest.json", json.dumps(recorded, indent=2).encode() + b"\n")
     for warning in warnings:
-        say(f"Warning: {warning}")
-    say(f"{status}: {bundle.directory}")
-    return exit_code(status, allow_zero=options.allow_zero_principal_entries)
+        say(printable(f"Warning: {warning}"))
+    return status
+
+
+def show(bundle: Bundle) -> None:
+    """The summary and the manifest's digest, which stderr has too if stdout is not read."""
+    digest = f"manifest.json SHA-256: {bundle.digests['manifest.json']}"
+    try:
+        sys.stdout.reconfigure(errors="backslashreplace")
+        print((bundle.directory / "summary.txt").read_text(encoding="utf-8"))
+        print(digest, flush=True)
+    except OSError:
+        # Or Python tries it again as it exits, and fails with a code of its own.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        say(f"The summary was not all printed: read summary.txt.\n{digest}")
 
 
 def main() -> int:
@@ -700,16 +781,26 @@ def main() -> int:
         say("gcloud is not installed, or not on the PATH. Nothing was written.")
         return EXIT_REFUSED
     try:
-        return collect(options, started)
+        reviewer = {
+            **credentials(gcloud_json("reading its configuration", "config", "list"), os.environ),
+            "gcloud_version": gcloud_json("reading its version", "version").get("Google Cloud SDK"),
+            "started": written(started),
+        }
+        bundle = Bundle(options.out_dir)
     except (RefusedError, GcloudError) as error:
         say(f"{error} Nothing was written.")
         return EXIT_REFUSED
+    try:
+        status = collect(options, reviewer, bundle, started)
     except OSError as error:
         say(f"Stopped: {error.strerror}. A directory without manifest.json is not a review.")
         return EXIT_INCOMPLETE
     except KeyboardInterrupt:
         say("Interrupted. A directory without manifest.json is not a review.")
         return EXIT_INTERRUPTED
+    show(bundle)
+    say(printable(f"{status}: {bundle.directory}"))
+    return exit_code(status, allow_zero=options.allow_zero_principal_entries)
 
 
 if __name__ == "__main__":

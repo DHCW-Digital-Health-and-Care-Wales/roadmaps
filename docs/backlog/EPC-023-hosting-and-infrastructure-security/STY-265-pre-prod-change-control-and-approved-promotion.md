@@ -142,7 +142,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `STY-264` (2026-12-24) audit-log window by `2027-01-22` (with `CHO-147` if ready, or by
   hand if not), before 30-day Data Access and Policy Denied retention in `pre-prod`'s
   `audit-logs` and `_Default` (including `dev`, `prod` and ancestor `_Default` buckets)
-  begins expiring on `2027-01-23`.
+  begins expiring on `2027-01-23`. `CHO-147` has since delivered its script (2026-12-24):
+  follow [_Review an operator session's audit logs_](../../operations/google-cloud-hosting.md#review-an-operator-sessions-audit-logs).
 - **D5** (owner, 2026-12-24, `STY-267` D8 & `STY-268` D5, D7, with Opus): amends D3 —
   `STY-265` applies `prod`'s initial `infra/bootstrap-env/` with minimal IAM/DNS alerts
   (replaced by `STY-268`'s module); `envs/pre-prod` drops `logging.admin` in `STY-267` and

@@ -92,6 +92,9 @@ have no fixed shape, so search for the ones you know too.
 | `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
 | `$VERSION`        | The number of one version of a secret                                                               |
 | `$OPERATOR`       | The email address of the operator whose session is reviewed                                         |
+| `$OTHER_PROJECT`  | Another project's ID, in the same command                                                           |
+| `$FOLDER_ID`      | The number of a folder above a project                                                              |
+| `$ORGANIZATION`   | The organisation's number                                                                           |
 
 ## What DHCW's platform team provides
 
@@ -1342,26 +1345,28 @@ after that.
    ```sh
    infra/scripts/review_operator_audit_logs.py --principal "$OPERATOR" \
      --start 2026-01-01T09:00:00Z --end 2026-01-01T12:00:00Z \
-     --project "$PROJECT_ID" --project "$OTHER_PROJECT_ID" \
+     --project "$PROJECT_ID" --project "$OTHER_PROJECT" \
      --out-dir "$HOME/audit-review"
    ```
 
    It finds the folders and organisation above each project and every log bucket in each, and
    collects all that the operator did, themselves or through a service account, with everyone
-   else's changes and refusals. Whoever can read only what is above the projects names it
-   instead, with `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION_ID"`.
+   else's changes and refusals, and every change to Logging since. Whoever can read only what
+   is above the projects names it instead, with `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION"`.
 
 3. **Act on how it ended:**
 
-   | Exit code | Status                 | What to do                                                                                                                                                       |
-   | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `0`       | `COMPLETE`             | Every bucket was read whole. Read `summary.txt`: this says nothing about whether the entries are as they should be                                               |
-   | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives. `EXPIRED` entries are gone: record the gap           |
-   | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                            |
-   | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries` |
-   | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                              |
+   | Exit code | Status                 | What to do                                                                                                                                                                                                                                 |
+   | --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `0`       | `COMPLETE`             | Every bucket was read whole. (Also `NO_PRINCIPAL_ENTRIES`, where you allowed it.) Read `summary.txt`: this says nothing about whether the entries are as they should be                                                                    |
+   | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives. `EXPIRED` entries are gone: record the gap. If there is no `manifest.json`, it stopped: delete the directory and collect again |
+   | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                                                                                                      |
+   | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries`                                                                           |
+   | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                                                                                                        |
 
-4. **Review `summary.txt`**, its last section too, which lists what no such review can show.
+4. **Review `summary.txt`**. Follow up each warning, and each Logging change after the
+   session: either can mean that entries were destroyed before you collected them. The last
+   section lists what no such review can show.
    The entries themselves are in one JSON file for each bucket.
 5. **Move the directory to DHCW's private governance record** with the SHA-256 of
    `manifest.json` that the script printed, then delete it from the host. It holds

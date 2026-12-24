@@ -192,6 +192,14 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
   `roles/logging.viewer` refusal check on `_Default/_AllLogs`, recording `_Required/_AllLogs`)
   for first clean-host use rather than gating unit-tested delivery (mirroring
   `STY-270`/`STY-261`).
+- **D7** (agent, 2026-12-24, security review of the delivery): the operator reviewed could
+  delete a log or bucket, or shorten its retention, after `--end` and before anybody
+  collects, and the rest would still read as `COMPLETE`. So the one filter also collects every
+  Admin Activity entry of `logging.googleapis.com` from `--end` until the collection. They
+  have a highlight of their own and are in no other count. A bucket created or changed after
+  `--start`, or not `ACTIVE`, is a warning and not `INCOMPLETE`: `STY-264`'s own session made
+  `pre-prod`'s `audit-logs` bucket. A bucket with restricted fields is `FAILED`, since Google
+  leaves them out without saying so.
 
 ## Out of scope
 
@@ -212,14 +220,17 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
 
 ### Departures
 
-- **S1**: one read of `gcloud config list` gives the active account, with any impersonation or
-  credential override, which `manifest.json` records too (agent).
+- **S1**: one read of `gcloud config list` gives the active account and any impersonation, which
+  `manifest.json` records. A credential given to `gcloud` that names nobody is refused, and the
+  principal's own account is a warning (agent). The filter also asks for later Logging changes
+  (D7).
 - **S2**: a project whose chain of ancestors does not end in an organisation is `FAILED`, since
   a short chain looks the same as a missing answer (agent). A failure to read the account or
-  version stops the run before `--out-dir` is made.
+  version stops the run before `--out-dir` is made. A time more precise than a microsecond is
+  refused, since Python would shorten it.
 - **S3**: a bucket or scope can hold more than one of `FAILED`, `EXPIRED` and `TRUNCATED`, and
-  shows them all (agent). The footer also names restricted fields, principals Google redacts and
-  entries lost to an earlier, shorter retention.
+  shows them all (agent). The footer also names entries destroyed since, principals Google
+  redacts, calls a Google service made for the principal and a project that was moved.
 - `run_platform_job.py`'s `gcloud` call, environment and error text moved to
   `infra/scripts/gcloud_session.py`, which both scripts use. It now also turns off `gcloud`'s
   offer to enable an API (agent).
@@ -232,9 +243,9 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/tests/test_review_operator_audit_logs.py` (`FilterTest`, `DiscoveryTest`, `DescribedTest`); `test_gcloud_session.py`; observed run with a stand-in `gcloud`: its calls, and the token in none |
-| S2       | `ParseTest`, `StatusTest`; observed run: a denied folder left the other scopes collected, exit `1`                                                                                                   |
-| S3       | `ParseTest`, `WrittenTest`; observed run: modes `0700` and `0600`, and the printed digest matched; `build/public-identifiers.test.ts`                                                                |
-| S4       | `infra/ci/verify.sh`, `pnpm repo:python:lint`, `pnpm repo:test`, `pnpm test:docs`                                                                                                                    |
+| Scenario | Held by                                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_review_operator_audit_logs.py` (`FilterTest`, `DiscoveryTest`, `DescribedTest`, `CredentialsTest`); `test_gcloud_session.py`; observed run with a stand-in `gcloud`: its calls, and the token in none |
+| S2       | `ParseTest`, `StatusTest`, `WrittenTest` (`test_a_bucket_is_whole_only_if_all_of_it_was_read`); observed run: a denied folder left the other scopes collected, exit `1`                                                 |
+| S3       | `ParseTest`, `WrittenTest`; observed run: modes `0700` and `0600`, and the printed digest matched; `build/public-identifiers.test.ts`                                                                                   |
+| S4       | `infra/ci/verify.sh`, `pnpm repo:python:lint`, `pnpm repo:test`, `pnpm test:docs`                                                                                                                                       |

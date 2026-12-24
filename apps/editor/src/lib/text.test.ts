@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest"
 
-import { foldText, nameKey } from "./text"
+import { collapseWhiteSpace, foldText, nameKey } from "./text"
 
 describe("foldText", () => {
   it("lower-cases and removes accents", () => {
     expect(foldText("Single Récord ŴY")).toBe("single record wy")
+  })
+})
+
+describe("collapseWhiteSpace", () => {
+  it("collapses runs of white space and trims ends", () => {
+    expect(collapseWhiteSpace("  Wheelchair\t  users \r\n")).toBe(
+      "Wheelchair users",
+    )
   })
 })
 

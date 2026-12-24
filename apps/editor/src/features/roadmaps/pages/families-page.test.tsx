@@ -374,40 +374,36 @@ describe("FamiliesPage (STY-029)", () => {
     expect(changeFamily).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ["inner spaces (CHO-077)", "Single  Record"],
-    ["a character that cannot be seen (CHO-080)", "Single\u200bRecord"],
-  ])(
-    "recolours a family stored with %s without renaming it",
-    async (_case, en) => {
-      const stored = { ...SINGLE_RECORD, name: { en, cy: "" } }
-      const repository = repositoryWith(
-        {},
-        {
-          families: TEST_FAMILIES.map((family) =>
-            family.id === stored.id ? stored : family,
-          ),
-        },
-      )
-      const changeFamily = vi.spyOn(repository, "changeFamily")
-      const { user } = await renderPage(repository)
+  it("recolours a family whose stored name a new one could not be (CHO-077, CHO-080)", async () => {
+    // Inner spaces, and a character that cannot be seen.
+    const en = "Single  \u200bRecord"
+    const stored = { ...SINGLE_RECORD, name: { en, cy: "" } }
+    const repository = repositoryWith(
+      {},
+      {
+        families: TEST_FAMILIES.map((family) =>
+          family.id === stored.id ? stored : family,
+        ),
+      },
+    )
+    const changeFamily = vi.spyOn(repository, "changeFamily")
+    const { user } = await renderPage(repository)
 
-      const form = await openChange(user, en.replace(/\s+/g, " "))
-      await user.clear(form.getByLabelText("Colour"))
-      await user.type(form.getByLabelText("Colour"), "#00796b")
-      await user.click(form.getByRole("button", { name: "Save changes" }))
-      await user.click(
-        await screen.findByRole("button", { name: "Change family" }),
-      )
+    const form = await openChange(user, en.replace(/\s+/g, " "))
+    await user.clear(form.getByLabelText("Colour"))
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await user.click(form.getByRole("button", { name: "Save changes" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Change family" }),
+    )
 
-      await waitFor(() => {
-        expect(changeFamily).toHaveBeenCalledOnce()
-      })
-      expect(changeFamily.mock.calls[0]?.[0].changes).toEqual({
-        colour: "#00796b",
-      })
-    },
-  )
+    await waitFor(() => {
+      expect(changeFamily).toHaveBeenCalledOnce()
+    })
+    expect(changeFamily.mock.calls[0]?.[0].changes).toEqual({
+      colour: "#00796b",
+    })
+  })
 
   it("shows a co-lead's value beside the Product Lead's, and saves again after a choice (S5)", async () => {
     const outcomes: FamilyOutcome[] = [

@@ -11,7 +11,6 @@ import type {
 import { detailsOf } from "@/domain/roadmap/item-details"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import {
-  collapseTagName,
   type ItemChanges,
   type ItemRemoval,
   type NewItem,
@@ -22,6 +21,7 @@ import {
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import { collapseWhiteSpace } from "@/lib/text"
 import type {
   ReadScratchOutcome,
   ScratchTag,
@@ -77,12 +77,12 @@ function indexTagsById(
 ): Map<string, ScratchTag> | null {
   const byId = new Map<string, ScratchTag>()
   for (const { id, name } of tags) {
-    const en = collapseTagName(name.en)
+    const en = collapseWhiteSpace(name.en)
     if (en === "" || byId.has(id)) return null
     byId.set(id, {
       id,
       en,
-      cy: name.cy === null ? "" : collapseTagName(name.cy),
+      cy: name.cy === null ? "" : collapseWhiteSpace(name.cy),
     })
   }
   return byId

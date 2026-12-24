@@ -1,4 +1,4 @@
-import { isVisibleText, nameKey } from "@/lib/text"
+import { collapseWhiteSpace, isVisibleText, nameKey } from "@/lib/text"
 
 import { isHexColour } from "./colour"
 import type { Family } from "./family"
@@ -83,12 +83,15 @@ export function checkFamilyInput(
   own?: Family,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
   const input = {
-    name: collapsed(name),
+    name: collapseWhiteSpace(name),
     colour: colour.trim().toLowerCase(),
   }
   const problems: FamilyInputProblems = {}
   if (input.name === "") problems.name = "blank"
-  else if (!isVisibleText(input.name) && (!own || renamed(own, name))) {
+  else if (
+    !isVisibleText(input.name) &&
+    (!own || renamed(own, name, input.name))
+  ) {
     problems.name = "invisible-character"
   } else if (nameTaken(input.name, families, own?.id)) problems.name = "taken"
   if (!isHexColour(input.colour)) problems.colour = "invalid"
@@ -96,18 +99,12 @@ export function checkFamilyInput(
 }
 
 /**
- * Whether `typed` renames `base`. A name typed as `base` holds it, outer spaces aside, does
- * not, though checking collapses its inner white space: a name stored before names were
- * collapsed stays as it is until it is renamed (CHO-077).
+ * Whether `typed`, collapsed as `checked`, renames `base`. A name typed as `base` holds
+ * it, outer spaces aside, does not, though checking collapses its inner white space: a
+ * name stored before names were collapsed stays as it is until it is renamed (CHO-077).
  */
-function renamed(base: Family, typed: string): boolean {
-  return (
-    typed.trim() !== base.name.en.trim() && collapsed(typed) !== base.name.en
-  )
-}
-
-function collapsed(name: string): string {
-  return name.replace(/\s+/g, " ").trim()
+function renamed(base: Family, typed: string, checked: string): boolean {
+  return typed.trim() !== base.name.en.trim() && checked !== base.name.en
 }
 
 /**
@@ -119,7 +116,7 @@ export function changedFamilyFields(
   checked: FamilyInput,
 ): Partial<FamilyInput> {
   return {
-    ...(renamed(base, typed.name) ? { name: checked.name } : {}),
+    ...(renamed(base, typed.name, checked.name) ? { name: checked.name } : {}),
     ...(checked.colour === base.colour ? {} : { colour: checked.colour }),
   }
 }

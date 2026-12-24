@@ -74,7 +74,8 @@ describe("checkFamilyInput", () => {
   it.each([
     ["", "blank"],
     ["   ", "blank"],
-    [" \t\u00a0\u3000\n", "blank"],
+    [" \t\u00a0\u3000\ufeff\n", "blank"],
+    ["Can\u200bcer", "invisible-character"],
     ["Single  Record", "taken"],
     ["single\u00a0\tRECORD", "taken"],
     ["single record", "taken"],

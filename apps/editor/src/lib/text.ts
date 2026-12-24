@@ -3,6 +3,11 @@ export function foldText(value: string): string {
   return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
 }
 
+/** `text` trimmed, each inner run of white space one space, as the API keeps a name. */
+export function collapseWhiteSpace(text: string): string {
+  return text.replace(/\s+/g, " ").trim()
+}
+
 /**
  * The flags of England, Scotland and Wales, the only ones Unicode recommends that are
  * spelt in tag characters: a black flag, `gbeng`, `gbsct` or `gbwls` in tags, and a

@@ -91,9 +91,11 @@ def test_a_comma_or_line_break_is_refused_before_white_space_is_collapsed(
         (_body({"en": "Name", "cy": "Llif\ud800"}), ("name", "cy"), "text_not_storable"),
         (_body({"en": "Patient\u00adFlow"}), ("name", "en"), "text_invisible_character"),
         (_body({"en": "Name", "cy": "\u200b"}), ("name", "cy"), "text_invisible_character"),
-        # Storability is checked before separators, and separators before what can be seen.
+        # Storability is checked before separators, and both they and length before what can
+        # be seen.
         (_body({"en": "Llif,\u0000"}), ("name", "en"), "text_not_storable"),
         (_body({"en": "Llif,\u200b"}), ("name", "en"), "tag_name_separator"),
+        (_body({"en": "n" * 100 + "\u200b"}), ("name", "en"), "too_long"),
         (_body({"cy": "Enw"}), ("name", "en"), "missing"),
         (_body({"en": "Name", "other": 1}), ("name", "other"), "extra_forbidden"),
         (_body({"en": "Name"}, other=1), ("other",), "extra_forbidden"),
@@ -112,6 +114,7 @@ def test_a_comma_or_line_break_is_refused_before_white_space_is_collapsed(
         "a Welsh name that cannot be seen",
         "a NUL beside a comma",
         "a character that cannot be seen beside a comma",
+        "a character that cannot be seen past the length",
         "no English name",
         "an unknown name key",
         "an unknown key",

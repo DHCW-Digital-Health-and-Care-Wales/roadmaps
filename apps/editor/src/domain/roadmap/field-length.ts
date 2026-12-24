@@ -3,12 +3,12 @@
  * database holds its columns to, in code points as PostgreSQL's `char_length` counts
  * them, of the text trimmed as an edit keeps it. Checked by every form in both data
  * sources, ahead of the move to the API (EPC-028); the API's refusal stays the backstop.
+ * `tagNameProblem` judges a tag's name whole, by its length and then its characters.
  */
 
-import { isVisibleText } from "@/lib/text"
+import { collapseWhiteSpace, isVisibleText } from "@/lib/text"
 
 import {
-  collapseTagName,
   type EditableItemField,
   type ItemTextField,
   type RoadmapTextField,
@@ -74,7 +74,7 @@ export function tagNameProblem(
   name: string,
 ): "too-long" | "invisible-character" | null {
   if (tooLong(name, TAG_MAX_LENGTH)) return "too-long"
-  return isVisibleText(collapseTagName(name)) ? null : "invisible-character"
+  return isVisibleText(collapseWhiteSpace(name)) ? null : "invisible-character"
 }
 
 /**

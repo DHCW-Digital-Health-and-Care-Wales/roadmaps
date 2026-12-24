@@ -109,8 +109,11 @@ At `f172066c` (the `CHO-077` head) and re-verified at `7fe800e6c`:
   as read, in place of its ID. A name typed as it holds it is never judged, though it is still
   compared with other families' names.
 - **S2, length** (agent, as `CHO-077`): `checkFamilyInput` holds no length bound, since the
-  form's input caps a name, so the vectors' too-long case runs on a tag's name alone in the
-  editor.
+  form's input caps a name, so the editor runs the vectors on a tag's name alone.
+- **S2, the tag error names no tag** (agent): it says a tag added or renamed is at fault,
+  not which, as `tagTooLong` does. Only a tag touched since the form opened can be.
+- **CI** (agent): `fixtures/list-names/` runs the editor's and the API's jobs (ADR-007's
+  CHO-080 amendment).
 - **S3, one finding per cell** (agent, `RowFindings`): a `Labels` cell with several such tags
   is one warning, naming the first, so a cleaned sheet is validated again.
 
@@ -119,8 +122,8 @@ At `f172066c` (the `CHO-077` head) and re-verified at `7fe800e6c`:
 - **A category or organisation write route** gets the rule with `wire.ListNameRequest` or
   `wire.ListNameValue`; any other field of a list takes `VISIBLE_TEXT` last, after
   `COLLAPSED_TEXT` and its `Field` bound. A `base` never takes it (D2).
-- **A list form in the editor** calls `isVisibleText` on the collapsed name, only on a half
-  that was changed (D5).
+- **A list form in the editor** calls `isVisibleText` on the name as
+  `collapseWhiteSpace` gives it, only on a half that was changed (D5).
 - **What is written changes** (both modes): a new or changed family name, and an added or
   renamed tag, that breaks the rule is refused, as the root `README.md`'s _What the editor
   writes_ states. What the public site reads keeps its shape.
@@ -128,8 +131,8 @@ At `f172066c` (the `CHO-077` head) and re-verified at `7fe800e6c`:
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `apps/api/tests/test_list_names.py` (every vector, on a list's name and a tag's); `test_family_request.py`, `test_tag_request.py` and `test_scratch_payload.py` (each field, the check order and a base kept as stored); `tests/integration/test_family_writes.py` (a `422` that echoes nothing)                                                                               |
-| S2 ✅    | `apps/editor/src/domain/roadmap/list-names.test.ts` (every vector); `family-changes.test.ts`, `families-page.test.tsx` and `api-roadmap-repository-lists.test.ts` (the error, and a colour-only change); `roadmap-detail-page-tags.test.tsx` (kept, added, renamed and offered tags); `roadmap-scratch.test.ts` and `api-roadmap-scratch-repository-save.test.ts` (the guards) |
-| S3 ✅    | `apps/api/tests/sheets_import/test_validate.py` (_CHO-080 S3_); `docs/operations/replacing-google-sheets.md` (step 7)                                                                                                                                                                                                                                                          |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `apps/api/tests/test_list_names.py` (every vector, on a list's name); `test_family_request.py`, `test_tag_request.py` and `test_scratch_payload.py` (each field, the check order and a base kept as stored); `tests/integration/test_family_writes.py` (a `422` that echoes nothing)                                                                                                            |
+| S2 ✅    | `apps/editor/src/domain/roadmap/list-names.test.ts` (every vector, on a tag's name); `family-changes.test.ts`, `families-page.test.tsx` and `api-roadmap-repository-lists.test.ts` (the error, and a colour-only change); `roadmap-detail-page-tags.test.tsx` (kept, added, renamed and offered tags); `roadmap-scratch.test.ts` and `api-roadmap-scratch-repository-save.test.ts` (the guards) |
+| S3 ✅    | `apps/api/tests/sheets_import/test_validate.py` (_CHO-080 S3_); `docs/operations/replacing-google-sheets.md` (step 7)                                                                                                                                                                                                                                                                           |

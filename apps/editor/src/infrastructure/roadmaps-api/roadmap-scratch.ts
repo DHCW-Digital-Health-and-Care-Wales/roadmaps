@@ -14,7 +14,6 @@ import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
 import { createUnusedId } from "@/domain/roadmap/item-id"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import {
-  collapseTagName,
   type EditableItemField,
   type EditableRoadmapField,
   type FieldChange,
@@ -38,7 +37,7 @@ import type {
   WriteScratchInput,
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
-import { isVisibleText } from "@/lib/text"
+import { collapseWhiteSpace, isVisibleText } from "@/lib/text"
 
 import type { SaveRefusalWrite } from "./save-refusals"
 import { createUuid7 } from "./uuid7"
@@ -117,14 +116,14 @@ function indexSeededTags(
 ): Map<string, ScratchTag> {
   const byKey = new Map<string, ScratchTag>()
   for (const tag of tags) {
-    const en = collapseTagName(tag.en)
+    const en = collapseWhiteSpace(tag.en)
     if (en === "") throw unsendable("A scratch tag's English name is blank")
     const key = tagNameKey(en)
     if (skipKeys?.has(key) || byKey.has(key)) continue
     if (usedIds.has(tag.id)) {
       throw unsendable("Two scratch tags share the same ID")
     }
-    byKey.set(key, { id: tag.id, en, cy: collapseTagName(tag.cy) })
+    byKey.set(key, { id: tag.id, en, cy: collapseWhiteSpace(tag.cy) })
     usedIds.add(tag.id)
   }
   return byKey
@@ -166,7 +165,7 @@ function writeTagResolvers(
     ...new Set(
       tags.map(({ id, en }) => {
         if (id !== null) return id
-        const collapsed = collapseTagName(en)
+        const collapsed = collapseWhiteSpace(en)
         if (collapsed === "") throw unsendable("A tag's name is blank")
         const key = tagNameKey(collapsed)
         const resolved = resolvedByKey.get(key)
@@ -235,7 +234,7 @@ function lookupTagResolvers(
           recordName(id, en, cy)
           return [id]
         }
-        const collapsed = collapseTagName(en)
+        const collapsed = collapseWhiteSpace(en)
         if (collapsed === "") return []
         const key = tagNameKey(collapsed)
         const known = resolvedByKey.get(key) ?? pendingByKey.get(key)

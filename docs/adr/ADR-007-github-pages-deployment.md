@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-13, CHO-104)
+- Date: 2026-11-10 (last amended 2026-12-24, CHO-080)
 
 ## Binding rules
 
-_Synced through: CHO-104 amendment; sections below are authoritative on conflict._
+_Synced through: CHO-104 amendment, CHO-080 amendment; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -30,12 +30,12 @@ _Synced through: CHO-104 amendment; sections below are authoritative on conflict
   typecheck/lint/tests, knip, actionlint, zizmor). App jobs skip on PRs only for
   Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `scripts/agent/`,
   `osv-scanner.toml`, or other apps' directories; shared fixtures run their readers
-  (`fixtures/sheets/` → editor, site; `fixtures/roadmap-merge/`, `fixtures/short-names/`
-  → editor, API). `scripts/ci/classify-changes.sh` fails closed on unmapped fixtures,
-  non-app `apps/` directories, and prefix collisions. `main` pushes and manual runs run
+  (`fixtures/sheets/` → editor, site; `fixtures/roadmap-merge/`, `fixtures/short-names/`,
+  `fixtures/list-names/` → editor, API). `scripts/ci/classify-changes.sh` fails closed on
+  unmapped fixtures, non-app `apps/` directories, and prefix collisions. `main` pushes and manual runs run
   all jobs (except image Trivy scans below); `ci-result` needs every non-deploy job
   (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required check
-  (_STY-087_, _CHO-062_, _CHO-072_, _CHO-104_).
+  (_STY-087_, _CHO-062_, _CHO-072_, _CHO-080_, _CHO-104_).
 - **Public site CI and publishing**: `site-verify`, `site-e2e`, and `site-lighthouse`
   use the same fail-closed classifier and feed `ci-result`; nothing here deploys the
   site. `product-roadmaps` `deploy.yml` (nightly 02:00 UTC and manual, never on push)
@@ -222,6 +222,12 @@ _Synced through: CHO-104 amendment; sections below are authoritative on conflict
 - **Still fail closed**: `scripts/ci/`, which decides what runs, `scripts/worktree/`,
   whose `dev-ports.ts` the apps read, and a path that only starts as the new one (such as
   `scripts/agents/`).
+
+### CHO-080 amendment
+
+- **The list-name cases run their readers' jobs**: `fixtures/list-names/`, which the
+  editor's and the API's tests both read, runs those two apps' jobs, as
+  `fixtures/short-names/` does (the CHO-072 amendment).
 
 ## Consequences
 

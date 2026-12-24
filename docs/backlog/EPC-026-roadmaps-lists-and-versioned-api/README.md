@@ -2,10 +2,10 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076`, `CHO-077` and `CHO-101` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-080`, `CHO-082`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 41 terminal. `CHO-101` and `CHO-080` are selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-273` waits on `CHO-101`/`CHO-080`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+- **Progress**: 33 of 41 terminal. `CHO-080` is selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-273` waits on `CHO-080`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
   Drafting API stories are done; `STY-242`–`STY-244`, `STY-252`, `STY-272` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -106,7 +106,7 @@ _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` open
   for unassignment in `STY-167`).
 - **`STY-175` (roadmap write guards; done)**: `role_id`-checked `FOR SHARE` locking on active
   `memberships`/`roadmap_assignments` in all five roadmap edit/publish write paths plus
-  `POST /roadmaps` (leaving `'lists'` writes to `CHO-101`).
+  `POST /roadmaps` (`CHO-101` guards the `'lists'` writes).
 - **`STY-177` (assignment reads, done)**: tenant-wide active
   assignments read (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` in one
   snapshot, leaving `GET /roadmaps` unchanged) returning flat `assignments` and
@@ -273,9 +273,8 @@ Follow-up chores:
   organisations — counting active and retired entries under the `'lists'` lock after
   `CHO-134`, with per-list `409` codes, typed editor outcomes, support-recourse copy and
   non-blocking importer warnings; `Proposed`, hard-depends on `CHO-134`).
-- [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
-  (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes;
-  `Proposed`, depends on `STY-175`).
+- [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
+  (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes; ✅ Done).
 - [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
   (remove unused `republishIfPublished` and `PublishMode.IF_PUBLISHED` from `POST …/save`
   in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
@@ -312,7 +311,7 @@ reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
 `STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
 whitespace on `families` and list names, reusing `STY-144`'s normaliser) followed the
 parity editing and copy stories (`CHO-077` D1). `STY-166` supplies deletion routines for
-`STY-175`’s write-race proofs. `CHO-101` reuses the resulting guard. `STY-111` and
+`STY-175`’s write-race proofs. `CHO-101` (done) reuses the resulting guard. `STY-111` and
 `STY-167` both need `STY-175` and `STY-110`’s caller check, not each other.
 `STY-177` provides the assignment read and eligibility rule before `STY-167`.
 
@@ -336,7 +335,7 @@ For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CH
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
 organisations). `STY-273` pairs family names and supplies the generic `ListFieldChange[T]` and
-usage-query helpers `STY-242` and `STY-243` reuse (it needs only `CHO-101` and `CHO-080`, so
+usage-query helpers `STY-242` and `STY-243` reuse (it needs only `CHO-080` and `CHO-101`, done, so
 following `CHO-082` is a preferred order); `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
 `STY-252` (`GET /tags`, whose sole outstanding hard dependency is `CHO-082`, active-only) exposes active

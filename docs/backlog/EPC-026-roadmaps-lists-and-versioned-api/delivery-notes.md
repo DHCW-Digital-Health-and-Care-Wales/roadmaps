@@ -129,6 +129,10 @@ What agents delivering or reviewing this epic's stories need, beside
   person's real membership `role_id`, as `tests/roadmap_saves.as_caller` does, and a test
   hook that ends or changes that membership or assignment after the hold waits on its own
   transaction; a race against an access change follows `test_access_change_races.py`.
+- **A `'lists'` write holds its caller's membership too** (`CHO-101`): call
+  `hold_caller_membership` right after `ListsChangeSetRepository.open`, before a replay is
+  answered or a list entry read, and add the write to `list_writes` in
+  `test_access_change_races.py`.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`,
   `STY-183`): the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;

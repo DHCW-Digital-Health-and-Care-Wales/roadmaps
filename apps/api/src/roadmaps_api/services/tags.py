@@ -6,7 +6,8 @@ is, with nothing written (D4); a retired one is refused, since only reinstating 
 list it again. Otherwise the tag is added under the editor's id, in one transaction that
 opens and signs off a `'lists'` change set, which stores the tenant's lists snapshot
 (ADR-015 _History_). The tenant's lists share one change-set slot, so a request's hash
-names its operation: a key replays only the request that used it (D3).
+names its operation: a key replays only the request that used it (D3). The caller's
+membership is held from the open, before a replay is answered (CHO-101).
 """
 
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag, tag_entry
 from roadmaps_api.services.unique_violations import (
@@ -91,6 +93,7 @@ class TagsService:
             opened = change_sets.open(
                 idempotency_key=str(idempotency_key), request_hash=tag.request_hash()
             )
+            hold_caller_membership(session, tenant)
             if opened.is_replay:
                 added = lists.tag(tag.id)
                 if added is None or added.retired_at is not None:

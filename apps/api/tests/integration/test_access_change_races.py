@@ -18,6 +18,9 @@ write, a save and a publish in both orders (D3, D4, D10).
 
 The STY-259 cases race the platform operator's disabling of the caller, which holds the
 tenant's access lock but none that a roadmap write waits on (D2).
+
+The CHO-101 cases race the `'lists'` writes against the same access changes in both orders,
+and against a disabling committed while the write queues for the tenant's lists.
 """
 
 import hashlib
@@ -39,18 +42,25 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     ChangeSet,
+    Family,
     Publication,
     Roadmap,
     RoadmapAssignment,
     RoadmapScratch,
+    Tag,
 )
-from roadmaps_api.repositories.change_set import AccessChangeSetRepository
+from roadmaps_api.repositories.change_set import (
+    AccessChangeSetRepository,
+    ListsChangeSetRepository,
+)
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.families import FamiliesService, FamilyChange, FieldChange, NewFamily
 from roadmaps_api.services.members import MembersService
 from roadmaps_api.services.roadmap_assignments import RoadmapAssignmentsService
 from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
+from roadmaps_api.services.tags import NewTag, TagsService
 from tests import harness, seeding
 from tests.support import before_first, resolved_as, until_a_lock_waits
 from tools.bootstrap_database import libpq_url
@@ -91,6 +101,8 @@ class RaceFixture:
     draft: uuid.UUID
     draft_snapshot: uuid.UUID
     live: uuid.UUID
+    # A listed family, "Nursing".
+    family: uuid.UUID
 
 
 @pytest.fixture
@@ -105,6 +117,8 @@ def env(
         draft = seeding.roadmap(session, tenant, "draft").id
         draft_snapshot = seeding.snapshot_at(session, draft, 1)
         live = seeding.roadmap(session, tenant, "live", published=True).id
+        with seeding.lists_change_set(session, tenant, "lists"):
+            family = seeding.family(session, tenant, "Nursing").id
         with seeding.access_change_set(session, tenant, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
             seeding.membership(session, tenant, actor, roles[ShippedRoleKey.ADMIN])
@@ -121,6 +135,7 @@ def env(
         draft=draft,
         draft_snapshot=draft_snapshot,
         live=live,
+        family=family,
     )
 
 
@@ -1019,3 +1034,127 @@ def test_a_disabling_does_not_wait_for_its_persons_roadmap_write(
 
     assert triggered
     assert _person_change_sets(worker_database, env, "lead") == 1
+
+
+# CHO-101. A `'lists'` write takes only its caller's membership, right after its open and
+# before any replay is answered.
+
+
+def _add_family(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
+    key, family_id = uuid.uuid4(), uuid.uuid7()
+    name = LocalisedText(en="Diagnostics", cy=None)
+    return lambda: FamiliesService().add_family(
+        caller,
+        idempotency_key=key,
+        family=NewFamily(id=family_id, name=name, colour="#00a3e0"),
+    )
+
+
+def _rename_family(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: FamiliesService().change_family(
+        caller,
+        idempotency_key=key,
+        change=FamilyChange(
+            family_id=env.family, name_en=FieldChange(base="Nursing", value="Community nursing")
+        ),
+    )
+
+
+def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
+    key, tag_id = uuid.uuid4(), uuid.uuid7()
+    name = LocalisedText(en="Referrals", cy=None)
+    return lambda: TagsService().match_or_add_tag(
+        caller, idempotency_key=key, tag=NewTag(id=tag_id, name=name)
+    )
+
+
+def _list_names(worker_database: str) -> tuple[set[str], set[str]]:
+    with harness.admin_session(worker_database) as session:
+        return set(session.scalars(select(Family.name_en))), set(
+            session.scalars(select(Tag.name_en))
+        )
+
+
+# Each write, made by a caller whose role holds its permission.
+list_writes = pytest.mark.parametrize(
+    ("prepare", "person"),
+    [(_add_family, "admin"), (_rename_family, "admin"), (_add_tag, "lead")],
+    ids=["add family", "change family", "add tag"],
+)
+
+
+@list_writes
+@pytest.mark.parametrize("change", ["membership ended", "role demoted"])
+def test_a_list_write_queued_behind_an_access_change_is_refused_writing_nothing(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    person: str,
+    change: str,
+) -> None:
+    access_change, refusal = CHANGES[change]
+    write = prepare(_caller(sessions, env, person), env)
+    before = _list_names(worker_database)
+
+    written = _access_change_first(sessions, env, worker_database, (access_change, person), write)
+
+    assert _refusal(written) is refusal
+    assert _list_names(worker_database) == before
+    assert _person_change_sets(worker_database, env, person) == 0
+
+
+@list_writes
+def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    person: str,
+) -> None:
+    write = prepare(_caller(sessions, env, person), env)
+
+    _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        "sign_off_lists_change_set",
+        (_end_membership, person),
+        write,
+    )
+
+    assert _person_change_sets(worker_database, env, person) == 1
+
+
+@list_writes
+@pytest.mark.parametrize("replay", [False, True], ids=["first", "replay"])
+def test_a_list_write_whose_caller_is_disabled_while_it_queues_is_refused(  # noqa: PLR0913
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    person: str,
+    *,
+    replay: bool,
+) -> None:
+    """The disabling waits for no lists writer, so it lands while the write waits for one."""
+    write = prepare(_caller(sessions, env, person), env)
+    if replay:
+        write()
+    before = _list_names(worker_database)
+
+    with _actor_session(sessions, env) as other, ThreadPoolExecutor(max_workers=1) as pool:
+        ListsChangeSetRepository(other, env.tenant).lock()
+        queued: Future[object] = pool.submit(write)
+        until_a_lock_waits(worker_database, queued, failure="the write never waited")
+        with _disabling(worker_database, env.people[person]):
+            pass
+        other.rollback()
+        queued.exception(timeout=20.0)
+
+    assert _refusal(queued) is ErrorCode.NOT_FOUND
+    assert _list_names(worker_database) == before
+    assert _person_change_sets(worker_database, env, person) == int(replay)

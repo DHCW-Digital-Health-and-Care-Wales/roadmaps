@@ -3,7 +3,8 @@
 Adds a family, or renames or recolours one, in one transaction that opens and signs off a
 `'lists'` change set, which stores the tenant's lists snapshot (ADR-015 _History_). The
 tenant's lists share one change-set slot, so a request's hash names its operation and,
-for a change, its family: a key replays only the request that used it (D3).
+for a change, its family: a key replays only the request that used it (D3). The caller's
+membership is held from the open, before a replay is answered (CHO-101).
 """
 
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Family
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapFamily, family_entry
 from roadmaps_api.services.unique_violations import (
@@ -141,7 +143,7 @@ class FamiliesService:
     ) -> RoadmapFamily:
         """Adds an active family, or replays the request that did (STY-132 S1).
 
-        Nothing is checked before the insert, so an id in use answers alike whatever
+        No id or name is checked before the insert, so an id in use answers alike whatever
         tenant holds it and whatever name the request gives.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
@@ -150,6 +152,7 @@ class FamiliesService:
             opened = change_sets.open(
                 idempotency_key=str(idempotency_key), request_hash=family.request_hash()
             )
+            hold_caller_membership(session, tenant)
             if opened.is_replay:
                 return family_entry(_listed(lists, family.id))
             lists.add_family(family.id, name=family.name, colour=family.colour)
@@ -174,6 +177,7 @@ class FamiliesService:
             opened = change_sets.open(
                 idempotency_key=str(idempotency_key), request_hash=change.request_hash()
             )
+            hold_caller_membership(session, tenant)
             # The scope's lock, taken by the open, holds every other lists writer
             # until this transaction ends, so the family read here stays current.
             family = _listed(lists, change.family_id)

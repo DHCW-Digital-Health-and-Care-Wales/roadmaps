@@ -192,7 +192,7 @@ table grants
 
 - S2's "roadmap/list writes" holds for every write that calls `hold_caller_membership`,
   which is every roadmap write.
-  [CHO-101](../../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
+  [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   adds the call to the tenant lists' writes, and the disabled check with it.
 - `disable-person` refuses with `person.access_changed`, writing nothing, when the person
   joined a further tenant while it waited for its locks. Taking that

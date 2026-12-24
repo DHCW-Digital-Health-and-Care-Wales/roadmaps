@@ -12,7 +12,8 @@ An access write, serialised with every membership change behind the tenant's
 `'access'` scope, reads it plainly (`services/access_changes.py`). Every roadmap write
 holds it `FOR SHARE` (`hold_caller_membership`), a creation included, whichever lock it
 queued on, after the roadmap it locks and before any assignment, list entry or scratch,
-in ADR-015's lock order (STY-166 D4, D5).
+in ADR-015's lock order (STY-166 D4, D5). Every write to the tenant's lists holds it so
+too, right after its open (CHO-101).
 """
 
 from uuid import UUID

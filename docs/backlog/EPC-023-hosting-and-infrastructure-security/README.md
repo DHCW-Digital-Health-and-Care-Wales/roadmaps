@@ -568,7 +568,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-255 | [Reusable non-`dev` project bootstrap, per-environment org policies and `pre-prod` Artifact Registry](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) | Infrastructure + CI/CD + Docs | `STY-125`, `STY-240` | ✅ |
 | STY-256 | [`pre-prod` foundation Terraform — VPC, private Cloud SQL, Cloud Run services, migration job and OAuth secret](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) | Infrastructure + CI/CD + Docs | `STY-254`, `STY-255` | ✅ |
 | STY-257 | [Reusable edge Terraform module — HTTPS load balancer, DNS-01 TLS, Cloud Armor, CDN and restricted request logs](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) | Infrastructure + CI/CD + Docs | `STY-256` | ✅ |
-| STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) | Infrastructure + CI/CD + Docs | `STY-126`, `STY-254`–`STY-256`, `DEF-077` | |
+| STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) | Infrastructure + CI/CD + Docs | `STY-126`, `STY-254`–`STY-256`, `DEF-077`, `DEF-079` | |
 | STY-258 | [Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) | Infrastructure + CI/CD + Docs | `STY-126`, `STY-254`–`STY-257`, `STY-259`, `STY-263`, `STY-264` | |
 | STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `audit-logs` bucket](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) | Infrastructure + CI/CD + Docs | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259` | ✅ |
 | STY-270 | [Platform operator Cloud Run Job Python wrapper and invocation runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) | Infrastructure + CI/CD + Docs | `STY-104`, `STY-263`, `STY-259` | ✅ |
@@ -609,6 +609,7 @@ flowchart LR
   S126 --> S264["STY-264: Live pre-prod foundation & clean baseline"]
   S256 --> S264
   D077["DEF-077: Managed key & expanded UK org-policy check"] --> S264
+  D079["DEF-079: bootstrap.sql Cloud SQL re-run check"] --> S264
   S264 --> S258["STY-258: Live pre-prod application & edge proof"]
   S257 --> S258
   S259 --> S258
@@ -696,7 +697,7 @@ flowchart LR
     Certificate Manager DNS-01 + Cloud DNS records, decoded-path per-IP Cloud Armor
     throttles, Cloud CDN, restricted `europe-west2` bucket for LB + Cloud Run request logs)
     wired into `pre-prod`.
-  - **`STY-264`** (after `STY-256` and `DEF-077`, needing neither the edge nor the
+  - **`STY-264`** (after `STY-256`, `DEF-077` and `DEF-079`, needing neither the edge nor the
     platform CLIs) runs
     the first live `pre-prod` session: org-policy and `dig +trace` checks, the bootstrap
     and non-API foundation applies, passwordless IAM `bootstrap.sql` granting all five

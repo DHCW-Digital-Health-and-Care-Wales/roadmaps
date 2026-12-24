@@ -2,7 +2,7 @@
 
 - **Status**: Proposed — split from `STY-258` S1, S2 and S4 (owner, 2026-12-23); external
   `NS` publication is live and the org-policy preflight completed on 2026-12-23;
-  `DEF-077` is Done
+  `DEF-077` and `DEF-079` are Done
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -11,7 +11,8 @@
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
   [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
   [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
-  [DEF-077](../_archive/defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) (hard)
+  [DEF-077](../_archive/defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) (hard),
+  [DEF-079](../_archive/defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -143,6 +144,10 @@ for `pre-prod`) are updated without touching §7.
   runbook deletes the existing `0.0.0.0/0` route on `roadmaps` by hand and verifies
   `gcloud compute routes list` shows none (`delete_default_routes_on_create` acts on
   network creation only).
+- **D10** (owner, 2026-12-24, `DEF-079` D1): S2's double-run `bootstrap.sql` (D5) and S3's
+  clean-empty baseline backup depend on `DEF-079` (fixing `bootstrap.sql`'s Cloud SQL PG18
+  `cloudsqlsuperuser` re-run check) landing on `main` first, so Stage 2 runs verbatim from a
+  clean `main` commit without triggering a repeat under `STY-258` D7.
 
 ## Out of scope
 

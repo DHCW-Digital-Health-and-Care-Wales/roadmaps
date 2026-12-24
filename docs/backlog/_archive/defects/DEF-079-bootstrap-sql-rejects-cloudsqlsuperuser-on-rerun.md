@@ -43,12 +43,13 @@ the transaction. (In the local inherited-`ADMIN` regression test, `bootstrap.sql
 
 Verified: `apps/api/src/roadmaps_api/bootstrap.sql` lines 51–57 guarded existing roles for
 non-superuser runners by querying `pg_auth_members` directly for
-`WHERE roleid = role_name::regrole AND member = runner.oid AND admin_option`. On Cloud SQL
-PostgreSQL 18, `SET ROLE cloudsqlsuperuser; CREATE ROLE … NOLOGIN;` inserts zero rows into
-`pg_auth_members` (and a subsequent `GRANT … TO cloudsqlsuperuser WITH INHERIT FALSE, SET
-TRUE` writes `grantor = cloudsqladmin, admin_option = false`), because Cloud SQL treats
-`cloudsqlsuperuser` as a role administrator in PostgreSQL's privilege check itself rather
-than through `pg_auth_members`.
+`WHERE roleid = role_name::regrole AND member = runner.oid AND admin_option`. Observed live
+on `pre-prod` Cloud SQL PostgreSQL 18 (not documented in Google's Cloud SQL PostgreSQL users
+docs, which state only that `ALTER ROLE` is permitted), `SET ROLE cloudsqlsuperuser; CREATE
+ROLE … NOLOGIN;` inserts zero rows into `pg_auth_members`, and a subsequent `GRANT … TO
+cloudsqlsuperuser WITH INHERIT FALSE, SET TRUE` writes `grantor = cloudsqladmin,
+admin_option = false`, because Cloud SQL grants `cloudsqlsuperuser` role-administration
+privileges in PostgreSQL's privilege check itself rather than through `pg_auth_members`.
 
 Search across the repository for direct `admin_option` checks on the runner:
 
@@ -88,10 +89,17 @@ nothing.
   pre-check in `apps/api/src/roadmaps_api/bootstrap.sql` and wrapped
   `EXECUTE format('ALTER ROLE %I %s', ...)` in
   `BEGIN ... EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION ... END;`.
-  Because `attributes` only includes attributes `runner` holds, `ALTER ROLE` raises
-  `insufficient_privilege` only when PostgreSQL's own `is_admin_of_role` refuses
-  administration, preserving the `cannot clear it` refusal for higher privileges such as
-  `BYPASSRLS` and the exact `cannot administer it` refusal for unadministrable roles.
+  Because `attributes` includes only attributes `runner` holds, `ALTER ROLE` translates
+  PostgreSQL's privilege refusals — missing role-administration rights, an existing target
+  role holding `SUPERUSER`, or a runner lacking `CREATEROLE` — into the `cannot administer
+it` refusal and aborts the transaction, while preserving the `cannot clear it` refusal for
+  higher non-`SUPERUSER` attributes such as `BYPASSRLS`.
+- Residual note (security review F2): delegating to `ALTER ROLE` adopts an existing caller
+  role whenever the platform permits the runner to alter it (including inherited `ADMIN` on
+  stock PostgreSQL or `cloudsqlsuperuser`'s implicit administration on Cloud SQL), rather
+  than requiring a direct `pg_auth_members` `admin_option` row. Any actor holding
+  `CREATEROLE` is already inside the admin boundary, `check.sql` lists every login reaching
+  a caller role transitively, and `/ready` refuses a serving login that holds `ADMIN`.
 - Verified with a rolled-back (`BEGIN; ... ROLLBACK;`) double-run Data API dry-run on live
   `pre-prod` Cloud SQL PG18 (both `bootstrap.sql` passes, all five caller-role grants and
   `check.sql` succeeded cleanly with `0` roles left after rollback) and a local PostgreSQL 18

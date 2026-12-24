@@ -39,6 +39,7 @@ import contextlib
 import enum
 import http.client
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,9 @@ PIPELINE_PATH = ROOT / "infra" / "cloudbuild" / "pipeline.json"
 # Each service's containers, containers/<service>.json.
 CONTAINERS = ROOT / "infra" / "envs" / "dev" / "containers"
 PINNED_KEY = ROOT / "infra" / "cloudbuild" / "provenance-key.json"
+METADATA_TOKEN = (
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+)
 
 REPO_TRIGGER_NAMES = ("infra-apply", "build-prod", "build-dev-tools")
 POLICY_TRIGGERS = ("policy-check", "policy-check-schedule")
@@ -955,7 +959,7 @@ def http_request(
 # Google's APIs, git and gcloud ------------------------------------------------------
 
 
-def _run(cmd: Sequence[str], what: str) -> str:
+def _run(cmd: Sequence[str], what: str, env: Mapping[str, str] | None = None) -> str:
     """Runs `cmd` and returns stdout; on failure never reads stdout/output (DEF-051 D2)."""
     try:
         result = subprocess.run(
@@ -965,6 +969,7 @@ def _run(cmd: Sequence[str], what: str) -> str:
             text=True,
             encoding="utf-8",
             errors="replace",
+            env=env,
         )
     except subprocess.CalledProcessError as error:
         stderr = _tail_line(error.stderr or "")
@@ -1001,6 +1006,11 @@ def _http_error_detail(error: urllib.error.HTTPError) -> str:
     return base
 
 
+def _read_json(request: urllib.request.Request) -> Any:
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
 class Google:
     def __init__(self, token: str) -> None:
         self.token = token
@@ -1011,8 +1021,7 @@ class Google:
         request.add_header("Authorization", f"Bearer {self.token}")
         if data is not None:
             request.add_header("Content-Type", "application/json")
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
+        return _read_json(request)
 
 
 def _google_call(
@@ -1024,8 +1033,15 @@ def _google_call(
     *,
     conflict_codes: tuple[int, ...] = (),
 ) -> Mapping[str, Any]:
+    return _json_object(what, lambda: google.call(method, url, body), conflict_codes)
+
+
+def _json_object(
+    what: str, read: Callable[[], Any], conflict_codes: tuple[int, ...] = ()
+) -> Mapping[str, Any]:
+    """The JSON object `read` answers; any failure is a Failed naming `what`."""
     try:
-        answer = google.call(method, url, body)
+        answer = read()
     except urllib.error.HTTPError as error:
         if error.code in conflict_codes:
             _close_quietly(error)
@@ -1038,6 +1054,17 @@ def _google_call(
     if not isinstance(answer, Mapping):
         raise Failed(what, "expected a JSON object")
     return answer
+
+
+def access_token() -> str:
+    """The build's own access token, from the metadata server: `gcloud` fetching one asks
+    for an ID token too, which dev-app-deployer is refused (DEF-080)."""
+    what = "getting access token"
+    request = urllib.request.Request(METADATA_TOKEN, headers={"Metadata-Flavor": "Google"})
+    token = _json_object(what, lambda: _read_json(request)).get("access_token")
+    if not isinstance(token, str) or not token or any(ch.isspace() for ch in token):
+        raise Failed(what, "the metadata server gave an empty or malformed token")
+    return token
 
 
 def read_builds(google: Google, context: Context) -> dict[str, list[Build]]:
@@ -1157,7 +1184,9 @@ def git_is_ancestor(work: str) -> Callable[[str, str], bool]:
     return is_ancestor
 
 
-def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
+def verify_images(target: Target, context: Context, key: PinnedKey, token: str) -> None:
+    # gcloud uses the token it is given and fetches none of its own (DEF-080).
+    env = {**os.environ, "CLOUDSDK_AUTH_ACCESS_TOKEN": token}
     for kind, (name, _, _) in IMAGES.items():
         ref = target.ref(context, kind)
         what = f"describing image {ref}"
@@ -1173,6 +1202,7 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
                 "--format=json",
             ],
             what,
+            env,
         )
         try:
             described = json.loads(stdout)
@@ -1241,10 +1271,7 @@ def main(argv: list[str] | None = None) -> int:
         pipeline = load_pipeline(PIPELINE_PATH)
         containers = load_containers(pipeline, CONTAINERS)
         key = load_pinned_key(PINNED_KEY)
-        token = _run(["gcloud", "auth", "print-access-token"], "getting access token").strip()
-        if not token or any(ch.isspace() for ch in token):
-            raise Failed("getting access token", "command returned an empty or malformed token")
-        google = Google(token)
+        google = Google(access_token())
         triggers_base = f"https://cloudbuild.googleapis.com/v1/projects/{args.project}/locations/{args.region}/triggers"
         triggers: dict[str, Mapping[str, Any]] = {}
         for name in (*pipeline.repo_triggers, *POLICY_TRIGGERS):
@@ -1263,7 +1290,7 @@ def main(argv: list[str] | None = None) -> int:
                 containers,
                 read_builds=lambda: read_builds(google, context),
                 read_service=lambda name: read_service(google, context, name),
-                verify_images=lambda target: verify_images(target, context, key),
+                verify_images=lambda target: verify_images(target, context, key, google.token),
                 update=lambda name, body: update_service(google, context, name, body),
                 is_ancestor=is_ancestor,
                 check=lambda names: check_services(context, google, http_request, names),

@@ -7,9 +7,11 @@
 # runs (STY-162 D1), and the evaluator's expectations, gzipped and base64-encoded under
 # Cloud Build's 10,000 characters per argument. The evaluator is fetched through the GCS
 # JSON API, which needs storage.objects.get alone: `gcloud storage cp` also probes the
-# bucket, which its single-object grant refuses (DEF-054). The wake-up message's values
-# reach the evaluator as environment variables alone, never as shell text, and it
-# validates them before any use: anyone who can start a build can choose them.
+# bucket, which its single-object grant refuses (DEF-054). The access token comes from the
+# metadata server, since `gcloud` fetching one asks for an ID token too, which
+# dev-policy-checker is refused (DEF-080); it is kept off every command line. The wake-up
+# message's values reach the evaluator as environment variables alone, never as shell
+# text, and it validates them before any use: anyone who can start a build can choose them.
 steps:
   - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.0-slim@sha256:a1eedd912bc9890e6c72bcc19ffdcb826a7f3242ac2721f6bd0f7d0ad02635ce
     id: policy-check
@@ -21,11 +23,15 @@ steps:
       - -c
       - |
         set -euo pipefail
-        token="$$(gcloud auth print-access-token)"
-        curl --fail --silent --show-error --retry 3 --output /workspace/policy_check.py \
-          --header "Authorization: Bearer $$token" "$$1"
+        token="$$(curl --fail --silent --show-error --retry 3 --header 'Metadata-Flavor: Google' \
+          http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
+          | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')"
+        printf 'Authorization: Bearer %s\n' "$$token" \
+          | curl --fail --silent --show-error --retry 3 --output /workspace/policy_check.py \
+            --header @- "$$1"
         printf '%s  /workspace/policy_check.py\n' "$$2" | sha256sum --check --strict
         printf '%s' "$$3" | base64 -d | gunzip > /workspace/expected.json
+        export ACCESS_TOKEN="$$token"
         exec /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 /workspace/policy_check.py \
           --expected /workspace/expected.json
       - policy-check

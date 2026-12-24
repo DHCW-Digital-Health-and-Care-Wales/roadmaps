@@ -98,3 +98,38 @@ _Observations_ say so
 - **D1** (owner, 2026-12-24, triage in chat): fix it, at low priority, by reading the access
   token from the metadata server directly in both builds. Accepting the noise was the
   alternative; it would have left log reviews to discount one refusal for each build.
+
+## Delivery
+
+Both builds now read their access token from the metadata server. `deploy-dev` hands it to
+the one `gcloud` call left, `verify_images`', as `CLOUDSDK_AUTH_ACCESS_TOKEN`; `policy-check`
+calls no `gcloud`, and its step hands the evaluator the token it fetched the evaluator with.
+
+### The cause, checked further
+
+- **Confirmed by reading** the pinned image's own `gcloud`, 596.0.0, without running it:
+  `_RefreshWithoutNonRetryableCheck` in `store.py` asks the metadata server for an ID token
+  before each refresh of a metadata-server credential's access token, needed or not, and
+  `_Load` uses `CLOUDSDK_AUTH_ACCESS_TOKEN` before any other credential, as a type that asks
+  for no ID token.
+- **Confirmed by Google's documentation**: an ID token from Cloud Build's metadata server
+  [needs `iam.serviceAccounts.getOpenIdToken`](https://docs.cloud.google.com/build/docs/securing-builds/authorize-service-to-service-access)
+  on the build's account.
+- **Unproven until S2**: that these requests are the refusals in the audit log, and that
+  nothing else in either build makes one. `infra-apply` has read its token this way since
+  `DEF-054`, with no refusal in the window above.
+
+### Departures
+
+- **S2 is outstanding**, so this record is not Done. It needs S1 on `main`, an operator's
+  apply of `infra/bootstrap/`, then a push that deploys to `dev`.
+- `policy-check` also refuses an empty or malformed token on one line that does not hold it,
+  before any request, which is `DEF-064`'s S1. That record is left for the owner to triage.
+- The step no longer puts the token on `curl`'s command line, as it did before.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`, `MainTokenTest`); no change to either account's roles, and `WATCHED` keeps the permission |
+| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                                     |

@@ -16,11 +16,12 @@ left out of what bootstrap declares, and so is neither read nor judged; the `dev
 variables file must waive the same. Ancestor folder and organisation
 grants are DHCW's organisation administrators' to check, out of band (STY-119 D32).
 
-    INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
+    ACCESS_TOKEN=<token> INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
 
-The two variables name the infra-apply build that woke the check and its commit, both
-empty for a scheduled run; anyone who can start a build can choose them, so they are
-validated before any use.
+ACCESS_TOKEN is the build's own, which its step reads from the metadata server. The other
+two name the infra-apply build that woke the check and its commit, both empty for a
+scheduled run; anyone who can start a build can choose them, so they are validated before
+any use.
 
 Standard library only: it runs on the gcloud image's bundled Python, and its unit tests
 (infra/tests/test_policy_check.py) on any Python 3.12 or later.
@@ -34,7 +35,6 @@ import http.client
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import urllib.error
@@ -485,12 +485,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     infra_build = os.environ.get("INFRA_BUILD_ID", "")
     commit = os.environ.get("CHECKED_COMMIT", "")
+    token = os.environ.get("ACCESS_TOKEN", "")
+    if not token or any(ch.isspace() for ch in token):
+        print("policy-check: FAIL: the build's access token is empty or malformed")
+        return 1
     with open(args.expected, encoding="utf-8") as file:
         expected = json.load(file)
 
-    token = subprocess.run(
-        ["gcloud", "auth", "print-access-token"], check=True, capture_output=True, text=True
-    ).stdout.strip()
     fetch = http_fetch(token)
 
     violations = []

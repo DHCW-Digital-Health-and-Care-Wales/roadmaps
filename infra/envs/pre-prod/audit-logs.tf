@@ -1,7 +1,8 @@
 # Data Access audit logs: who read, wrote or administered a secret, who logged in to the
 # database or sent it SQL through the Data API, as the runbook's one administrator session
-# does, and who started which Cloud Run job. None holds the SQL or a secret's value. They go
-# to a bucket of their own and never to `_Default` (ADR-019, STY-260 D5).
+# does, and who started which Cloud Run job. None holds the SQL or a secret's value. They go,
+# with those infra/bootstrap-env/ turns on for the buckets and images, to a bucket of their
+# own and never to `_Default` (ADR-019, STY-260 D5).
 
 resource "google_project_iam_audit_config" "this" {
   for_each = toset(["cloudsql.googleapis.com", "secretmanager.googleapis.com"])
@@ -55,14 +56,15 @@ resource "google_logging_project_sink" "audit" {
   filter      = "log_id(\"cloudaudit.googleapis.com/data_access\")"
 }
 
-# A project's exclusions apply to its `_Default` sink alone.
+# A project's exclusions apply to its `_Default` sink alone. This one waits for the sink
+# above, or a failed apply could leave the logs going nowhere: Google routes none again.
 resource "google_logging_project_exclusion" "audit" {
   project     = var.project_id
   name        = "audit-logs"
   description = "In the audit-logs bucket instead"
   filter      = "log_id(\"cloudaudit.googleapis.com/data_access\")"
 
-  depends_on = [terraform_data.org_policies_enforced]
+  depends_on = [google_logging_project_sink.audit]
 }
 
 # The whole list of who holds this role on the bucket's one view with no condition, as for

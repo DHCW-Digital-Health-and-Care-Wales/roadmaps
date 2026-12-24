@@ -13,8 +13,8 @@
   success to `EPC-028`).
 - **Status**: Active — grilled (2026-12-22, R1–R2 with Opus) and sized (2026-12-23);
   12-step path; Steps 1 to 6 (`STY-254` with `STY-255`, `STY-262`, `STY-104`, `STY-263`,
-  `STY-259`, `STY-256`), Step 8 (`STY-257`) and Step 9 (`STY-260`) are Done; external DNS is live and the
-  `pre-prod`/`prod` organisation-policy preflight completed on 2026-12-23 (`DEF-077`, Done,
+  `STY-259`, `STY-256`), Step 8 (`STY-257`) and Step 9 (`STY-260`) are Done; external DNS is
+  live and the `pre-prod`/`prod` organisation-policy preflight completed on 2026-12-23 (`DEF-077`, Done,
   aligned `infra/org-policies.json` ahead of Step 7 `STY-264`), Steps 7, 10 and 11
   (`STY-264`, `STY-270`, `STY-258`) are `Proposed`, and Step 12 (`STY-261`) is
   `Placeholder` awaiting story grilling
@@ -61,8 +61,7 @@ organisation policies per environment and image registry, `STY-256` (Done) `pre-
 foundation Terraform, `STY-257` (Done) its edge and `STY-260` (Done) its platform operator
 jobs. Next come its first live session
 (`STY-264`, granting all five caller roles and taking the `europe-west2` clean-empty baseline
-backup) and, in parallel, the Python operator
-wrapper (`STY-270`). `STY-258` joins both tracks, deploying and
+backup) and, in parallel, the Python operator wrapper (`STY-270`). `STY-258` joins both tracks, deploying and
 migrating the application and proving the edge live, before the live zero-real-data CLI +
 CDN `200` + clean-reset proof (`STY-261`).
 

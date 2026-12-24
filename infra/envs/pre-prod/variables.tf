@@ -1,7 +1,7 @@
 # Every value comes from pre-prod.tfvars.json in the project's private config bucket, never
 # a committed file (docs/operations/google-cloud-hosting.md). Those that default to null
 # wait for the application: the database comes first, then the migration, then the
-# services.
+# services and the platform operator jobs.
 
 variable "project_id" {
   description = "The `pre-prod` project's ID."

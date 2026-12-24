@@ -276,9 +276,13 @@ Audited at `ce42f6f51`:
   `request_log_readers` does. It is empty by default, as S2 asks.
 - **The configuration is shown by an output of the module and of the stack** (agent), over
   `terraform_data`: a plan shows only the stack's own outputs, and the stack's test reads it.
-- **Setting `platform_image` back to null is worse than refused** (agent): the jobs' protection
-  stops the apply only when it reaches them, after it may have removed their route, DNS and
-  firewall rule. The runbook says never to do it.
+- **The jobs depend on everything else the module makes** (agent, quality review), so setting
+  `platform_image` back to null is refused at the jobs before their network path or secrets go.
+- **The exclusion from `_Default` waits for the sink** (agent, correctness and security
+  reviews), so an apply that fails partway duplicates audit logs rather than losing them.
+  `request-logs.tf`, which S2 leaves alone, has the same gap: `CHO-145`.
+- **The runbook also checks who may add to the two secrets** (agent, correctness review),
+  beside S5's check of who may read them: `roles/editor` can add a version and not read one.
 - **`roles/logging.viewer` left stage 3's list** (agent), since stage 1's `roles/logging.admin`
   now includes it.
 - **Trivy's all-log-types check (`AVD-GCP-0079`) is off for Cloud Run's audit configuration**
@@ -286,19 +290,30 @@ Audited at `ce42f6f51`:
 
 ### Contract for dependents
 
+- [STY-264](../../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): its
+  first stage is the first to send Google a role binding with no members, on the
+  `audit-logs` view. The provider sends one as it is, and Google does not say whether it takes
+  it. Stage 5's three on `platform-operator-output` and the edge's one rest on the same answer.
 - [STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md): follow the
   runbook's _Apply the platform operator jobs_. Only a live run can show that Direct VPC
   egress resolves the private zone and reaches Secret Manager with no default route, that an
   egress rule's source range binds Cloud Run, that Cloud Run takes both mounts, and what a
   `RunJob` entry in `audit-logs` holds. Google's audit page also lists `RunJob` under system
   events, which stay in `_Required`.
+- [STY-265](../../EPC-023-hosting-and-infrastructure-security/STY-265-pre-prod-change-control-and-approved-promotion.md): Google lists
+  `roles/cloudbuild.builds.builder` among the roles that hold `logging.views.access`, which
+  would let a promotion account read both restricted buckets. Confirm it before granting one.
 - [STY-267](../../EPC-023-hosting-and-infrastructure-security/STY-267-pre-prod-retention-purges-and-locked-audit-export.md): widen
   `google_logging_project_sink.audit`'s filter alone in `infra/envs/pre-prod/audit-logs.tf`,
-  and set the retention and lock on the bucket beside it. A test holds that the sink keeps
-  whatever the exclusion takes out of `_Default`. Add `purge` to the readers in `secrets.tf`.
+  with `OR` only: Google binds `OR` before `AND`, so a later `AND` would narrow the whole. The
+  test holds the two filters equal, so change it to hold that the exclusion's filter is still
+  a branch of its own. Set the retention and lock on the bucket beside them, and add `purge` to
+  the readers in `secrets.tf`. Reads of the bucket itself are not logged.
 - [STY-268](../../EPC-023-hosting-and-infrastructure-security/STY-268-pre-prod-security-alerts-and-operator-start-rights.md): an operator's
   read right is `projects/<project>/roles/roadmapsPlatformOutputReader` on
   `platform-operator-output`, always with a condition: the next apply removes one without.
+  Grant start rights on each job, never on the project, where they would reach `api-migrate`,
+  whose database account and environment are the migration's.
 - [STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md): the jobs carry the
   seven names S4 lists, in `europe-west2`. Its runbook section follows _Apply the platform
   operator jobs_.

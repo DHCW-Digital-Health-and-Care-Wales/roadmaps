@@ -5,8 +5,8 @@
   tenant, behind the load balancer and the protections real staff data needs.
 - **Status**: Active — owner answered every slice question (2026-12-23); 13-step path;
   Step 1 (`STY-254`, `STY-255`), Step 2 (`STY-256`), Step 4 (`STY-257`), Step 5
-  (`STY-262`, `STY-104`, `STY-263`, `STY-259`) and Step 7's `STY-260` are Done; external DNS is live and the
-  `pre-prod`/`prod` organisation-policy preflight completed on 2026-12-23 (`DEF-077`, Done,
+  (`STY-262`, `STY-104`, `STY-263`, `STY-259`) and Step 7's `STY-260` are Done; external DNS
+  is live and the `pre-prod`/`prod` organisation-policy preflight completed on 2026-12-23 (`DEF-077`, Done,
   aligned `infra/org-policies.json` ahead of Step 3 `STY-264`), Steps 3, 6 and the rest
   of 7 (`STY-264`, `STY-258`, `STY-270`) are `Proposed`, and Steps 8–13 are
   `Placeholder` awaiting story grilling

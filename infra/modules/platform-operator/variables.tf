@@ -39,9 +39,14 @@ variable "network" {
 }
 
 variable "subnet_cidr" {
-  description = "The IPv4 range of the subnet the module makes for the jobs: a /26 at least, which Direct VPC egress needs."
+  description = "The IPv4 range of the subnet the module makes for the jobs."
   type        = string
   nullable    = false
+
+  validation {
+    condition     = can(cidrnetmask(var.subnet_cidr)) && try(tonumber(split("/", var.subnet_cidr)[1]) <= 26, false)
+    error_message = "An IPv4 range of a /26 at least, which Direct VPC egress needs."
+  }
 }
 
 variable "sql_ca" {

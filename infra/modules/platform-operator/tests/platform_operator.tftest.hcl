@@ -35,19 +35,20 @@ run "each_job_is_one_command_that_nothing_can_be_added_to" {
 
   assert {
     condition = alltrue([
-      for name, job in google_cloud_run_v2_job.this : [
+      for name, job in google_cloud_run_v2_job.this : one([
         for c in job.template[0].template[0].containers :
-        [join(" ", c.command), length(coalesce(c.args, [])), length(c.env)]
-      ] == [["/opt/roadmaps/venv/bin/python -I /opt/roadmaps/venv/bin/${name}", 0, 0]]
+        c.command == tolist(["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/${name}"])
+        && length(coalesce(c.args, [])) == 0 && length(c.env) == 0
+      ])
     ])
     error_message = "Each job runs its own command isolated, with no arguments or environment of its own (ADR-019)."
   }
   assert {
-    condition = length(setsubtract(
+    condition = length(google_cloud_run_v2_job.this) == 7 && length(setsubtract(
       keys(google_cloud_run_v2_job.this),
       flatten(regexall("(?m)^(roadmaps-[a-z-]+) = \"roadmaps_api[.]platform[.]", file("${path.module}/../../../apps/api/pyproject.toml"))),
     )) == 0
-    error_message = "Every job's command is a platform operator command the image holds."
+    error_message = "All seven commands have a job, and each is a platform operator command the image holds."
   }
 }
 
@@ -145,6 +146,16 @@ run "the_subnet_reaches_secret_manager_alone" {
     )
     error_message = "Secret Manager's name, and no other of Google's, answers with its restricted addresses."
   }
+}
+
+run "a_subnet_too_small_for_cloud_run_is_refused" {
+  command = plan
+
+  variables {
+    subnet_cidr = "10.0.0.0/27"
+  }
+
+  expect_failures = [var.subnet_cidr]
 }
 
 run "another_projects_image_is_refused" {

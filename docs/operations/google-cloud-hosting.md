@@ -1198,9 +1198,12 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    holds every database revision `platform_image` needs. The simplest way is to give both the
    same image. Check too that the network has
    [no way to the internet](#apply-infraenvspre-prod).
-2. **[Apply](#apply-infraenvspre-prod)** with `platform_image` set. A first plan makes:
+2. **[Apply](#apply-infraenvspre-prod)** with `platform_image` set, keeping your grants
+   until step 4 unless it fails. A first plan makes:
    - one subnet, one route, one firewall rule, and one private DNS zone with one record,
-     which open the way to Secret Manager and nothing else;
+     which together open the way to Secret Manager. Only its name resolves there, but the
+     route and rule admit Google's whole restricted API address, where other Google APIs
+     answer too, in any project: an accepted risk (`STY-260` D4);
    - two secrets, `platform-config`, with one version, and `platform-operator-output`, with
      none, and five lists of who holds a role on them, three of them empty;
    - one custom role, `roadmapsPlatformOutputReader`;
@@ -1209,39 +1212,61 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    If Google refuses a job because its account cannot read a secret, the grant made moments
    before has not taken effect yet: wait a few minutes, then plan and apply again.
 
-3. **Check who could read the two secrets**, as
-   [step 1 for the sign-in secret](#set-or-rotate-the-google-sign-in-secret) does, before the
-   first run and in each access review. On `platform-config` that is the `platform` account
-   alone, and on `platform-operator-output`, which holds invitation links and people's
-   details, nobody. Terraform removes a holder of `roles/secretmanager.secretAccessor` on
-   either, and of `roles/secretmanager.secretVersionManager` or
-   `roadmapsPlatformOutputReader` on the second, only if the grant has no condition. It
-   removes no holder of another role, nor one from the project or above.
-4. **Remove every grant made for the apply** before testing what an operator who only starts
-   jobs may do, or the test proves nothing.
+3. **Check who could read or add to the two secrets**, before the first run and in each
+   access review. Run the three commands of
+   [step 1 for the sign-in secret](#set-or-rotate-the-google-sign-in-secret), the first for
+   each of the two, and look for both kinds of role in every answer:
+
+   | Secret                     | Who may always read it (`secretmanager.versions.access`) | Who may always add to it (`secretmanager.versions.add`) |
+   | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+   | `platform-config`          | The `platform` account alone                             | Nobody                                                  |
+   | `platform-operator-output` | Nobody                                                   | The `platform` account alone                            |
+
+   The second secret holds invitation links and people's details, and whoever adds to it can
+   forge one. Besides step 1's roles, `roles/secretmanager.secretVersionAdder`,
+   `roles/secretmanager.secretVersionManager`, `roles/secretmanager.editor`, `roles/editor`
+   and `roles/writer` can add. Terraform removes only some of these, only on the secret
+   itself, and only a grant with no condition. Report any other standing holder to the owner
+   privately, and start no job until the owner has had the right removed or accepted it.
+
+4. **Remove every grant made for the apply**, as its last step does, and before testing what
+   an operator who only starts jobs may do, or the test proves nothing.
 
 **When `editor_host`, `google_allowed_hd` or the database's address changes on purpose**, the
 plan replaces `platform-config`'s version, making the new one before it destroys the old, and
 updates all seven jobs to name it. This is the one replacement to accept, and only when the
 `platform_config` output shows the change you meant.
 
-**To turn the jobs off**, take away the right to start them. Never set `platform_image` back
-to null: the jobs are protected from deletion, so that apply fails partway, after it may have
-removed their way to Secret Manager.
+**To turn the jobs off**, take away the right to start them. Setting `platform_image` back to
+null fails, since the jobs are protected from deletion.
 
 ### Read the audit logs
 
 Data Access audit logs, which say who read a secret, sent the database SQL through the Data
-API or started a Cloud Run job, go to the `audit-logs` bucket in `europe-west2`, for 30 days,
-and never to `_Default`. An entry for a started job may hold the arguments typed, an email
-address among them. Admin Activity audit logs, such as a change to a grant, stay in Google's
-own `_Required` bucket.
+API, started a Cloud Run job, used the state and config buckets or pushed an image, go to the
+`audit-logs` bucket in `europe-west2`, for 30 days, and never to `_Default`. An entry for a
+started job may hold the arguments typed, an email address among them. Admin Activity audit
+logs, such as a change to a grant, stay in Google's own `_Required` bucket.
 
 `audit_log_readers` names whoever may always read them, and is empty by default. Grant anyone
-else time-limited access, and check who else could read the bucket, exactly as for
-[the request logs](#read-the-request-logs), with `--bucket=audit-logs`: each command there
-works on this bucket too, and the same roles that hold `logging.views.access` on the project
-or above it read both.
+else time-limited access as for [the request logs](#read-the-request-logs), with
+`--bucket=audit-logs`. This shows who started which job:
+
+```sh
+gcloud logging read --project="$PROJECT_ID" --freshness=1d \
+  --bucket=audit-logs --location="$REGION" --view=_AllLogs \
+  --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.resourceName)' \
+  'protoPayload.methodName:"Jobs.RunJob"'
+```
+
+**Check who could read them** after stage 1 and in each access review. List the view's own
+readers, then look for any role that holds `logging.views.access` on the project or above it,
+as for the request logs, which the same roles read:
+
+```sh
+gcloud logging views get-iam-policy _AllLogs --bucket=audit-logs \
+  --location="$REGION" --project="$PROJECT_ID"
+```
 
 ## The edge
 

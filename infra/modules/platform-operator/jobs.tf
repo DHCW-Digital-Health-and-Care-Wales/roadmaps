@@ -88,9 +88,16 @@ resource "google_cloud_run_v2_job" "this" {
     }
   }
 
-  # Cloud Run takes a job only once its account can read the secrets it mounts.
+  # Cloud Run takes a job only once its account can read what it mounts. The rest is what a
+  # run needs, and who may not read its output. It also comes first so that it goes last:
+  # the jobs' deletion protection then stops an apply that would remove them all, before it
+  # removes any of this.
   depends_on = [
     google_secret_manager_secret_iam_binding.config_reader,
     google_secret_manager_secret_iam_binding.output_writer,
+    google_secret_manager_secret_iam_binding.no_output_readers,
+    google_compute_route.secret_manager,
+    google_compute_firewall.secret_manager,
+    google_dns_record_set.secret_manager,
   ]
 }

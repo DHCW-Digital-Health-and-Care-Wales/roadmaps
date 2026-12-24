@@ -1,6 +1,7 @@
-# The production image's three workloads. Each waits for its image: api-migrate for
-# migration_image, and both services for service_image, which variables.tf refuses without
-# the other. The load balancer, the services' only way in, is in edge.tf.
+# The production image's migration and two services. Each waits for its image: api-migrate
+# for migration_image, and both services for service_image, which variables.tf refuses
+# without the other. The load balancer, the services' only way in, is in edge.tf, and the
+# image's platform operator jobs are in platform-operator.tf.
 
 locals {
   sql_ca = {

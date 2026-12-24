@@ -108,8 +108,8 @@ run "what_default_leaves_out_the_audit_bucket_takes" {
   command = plan
 
   assert {
-    condition     = strcontains(google_logging_project_sink.audit.filter, google_logging_project_exclusion.audit.filter)
-    error_message = "Whatever _Default leaves out, the audit-logs bucket keeps (STY-260 D5)."
+    condition     = google_logging_project_sink.audit.filter == google_logging_project_exclusion.audit.filter
+    error_message = "Whatever _Default leaves out, the audit-logs bucket keeps (STY-260 D5). To keep more, add to the sink with OR alone: Google reads `a OR b AND c` as `(a OR b) AND c`."
   }
   assert {
     condition     = length(google_logging_log_view_iam_binding.audit_readers.members) == 0

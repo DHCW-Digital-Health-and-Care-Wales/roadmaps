@@ -27,7 +27,8 @@ and Add family with English and Welsh support-recourse copy, a short `ADR-015` a
 
 ## Measurement
 
-Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`:
+Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`; `DEF-065` updated the first
+bullet's file and organisation `key` on 2026-12-24:
 
 - `sign_off_lists_change_set_internal`
   (`apps/api/src/roadmaps_api/migrations/versions/0026_organisation_keys.sql`) builds

@@ -114,7 +114,9 @@ What agents delivering or reviewing this epic's stories need, beside
   reads), so change them together; a new Welsh abbreviation needs a source on the body's own
   Welsh-language site.
 - **A backfill on a lists table** (`STY-272`) runs inside `ddl.lists_backfill(table)`, which
-  lifts the change-set triggers and forced row-level security and puts both back.
+  lifts the change-set triggers and forced row-level security and puts both back. Never for
+  a tag's names or `retired_at`, whose only history is the summary it would not record
+  (`CHO-134`): change those in a `'migration'` lists change set.
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`
   and the editor's `planRoadmapPublish` run `fixtures/roadmap-merge/vectors.json`; a merge
   rule changed or added adds its vectors, and a case only the API holds, such as tags as

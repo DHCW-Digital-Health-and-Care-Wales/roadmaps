@@ -1,20 +1,19 @@
 """STY-127 S1, STY-135 S4, CHO-134 S1: append-only snapshots, built by sign-off routines.
 
-Proves against real PostgreSQL 18 that each `'roadmap'` change set signed off, and each
-`'lists'` one that wrote more than tags, by a person or internally, stores one snapshot
-built from its own tenant's working rows alone: `schema_version = 4` of its families,
-categories and organisations, each entry as its change summary records it, and never its
-tags (CHO-134 S1), and `2` of a roadmap, naming its family and
-category by key, never by name or colour, without the interim `published`, and with its own
-items alone in their page's order, each naming its tags and organisations by key, beside
-the tenant's lists revision; that `roadmaps_app`
-reads only its tenant's snapshots; and that nobody updates, deletes or truncates one, so one
-of an earlier version stays as stored.
+Proves against real PostgreSQL 18 that each `'roadmap'` change set signed off, unless it
+publishes or unpublishes, and each `'lists'` one that wrote more than tags, by a person or
+internally, stores one snapshot built from its own tenant's working rows alone:
+`schema_version = 4` of its families, categories and organisations, each entry as its change
+summary records it, and never its tags (CHO-134 S1); and `2` of a roadmap, naming its family
+and category by key, never by name or colour, without the interim `published`, and with its
+own items alone in their page's order, each naming its tags and organisations by key, beside
+the tenant's lists revision. Proves too that `roadmaps_app` reads only its tenant's
+snapshots, and that nobody updates, deletes or truncates one, so one of an earlier version
+stays as stored.
 """
 
 import hashlib
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -298,62 +297,39 @@ def test_a_lists_snapshot_holds_what_the_summary_of_each_entry_added_records(
     }
 
 
-def _write_nothing(_session: Session, _env: SnapshotsFixture) -> None:
-    """Leaves the change set empty."""
-
-
-def _add_a_tag(session: Session, env: SnapshotsFixture) -> None:
-    seeding.tag(session, env.tenant_a, "Data sharing")
-
-
-def _retire_a_tag(session: Session, env: SnapshotsFixture) -> None:
-    session.get_one(Tag, env.tag_a).retired_at = RETIRED_AT
-
-
-def _retire_a_family(session: Session, env: SnapshotsFixture) -> None:
-    session.get_one(Family, env.family_a).retired_at = RETIRED_AT
-
-
-def _retire_a_category(session: Session, env: SnapshotsFixture) -> None:
-    session.get_one(Category, env.category_a).retired_at = RETIRED_AT
-
-
-def _retire_an_organisation(session: Session, env: SnapshotsFixture) -> None:
-    session.get_one(Organisation, env.organisation_a).retired_at = RETIRED_AT
-
-
-@pytest.mark.parametrize(
-    ("write", "snapshots"),
-    [
-        (_write_nothing, 0),
-        (_add_a_tag, 0),
-        (_retire_a_tag, 0),
-        (_retire_a_family, 1),
-        (_retire_a_category, 1),
-        (_retire_an_organisation, 1),
-    ],
-)
 def test_a_lists_sign_off_stores_a_snapshot_only_when_more_than_tags_changed(
-    snapshots_env: SnapshotsFixture,
-    worker_database: str,
-    write: Callable[[Session, SnapshotsFixture], None],
-    snapshots: int,
+    snapshots_env: SnapshotsFixture, worker_database: str
 ) -> None:
-    tenant_id = snapshots_env.tenant_a
+    env = snapshots_env
     with harness.admin_session(worker_database) as session:
-        with seeding.lists_change_set(session, tenant_id, "lists-change") as change_set_id:
-            write(session, snapshots_env)
-            session.flush()
+        with seeding.lists_change_set(session, env.tenant_a, "nothing") as nothing:
+            pass
+        with seeding.lists_change_set(session, env.tenant_a, "tag added") as tag_added:
+            seeding.tag(session, env.tenant_a, "Data sharing")
+        change_sets = [(nothing, 0), (tag_added, 0)]
+        # One entry of each list retired on its own.
+        for model, entry_id, stored in (
+            (Tag, env.tag_a, 0),
+            (Family, env.family_a, 1),
+            (Category, env.category_a, 1),
+            (Organisation, env.organisation_a, 1),
+        ):
+            with seeding.lists_change_set(session, env.tenant_a, model.__tablename__) as retired:
+                session.get_one(model, entry_id).retired_at = RETIRED_AT
+                session.flush()
+            change_sets.append((retired, stored))
         session.commit()
 
     with harness.admin_session(worker_database) as session:
-        stored = session.scalars(
-            select(Snapshot.id).where(Snapshot.change_set_id == change_set_id)
-        ).all()
-        assert len(stored) == snapshots
-        # Signed off either way, and the lists moved on by one from the fixture's revision.
-        assert session.get(ChangeSetSignoff, (tenant_id, change_set_id)) is not None
-        assert session.get_one(TenantScope, (tenant_id, "lists")).revision == 2
+        # Signed off whatever it stored, each a revision on from the fixture's first.
+        for revision, (change_set_id, stored) in enumerate(change_sets, start=2):
+            assert session.get_one(ChangeSet, change_set_id).revision == revision
+            assert session.get(ChangeSetSignoff, (env.tenant_a, change_set_id)) is not None
+            snapshots = session.scalars(
+                select(Snapshot.id).where(Snapshot.change_set_id == change_set_id)
+            ).all()
+            assert len(snapshots) == stored, revision
+        assert session.get_one(TenantScope, (env.tenant_a, "lists")).revision == revision
 
 
 def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(

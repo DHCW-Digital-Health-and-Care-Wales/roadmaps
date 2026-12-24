@@ -2,8 +2,8 @@
 
 Each calls its scope's person-scoped `roadmaps_history_definer` `SECURITY DEFINER`
 routines (STY-103 D15, STY-115 S3, STY-116 S2, STY-127) and never ends a SQL transaction
-(ADR-017 _Layering_). Signing off a roadmap change set stores its snapshot, and a lists
-one does when it wrote more than tags (CHO-134).
+(ADR-017 _Layering_). Signing off a roadmap change set stores its snapshot, unless it
+publishes or unpublishes, and a lists one does when it wrote more than tags (CHO-134).
 """
 
 from dataclasses import dataclass

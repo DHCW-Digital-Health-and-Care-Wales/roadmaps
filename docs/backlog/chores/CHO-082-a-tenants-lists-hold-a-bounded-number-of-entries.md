@@ -16,7 +16,7 @@ included) into a `'lists'` snapshot (`O(N²)` storage). Raised by the security r
 [PR #477](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/477)
 (`STY-144`, P3) and the owner's follow-up question. Nothing has hit it.
 
-With `CHO-134` moving `tags` history out of `'lists'` snapshots into `O(1)`
+With `CHO-134` having moved `tags` history out of `'lists'` snapshots into `O(1)`
 `change_summaries`, done is a shared application-level cap across all four tenant lists —
 `10,000` tags (pure abuse ceiling) and `200` each for families, categories and
 organisations — counting active and retired entries under the `'lists'` lock with no
@@ -63,7 +63,7 @@ first bullet on 2026-12-24:
 
 Reference snapshot-size measurements from `1fe7ba89` (tags-only `jsonb`, short synthetic
 English names, no Welsh name, PostgreSQL 18.7 `pg_column_size` — demonstrating why
-`CHO-134` must remove `tags` from `'lists'` snapshots before raising the tag ceiling to
+`CHO-134` removed `tags` from `'lists'` snapshots before raising the tag ceiling to
 `10,000`, while `200` each for families, categories and organisations stays small for
 typical short names at roughly `25–50 kB` per v4 snapshot — and roughly `0.5–1.5 MB`
 worst-case if all 600 entries carry maximum-length 300-code-point English and Welsh

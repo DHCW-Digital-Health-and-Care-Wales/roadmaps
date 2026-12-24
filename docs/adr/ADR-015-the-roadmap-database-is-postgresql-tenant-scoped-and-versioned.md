@@ -63,10 +63,10 @@ _Synced through: CHO-134 amendments; sections below are authoritative on conflic
   or error `params`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
   `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read the
-  latest `<= R`). Tag history: `change_summaries` alone. Live-only item-ID
-  checks (open `'save'`) let removed IDs recur: history uses
+  latest `<= lists_revision`). Tag history: `change_summaries` alone. Live-only item-ID
+  checks (open `'save'`) let removed IDs recur (accepted residual): history uses
   `(roadmap, id)`; restores mint new IDs only on live conflict.
-- **Publication**: `publications` pins `snapshot_id`, soft-ends,
+- **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
   (converging `200` when active already matches, else `409 roadmap.publication_conflict`
@@ -1172,8 +1172,9 @@ reconstructed from rows", summaries are "rebuildable" from snapshots, a redactio
 changes a list stores one), _Publication_ ("the names of its recorded list revision"),
 _What enforces this_ ("with a snapshot where its kind stores one"), _STY-130 and STY-132
 amendments_ (all four lists; readers handle versions 1 and 2), _STY-157 amendments_
-(version 3, earlier ones kept valid), _STY-184 amendments_ (history across versions 1–3) and
-_Consequences_ (readers handle every version). The rest stands.
+(version 3, earlier ones kept valid), _STY-184 amendments_ (history across versions 1–3),
+_DEF-065_ and _STY-272 amendments_ (new snapshots at version 3) and _Consequences_ (readers
+handle every version). The rest stands.
 
 - **`'lists'` snapshots are `schema_version = 4`** and hold `families`, `categories` and
   `organisations`, never `tags`. A tag is added by any Product Lead and never deleted, so
@@ -1213,11 +1214,14 @@ _Consequences_ (readers handle every version). The rest stands.
     summaries; for `tags` nothing else keeps the history.
   - A redaction that changes tags alone stores no `'lists'` snapshot.
 - **Accepted residual: a tag write made with triggers off stays out of history.** The schema
-  owner or a database restore can make one (_History_). The next `'lists'` snapshot still
-  picks up such a write to one of the other three lists, but nothing now does for a tag.
+  owner, a migration's `ddl.lists_backfill` or a database restore can make one (_History_).
+  The next `'lists'` snapshot still picks up such a write to one of the other three lists,
+  but nothing now does for a tag.
   Mitigated by a catalog test that all four `trg_*_02_lists_summary` triggers are on, by
   `roadmaps-import-sheets` refusing a session whose `session_replication_role` is not
-  `'origin'`, and by the placeholder above.
+  `'origin'`, and by the placeholder above for a tag added that way. A tag renamed or retired
+  that way replays as it was before, so a migration changes a tag's recorded columns in a
+  `'migration'` change set with the triggers on.
 - **`roadmaps_history_definer` holds no `SELECT` and no policy on `tags`**: the lists
   triggers read only the row being written.
 - **Rejected:** a `'tag_change'` kind (it would split `change_sets.kind` by table, and miss a

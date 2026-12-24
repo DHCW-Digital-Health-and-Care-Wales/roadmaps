@@ -1,4 +1,4 @@
-"""STY-242 S1, D7: the key a new category's English name gives it, free in its tenant."""
+"""STY-242 D7, STY-243 D8: the key a new list entry's English text gives it, free in its tenant."""
 
 import re
 

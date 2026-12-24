@@ -167,14 +167,16 @@ What agents delivering or reviewing this epic's stories need, beside
   language a change leaves as its base is kept as stored, whatever a new name may not
   hold (`wire.read_changed_languages`), which is safe only because `refuse_conflicts`
   compares the whole pair with the stored one. A bilingual field with a bound of its own
-  annotates its change's `value` with `wire.KEEPS_UNTOUCHED_LANGUAGES` (`STY-243`). What a list's entry is used by is `repositories/list_usage.py`, read in
-  `begin_one_snapshot`.
+  annotates its change's `value` with `wire.KEEPS_UNTOUCHED_LANGUAGES` (`STY-243`). What a
+  list's entry is used by is `repositories/list_usage.py`, read in `begin_one_snapshot`. A
+  suite of a list's writes takes its caller, answers, history and races from
+  `tests/list_writes.py`.
 - **A new category's or organisation's key comes from `list_key.free_list_key`** (`STY-242`,
-  `STY-243`), given every key
-  the tenant's list holds, retired entries' included, read after the open: the lists lock
-  makes it free, so `uq_<table>_tenant_id_key` is left out of the route's conflicts and
-  answers `500`. Nothing about the id, name or abbreviation is read before the insert, or an id
-  another tenant holds would answer differently from one of the caller's own.
+  `STY-243`), given every key the tenant's list holds, retired entries' included, read
+  after the open: the lists lock makes it free, so `uq_<table>_tenant_id_key` is left out
+  of the route's conflicts and answers `500`. Nothing about the id, name or abbreviation is
+  read before the insert, or an id another tenant holds would answer differently from one
+  of the caller's own.
 - **A route that adds a list entry calls `refuse_past_cap` right before the insert**
   (`CHO-082`): after the replay and any match on an existing entry, with the list's
   constant from `list_limits.py` and an `ErrorCode` of its own. At the cap an ID already

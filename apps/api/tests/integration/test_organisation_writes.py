@@ -16,11 +16,10 @@ from typing import Any, Final, Protocol
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import ChangeSet, Organisation, TenantScope
+from roadmaps_api.models import Organisation
 from roadmaps_api.services import organisations as organisations_service
 from tests import harness, seeding
 from tests.list_writes import (
@@ -31,8 +30,10 @@ from tests.list_writes import (
     asserted_principal,
     race,
     refusal,
+    retire_entry,
     signed_off,
     write_headers,
+    written,
 )
 from tests.seeding import SEED_TIME
 from tests.support import canonical_hash, make_settings
@@ -207,22 +208,6 @@ def _organisation(worker_database: str, organisation_id: uuid.UUID | str) -> Org
         return organisation
 
 
-type Written = tuple[int, int, tuple[tuple[object, ...], ...]]
-
-
-def _written(worker_database: str, tenant_id: uuid.UUID) -> Written:
-    """What a write leaves: change sets and organisations anywhere, and the lists revision."""
-    with harness.admin_session(worker_database) as session:
-        return (
-            session.scalar(select(func.count()).select_from(ChangeSet)) or 0,
-            session.get_one(TenantScope, (tenant_id, "lists")).revision,
-            tuple(
-                tuple(getattr(row, column.key) for column in Organisation.__table__.columns)
-                for row in session.scalars(select(Organisation).order_by(Organisation.id))
-            ),
-        )
-
-
 def _taken(language: str) -> Answer:
     return refusal(
         409,
@@ -256,7 +241,7 @@ def test_an_admin_adds_an_organisation_in_a_signed_off_lists_change_set(
     send: Send, env: OrganisationsFixture, worker_database: str
 ) -> None:
     organisation_id, key = str(uuid.uuid7()), uuid.uuid4()
-    _changes, revision, _rows = _written(worker_database, env.alpha)
+    _changes, revision, _rows = written(worker_database, env.alpha, Organisation)
 
     response = send(
         {
@@ -320,7 +305,7 @@ def test_a_name_or_abbreviation_in_use_is_refused_and_nothing_is_kept(
 ) -> None:
     _stored(worker_database, env.alpha, "phw", abbreviation=pair("PHW"))
     other = _stored(worker_database, env.alpha, "other")
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
 
     # Each folded, in use by an active organisation or a retired one.
     refused: list[tuple[dict[str, Any], Answer]] = [
@@ -344,7 +329,7 @@ def test_a_name_or_abbreviation_in_use_is_refused_and_nothing_is_kept(
         assert answer(send(_new(**fields))) == expected, fields
         assert answer(send(change, change=other)) == expected, fields
 
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before
 
 
 def test_an_organisation_abbreviates_alike_in_both_languages_or_as_another_does_in_one(
@@ -364,7 +349,7 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
 ) -> None:
     key, body = uuid.uuid4(), _new()
     assert send(body, key=key).status_code == 201
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
     # Neither name nor abbreviation is checked before the id, so no answer tells whose it is.
     in_use = {"name": HEIW["name"], "abbreviation": HEIW["abbreviation"]}
 
@@ -381,7 +366,7 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
 
     answers = {name: answer(refused) for name, refused in refusals.items()}
     assert answers == dict.fromkeys(refusals, IDEMPOTENCY_CONFLICT)
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before
 
 
 def test_a_tenant_adds_organisations_to_its_limit_retired_ones_counted_and_no_further(
@@ -391,14 +376,14 @@ def test_a_tenant_adds_organisations_to_its_limit_retired_ones_counted_and_no_fu
     monkeypatch.setattr(organisations_service, "MAX_ORGANISATIONS", 3)
     last, key = _new(), uuid.uuid4()
     assert send(last, key=key).status_code == 201
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
 
     refused = send(_new("One too many"))
     replay = send(last, key=key)
 
     assert answer(refused) == LIMIT_REACHED
     assert answer(replay) == (201, last)
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before
     # Past its limit, as an import may leave it, an organisation is still changed.
     monkeypatch.setattr(organisations_service, "MAX_ORGANISATIONS", 2)
     assert send(_edit(national=True), change=env.heiw).status_code == 200
@@ -449,30 +434,11 @@ def test_an_admin_changes_every_field_and_the_key_is_kept(
     ]
 
 
-def test_a_field_changed_alone_is_hashed_beside_the_others_as_not_given(
-    send: Send, env: OrganisationsFixture, worker_database: str
-) -> None:
-    response = send(_edit(national=True), change=env.heiw)
-
-    assert answer(response) == (200, {"id": str(env.heiw), **HEIW, "national": True})
-    change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
-    assert change_set.request_hash == canonical_hash(
-        {
-            "op": "organisation.update",
-            "organisationId": str(env.heiw),
-            "abbreviation": None,
-            "shortName": None,
-            "name": None,
-            "national": {"base": False, "value": True},
-        }
-    )
-    assert [summary[3] for summary in summaries] == ["national"]
-
-
 def test_an_abbreviation_is_cleared_and_given_again(
     send: Send, env: OrganisationsFixture, worker_database: str
 ) -> None:
     given = pair("HEIW", "AaGIC")
+    others = {"shortName": None, "name": None, "national": None}
 
     for base, value, summarised in (
         (given, None, [("abbreviation_cy", "AaGIC", None), ("abbreviation_en", "HEIW", None)]),
@@ -483,37 +449,48 @@ def test_an_abbreviation_is_cleared_and_given_again(
         response = send({"abbreviation": {"base": base, "value": value}}, change=env.heiw)
 
         assert answer(response) == (200, {"id": str(env.heiw), **HEIW, "abbreviation": value})
-        _change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
+        change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
+        # A field not given is hashed as none, unlike one cleared.
+        assert change_set.request_hash == canonical_hash(
+            {
+                "op": "organisation.update",
+                "organisationId": str(env.heiw),
+                "abbreviation": {"base": base, "value": value},
+                **others,
+            }
+        )
         assert [summary[3:] for summary in summaries] == summarised
 
 
-@pytest.mark.parametrize(
-    ("field", "column"),
-    [("abbreviation", "abbreviation"), ("shortName", "short_name"), ("name", "name")],
-)
 @pytest.mark.parametrize("language", ["en", "cy"])
-def test_a_change_to_one_language_leaves_the_other_as_it_is_stored(  # noqa: PLR0913, PLR0917
-    send: Send,
-    env: OrganisationsFixture,
-    worker_database: str,
-    field: str,
-    column: str,
-    language: str,
+def test_a_change_to_one_language_leaves_the_other_as_it_is_stored(
+    send: Send, env: OrganisationsFixture, worker_database: str, language: str
 ) -> None:
     # Text no new value could be, as an import may have stored it.
-    stored = pair("One  \u200btwo", "Un  \u200bdau")
-    organisation_id = _stored(worker_database, env.alpha, "stored", **{field: stored})
-    value = stored | {language: "New"}
+    stored = {
+        field: pair(f"{field}  \u200btwo", f"{field}  \u200bdau")
+        for field in ("abbreviation", "shortName", "name")
+    }
+    organisation_id = _stored(worker_database, env.alpha, "stored", **stored)
+    changed = {field: kept | {language: f"New {field}"} for field, kept in stored.items()}
 
-    response = send({field: {"base": stored, "value": value}}, change=organisation_id)
+    response = send(
+        {field: {"base": stored[field], "value": changed[field]} for field in stored},
+        change=organisation_id,
+    )
 
     assert response.status_code == 200, response.text
-    assert response.json()[field] == value
+    assert {field: response.json()[field] for field in stored} == changed
     organisation = _organisation(worker_database, organisation_id)
-    assert {part: getattr(organisation, f"{column}_{part}") for part in ("en", "cy")} == value
+    columns = {"abbreviation": "abbreviation", "name": "name", "shortName": "short_name"}
+    assert {
+        field: pair(getattr(organisation, f"{column}_en"), getattr(organisation, f"{column}_cy"))
+        for field, column in columns.items()
+    } == changed
     _change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
     assert [summary[3:] for summary in summaries] == [
-        (f"{column}_{language}", stored[language], "New")
+        (f"{column}_{language}", stored[field][language], f"New {field}")
+        for field, column in columns.items()
     ]
 
 
@@ -529,7 +506,7 @@ def test_a_replay_answers_the_organisation_as_it_is_now_until_it_is_retired(
     assert send(change, change=organisation_id, key=change_key).status_code == 200
     # Changed again since: as new requests, each would be refused.
     assert send(since, change=organisation_id).status_code == 200
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
 
     def replays() -> tuple[Answer, Answer]:
         return (
@@ -539,15 +516,11 @@ def test_a_replay_answers_the_organisation_as_it_is_now_until_it_is_retired(
 
     now = body | {"name": pair("Changed since")}
     assert replays() == ((201, now), (200, now))
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before
     # The key replays only on the organisation it changed.
     assert answer(send(change, change=env.heiw, key=change_key)) == IDEMPOTENCY_CONFLICT
 
-    with harness.admin_session(worker_database) as session:
-        with seeding.lists_change_set(session, env.alpha, "retire"):
-            session.get_one(Organisation, organisation_id).retired_at = SEED_TIME
-            session.flush()
-        session.commit()
+    retire_entry(worker_database, env.alpha, Organisation, organisation_id)
 
     assert replays() == (NOT_FOUND, NOT_FOUND)
 
@@ -556,7 +529,7 @@ def test_a_change_refused_or_already_made_keeps_nothing(
     send: Send, env: OrganisationsFixture, worker_database: str
 ) -> None:
     plain = _stored(worker_database, env.alpha, "plain")
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
     unchanged = (200, {"id": str(env.heiw), **HEIW})
     stale = {
         "abbreviation": {"base": None, "value": pair("NEW")},
@@ -565,6 +538,11 @@ def test_a_change_refused_or_already_made_keeps_nothing(
         "national": {"base": True, "value": True},
     }
     welsh_since = {"name": {"base": HEIW["name"] | {"cy": None}, "value": pair("New name")}}
+    # Kept as its base, hidden text is not read as new: only the stored text refuses it.
+    hidden = {
+        field: {"base": pair("Sto\u202ered", "Cymraeg"), "value": pair("Sto\u202ered")}
+        for field in ("abbreviation", "shortName", "name")
+    }
     cleared = {"abbreviation": {"base": pair("GONE"), "value": pair("NEW")}}
 
     # A stale change to each target not listed, which is seen to answer first.
@@ -574,6 +552,7 @@ def test_a_change_refused_or_already_made_keeps_nothing(
         "another tenant's organisation": send(stale, change=env.other_tenant),
         # The whole answer is checked, so nothing sent is in it.
         "every field stale": send(stale, change=env.heiw),
+        "a hidden character in a false base": send(hidden, change=env.heiw),
         "one field stale": send(_edit(national=True) | welsh_since, change=env.heiw),
         "an abbreviation cleared since": send(cleared, change=plain),
         "no change": send(_edit(**HEIW), change=env.heiw),
@@ -593,12 +572,13 @@ def test_a_change_refused_or_already_made_keeps_nothing(
             name=HEIW["name"],
             national=False,
         ),
+        "a hidden character in a false base": _conflict(**{field: HEIW[field] for field in hidden}),
         "one field stale": _conflict(name=HEIW["name"]),
         "an abbreviation cleared since": _conflict(abbreviation=None),
         "no change": unchanged,
         "a change another made": unchanged,
     }
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before
 
 
 # Two Admins at once: the tenant's lists scope queues them, so the second sees the first.
@@ -644,7 +624,7 @@ def test_two_admins_change_one_field_and_the_second_answers_a_conflict(
 def test_an_invalid_request_is_refused_without_echoing_it(
     send: Send, client: TestClient, env: OrganisationsFixture, worker_database: str
 ) -> None:
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Organisation)
     hidden = f"{SUBMITTED}\u202e"
     national = _edit(national=True)
     no_key = write_headers(env.admin, "")
@@ -673,4 +653,4 @@ def test_an_invalid_request_is_refused_without_echoing_it(
         assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
         assert {"loc": loc, "type": error_type} in response.json()["params"]["errors"]
         assert SUBMITTED not in response.text
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Organisation) == before

@@ -632,9 +632,9 @@ they hold; the rest stands.
   past snapshots handles both.
 - **A convergent no-op `PATCH`, `POST /publish` or `POST /unpublish` keeps no change
   set** (_History_'s "returns the first result"; `STY-132` D3, Q5B-a; broadened by
-  `STY-141` D3, grilling R1 Q6a): when a `PATCH` (today a family's, category's or organisation's)
-  asks only for values the stored row already holds (a co-Admin made the identical
-  change), or a state-only `POST /roadmaps/{roadmapId}/publish` finds the roadmap already
+  `STY-141` D3, grilling R1 Q6a): when a `PATCH` (today a family's, category's or
+  organisation's) asks only for values the stored row already holds (a co-Admin made the
+  identical change), or a state-only `POST /roadmaps/{roadmapId}/publish` finds the roadmap already
   published at its latest snapshot or `…/unpublish` finds it already unpublished (checked
   under the scope's lock, after the open), the transaction rolls back without committing
   an empty change set or moving the scope's revision, and answers `200 OK` with the

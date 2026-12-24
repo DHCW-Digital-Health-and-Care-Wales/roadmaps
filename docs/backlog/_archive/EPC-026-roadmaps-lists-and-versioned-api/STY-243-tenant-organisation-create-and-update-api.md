@@ -144,7 +144,7 @@ part of what it reads.
 - **`STY-244`**: retire and reinstate through `list_changes.open_lists_change` and
   `TenantListsRepository.organisation`, which reads an organisation active or retired. A
   retired one's key, name and abbreviations stay reserved. `tests/list_writes.py` holds what
-  the list-write suites share.
+  a list-write suite needs.
 - **`STY-246`**: an `abbreviation` absent or `null` is none, and `national` is always sent.
   `language: "cy"` is answered when only Welsh screens would show two alike, a blank Welsh
   one reading as its English; text in use in both answers `"en"`. At the cap, a name,
@@ -168,4 +168,4 @@ part of what it reads.
 | S4 ✅, validation    | `test_organisation_request.py`; `test_organisation_writes.py` (nothing echoed or written)                                                                                                                 |
 | S4 ✅, races         | `test_access_change_races.py` (adding and changing one, in both orders); `test_save_and_publish.py` (a change beside a save that chooses it)                                                              |
 | S4 ✅, authorisation | `test_authorisation.py` (the three routes in `CALL_SPECS`; another tenant's organisation under the caller's own path, and its id on a new one)                                                            |
-| S4 ✅, contract      | `test_unique_violations.py`; `pnpm api:contract:check`; `api-error.test.ts`                                                                                                                               |
+| S4 ✅, contract      | `test_unique_violations.py` (`Refusal`), `test_organisation_writes.py` (each constraint); `pnpm api:contract:check`; `api-error.test.ts`                                                                  |

@@ -32,7 +32,7 @@ from roadmaps_api.models import (
     Snapshot,
 )
 from tests import harness, seeding
-from tests.seeding import SEED_TIME
+from tests.list_writes import retire_entry
 from tests.support import make_principal, make_settings
 
 type ReadUsage = Callable[[uuid.UUID], httpx2.Response]
@@ -158,19 +158,6 @@ def read_usage(database_url: str, usage_env: UsageFixture) -> Iterator[ReadUsage
         yield read
 
 
-def _retire_entry(
-    worker_database: str,
-    tenant_id: uuid.UUID,
-    model: type[Family | Category | Organisation],
-    entry_id: uuid.UUID,
-) -> None:
-    with harness.admin_session(worker_database) as session:
-        with seeding.lists_change_set(session, tenant_id, "retire"):
-            session.get_one(model, entry_id).retired_at = SEED_TIME
-            session.flush()
-        session.commit()
-
-
 def test_an_entry_s_usage_is_the_drafts_and_the_publications_that_name_it_now(
     usage_env: UsageFixture, read_usage: ReadUsage, worker_database: str
 ) -> None:
@@ -184,7 +171,7 @@ def test_an_entry_s_usage_is_the_drafts_and_the_publications_that_name_it_now(
         "publishedRoadmapIds": [in_both, *map(str, usage_env.published_only)],
     }
 
-    _retire_entry(worker_database, usage_env.alpha, usage_env.of.model, usage_env.entry)
+    retire_entry(worker_database, usage_env.alpha, usage_env.of.model, usage_env.entry)
 
     retired = read_usage(usage_env.entry)
 
@@ -217,12 +204,8 @@ class _ItemsForOrganisation:
         self.add_items(roadmap, 1, [self.other])
         self.add_items(roadmap, items, [self.other, self.organisation], placement="next")
         if published:
-            self.publish(roadmap)
+            seeding.publish(self.session, self.tenant_id, roadmap.id, f"publish:{slug}")
         return roadmap
-
-    def publish(self, roadmap: Roadmap) -> None:
-        seeding.publish(self.session, self.tenant_id, roadmap.id, f"publish:{roadmap.slug}")
-        self.session.refresh(roadmap)
 
     def add_items(
         self,
@@ -313,8 +296,7 @@ def test_an_organisation_s_usage_also_counts_the_items_for_it(
 
         misshapen = []
         for number, content in enumerate(_misshapen(str(organisation))):
-            roadmap = made.roadmap(f"misshapen-{number}", published=True)
-            made.take_off(roadmap)
+            roadmap = seeding.roadmap(session, alpha, f"misshapen-{number}", published=True)
             misshapen.append((made.pinned(roadmap), content))
         # No write stores these: a replica session runs none of the triggers that refuse them.
         session.flush()
@@ -343,7 +325,7 @@ def test_an_organisation_s_usage_also_counts_the_items_for_it(
             "publishedItemCount": 2 + 3 + 1,
         }
 
-        _retire_entry(worker_database, alpha, Organisation, organisation)
+        retire_entry(worker_database, alpha, Organisation, organisation)
         retired = read(organisation)
         unknown = read(uuid.uuid7())
 

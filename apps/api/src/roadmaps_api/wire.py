@@ -298,7 +298,8 @@ def _keep_untouched_languages(
 
 
 # Annotates a list change's bilingual `value`, declared after its `base`, so that the
-# languages it leaves as its base are kept (`read_changed_languages`).
+# languages it leaves as its base are kept (`read_changed_languages`). Its service must refuse
+# a base that is not the stored pair (`list_changes.refuse_conflicts`).
 KEEPS_UNTOUCHED_LANGUAGES: Final = WrapValidator(_keep_untouched_languages)
 
 

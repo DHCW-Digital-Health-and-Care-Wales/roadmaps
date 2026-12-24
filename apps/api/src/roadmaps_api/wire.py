@@ -274,8 +274,8 @@ def read_changed_languages[Value: ApiRequestModel](
     whatever a new one may not hold (STY-242 D9). With no base, as for a field that had no
     value or a base that was refused, every language is new.
 
-    A kept language is only what the caller says is stored. Before writing it, refuse a
-    change whose whole pair is neither the base nor already the value
+    A kept language is only what the caller says is stored. Before writing it, refuse the
+    change unless the whole pair now stored is its base or already its value
     (`list_changes.refuse_conflicts`), or a false base would store text no new value may hold.
     """
     if base is None or not isinstance(sent, Mapping):

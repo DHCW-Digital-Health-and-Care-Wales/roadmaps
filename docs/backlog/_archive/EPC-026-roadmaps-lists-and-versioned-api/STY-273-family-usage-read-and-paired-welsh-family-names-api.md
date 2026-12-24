@@ -89,7 +89,8 @@ Audited at `d609287cf` (moved from `STY-242`):
   change to the English. The editor's form therefore takes both languages of the family's
   current name into its base once a conflict is decided, or "Keep mine" would be refused
   again. Until `STY-274` its conflict card still shows the English names alone, so a
-  conflict in the Welsh alone shows "Theirs" as the English name the form began with.
+  conflict in the Welsh alone shows "Theirs" as the English name the form began with or,
+  where the English already holds the new name, the same name on both sides.
 
 ### Shared contract changes
 

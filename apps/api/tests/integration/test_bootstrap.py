@@ -361,6 +361,24 @@ def test_the_file_runs_for_a_member_of_the_group_that_administers_the_roles() ->
         assert boot.state() == before
 
 
+def test_the_file_administers_an_existing_role_without_a_direct_admin_option_row() -> None:
+    # Mirrors Cloud SQL PG18's `cloudsqlsuperuser`, which administers roles it created
+    # without a direct `(roleid, runner, admin_option=true)` row in `pg_auth_members`
+    # (DEF-079): here the runner inherits ADMIN on an existing caller role through a group.
+    with throwaway(superuser=False) as boot:
+        boot.admin(
+            "CREATE ROLE {p}_holder NOLOGIN;"
+            " GRANT {p}_holder TO {p}_admin WITH INHERIT TRUE;"
+            " CREATE ROLE {p}_app LOGIN;"
+            " GRANT {p}_app TO {p}_holder WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"
+        )
+
+        boot.run()
+
+        roles = {name: attributes for name, *attributes in boot.state()["roles"]}
+    assert roles[boot.app] == [False] * 6
+
+
 @dataclass(frozen=True)
 class Refusal:
     superuser: bool

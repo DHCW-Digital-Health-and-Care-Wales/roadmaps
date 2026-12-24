@@ -243,3 +243,4 @@ work in the live tree, a Won't do epic included, is indexed in
 | [DEF-071](defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md) | The Members page `Show all` and `Show fewer` toggle looks like another roadmap link (EPC-027) | Done |
 | [DEF-072](defects/DEF-072-collapsed-navigation-rail-indents-roadmaps-with-narrower-initials.md) | Roadmap entries with narrower initials appear indented in the collapsed navigation rail | Done |
 | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
+| [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |

@@ -127,8 +127,8 @@ unchanged (`ADR-014`), and so are the API and its migrations.
   the form's own check, since a refused write reads the list again.
 - **`useListWriteOptions` calls its snapshot option `marksSnapshots`**, formerly
   `changesEntry`: an added organisation marks them too (D14), though it changes no entry.
-- **A list form's failure notice scrolls into view as it appears**, for families and
-  categories too: this form is long enough to be submitted with its top out of sight.
+- **A list form's failure notice takes focus as it appears**, so it scrolls into view, for
+  families and categories too: this form is long enough to be submitted with its top out of sight.
 - **Google Sheets mode shows the table too**, with the short names, Welsh and national badge it
   didn't before. It still changes nothing.
 

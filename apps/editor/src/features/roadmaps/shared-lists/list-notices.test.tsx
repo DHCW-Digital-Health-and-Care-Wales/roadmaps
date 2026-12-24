@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react"
 import { createRef } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import type { AuthMode } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
@@ -79,8 +79,7 @@ describe("ListOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
 })
 
 describe("a form's notice (STY-246 S1)", () => {
-  it("is scrolled into view as it appears, above a form scrolled to its save button", () => {
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView")
+  it("takes focus as it appears, above a form scrolled to its save button", () => {
     renderWithI18n(
       <ListLimitReached
         title="Full"
@@ -89,7 +88,6 @@ describe("a form's notice (STY-246 S1)", () => {
       />,
     )
 
-    expect(scroll.mock.contexts).toEqual([screen.getByRole("alert")])
-    scroll.mockRestore()
+    expect(screen.getByRole("alert")).toHaveFocus()
   })
 })

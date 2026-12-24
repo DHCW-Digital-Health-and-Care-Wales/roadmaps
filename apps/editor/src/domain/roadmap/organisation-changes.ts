@@ -148,17 +148,21 @@ export function abbreviationField(
 }
 
 /**
- * Whether an organisation listed shows the same short name in either language, which is
- * allowed but makes the two look alike on an item's card (STY-246 D13).
+ * Whether another organisation listed shows the same short name in either language, which
+ * is allowed but makes the two look alike on an item's card (STY-246 D13). One with the
+ * same English full name is this one, listed once it is saved.
  */
 export function shortNameListed(
-  shortName: LocalisedText,
+  { name, shortName }: Pick<OrganisationInput, "name" | "shortName">,
   organisations: readonly Organisation[],
 ): boolean {
+  const others = organisations.filter(
+    (listed) => !sharedIn(name, [listed.name]).includes("en"),
+  )
   return (
     sharedIn(
       shortName,
-      organisations.map(({ shortName }) => shortName),
+      others.map(({ shortName }) => shortName),
     ).length > 0
   )
 }

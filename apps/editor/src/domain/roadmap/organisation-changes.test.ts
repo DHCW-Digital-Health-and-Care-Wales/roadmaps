@@ -191,7 +191,16 @@ describe("shortNameListed (STY-246 D13)", () => {
     [text("Mid Wales Trust"), false],
     [text(" "), false],
   ])("of %j is %s", (shortName, shared) => {
-    expect(shortNameListed(shortName, LISTED)).toBe(shared)
+    expect(shortNameListed({ ...DENTAL, shortName }, LISTED)).toBe(shared)
+  })
+
+  it("leaves out the organisation itself, listed once it is saved", () => {
+    const saved = organisationOf("dental", DENTAL)
+
+    expect(shortNameListed(DENTAL, [saved])).toBe(false)
+    expect(
+      shortNameListed(DENTAL, [saved, listed({ shortName: text("Dental") })]),
+    ).toBe(true)
   })
 })
 

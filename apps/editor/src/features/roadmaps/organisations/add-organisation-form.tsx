@@ -106,7 +106,7 @@ export function AddOrganisationForm({
         values={values}
         problems={problems}
         focusRequest={focusRequest}
-        shortNameShared={shortNameListed(values.shortName, organisations)}
+        shortNameShared={shortNameListed(values, organisations)}
         submitLabel={t("roadmaps.families.organisations.submit")}
         busy={busy}
         notice={

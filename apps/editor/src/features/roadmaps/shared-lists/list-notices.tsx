@@ -83,11 +83,11 @@ export function ListOutcomeNotice({
 }
 
 /**
- * Shows a form's notice as it appears: a long form's save button is in reach while the
- * top, where its notices are, is scrolled out of view (STY-246). Focus stays on the button.
+ * Moves focus to a form's notice as it appears, which scrolls it into view: a long form's
+ * save button is in reach while the top, where its notices are, is out of sight (STY-246).
  */
-function reveal(notice: HTMLElement | null) {
-  notice?.scrollIntoView({ block: "nearest" })
+function takeFocus(notice: HTMLElement | null) {
+  notice?.focus()
 }
 
 export interface ListWriteFailedProps {
@@ -108,7 +108,8 @@ export function ListWriteFailed({
   const failures = useFailureMessages()
   return (
     <DismissibleNotice
-      ref={reveal}
+      ref={takeFocus}
+      tabIndex={-1}
       role="alert"
       variant="destructive"
       Icon={CircleAlertIcon}
@@ -134,7 +135,8 @@ export function ListLimitReached({
 }: ListLimitReachedProps) {
   return (
     <DismissibleNotice
-      ref={reveal}
+      ref={takeFocus}
+      tabIndex={-1}
       role="alert"
       variant="warning"
       Icon={TriangleAlertIcon}

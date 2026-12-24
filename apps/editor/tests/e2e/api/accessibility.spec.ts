@@ -241,7 +241,8 @@ for (const theme of THEMES) {
       await expect(form.getByText(/^Uses English/)).toBeVisible()
       await expectAccessible(page, theme)
 
-      // Refused from the foot of a long form on a phone, it says why where it can be seen.
+      // Refused from the foot of a long form on a phone, it says why where it can be seen,
+      // and takes focus there.
       await page.route("**/api/v1/tenants/dhcw/organisations", (route) =>
         route.request().method() === "POST"
           ? route.fulfill({
@@ -259,6 +260,7 @@ for (const theme of THEMES) {
       await form.getByText("Display preview").scrollIntoViewIfNeeded()
       await expect(field("Full name", "English")).not.toBeInViewport()
       await form.getByRole("button", { name: "Add organisation" }).click()
+      await expect(form.getByRole("alert")).toBeFocused()
       await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 })
       await expectNoAxeViolations(page, theme)
     })

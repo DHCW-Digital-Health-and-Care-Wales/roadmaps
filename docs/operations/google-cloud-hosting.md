@@ -2124,7 +2124,7 @@ saying that one was made, if any, waits until it has been removed.
     public access prevention and versioning verified) in ~~`pre-prod`~~ (imported by
     `infra/bootstrap-env/` in `STY-264`, 2026-12-24) and `prod` for `infra/dns/` state
     under prefix `dns`; strike `prod` once `infra/bootstrap-env/` imports its bucket
-    (`STY-121`).
+    (`STY-265`).
   - Granted temporary time-bound least-privilege roles to the operator account on each
     project in turn (never `roles/owner`): read-only `roles/iam.securityReviewer` and
     `roles/orgpolicy.policyViewer` for the before/after access comparisons, and

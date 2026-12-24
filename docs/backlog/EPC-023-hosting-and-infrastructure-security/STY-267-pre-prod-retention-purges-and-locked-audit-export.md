@@ -1,7 +1,7 @@
 # STY-267: `pre-prod` retention purges and locked audit export
 
-- **Status**: Placeholder — split from `STY-122` (2026-12-23); promotes to `Needs grilling`
-  once `STY-260` is delivered and DHCW can answer the questions below
+- **Status**: Proposed — grilled with owner (2026-12-24, R1–R2, with Opus); ready once
+  prerequisites are delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -10,55 +10,157 @@
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
   live half)
-- **Binding ADRs**: ADR-015, ADR-018 §Records and retention, ADR-019 §Platform operators,
-  §STY-102 amendments, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020
+- **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
+  operators, §STY-102 amendments, §STY-104 / STY-259, §STY-260 / STY-270 & §STY-269
+  amendments, ADR-020, ADR-021
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Makes `pre-prod` delete what it should not keep and keep what it must not lose. Scheduled jobs
-purge old sign-in records, sessions and invitations; operator secrets nobody collects are
-destroyed after about 24 hours; and security events and Cloud Audit Logs are copied to a log
-bucket locked for two years. All of it runs before `pre-prod` holds real data. `prod`'s copy
-stays in `STY-122`.
+Makes `pre-prod` delete data it must not keep and permanently retain the security audit
+record before real staff sign in. Scheduled jobs purge old sign-in transactions, ended
+sessions and terminal invitations every six hours; a scheduled clean-up destroys unread
+platform operator secret versions older than 12 hours every 12 hours; and security events
+and Cloud Audit Logs are copied to a dedicated log bucket locked for two years (730 days)
+with a project lien once proven on synthetic data. Raw request logs stay unlocked for 30
+days. `prod`'s rollout stays in `STY-122`.
 
-## Why this is a placeholder
+## Scope
 
-Promotes to `Needs grilling` once `STY-260` is delivered, to settle with DHCW:
+New zero-argument unread-output clean-up CLI in the API package (reusing the stdlib Secret
+Manager HTTP helper), reusable scheduled-job Terraform module wiring all four scheduled
+Cloud Run jobs with Cloud Scheduler, moving the `audit-logs` and `request-logs` buckets,
+sinks, exclusions and audit configs plus the new clean-up/scheduler identities and custom
+clean-up role into the non-`dev` bootstrap stack (before locking, via documented Terraform
+state moves) alongside widening and locking `audit-logs` at 730 days with a protected
+project lien, mocked Terraform and API unit tests, runbook updates and live synthetic proof
+on `pre-prod`.
 
-1. **The two-year period**: ADR-018 uses it until the data protection assessment confirms it.
-   Locking a bucket cannot be undone, so the assessment, or the owner's recorded acceptance,
-   comes before the lock.
-2. **What the assessment covers**: `lookup-person` output, and the first Admin's email
-   address, which the export keeps for two years if `STY-261` finds that audit logs capture
-   the `--email` argument.
-3. **How long raw request logs are kept**: they carry IP addresses and sign-in callback codes,
-   and `STY-257` keeps them for 30 days in a restricted, unlocked bucket.
-4. **Whether logs alone are a full enough lasting record**. They name people by ID, and
-   `STY-269` wipes the tables that say who an ID was. The alternative is to keep a
-   restricted record of which person each ID was, taken before that reset.
+## Acceptance criteria
 
-## Rough shape of the work
+### S1: Reusable scheduled-job module runs the three database retention purges every six hours (D5)
 
-_Not acceptance criteria — candidate scope to grill once prerequisites settle:_
+**Given** the reusable `scheduled-job` Terraform module wired into `infra/envs/pre-prod/`
+and `infra/bootstrap-env/` enabling `cloudscheduler.googleapis.com` and declaring the
+scheduler service account (`pre-prod-scheduler`)
+**When** `pnpm infra:verify` runs and the stack is applied with a provenance-verified image
+digest
+**Then** `pre-prod-purge` is added to `cloud-sql-server-ca` secret readers in `secrets.tf`
+(still holding zero access to `google-client-secret`, `platform-config` or
+`platform-operator-output`, and holding PostgreSQL `roadmaps_purge` alone)
+**And** three single-purpose Cloud Run v2 Jobs (`roadmaps-purge-transactions`,
+`roadmaps-purge-sessions`, `roadmaps-purge-invitations`) run under `pre-prod-purge` on the
+`isolated` subnet (`ALL_TRAFFIC`), `EXECUTION_ENVIRONMENT_GEN2`, `task_count = 1`,
+`parallelism = 1`, `max_retries = 0`, pinned `cloud-sql-server-ca` secret mount, and only
+`ROADMAPS_PURGE_DATABASE_URL` in `env`
+**And** Cloud Scheduler invokes each job every **6 hours** (`europe-west2`) under
+`pre-prod-scheduler` granted `roles/run.invoker` on each scheduled job resource alone (zero
+`run.jobs.runWithOverrides` and zero grant on `api-migrate` or any platform operator job).
 
-- **Scheduled purges**: Cloud Scheduler starts one single-purpose Cloud Run job each for
-  `roadmaps-purge-transactions`, `roadmaps-purge-sessions` and `roadmaps-purge-invitations`
-  under the purge service account, whose database login (`STY-256`) holds only
-  `roadmaps_purge`. A failed or missed purge raises an alert.
-- **Unread operator secrets**: destroy any `platform-operator-output` version left for about
-  24 hours, and alert when that happens. This is a hard gate before any real invitation. The
-  secret must split if lookup rights ever widen beyond full platform operators.
-- **Locked export**: the Data Access audit logs are already on and routed to `STY-260`'s
-  dedicated `europe-west2` `audit-logs` bucket (`STY-256` turns on Cloud SQL's and Secret
-  Manager's, `STY-260` Cloud Run's). Widen that exact bucket's sink to also copy Admin
-  Activity audit logs, the API's structured security events, the platform jobs' post-commit
-  audit events (`STY-104` D12) and refused-run (`platform.refused`) events, raise its
-  retention to two years, and lock it once the copy is proven on synthetic data. Raw
-  request logs stay in `STY-257`'s `request-logs` bucket unless question 3 says otherwise.
-- **Proof on synthetic data**: rows past their age go and newer ones stay; an unread secret
-  is destroyed; and for a real job the locked bucket alone shows what it committed and,
-  through its `execution_id`, who started it (ADR-019's precondition), including after a
-  database reset.
+### S2: Scheduled unread `platform-operator-output` clean-up CLI destroys versions older than 12 hours every 12 hours (D6)
+
+**Given** the production image, `infra/bootstrap-env/` declaring `pre-prod-output-cleanup`
+and its custom role, and `infra/envs/pre-prod/`
+**When** `roadmaps-purge-operator-outputs` runs in isolated mode (`python -I`, zero CLI
+arguments, failing closed on any unexpected `ROADMAPS_*` variable, sharing
+`platform/delivery.py`'s stdlib metadata-token and Secret Manager HTTPS helper and deriving
+the `platform-operator-output` secret from the metadata server's project ID)
+**Then** it lists all versions of `platform-operator-output`, destroys every non-destroyed
+version — both `ENABLED` and `DISABLED` — older than **12 hours** (bounding stale age to
+at most 24 hours on a 12-hour schedule), never calls `versions.access`, emits an
+allow-listed JSON event on stdout naming each destroyed version number (which `STY-268`
+alerts on) and a summary `purge.done` event (`table = "platform_operator_output"`,
+`deleted_count`), and exits non-zero logging `purge.failed` if any list or destroy call
+fails
+**And** the scheduled Cloud Run v2 Job runs every **12 hours** on the `platform` subnet
+(`ALL_TRAFFIC`) under `pre-prod-output-cleanup` holding **only** a bootstrap-owned minimal
+custom role (`secretmanager.versions.list`, `secretmanager.versions.get`,
+`secretmanager.versions.destroy` — never `versions.access` or `versions.add`) on
+`platform-operator-output` alone and **zero** Cloud SQL or database login rights
+**And** the hosting runbook records that destroying an unread invitation version does not
+revoke the database invitation (still valid for up to 7 days), so an operator must run
+`roadmaps-revoke-invitation` before reissuing.
+
+### S3: `audit-logs` and `request-logs` move to `infra/bootstrap-env/`; `audit-logs` widens and locks at 730 days with a project lien (D4, D5, D7, D8)
+
+**Given** `infra/bootstrap-env/` and `infra/envs/pre-prod/`
+**When** the documented Terraform state moves complete before locking and `pnpm infra:verify`
+passes
+**Then** `audit-logs` and `request-logs` (buckets, sinks, `_Default` exclusions, `_AllLogs`
+view bindings) plus the `cloudsql`, `secretmanager` and `run` Data Access audit configs live
+in `infra/bootstrap-env/` so the `envs/pre-prod/` apply identity drops `roles/logging.admin`
+once this move lands
+**And** `request-logs` stays at **30 days, unlocked** (unchanged filter:
+`http_load_balancer` and `run.googleapis.com/requests`)
+**And** `google_logging_project_sink.audit`'s filter is widened with `OR`-only top-level
+branches (leaving `_Default`'s exclusion on `cloudaudit.googleapis.com/data_access` alone
+and updating mocked Terraform tests to assert the exclusion filter remains a standalone
+branch of the sink) to copy:
+
+- Cloud Audit Logs: `data_access`, `activity`, `system_event` and `policy`;
+- API structured security events from `roadmaps` (`auth.*`, `authz.*`, including `CHO-148`'s
+  `authz.refused` and `platform.person_created` once landed);
+- **JSON `stdout` only** (`log_id("run.googleapis.com/stdout")` with `jsonPayload.message:*`,
+  never `stderr`) from all seven platform operator jobs and all four purge/clean-up jobs.
+
+**And** `audit-logs` carries `prevent_destroy = true`, a Terraform variable gating the
+two-step live lock (`lock_audit_logs`, defaulting to `false` for Stage 1 synthetic proof at
+30 days and flipped to `true` at **730 days** once every log class is proven), and a
+`google_resource_manager_lien` (`resourcemanager.projects.delete`, `prevent_destroy = true`)
+protecting the project from deletion while locked logs exist.
+
+### S4: Unit and mocked Terraform tests prove every retention and export invariant
+
+**Given** `apps/api/tests/` and `infra/`
+**When** `pnpm api:test`, `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs` run
+**Then** API unit tests prove `roadmaps-purge-operator-outputs` refuses CLI arguments and
+unexpected `ROADMAPS_*` variables, destroys `ENABLED` and `DISABLED` versions strictly older
+than 12 hours while leaving newer and already-`DESTROYED` versions untouched, never calls
+`versions.access`, emits only allow-listed JSON fields on stdout (zero secret payload or
+raw response bodies), and fails closed on HTTP/API errors
+**And** mocked Terraform tests prove `pre-prod-scheduler` holds `roles/run.invoker` only on
+the four scheduled jobs (never `api-migrate` or platform jobs), `pre-prod-output-cleanup`
+holds zero `versions.access` / `versions.add` / Cloud SQL grants, the `audit-logs` sink
+preserves the `data_access` exclusion branch and copies JSON `stdout` alone (excluding
+`stderr`), and `request-logs` remains 30 days unlocked.
+
+### S5: Live synthetic proof on `pre-prod` before locking `audit-logs` at 730 days (D5, D7, D8)
+
+**Given** `pre-prod` holding synthetic data only (after `STY-261`'s clean reset and live
+`RunJob` `--email` finding)
+**When** the operator runs the two-step live proof under `STY-121` D2 host isolation
+**Then** step 1 (unlocked at 30 days) proves:
+
+- using a temporary one-off synthetic seed (e.g. a brief Data API session inserting aged
+  synthetic rows past 1d/30d/90d alongside fresh ones, then returning to
+  `DISALLOW_DATA_API`, deleting the temporary database login, confirming the Cloud SQL user
+  list matches baseline and logging the seed in _Changes made by hand_), each DB purge job
+  deletes rows past its age window and keeps newer rows;
+- an unread `ENABLED` version and a `DISABLED` version of `platform-operator-output` past
+  12 hours are destroyed by `roadmaps-purge-operator-outputs` while a fresh version stays,
+  logging each destroyed version number and `purge.done`;
+- **every** required log class reaches `audit-logs` (`data_access`, `activity`,
+  `system_event`, `policy`, API `auth.*`/`authz.*`, purge/clean-up JSON `stdout`, and a
+  real synthetic platform job's `platform.*` + `platform.refused` joining `execution_id` to
+  Cloud Run's `RunJob` Data Access entry per ADR-019) while `stderr` and request logs do
+  **not** enter `audit-logs`;
+- after running `STY-261`'s clean-empty baseline restore, the synthetic job's `audit-logs`
+  join remains readable.
+
+**And** step 2 reviews `STY-261`'s `--email` capture finding (owner acceptance in D5 covers
+retaining first-Admin `--email` for 730 days ahead of `CHO-149`'s `prod` DPIA), raises
+`audit-logs` to **730 days**, applies `lock_audit_logs = true` and the project lien,
+verifies `locked: true` and `retentionDays: 730`, and records evidence privately.
+
+## Tests
+
+- API unit tests for `roadmaps-purge-operator-outputs` following `apps/api/AGENTS.md`
+  (pure cutoff/filtering logic and direct HTTP boundary tests matching `test_delivery.py`
+  and `test_purge.py`, plus `verify-image.sh` smoke check).
+- Mocked `terraform test` suites in `infra/modules/scheduled-job/tests/`,
+  `infra/bootstrap-env/tests/` and `infra/envs/pre-prod/tests/` (non-trivial expressions,
+  IAM invariants and filter-branch assertions only per `infra/AGENTS.md`).
+- Live synthetic proof on `pre-prod` (S5) before locking `audit-logs`.
 
 ## Decisions
 
@@ -71,8 +173,50 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D4** (owner, 2026-12-23, `STY-260` D5): widen, raise retention on, and lock `STY-260`'s
   dedicated `audit-logs` bucket rather than creating a second audit bucket (`STY-260` keeps
   its sink and `_Default` exclusion as separate expressions for this).
+- **D5** (owner, 2026-12-24, grilling R1–R2, with Opus): lock `audit-logs` at 730 days with
+  project lien after 30-day proof (accepting any `RunJob` `--email` capture ahead of
+  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)'s `prod` DPIA;
+  Phase 1 `TM-58` unchanged); keep `request-logs` 30d unlocked, 6-hourly 1d/30d/90d purges,
+  and logs alone across `STY-269`'s reset (no open incident).
+- **D6** (owner, 2026-12-24, grilling R1–R2, with Opus): run `roadmaps-purge-operator-outputs`
+  (`python -I`, sharing `delivery.py` HTTP code) every 12h on `platform` subnet via a
+  reusable `scheduled-job` module, destroying `ENABLED` and `DISABLED` versions >12h old
+  under a bootstrap-owned SA + custom `list`/`get`/`destroy` role (no `access`/`add`/DB).
+- **D7** (owner, 2026-12-24, grilling R1 Q3a, with Opus): widen `audit-logs`'s sink with
+  `OR`-only branches to copy `data_access`, `activity`, `system_event`, `policy` audit logs,
+  API `auth.*`/`authz.*` (and `CHO-148`'s `platform.person_created`), and JSON `stdout` alone
+  (never `stderr`) from the 7 platform jobs and 4 purge/clean-up jobs.
+- **D8** (owner, 2026-12-24, grilling R2 Q5a, with Opus): move `audit-logs`, `request-logs`,
+  audit configs and the clean-up/scheduler SAs + clean-up custom role into
+  `infra/bootstrap-env/` via state moves before locking so `envs/pre-prod` drops
+  `roles/logging.admin` (and needs `iam.serviceAccountUser` on the new SAs).
+
+## Starting point
+
+Audited at `c57c05868`:
+
+- `apps/api/pyproject.toml` already declares `roadmaps-purge-transactions`,
+  `roadmaps-purge-sessions` and `roadmaps-purge-invitations` backed by
+  `apps/api/src/roadmaps_api/purge/runner.py`, and `pre-prod-purge` already holds its Cloud
+  SQL IAM login and PostgreSQL `roadmaps_purge` grant (`STY-256`, `STY-264`), needing only
+  addition to `cloud-sql-server-ca` readers in `secrets.tf`.
+- Secret Manager has no per-version expiration (`ttl`/`expire_time` deletes the entire
+  secret container, and `version_destroy_ttl` only delays deletion after `destroy`); a
+  `DISABLED` version still retains its payload until destroyed.
+- `google_secret_manager_secret_iam_binding.no_output_readers` in
+  `infra/modules/platform-operator/secrets.tf` authoritatively binds only
+  `roadmapsPlatformOutputReader`, `secretAccessor` and `secretVersionManager` to `[]`, so
+  a dedicated custom clean-up role (`list`/`get`/`destroy`) does not conflict.
+- Cloud Logging retention increases are not retroactive on earlier entries, and Google's
+  `LogBucket` REST API reference documents locked retention as immutable — so all bucket
+  moves, filter checks and synthetic proofs must finish before flipping `lock_audit_logs = true`.
+- `infra/bootstrap-env/apis.tf` does not yet enable `cloudscheduler.googleapis.com`.
 
 ## Out of scope
 
 - `prod`'s purges and export, hosted tracing and `security.txt` (`STY-122`).
-- Alert recipients and the wider alert set (`STY-268`).
+- Alert recipients, missed-run/destroyed-output alert policies and the wider alert set
+  (`STY-268`).
+- Formal Phase 1 DPIA sign-off for `prod` go-live
+  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) and
+  zero-membership person retention (`EPC-028`).

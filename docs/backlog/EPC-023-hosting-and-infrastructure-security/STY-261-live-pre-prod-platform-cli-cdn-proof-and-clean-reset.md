@@ -51,8 +51,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   list/get/access/destroy role on `platform-operator-output` alone — never
   `roles/secretmanager.secretVersionManager`, which can add/forge versions, and zero
   Secret Manager grant for audit-only runs per `STY-270` D4, asserted in the IAM diff;
-  removed at clean-up, leaving zero standing start rights and not pre-empting `STY-268`'s
-  PAM decision).
+  run `STY-268` S5 trial item 3 first to check whether Cloud Run Jobs accept conditional
+  `set-iam-policy` bindings since `gcloud run jobs add-iam-policy-binding` has no
+  `--condition` flag, and remove all temporary grants at clean-up, leaving zero standing
+  start rights ahead of `STY-268`'s PAM rollout).
 - **Live zero-real-data CLI & CDN `200` proof (disposable smoke tenant, never `dhcw`)**:
   - Run `roadmaps-create-tenant` via `infra/scripts/run_platform_job.py` (proving
     `--flags-file=-` stdin passing, `--async` polling and `--resume`, and the log and

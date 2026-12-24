@@ -327,7 +327,7 @@ the rest stands.
   preconfigured ModSecurity WAF rules, and accept that backend policies evaluate only on
   Cloud CDN cache misses. Both Load Balancer and Cloud Run `run.googleapis.com/requests`
   logs route to a restricted `europe-west2` log bucket excluded from `_Default` (30-day
-  unlocked retention in `STY-257`; final retention reconsidered in `STY-267`).
+  unlocked retention in `STY-257`, confirmed in `STY-267` D5).
 
 ## Consequences
 

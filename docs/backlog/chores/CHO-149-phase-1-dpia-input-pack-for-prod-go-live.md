@@ -1,0 +1,104 @@
+# CHO-149: Prepare Phase 1 DPIA input pack for `prod` go-live sign-off
+
+- **Status**: Needs grilling — created from `STY-267` grilling (2026-12-24, R1–R2, with
+  Opus); gates `prod` real data (`STY-122` / `EPC-028`), not `pre-prod` (`STY-269`)
+- **Type**: Chore + Docs
+- **Area**: Docs
+- **Epic**: EPC-023-hosting-and-infrastructure-security
+- **Depends on**:
+  [STY-261](../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)
+  (hard — supplies live observation of whether Cloud Run `RunJob` audit logs or Execution
+  details capture `--email`),
+  [STY-266](../EPC-023-hosting-and-infrastructure-security/STY-266-pre-prod-backups-recovery-and-restore-drill.md)
+  (hard for grilling — settles backup and PITR log retention),
+  [STY-269](../EPC-023-hosting-and-infrastructure-security/STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md)
+  (preferred — settles test-period backup handling; `STY-267` and `STY-268` are already
+  grilled)
+- **Binding ADRs**: ADR-015 §Roles, operation and data protection, ADR-018 §Records and
+  retention, ADR-019 §Platform operators, ADR-020, ADR-021
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Multiple ADRs and stories defer confirmation of personal-data flows and retention periods
+(including sign-in transactions, sessions, invitations, locked security/audit logs, raw
+request logs, backups containing purged rows, `lookup-person` output, `--email` in Cloud Run
+audit logs, alert emails and PAM justifications) to DHCW's Data Protection Impact Assessment
+(DPIA), with no backlog item tracking it. Done produces a public-repo-safe Phase 1 DPIA
+input pack summarising all Google Workspace Phase 1 data flows, lawful basis inputs,
+retention windows and technical controls ready for DHCW Information Governance sign-off
+ahead of `prod` real data (`STY-122` / `EPC-028`), leaving internal tickets and signed
+approvals in DHCW's private governance record.
+
+## Measurement
+
+At commit `c57c05868`:
+
+| Area             | Measurement                                                                                                                                                                                                                                                                                                                                    | Verdict                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `docs/backlog/`  | Zero backlog stories or chores own creating the DPIA; only an owner gate bullet in `EPC-028/README.md` (line 33) and references in `ADR-015`, `ADR-018`, `ADR-019`, `identity-threat-model.md` §6, `STY-261`, `STY-266`, `STY-267`, `STY-269`                                                                                                  | Track Phase 1 DPIA preparation explicitly with clear story/decision dependencies |
+| Open DPIA inputs | `STY-261` live `--email` capture in `RunJob` Data Access / `_Required` `system_event` / Execution details; `STY-266` backup & PITR retention; `STY-269` test-period backup handling; `STY-267` 730d locked `audit-logs` / 30d `request-logs` / 1d-30d-90d purges / 12h unread-output clean-up; `STY-268` alert emails & PAM justification text | Block `prod` real data (`STY-122`), not `pre-prod` temporary testing (`STY-269`) |
+
+## Acceptance criteria
+
+_Candidate scenarios to confirm when grilling:_
+
+### S1: Phase 1 DPIA input pack covers every personal-data store, flow and retention window
+
+**Given** the settled Phase 1 controls from `ADR-015`, `ADR-018`–`ADR-021`,
+`docs/analysis/identity-threat-model.md`, `STY-261` (live `--email` finding), `STY-266`
+(backup/PITR retention), `STY-267` (purges, unread-output clean-up, 30d `request-logs`,
+730d locked `audit-logs`), `STY-268` (alert emails, PAM justifications) and `STY-269`
+(test-period backups)
+**When** the Phase 1 DPIA input pack is produced
+**Then** it lists every category of staff personal data processed (confirming zero patient
+or clinical data), where it is stored (`europe-west2`), how long it is kept (including
+backups holding copies of purged rows and any `--email` retained in locked `audit-logs`),
+who can access it and under what controls, and every open IG confirmation item needed before
+`prod` locks its `audit-logs` bucket and admits real staff in `STY-122`
+**And** it records zero private identifiers, reviewer names or internal DHCW governance
+ticket numbers in this public repository.
+
+### S2: Owner-only IG sign-off pointer and Phase 2 hand-off are clear
+
+**Given** the completed input pack
+**When** DHCW Information Governance completes its review
+**Then** the pack carries an owner-only Phase 1 DPIA status pointer (matching
+`identity-threat-model.md` §7's public pointer / private governance-record pattern) and
+explicitly lists the follow-on inputs to revisit for `STY-122` (hosted OpenTelemetry tracing
+destination/retention and `prod` cut-over) and `EPC-028` (Microsoft Entra ID, identity
+linking, Google Sheets import and retention/pseudonymisation of people with zero active
+memberships).
+
+## Open questions
+
+- **Q1 (Where the input pack lives)**: Should the public-safe DPIA input pack live under
+  `docs/analysis/` (beside `identity-threat-model.md`) or strictly in DHCW's private
+  governance store (leaving only a pointer/checklist in this repo)?
+  - (a) Public-safe analysis under `docs/analysis/` with an owner-only sign-off pointer,
+    matching `docs/analysis/identity-threat-model.md` (recommended) — keeps the technical
+    data-flow inventory versioned alongside the ADRs while internal tickets and IG sign-off
+    stay private.
+  - (b) Draft directly into DHCW's private DPIA template outside the repository, keeping only
+    a short checklist in `docs/operations/`.
+- **Q2 (Zero-membership person retention)**: Does Phase 1 DPIA confirm a retention or
+  pseudonymisation rule for staff whose tenant memberships have all ended, or defer that
+  decision to `EPC-028` before full switch-over?
+  - (a) Include the proposed options in the Phase 1 pack so DHCW IG can confirm them once
+    before `prod` go-live, implementing any automated pseudonymisation in `EPC-028` if
+    required (recommended).
+  - (b) Defer zero-membership person retention wholly to Phase 2 (`EPC-028`).
+
+## Decisions
+
+- **D1** (owner, 2026-12-24, `STY-267` grilling R1–R2, with Opus): track Phase 1 DPIA
+  inputs (`STY-261` live `--email` check, `STY-266`–`STY-269` retention/controls) in a
+  dedicated chore gating **`prod` go-live (`STY-122` / `EPC-028`)**, not `pre-prod`
+  (`STY-269`, whose temporary test tenant holds only a select group of known DHCW testers).
+
+## Out of scope
+
+- Blocking `pre-prod`'s temporary test tenant (`STY-269`) or `STY-267`'s `pre-prod` bucket
+  lock (covered by owner acceptance under D1).
+- Phase 2 Entra ID, identity linking, Google Sheets import and hosted tracing updates
+  (revisited in `STY-122` and `EPC-028`).

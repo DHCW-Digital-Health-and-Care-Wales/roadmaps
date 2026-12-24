@@ -1,7 +1,8 @@
 # STY-121: Prod environment with Cloud Deploy promotion and Google Workspace OIDC
 
 - **Status**: Placeholder — `pre-prod`'s part split into `STY-265` and `STY-266`
-  (2026-12-23); promotes to `Needs grilling` once those two are delivered
+  (2026-12-23); promotes to `Needs grilling` once `STY-265`, `STY-266` and `STY-268` are
+  delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -13,7 +14,10 @@
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
   [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard),
-  [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) (hard)
+  [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) (hard),
+  [STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) (hard — supplies
+  `prod`'s shared alert module and bounded `projectIamAdmin`/`bootstrap-apply` PAM
+  entitlements ahead of `prod` app stand-up)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
 
@@ -28,7 +32,8 @@ also waits for `STY-122`'s retention, export and alerting in `prod`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-265` and `STY-266` are delivered, to settle:
+Promotes to `Needs grilling` once `STY-265`, `STY-266` and `STY-268` are delivered, to
+settle:
 
 1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
    trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
@@ -53,14 +58,16 @@ Promotes to `Needs grilling` once `STY-265` and `STY-266` are delivered, to sett
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- `infra/envs/prod/`, instantiating the shared Terraform modules (including
-  `infra/bootstrap-env/` and `STY-257`'s custom domain, Load Balancer, Cloud Armor and CDN,
+- `infra/envs/prod/`, instantiating the shared Terraform modules (reusing the
+  `infra/bootstrap-env/` stack already applied to `prod` by `STY-265` and upgraded with
+  the shared alert module and `projectIamAdmin`/`bootstrap-apply` PAM entitlements by
+  `STY-268` per D16, plus `STY-257`'s custom domain, Load Balancer, Cloud Armor and CDN,
   provisioning `prod`'s Certificate Manager DNS-01 authorisation `CNAME` and `A` records in
-  `STY-240`'s delegated `prod` Cloud DNS zone, and skipping `prod` bootstrap step 4's bucket
-  creation where `STY-240` already created `$PROJECT_ID-bootstrap-state`) with its own remote
-  state bucket, no auto-`apply`, and project-local user-managed service accounts whose
-  `roles/iam.serviceAccountUser` and Cloud Run deploy roles stay scoped per target
-  resource/SA (excluding ADR-019 platform operator jobs and the platform and purge SAs).
+  `STY-240`'s delegated `prod` Cloud DNS zone) with its own remote state bucket, no
+  auto-`apply`, zero standing `projectIamAdmin` (via PAM from day 1 of `prod` app stand-up,
+  D16), and project-local user-managed service accounts whose `roles/iam.serviceAccountUser`
+  and Cloud Run deploy roles stay scoped per target resource/SA (excluding ADR-019 platform
+  operator jobs and the platform and purge SAs).
 - `STY-265`'s controls carried into `prod` before it holds real data: provenance
   verification, SBOM attestation check, scanning (D5), order checks, owner approval,
   refusals, bounded `terraform apply`, `policy-check`, budget alerts and editor egress.
@@ -175,3 +182,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   inherited scopes for the `STY-264` session window (an operator on a clean host captures
   that window by `2027-01-22` — with `CHO-147` if ready, or by hand if not — before 30-day
   Data Access and Policy Denied retention begins expiring on `2027-01-23`, `CHO-147` D1).
+- **D16** (owner, 2026-12-24, `STY-268` D5 & D7, with Opus): `STY-265` applies `prod`'s
+  initial `infra/bootstrap-env/` (importing `STY-240`'s state bucket, with minimal IAM/DNS
+  alerts); `STY-268` adds the shared alert module and `projectIamAdmin`/`bootstrap-apply`
+  PAM entitlements so `prod` holds zero standing `projectIamAdmin` from day 1 of `STY-121`.

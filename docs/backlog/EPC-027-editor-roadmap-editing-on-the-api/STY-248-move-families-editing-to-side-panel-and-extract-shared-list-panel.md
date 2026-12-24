@@ -24,7 +24,7 @@ Base UI `Tabs` primitive (`components/ui/tabs.tsx`), optional `onOpenChangeCompl
 **When** they choose Add a family or Change on an existing family
 **Then**:
 
-- The form opens in `SidePanel`'s settled right-hand side panel on desktop/tablet (and bottom sheet on phones) rather than inline inside the list or card, keeping pinned header/footer actions, Escape/close behaviour and opener focus return (`STY-078`, `EPC-011`)
+- The form opens in `FormDialog`'s settled right-hand side panel on desktop/tablet (and bottom sheet on phones) rather than inline inside the list or card, keeping pinned header/footer actions, Escape/close behaviour and opener focus return (`STY-078`, `EPC-011`)
 - Cancelling, closing or saving returns focus cleanly to the opener or updated row with zero regressions in Google Sheets mode (including copied-cell atomic rewrites and `members-changed` / `row-changed` conflict recovery)
 
 ### S3: Role, session, tenant-isolation and write-hold invariants stay intact across both modes

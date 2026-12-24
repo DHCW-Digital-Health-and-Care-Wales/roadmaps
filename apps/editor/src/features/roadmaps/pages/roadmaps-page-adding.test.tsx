@@ -946,39 +946,29 @@ describe("adding a roadmap from the list (STY-041)", () => {
   })
 
   describe("closing (S8)", () => {
-    it.each([
-      [
-        "Cancel",
-        (user: UserEvent) =>
-          user.click(dialog().getByRole("button", { name: "Cancel" })),
-      ],
-      ["Escape", (user: UserEvent) => user.keyboard("{Escape}")],
-    ])(
-      "%s closes it, drops what was typed and returns focus to Add a roadmap",
-      async (_how, close) => {
-        const { user } = await renderList()
-        await openDialog(user)
-        await fillIn(user)
+    it("Cancel closes it, drops what was typed and returns focus to Add a roadmap", async () => {
+      const { user } = await renderList()
+      await openDialog(user)
+      await fillIn(user)
 
-        await close(user)
+      await user.click(dialog().getByRole("button", { name: "Cancel" }))
 
-        await expectDialogClosed()
-        const button = main().getByRole("button", { name: "Add a roadmap" })
-        await waitFor(() => {
-          expect(button).toHaveFocus()
-        })
-        await user.click(button)
-        expect(
-          dialog().getByRole("textbox", { name: "Product name" }),
-        ).toHaveValue("")
-        expect(
-          dialog().getByRole("textbox", { name: "Public product lead" }),
-        ).toHaveValue("")
-        expect(
-          dialog().getByRole("combobox", { name: "Category" }),
-        ).toHaveDisplayValue("No category")
-      },
-    )
+      await expectDialogClosed()
+      const button = main().getByRole("button", { name: "Add a roadmap" })
+      await waitFor(() => {
+        expect(button).toHaveFocus()
+      })
+      await user.click(button)
+      expect(
+        dialog().getByRole("textbox", { name: "Product name" }),
+      ).toHaveValue("")
+      expect(
+        dialog().getByRole("textbox", { name: "Public product lead" }),
+      ).toHaveValue("")
+      expect(
+        dialog().getByRole("combobox", { name: "Category" }),
+      ).toHaveDisplayValue("No category")
+    })
   })
 
   describe("no list to choose from (S9)", () => {

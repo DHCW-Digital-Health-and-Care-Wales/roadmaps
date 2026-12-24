@@ -60,14 +60,13 @@ interface Question {
 }
 
 /**
- * `Assigned leads` (STY-168 S2, D4 `3A2`, `3A5`, D10): a right-hand panel, a bottom sheet
- * on a phone, listing who can edit the roadmap, each change written as it is made. A
- * member who manages every roadmap's leads may assign any eligible member and unassign
- * any lead; a lead of the roadmap may add a co-lead and unassign only themselves, never
- * while a publish of their changes is under way. Each unassignment is asked first. Under
- * them, what the public site shows as the roadmap's product lead, which the leads never
- * change, with a way to edit it for a member who may. Pointer clicks outside never close
- * it, nor anything while a change is being made.
+ * `Assigned leads` (STY-168 S2, D4 `3A2`, `3A5`, D10): a `SidePanel` listing who can edit
+ * the roadmap, each change written as it is made. A member who manages every roadmap's
+ * leads may assign any eligible member and unassign any lead; a lead of the roadmap may
+ * add a co-lead and unassign only themselves, never while a publish of their changes is
+ * under way. Each unassignment is asked first. Under them, what the public site shows as
+ * the roadmap's product lead, which the leads never change, with a way to edit it for a
+ * member who may.
  */
 export function AssignedLeadsPanel({
   tenantSlug,

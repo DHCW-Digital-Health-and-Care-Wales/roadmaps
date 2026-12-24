@@ -156,11 +156,10 @@ function useManageMemberAccess({
 }
 
 /**
- * `Manage member` (STY-113 D6 `1B2`, `1C2`, D14): a right-hand panel, a bottom sheet on a
- * phone, with the member's emails and last sign-in, their role, what changing it does,
- * the roadmaps they lead (STY-169), and a way to remove them. The only enabled Admin's
- * role and removal are guarded, with the reason beside them. Pointer clicks outside
- * never close it; Cancel, × and Escape do, without asking (D18), unless saving.
+ * `Manage member` (STY-113 D6 `1B2`, `1C2`, D14): a `SidePanel` with the member's emails
+ * and last sign-in, their role, what changing it does, the roadmaps they lead (STY-169),
+ * and a way to remove them. The only enabled Admin's role and removal are guarded, with
+ * the reason beside them. It closes without asking (D18).
  *
  * To a person who may manage assignments, and whom the API lists who may be assigned,
  * the role chosen offers a checklist of the roadmaps, or says why not (STY-169 D10).

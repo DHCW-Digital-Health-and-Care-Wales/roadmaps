@@ -233,35 +233,21 @@ describe("Editing a roadmap's items (STY-025)", () => {
     )
   })
 
-  it("returns focus to the card's Edit as it closes where the click that opened it left focus elsewhere, as Safari's does (S5)", async () => {
-    const { user } = await renderPage()
-    const edit = main().getByRole("button", { name: "Edit First item" })
-
-    // A click event alone: Safari doesn't focus a button it clicks.
-    fireEvent.click(edit)
-    expect(edit).not.toHaveFocus()
-    await user.click(editItemDialog().getByRole("button", { name: "Cancel" }))
-
-    await expectDialogClosed()
-    await waitFor(() => {
-      expect(edit).toHaveFocus()
-    })
-  })
-
-  it("returns focus to the Edit of the card it was last opened from, whichever card had it before (S5)", async () => {
+  it("returns focus to the Edit of the card it was last opened from, whichever card had it before, though the click left it unfocused, as Safari's does (S5)", async () => {
     const { user } = await renderPage()
     const first = await openEditItemDialog(user, "First item")
     await user.click(first.getByRole("button", { name: "Cancel" }))
     await expectDialogClosed()
 
-    const second = await openEditItemDialog(user, "Second item")
-    await user.click(second.getByRole("button", { name: "Cancel" }))
+    const secondEdit = main().getByRole("button", { name: "Edit Second item" })
+    // A click event alone: Safari doesn't focus a button it clicks.
+    fireEvent.click(secondEdit)
+    expect(secondEdit).not.toHaveFocus()
+    await user.click(editItemDialog().getByRole("button", { name: "Cancel" }))
     await expectDialogClosed()
 
     await waitFor(() => {
-      expect(
-        main().getByRole("button", { name: "Edit Second item" }),
-      ).toHaveFocus()
+      expect(secondEdit).toHaveFocus()
     })
   })
 

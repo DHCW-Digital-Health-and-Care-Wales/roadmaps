@@ -15,9 +15,9 @@
   ahead of `STY-247`, and split by size 2026-12-24 into `STY-272`–`STY-276`), UX prototype
   gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; steps 1–12 (`CHO-101`, `CHO-080`, `DEF-065`, `STY-272`,
-  `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252` and `CHO-143`) are done, the other 10
-  are `Proposed`
+  bypasses agreed; steps 1–13 (`CHO-101`, `CHO-080`, `DEF-065`, `STY-272`,
+  `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`,
+  `CHO-143` and `STY-078`) are done, the other 9 are `Proposed`
 - **Spans**:
   [EPC-019](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),

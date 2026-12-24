@@ -25,8 +25,8 @@ import { connect, expect, test } from "./fixtures/test"
  * a side panel along the right of the screen (STY-077, STY-078), and rise from the foot on
  * a phone. The panel keeps its title, its close button and its buttons in view while its
  * form scrolls (STY-076), where there is room: a screen at least 640px wide and 500px
- * tall; narrower or shorter it scrolls as one piece. A click outside a form does nothing (STY-068). Geometry, so one run at each
- * size, in English and the light theme (CHO-014).
+ * tall; narrower or shorter it scrolls as one piece. A click outside a form does nothing
+ * (STY-068). Geometry, so one run at each size, in English and the light theme (CHO-014).
  */
 
 const ITEM = "Card being explored"
@@ -279,7 +279,7 @@ test.describe("where a form opens, with reduced motion (STY-077)", () => {
   })
 })
 
-// SidePanel holds every form: one form's run holds them all.
+// Every side panel closes by `SidePanel`'s rules: one panel's run holds them all.
 test("a click outside the item's form does nothing, and its close button closes it, focus back on Edit (STY-068 S2, S3)", async ({
   page,
 }) => {

@@ -10,7 +10,7 @@ import type { Language } from "@/i18n"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { cornerClose, expectDialogClosed } from "../testing/edit-dialog"
+import { expectDialogClosed } from "../testing/edit-dialog"
 import { holdCall } from "../testing/held-call"
 import { holdRefresh } from "../testing/held-refresh"
 import {
@@ -530,19 +530,6 @@ async function expectFieldBack(typed: string) {
   ])
 }
 
-const CLOSINGS = [
-  [
-    "Cancel",
-    (user: User) =>
-      user.click(addItemDialog().getByRole("button", { name: "Cancel" })),
-  ],
-  ["Escape", (user: User) => user.keyboard("{Escape}")],
-  [
-    "the corner's Close",
-    (user: User) => user.click(cornerClose(screen.getByRole("dialog"))),
-  ],
-] as const
-
 describe("“Add more details” (STY-081 S1, S2)", () => {
   it("is at the field's end, between the title and Add in the tab order (S1)", async () => {
     const { user } = await renderPage()
@@ -664,38 +651,24 @@ describe("Adding in the dialog (STY-081 S3, S7)", () => {
 })
 
 describe("Closing the dialog having added nothing (STY-081 S4)", () => {
-  it.each(CLOSINGS)(
-    "%s adds nothing and brings Next's field back, the title as typed, focused, the cursor at its end",
-    async (_how, close) => {
-      const { user } = await renderPage()
-      const input = await openField(user, "Next")
-      await user.type(input, TYPED)
-      // The cursor elsewhere in the title as it is expanded.
-      await user.keyboard("{Home}")
-      await chooseMoreDetails(user)
-      await user.type(
-        addItemDialog().getByRole("textbox", { name: "Description" }),
-        "Dropped",
-      )
-
-      await close(user)
-
-      await expectDialogClosed()
-      await expectFieldBack(TYPED)
-      expect(titlesUnder("Next")).toEqual(["See your waiting time"])
-      expect(main().queryByText(/unpublished change/)).toBeNull()
-    },
-  )
-
-  it("does nothing on a click outside the dialog", async () => {
+  it("Cancel adds nothing and brings Next's field back, the title as typed, focused, the cursor at its end", async () => {
     const { user } = await renderPage()
-    await expand(user)
-
-    await user.click(document.body)
-
-    expect(addItemDialog().getByRole("textbox", { name: "Title" })).toHaveValue(
-      TIDIED,
+    const input = await openField(user, "Next")
+    await user.type(input, TYPED)
+    // The cursor elsewhere in the title as it is expanded.
+    await user.keyboard("{Home}")
+    await chooseMoreDetails(user)
+    await user.type(
+      addItemDialog().getByRole("textbox", { name: "Description" }),
+      "Dropped",
     )
+
+    await user.click(addItemDialog().getByRole("button", { name: "Cancel" }))
+
+    await expectDialogClosed()
+    await expectFieldBack(TYPED)
+    expect(titlesUnder("Next")).toEqual(["See your waiting time"])
+    expect(main().queryByText(/unpublished change/)).toBeNull()
   })
 
   it("brings the field back, with its title, over a read that lands while the dialog is open", async () => {

@@ -160,9 +160,9 @@ organisations`) is placed here per D8.
 - **Clean header-only shell when outside a tenant (D6)**: Sign-in, refusals and `No
 organisation access` drop the sidebar, drawer menu button and search completely.
 - **Preferences stay in `AccountMenu` (D7)**: `Switch to dark theme` remains inside
-  `AccountMenu` alongside `Account` and `Sign out`, keeping the top bar uncluttered. Email stays on each sign-in identity on
-  the Account page, never in the header, menu or person-level profile header (ADR-018
-  §Who a person is, Option 16).
+  `AccountMenu` alongside `Account` and `Sign out`, keeping the top bar uncluttered.
+  Email stays on each sign-in identity on the Account page, never in the header, menu or
+  person-level profile header (ADR-018 §Who a person is, Option 16).
 - **Compact 375px phone header (D7)**: the phone Account trigger is always 32px square
   (icon-only or two-letter initials), keeping `Mapiau Trywydd` on one line beside the
   menu and language buttons.

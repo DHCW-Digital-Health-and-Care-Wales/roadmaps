@@ -27,7 +27,8 @@
 // `position="right"` (STY-077) sets the same dialog along the screen's right edge, full
 // height and as wide, sliding in as the navigation drawer does. It is a position, not a
 // second component: the forms, the pinned parts and the close button serve both. Under
-// `sm` it is the dialog's bottom sheet either way, so a phone is unchanged.
+// `sm` it is the dialog's bottom sheet either way, so a phone is unchanged. Features open
+// it as `SidePanel` (components/layout/side-panel.tsx), which sets how it closes.
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils"
@@ -110,7 +111,6 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        data-position={position}
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto rounded-t-lg border border-border bg-popover p-6 text-popover-foreground shadow-popup duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 pinned:gap-0 pinned:overflow-clip pinned:p-0",
           POSITION_CLASSES[position],

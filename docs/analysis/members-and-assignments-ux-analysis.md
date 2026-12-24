@@ -79,7 +79,7 @@ below._
 - **Members directory (`1B`, `STY-113` + `STY-169`)**: 5-column desktop table (3 for
   non-Admins; stacked phone cards; `Assigned roadmaps` added in `STY-169` with plain links
   and `"Show all N"` after 3; Admin-only `"Account disabled"` badge; no role chips);
-  `Manage` opens a `512px` right panel (`DialogContent position="right"`, phone sheet)
+  `Manage` opens a `512px` right panel (`SidePanel`, phone sheet)
   with pinned `Save changes` / `Cancel`, family-grouped filterable checklist (`>= 8`
   active roadmaps), hidden checklist with inline warning when leaving `roadmaps:edit` (and
   self-demotion guard), sole-Admin guard (`1C2`), and secondary `Remove member` → red

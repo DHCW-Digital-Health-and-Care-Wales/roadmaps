@@ -78,7 +78,6 @@ COMPLETION_SECONDS = 900
 DESCRIBE_FAILURES = 5
 LOG_ATTEMPTS = 12
 DESTROY_ATTEMPTS = 3
-CLOCK_MARGIN = timedelta(minutes=1)
 
 PROJECT = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 REGION = re.compile(r"[a-z]+(?:-[a-z]+)+[0-9]{1,2}")
@@ -181,11 +180,17 @@ def matching(pattern: re.Pattern[str]) -> Callable[[str], str]:
     return check
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        say(f"{self.format_usage()}{self.prog}: error: {message}")
+        raise SystemExit(EXIT_NOT_STARTED)
+
+
 def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
     """This script's options, and the job's own arguments, which follow `--`."""
     split = argv.index("--") if "--" in argv else len(argv)
     arguments = list(argv[split + 1 :])
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         description="Run a platform operator job, or pick up one already started.",
         usage="%(prog)s --project ID [--region REGION] [--prompt-email] JOB -- ARGUMENT...\n"
         "       %(prog)s --project ID [--region REGION] --resume EXECUTION [--version NUMBER]",
@@ -250,11 +255,11 @@ def unusable(arguments: Sequence[str]) -> str | None:
     return None
 
 
-def prompted_email() -> list[str]:
-    print("Email: ", end="", file=sys.stderr, flush=True)
+def prompted_email(typed: TextIO) -> list[str]:
+    say("Email: ", end="")
     email = ""
-    with contextlib.suppress(UnicodeDecodeError):
-        email = sys.stdin.readline().strip()
+    with contextlib.suppress(OSError, UnicodeDecodeError):
+        email = typed.readline().strip()
     if not email or not email.isprintable():
         raise StopError("That is not an email address. Nothing was started.", EXIT_NOT_STARTED)
     return ["--email", email]
@@ -302,7 +307,7 @@ def log_filter(project: str, region: str, run: Run) -> str:
         f'resource.labels.job_name="{run.job}"',
         f'labels."run.googleapis.com/execution_name"="{run.name}"',
         'log_id("run.googleapis.com/stdout")',
-        f'timestamp>="{(run.created - CLOCK_MARGIN).isoformat()}"',
+        f'timestamp>="{run.created.isoformat()}"',
         "jsonPayload.message=(" + " OR ".join(f'"{message}"' for message in run.endings) + ")",
     ]
     if run.succeeded:
@@ -442,10 +447,9 @@ def verified_output(payload: bytes, run: Run) -> dict[str, Any]:
 
 def candidates(versions: Iterable[Version], run: Run) -> list[Version]:
     """The versions added while the run was going, any of which may be its output."""
-    first = run.created - CLOCK_MARGIN
     # Cloud Run may leave out when it completed, but not run it for longer than this.
-    last = (run.completed or run.created + timedelta(seconds=COMPLETION_SECONDS)) + CLOCK_MARGIN
-    return [version for version in versions if first <= version.created <= last]
+    last = run.completed or run.created + timedelta(seconds=COMPLETION_SECONDS)
+    return [version for version in versions if run.created <= version.created <= last]
 
 
 def leftover_warning(versions: Sequence[Version]) -> str | None:
@@ -611,20 +615,29 @@ class Cloud:
         )
 
 
-def say(text: str) -> None:
-    """To stderr, if anyone is still there to read it."""
+def say(text: str, end: str = "\n") -> None:
+    """To stderr, if anyone is there to read it."""
+    if sys.stderr is None:
+        return
     try:
-        print(text, file=sys.stderr, flush=True)
+        print(text, end=end, file=sys.stderr, flush=True)
     except OSError:
-        discard(sys.stderr)
+        # Or Python tries it again as it exits, and fails with a code of its own.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
 
 
-def discard(stream: TextIO) -> None:
-    """Drops what a stream could not write.
+def show(output: Mapping[str, Any]) -> bool:
+    """Whether the whole output was written to stdout.
 
-    Python would try it again as it exits, and fail with a code of its own.
+    Not by `print`, which can lose it without an error where stdout never waits.
     """
-    os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+    left = json.dumps(output, ensure_ascii=True, indent=2).encode() + b"\n"
+    try:
+        while left:
+            left = left[os.write(sys.stdout.fileno(), left) :]
+    except OSError:
+        return False
+    return True
 
 
 def warn_of_leftovers(versions: Sequence[Version]) -> None:
@@ -677,13 +690,11 @@ def hand_over(cloud: Cloud, run: Run, version: str) -> int:
         signal.signal(number, signal.SIG_IGN)
     printed = False
     try:
-        print(json.dumps(output, ensure_ascii=True, indent=2), flush=True)
-        printed = True
-    except OSError:
-        say("The output could not be printed.")
-        discard(sys.stdout)
+        printed = show(output)
     finally:
         destroyed = cloud.destroy(version)
+    if not printed:
+        say("The output could not be printed, or not all of it.")
     if destroyed:
         say(f"Destroyed version {version}{'' if printed else ', so its output is lost'}.")
         return 0 if run.succeeded and printed else EXIT_UNKNOWN
@@ -743,7 +754,7 @@ def drive(cloud: Cloud, options: argparse.Namespace, arguments: Sequence[str]) -
     try:
         if name is None:
             if options.prompt_email:
-                arguments = [*arguments, *prompted_email()]
+                arguments = [*arguments, *prompted_email(sys.stdin)]
             name = start(cloud, options.job, arguments)
         run = cloud.completed_run(name)
         if options.version is not None and not run.has_output:
@@ -764,8 +775,11 @@ def drive(cloud: Cloud, options: argparse.Namespace, arguments: Sequence[str]) -
         return EXIT_INTERRUPTED if isinstance(error, KeyboardInterrupt) else EXIT_UNKNOWN
     except Exception as error:
         # A fault here, which Python would exit 1 for, as a refusal does, and might quote.
-        say(f"This script failed: {type(error).__name__}. A job may still have started.")
-        say("Find out before you run it again, and pick up a run that you started with --resume.")
+        say(f"This script failed: {type(error).__name__}.")
+        if name is None:
+            say("A job may still have started, so look for it before you run it again.")
+        else:
+            say(f"Pick the run up again with:\n  {cloud.resume_command(name)}")
         return EXIT_UNKNOWN
 
 

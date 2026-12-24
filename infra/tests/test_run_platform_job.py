@@ -10,7 +10,9 @@ import io
 import json
 import os
 import signal
+import tempfile
 import unittest
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, TextIO
@@ -28,6 +30,7 @@ from run_platform_job import (
     GcloudError,
     Outcome,
     Run,
+    StopError,
     UnverifiedError,
     Version,
     candidates,
@@ -42,6 +45,7 @@ from run_platform_job import (
     logged_event,
     main,
     parse,
+    prompted_email,
     reported,
     verified_output,
 )
@@ -139,7 +143,7 @@ class GivenToGcloudTest(unittest.TestCase):
             'resource.labels.job_name="roadmaps-invite-admin"',
             'labels."run.googleapis.com/execution_name"="roadmaps-invite-admin-abc12"',
             'log_id("run.googleapis.com/stdout")',
-            'timestamp>="2026-01-01T11:59:00+00:00"',
+            'timestamp>="2026-01-01T12:00:00+00:00"',
         ]
         self.assertEqual(
             log_filter(PROJECT, REGION, a_run()).split(" AND "),
@@ -339,13 +343,16 @@ class VersionsTest(unittest.TestCase):
             enabled_versions([listed("google-client-secret", "ENABLED")])
 
     def test_offers_only_versions_added_while_the_run_was_going(self) -> None:
-        before, during, later = (
-            Version(number, CREATED + timedelta(minutes=minutes))
-            for number, minutes in (("6", -30), ("7", 1), ("8", 30))
+        before, first, last, after, later = (
+            Version(number, CREATED + timedelta(seconds=seconds))
+            for number, seconds in (("5", -1), ("6", 0), ("7", 120), ("8", 121), ("9", 1800))
         )
-        for run in (a_run(), replace(a_run(), completed=None)):
-            with self.subTest(completed=run.completed):
-                self.assertEqual(candidates([later, during, before], run), [during])
+        versions = [later, after, last, first, before]
+        self.assertEqual(candidates(versions, a_run()), [last, first])
+        # Cloud Run may leave out when it completed.
+        self.assertEqual(
+            candidates(versions, replace(a_run(), completed=None)), [after, last, first]
+        )
 
     def test_warns_of_versions_by_number_alone(self) -> None:
         self.assertIsNone(leftover_warning([]))
@@ -409,6 +416,17 @@ def a_broken_pipe() -> TextIO:
     return open(writer, "w")
 
 
+@contextlib.contextmanager
+def a_full_pipe() -> Iterator[TextIO]:
+    """One that never waits for its reader, so that Python can lose a line without an error."""
+    reader, writer = os.pipe()
+    os.set_blocking(writer, False)
+    with open(reader, "rb"), open(writer, "wb", 0) as raw:
+        while raw.write(bytes(4096)) is not None:
+            pass
+        yield io.TextIOWrapper(raw, write_through=True)
+
+
 class DriveTest(unittest.TestCase):
     def setUp(self) -> None:
         # An output shown is destroyed with these ignored.
@@ -416,16 +434,18 @@ class DriveTest(unittest.TestCase):
             self.addCleanup(signal.signal, number, signal.getsignal(number))
 
     def driven(
-        self, cloud: WithoutSecrets, *resume: str, stdout: TextIO | None = None
+        self, cloud: WithoutSecrets, *resume: str, unread: TextIO | None = None
     ) -> tuple[int, str, str]:
         own = ["--resume", cloud.run.name, *resume] if resume else [cloud.run.job, "--", "--x"]
         options, arguments = parse(["--project", PROJECT, *own])
         with (
-            contextlib.redirect_stdout(stdout or io.StringIO()) as out,
+            tempfile.TemporaryFile("w+") as shown,
+            contextlib.redirect_stdout(unread or shown),
             contextlib.redirect_stderr(io.StringIO()) as err,
         ):
             code = drive(cloud, options, arguments)
-        return code, "" if stdout else out.getvalue(), err.getvalue()
+            shown.seek(0)
+            return code, shown.read(), err.getvalue()
 
     def test_a_job_without_output_never_uses_the_secret(self) -> None:
         for job in (job for job, event in JOBS.items() if event is None):
@@ -473,19 +493,38 @@ class DriveTest(unittest.TestCase):
             self.assertEqual(main(), EXIT_NOT_STARTED)
         run = a_run()
         own = {"execution_id": run.name, "command": "invite-admin"}
-        for destroys, code in ((True, EXIT_UNKNOWN), (False, EXIT_NOT_DESTROYED)):
+        for pipe, destroys, code in (
+            (a_broken_pipe, True, EXIT_UNKNOWN),
+            (a_full_pipe, True, EXIT_UNKNOWN),
+            (a_broken_pipe, False, EXIT_NOT_DESTROYED),
+        ):
             cloud = WithSecrets(run, payload=own, destroys=destroys)
-            with self.subTest(code=code), a_broken_pipe() as out:
-                ended, _, err = self.driven(cloud, "--version", "7", stdout=out)
+            with self.subTest(pipe=pipe.__name__, code=code), pipe() as unread:
+                ended, _, err = self.driven(cloud, "--version", "7", unread=unread)
                 self.assertEqual((ended, cloud.used), (code, ["access 7", "destroy 7", "list"]))
                 self.assertEqual("its output is lost" in err, destroys)
                 self.assertEqual("--version 7" in err, not destroys)
 
     def test_ends_as_it_should_with_nobody_reading_what_it_says(self) -> None:
         cloud = WithSecrets(a_run(succeeded=False), {"message": "settings.invalid"})
-        options, arguments = parse(["--project", PROJECT, INVITE, "--", "--x"])
         with a_broken_pipe() as err, contextlib.redirect_stderr(err):
+            options, arguments = parse(["--project", PROJECT, INVITE, "--", "--x"])
             self.assertEqual(drive(cloud, options, arguments), EXIT_REFUSED)
+        with a_broken_pipe() as err, contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as stopped:
+                parse([])
+            self.assertEqual(stopped.exception.code, EXIT_NOT_STARTED)
+
+    def test_asks_for_an_email_address_or_starts_nothing(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), a_broken_pipe() as unreadable:
+            self.assertEqual(
+                prompted_email(io.StringIO(" a@example.com\n")), ["--email", "a@example.com"]
+            )
+            undecodable = io.TextIOWrapper(io.BytesIO(b"\xff\n"), "utf-8")
+            for typed in (io.StringIO("\n"), io.StringIO(""), undecodable, unreadable):
+                with self.subTest(typed=typed), self.assertRaises(StopError) as stopped:
+                    prompted_email(typed)
+                self.assertEqual(stopped.exception.code, EXIT_NOT_STARTED)
 
     def test_a_fault_of_its_own_is_neither_a_refusal_nor_quoted(self) -> None:
         class Faulty(WithSecrets):
@@ -494,6 +533,7 @@ class DriveTest(unittest.TestCase):
 
         code, out, err = self.driven(Faulty(a_run()))
         self.assertEqual((code, out), (EXIT_UNKNOWN, ""))
+        self.assertIn(f"--resume {a_run().name}", err)
         self.assertNotIn("jo@example.com", err)
 
     def test_nothing_else_is_shown_or_destroyed(self) -> None:

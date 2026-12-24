@@ -139,5 +139,11 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    hosted Entra waits for Phase 2), and real data additionally waits for the custom
    domain and its load balancer, the edge rate limits and the independent penetration
    test (ADR-016, ADR-018, ADR-020).
+   Import the live spreadsheet only once `roadmaps-import-sheets --dry-run` reports no
+   `text.invisible_character` warning (`CHO-080`). Each one names a family's or tag's name
+   holding a character that can't be seen, which the import would store but the API refuses
+   from an editor, and a tag has no rename yet. The `--report-path` file shows the
+   character, escaped. Retype the name in the spreadsheet wherever it appears, then run the
+   dry run again: it names only the first such tag in each cell.
    Record the change in an ADR that amends ADR-002, then delete
    `apps/editor/src/infrastructure/google-sheets/` once nothing uses it.

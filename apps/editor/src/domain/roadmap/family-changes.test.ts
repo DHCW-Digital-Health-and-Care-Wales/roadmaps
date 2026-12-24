@@ -10,6 +10,7 @@ import {
   settleLostNewFamily,
   type FamilyEdit,
   type FamilyInput,
+  type FamilyInputProblems,
 } from "./family-changes"
 import type { Family } from "./family"
 import {
@@ -92,10 +93,35 @@ describe("checkFamilyInput", () => {
       checkFamilyInput(
         { name: "SINGLE  record", colour: "#12a3c9" },
         TEST_FAMILIES,
-        SINGLE_RECORD.id,
+        SINGLE_RECORD,
       ).problems,
     ).toEqual({})
   })
+
+  // A name with a character that cannot be seen, stored before the rule (CHO-080 D5); the
+  // rule's cases are `list-names.test.ts`'s.
+  it.each<[string, string, FamilyInputProblems]>([
+    ["left as it is", "Single\u200bRecord", {}],
+    ["with outer spaces typed", " Single\u200bRecord ", {}],
+    [
+      "changed, the character left in",
+      "Single\u200bRecords",
+      { name: "invisible-character" },
+    ],
+    ["retyped without it", "Single Records", {}],
+  ])(
+    "lets a family keep a name it could not be given, %s",
+    (_case, name, problems) => {
+      const own = {
+        ...SINGLE_RECORD,
+        name: { en: "Single\u200bRecord", cy: "" },
+      }
+
+      expect(
+        checkFamilyInput({ name, colour: "#00796b" }, [own], own).problems,
+      ).toEqual(problems)
+    },
+  )
 
   // The format's cases are `isHexColour`'s (colour.test.ts).
   it("refuses a colour that is not #rrggbb", () => {
@@ -151,7 +177,7 @@ describe("changedFamilyFields", () => {
       { name: "Shared Care Record" },
     ],
   ])("changes %s as checked", (_case, base, typed, changed) => {
-    const { input } = checkFamilyInput(typed, TEST_FAMILIES, base.id)
+    const { input } = checkFamilyInput(typed, TEST_FAMILIES, base)
 
     expect(changedFamilyFields(base, typed, input)).toEqual(changed)
   })

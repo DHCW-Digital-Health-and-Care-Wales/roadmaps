@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
-import { ITEM_MAX_LENGTH, TAG_MAX_LENGTH } from "@/domain/roadmap/field-length"
+import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   ITEM_TEXT_FIELDS,
@@ -154,7 +154,6 @@ export function ItemForm({
         label: t("roadmaps.edit.itemFields.tags"),
         multiline: false,
         tags: { inUse: tagsInUse },
-        maxLength: TAG_MAX_LENGTH,
       }
 
   // Short names and codes stay English; the order is the card's (ADR-014).

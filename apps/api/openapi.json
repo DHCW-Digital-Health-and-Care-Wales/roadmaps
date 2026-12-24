@@ -687,7 +687,7 @@
       },
       "ListNameRequest": {
         "additionalProperties": false,
-        "description": "A tenant list's name: English always, Welsh optional (absent or `null`).\n\nEach trimmed with each inner run of white space one space, as the editor keeps a\nname, non-blank and at most 300 code points once collapsed.",
+        "description": "A tenant list's name: English always, Welsh optional (absent or `null`).\n\nEach trimmed with each inner run of white space one space, as the editor keeps a\nname, non-blank and at most 300 code points once collapsed, with no character that\ncannot be seen but those an emoji is spelt with.",
         "properties": {
           "cy": {
             "anyOf": [

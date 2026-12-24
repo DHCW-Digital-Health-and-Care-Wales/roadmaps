@@ -124,6 +124,7 @@ describe("classify-changes.sh", () => {
   )
 
   it.each([
+    ["the list names' shared cases", ["fixtures/list-names/vectors.json"]],
     [
       "the roadmap merge's shared cases",
       ["fixtures/roadmap-merge/vectors.json"],

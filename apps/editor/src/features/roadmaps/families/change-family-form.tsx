@@ -57,9 +57,9 @@ export function ChangeFamilyForm({
   const { t } = useTranslation()
   const titleId = useId()
   const change = useChangeFamily()
-  const { problems, focusRequest, check, refuse, clearFocusRequest } =
-    useFamilyInputCheck(families, family.id)
   const [base, setBase] = useState(family)
+  const { problems, focusRequest, check, refuse, clearFocusRequest } =
+    useFamilyInputCheck(families, base)
   const [values, setValues] = useState(() => inputOf(family))
   const [conflicts, setConflicts] = useState<readonly FamilyConflict[]>([])
   const [confirming, setConfirming] = useState<Confirming | null>(null)

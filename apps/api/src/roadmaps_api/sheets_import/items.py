@@ -25,7 +25,7 @@ from roadmaps_api.sheets_import.cells import (
     split_entries,
     welsh_outline,
 )
-from roadmaps_api.sheets_import.fields import read_text
+from roadmaps_api.sheets_import.fields import read_text, warn_unseen
 from roadmaps_api.sheets_import.findings import RowFindings
 from roadmaps_api.sheets_import.lists import BUILT_IN_ORGANISATIONS
 from roadmaps_api.sheets_import.worksheet import Columns, Row, match_key
@@ -171,6 +171,7 @@ def _check_tag_name(name: str, column: str, findings: RowFindings) -> None:
         findings.quarantine("tag.too_long", column, name)
     if _TAG_FORBIDDEN.search(name) or not is_storable(name):
         findings.quarantine("tag.invalid_character", column)
+    warn_unseen(name, column, findings)
 
 
 def _organisations(row: Row, findings: RowFindings) -> tuple[str, ...]:

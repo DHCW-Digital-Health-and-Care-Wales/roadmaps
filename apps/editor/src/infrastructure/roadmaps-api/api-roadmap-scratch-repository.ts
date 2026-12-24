@@ -35,6 +35,7 @@ import type {
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
+import { isVisibleText } from "@/lib/text"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
@@ -297,7 +298,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
 
   /**
    * Resolves pending tags (`POST …/tags`) without replaying on failure. Validates every
-   * name before sending so a later blank name never leaves earlier created tags
+   * name before sending so a later refused name never leaves earlier created tags
    * unreturned, keeping the first ID for each name key.
    */
   async resolveTags(
@@ -309,6 +310,11 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       if (en === "") {
         throw new AppError("unknown", {
           message: "A pending tag's English name is blank",
+        })
+      }
+      if (!isVisibleText(en)) {
+        throw new AppError("unknown", {
+          message: "A pending tag's name holds a character that can't be seen",
         })
       }
       const key = tagNameKey(en)

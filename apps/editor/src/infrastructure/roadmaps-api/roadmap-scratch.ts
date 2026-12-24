@@ -38,6 +38,7 @@ import type {
   WriteScratchInput,
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
+import { isVisibleText } from "@/lib/text"
 
 import type { SaveRefusalWrite } from "./save-refusals"
 import { createUuid7 } from "./uuid7"
@@ -277,10 +278,13 @@ export function privateScratchWrite({
     resolvers,
   )
   const usedPending = [...usedPendingByKey.values()]
-  const newTags: ScratchNewTag[] = usedPending.map(({ id, en, cy }) => ({
-    id,
-    name: { en, cy: orNull(cy) },
-  }))
+  const newTags: ScratchNewTag[] = usedPending.map(({ id, en, cy }) => {
+    // The item form refuses one first; a tag the tenant lists is sent by its ID alone.
+    if (!isVisibleText(en) || (cy !== "" && !isVisibleText(cy))) {
+      throw unsendable("A new tag's name holds a character that can't be seen")
+    }
+    return { id, name: { en, cy: orNull(cy) } }
+  })
   return {
     request: { ...draft, newTags },
     pendingTags: usedPending,

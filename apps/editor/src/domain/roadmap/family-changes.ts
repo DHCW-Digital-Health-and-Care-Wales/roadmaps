@@ -1,4 +1,4 @@
-import { nameKey } from "@/lib/text"
+import { isVisibleText, nameKey } from "@/lib/text"
 
 import { isHexColour } from "./colour"
 import type { Family } from "./family"
@@ -18,8 +18,11 @@ const FAMILY_FIELDS: readonly FamilyField[] = ["name", "colour"]
 
 /** Why a family's name or colour can't be saved (STY-029 S6). */
 export interface FamilyInputProblems {
-  /** Blank, or another family's name, folded as names match. */
-  name?: "blank" | "taken"
+  /**
+   * Blank, holding a character that cannot be seen (CHO-080), or another family's name,
+   * folded as names match.
+   */
+  name?: "blank" | "invisible-character" | "taken"
   /** Not `#rrggbb`. */
   colour?: "invalid"
 }
@@ -71,39 +74,52 @@ interface Settled {
 /**
  * The input trimmed, each run of white space in its name one space as the API keeps a
  * list's name (CHO-077), its colour lower case, and what is wrong with it among
- * `families`. `ownId` is the family being changed, which may keep its own name.
+ * `families`. `own` is the family being changed, as read, which may keep its own name,
+ * even one the rule for a new name would refuse (CHO-080 D5).
  */
 export function checkFamilyInput(
   { name, colour }: FamilyInput,
   families: readonly Family[],
-  ownId?: string,
+  own?: Family,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
   const input = {
-    name: name.replace(/\s+/g, " ").trim(),
+    name: collapsed(name),
     colour: colour.trim().toLowerCase(),
   }
   const problems: FamilyInputProblems = {}
   if (input.name === "") problems.name = "blank"
-  else if (nameTaken(input.name, families, ownId)) problems.name = "taken"
+  else if (!isVisibleText(input.name) && (!own || renamed(own, name))) {
+    problems.name = "invisible-character"
+  } else if (nameTaken(input.name, families, own?.id)) problems.name = "taken"
   if (!isHexColour(input.colour)) problems.colour = "invalid"
   return { input, problems }
 }
 
 /**
+ * Whether `typed` renames `base`. A name typed as `base` holds it, outer spaces aside, does
+ * not, though checking collapses its inner white space: a name stored before names were
+ * collapsed stays as it is until it is renamed (CHO-077).
+ */
+function renamed(base: Family, typed: string): boolean {
+  return (
+    typed.trim() !== base.name.en.trim() && collapsed(typed) !== base.name.en
+  )
+}
+
+function collapsed(name: string): string {
+  return name.replace(/\s+/g, " ").trim()
+}
+
+/**
  * The fields of `typed`, as `checkFamilyInput` gave them (`checked`), that change `base`.
- * A name typed as `base` holds it, outer spaces aside, is not renamed, though checking
- * collapses its inner white space: a name stored before names were collapsed stays as it
- * is until it is renamed (CHO-077).
  */
 export function changedFamilyFields(
   base: Family,
   typed: FamilyInput,
   checked: FamilyInput,
 ): Partial<FamilyInput> {
-  const renamed =
-    typed.name.trim() !== base.name.en.trim() && checked.name !== base.name.en
   return {
-    ...(renamed ? { name: checked.name } : {}),
+    ...(renamed(base, typed.name) ? { name: checked.name } : {}),
     ...(checked.colour === base.colour ? {} : { colour: checked.colour }),
   }
 }

@@ -212,7 +212,8 @@ export const zLatestSnapshotResponse = z.object({
  * A tenant list's name: English always, Welsh optional (absent or `null`).
  *
  * Each trimmed with each inner run of white space one space, as the editor keeps a
- * name, non-blank and at most 300 code points once collapsed.
+ * name, non-blank and at most 300 code points once collapsed, with no character that
+ * cannot be seen but those an emoji is spelt with.
  */
 export const zListNameRequest = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),

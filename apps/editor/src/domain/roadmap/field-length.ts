@@ -5,7 +5,10 @@
  * sources, ahead of the move to the API (EPC-028); the API's refusal stays the backstop.
  */
 
+import { isVisibleText } from "@/lib/text"
+
 import {
+  collapseTagName,
   type EditableItemField,
   type ItemTextField,
   type RoadmapTextField,
@@ -61,6 +64,17 @@ export function tooLong(text: string, max: number): boolean {
 /** Whether any tag of `value`, a `tagsValue`, holds more than `TAG_MAX_LENGTH` code points. */
 export function tagsTooLong(value: string): boolean {
   return tagsOf(value).some((tag) => tooLong(tag, TAG_MAX_LENGTH))
+}
+
+/**
+ * Why `name`, not blank, can't be a new tag's or a tag's new name, its length judged first
+ * as the API judges it (CHO-080); `null` when it can.
+ */
+export function tagNameProblem(
+  name: string,
+): "too-long" | "invisible-character" | null {
+  if (tooLong(name, TAG_MAX_LENGTH)) return "too-long"
+  return isVisibleText(collapseTagName(name)) ? null : "invisible-character"
 }
 
 /**

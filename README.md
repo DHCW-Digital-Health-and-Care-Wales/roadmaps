@@ -375,7 +375,8 @@ Publishing a roadmap writes, in one all-or-nothing `spreadsheets.batchUpdate`, o
   written, so a code it doesn't recognise goes from the cell then, and only then;
 - an item whose tags changed: its row's `Labels` cell alone, as the tags in order,
   separated by a comma and a space (`Patients, Video appointments, Carers`), as text, or
-  an empty cell for none; no tag holds a comma or a line break. `Labels (cy)` is never
+  an empty cell for none; no tag holds a comma or a line break, and one added or renamed
+  with a character that can't be seen is refused. `Labels (cy)` is never
   written, and an item whose `Labels (cy)` cell holds anything, even Welsh that pairs
   with no tag, has neither cell written: its tags can't be changed in the editor, and a
   publish that finds Welsh written there since the item was read writes nothing
@@ -452,7 +453,7 @@ only:
 
 - to add a family: a new `Families` row after the last row in use, with an `ID` in the
   `Item ID` format, the `Name` as typed, trimmed with each inner run of white space one
-  space, and the `Colour` in lower case, its `Name (cy)` left blank, appended by Google
+  space (a name holding a character that can't be seen is refused), and the `Colour` in lower case, its `Name (cy)` left blank, appended by Google
   so a family a co-lead added meanwhile is kept;
 - to rename or recolour one: its `Families` row's `Name` (written as a new family's is)
   or `Colour`, whichever changed (a `Name` left as read is not rewritten), and on the

@@ -4,7 +4,8 @@ Every rule `models.py` and `short_name.py` hold for lists, roadmaps and items is
 here, none loosened (ADR-015 _Model the domain, not the spreadsheet_, `STY-164` S2). A row
 a rule refuses is quarantined with its tab, 1-based row, column and a reason code; a
 quarantined roadmap keeps its items out too. What the database takes but the owner should
-still fix (a partly translated `Details (cy)`, a header the import ignores) is a warning.
+still fix (a partly translated `Details (cy)`, a header the import ignores, a list's or a
+tag's name holding a character that cannot be seen, `CHO-080`) is a warning.
 
 Rules that compare rows are judged among rows that passed on their own, in sheet order,
 the first keeping its value: a derived family's colour and Welsh name, and a tag's Welsh
@@ -20,7 +21,6 @@ from uuid import UUID, uuid7
 
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
-    LIST_NAME_MAX_LENGTH,
     ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
     ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
     ROADMAP_SLUG_MAX_LENGTH,
@@ -30,7 +30,7 @@ from roadmaps_api.models import (
     ROADMAP_VISION_MAX_LENGTH,
 )
 from roadmaps_api.sheets_import.cells import name_key, normalised_colour, parse_sheet_date
-from roadmaps_api.sheets_import.fields import check_bounded, read_text
+from roadmaps_api.sheets_import.fields import check_bounded, read_list_name, read_text
 from roadmaps_api.sheets_import.findings import Finding, RowFindings
 from roadmaps_api.sheets_import.items import ITEM_COLUMNS, Item, read_item, tag_key
 from roadmaps_api.sheets_import.lists import (
@@ -219,7 +219,7 @@ class _Validator:
 
     def _families_tab(self) -> _ListTab[PlannedFamily] | None:
         def family(row: Row, findings: RowFindings) -> PlannedFamily | None:
-            name = read_text(row, "Name", LIST_NAME_MAX_LENGTH, findings)
+            name = read_list_name(row, "Name", findings)
             colour = normalised_colour(row.read("Colour"))
             if colour is None:
                 findings.quarantine("colour.invalid", "Colour", row.read("Colour"))
@@ -295,7 +295,7 @@ class _Validator:
             findings.quarantine("colour.invalid", "Colour", colour_cell)
         return _FamilyCells(
             family_id=row.read("Family ID"),
-            name=read_text(row, "Family", LIST_NAME_MAX_LENGTH, findings),
+            name=read_list_name(row, "Family", findings),
             colour_cell=colour_cell,
             colour=colour,
         )

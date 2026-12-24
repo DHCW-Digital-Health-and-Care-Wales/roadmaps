@@ -2,10 +2,10 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076`, `CHO-077` and `CHO-101` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-080`, `CHO-082`, `CHO-111`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076`, `CHO-077`, `CHO-080` and `CHO-101` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-082`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 41 terminal. `CHO-080` is selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-273` waits on `CHO-080`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+- **Progress**: 32 of 41 terminal. `STY-273` is selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
   Drafting API stories are done; `STY-242`–`STY-244`, `STY-252`, `STY-272` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -264,10 +264,10 @@ Follow-up chores:
 - [CHO-077](../_archive/chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)
   (collapse runs of internal whitespace on `families` and list names to align with
   `STY-144` tags; ✅ Done).
-- [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
+- [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
   (refuse remaining `Cc`, non-emoji `Cf` and names lacking an `L`/`N`/`P`/`S` code point
   across all four lists via shared `wire.VISIBLE_TEXT` while allowing RGI emojis, with
-  editor checks and non-blocking importer warnings; `Proposed`).
+  editor checks and non-blocking importer warnings; ✅ Done).
 - [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
   (cap all four tenant lists — `10,000` tags and `200` each for families, categories and
   organisations — counting active and retired entries under the `'lists'` lock after
@@ -335,7 +335,7 @@ For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CH
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
 organisations). `STY-273` pairs family names and supplies the generic `ListFieldChange[T]` and
-usage-query helpers `STY-242` and `STY-243` reuse (it needs only `CHO-080` and `CHO-101`, done, so
+usage-query helpers `STY-242` and `STY-243` reuse (it needs only `CHO-080` and `CHO-101`, both done, so
 following `CHO-082` is a preferred order); `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
 `STY-252` (`GET /tags`, whose sole outstanding hard dependency is `CHO-082`, active-only) exposes active

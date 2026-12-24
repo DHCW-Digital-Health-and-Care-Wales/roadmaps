@@ -1577,6 +1577,8 @@ export const cy = {
       dateInvalid: "Rhowch ddyddiad go iawn, neu cliriwch y maes",
       tooLong: "Defnyddiwch {{max, number}} nod neu lai",
       tagTooLong: "Defnyddiwch {{max, number}} nod neu lai ym mhob tag",
+      tagInvisibleCharacter:
+        "Mae nod cudd mewn tag rydych chi wedi'i ychwanegu neu ei ailenwi. Tynnwch y tag hwnnw a'i deipio eto.",
       noFamily: "Dim teulu",
       noCategory: "Dim categori",
       familyNotListed: "{{name}} (heb ei restru)",
@@ -2344,6 +2346,8 @@ export const cy = {
         save: "Cadw'r newidiadau",
         errors: {
           blank: "Rhowch enw",
+          "invisible-character":
+            "Mae nod cudd yn yr enw hwn. Cliriwch yr enw a'i deipio eto.",
           taken: "Mae gan deulu arall yr enw hwn",
           invalid: "Rhowch liw fel #00796b",
         },

@@ -88,11 +88,14 @@ async function renderPage(
   return { user, authClient }
 }
 
-async function openChange(user: ReturnType<typeof userEvent.setup>) {
+async function openChange(
+  user: ReturnType<typeof userEvent.setup>,
+  family = "Single Record",
+) {
   await user.click(
-    await main().findByRole("button", { name: "Change Single Record" }),
+    await main().findByRole("button", { name: `Change ${family}` }),
   )
-  return within(main().getByRole("form", { name: "Change Single Record" }))
+  return within(main().getByRole("form", { name: `Change ${family}` }))
 }
 
 const [membership] = createTestApiSession().memberships
@@ -247,6 +250,15 @@ describe("FamiliesPage (STY-029)", () => {
     expect(name).toHaveAccessibleDescription(
       "Error: Another family has this name",
     )
+
+    await user.clear(name)
+    await user.click(name)
+    await user.paste("Den\u200btal")
+    await user.click(form.getByRole("button", { name: "Add family" }))
+    expect(name).toHaveAccessibleDescription(
+      "Error: This name has a hidden character. Clear the name and type it again.",
+    )
+    expect(name).toHaveFocus()
     expect(addFamily).not.toHaveBeenCalled()
   })
 
@@ -362,34 +374,40 @@ describe("FamiliesPage (STY-029)", () => {
     expect(changeFamily).not.toHaveBeenCalled()
   })
 
-  it("recolours a family stored with inner spaces without renaming it (CHO-077)", async () => {
-    const spaced = { ...SINGLE_RECORD, name: { en: "Single  Record", cy: "" } }
-    const repository = repositoryWith(
-      {},
-      {
-        families: TEST_FAMILIES.map((family) =>
-          family.id === spaced.id ? spaced : family,
-        ),
-      },
-    )
-    const changeFamily = vi.spyOn(repository, "changeFamily")
-    const { user } = await renderPage(repository)
+  it.each([
+    ["inner spaces (CHO-077)", "Single  Record"],
+    ["a character that cannot be seen (CHO-080)", "Single\u200bRecord"],
+  ])(
+    "recolours a family stored with %s without renaming it",
+    async (_case, en) => {
+      const stored = { ...SINGLE_RECORD, name: { en, cy: "" } }
+      const repository = repositoryWith(
+        {},
+        {
+          families: TEST_FAMILIES.map((family) =>
+            family.id === stored.id ? stored : family,
+          ),
+        },
+      )
+      const changeFamily = vi.spyOn(repository, "changeFamily")
+      const { user } = await renderPage(repository)
 
-    const form = await openChange(user)
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
-    await user.click(form.getByRole("button", { name: "Save changes" }))
-    await user.click(
-      await screen.findByRole("button", { name: "Change family" }),
-    )
+      const form = await openChange(user, en.replace(/\s+/g, " "))
+      await user.clear(form.getByLabelText("Colour"))
+      await user.type(form.getByLabelText("Colour"), "#00796b")
+      await user.click(form.getByRole("button", { name: "Save changes" }))
+      await user.click(
+        await screen.findByRole("button", { name: "Change family" }),
+      )
 
-    await waitFor(() => {
-      expect(changeFamily).toHaveBeenCalledOnce()
-    })
-    expect(changeFamily.mock.calls[0]?.[0].changes).toEqual({
-      colour: "#00796b",
-    })
-  })
+      await waitFor(() => {
+        expect(changeFamily).toHaveBeenCalledOnce()
+      })
+      expect(changeFamily.mock.calls[0]?.[0].changes).toEqual({
+        colour: "#00796b",
+      })
+    },
+  )
 
   it("shows a co-lead's value beside the Product Lead's, and saves again after a choice (S5)", async () => {
     const outcomes: FamilyOutcome[] = [

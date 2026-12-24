@@ -67,9 +67,9 @@ while IFS= read -r path || [ -n "$path" ]; do
     # The duplicate-code config and baseline: only the Repository job, which runs on
     # every pull request, reads them (CHO-135).
     .jscpd.json | .jscpd-baseline.json) ;;
-    # The cases both the editor's tests and the API's hold: the roadmap merge's and short
-    # names'. No image copies a fixture.
-    fixtures/roadmap-merge/* | fixtures/short-names/*)
+    # The cases both the editor's tests and the API's hold: the names of a tenant's lists,
+    # the roadmap merge's and short names'. No image copies a fixture.
+    fixtures/list-names/* | fixtures/roadmap-merge/* | fixtures/short-names/*)
       editor=true
       api=true
       ;;

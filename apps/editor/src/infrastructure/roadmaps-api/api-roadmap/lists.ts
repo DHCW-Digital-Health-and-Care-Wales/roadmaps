@@ -209,6 +209,7 @@ export async function changeFamily(
       colour: changes.colour ?? family.colour,
     },
     [],
+    family,
   )
   if (
     Object.keys(problems).length > 0 ||

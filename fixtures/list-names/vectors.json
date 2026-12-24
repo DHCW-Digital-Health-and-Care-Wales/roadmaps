@@ -1,0 +1,242 @@
+[
+  {
+    "case": "words",
+    "input": "Single Record",
+    "kept": "Single Record",
+    "problem": null
+  },
+  {
+    "case": "Welsh accents",
+    "input": "Gwasanaethau Cymunedol M\u00f4n a Ll\u0177n",
+    "kept": "Gwasanaethau Cymunedol M\u00f4n a Ll\u0177n",
+    "problem": null
+  },
+  {
+    "case": "a letter with a combining mark",
+    "input": "Ll\u0177n y\u0302",
+    "kept": "Ll\u0177n y\u0302",
+    "problem": null
+  },
+  {
+    "case": "punctuation alone",
+    "input": "&",
+    "kept": "&",
+    "problem": null
+  },
+  {
+    "case": "an emoji alone",
+    "input": "\ud83c\udfe5",
+    "kept": "\ud83c\udfe5",
+    "problem": null
+  },
+  {
+    "case": "the Welsh flag beside a word",
+    "input": "Cymru \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "kept": "Cymru \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "problem": null
+  },
+  {
+    "case": "the Welsh flag alone",
+    "input": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "kept": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "problem": null
+  },
+  {
+    "case": "the Scottish and English flags",
+    "input": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+    "kept": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+    "problem": null
+  },
+  {
+    "case": "a joined emoji beside a word",
+    "input": "Clinical \ud83d\udc69\u200d\u2695\ufe0f",
+    "kept": "Clinical \ud83d\udc69\u200d\u2695\ufe0f",
+    "problem": null
+  },
+  {
+    "case": "a joined flag",
+    "input": "\ud83c\udff3\ufe0f\u200d\ud83c\udf08",
+    "kept": "\ud83c\udff3\ufe0f\u200d\ud83c\udf08",
+    "problem": null
+  },
+  {
+    "case": "a family joined three times",
+    "input": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+    "kept": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+    "problem": null
+  },
+  {
+    "case": "white space runs collapsed",
+    "input": "\u3000Single \t\u00a0 Record ",
+    "kept": "Single Record",
+    "problem": null
+  },
+  {
+    "case": "byte order marks collapsed",
+    "input": "\ufeffSingle\ufeffRecord\ufeff",
+    "kept": "Single Record",
+    "problem": null
+  },
+  {
+    "case": "a control character",
+    "input": "Single\u0001Record",
+    "kept": "Single\u0001Record",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a next line, no white space to ECMAScript",
+    "input": "Single\u0085Record",
+    "kept": "Single\u0085Record",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a right-to-left override",
+    "input": "Single\u202eRecord",
+    "kept": "Single\u202eRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a directional isolate",
+    "input": "Single\u2066Record\u2069",
+    "kept": "Single\u2066Record\u2069",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a zero-width space",
+    "input": "Can\u200bcer",
+    "kept": "Can\u200bcer",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a soft hyphen",
+    "input": "Single\u00adRecord",
+    "kept": "Single\u00adRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a zero-width non-joiner",
+    "input": "Single\u200cRecord",
+    "kept": "Single\u200cRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a word joiner",
+    "input": "Single\u2060Record",
+    "kept": "Single\u2060Record",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "hidden tag characters",
+    "input": "Cancer\udb40\udc67",
+    "kept": "Cancer\udb40\udc67",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a flag with a second run of tag characters",
+    "input": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+    "kept": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a flag split by another, which joins once the inner one is read",
+    "input": "\ud83c\udff4\udb40\udc67\udb40\udc62\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "kept": "\ud83c\udff4\udb40\udc67\udb40\udc62\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a subdivision flag of no nation listed",
+    "input": "\ud83c\udff4\udb40\udc75\udb40\udc73\udb40\udc74\udb40\udc78\udb40\udc7f",
+    "kept": "\ud83c\udff4\udb40\udc75\udb40\udc73\udb40\udc74\udb40\udc78\udb40\udc7f",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a joiner alone",
+    "input": "\u200d",
+    "kept": "\u200d",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a joiner first",
+    "input": "\u200dRecord",
+    "kept": "\u200dRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a joiner last",
+    "input": "Record\u200d",
+    "kept": "Record\u200d",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a joiner beside a space",
+    "input": "Single \u200dRecord",
+    "kept": "Single \u200dRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "two joiners together",
+    "input": "Single\u200d\u200dRecord",
+    "kept": "Single\u200d\u200dRecord",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a joiner before an unassigned character",
+    "input": "Single\u200d\u2065Record",
+    "kept": "Single\u200d\u2065Record",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a zero-width space alone",
+    "input": "\u200b",
+    "kept": "\u200b",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a combining joiner alone",
+    "input": "\u034f",
+    "kept": "\u034f",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a variation selector alone",
+    "input": "\ufe0f",
+    "kept": "\ufe0f",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "an unassigned character alone",
+    "input": "\u2065",
+    "kept": "\u2065",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "a private use character alone",
+    "input": "\ue000",
+    "kept": "\ue000",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "white space around a hidden character",
+    "input": " \t\u200b\u00a0",
+    "kept": "\u200b",
+    "problem": "invisible-character"
+  },
+  {
+    "case": "nothing",
+    "input": "",
+    "kept": "",
+    "problem": "blank"
+  },
+  {
+    "case": "white space alone",
+    "input": " \t\u00a0\u3000\ufeff",
+    "kept": "",
+    "problem": "blank"
+  },
+  {
+    "case": "too long, and hidden characters too",
+    "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u200b",
+    "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u200b",
+    "problem": "too-long"
+  }
+]

@@ -87,6 +87,13 @@ What agents delivering or reviewing this epic's stories need, beside
   `wire.ListNameValue` for a rename's value); a tag's takes `COLLAPSED_TEXT` after refusing
   its separators. A rename's `base` stays `LocalisedTextValue`, trimmed only, so it
   matches a name stored before names were collapsed (`CHO-077` D2).
+- **A tenant list's name holds no character that cannot be seen** (`CHO-080`):
+  `wire.VISIBLE_TEXT` comes last in `ListNameValue` and `TagNameValue`, after the length
+  bound, answering `text_invisible_character`; the editor's twin is `isVisibleText`
+  (`lib/text.ts`), and both sides test `fixtures/list-names/vectors.json`, so a change to
+  either updates the vectors. The database does not hold it, so an import, a seed or a test
+  can store such a name: a change form judges only a name that was changed, and a rename's
+  `base` never takes the rule.
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`
   and the editor's `planRoadmapPublish` run `fixtures/roadmap-merge/vectors.json`; a merge
   rule changed or added adds its vectors, and a case only the API holds, such as tags as

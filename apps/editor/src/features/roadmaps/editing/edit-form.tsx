@@ -16,7 +16,11 @@ import {
   DialogForm,
 } from "@/components/ui/dialog"
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
-import { tooLong } from "@/domain/roadmap/field-length"
+import {
+  TAG_MAX_LENGTH,
+  tagNameProblem,
+  tooLong,
+} from "@/domain/roadmap/field-length"
 import { tagsOf } from "@/domain/roadmap/roadmap-changes"
 
 import { EditFormFieldRow } from "./edit-form-field-row"
@@ -75,12 +79,21 @@ function lengthError<F extends string>(
 ): FieldError | null {
   const max = field.maxLength
   if (max === undefined || value === opened) return null
-  if (!field.tags) return tooLong(value, max) ? { kind: "tooLong", max } : null
+  return tooLong(value, max) ? { kind: "tooLong", max } : null
+}
+
+/** What is wrong with the tags of `value` the field did not open with, length first. */
+function tagsError(value: string, opened: string): FieldError | null {
   const kept = new Set(tagsOf(opened))
-  const hasLongAddedTag = tagsOf(value).some(
-    (tag) => !kept.has(tag) && tooLong(tag, max),
-  )
-  return hasLongAddedTag ? { kind: "tagTooLong", max } : null
+  const problems = tagsOf(value)
+    .filter((tag) => !kept.has(tag))
+    .map(tagNameProblem)
+  if (problems.includes("too-long")) {
+    return { kind: "tagTooLong", max: TAG_MAX_LENGTH }
+  }
+  return problems.includes("invisible-character")
+    ? "tagInvisibleCharacter"
+    : null
 }
 
 function dateError(
@@ -99,8 +112,9 @@ function dateError(
 
 /**
  * What keeps `field` from being confirmed with `value`, trimmed: a required field with
- * nothing in it, text changed from `opened` to more than its `maxLength`, a tag more
- * than it that the field did not open with, a date the browser couldn't read (a
+ * nothing in it, text changed from `opened` to more than its `maxLength`, a tag the
+ * field did not open with that is too long or holds a character that cannot be seen
+ * (CHO-080), a date the browser couldn't read (a
  * half-typed one reads as none), or a date changed from `opened` to one after today. A
  * value left as it opened is no edit, so one already too long, or a date already after
  * today, never holds up the other fields; a form that adds opens on nothing held, so
@@ -115,6 +129,7 @@ function fieldError<F extends string>(
   }: { value: string; opened: string; badInput: boolean },
 ): FieldError | null {
   if (field.required && value === "") return field.required
+  if (field.tags) return tagsError(value, opened)
   const length = lengthError(field, value, opened)
   if (length) return length
   return field.date ? dateError(field.date, value, opened, badInput) : null

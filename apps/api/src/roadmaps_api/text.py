@@ -2,7 +2,8 @@
 
 `trim` removes what ECMAScript's `String.prototype.trim` removes, not what `str.strip`
 does, `collapse_white_space` collapses what ECMAScript's white space class matches, and
-`fold_text` is the editor's `foldText` (`apps/editor/src/lib/text.ts`).
+`fold_text` and `is_visible_text` are the editor's `foldText` and `isVisibleText`
+(`apps/editor/src/lib/text.ts`).
 """
 
 import re
@@ -19,6 +20,17 @@ _ECMASCRIPT_WHITE_SPACE: Final = (
 )
 _MARK: Final = frozenset({"Mn", "Mc", "Me"})
 _WHITE_SPACE_RUN: Final = re.compile(f"[{re.escape(_ECMASCRIPT_WHITE_SPACE)}]+")
+_ZERO_WIDTH_JOINER: Final = "\u200d"
+_BLACK_FLAG: Final = "\U0001f3f4"
+# The flags of England, Scotland and Wales, the only ones Unicode recommends that are spelt
+# in tag characters: a black flag, `gbeng`, `gbsct` or `gbwls` in tags, and a cancel tag.
+_SUBDIVISION_FLAG: Final = re.compile(
+    f"{_BLACK_FLAG}\U000e0067\U000e0062(?:"
+    "\U000e0065\U000e006e\U000e0067|"
+    "\U000e0073\U000e0063\U000e0074|"
+    "\U000e0077\U000e006c\U000e0073"
+    ")\U000e007f"
+)
 
 
 def trim(value: str) -> str:
@@ -42,6 +54,31 @@ def is_storable(value: str) -> bool:
     except UnicodeEncodeError:
         return False
     return "\x00" not in value
+
+
+def is_visible_text(value: str) -> bool:
+    """Whether a reader can see the text, and all of it but white space (CHO-080 D6).
+
+    It holds a letter, number, punctuation mark or symbol, no control character, and no
+    format character (a bidirectional override, a zero-width space, a hidden tag) but those
+    an emoji is spelt with: a joiner between two characters that are neither white space nor
+    controls themselves, and the tags of the United Kingdom's three subdivision flags.
+    Collapse white space first: a tab or line break is a control character.
+    """
+    # Each flag read once as the plain one it starts with, so tags left over are refused.
+    text = _SUBDIVISION_FLAG.sub(_BLACK_FLAG, value)
+    categories = [unicodedata.category(ch) for ch in text]
+    return any(category[0] in "LNPS" for category in categories) and all(
+        category not in {"Cc", "Cf"} or (text[at] == _ZERO_WIDTH_JOINER and _joins(categories, at))
+        for at, category in enumerate(categories)
+    )
+
+
+def _joins(categories: list[str], at: int) -> bool:
+    """Whether the character at `at` stands between two that are no control or white space."""
+    return 0 < at < len(categories) - 1 and all(
+        categories[beside][0] not in "CZ" for beside in (at - 1, at + 1)
+    )
 
 
 def fold_text(value: str) -> str:

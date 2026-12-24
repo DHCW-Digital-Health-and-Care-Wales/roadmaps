@@ -121,13 +121,18 @@ category on its next read, with no roadmap republished. Google Sheets writes are
 - **`category.limit_reached` is mapped on Add alone**: a rename adds nothing, so the API never
   refuses one for it.
 - **The family forms, notices and write hooks moved onto the shared pieces too**, so there is
-  one of each. What they show and write is unchanged.
+  one of each. What they show and write is unchanged, but for the panel's title below.
 - **Categories have a page suite of their own** (`families-page-categories.test.tsx`), and
   what they share with families is tested once, lower than _Tests_ says: the name rules in
   `list-entry-name.test.ts`, a write made offline or let go of in `use-list-write.test.tsx`,
   and the usage read offline in `use-usage-impact.test.ts`.
 - **After a conflict is decided, the panel names the entry as it is now**, no longer as the
   page first read it, for families too.
+- **A lost answer still holds the whole app, whichever tenant the tab has moved to**, as
+  `STY-129` D4 settled: there is one hold dialog, above the router. S3's "never locks or
+  holds the other tenant" is met by what the hold names and reads, which is only the tenant
+  the write was made in, and by the other tenant's controls, which a write under way never
+  disables. Once the answer is known to be lost, the dialog covers the page until a Refresh.
 - **The full-stack spec keeps to the category it adds.** The usage confirmation and conflicts
   run in the API-mode axe journey and the page tests, with answers served by the test.
 
@@ -136,7 +141,7 @@ category on its next read, with no roadmap republished. Google Sheets writes are
 Paths are from `apps/editor/src/`.
 
 - **`list-entry-name.ts`** (`domain/roadmap/`) holds the rules every list's bilingual name
-  shares, as adding or changing an entry checks them: `checkListName`, the English duplicate check `englishNameListed`, and `nameOver`
+  shares: `checkListName`, the English duplicate check `englishNameListed`, and `nameOver`
   for `Keep mine`.
 - **`features/roadmaps/shared-lists/`** has what a section is built from: `useListPanel` (the
   panel, its notice and where focus goes), `useChangeSteps` (form, confirmation, conflicts),

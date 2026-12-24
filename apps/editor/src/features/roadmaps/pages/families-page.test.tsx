@@ -1320,7 +1320,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   }
 
   // Both writes share their hold's options, whose cases, a change's included, are
-  // `use-family-changes.test.tsx`'s; this wires an addition through the page and its
+  // `use-list-write.test.tsx`'s; this wires an addition through the page and its
   // tenants' repositories.
   it("holds an addition's lost answer for the tenant it was made in, once the tab has moved to another, whose page it never locks", async () => {
     const { held, release, released } = holdCall(() =>

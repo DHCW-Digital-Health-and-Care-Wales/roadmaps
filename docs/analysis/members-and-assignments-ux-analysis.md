@@ -395,7 +395,7 @@ assigned — only admins will be able to edit this roadmap until a lead is assig
   assignments**: reuse `FamiliesPage`'s `Skeleton` pattern and `STY-109`'s settled Design
   4A `ReconnectDialog` (`api-sign-in-and-account-ux-analysis.md`).
 - **Post-revoke, post-role-change and post-assign inline outcome notices on `Members`**:
-  follow `3C4` and `FamilyOutcomeNotice`.
+  follow `3C4` and `ListOutcomeNotice`.
 - **Zero active roadmaps empty state inside the assignment checklist (`STY-169` S3)**:
   follows the calm bordered empty-state pattern (`2B3`).
 - **Welsh review of drawn draft strings & glossary update**: draft Welsh strings and new

@@ -19,8 +19,8 @@ interface ListNameVector {
 const VECTORS = JSON.parse(vectorsJson) as readonly ListNameVector[]
 
 describe("the list-name vectors the API shares (CHO-080 S2)", () => {
-  // Run on a tag's name alone, which is held to every part of the rule: a family's shares
-  // it (`family-changes.test.ts`), and its form's input caps its length.
+  // Run on a tag's name alone, which is held to every part of the rule: a shared list's
+  // name shares it (`list-entry-name.test.ts`), and its form's input caps its length.
   it.each(VECTORS)("$case", ({ input, kept, problem }) => {
     const tags = tagsOf(input)
 

@@ -248,7 +248,8 @@ _Avoid_: Enabled, live, public roadmap
 **Category**:
 An area of care a roadmap belongs to, such as "GP & Community Services", defined once in
 the category list; a roadmap may have none, and the public site groups roadmaps by it. In
-API mode each tenant has its own list, which its admins add to and rename (STY-245). In Google Sheets mode the list is the public site's six, and can't be changed.
+API mode each tenant has its own list, which its admins add to and rename (STY-245). In
+Google Sheets mode the list is the public site's six, and can't be changed.
 _Avoid_: Group, section, tag
 
 **Product family**:

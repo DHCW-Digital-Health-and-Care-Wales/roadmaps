@@ -176,6 +176,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-144](chores/CHO-144-resolve-operator-cli-review-escapes-and-maintainability-findings.md) | Resolve Operator CLI review escapes and maintainability findings (`google_service_account.dormant`, `database.py`/`settings.py` cleanups, hosted `remove-identity --provider local_mock`, real redemption race test, `ADR-015`/`017`/`018` drift) | Done |
 | [CHO-145](chores/CHO-145-request-logs-leave-default-only-once-their-bucket-takes-them.md) | Request logs leave `_Default` only once their own bucket takes them (EPC-023) | Done |
 | [CHO-146](chores/CHO-146-busy-backlog-tables-keep-unpadded-rows.md) | Busy backlog tables keep unpadded rows (live epics, archive index, epic and slice templates, threat model) | Done |
+| [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script with ancestor/bucket discovery across `_AllLogs` views (EPC-023) | Done |
 | [CHO-148](chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | Emit allow-listed `authz.refused` and `platform.person_created` API security events (EPC-023) | Done |
 
 ## Defects

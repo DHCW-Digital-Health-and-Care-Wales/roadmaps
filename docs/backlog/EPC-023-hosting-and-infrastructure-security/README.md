@@ -3,14 +3,14 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
-  `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145` and `CHO-148` are Done (`STY-124`–`STY-126` superseding
-  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `STY-267`, `STY-268`, `CHO-069` and `CHO-147` are `Proposed`,
+  `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145`, `CHO-147` and `CHO-148` are Done (`STY-124`–`STY-126` superseding
+  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `STY-267`, `STY-268` and `CHO-069` are `Proposed`,
   `STY-266`, `CHO-115` and `CHO-149` are `Needs grilling`, and remaining story-level decisions for
   placeholder stories `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 20 of 33 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145`, `CHO-148` Done; `STY-119`
+- **Progress**: 21 of 33 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145`, `CHO-147`, `CHO-148` Done; `STY-119`
   Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258` and `STY-264`; `STY-258`, `STY-267`, `STY-268`,
-  `CHO-069` and `CHO-147` Proposed; `STY-266`, `CHO-115` and `CHO-149` Needs grilling;
+  `CHO-069` Proposed; `STY-266`, `CHO-115` and `CHO-149` Needs grilling;
   `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -582,7 +582,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) | API + E2E | `STY-118`, `STY-126`, `STY-122`, `CHO-070` | |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md) | Infrastructure + Docs | `STY-121` | |
 | CHO-145 | [Request logs leave `_Default` only once their own bucket takes them](../_archive/chores/CHO-145-request-logs-leave-default-only-once-their-bucket-takes-them.md) | Infrastructure | — | ✅ |
-| CHO-147 | [Read-only operator audit-log review script](../chores/CHO-147-operator-audit-log-review-script.md) | Infrastructure + Docs | — | |
+| CHO-147 | [Read-only operator audit-log review script](../_archive/chores/CHO-147-operator-audit-log-review-script.md) | Infrastructure + Docs | — | ✅ |
 | CHO-148 | [Emit allow-listed `authz.refused` and `platform.person_created` API security events](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | API | — | ✅ |
 | CHO-149 | [Prepare Phase 1 DPIA input pack for `prod` go-live sign-off](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) | Docs | `STY-261`, `STY-266` (grilling), `STY-269` (preferred) | |
 
@@ -785,7 +785,7 @@ flowchart LR
   and `pre-prod` (`STY-122`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
-- **`CHO-147` standalone** (`Proposed`, no hard prerequisite): adds a strictly
+- **`CHO-147` standalone** (Done, no hard prerequisite): adds a strictly
   read-only operator audit-log review script under `infra/scripts/` so independent
   cross-scope reviews (`STY-121` D15 ahead of `STY-265`/`STY-269` — capturing `STY-264`'s
   window by `2027-01-22` — plus future manual or break-glass sessions) can be run

@@ -318,6 +318,10 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   of the bucket stays as a confirmation. The `authz.refused` alert's runbook treats a
   line's `person_id` as whose session was used, not who meant the request: a page on a
   same-site host can make a signed-in person's browser send `GET`s that are refused.
+- **D12** (owner, 2026-12-24, on the `CHO-148` PR): S3's alerts also cover the volume of
+  logs written to `audit-logs`, its threshold private as the others' are. `STY-267` locks
+  that bucket for 730 days, so lines a signed-in person floods it with cannot be deleted
+  early, and the edge's per-address limits slow a flood without capping its total.
 
 ## Starting point
 

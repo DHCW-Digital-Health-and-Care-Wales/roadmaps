@@ -132,7 +132,7 @@ export function RetirementDialog<Entry extends Category | Organisation>({
         finalFocus={finalFocus}
       >
         <DialogHeader>
-          <DialogTitle id={titleId}>
+          <DialogTitle id={titleId} className="wrap-anywhere">
             <Trans
               i18nKey={`roadmaps.sharedLists.${action}Title`}
               components={{ name: <ContentText value={entry.name} /> }}

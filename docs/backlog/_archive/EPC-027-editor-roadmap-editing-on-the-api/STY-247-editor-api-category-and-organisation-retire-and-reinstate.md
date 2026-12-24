@@ -129,8 +129,9 @@ public site are untouched.
   `UnpublishRoadmapDialog`, which the Starting point names to match.
 - **The page tests for both lists are one suite**, `families-page-retirement.test.tsx`. What
   differs between the lists is run for each, and the rest once, as are the replay answers in
-  `list-retirement.test.ts`, which all four writes share. The setup it shares with the Categories and
-  Organisations suites is in `features/roadmaps/testing/shared-lists-page.ts`.
+  `list-retirement.test.ts`, which all four writes share. The setup it shares with the
+  Categories and Organisations suites is in
+  `features/roadmaps/testing/shared-lists-page.ts`.
 
 ### Contract for dependents
 

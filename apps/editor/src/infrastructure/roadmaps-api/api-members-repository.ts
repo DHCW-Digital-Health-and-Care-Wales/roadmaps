@@ -23,9 +23,10 @@ import type {
 } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
+import { accessRefusal } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
-import { accessRefusal, refusalByCode, settleWrite } from "./settle-write"
+import { refusalByCode, settleWrite } from "./settle-write"
 
 export interface ApiMembersRepositoryOptions {
   http: ApiHttpClient

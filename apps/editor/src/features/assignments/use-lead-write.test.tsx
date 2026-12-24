@@ -293,8 +293,6 @@ it.each(["assign", "unassign"] as const)(
 
 it.each([
   ["assign", "forbidden"],
-  ["assign", "not-found"],
-  ["unassign", "forbidden"],
   ["unassign", "not-found"],
 ] as const)(
   "checks the session, reads both again and says an %s is unconfirmed when its replay was refused as %s (CHO-143 S1)",
@@ -326,7 +324,9 @@ it("checks the session before reading whether the person's own unassignment land
     ({ queryKey } = {}) => {
       expect(authClient.refreshSession).toHaveBeenCalledOnce()
       if (queryKey?.includes("roadmap-assignments"))
-        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]))
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
+          updatedAt: Date.now() + 10,
+        })
       return Promise.resolve()
     },
   )

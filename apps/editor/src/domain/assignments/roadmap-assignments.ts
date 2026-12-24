@@ -1,4 +1,5 @@
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { AccessRefusal } from "@/lib/errors"
 
 /** A member, as a lead or as one who may become one, by their name as stored. */
 export interface Lead {
@@ -25,9 +26,6 @@ export interface RoadmapAssignments {
    */
   readonly assignableMembers: readonly Lead[] | null
 }
-
-/** Why a refusal calls for the person's own role and membership to be checked. */
-export type AccessRefusal = "forbidden" | "not-found"
 
 /**
  * An assignment or unassignment nothing confirmed: it may have landed. `replayRefused`

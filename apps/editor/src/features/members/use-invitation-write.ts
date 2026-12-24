@@ -62,25 +62,18 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
         )
       return outcome.status
     },
-    onSettled: async (status, error, { keys, scope, request }) => {
+    onSettled: async (status, error, { keys, scope }) => {
       if (scope.letGo()) return
       if (isAppError(error) && error.kind === "forbidden") {
         refuse(keys)
         return
       }
-      if (
-        "create" in request &&
-        isAppError(error) &&
-        error.kind === "not-found"
-      )
-        void refreshSession()
+      const notFound = isAppError(error) && error.kind === "not-found"
+      if (notFound) void refreshSession()
       if (status === "providerDisabled") void refreshProviders()
       if (status === "roleMissing")
         void client.invalidateQueries({ queryKey: keys.roles() })
-      if (
-        status === "notPending" ||
-        (isAppError(error) && error.kind === "not-found")
-      )
+      if (status === "notPending" || notFound)
         void client.invalidateQueries({ queryKey: keys.list() })
       // A first load without data joins an in-flight read even on invalidation.
       // Cancel that pre-write snapshot so it cannot hide a newly issued invitation.

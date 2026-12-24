@@ -73,6 +73,23 @@ export function isUnauthenticated(value: unknown): boolean {
   return isAppError(value) && value.kind === "unauthenticated"
 }
 
+/** A refusal after which the person's own role or membership is to be checked. */
+export type AccessRefusal = Extract<AppErrorKind, "forbidden" | "not-found">
+
+export function isAccessRefusal(kind: AppErrorKind): kind is AccessRefusal {
+  return kind === "forbidden" || kind === "not-found"
+}
+
+/**
+ * The access refusal `value` is, if it is one. Read by kind, as a refusal from in front
+ * of the API carries no code.
+ */
+export function accessRefusal(value: unknown): AccessRefusal | undefined {
+  return isAppError(value) && isAccessRefusal(value.kind)
+    ? value.kind
+    : undefined
+}
+
 /** Normalises any thrown value to an `AppError`, keeping the original as `cause`. */
 export function toAppError(error: unknown): AppError {
   if (isAppError(error)) return error

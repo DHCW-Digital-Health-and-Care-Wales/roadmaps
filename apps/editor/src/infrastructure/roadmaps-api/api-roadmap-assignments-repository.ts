@@ -12,9 +12,10 @@ import type {
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
+import { accessRefusal } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
-import { accessRefusal, refusalByCode, settleWrite } from "./settle-write"
+import { refusalByCode, settleWrite } from "./settle-write"
 
 export interface ApiRoadmapAssignmentsRepositoryOptions {
   http: ApiHttpClient

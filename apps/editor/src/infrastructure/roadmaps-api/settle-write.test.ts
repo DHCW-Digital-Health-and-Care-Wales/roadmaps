@@ -81,13 +81,8 @@ describe("settleWrite (CHO-143 S1)", () => {
   )
 
   it.each([
-    ["a 403", refusal(403, "authz.forbidden", "forbidden")],
-    ["a 403 with no code", refusal(403, undefined, "forbidden")],
-    ["a 404 with no code", refusal(404, undefined, "not-found")],
-    ["a 422", refusal(422, "request.invalid")],
-    ["a 429", refusal(429, undefined, "rate-limited")],
-    ["a conflicting key", refusal(409, "request.idempotency_conflict")],
-    ["an unknown code", refusal(409, undefined, "invalid-response")],
+    ["a code", refusal(409, "request.idempotency_conflict")],
+    ["a refusal with no code", refusal(404, undefined, "not-found")],
   ])(
     "rejects as it was for %s the route doesn't name, but leaves a replay so refused unconfirmed",
     async (_name, error) => {

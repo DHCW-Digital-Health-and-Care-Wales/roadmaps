@@ -1,7 +1,6 @@
 import type { ErrorCode } from "@roadmaps/api-types"
 
-import type { AccessRefusal } from "@/domain/assignments/roadmap-assignments"
-import { isAppError, isUnauthenticated } from "@/lib/errors"
+import { isUnauthenticated } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import { sendReplayingOnce } from "./send-replaying-once"
@@ -33,10 +32,11 @@ const FIRST_SEND_ONLY: ReadonlySet<ErrorCode | undefined> = new Set([
  * Settles every write the API keeps under an idempotency key (CHO-143 S1), through
  * `sendReplayingOnce`. `refusalOf` names the refusals the route's callers know, `null` for
  * any other, and throws for one whose params are outside the contract. Name there only
- * codes the API checks after it answers an exact replay: then a replay refused with one
- * proves the first send wrote nothing. A first send refused otherwise rejects as it was;
- * a replay refused otherwise proves nothing, so the write is `unconfirmed`. An ended
- * session always rejects, so the query client hears of it.
+ * codes the API can't answer once the first send has landed, nearly always as it answers
+ * an exact replay before it checks them: then a replay refused with one proves the first
+ * send wrote nothing. A first send refused otherwise rejects as it was; a replay refused
+ * otherwise proves nothing, so the write is `unconfirmed`. An ended session always
+ * rejects, so the query client hears of it.
  */
 export async function settleWrite<T, Refusal>(
   send: (idempotencyKey: string) => Promise<T>,
@@ -62,14 +62,4 @@ export function refusalByCode<Refusal extends string>(
   refusals: Partial<Record<ErrorCode, Refusal>>,
 ): (error: ApiError) => Refusal | null {
   return ({ code }) => (code === undefined ? null : (refusals[code] ?? null))
-}
-
-/**
- * Whether `error` refused a write for permission or found nothing, coded or not: the
- * person's own role or membership may have changed, so their session is to be checked.
- */
-export function accessRefusal(error: unknown): AccessRefusal | undefined {
-  if (!isAppError(error)) return undefined
-  const { kind } = error
-  return kind === "forbidden" || kind === "not-found" ? kind : undefined
 }

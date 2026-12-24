@@ -14,13 +14,14 @@ What agents delivering or reviewing this epic's stories need, beside
   (`STY-142`).
 - **A write to the API** under an `Idempotency-Key` settles through `settleWrite`
   (`infrastructure/roadmaps-api/settle-write.ts`, `CHO-143`), which hands `send` its key;
-  pass that to `ApiHttpClient.post` or `patch`, with no `signal`. A lost answer or an
-  unreadable 2xx is sent once more under the same key, so parse the domain value inside
-  `send`; nothing else is. A replay answers with what the API holds now, so read that
+  pass that to `ApiHttpClient.post` or `patch`, with no `signal`. Only a write whose
+  answer is lost, or is an unreadable 2xx, is sent once more, under the same key. Parse the
+  domain value inside `send`, so that a bad one counts as unreadable. A replay answers with what the API holds now, so read that
   answer, not the request, and use `replayed` where the difference matters. This
   supersedes `STY-134` D4 and `STY-129`'s re-read rule.
-  - The route's mapper is its replay allowlist: name only refusals the API checks after it
-    answers an exact replay. `request.not_found` and `scratch.version_conflict` settle a
+  - The route's mapper is its replay allowlist: name only refusals the API can't answer once
+    the first send has landed, nearly always because it answers an exact replay before it
+    checks them. `request.not_found` and `scratch.version_conflict` settle a
     first send only. A replay refused with anything else is `unconfirmed`, and copy for it
     never says nothing was changed.
   - Roadmap, family and publication writes hold on `unconfirmed` (`useWriteHold`). Member,

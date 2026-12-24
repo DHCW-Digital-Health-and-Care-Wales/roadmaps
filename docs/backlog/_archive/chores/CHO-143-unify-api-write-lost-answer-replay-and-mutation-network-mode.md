@@ -123,8 +123,15 @@ Paths are from `apps/editor/src/`.
 - **`replayRefused` carries the recheck signal**: an `unconfirmed` assignment says whether
   its replay was refused as `forbidden` or `not-found`, so both consumers check the
   session without reading an error.
-- **Every mapped code was checked in `apps/api/`** to be judged after the exact replay is
-  answered. A code that is not belongs in `FIRST_SEND_ONLY`.
+- **Every mapped code was checked in `apps/api/`**: none can be answered once the first
+  send has landed, as the exact replay is answered before they are checked. One is checked
+  earlier: a revoke's `invitation.not_pending` for a redeemed invitation, which still
+  proves the revoke never landed, since no invitation can be both revoked and redeemed. A
+  code that can follow a landed send belongs in `FIRST_SEND_ONLY`.
+- **An unconfirmed assignment no longer sits under _Not all changes were saved_** in the
+  member panel, since it may have saved.
+- **A re-invite that finds nothing checks the session too**, as creating an invitation
+  does: the person's own membership may have ended.
 
 ### Supersedes
 

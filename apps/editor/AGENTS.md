@@ -97,8 +97,9 @@ apps share, and these, the editor's own:
   case; test shared HTTP client headers, path guards and Zod boundary parsing once on
   `createApiHttpClient` (and `sheets-client`), error/retryable mapping once on
   `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once on
-  `sendReplayingOnce`, and query retry policy once on
-  `apps/editor/src/lib/query-client.ts` rather than per repository method.
+  `sendReplayingOnce`, which refusals settle a write once on `settleWrite`, and query
+  retry policy once on `apps/editor/src/lib/query-client.ts` rather than per repository
+  method.
 - Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
   `apps/editor/build/primitive-restyle-lint.ts`, `apps/editor/src/styles/tokens.test.ts`
   and `apps/editor/src/styles/contrast.test.ts` rather than asserting Tailwind class names

@@ -29,7 +29,7 @@ import {
   useWriteStart,
   type WriteStart,
 } from "@/features/roadmaps/write-hold/write-hold-context"
-import { isAppError, type AppErrorKind } from "@/lib/errors"
+import { type AppErrorKind, isAccessRefusal, isAppError } from "@/lib/errors"
 
 import { assignmentKeysFor } from "./assignment-queries"
 import { useAssignmentsRepository } from "./assignments-repository-context"
@@ -297,7 +297,7 @@ async function settleRefusedLeadChange(
   error: AppErrorKind,
 ): Promise<LeadResult> {
   // A refusal finding nothing may come from in front of the API, with no code (D6).
-  if (error === "forbidden" || error === "not-found") await recheck(deps, bound)
+  if (isAccessRefusal(error)) await recheck(deps, bound)
   else void readAgain(deps, bound)
   return { kind: "problem", problem: { kind: "failed", error } }
 }

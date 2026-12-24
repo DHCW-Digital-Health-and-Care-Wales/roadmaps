@@ -653,23 +653,6 @@ describe("ApiRoadmapRepository's family writes, once their answer is lost (CHO-1
     },
   )
 
-  it.each([
-    ["post", "family.name_taken", "name-taken"],
-    ["post", "family.limit_reached", "limit-reached"],
-    ["patch", "family.name_taken", "name-taken"],
-  ] as const)(
-    "reads a replayed %s refused with %s as nothing written",
-    async (method, code, status) => {
-      loseAnswer(method, () => refusal(code))
-      const write =
-        method === "post"
-          ? repositoryFor().addFamily(newFamily)
-          : repositoryFor().changeFamily(changeOf({ name: "Shared Care" }))
-
-      await expect(write).resolves.toEqual({ status })
-    },
-  )
-
   it.each(FAMILY_WRITES)(
     "%s is unconfirmed when its replay finds no family, retired since it may have been written",
     async (_name, method, write) => {

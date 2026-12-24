@@ -1,9 +1,8 @@
-import type { AccessRefusal } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { MemberRole } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { isAppError, type AppError } from "@/lib/errors"
+import { type AccessRefusal, type AppError, isAppError } from "@/lib/errors"
 
 /** Why an assignment write stopped a save (STY-168 D6, STY-169 D7). */
 type AssignmentFailure =
@@ -49,8 +48,9 @@ const NOT_FOUND: StoppedWrite = { why: "notFound", refused: "not-found" }
 /**
  * Assigns `member` to each roadmap of `assign`, then unassigns them from each of
  * `unassign`, in turn, while `letGo` says the write's start holds, stopping at the first
- * that doesn't land (D7), telling `onSaved` of each that does. A 401 rejects, after `onUnauthenticated`, so the query client
- * hears it; any other error stops the writes as that write's failure.
+ * that doesn't land (D7), telling `onSaved` of each that does. A 401 rejects, after
+ * `onUnauthenticated`, so the query client hears it; any other error stops the writes as
+ * that write's failure.
  */
 export async function writeAssignments({
   repository,

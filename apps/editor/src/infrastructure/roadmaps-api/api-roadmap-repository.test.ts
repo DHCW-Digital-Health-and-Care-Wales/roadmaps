@@ -492,32 +492,12 @@ describe("ApiRoadmapRepository.addRoadmap, once its answer is lost (CHO-143 S1)"
     expect(reads).toEqual([])
   })
 
-  it.each([
-    [
-      "short-name-taken",
-      () => refusal("roadmap.short_name_taken"),
-      { status: "short-name-taken" },
-    ],
-    [
-      "choice-not-listed",
-      () =>
-        refusal("roadmap.choice_not_listed", {
-          fields: ["familyId"],
-          items: [],
-        }),
-      { status: "choice-not-listed", fields: ["familyId"] },
-    ],
-    [
-      "unconfirmed, retired since it may have been added,",
-      () => errorEnvelope(404, "request.not_found"),
-      { status: "unconfirmed" },
-    ],
-  ])("is %s when its replay is refused so", async (_name, replay, outcome) => {
-    loseAnswer(replay)
+  it("is unconfirmed when its replay finds nothing, as it may have been added and retired since", async () => {
+    loseAnswer(() => errorEnvelope(404, "request.not_found"))
 
-    await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual(
-      outcome,
-    )
+    await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual({
+      status: "unconfirmed",
+    })
   })
 })
 

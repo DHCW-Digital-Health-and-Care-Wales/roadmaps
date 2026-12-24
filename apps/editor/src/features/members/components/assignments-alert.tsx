@@ -25,6 +25,8 @@ export function AssignmentsAlert({
   const { failed, saved, role } = problem
   const savedAny =
     role !== null || saved.assign.length + saved.unassign.length > 0
+  // An unconfirmed write may have landed, so nothing says that it didn't.
+  const titled = savedAny && failed.why !== "unconfirmed"
   const roadmap = <ContentText value={failed.roadmap.title} />
   const key =
     failed.why === "failed"
@@ -35,7 +37,7 @@ export function AssignmentsAlert({
   return (
     <Alert variant="destructive">
       <AlertContent>
-        {savedAny && (
+        {titled && (
           <AlertTitle>{t("members.manage.assignments.title")}</AlertTitle>
         )}
         <AlertDescription className="wrap-anywhere">

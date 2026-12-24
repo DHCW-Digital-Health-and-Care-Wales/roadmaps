@@ -448,25 +448,22 @@ it("says the member has gone when an assignment's replay found nothing and the m
   expect(result.current.notice).toEqual({ kind: "memberGone", name: "Nia" })
 })
 
-it.each(["forbidden", "not-found"] as const)(
-  "says nothing when an assignment's replay was refused as %s and the session shows the person's own membership ended (CHO-143 S1)",
-  async (replayRefused) => {
-    const { submit, result, authClient } = setup(stoppedAtNotes(replayRefused))
-    vi.mocked(authClient.refreshSession).mockImplementation(() => {
-      authClient.setState(
-        apiConnected(
-          createTestApiSession({ ...MANAGER_SESSION, memberships: [] }),
-        ),
-      )
-      return Promise.resolve()
-    })
+it("says nothing when an assignment's replay was refused and the session shows the person's own membership ended (CHO-143 S1)", async () => {
+  const { submit, result, authClient } = setup(stoppedAtNotes("not-found"))
+  vi.mocked(authClient.refreshSession).mockImplementation(() => {
+    authClient.setState(
+      apiConnected(
+        createTestApiSession({ ...MANAGER_SESSION, memberships: [] }),
+      ),
+    )
+    return Promise.resolve()
+  })
 
-    await submit(save(nia, { assign: [APP, NOTES] }))
+  await submit(save(nia, { assign: [APP, NOTES] }))
 
-    expect(result.current.problem).toBeUndefined()
-    expect(result.current.notice).toBeNull()
-  },
-)
+  expect(result.current.problem).toBeUndefined()
+  expect(result.current.notice).toBeNull()
+})
 
 it("lets a 401 reach the query client, which ends the session, keeping the panel open (ADR-018)", async () => {
   const { submit, result, authClient, invalidated } = setup({

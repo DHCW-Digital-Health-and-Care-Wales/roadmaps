@@ -3,14 +3,14 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
-  `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270` and `CHO-145` are Done (`STY-124`–`STY-126` superseding
-  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `STY-267`, `STY-268`, `CHO-069`, `CHO-147` and `CHO-148` are `Proposed`,
+  `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145` and `CHO-148` are Done (`STY-124`–`STY-126` superseding
+  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `STY-267`, `STY-268`, `CHO-069` and `CHO-147` are `Proposed`,
   `STY-266`, `CHO-115` and `CHO-149` are `Needs grilling`, and remaining story-level decisions for
   placeholder stories `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 19 of 33 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145` Done; `STY-119`
+- **Progress**: 20 of 33 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145`, `CHO-148` Done; `STY-119`
   Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258` and `STY-264`; `STY-258`, `STY-267`, `STY-268`,
-  `CHO-069`, `CHO-147` and `CHO-148` Proposed; `STY-266`, `CHO-115` and `CHO-149` Needs grilling;
+  `CHO-069` and `CHO-147` Proposed; `STY-266`, `CHO-115` and `CHO-149` Needs grilling;
   `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -583,7 +583,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md) | Infrastructure + Docs | `STY-121` | |
 | CHO-145 | [Request logs leave `_Default` only once their own bucket takes them](../_archive/chores/CHO-145-request-logs-leave-default-only-once-their-bucket-takes-them.md) | Infrastructure | — | ✅ |
 | CHO-147 | [Read-only operator audit-log review script](../chores/CHO-147-operator-audit-log-review-script.md) | Infrastructure + Docs | — | |
-| CHO-148 | [Emit allow-listed `authz.refused` and `platform.person_created` API security events](../chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | API | — | |
+| CHO-148 | [Emit allow-listed `authz.refused` and `platform.person_created` API security events](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | API | — | ✅ |
 | CHO-149 | [Prepare Phase 1 DPIA input pack for `prod` go-live sign-off](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) | Docs | `STY-261`, `STY-266` (grilling), `STY-269` (preferred) | |
 
 ## Sequencing
@@ -724,7 +724,7 @@ flowchart LR
   `STY-254`–`STY-258`, `STY-264` and `STY-265`–`STY-268`; in `prod`, `STY-121` and `STY-122`.
 - **`STY-265`–`STY-269` bring `pre-prod`'s first real sign-in forward ahead of `prod`**
   (owner, 2026-12-23), split from `STY-121` and `STY-122` with every gate kept. `STY-267`
-  and `STY-268` (plus prerequisite `CHO-148`) are `Proposed`, `STY-266` is `Needs grilling`,
+  and `STY-268` are `Proposed` (prerequisite `CHO-148` Done), `STY-266` is `Needs grilling`,
   and `STY-265` and `STY-269` are `Placeholder`; their Terraform can be written beside
   `STY-260` and `STY-261`, except the parts that act on `STY-260`'s jobs and secret, and
   goes live after `STY-261`'s reset, on synthetic data only:
@@ -790,7 +790,7 @@ flowchart LR
   cross-scope reviews (`STY-121` D15 ahead of `STY-265`/`STY-269` — capturing `STY-264`'s
   window by `2027-01-22` — plus future manual or break-glass sessions) can be run
   repeatably from a clean host without hand-assembled `gcloud logging read` filters.
-- **`CHO-148` before `STY-268`** (`Proposed`, no hard prerequisite): emits allow-listed
+- **`CHO-148` before `STY-268`** (✅ Done): emits allow-listed
   `authz.refused` and `platform.person_created` structured JSON security events on stdout
   so `STY-268` separates policy/cross-tenant refusals from ordinary `404`s and alerts on
   new-person invitation redemptions alongside platform jobs.

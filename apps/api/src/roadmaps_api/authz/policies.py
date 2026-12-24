@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz.guards import SAFE_METHODS
 from roadmaps_api.authz.permissions import Permission
+from roadmaps_api.authz.refusals import PolicyRefusedError, RefusalReason
 from roadmaps_api.database import Sessions, session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import (
@@ -165,7 +166,8 @@ def parse_role_permissions(
                     "code": ErrorCode.FORBIDDEN.value,
                 },
             )
-            raise ApiError(ErrorCode.FORBIDDEN)
+            # Logged above, so never as `authz.refused` too.
+            raise PolicyRefusedError(ErrorCode.FORBIDDEN, reason=None)
         permissions.add(permission)
     return frozenset(permissions)
 
@@ -184,14 +186,13 @@ def require_asserted_person(
     principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
 ) -> AuthenticatedPrincipal:
     """Enforces `X-Roadmaps-Person-Id` on authenticated state-changing requests (D5, D9)."""
+    request.state.person_id = principal.person_id  # For `log_refusal`.
     if request.method in SAFE_METHODS:
         return principal
     headers = request.headers.getlist(PERSON_ASSERTION_HEADER)
-    if len(headers) != 1:
-        raise ApiError(ErrorCode.PERSON_MISMATCH)
-    asserted = _parse_canonical_uuid(headers[0])
-    if asserted is None or asserted != principal.person_id:
-        raise ApiError(ErrorCode.PERSON_MISMATCH)
+    asserted = _parse_canonical_uuid(headers[0]) if len(headers) == 1 else None
+    if asserted != principal.person_id:
+        raise PolicyRefusedError(ErrorCode.PERSON_MISMATCH, RefusalReason.PERSON_MISMATCH)
     return principal
 
 
@@ -203,7 +204,7 @@ def resolve_tenant_context(
     """Resolves `{tenantSlug}` against active membership and validates role permissions (S2-S3)."""
     tenant_slug = request.path_params.get("tenantSlug")
     if not is_tenant_slug(tenant_slug):
-        raise ApiError(ErrorCode.NOT_FOUND)
+        raise PolicyRefusedError(ErrorCode.NOT_FOUND, RefusalReason.NOT_A_MEMBER)
 
     # Transaction 1 (person-scoped RLS): resolve active membership for the named tenant slug.
     with sessions(info=session_info(person_id=principal.person_id)) as session:
@@ -211,8 +212,9 @@ def resolve_tenant_context(
             tenant_slug=tenant_slug, person_id=principal.person_id
         )
     if membership is None:
-        raise ApiError(ErrorCode.NOT_FOUND)
+        raise PolicyRefusedError(ErrorCode.NOT_FOUND, RefusalReason.NOT_A_MEMBER)
     tenant_id = membership.tenant_id
+    request.state.tenant_id = tenant_id  # For `log_refusal`.
     role_id = membership.role_id
 
     # Transaction 2 (tenant-scoped RLS): read role_permissions and parse strictly via Permission.
@@ -263,7 +265,7 @@ def _make_permission_dependency(permission: Permission) -> Callable[[CurrentTena
 
     def _require_permission(context: CurrentTenant) -> TenantContext:
         if permission not in context.permissions:
-            raise ApiError(ErrorCode.FORBIDDEN)
+            raise PolicyRefusedError(ErrorCode.FORBIDDEN, RefusalReason.MISSING_PERMISSION)
         return context
 
     setattr(_require_permission, POLICY_ATTR, policy)

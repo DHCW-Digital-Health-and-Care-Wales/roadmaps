@@ -8,7 +8,7 @@
 - **Depends on**:
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
-  [CHO-148](../chores/CHO-148-emit-authz-refused-structured-api-security-event.md) (hard —
+  [CHO-148](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md) (hard —
   emits the `authz.refused` and `platform.person_created` API events alerted on here),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard — its IAM,
   approval and DNS change alerts, plus `prod`'s initial bootstrap stack),
@@ -305,7 +305,7 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   bounded PAM expiries (with a temporary declared exception for standing `projectIamAdmin`
   removed in `STY-269`), effective job tags, zero project-tier tags and alert presence.
 - **D9** (owner, 2026-12-24, grilling R1–R2, with Opus): split `authz.refused` and
-  `platform.person_created` into [CHO-148](../chores/CHO-148-emit-authz-refused-structured-api-security-event.md);
+  `platform.person_created` into [CHO-148](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md);
   use log-based/built-in metrics for repeatable/Cloud Armor events, successful-run absence
   for purges/`policy-check`, split log-matches for control/PAM/tag/lien/snooze/scheduler
   tampering (never blanket-exempting PAM from `SetIamPolicy`), private thresholds and push.
@@ -344,4 +344,4 @@ Audited at `c57c05868`:
   second-person PAM approval handover, and `prod`'s platform jobs (`STY-122`).
 - Strict allow-listing of all non-service-account project bindings (`CHO-115`).
 - Emitting `authz.refused` and `platform.person_created` structured API log events
-  ([CHO-148](../chores/CHO-148-emit-authz-refused-structured-api-security-event.md)).
+  ([CHO-148](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md)).

@@ -46,11 +46,13 @@ from tests import harness, seeding
 from tests.harness import PROBE_TABLE
 from tests.seeding import SEED_TIME
 from tests.support import (
+    PLANTED,
     SAME_ORIGIN_HEADERS,
     Lines,
     make_principal,
     make_public_settings,
     make_settings,
+    security_events,
 )
 from tools.seed.factories import (
     RoleInput,
@@ -1113,6 +1115,8 @@ def test_unknown_permission_in_role_fails_closed_without_logging_raw_value(
         line for line in all_lines if line.get("message") == "authz.unknown_permission"
     ]
     assert len(unknown_events) == 2
+    # Its own alert covers it, so no `authz.refused` beside it.
+    assert all(line.get("message") != "authz.refused" for line in all_lines)
     for event_line in unknown_events:
         assert event_line["level"] == "error"
         assert event_line["tenant_id"] == str(authz_data.tenant_a_id)
@@ -1148,12 +1152,40 @@ def test_call_specs_registry_is_fail_closed_for_unregistered_routes(
         )
 
 
-def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
+def _refusal(
+    route: str, code: str, reason: str, person: uuid.UUID, tenant: uuid.UUID | None = None
+) -> dict[str, str]:
+    """The one line a refusal writes: a tenant is named only to its member."""
+    named = {} if tenant is None else {"tenant_id": str(tenant)}
+    values = {"level": "warning", "route": route, "code": code, "reason": reason}
+    return values | {"person_id": str(person)} | named
+
+
+def _expected_refusals(  # noqa: PLR0913 - one matrix call: its route, caller and answer
+    data: AuthzFixture,
+    spec: CallSpec,
+    route: str,
+    *,
+    status: int,
+    role_key: ShippedRoleKey | None,
+    caller: uuid.UUID | None,
+) -> list[dict[str, str]]:
+    if caller is None or status not in {403, 404}:
+        return []
+    if role_key is None:
+        return [_refusal(route, "request.not_found", "not_a_member", caller)]
+    lacks = spec.policy.permission not in {None, *SHIPPED_ROLES[role_key]}
+    reason = "missing_permission" if lacks else "object_forbidden"
+    return [_refusal(route, "authz.forbidden", reason, caller, data.tenant_a_id)]
+
+
+def test_generated_role_by_route_matrix_exercises_every_route_and_principal(  # noqa: PLR0913, PLR0917
     authz_app: FastAPI,
     public_authz_app: FastAPI,
     served: Served,
     authz_data: AuthzFixture,
     worker_database: str,
+    lines: Lines,
 ) -> None:
     _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
 
@@ -1202,6 +1234,42 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
                     assert response.json()["code"] == "authz.forbidden"
                 elif expected == 404:
                     assert response.json()["code"] == "request.not_found"
+                assert security_events(lines.read(), "authz.refused") == _expected_refusals(
+                    authz_data,
+                    spec,
+                    template,
+                    status=expected,
+                    role_key=role_key,
+                    caller=person_id,
+                ), f"{method} {template} as {label}"
+
+
+def test_a_refusal_s_line_holds_nothing_the_caller_sent_and_a_missing_resource_writes_none(
+    authz_app: FastAPI, authz_data: AuthzFixture, lines: Lines
+) -> None:
+    families = "/api/v1/tenants/{tenantSlug}/families"
+    roadmap = "/api/v1/tenants/{}/roadmaps/{}"
+    _set_principal(authz_app, authz_data.admin_a)
+    with TestClient(authz_app) as client:
+        # `Lines` fails on the planted value in any line: here a malformed slug, one in
+        # form that names no tenant, a query and a header.
+        for slug in (PLANTED, PLANTED.lower()):
+            path = families.format(tenantSlug=slug)
+            response = client.get(f"{path}?q={PLANTED}", headers={"X-Planted": PLANTED})
+            assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+            logged = lines.read()
+            assert PLANTED.lower() not in str(logged)
+            assert [line["message"] for line in logged] == ["authz.refused", "request"]
+        response = client.get(families.format(tenantSlug=authz_data.tenant_b_slug))
+        assert response.status_code == 404
+        logged = lines.read()
+        assert authz_data.tenant_b_slug not in str(logged)
+        assert str(authz_data.tenant_b_id) not in str(logged)
+
+        # A member's own tenant holds no such roadmap: a missing resource, no refusal.
+        response = client.get(roadmap.format(authz_data.tenant_a_slug, uuid.uuid4()))
+        assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+        assert security_events(lines.read(), "authz.refused") == []
 
 
 def test_every_non_get_route_refuses_missing_same_origin_proof(
@@ -1231,7 +1299,7 @@ def test_every_non_get_route_refuses_missing_same_origin_proof(
 
 
 def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
-    authz_app: FastAPI, served: Served, authz_data: AuthzFixture
+    authz_app: FastAPI, served: Served, authz_data: AuthzFixture, lines: Lines
 ) -> None:
     _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
     # Every write is the editor's: public mode serves none.
@@ -1260,6 +1328,12 @@ def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
                     409,
                     "auth.person_mismatch",
                 ), (method, template, asserted)
+                # The signed-in person, never the one the header names.
+                assert security_events(lines.read(), "authz.refused") == [
+                    _refusal(
+                        template, "auth.person_mismatch", "person_mismatch", authz_data.admin_a
+                    )
+                ]
 
 
 def test_cross_tenant_sweep_returns_404_and_changes_nothing(

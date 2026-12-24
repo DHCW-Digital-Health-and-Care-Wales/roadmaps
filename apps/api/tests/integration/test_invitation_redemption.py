@@ -43,6 +43,7 @@ from tests.support import (
     TEST_EDITOR_ORIGIN,
     Lines,
     make_settings,
+    security_events,
     until_a_lock_waits,
 )
 from tools.bootstrap_database import libpq_url
@@ -245,6 +246,15 @@ def test_callback_mismatch_preserves_the_session_and_retry_joins_only_the_invite
         if event.get("message") == "auth.sign_in_refused"
         and event.get("reason") == "invitation_email_mismatch"
     ] == [str(offer.invitation)] * 2
+    assert security_events(events, "platform.person_created") == [
+        {
+            "level": "info",
+            "person_id": me["personId"],
+            "tenant_id": str(offer.tenant),
+            "invitation_id": str(offer.invitation),
+            "provider": "local_mock",
+        }
+    ]
     logs = json.dumps(events)
     assert EMAIL not in logs.lower()
     assert "wrong@care.example" not in logs
@@ -378,8 +388,10 @@ def _redeem(
     email: str = EMAIL,
     session_hash: bytes | None = None,
 ) -> UUID:
+    # The five columns the API read before `0029`, whose revision serves while it deploys.
     row = app.execute(
-        "SELECT person_id FROM public.redeem_invitation(%s, %s, %s, %s, %s, NULL, %s)",
+        "SELECT person_id, session_id, signed_in_at, idle_expires_at, absolute_expires_at"
+        " FROM public.redeem_invitation(%s, %s, %s, %s, %s, NULL, %s)",
         (
             tx,
             "local_mock",
@@ -714,7 +726,11 @@ def _without(rows: str, *ids: UUID) -> list[str]:
 
 @pytest.mark.parametrize("held", [ShippedRoleKey.PRODUCT_LEAD, ShippedRoleKey.ADMIN])
 def test_platform_admin_invitation_promotes_an_active_member_and_keeps_their_scratch(
-    client: TestClient, worker_database: str, worker_admin: psycopg.Connection, held: ShippedRoleKey
+    client: TestClient,
+    worker_database: str,
+    worker_admin: psycopg.Connection,
+    held: ShippedRoleKey,
+    lines: Lines,
 ) -> None:
     member, offered = _offer_to_a_member(worker_database, held=held)
     query = _authorise(client)
@@ -729,6 +745,9 @@ def test_platform_admin_invitation_promotes_an_active_member_and_keeps_their_scr
         "alpha": "admin",
         "beta": held.value,
     }
+    events = lines.read()
+    assert len(security_events(events, "auth.signed_in")) == 1
+    assert security_events(events, "platform.person_created") == []
     # The scratch is unchanged, as is everyone else's access and Kai's own in beta. An
     # Admin's membership is not even touched.
     after = harness.stored_rows(worker_admin)

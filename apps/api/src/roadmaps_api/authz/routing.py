@@ -12,6 +12,8 @@ from starlette.staticfiles import StaticFiles
 
 from roadmaps_api.authz.guards import SAFE_METHODS, enforce_json_media_type, enforce_same_origin
 from roadmaps_api.authz.policies import POLICY_ATTR, PolicyKind, RoutePolicy, RoutePolicyError
+from roadmaps_api.authz.refusals import log_refusal
+from roadmaps_api.errors import ApiError
 
 ALLOWED_METHODS: Final = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 
@@ -76,7 +78,7 @@ def extract_route_policy(dependant: Dependant) -> RoutePolicy:
 
 
 class PolicyAPIRoute(APIRoute):
-    """Custom FastAPI `APIRoute` enforcing declared policies and state-changing guards."""
+    """Enforces declared policies and state-changing guards, and logs refusals of access."""
 
     def __init__(
         self,
@@ -105,7 +107,11 @@ class PolicyAPIRoute(APIRoute):
             if request.method not in SAFE_METHODS:
                 enforce_same_origin(request.headers, request.app.state.editor_origin)
                 enforce_json_media_type(request.headers, expects_body=expects_body)
-            return await original_handler(request)
+            try:
+                return await original_handler(request)
+            except ApiError as error:
+                log_refusal(request, error)
+                raise
 
         return guarded_handler
 

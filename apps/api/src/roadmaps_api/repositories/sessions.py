@@ -20,7 +20,8 @@ CREATE_SESSION: Final = text(
     " :token_hash, :person_id, :identity_id, :provider, :email, :display_name)"
 )
 REDEEM_INVITATION: Final = text(
-    "SELECT person_id, session_id, signed_in_at, idle_expires_at, absolute_expires_at"
+    "SELECT person_id, session_id, signed_in_at, idle_expires_at, absolute_expires_at,"
+    " new_person, tenant_id, invitation_id"
     " FROM public.redeem_invitation("
     " :transaction_id, :provider, :issuer, :subject, :email, :display_name, :token_hash)"
 )
@@ -56,6 +57,16 @@ class CreatedSession:
     signed_in_at: datetime
     idle_expires_at: datetime
     absolute_expires_at: datetime
+
+
+@dataclass(frozen=True)
+class RedeemedInvitation:
+    """The session a redemption created, and whether it created the person too."""
+
+    session: CreatedSession
+    new_person: bool
+    tenant_id: UUID
+    invitation_id: UUID
 
 
 @dataclass(frozen=True)
@@ -110,7 +121,7 @@ class SessionRepository:
 
     def redeem(
         self, *, transaction_id: UUID, verified: VerifiedIdentity, token_hash: bytes
-    ) -> CreatedSession:
+    ) -> RedeemedInvitation:
         """The definer binds the person and tenant and creates the session in one call."""
         row = self._session.execute(
             REDEEM_INVITATION,
@@ -124,12 +135,17 @@ class SessionRepository:
                 "token_hash": token_hash,
             },
         ).one()
-        return CreatedSession(
-            person_id=row.person_id,
-            session_id=row.session_id,
-            signed_in_at=row.signed_in_at,
-            idle_expires_at=row.idle_expires_at,
-            absolute_expires_at=row.absolute_expires_at,
+        return RedeemedInvitation(
+            session=CreatedSession(
+                person_id=row.person_id,
+                session_id=row.session_id,
+                signed_in_at=row.signed_in_at,
+                idle_expires_at=row.idle_expires_at,
+                absolute_expires_at=row.absolute_expires_at,
+            ),
+            new_person=row.new_person,
+            tenant_id=row.tenant_id,
+            invitation_id=row.invitation_id,
         )
 
     def lookup(self, *, token_hash: bytes) -> SessionLookup | None:

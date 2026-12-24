@@ -1,5 +1,11 @@
 import { zListEntryUsageResponse } from "@roadmaps/api-types"
 
+import type {
+  CategoryChangeOutcome,
+  CategoryEdit,
+  NewCategoryOutcome,
+} from "@/domain/roadmap/category-changes"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
   ListEntryUsage,
@@ -7,6 +13,7 @@ import type {
 } from "@/domain/roadmap/tenant-lists-admin-repository"
 
 import type { ApiHttpClient } from "./api-http-client"
+import { addCategory, changeCategory } from "./category-writes"
 import {
   createTenantApiContext,
   type TenantApiContext,
@@ -18,7 +25,7 @@ interface ApiTenantListsAdminRepositoryOptions {
   tenantSlug: string
 }
 
-/** What changing one tenant's shared lists needs from the API (STY-273, STY-274). */
+/** What changing one tenant's shared lists needs from the API (STY-273, STY-274, STY-245). */
 export class ApiTenantListsAdminRepository implements TenantListsAdminRepository {
   readonly #context: TenantApiContext
 
@@ -28,11 +35,34 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
 
   getFamilyUsage(
     familyId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<ListEntryUsage> {
+    return this.#getUsage("families", familyId, options)
+  }
+
+  getCategoryUsage(
+    categoryId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<ListEntryUsage> {
+    return this.#getUsage("categories", categoryId, options)
+  }
+
+  addCategory(name: LocalisedText): Promise<NewCategoryOutcome> {
+    return addCategory(this.#context, name)
+  }
+
+  changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome> {
+    return changeCategory(this.#context, edit)
+  }
+
+  #getUsage(
+    list: "families" | "categories",
+    id: string,
     { signal }: RepositoryReadOptions = {},
   ): Promise<ListEntryUsage> {
     const { http, tenantPath } = this.#context
     return http.get(
-      `${tenantPath}/families/${encodeURIComponent(familyId)}/usage`,
+      `${tenantPath}/${list}/${encodeURIComponent(id)}/usage`,
       zListEntryUsageResponse,
       { signal },
     )

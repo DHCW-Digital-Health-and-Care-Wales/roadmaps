@@ -2,6 +2,11 @@ import { isCalendarDate } from "@/domain/roadmap/calendar-date"
 import { detailsOf } from "@/domain/roadmap/item-details"
 import { createItemId } from "@/domain/roadmap/item-id"
 import type { Category } from "@/domain/roadmap/category"
+import {
+  categoryConflict,
+  type CategoryChangeOutcome,
+  type NewCategoryOutcome,
+} from "@/domain/roadmap/category-changes"
 import type { Family } from "@/domain/roadmap/family"
 import {
   familyHeld,
@@ -10,6 +15,7 @@ import {
   planNewFamily,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
+import { englishNameListed, sameName } from "@/domain/roadmap/list-entry-name"
 import { planListMatch } from "@/domain/roadmap/list-match"
 import {
   planNewRoadmap,
@@ -44,6 +50,10 @@ import {
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
+import type {
+  ListEntryUsage,
+  TenantListsAdminRepository,
+} from "@/domain/roadmap/tenant-lists-admin-repository"
 import {
   CO_LEAD_VALUE,
   type ContractWrite,
@@ -112,6 +122,12 @@ export interface InMemoryRoadmapRepository extends RoadmapRepository {
       itemsOf: (roadmapId: string) => RoadmapItem[],
     ) => void,
   ) => void
+  /**
+   * API mode's changes to the same lists, so what one adds or renames the reads give. By
+   * its usage, each roadmap's shared draft uses its entries, and so does the published
+   * version of one that is published.
+   */
+  readonly listsAdmin: TenantListsAdminRepository
 }
 
 /**
@@ -375,7 +391,62 @@ export function createInMemoryRoadmapRepository(
     return { status: result === "all" ? status : "unconfirmed" }
   }
 
+  /** The category list, which API mode always has. */
+  const categoryList = (): Category[] => {
+    if (lists.categories === null) throw new AppError("unknown")
+    return lists.categories
+  }
+
+  const usageOf = (uses: (roadmap: Roadmap) => boolean) =>
+    respond(undefined, (list): ListEntryUsage => {
+      const using = list.filter(uses)
+      return {
+        draftRoadmapIds: using.map(({ itemsLocation }) => itemsLocation),
+        publishedRoadmapIds: using
+          .filter(({ published }) => published)
+          .map(({ itemsLocation }) => itemsLocation),
+      }
+    })
+
+  const listsAdmin: TenantListsAdminRepository = {
+    getFamilyUsage: (id) => usageOf(({ familyId }) => familyId === id),
+    getCategoryUsage: (id) => usageOf(({ categoryId }) => categoryId === id),
+    addCategory: (name) =>
+      respond(undefined, (): NewCategoryOutcome => {
+        const categories = categoryList()
+        if (englishNameListed(name.en, categories)) {
+          return { status: "name-taken" }
+        }
+        const category = { id: createItemId(), name: { ...name } }
+        categories.push(category)
+        return { status: "saved", category: structuredClone(category) }
+      }),
+    changeCategory: (edit) =>
+      respond(undefined, (list): CategoryChangeOutcome => {
+        const { category: base, name } = edit
+        const categories = categoryList()
+        const category = categories.find(({ id }) => id === base.id)
+        if (!category) return { status: "category-not-found" }
+        const { name: current } = category
+        if (!sameName(current, base.name) && !sameName(current, name)) {
+          return {
+            status: "refused",
+            conflict: categoryConflict(edit, { ...current }),
+          }
+        }
+        if (englishNameListed(name.en, categories, base.id)) {
+          return { status: "name-taken" }
+        }
+        category.name = { ...name }
+        for (const roadmap of list) {
+          if (roadmap.categoryId === base.id) setCategory(roadmap, category)
+        }
+        return { status: "saved", category: structuredClone(category) }
+      }),
+  }
+
   return {
+    listsAdmin,
     coLead(edit) {
       if (roadmaps instanceof AppError) throw roadmaps
       edit(roadmaps, storedItems)

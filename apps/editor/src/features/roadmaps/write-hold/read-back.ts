@@ -6,6 +6,7 @@ import { isAppError } from "@/lib/errors"
 import type { RoadmapRepositoryFor } from "../roadmap-repository-context"
 
 import {
+  categoryListQueryOptions,
   familyListQueryOptions,
   organisationListQueryOptions,
   roadmapItemsQueryOptions,
@@ -23,6 +24,7 @@ export function roadmapPageReads(roadmapId: string): HoldRead[] {
 function keyOf(keys: RoadmapKeys, read: HoldRead): QueryKey {
   if (read === "roadmaps") return keys.list()
   if (read === "families") return keys.families()
+  if (read === "categories") return keys.categories()
   if (read === "organisations") return keys.organisations()
   return keys.items(read.items)
 }
@@ -125,6 +127,11 @@ function fetchRead(
     case "families":
       return queryClient.query({
         ...familyListQueryOptions(repository, keys),
+        ...fresh,
+      })
+    case "categories":
+      return queryClient.query({
+        ...categoryListQueryOptions(repository, keys),
         ...fresh,
       })
     case "organisations":

@@ -86,7 +86,7 @@ Audited at `a7f20924e`:
 - Welsh family names, `GET /families/{familyId}/usage` in the editor, and the shared bilingual, confirmation and conflict-review controls ([STY-274](STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
 - Retiring and reinstating Product Families (`IDA-004`).
 - Assigning or unassigning roadmaps directly from the family editing panel (`IDA-007`).
-- Editing Categories ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Editing Categories ([STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Google Sheets Welsh family name editing (`ADR-013`).
 - Changing `MembersPage` (`features/members/`) layout or notice placement unless shared `PinnedFoot` / notice-helper refactoring touches common code (D8).
 

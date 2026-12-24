@@ -1,17 +1,18 @@
-import { TriangleAlertIcon } from "lucide-react"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { FamilyInput } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
 import { AppError, toAppError } from "@/lib/errors"
 
 import { useAddFamily } from "../hooks/use-family-changes"
+import {
+  ListLimitReached,
+  ListWriteFailed,
+  type ListNotice,
+} from "../shared-lists/list-notices"
 import { FamilyForm } from "./family-form"
-import type { FamilyNotice } from "./family-outcome-notice"
-import { FamilyWriteFailed } from "./family-write-failed"
 import { useFamilyInputCheck } from "./use-family-input-check"
 
 export interface AddFamilyFormProps {
@@ -24,7 +25,7 @@ export interface AddFamilyFormProps {
   /** A write is under way, or the panel is sliding away. */
   busy: boolean
   /** Closes the panel, with what the write did, if anything. */
-  onDone: (notice: FamilyNotice | null) => void
+  onDone: (notice: ListNotice | null) => void
 }
 
 const EMPTY: FamilyInput = { name: { en: "", cy: "" }, colour: "" }
@@ -101,8 +102,9 @@ export function AddFamilyForm({
         notice={
           <>
             {error && (
-              <FamilyWriteFailed
-                action="add"
+              <ListWriteFailed
+                title={t("roadmaps.families.notice.failed.add")}
+                subject="families"
                 error={error}
                 onDismiss={() => {
                   setError(null)
@@ -110,17 +112,15 @@ export function AddFamilyForm({
               />
             )}
             {limitReached && (
-              <DismissibleNotice
-                role="alert"
-                variant="warning"
-                Icon={TriangleAlertIcon}
+              <ListLimitReached
                 title={t("roadmaps.families.notice.limitReached.title")}
+                description={t(
+                  "roadmaps.families.notice.limitReached.description",
+                )}
                 onDismiss={() => {
                   setLimitReached(false)
                 }}
-              >
-                <p>{t("roadmaps.families.notice.limitReached.description")}</p>
-              </DismissibleNotice>
+              />
             )}
           </>
         }

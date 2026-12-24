@@ -232,15 +232,15 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     ).toMatchObject({ status: "loaded", snapshot: { note: "from cwm-aur" } })
   })
 
-  it("reads what uses each tenant's families through that tenant's one lists admin repository, and none outside a tenant (STY-274)", async () => {
-    const familyId = "c0ffee00-0000-4000-8000-000000000061"
+  it("reads what uses each tenant's lists through that tenant's one lists admin repository, and none outside a tenant (STY-274, STY-245)", async () => {
+    const entryId = "c0ffee00-0000-4000-8000-000000000061"
     const uuids: Record<string, string> = {
       dhcw: "c0ffee00-0000-4000-8000-000000000071",
       "cwm-aur": "c0ffee00-0000-4000-8000-000000000072",
     }
     server.use(
       http.get(
-        `/api/v1/tenants/:tenantSlug/families/${familyId}/usage`,
+        `/api/v1/tenants/:tenantSlug/:list/${entryId}/usage`,
         ({ params }) =>
           HttpResponse.json({
             draftRoadmapIds: [uuids[String(params.tenantSlug)]],
@@ -255,9 +255,10 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
       listsAdminRepositoryFor("dhcw"),
     )
     for (const [tenantSlug, uuid] of Object.entries(uuids)) {
-      expect(
-        await listsAdminRepositoryFor(tenantSlug)?.getFamilyUsage(familyId),
-      ).toEqual({ draftRoadmapIds: [uuid], publishedRoadmapIds: [] })
+      const repository = listsAdminRepositoryFor(tenantSlug)
+      const usage = { draftRoadmapIds: [uuid], publishedRoadmapIds: [] }
+      expect(await repository?.getFamilyUsage(entryId)).toEqual(usage)
+      expect(await repository?.getCategoryUsage(entryId)).toEqual(usage)
     }
   })
 

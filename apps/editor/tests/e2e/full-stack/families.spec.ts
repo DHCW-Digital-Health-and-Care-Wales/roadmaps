@@ -94,7 +94,13 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
   ).toHaveCount(0)
 
   await main.getByRole("tab", { name: "Categories (6)" }).click()
-  await expect(section("Categories").getByRole("listitem")).toHaveText([
+  await expect(
+    main.getByText("Only admins can add or change categories."),
+  ).toBeVisible()
+  await expect(section("Categories").getByRole("columnheader")).toHaveText([
+    "Category",
+  ])
+  await expect(section("Categories").getByRole("rowheader")).toContainText([
     "GP & Community Services",
     "Hospital & Specialist Care",
     "National Systems & Data",
@@ -102,6 +108,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
     "Tests, Scans & Results",
     "Urgent & Emergency Care",
   ])
+  await expect(section("Categories").getByRole("button")).toHaveCount(0)
   await main.getByRole("tab", { name: "Organisations (14)" }).click()
   await expect(section("Organisations").getByRole("listitem")).toHaveText([
     "All Wales (national)",

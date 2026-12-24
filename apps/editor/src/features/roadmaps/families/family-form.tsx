@@ -1,32 +1,18 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type Ref,
-  type SubmitEvent,
-} from "react"
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@/components/ui/button"
-import {
-  DialogBody,
-  DialogClose,
-  DialogFooter,
-  DialogForm,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import {
-  FAMILY_NAME_MAX_LENGTH,
-  type FamilyFormField,
-  type FamilyInput,
-  type FamilyInputProblems,
+import type {
+  FamilyFormField,
+  FamilyInput,
+  FamilyInputProblems,
 } from "@/domain/roadmap/family-changes"
-import { useSessionAction } from "@/features/auth/session-action"
+import { LIST_NAME_MAX_LENGTH } from "@/domain/roadmap/list-entry-name"
 
 import { FormField } from "../components/form-field"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { BilingualFieldset } from "../shared-lists/bilingual-fieldset"
+import { ListEntryForm } from "../shared-lists/list-entry-form"
 import { FamiliesUnavailable } from "./families-unavailable"
 
 export interface FamilyFormProps {
@@ -54,10 +40,8 @@ export interface FamilyFormProps {
 
 /**
  * A family's name, in English or in both languages, and its colour in the side panel, with
- * a swatch of the colour as typed, each control's problem linked to it, then the save
- * button and Cancel. Checks nothing itself: the caller checks on submit and passes the
- * problems back. Submitted after the session has expired, it asks to reconnect first, then
- * submits (STY-057).
+ * a swatch of the colour as typed, each control's problem linked to it. Checks nothing
+ * itself: the caller checks on submit and passes the problems back.
  */
 export function FamilyForm({
   labelledBy,
@@ -88,97 +72,92 @@ export function FamilyForm({
     refs[focusRequest.field].current?.focus()
   }, [focusRequest])
 
-  const save = useSessionAction(onSubmit)
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!saving && available) save(event.nativeEvent.submitter)
-  }
   const errorFor = (field: FamilyFormField) => {
     const problem = problems[field]
     if (problem === undefined) return undefined
-    return problem === "too-long"
-      ? t("roadmaps.edit.tooLong", { max: FAMILY_NAME_MAX_LENGTH })
-      : t(`roadmaps.families.form.errors.${problem}`)
+    switch (problem) {
+      case "too-long":
+        return t("roadmaps.edit.tooLong", { max: LIST_NAME_MAX_LENGTH })
+      case "taken":
+      case "invalid":
+        return t(`roadmaps.families.form.errors.${problem}`)
+      default:
+        return t(`roadmaps.sharedLists.errors.${problem}`)
+    }
   }
 
   return (
-    <DialogForm aria-labelledby={labelledBy} noValidate onSubmit={submit}>
-      <DialogBody>
-        {!available && <FamiliesUnavailable role="alert" />}
-        {notice}
-        {bilingual ? (
-          <BilingualFieldset
-            id={`${id}-name`}
-            legend={t("roadmaps.sharedLists.name")}
-            value={values.name}
-            errors={{ en: errorFor("nameEn"), cy: errorFor("nameCy") }}
-            refs={{ en: nameEnRef, cy: nameCyRef }}
-            readOnly={saving}
-            onChange={(name) => {
-              onChange({ ...values, name })
-            }}
-          />
-        ) : (
-          <FormField
-            id={`${id}-name`}
-            label={t("roadmaps.families.form.name")}
-            error={errorFor("nameEn")}
-          >
-            {(control) => (
-              <Input
-                ref={nameEnRef}
-                value={values.name.en}
-                autoComplete="off"
-                readOnly={saving}
-                spellCheck
-                {...control}
-                onChange={(event) => {
-                  onChange({
-                    ...values,
-                    name: { ...values.name, en: event.target.value },
-                  })
-                }}
-              />
-            )}
-          </FormField>
-        )}
+    <ListEntryForm
+      labelledBy={labelledBy}
+      submitLabel={submitLabel}
+      submitRef={submitRef}
+      busy={busy}
+      reading={reading}
+      available={available}
+      onSubmit={onSubmit}
+    >
+      {!available && <FamiliesUnavailable role="alert" />}
+      {notice}
+      {bilingual ? (
+        <BilingualFieldset
+          id={`${id}-name`}
+          legend={t("roadmaps.sharedLists.name")}
+          value={values.name}
+          errors={{ en: errorFor("nameEn"), cy: errorFor("nameCy") }}
+          refs={{ en: nameEnRef, cy: nameCyRef }}
+          readOnly={saving}
+          onChange={(name) => {
+            onChange({ ...values, name })
+          }}
+        />
+      ) : (
         <FormField
-          id={`${id}-colour`}
-          label={t("roadmaps.families.form.colour")}
-          hint={t("roadmaps.families.form.colourHint")}
-          error={errorFor("colour")}
+          id={`${id}-name`}
+          label={t("roadmaps.families.form.name")}
+          error={errorFor("nameEn")}
         >
           {(control) => (
-            <div className="flex items-stretch gap-2.5">
-              <RoadmapSwatch colour={values.colour.trim().toLowerCase()} />
-              <Input
-                ref={colourRef}
-                value={values.colour}
-                autoComplete="off"
-                readOnly={saving}
-                spellCheck={false}
-                className="max-w-40"
-                {...control}
-                onChange={(event) => {
-                  onChange({ ...values, colour: event.target.value })
-                }}
-              />
-            </div>
+            <Input
+              ref={nameEnRef}
+              value={values.name.en}
+              autoComplete="off"
+              readOnly={saving}
+              spellCheck
+              {...control}
+              onChange={(event) => {
+                onChange({
+                  ...values,
+                  name: { ...values.name, en: event.target.value },
+                })
+              }}
+            />
           )}
         </FormField>
-      </DialogBody>
-      <DialogFooter>
-        <Button
-          ref={submitRef}
-          type="submit"
-          disabled={saving || !available}
-          focusableWhenDisabled
-          aria-busy={saving}
-        >
-          {submitLabel}
-        </Button>
-        <DialogClose disabled={busy}>{t("common.cancel")}</DialogClose>
-      </DialogFooter>
-    </DialogForm>
+      )}
+      <FormField
+        id={`${id}-colour`}
+        label={t("roadmaps.families.form.colour")}
+        hint={t("roadmaps.families.form.colourHint")}
+        error={errorFor("colour")}
+      >
+        {(control) => (
+          <div className="flex items-stretch gap-2.5">
+            <RoadmapSwatch colour={values.colour.trim().toLowerCase()} />
+            <Input
+              ref={colourRef}
+              value={values.colour}
+              autoComplete="off"
+              readOnly={saving}
+              spellCheck={false}
+              className="max-w-40"
+              {...control}
+              onChange={(event) => {
+                onChange({ ...values, colour: event.target.value })
+              }}
+            />
+          </div>
+        )}
+      </FormField>
+    </ListEntryForm>
   )
 }

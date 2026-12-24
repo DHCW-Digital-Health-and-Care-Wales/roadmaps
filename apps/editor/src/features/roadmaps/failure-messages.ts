@@ -10,7 +10,8 @@ import {
 } from "@/lib/errors"
 
 /** What a write changes, which names it in the messages that differ: `leads`, a roadmap's assigned leads. */
-export type WriteSubject = "lists" | "publish" | "families" | "add" | "leads"
+export type WriteSubject =
+  "lists" | "publish" | "families" | "categories" | "add" | "leads"
 
 /**
  * What couldn't be read: the roadmap list, one roadmap's items, the lists, the members,

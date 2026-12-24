@@ -1,15 +1,13 @@
 import { TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { LanguageTag } from "@/components/layout/language-tag"
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import type { FamilyInput } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
-import { CONTENT_LANGUAGES } from "@/domain/roadmap/localised-text"
 
 import { usePublishTimingKey } from "../publish-timing-key"
 import { countOf, type ChangeImpact } from "../shared-lists/change-impact"
-import { EntryNameIn } from "../shared-lists/entry-name"
+import { changedNames } from "../shared-lists/changed-names"
 import {
   ListChangeConfirmation,
   type ChangedField,
@@ -88,7 +86,7 @@ export function FamilyChangeConfirmation({
         <p>
           {t(
             published > 0
-              ? timingKey("roadmaps.families.confirm.public")
+              ? timingKey("roadmaps.sharedLists.confirm.public")
               : notPublicKey,
           )}
         </p>
@@ -100,29 +98,19 @@ export function FamilyChangeConfirmation({
 /** Each value changed, before and after: a name's languages apart, tagged if `bilingual`. */
 function useChangedFields(
   family: Family,
-  { name, colour }: Partial<FamilyInput>,
+  changes: Partial<FamilyInput>,
   bilingual: boolean,
 ): ChangedField[] {
   const { t } = useTranslation()
-  const names = CONTENT_LANGUAGES.filter(
-    (language) =>
-      name !== undefined && name[language] !== family.name[language],
-  )
+  const name = changes.name ?? family.name
+  const colour = changes.colour ?? family.colour
   return [
-    ...names.map((language) => ({
-      key: `name-${language}`,
-      field: bilingual ? (
-        <>
-          {t("roadmaps.sharedLists.name")}{" "}
-          <LanguageTag language={language} named />
-        </>
-      ) : (
-        t("roadmaps.families.form.name")
-      ),
-      from: <EntryNameIn name={family.name} language={language} />,
-      to: name && <EntryNameIn name={name} language={language} />,
-    })),
-    ...(colour === undefined
+    ...(bilingual
+      ? changedNames(family.name, name)
+      : changedNames(family.name, name, () =>
+          t("roadmaps.families.form.name"),
+        )),
+    ...(colour === family.colour
       ? []
       : [
           {

@@ -103,7 +103,10 @@ async function renderPage({
     authState: apiConnected(SESSION),
     path: "/dhcw/families",
     repository,
-    listsAdminRepositoryFor: () => ({ getFamilyUsage: calls.getFamilyUsage }),
+    listsAdminRepositoryFor: () => ({
+      ...repository.listsAdmin,
+      getFamilyUsage: calls.getFamilyUsage,
+    }),
   })
 
   /** Opens the change to Single Record. */

@@ -1,8 +1,11 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { TEST_CATEGORIES } from "@/domain/roadmap/testing/test-lists"
+
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
-import { readBackAfterWrite } from "./read-back"
+import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { readBackAfterWrite, readNow } from "./read-back"
 
 const roadmapKeys = roadmapKeysFor(null)
 
@@ -61,5 +64,41 @@ describe("readBackAfterWrite", () => {
       readBackAfterWrite(queryClient, roadmapKeys, ["roadmaps"]),
     ).resolves.toBe(false)
     unsubscribe()
+  })
+})
+
+describe("the categories a write changed (STY-245)", () => {
+  const dhcw = roadmapKeysFor("dhcw")
+
+  it("are read again after it under their tenant's key, and no other's", async () => {
+    const queryClient = new QueryClient()
+    const cwmAur = roadmapKeysFor("cwm-aur")
+    queryClient.setQueryData(dhcw.categories(), [])
+    queryClient.setQueryData(cwmAur.categories(), [])
+
+    await readBackAfterWrite(queryClient, dhcw, ["categories"])
+
+    const invalidated = (keys: typeof dhcw) =>
+      queryClient.getQueryState(keys.categories())?.isInvalidated
+    expect(invalidated(dhcw)).toBe(true)
+    expect(invalidated(cwmAur)).toBe(false)
+  })
+
+  it("are read by a hold's Refresh through their tenant's repository", async () => {
+    const queryClient = new QueryClient()
+    const repository = createInMemoryRoadmapRepository(
+      [],
+      {},
+      { categories: TEST_CATEGORIES },
+    )
+
+    await expect(
+      readNow(
+        queryClient,
+        (tenantSlug) => (tenantSlug === "dhcw" ? repository : null),
+        [{ tenantSlug: "dhcw", read: "categories" }],
+      ),
+    ).resolves.toBe(true)
+    expect(queryClient.getQueryData(dhcw.categories())).toEqual(TEST_CATEGORIES)
   })
 })

@@ -87,7 +87,7 @@ Audited at `a7f20924e` (moved from `STY-248`, whose decisions the labels below c
 ## Out of scope
 
 - Moving family forms onto the side panel, section tabs and `PinnedFoot` notices ([STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
-- Editing Categories ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](../../EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
+- Editing Categories ([STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](../../EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
 - Google Sheets Welsh family name editing (`ADR-013`), and retiring families (`IDA-004`).
 
 ## Delivery

@@ -11,7 +11,7 @@ import { connected } from "@/test/connected-state"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import { marked } from "../testing/marked"
-import { FamilyOutcomeNotice } from "./family-outcome-notice"
+import { ListOutcomeNotice } from "./list-notices"
 
 function renderNotice(
   kind: "added" | "changed" | "changedPublic",
@@ -21,9 +21,10 @@ function renderNotice(
 ) {
   renderWithI18n(
     <AuthProvider client={createFakeAuthClient(connected, { mode })}>
-      <FamilyOutcomeNotice
+      <ListOutcomeNotice
         ref={createRef()}
         notice={{ kind, name }}
+        gone="Gone"
         onDismiss={() => undefined}
       />
     </AuthProvider>,
@@ -35,9 +36,9 @@ function renderNotice(
 const PAIRED = { en: "Single Record", cy: "Cofnod Sengl" }
 const ENGLISH_ONLY = { en: "Single Record", cy: "" }
 
-// Since STY-274 a notice names the family in the interface's language, where DEF-033's
+// Since STY-274 a notice names the entry in the interface's language, where DEF-033's
 // always gave its English: only English shown for want of Welsh is still marked.
-describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
+describe("ListOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
   it.each<
     [
       "added" | "changed" | "changedPublic",
@@ -68,7 +69,7 @@ describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1, STY-274)", () => {
     ],
     ["added", "en", "sheets", PAIRED, "Single Record", []],
   ])(
-    "names the family in the interface's language, %s in %s (%s mode)",
+    "names the entry in the interface's language, %s in %s (%s mode)",
     (kind, language, mode, name, shown, expected) => {
       const notice = renderNotice(kind, language, mode, name)
 

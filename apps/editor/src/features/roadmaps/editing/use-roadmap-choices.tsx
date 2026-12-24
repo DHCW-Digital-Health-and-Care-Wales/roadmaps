@@ -15,6 +15,7 @@ import { useLanguage } from "@/i18n"
 import { useContent } from "../hooks/use-content"
 import { type RoadmapLists, useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { type ShownContent, unmarked } from "../shown-content"
+import { sortCategories } from "../sort-categories"
 import type { ChoiceOption } from "./choice-field"
 import type { EditFormField } from "./edit-form"
 
@@ -74,10 +75,13 @@ export function useRoadmapChoices(needed: boolean) {
     })),
   ]
 
-  /** "No category", then the list in its order. */
+  /** "No category", then the list by name. */
   const categoryOptions = (categories: readonly Category[]): ChoiceOption[] => [
     { value: "", label: t("roadmaps.edit.noCategory") },
-    ...categories.map(({ id, name }) => ({ value: id, ...labelOf(name) })),
+    ...sortCategories(categories, language).map(({ id, name }) => ({
+      value: id,
+      ...labelOf(name),
+    })),
   ]
 
   /** What the form needs to show `field` of `shown`: its options once its list is read. */

@@ -20,12 +20,18 @@ type HeldWrite =
   | "added"
   /** A family added or changed. */
   | "family"
+  /** A category added or changed. */
+  | "category"
   /** A roadmap matched to its family and category. */
   | "matched"
 
-/** What a Refresh reads: the roadmap list, the family list, the organisations or one roadmap's items. */
+/** What a Refresh reads: the roadmap list, a shared list or one roadmap's items. */
 export type HoldRead =
-  "roadmaps" | "families" | "organisations" | { readonly items: string }
+  | "roadmaps"
+  | "families"
+  | "categories"
+  | "organisations"
+  | { readonly items: string }
 
 export interface WriteHoldRequest {
   readonly write: HeldWrite

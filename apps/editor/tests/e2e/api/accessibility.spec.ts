@@ -122,79 +122,88 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a family's names in both languages, wrong, then confirmed with what uses it, then in conflict, on a desktop and a phone (STY-274)", async ({
-      page,
-      api,
-    }) => {
-      const expectAccessible = async () => {
-        await expectNoAxeViolations(page, theme)
-        // A phone's layout and reflow differ by no theme, so one run holds them.
-        if (theme !== "light") return
-        const desktop = page.viewportSize()
-        if (!desktop) throw new Error("No viewport")
-        await page.setViewportSize({ width: 375, height: 812 })
-        await expectNoAxeViolations(page, theme)
-        expect(await scrollsSideways(page)).toBe(false)
-        await page.setViewportSize(desktop)
-      }
-      api.signIn(BETHAN)
-      const usage: ListEntryUsageResponse = {
-        draftRoadmapIds: ["c0ffee00-0000-4000-8000-000000000099"],
-        publishedRoadmapIds: [NHS_WALES_APP],
-      }
-      await page.route("**/api/v1/tenants/dhcw/families/*/usage", (route) =>
-        route.fulfill({ json: usage }),
-      )
-      // Another Admin's change between the read and the write.
-      await page.route("**/api/v1/tenants/dhcw/families/*", (route) =>
-        route.fulfill({
-          status: 409,
-          json: {
-            code: "family.conflict",
-            detail: "Changed since",
-            params: {
-              conflicts: [
-                {
-                  field: "name",
-                  current: {
-                    en: "Public-facing services",
-                    cy: "Gwasanaethau i'r cyhoedd",
+    for (const { list, entry, tab } of [
+      { list: "families", entry: "family", tab: /^Families/ },
+      { list: "categories", entry: "category", tab: /^Categories/ },
+    ]) {
+      test(`a ${entry}'s names in both languages, listed, wrong, then confirmed with what uses it, then in conflict, on a desktop and a phone (STY-274, STY-245)`, async ({
+        page,
+        api,
+      }) => {
+        const expectAccessible = async () => {
+          await expectNoAxeViolations(page, theme)
+          // A phone's layout and reflow differ by no theme, so one run holds them.
+          if (theme !== "light") return
+          const desktop = page.viewportSize()
+          if (!desktop) throw new Error("No viewport")
+          await page.setViewportSize({ width: 375, height: 812 })
+          await expectNoAxeViolations(page, theme)
+          expect(await scrollsSideways(page)).toBe(false)
+          await page.setViewportSize(desktop)
+        }
+        api.signIn(BETHAN)
+        const usage: ListEntryUsageResponse = {
+          draftRoadmapIds: ["c0ffee00-0000-4000-8000-000000000099"],
+          publishedRoadmapIds: [NHS_WALES_APP],
+        }
+        await page.route(`**/api/v1/tenants/dhcw/${list}/*/usage`, (route) =>
+          route.fulfill({ json: usage }),
+        )
+        // Another Admin's change between the read and the write.
+        await page.route(`**/api/v1/tenants/dhcw/${list}/*`, (route) =>
+          route.fulfill({
+            status: 409,
+            json: {
+              code: `${entry}.conflict`,
+              detail: "Changed since",
+              params: {
+                conflicts: [
+                  {
+                    field: "name",
+                    current: {
+                      en: "Public-facing services",
+                      cy: "Gwasanaethau i'r cyhoedd",
+                    },
                   },
-                },
-              ],
+                ],
+              },
             },
-          },
-        }),
-      )
-      await page.goto("./#/dhcw/families")
-      const change = page
-        .getByRole("main")
-        .getByRole("button", { name: /^Change/ })
-      await change.click()
-      const form = page.getByRole("form")
-      const english = form.getByRole("textbox", { name: "English" })
-      const welsh = form.getByRole("textbox", { name: "Welsh (optional)" })
-      await expect(english).toBeFocused()
-      await english.fill("")
-      await welsh.fill("a".repeat(301))
-      await form.getByRole("button", { name: "Save changes" }).click()
-      await expect(form.getByText("Use 300 characters or fewer")).toBeVisible()
-      await expectAccessible()
+          }),
+        )
+        await page.goto("./#/dhcw/families")
+        const main = page.getByRole("main")
+        await main.getByRole("tab", { name: tab }).click()
+        const change = main.getByRole("button", { name: /^Change/ }).first()
+        await expect(change).toBeVisible()
+        await expectAccessible()
+        await change.click()
+        const form = page.getByRole("form")
+        const english = form.getByRole("textbox", { name: "English" })
+        const welsh = form.getByRole("textbox", { name: "Welsh (optional)" })
+        await expect(english).toBeFocused()
+        await english.fill("")
+        await welsh.fill("a".repeat(301))
+        await form.getByRole("button", { name: "Save changes" }).click()
+        await expect(
+          form.getByText("Use 300 characters or fewer"),
+        ).toBeVisible()
+        await expectAccessible()
 
-      await english.fill("Services for the public")
-      await welsh.fill("Gwasanaethau")
-      await form.getByRole("button", { name: "Save changes" }).click()
-      const confirm = page.getByRole("button", { name: "Change family" })
-      await expect(confirm).toBeVisible()
-      await expect(
-        page.getByText("no longer in its shared draft"),
-      ).toBeVisible()
-      await expectAccessible()
+        await english.fill("Services for the public")
+        await welsh.fill("Gwasanaethau")
+        await form.getByRole("button", { name: "Save changes" }).click()
+        const confirm = page.getByRole("button", { name: `Change ${entry}` })
+        await expect(confirm).toBeVisible()
+        await expect(
+          page.getByText("no longer in its shared draft"),
+        ).toBeVisible()
+        await expectAccessible()
 
-      await confirm.click()
-      await page.getByRole("button", { name: "Keep mine Name" }).focus()
-      await expectAccessible()
-    })
+        await confirm.click()
+        await page.getByRole("button", { name: "Keep mine Name" }).focus()
+        await expectAccessible()
+      })
+    }
 
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({
       page,

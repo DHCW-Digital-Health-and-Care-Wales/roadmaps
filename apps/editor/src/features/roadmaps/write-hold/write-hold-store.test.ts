@@ -37,6 +37,9 @@ describe("createWriteHoldStore (DEF-015, STY-129 S3)", () => {
     void store.hold(request("dhcw"))
     void store.hold(request("cwm-aur", { reads: ["roadmaps", "families"] }))
     void store.hold(request("dhcw", { write: "family" }))
+    void store.hold(
+      request("dhcw", { write: "category", reads: ["categories", "roadmaps"] }),
+    )
 
     expect(store.getSnapshot()).toMatchObject({
       request: request("dhcw"),
@@ -44,8 +47,9 @@ describe("createWriteHoldStore (DEF-015, STY-129 S3)", () => {
         { tenantSlug: "dhcw", read: "roadmaps" },
         { tenantSlug: "cwm-aur", read: "roadmaps" },
         { tenantSlug: "cwm-aur", read: "families" },
+        { tenantSlug: "dhcw", read: "categories" },
       ],
-      writes: 3,
+      writes: 4,
     })
   })
 

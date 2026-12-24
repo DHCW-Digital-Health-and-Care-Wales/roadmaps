@@ -1,3 +1,9 @@
+import type {
+  CategoryChangeOutcome,
+  CategoryEdit,
+  NewCategoryOutcome,
+} from "./category-changes"
+import type { LocalisedText } from "./localised-text"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
 /**
@@ -12,7 +18,8 @@ export interface ListEntryUsage {
 
 /**
  * What changing a tenant's shared lists needs beyond `RoadmapRepository` (ADR-002, STY-274):
- * API mode only, for a member who may edit the lists.
+ * API mode only, for a member who may edit the lists. Its writes send only what the
+ * domain's checks pass, and settle a lost answer themselves, so never retry one.
  */
 export interface TenantListsAdminRepository {
   /**
@@ -23,6 +30,15 @@ export interface TenantListsAdminRepository {
     familyId: string,
     options?: RepositoryReadOptions,
   ): Promise<ListEntryUsage>
+  /** The roadmaps that use the category now; rejects as `getFamilyUsage` does. */
+  getCategoryUsage(
+    categoryId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<ListEntryUsage>
+  /** Adds a category, its name as `checkCategoryName` gives it. */
+  addCategory(name: LocalisedText): Promise<NewCategoryOutcome>
+  /** Renames a category, on every roadmap that uses it. */
+  changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome>
 }
 
 /** The lists admin repository for a tenant; `null` in Sheets mode or outside any tenant. */

@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
   ADR-012
-- Date: 2026-11-12 (last amended 2026-12-24, STY-274)
+- Date: 2026-11-12 (last amended 2026-12-24, STY-245)
 
 ## Context
 
@@ -66,6 +66,13 @@ refuses the add.
 
 "Editing Welsh names comes later" becomes: API mode edits a family's Welsh name with its
 English one (ADR-008, _STY-274 amendments_). Google Sheets mode still never does.
+
+### STY-245 amendment
+
+"Categories are fixed" now holds in Google Sheets mode alone, whose tab the editor still
+only reads. In API mode a tenant's admins add categories and rename them, in English and
+Welsh (ADR-019). Both modes list and offer categories by name in the reader's language,
+no longer in the tab's order.
 
 ## Consequences
 

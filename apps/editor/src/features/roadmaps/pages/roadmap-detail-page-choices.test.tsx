@@ -221,8 +221,12 @@ describe("Choosing a roadmap's family and category (STY-028)", () => {
     })
   })
 
-  it("offers the categories in the list's order after No category; nothing can be typed (S3)", async () => {
-    const { user, form } = await renderPage(repositoryWith())
+  it("offers the categories by name after No category, whatever the list's order; nothing can be typed (S3, STY-245 D10)", async () => {
+    const { user, form } = await renderPage(
+      repositoryWith({
+        categories: [TESTS_SCANS_AND_RESULTS, GP_AND_COMMUNITY_SERVICES],
+      }),
+    )
 
     const category = await select(form, "Category")
     expect(optionsOf(category)).toEqual([

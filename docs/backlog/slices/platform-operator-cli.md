@@ -91,9 +91,10 @@ Slice rules settled on 2026-12-22 (owner R1–R2, with Opus):
   backup and reset custom role stay until testing on `STY-269`'s temporary tenant ends, then
   retire before `STY-122` creates `dhcw` (`STY-121` D14, owner, 2026-12-23).
 - **Backstop & real-person proofs come later**: this slice stops at synthetic data. For
-  `pre-prod`, the ~24-hour unread Secret Manager version backstop (hard gate before real
-  invitations or lookup hits), scheduled retention purges and 2-year audit log export are in
-  `STY-267`, alerting (including `cloudsql.instances.restoreBackup`) in `STY-268` and the
+  `pre-prod`, the 12-hourly unread Secret Manager version backstop (>12h threshold, ≤24h
+  max age; hard gate before real invitations or lookup hits), scheduled retention purges
+  and 2-year audit log export are in `STY-267`, alerting (including
+  `cloudsql.instances.restoreBackup`) in `STY-268` and the
   first real Google Workspace sign-in in `STY-269` (owner, 2026-12-23). Live
   `lookup-person`/`disable-person`/`enable-person` success, `remove-identity` last-identity
   refusal and `prod` platform jobs remain in `STY-122` (with live multi-identity

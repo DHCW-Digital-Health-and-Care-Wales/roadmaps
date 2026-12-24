@@ -4,14 +4,14 @@
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
   `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270` and `CHO-145` are Done (`STY-124`–`STY-126` superseding
-  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `CHO-069` and `CHO-147` are `Proposed`,
-  `STY-266` and `CHO-115` are `Needs grilling`, and remaining story-level decisions for
-  placeholder stories `STY-261`, `STY-265`, `STY-267`–`STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 19 of 31 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-119`), `STY-258` (with `STY-254`–`STY-257` and `STY-264` superseding `STY-120`), `STY-267`, `STY-268`, `CHO-069`, `CHO-147` and `CHO-148` are `Proposed`,
+  `STY-266`, `CHO-115` and `CHO-149` are `Needs grilling`, and remaining story-level decisions for
+  placeholder stories `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` stay open below
+- **Progress**: 19 of 33 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-264`, `STY-260`, `STY-270`, `CHO-145` Done; `STY-119`
-  Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258` and `STY-264`; `STY-258`,
-  `CHO-069` and `CHO-147` Proposed; `STY-266` and `CHO-115` Needs grilling;
-  `STY-261`, `STY-265`, `STY-267`–`STY-269` and `STY-121`–`STY-122` Placeholder).
+  Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258` and `STY-264`; `STY-258`, `STY-267`, `STY-268`,
+  `CHO-069`, `CHO-147` and `CHO-148` Proposed; `STY-266`, `CHO-115` and `CHO-149` Needs grilling;
+  `STY-261`, `STY-265`, `STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
   gates any hosted API deployment or Google Workspace client, except isolated fake-data
@@ -54,21 +54,20 @@ address for the editor.
   rights the steps before approval need, and who produces the SBOM attestation
 - [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) — How long `pre-prod`
   backups and recovery logs are kept
-- [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) — Data protection
-  assessment scope, the two-year lock, how long raw request logs are kept, and whether logs
-  alone are a full enough lasting record
 - [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) — When
   testing ends, what happens to backups taken during it, and whether to prove
   `disable-person` on a tester
 - [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
   Where security alerts go after day 1 (DHCW security monitoring destination and responder;
-  `pre-prod`'s first recipients are settled in `STY-268` D2)
-- [STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) — Platform
-  operator job-start access model (Privileged Access Manager JIT vs two-person IAM
-  grant procedure)
+  `pre-prod`'s first recipients are settled in `STY-268` D2), and whether a second human
+  approver is onboarded for PAM at `prod` go-live (`STY-268` D7)
 - [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
   Hosted OpenTelemetry tracing destination, sampling, retention and load-balancer trace
   header trust
+- [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) — Where the
+  public-safe Phase 1 DPIA input pack lives and whether zero-membership person retention is
+  confirmed in Phase 1 or deferred to `EPC-028` (Q1–Q2; gates `prod` go-live in `STY-122`,
+  not `pre-prod` `STY-269`)
 - [CHO-115](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)
   — Whether `policy-check` on `pre-prod` and `prod` allow-lists every non-`serviceAccount:`
   (or every non-service-agent) project IAM binding via private `operator_bindings`, how
@@ -405,7 +404,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   (emergency virtual-patch hook documented in the runbook, `STY-120` D12). Both Load
   Balancer request logs and Cloud Run `run.googleapis.com/requests` logs route to a single
   restricted `europe-west2` log bucket excluded from `_Default` (30-day unlocked retention
-  in `STY-257`; final retention reconsidered in `STY-267`, `STY-120` D14).
+  in `STY-257`, confirmed in `STY-267` D5; `STY-120` D14).
 - **Cloud Run ingress & backend auth**: `invoker_iam_disabled = true`,
   `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`, `default_uri_disabled = true`, and
   project-enforced `constraints/run.allowedIngress` = `internal-and-cloud-load-balancing`
@@ -576,14 +575,16 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-265 | [`pre-prod` change control and owner-approved promotion](STY-265-pre-prod-change-control-and-approved-promotion.md) | Infrastructure + CI/CD + Docs | `STY-240`, `STY-255`, `STY-258`, `STY-261` | |
 | STY-266 | [`pre-prod` backups, point-in-time recovery and restore drill](STY-266-pre-prod-backups-recovery-and-restore-drill.md) | Infrastructure + Docs | `STY-256`, `STY-264`, `STY-261` | |
 | STY-267 | [`pre-prod` retention purges and locked audit export](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) | Infrastructure + API + Docs | `STY-257`, `STY-260`, `STY-261` | |
-| STY-268 | [`pre-prod` security alerts and operator start rights](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) | Infrastructure + Docs | `STY-260`, `STY-270`, `STY-261`, `STY-265`, `STY-267` | |
+| STY-268 | [`pre-prod` security alerts and operator start rights](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) | Infrastructure + Docs | `STY-260`, `STY-270`, `CHO-148`, `STY-261`, `STY-265`, `STY-267` | |
 | STY-269 | [First live Google sign-in, to a temporary `pre-prod` test tenant](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) | Infrastructure + API + Editor + Docs | `STY-261`, `STY-265`–`STY-268` | |
-| STY-121 | [Prod environment with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) | Infrastructure + CI/CD | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`–`STY-266` | |
-| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) | Infrastructure + API | `STY-104`, `STY-263`, `STY-259`, `STY-260`, `STY-270`, `STY-261`, `STY-125`, `STY-126`, `STY-121`, `STY-267`–`STY-269` | |
+| STY-121 | [Prod environment with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) | Infrastructure + CI/CD | `STY-125`, `STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`–`STY-266`, `STY-268` | |
+| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) | Infrastructure + API | `STY-104`, `STY-263`, `STY-259`, `STY-260`, `STY-270`, `STY-261`, `STY-125`, `STY-126`, `STY-121`, `STY-267`–`STY-269`, `CHO-149` | |
 | CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) | API + E2E | `STY-118`, `STY-126`, `STY-122`, `CHO-070` | |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md) | Infrastructure + Docs | `STY-121` | |
 | CHO-145 | [Request logs leave `_Default` only once their own bucket takes them](../_archive/chores/CHO-145-request-logs-leave-default-only-once-their-bucket-takes-them.md) | Infrastructure | — | ✅ |
 | CHO-147 | [Read-only operator audit-log review script](../chores/CHO-147-operator-audit-log-review-script.md) | Infrastructure + Docs | — | |
+| CHO-148 | [Emit allow-listed `authz.refused` and `platform.person_created` API security events](../chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | API | — | |
+| CHO-149 | [Prepare Phase 1 DPIA input pack for `prod` go-live sign-off](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) | Docs | `STY-261`, `STY-266` (grilling), `STY-269` (preferred) | |
 
 ## Sequencing
 
@@ -628,6 +629,9 @@ flowchart LR
   S261 --> S266["STY-266: pre-prod backups & restore drill"]
   S261 --> S267["STY-267: pre-prod purges & locked export"]
   S261 --> S268["STY-268: pre-prod alerts & start rights"]
+  C148["CHO-148: authz.refused & person_created logs"] --> S268
+  S261 --> C149["CHO-149: Phase 1 DPIA input pack"]
+  S266 --> C149
   S265 --> S268
   S265 --> S269["STY-269: First Google sign-in, pre-prod test tenant"]
   S266 --> S269
@@ -636,8 +640,10 @@ flowchart LR
   S268 --> S269
   S265 --> S121
   S266 --> S121
+  S268 --> S121
   S121 --> S122["STY-122: prod jobs, purges, export & alerting; dhcw tenant"]
   S269 --> S122
+  C149 --> S122
   S121 --> C115["CHO-115: Non-service-account IAM allow-list in pre-prod & prod"]
   S122 --> C069["CHO-069: Enforce Trusted Types"]
 ```
@@ -717,20 +723,29 @@ flowchart LR
   and retention purges, security-event export and alerting (ADR-018). In `pre-prod` those are
   `STY-254`–`STY-258`, `STY-264` and `STY-265`–`STY-268`; in `prod`, `STY-121` and `STY-122`.
 - **`STY-265`–`STY-269` bring `pre-prod`'s first real sign-in forward ahead of `prod`**
-  (owner, 2026-12-23), split from `STY-121` and `STY-122` with every gate kept. `STY-266` is
-  `Needs grilling` (promoted on `STY-264` delivery) and the rest are `Placeholder`; their
-  Terraform can be written beside `STY-260` and `STY-261`, except the
-  parts that act on `STY-260`'s jobs and secret, and goes live after `STY-261`'s reset, on
-  synthetic data only:
+  (owner, 2026-12-23), split from `STY-121` and `STY-122` with every gate kept. `STY-267`
+  and `STY-268` (plus prerequisite `CHO-148`) are `Proposed`, `STY-266` is `Needs grilling`,
+  and `STY-265` and `STY-269` are `Placeholder`; their Terraform can be written beside
+  `STY-260` and `STY-261`, except the parts that act on `STY-260`'s jobs and secret, and
+  goes live after `STY-261`'s reset, on synthetic data only:
   - **`STY-265`** adds checked, owner-approved promotion, bounded `terraform apply`,
-    `policy-check` and editor egress in `pre-prod`, and IAM and DNS controls in both projects.
+    `policy-check` and editor egress in `pre-prod`, and brings `prod`'s initial
+    `infra/bootstrap-env/` apply forward with minimal IAM and DNS alerts.
   - **`STY-266`** adds backups, point-in-time recovery and a restore drill (no regional high
     availability).
-  - **`STY-267`** adds scheduled purges, unread-secret clean-up and the 2-year locked export.
-  - **`STY-268`** (after `STY-265` and `STY-267`) adds alerts to the owner and a second
-    person, and time-limited or two-person start rights.
+  - **`STY-267`** (`Proposed`) moves `audit-logs`, `request-logs` and audit configs into
+    `infra/bootstrap-env/`, adds 6-hourly scheduled DB purges, 12-hourly unread-output
+    clean-up (`>12h`), and the 730-day locked export with a project lien.
+  - **`STY-268`** (`Proposed`, after `CHO-148`, `STY-265` and `STY-267`) finishes
+    consolidating project security controls in `infra/bootstrap-env/` (dropping
+    `projectIamAdmin` and `iam.roleAdmin` from `envs/pre-prod`), replaces `STY-265`'s
+    minimal alerts with the shared security-alert module in `pre-prod` and `prod`, and
+    replaces standing job-start rights with tiered, Resource Manager tag-conditioned PAM
+    entitlements (auto-approved solo-operator JIT until `prod` handover in `STY-122`).
   - **`STY-269`** (after all four) proves the first real Google sign-in on a temporary test
-    tenant, then resets `pre-prod` and retires the clean backup and reset role.
+    tenant, then resets `pre-prod` and retires the clean backup, reset role/entitlement and
+    standing `projectIamAdmin` (into PAM) ahead of `STY-122`. Formal Phase 1 DPIA sign-off
+    (`CHO-149`) gates `prod` go-live (`STY-122`), not `pre-prod`'s temporary test tenant.
 - **`STY-260`, `STY-270` and `STY-261` bring `pre-prod` platform jobs, Python wrapper, CDN
   `200` proof and clean reset forward ahead of `STY-121`**:
   - **`STY-260`** (✅ Done, depends on `STY-254`, `STY-256`, `STY-257` plus
@@ -775,6 +790,15 @@ flowchart LR
   cross-scope reviews (`STY-121` D15 ahead of `STY-265`/`STY-269` — capturing `STY-264`'s
   window by `2027-01-22` — plus future manual or break-glass sessions) can be run
   repeatably from a clean host without hand-assembled `gcloud logging read` filters.
+- **`CHO-148` before `STY-268`** (`Proposed`, no hard prerequisite): emits allow-listed
+  `authz.refused` and `platform.person_created` structured JSON security events on stdout
+  so `STY-268` separates policy/cross-tenant refusals from ordinary `404`s and alerts on
+  new-person invitation redemptions alongside platform jobs.
+- **`CHO-149` before `STY-122`** (`Needs grilling`, hard-depending on `STY-261` for live
+  `RunJob` `--email` capture and `STY-266` grilling, preferred on `STY-269`): produces the
+  public-safe Phase 1 DPIA input pack for DHCW Information Governance sign-off gating
+  `prod` real data and `prod`'s locked export (not `pre-prod`'s temporary test tenant in
+  `STY-269`).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
   preflight are complete (2026-12-23, answers held privately; `DEF-077`, Done,

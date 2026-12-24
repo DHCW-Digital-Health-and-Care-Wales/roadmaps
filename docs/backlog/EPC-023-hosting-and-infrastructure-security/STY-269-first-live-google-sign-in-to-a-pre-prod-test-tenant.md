@@ -39,8 +39,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 
 1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
    D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
-   review), `STY-267`'s export bucket is locked, and the data protection assessment covers
-   `lookup-person` output and the first Admin's email address (`STY-267`).
+   review), and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
+   (formal Phase 1 DPIA sign-off in
+   [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gates `prod`
+   go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
    then check who and what has access. The clean backup is the one `STY-264` recorded, and
    nobody holds `cloudsql.instances.restoreBackup`, inherited grants included. Settle what
@@ -52,13 +54,17 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
    people received its alert.
 5. **Sign in**: the first Admin opens the invitation, signs in with Google, sees the empty
    tenant, invites a second Admin and signs out. The old session no longer works.
-6. **Reset when testing ends**: confirm the locked export holds the period's sign-ins and
-   operator actions, take the record of who each ID was if `STY-267` question 4 settled on
-   one, restore the clean backup, migrate, run `STY-261`'s checks after a
-   restore, and confirm the tenant has gone.
-7. **Retire the reset**: delete the clean backup and the reset role. Record from a fresh
-   access inventory, before `STY-122` creates `dhcw`, that both are absent and that nobody
-   holds a standing `cloudsql.instances.restoreBackup`, inherited grants included.
+6. **Reset when testing ends**: confirm there is no open security incident and that the
+   locked export holds the period's sign-ins and operator actions (relying on `audit-logs`
+   alone with no separate ID-to-person file per `STY-267` D5), restore the clean backup,
+   migrate, run `STY-261`'s checks after a restore, and confirm the tenant has gone.
+7. **Retire the reset and standing `projectIamAdmin`**: delete the clean backup, the reset
+   role and `STY-268`'s `pre-prod`-only `reset` PAM entitlement, retire the owner's
+   standing `projectIamAdmin` into `STY-268`'s `projectIamAdmin` PAM entitlement (`STY-268`
+   D7), and remove its temporary `policy-check` exception (`STY-268` S1). Record from a
+   fresh access inventory, before `STY-122` creates `dhcw`, that all are absent and nobody
+   holds standing `cloudsql.instances.restoreBackup` or `projectIamAdmin`, inherited grants
+   included.
 
 Any account used here that also operates or approves deploys signs in only from a browser no
 agent session can reach (`STY-121` D2).
@@ -78,8 +84,12 @@ agent session can reach (`STY-121` D2).
 - **D4** (owner, 2026-12-23): D3's reset, though it removes the testers' rows from
   `platform_audit_log`, is not material to the 2026-12-15 Phase 1 sign-off and does not
   reopen it (`identity-threat-model.md` §7, reopen rule): sign-in and its controls are
-  unchanged, and `STY-267`'s locked export keeps the record. How complete that record must
-  be is still for `STY-267` question 4 to settle.
+  unchanged, and `STY-267`'s locked export keeps the record.
+- **D5** (owner, 2026-12-24, `STY-267` D5 & `STY-268` D7, with Opus): Phase 1 DPIA
+  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) gates `prod`
+  (`STY-122`), not this temporary test tenant; `audit-logs` alone is the lasting record
+  across the reset (no open incident); step 7 retires the reset entitlement, standing
+  `projectIamAdmin` (into PAM) and its temporary `policy-check` exception.
 
 ## Out of scope
 

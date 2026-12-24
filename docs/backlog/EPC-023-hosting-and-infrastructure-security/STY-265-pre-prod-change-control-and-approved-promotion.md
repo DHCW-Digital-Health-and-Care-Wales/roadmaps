@@ -95,15 +95,22 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Bounded `terraform apply`** of `infra/bootstrap-env/` and `infra/envs/pre-prod/`: a
   reviewed saved plan from a commit on `main`, never a local working tree under a standing
   personal credential, with each state bucket's readers and writers named and no secret value
-  in state; its bounded apply identity holds version add, get and destroy (and access if
-  drift detection is chosen at grilling; exact role settled here) on `platform-config`
-  alone (`STY-260` D6).
+  in state; `infra/envs/pre-prod/`'s bounded apply identity holds version add, get and
+  destroy (and access if drift detection is chosen at grilling; exact role settled here) on
+  `platform-config` alone (`STY-260` D6) and `roles/iam.serviceAccountUser` on the
+  workload accounts it attaches (`editor-runtime`, `public-runtime`, `migrate`, `platform`;
+  extended in `STY-267` for `purge`, `output-cleanup` and `scheduler` and in `STY-268` with
+  `roles/resourcemanager.tagUser` on job tag values). It keeps the logging/IAM/role-admin
+  rights its current resources need until `STY-267` (logging) and `STY-268` (IAM and custom
+  roles) move those resources into `infra/bootstrap-env/` (D5).
 - **`pre-prod` guard rails**: `policy-check` with no waived policy (`STY-121` D6, D7), a
   budget alert, and alerts on any change to project IAM, an approval setting or Cloud DNS.
 - **The same three controls in `prod`'s project**, because its DNS zone delegates
-  `pre-prod`'s name: IAM and DNS change alerts, bounded re-applies of `infra/dns/`, and the
-  access review in `STY-121` D8, D9 and D15 (covering `pre-prod`, `dev`, `prod` and
-  inherited scopes), all before `pre-prod` holds real data.
+  `pre-prod`'s name: bring `prod`'s initial `infra/bootstrap-env/` apply forward here with
+  minimal IAM and DNS change alerts (replaced by `STY-268`'s shared alert module, keeping
+  alerts out of `infra/dns/`, D5), bounded re-applies of `infra/dns/`, and the access review
+  in `STY-121` D8, D9 and D15 (covering `pre-prod`, `dev`, `prod` and inherited scopes), all
+  before `pre-prod` holds real data.
 - **Editor egress**: revisit pinned destinations (Cloud NGFW Standard FQDN rules and Cloud
   NAT, `STY-120` D13; adding a custom `0.0.0.0/0` route if Cloud NAT is introduced, since
   `STY-260` D4 sets `delete_default_routes_on_create = true`) before `pre-prod` holds real
@@ -136,6 +143,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   hand if not), before 30-day Data Access and Policy Denied retention in `pre-prod`'s
   `audit-logs` and `_Default` (including `dev`, `prod` and ancestor `_Default` buckets)
   begins expiring on `2027-01-23`.
+- **D5** (owner, 2026-12-24, `STY-267` D8 & `STY-268` D5, D7, with Opus): amends D3 —
+  `STY-265` applies `prod`'s initial `infra/bootstrap-env/` with minimal IAM/DNS alerts
+  (replaced by `STY-268`'s module); `envs/pre-prod` drops `logging.admin` in `STY-267` and
+  `projectIamAdmin`/`roleAdmin` in `STY-268` once those controls move; accepts `TM-63`
+  residual risk of owner standing `projectIamAdmin` through `STY-269` (retired into PAM).
 
 ## Out of scope
 

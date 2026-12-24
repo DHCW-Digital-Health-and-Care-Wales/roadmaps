@@ -142,6 +142,11 @@ ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` r
 - **D2** (owner, 2026-12-23): `STY-121`'s `pre-prod` half moved to `STY-265`, so where this
   record says `STY-121` settles or records `pre-prod`'s bootstrap and `policy-check` rules,
   read `STY-265`.
+- **D3** (owner, 2026-12-24, `STY-268` D5, D7, D8, with Opus): `STY-265` applies `prod`'s
+  initial `infra/bootstrap-env/`; strict allow-listing must handle PAM's org service agent,
+  bounded-expiry PAM grants (refusing permanent/far-future ones), temporary standing
+  `projectIamAdmin` until `STY-269`, effective job tags, zero project-tier tags and
+  non-authoritative IAM.
 
 ## Out of scope
 

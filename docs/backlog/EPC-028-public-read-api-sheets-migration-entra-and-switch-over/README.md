@@ -30,7 +30,11 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
 - Cut-over dates: switching deployed editor & public site to the API (including the `ADR-015`
   Option 2 static-site take-down latency amendment), and announcing Google sign-in retirement
   after Entra linking completes
-- Data protection assessment sign-off confirming retention periods (ADR-018 Option 17)
+- Data protection assessment sign-off confirming retention periods (ADR-018 Option 17;
+  Phase 1 input pack tracked in
+  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gating `prod`
+  go-live in `STY-122`, updated here for Phase 2 Entra, Sheets import and zero-membership
+  person retention)
 - Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
   `'migration'` data fix for earlier saved snapshot content and an owner-level database fix
   for `change_sets.note` (`ADR-015` _STY-184_ and _STY-224 amendments_)

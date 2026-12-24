@@ -16,7 +16,9 @@
   [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard),
   [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard),
   [STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) (hard),
-  [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) (hard)
+  [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) (hard),
+  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) (hard — Phase 1
+  DPIA sign-off gates `prod` real data and `prod`'s locked export)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
   operators & §STY-102 amendments, ADR-020
 
@@ -45,18 +47,24 @@ confirms:
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- **Platform operator Cloud Run Jobs in `prod`**: instantiate `STY-260`'s reusable
-  `infra/modules/platform-operator/` module (seven single-command Cloud Run Jobs, dedicated
-  subnet + `/30` route + `secretmanager.googleapis.com` private DNS, Terraform-managed
+- **Platform operator Cloud Run Jobs and PAM in `prod`**: instantiate `STY-260`'s reusable
+  `infra/modules/platform-operator/` module (seven single-command Cloud Run Jobs with
+  tier Resource Manager tag bindings, dedicated subnet + `/30` route +
+  `secretmanager.googleapis.com` private DNS, Terraform-managed
   `/run/roadmaps/platform.json` mount and write-only `platform-operator-output` Secret
-  Manager secret) and `audit-logs` bucket pattern, with `STY-268`'s start rights and
-  `STY-267`'s ~24-hour unread-version clean-up (hard gate before real invitations or lookup
+  Manager secret), `STY-268`'s reusable `infra/modules/operator-access/` PAM entitlements
+  (including `projectIamAdmin` via PAM from day 1, zero `reset` entitlement, and revisiting
+  second-person `approvers` at `prod` operational handover; D3), and `STY-267`'s 12-hour
+  unread-version clean-up (`>12h` threshold, hard gate before real invitations or lookup
   hits).
-- **Retention and export in `prod`**: turn on Cloud Run, Cloud SQL and Secret Manager Data
-  Access audit logs, then add `STY-267`'s scheduled purges and 2-year retention-locked
-  export, with the `platform_audit_log.execution_id` → IAM principal join demonstrated on a
-  real `prod` job before real data (ADR-019 precondition); future scratch expiry (ADR-015)
-  in both environments.
+- **Retention and export in `prod`**: confirm `prod`'s `audit-logs` retention period under
+  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)'s signed-off
+  Phase 1 DPIA before locking (`infra/bootstrap-env/` already owns `prod`'s audit configs
+  and buckets from `STY-265`, `STY-267` D8 & `STY-268` D5), add `STY-267`'s 6-hourly
+  scheduled DB purges and locked export with project lien, with the
+  `platform_audit_log.execution_id` → IAM principal join demonstrated on a real `prod` job
+  before real data (ADR-019 precondition); future scratch expiry (ADR-015) in both
+  environments.
 - **Security alerting**: `STY-268`'s alerts in `prod`, and both environments' alerts,
   `STY-265`'s IAM and DNS change alerts included, routed to DHCW security monitoring.
 - **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: check from a fresh
@@ -84,3 +92,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   creates `dhcw`, which stays empty for the Google Sheets import (`EPC-028`).
 - **D2** (owner, 2026-12-23): `pre-prod` alerts go to the owner and a second person until this
   story adds DHCW security monitoring (`STY-268` D2).
+- **D3** (owner, 2026-12-24, `STY-267` D5 & `STY-268` D5–D7, with Opus): Phase 1 DPIA
+  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) gates `prod`
+  real data and confirms `prod`'s `audit-logs` retention before locking; `prod` uses PAM
+  (`projectIamAdmin` + `bootstrap-apply`) from day 1 and confirms `approvers` before real
+  data.

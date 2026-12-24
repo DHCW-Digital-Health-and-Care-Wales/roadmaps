@@ -80,7 +80,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-120](chores/CHO-120-split-editor-gate-and-workspace-bundles.md) | Split editor gate and workspace layouts and drop the monolithic vendor chunk | Needs grilling |
 | [CHO-136](chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) | Consolidate optional editor component interface refactors logged during `CHO-119` (`RoadmapHeaderProps`, `EditFormField<F>`, `EditableItemProps`) | Needs grilling |
 | [CHO-141](chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md) | Enforce Welsh displayed-name uniqueness (`coalesce(name_cy, name_en)`) across tenant lists (EPC-026) | Needs grilling |
-| [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script across `_Default`, custom `audit-logs` buckets and folder/org scopes (EPC-023) | Needs grilling |
+| [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script with ancestor/bucket discovery across `_AllLogs` views (EPC-023) | Proposed |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

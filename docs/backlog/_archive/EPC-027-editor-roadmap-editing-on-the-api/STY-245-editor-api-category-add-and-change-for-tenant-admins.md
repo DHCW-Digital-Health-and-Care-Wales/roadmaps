@@ -145,8 +145,9 @@ Paths are from `apps/editor/src/`.
   for `Keep mine`.
 - **`features/roadmaps/shared-lists/`** has what a section is built from: `useListPanel` (the
   panel, its notice and where focus goes), `useChangeSteps` (form, confirmation, conflicts),
-  `useInputCheck`, `ListEntryForm`, and `list-notices.tsx` for the outcomes. A list gives its
-  own words; words common to every list are under `roadmaps.sharedLists`.
+  `ListChangeHeader` (the panel's title at each step), `useInputCheck`, `ListEntryForm`, and
+  `list-notices.tsx` for the outcomes. A list gives its own words; words common to every list
+  are under `roadmaps.sharedLists`.
 - **`useListWriteOptions`** (`features/roadmaps/hooks/use-list-write.ts`) gives a write its
   tenant-bound read-back, hold and stale snapshots. A new list adds its kind there, to
   `HeldWrite` and `HoldRead`, and to `WriteSubject`.

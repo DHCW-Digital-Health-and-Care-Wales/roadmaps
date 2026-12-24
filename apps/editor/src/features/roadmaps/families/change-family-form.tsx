@@ -1,7 +1,6 @@
 import { useId, useState } from "react"
-import { Trans, useTranslation } from "react-i18next"
+import { useTranslation } from "react-i18next"
 
-import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   changedFamilyFields,
   familyMembers,
@@ -13,7 +12,6 @@ import type { Family } from "@/domain/roadmap/family"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { AppError, toAppError } from "@/lib/errors"
 
-import { ContentText } from "../components/content-text"
 import { familyListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeFamily } from "../hooks/use-family-changes"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
@@ -24,6 +22,7 @@ import {
   membersImpact,
   type ChangeImpact,
 } from "../shared-lists/change-impact"
+import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
 import { useUsageImpact } from "../shared-lists/use-usage-impact"
@@ -224,23 +223,12 @@ export function ChangeFamilyForm({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle
-          ref={titleRef}
-          id={titleId}
-          tabIndex={-1}
-          className="wrap-anywhere"
-        >
-          <Trans
-            i18nKey={
-              step.at === "confirm"
-                ? "roadmaps.sharedLists.confirm.title"
-                : "roadmaps.sharedLists.changeTitle"
-            }
-            components={{ name: <ContentText value={base.name} /> }}
-          />
-        </DialogTitle>
-      </DialogHeader>
+      <ListChangeHeader
+        titleId={titleId}
+        titleRef={titleRef}
+        name={base.name}
+        confirming={step.at === "confirm"}
+      />
       {step.at === "review" ? (
         <FamilyConflictReview
           conflicts={step.conflicts}

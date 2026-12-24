@@ -1,7 +1,6 @@
 import { useId, useState } from "react"
-import { Trans, useTranslation } from "react-i18next"
+import { useTranslation } from "react-i18next"
 
-import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Category } from "@/domain/roadmap/category"
 import {
   changesCategory,
@@ -11,7 +10,6 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
 import { toAppError } from "@/lib/errors"
 
-import { ContentText } from "../components/content-text"
 import { categoryListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeCategory } from "../hooks/use-category-changes"
 import { useRoadmapRepository } from "../roadmap-repository-context"
@@ -20,6 +18,7 @@ import { countOf, type ChangeImpact } from "../shared-lists/change-impact"
 import { changedNames } from "../shared-lists/changed-names"
 import { EntryNames } from "../shared-lists/entry-name"
 import { ListChangeConfirmation } from "../shared-lists/list-change-confirmation"
+import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListConflictReview } from "../shared-lists/list-conflict-review"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
@@ -160,23 +159,12 @@ export function ChangeCategoryForm({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle
-          ref={titleRef}
-          id={titleId}
-          tabIndex={-1}
-          className="wrap-anywhere"
-        >
-          <Trans
-            i18nKey={
-              step.at === "confirm"
-                ? "roadmaps.sharedLists.confirm.title"
-                : "roadmaps.sharedLists.changeTitle"
-            }
-            components={{ name: <ContentText value={base.name} /> }}
-          />
-        </DialogTitle>
-      </DialogHeader>
+      <ListChangeHeader
+        titleId={titleId}
+        titleRef={titleRef}
+        name={base.name}
+        confirming={step.at === "confirm"}
+      />
       {step.at === "review" ? (
         <ListConflictReview
           title={t("roadmaps.families.categories.refused")}

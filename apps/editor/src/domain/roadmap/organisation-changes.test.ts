@@ -430,6 +430,14 @@ describe("shortNameListed (STY-246 D13)", () => {
     expect(shortNameListed({ ...DENTAL, shortName }, LISTED)).toBe(shared)
   })
 
+  it("finds one stored before white space was collapsed", () => {
+    const shortName = text("Mid  Wales")
+
+    expect(
+      shortNameListed({ ...DENTAL, shortName }, [listed({ shortName })]),
+    ).toBe(true)
+  })
+
   it("leaves out the organisation itself, listed once it is saved", () => {
     const saved = organisationOf("dental", DENTAL)
 

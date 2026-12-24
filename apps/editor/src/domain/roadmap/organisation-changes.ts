@@ -222,7 +222,7 @@ export function shortNameListed(
   return (
     sharedIn(
       collapseText(shortName),
-      others.map(({ shortName }) => shortName),
+      others.map(({ shortName }) => collapseText(shortName)),
     ).length > 0
   )
 }

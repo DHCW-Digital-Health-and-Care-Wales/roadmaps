@@ -929,6 +929,7 @@ export const cy = {
       otherName: "Saesneg: <name />",
       noWelshName: "Dim enw Cymraeg",
       actions: "Camau gweithredu",
+      counted: "{{name}} ({{total, number}})",
       change: "Newid",
       changeTitle: "Newid <name />",
       save: "Cadw'r newidiadau",
@@ -2416,7 +2417,6 @@ export const cy = {
       readOnly: "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
       noRoadmaps: "Dim mapiau trywydd",
       add: "Ychwanegu teulu",
-      tab: "{{name}} ({{total, number}})",
       unavailable: {
         title: "Does dim modd newid teuluoedd ar hyn o bryd",
         description:

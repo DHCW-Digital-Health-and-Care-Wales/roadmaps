@@ -178,7 +178,7 @@ function RoadmapGroup({
     <section aria-labelledby={headingId} className="flex flex-col gap-1.5">
       <h3 id={headingId} className="font-bold">
         {counted
-          ? t("roadmaps.families.tab", {
+          ? t("roadmaps.sharedLists.counted", {
               name: heading,
               total: countOf(affected),
             })

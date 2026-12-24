@@ -898,6 +898,8 @@ export const en = {
       noWelshName: "No Welsh name",
       /** Heads the column of each entry's Change button. */
       actions: "Actions",
+      /** A list's tab, or a confirmation's group of roadmaps, with how many it holds. */
+      counted: "{{name}} ({{total, number}})",
       /** Followed by the entry's name, for assistive technology. */
       change: "Change",
       changeTitle: "Change <name />",
@@ -2476,11 +2478,6 @@ export const en = {
       readOnly: "Only admins can add or change families.",
       noRoadmaps: "No roadmaps",
       add: "Add a family",
-      /**
-       * A section's tab, with how many entries it lists, its heading alone without a list; or
-       * a confirmation's group of roadmaps, with how many.
-       */
-      tab: "{{name}} ({{total, number}})",
       /** In place of the families and Add, without a usable list (S7). */
       unavailable: {
         title: "Families can't be changed right now",

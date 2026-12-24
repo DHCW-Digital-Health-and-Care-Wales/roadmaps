@@ -131,7 +131,7 @@ calls no `gcloud`, and its step hands the evaluator the token it fetched the eva
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`); no change to either account's roles, and `WATCHED` keeps the permission |
-| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                    |
+| Scenario | Held by                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`, `MainTest`); no change to either account's roles, and `WATCHED` keeps the permission |
+| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                                |

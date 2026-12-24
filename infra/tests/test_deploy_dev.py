@@ -1083,23 +1083,21 @@ class AccessTokenTest(unittest.TestCase):
         with mock.patch.object(urllib.request, "urlopen", urlopen):
             self.assertEqual(access_token(), "ya29.token")
 
-    def test_a_metadata_server_that_fails_is_asked_three_times(self) -> None:
+    def test_a_metadata_server_that_fails_is_asked_again(self) -> None:
         answer = FakeResponse(b'{"access_token": "ya29.token"}')
-        for case, failures in (("then answers", 2), ("and never answers", 3)):
-            sleeps: list[float] = []
-            errors = [
-                make_http_error(deploy_dev.METADATA_TOKEN_URL, 503, "Unavailable", b"")
-                for _ in range(failures)
-            ]
-            with (
-                self.subTest(case=case),
-                mock.patch.object(urllib.request, "urlopen", side_effect=[*errors, answer]),
-            ):
-                if failures == 3:
-                    self.assertRaises(deploy_dev.Failed, access_token, sleeps.append)
-                else:
-                    self.assertEqual(access_token(sleeps.append), "ya29.token")
-                self.assertEqual(sleeps, [1, 2])
+        sleeps: list[float] = []
+        with mock.patch.object(urllib.request, "urlopen", side_effect=[TimeoutError(), answer]):
+            self.assertEqual(access_token(sleeps.append), "ya29.token")
+        self.assertEqual(sleeps, [1])
+
+    def test_a_metadata_server_that_never_answers_fails_the_run(self) -> None:
+        sleeps: list[float] = []
+        with (
+            mock.patch.object(urllib.request, "urlopen", side_effect=TimeoutError()),
+            self.assertRaises(deploy_dev.Failed),
+        ):
+            access_token(sleeps.append)
+        self.assertEqual(sleeps, [1, 2])
 
     def test_gcloud_is_given_the_token_and_never_on_its_command_line(self) -> None:
         with tempfile.TemporaryDirectory() as bin_dir:

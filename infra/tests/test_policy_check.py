@@ -21,10 +21,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import support
 from support import FakeResponse, make_http_error
 
+import policy_check
 from policy_check import (
     FETCH_RETRY_DELAYS,
     WATCHED,
@@ -1249,13 +1251,16 @@ class HttpFetchTest(unittest.TestCase):
                 self.assertEqual((len(requests), sleeps, len(lines)), (1, [], 1))
 
 
-# curl logs its arguments and any header given on stdin, then answers the metadata server's
-# token when asked as Google requires, or writes the evaluator to the file after --output.
+# curl logs its arguments, then answers the metadata server's token when asked as Google
+# requires, or logs the header given on stdin and writes the evaluator to the file after
+# --output. It fails any other request.
 CURL = """#!/bin/sh
 echo "args: $*" >> "$LOG"
 case "$*" in
   *"Metadata-Flavor: Google"*"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token")
     printf '%s' "$METADATA"; exit "$METADATA_EXIT" ;;
+  *"--header @- https://example.com/evaluator") ;;
+  *) exit 22 ;;
 esac
 echo "stdin: $(cat)" >> "$LOG"
 while [ "$1" != --output ]; do shift; done
@@ -1334,6 +1339,25 @@ class BuildStepTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(len(log), 1, log)  # The metadata server's request alone.
                 self.assertNotIn("ya29", result.stdout + result.stderr)
+
+
+class MainTest(unittest.TestCase):
+    def test_the_evaluator_reads_with_the_steps_token_and_no_gcloud(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            expected = Path(work) / "expected.json"
+            expected.write_text("{}")
+            with (
+                # A PATH without gcloud, so asking it for a token fails.
+                mock.patch.dict(
+                    os.environ, {"ACCESS_TOKEN": "ya29.token", "PATH": work}, clear=True
+                ),
+                mock.patch.object(policy_check, "http_fetch") as fetch,
+                mock.patch.object(policy_check, "gather"),
+                mock.patch.object(policy_check, "evaluate", return_value=[]),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(policy_check.main(["--expected", str(expected)]), 0)
+        fetch.assert_called_once_with("ya29.token")
 
 
 if __name__ == "__main__":

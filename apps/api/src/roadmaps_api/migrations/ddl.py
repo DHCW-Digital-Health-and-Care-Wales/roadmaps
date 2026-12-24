@@ -49,6 +49,9 @@ def lists_backfill(table: str) -> Generator[None]:
     summary, and its row-level security is unforced, so the owner reads every tenant's
     rows. Both come back on when the block ends; one that raises leaves them to the
     migration's one transaction, which rolls back (`0015` and `0026` spell this out).
+
+    Never for a tag's names or `retired_at`: a tag's only history is the summary this does
+    not record (CHO-134), so change those in a `'migration'` change set, triggers on.
     """
     triggers = (f"trg_{table}_01_lists_guard", f"trg_{table}_02_lists_summary")
     op.execute(f"ALTER TABLE public.{table} NO FORCE ROW LEVEL SECURITY")

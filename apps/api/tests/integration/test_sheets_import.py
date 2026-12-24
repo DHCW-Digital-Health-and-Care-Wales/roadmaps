@@ -175,6 +175,15 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
                 select(ChangeSummary.change_set_id).where(ChangeSummary.tenant_id == tenant)
             )
         )
+        summarised_tags = set(
+            session.scalars(
+                select(ChangeSummary.new_value["name_en"].astext).where(
+                    ChangeSummary.tenant_id == tenant,
+                    ChangeSummary.entity_type == "tag",
+                    ChangeSummary.action == "added",
+                )
+            )
+        )
         lists_revision = session.get_one(TenantScope, (tenant, "lists")).revision
         lists = {
             model.__tablename__: session.scalar(
@@ -233,11 +242,15 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
     assert summarised >= {cs.id for cs in change_sets}
     assert lists_revision == 1
 
-    # The lists' snapshot at schema 3, each roadmap's at schema 2 on lists revision 1.
+    # The lists' snapshot at schema 4, each roadmap's at schema 2 on lists revision 1.
     assert sorted((s.scope, s.schema_version, s.lists_revision) for s in snapshots) == [
-        ("lists", 3, None),
+        ("lists", 4, None),
         *[("roadmap", 2, 1)] * 3,
     ]
+    # Every tag the import added is in its summaries, and none in that snapshot (CHO-134 S1).
+    [lists_snapshot] = [s for s in snapshots if s.scope == "lists"]
+    assert set(lists_snapshot.content) == {"families", "categories", "organisations"}
+    assert summarised_tags == {tag.name.en for tag in plan.tags}
     import_snapshot = {s.scope_id: s.id for s in snapshots if s.scope == "roadmap"}
     publish_change_set = {cs.scope_id: cs.id for cs in change_sets if cs.kind == "publish"}
     assert sorted(

@@ -1,15 +1,15 @@
-"""STY-127 S1, STY-130 S3, STY-135 S4: append-only snapshots, built by sign-off routines.
+"""STY-127 S1, STY-135 S4, CHO-134 S1: append-only snapshots, built by sign-off routines.
 
-Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
-off, by a person or internally, stores one snapshot built from its own tenant's working
-rows alone: `schema_version = 3` of all four lists, each category with its key and
-position (STY-157 S7) and each organisation with its key (DEF-065 S5) and its abbreviation
-and short name in both languages (STY-272 S5), and `2` of a roadmap, naming its family and
-category by key, never by name or colour, without the interim `published`, and with its own
-items alone in their page's order, each naming its tags and organisations by key, beside
-the tenant's lists revision; that `roadmaps_app`
-reads only its tenant's snapshots; and that nobody updates, deletes or truncates one, so a
-version 1 or 2 snapshot stays as stored.
+Proves against real PostgreSQL 18 that each `'roadmap'` change set signed off, unless it
+publishes or unpublishes, and each `'lists'` one that wrote more than tags, by a person or
+internally, stores one snapshot built from its own tenant's working rows alone:
+`schema_version = 4` of its families, categories and organisations, each entry as its change
+summary records it, and never its tags (CHO-134 S1); and `2` of a roadmap, naming its family
+and category by key, never by name or colour, without the interim `published`, and with its
+own items alone in their page's order, each naming its tags and organisations by key, beside
+the tenant's lists revision. Proves too that `roadmaps_app` reads only its tenant's
+snapshots, and that nobody updates, deletes or truncates one, so one of an earlier version
+stays as stored.
 """
 
 import hashlib
@@ -27,12 +27,15 @@ from roadmaps_api.database import session_info
 from roadmaps_api.models import (
     Category,
     ChangeSet,
+    ChangeSetSignoff,
+    ChangeSummary,
     Family,
     Organisation,
     Roadmap,
     RoadmapItem,
     Snapshot,
     Tag,
+    TenantScope,
 )
 from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
@@ -167,8 +170,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         added = Family(tenant_id=env.tenant_a, name_en="Medicines", colour="#00ff00")
         session.add(added)
         session.get_one(Tag, env.tag_a).retired_at = RETIRED_AT
-        added_tag = Tag(tenant_id=env.tenant_a, name_en="Data sharing", name_cy="Rhannu data")
-        session.add(added_tag)
+        session.add(Tag(tenant_id=env.tenant_a, name_en="Data sharing", name_cy="Rhannu data"))
         added_organisation = Organisation(
             tenant_id=env.tenant_a,
             key="dhcw",
@@ -178,7 +180,6 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         session.add(added_organisation)
         session.flush()
         added_id = added.id
-        added_tag_id = added_tag.id
         added_organisation_id = added_organisation.id
         repo.sign_off(opened.change_set_id)
         session.commit()
@@ -190,7 +191,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         snapshot.scope_id,
         snapshot.schema_version,
         snapshot.lists_revision,
-    ) == (env.tenant_a, "lists", None, 3, None)
+    ) == (env.tenant_a, "lists", None, 4, None)
     families = {
         env.family_a: {
             "id": str(env.family_a),
@@ -233,20 +234,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
             "retired_at": None,
         },
     }
-    tags = {
-        env.tag_a: {
-            "id": str(env.tag_a),
-            "name_en": "Accessibility",
-            "name_cy": "Hygyrchedd",
-            "retired_at": RETIRED_AT_JSON,
-        },
-        added_tag_id: {
-            "id": str(added_tag_id),
-            "name_en": "Data sharing",
-            "name_cy": "Rhannu data",
-            "retired_at": None,
-        },
-    }
+    # Never the tags the change set also wrote, which its summaries alone record.
     assert snapshot.content == {
         # Each list ordered by key.
         "families": [families[family_id] for family_id in sorted(families)],
@@ -261,22 +249,87 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
             }
         ],
         "organisations": [organisations[key] for key in sorted(organisations)],
-        "tags": [tags[key] for key in sorted(tags)],
     }
+    with harness.admin_session(worker_database) as session:
+        tag_summaries = session.execute(
+            select(ChangeSummary.action, ChangeSummary.field)
+            .where(
+                ChangeSummary.change_set_id == opened.change_set_id,
+                ChangeSummary.entity_type == "tag",
+            )
+            .order_by(ChangeSummary.action)
+        ).all()
+    assert tag_summaries == [("added", None), ("changed", "retired_at")]
 
     # The internal sign-off, run with no tenant setting, held tenant B's to tenant B.
     internal = _snapshot(worker_database, env.lists_b_change_set)
     assert internal.tenant_id == env.tenant_b
     assert [entry["id"] for entry in internal.content["families"]] == [str(env.family_b)]
-    assert internal.schema_version == 3
+    assert internal.schema_version == 4
     assert {key: len(entries) for key, entries in internal.content.items()} == {
         "families": 1,
         "categories": 1,
         "organisations": 1,
-        "tags": 1,
     }
-    for entry_id in (env.category_a, env.organisation_a, env.tag_a):
+    for entry_id in (env.category_a, env.organisation_a):
         assert str(entry_id) not in str(internal.content)
+
+
+def test_a_lists_snapshot_holds_what_the_summary_of_each_entry_added_records(
+    snapshots_env: SnapshotsFixture, worker_database: str
+) -> None:
+    # One change set added an entry to each list, so a column given to the snapshot or the
+    # summary alone fails here (CHO-134 D2).
+    change_set_id = snapshots_env.lists_b_change_set
+    snapshot = _snapshot(worker_database, change_set_id)
+    with harness.admin_session(worker_database) as session:
+        added = {
+            summary.entity_type: {**summary.new_value, "id": str(summary.entity_id)}
+            for summary in session.scalars(
+                select(ChangeSummary).where(ChangeSummary.change_set_id == change_set_id)
+            )
+            if summary.new_value is not None
+        }
+    assert snapshot.content == {
+        "families": [added["family"]],
+        "categories": [added["category"]],
+        "organisations": [added["organisation"]],
+    }
+
+
+def test_a_lists_sign_off_stores_a_snapshot_only_when_more_than_tags_changed(
+    snapshots_env: SnapshotsFixture, worker_database: str
+) -> None:
+    env = snapshots_env
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.tenant_a, "nothing") as nothing:
+            pass
+        with seeding.lists_change_set(session, env.tenant_a, "tag added") as tag_added:
+            seeding.tag(session, env.tenant_a, "Data sharing")
+        change_sets = [(nothing, 0), (tag_added, 0)]
+        # One entry of each list retired on its own.
+        for model, entry_id, stored in (
+            (Tag, env.tag_a, 0),
+            (Family, env.family_a, 1),
+            (Category, env.category_a, 1),
+            (Organisation, env.organisation_a, 1),
+        ):
+            with seeding.lists_change_set(session, env.tenant_a, model.__tablename__) as retired:
+                session.get_one(model, entry_id).retired_at = RETIRED_AT
+                session.flush()
+            change_sets.append((retired, stored))
+        session.commit()
+
+    with harness.admin_session(worker_database) as session:
+        # Signed off whatever it stored, each a revision on from the fixture's first.
+        for revision, (change_set_id, stored) in enumerate(change_sets, start=2):
+            assert session.get_one(ChangeSet, change_set_id).revision == revision
+            assert session.get(ChangeSetSignoff, (env.tenant_a, change_set_id)) is not None
+            snapshots = session.scalars(
+                select(Snapshot.id).where(Snapshot.change_set_id == change_set_id)
+            ).all()
+            assert len(snapshots) == stored, revision
+        assert session.get_one(TenantScope, (env.tenant_a, "lists")).revision == revision
 
 
 def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(

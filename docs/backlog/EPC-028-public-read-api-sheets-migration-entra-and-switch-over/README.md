@@ -39,9 +39,9 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   (immutable `organisations.key`, done) and
   [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
   (optional bilingual `abbreviation` and bilingual `shortName`, closing `STY-158` D5's
-  Welsh organisation short-name question, done), deliver
-  [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
-  (`'lists'` snapshots `schema_version = 4` without `tags`), which `STY-192` and
+  Welsh organisation short-name question, done), deploy
+  [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
+  (`'lists'` snapshots `schema_version = 4` without `tags`, done), which `STY-192` and
   `content:redact`'s v4-only assumption relies on (pre-v4 `'lists'` rows exist only in
   ephemeral or seeded non-production databases)
 

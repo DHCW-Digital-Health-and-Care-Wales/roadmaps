@@ -97,9 +97,16 @@ What agents delivering or reviewing this epic's stories need, beside
 - **The public read and the public site know a category or organisation by its `key`**
   (`DEF-065`); the tenant API and the editor use its `id` and never see the key. A row is
   inserted with one, `roadmaps_app` can never update it, and the site's schema refuses a
-  snapshot whose roadmaps give one key different content. A revision that
-  replaces the lists sign-off or summary routine starts from
-  `0027_bilingual_organisations.sql`, the latest copy of both.
+  snapshot whose roadmaps give one key different content.
+- **A `'lists'` snapshot holds no tags, and not every `'lists'` revision has one**
+  (`CHO-134`): it is `schema_version = 4`, stored only when the change set has a
+  `change_summaries` row that is not a tag's, so a test that needs one writes a family,
+  category or organisation. Look up the latest at or below a revision, never that revision
+  exactly. A tag's only history is its change summaries. A column added to one of the three
+  lists goes in both routines, or
+  `test_a_lists_snapshot_holds_what_the_summary_of_each_entry_added_records` fails. The
+  latest copy of the sign-off is `0028_tag_history_in_summaries.sql`, and of the summary
+  routine `0027_bilingual_organisations.sql`.
 - **Test an organisation's `abbreviation` for being there, never `national`** (`STY-272`): any
   organisation may have none. Only the Sheets adapters and the import know how a cell spells
   one (`sheetValue`, `sheet_code`). The 14 built-in organisations are written out three times
@@ -107,7 +114,9 @@ What agents delivering or reviewing this epic's stories need, beside
   reads), so change them together; a new Welsh abbreviation needs a source on the body's own
   Welsh-language site.
 - **A backfill on a lists table** (`STY-272`) runs inside `ddl.lists_backfill(table)`, which
-  lifts the change-set triggers and forced row-level security and puts both back.
+  lifts the change-set triggers and forced row-level security and puts both back. Never for
+  a tag's names or `retired_at`, whose only history is the summary it would not record
+  (`CHO-134`): change those in a `'migration'` lists change set.
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`
   and the editor's `planRoadmapPublish` run `fixtures/roadmap-merge/vectors.json`; a merge
   rule changed or added adds its vectors, and a case only the API holds, such as tags as

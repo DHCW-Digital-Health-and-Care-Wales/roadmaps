@@ -8,7 +8,8 @@ tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`,
 `roadmap_items`, `item_tags` and `item_organisations` in that or a later one, and its
 `publications` in a `'publish'`, `'unpublish'` or `'retire'` one) runs with
 `session_replication_role = 'origin'` and all triggers active through the real
-open/sign-off routines, whose lists and roadmap sign-offs store their snapshots.
+open/sign-off routines, whose roadmap sign-offs store their snapshots, unless they publish
+or unpublish, and whose lists ones do when they wrote more than tags (`CHO-134`).
 """
 
 import contextlib

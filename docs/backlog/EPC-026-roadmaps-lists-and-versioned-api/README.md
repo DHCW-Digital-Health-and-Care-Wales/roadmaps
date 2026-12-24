@@ -2,10 +2,10 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080` and `CHO-101` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`, `CHO-082`, `CHO-111`
-  and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 33 of 41 terminal. `CHO-134` and `STY-273` are selectable (`CHO-082` waits on `CHO-134`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080`, `CHO-101` and `CHO-134` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`, `CHO-082`
+  and `CHO-111` Proposed; `CHO-074` Placeholder.
+- **Progress**: 33 of 41 terminal. `CHO-082` and `STY-273` are selectable (`STY-242` waits on `STY-273`/`CHO-082`, `STY-243` waits on `CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
   Drafting API stories are done; `STY-242`–`STY-244`, `STY-252` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -272,18 +272,18 @@ Follow-up chores:
   (cap all four tenant lists — `10,000` tags and `200` each for families, categories and
   organisations — counting active and retired entries under the `'lists'` lock after
   `CHO-134`, with per-list `409` codes, typed editor outcomes, support-recourse copy and
-  non-blocking importer warnings; `Proposed`, hard-depends on `CHO-134`).
+  non-blocking importer warnings; `Proposed`, hard-depends on `CHO-134`, done).
 - [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes; ✅ Done).
 - [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
   (remove unused `republishIfPublished` and `PublishMode.IF_PUBLISHED` from `POST …/save`
   in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
-- [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
+- [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (move `tags` out of `'lists'` snapshots to `schema_version = 4` freezing `STY-272`'s
   final organisation shape once, skipping snapshots on tag-only/empty writes via
   `change_summaries` (`entity_type <> 'tag'`), revoking `roadmaps_history_definer`'s
   `tags` `SELECT`/policy, and recording the v4-only `ADR-015` amendment after `STY-272`
-  and ahead of `CHO-082`; `Proposed`, hard-depends on `STY-272`, done).
+  and ahead of `CHO-082`; ✅ Done).
 - [CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)
   (enforce Welsh displayed-name uniqueness `coalesce(name_cy, name_en)` across tenant
   lists to match English name uniqueness and `STY-272`'s abbreviation rule; `Needs
@@ -329,7 +329,7 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` →
 [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-→ `STY-272` (done) → `CHO-134` → `CHO-082` → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
+→ `STY-272` (done) → `CHO-134` (done) → `CHO-082` → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
 `FOR SHARE` membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `DEF-065`'s immutable
 `organisations.key`, `STY-272`'s optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)

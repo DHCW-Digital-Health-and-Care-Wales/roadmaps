@@ -1,10 +1,10 @@
 # CHO-082: A tenant's lists hold a bounded number of entries
 
-- **Status**: Proposed — cap all four tenant lists (`10,000` tags; `200` each for families, categories and organisations) counting active and retired entries under the `'lists'` lock after `CHO-134` moves tags off `'lists'` snapshots, with per-list `409` codes, typed editor outcomes, support-recourse en/cy copy and non-blocking importer warnings (D1–D7)
+- **Status**: Proposed — cap all four tenant lists (`10,000` tags; `200` each for families, categories and organisations) counting active and retired entries under the `'lists'` lock now that `CHO-134` has moved tags off `'lists'` snapshots, with per-list `409` codes, typed editor outcomes, support-recourse en/cy copy and non-blocking importer warnings (D1–D7)
 - **Type**: Chore
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (Done — `hold_caller_membership` runs right after `open` ahead of the cap check)
+- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (Done — `hold_caller_membership` runs right after `open` ahead of the cap check)
 - **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -16,7 +16,7 @@ included) into a `'lists'` snapshot (`O(N²)` storage). Raised by the security r
 [PR #477](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/477)
 (`STY-144`, P3) and the owner's follow-up question. Nothing has hit it.
 
-With `CHO-134` moving `tags` history out of `'lists'` snapshots into `O(1)`
+With `CHO-134` having moved `tags` history out of `'lists'` snapshots into `O(1)`
 `change_summaries`, done is a shared application-level cap across all four tenant lists —
 `10,000` tags (pure abuse ceiling) and `200` each for families, categories and
 organisations — counting active and retired entries under the `'lists'` lock with no
@@ -27,15 +27,15 @@ and Add family with English and Welsh support-recourse copy, a short `ADR-015` a
 
 ## Measurement
 
-Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`; `DEF-065` and `STY-272` updated the first
-bullet's file and organisation columns on 2026-12-24:
+Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`; `DEF-065`, `STY-272` and `CHO-134` updated the
+first bullet on 2026-12-24:
 
 - `sign_off_lists_change_set_internal`
-  (`apps/api/src/roadmaps_api/migrations/versions/0027_bilingual_organisations.sql`) builds
-  a `schema_version = 3` `'lists'` snapshot holding every row of `families`, `categories`
-  (with `key` and `position`), `organisations` (with `key`, abbreviation and short name) and `tags` for the tenant, retired rows
-  included. `CHO-134` moves `tags` off `'lists'` snapshots (`schema_version = 4`) ahead
-  of this chore so only families, categories and organisations enter snapshots.
+  (`apps/api/src/roadmaps_api/migrations/versions/0028_tag_history_in_summaries.sql`)
+  builds a `schema_version = 4` `'lists'` snapshot holding every row of `families`,
+  `categories` (with `key` and `position`) and `organisations` (with `key`, abbreviation and
+  short name) for the tenant, retired rows included, whenever one of them changes. Since
+  `CHO-134` no `tags` enter a snapshot, and a tag-only write stores none.
 - Since `STY-186` / `STY-220` / `STY-221`, `ApiRoadmapRepository.publishRoadmapChanges`
   is retired. Newly typed item tags stay private in `roadmap_scratches.payload.newTags`
   (`PUT …/scratch`, capped at `SCRATCH_MAX_LINKS = 100` per scratch, writing no `tags`
@@ -63,7 +63,7 @@ bullet's file and organisation columns on 2026-12-24:
 
 Reference snapshot-size measurements from `1fe7ba89` (tags-only `jsonb`, short synthetic
 English names, no Welsh name, PostgreSQL 18.7 `pg_column_size` — demonstrating why
-`CHO-134` must remove `tags` from `'lists'` snapshots before raising the tag ceiling to
+`CHO-134` removed `tags` from `'lists'` snapshots before raising the tag ceiling to
 `10,000`, while `200` each for families, categories and organisations stays small for
 typical short names at roughly `25–50 kB` per v4 snapshot — and roughly `0.5–1.5 MB`
 worst-case if all 600 entries carry maximum-length 300-code-point English and Welsh
@@ -171,7 +171,7 @@ and `PATCH` updates.
   `ADR-015` Option 31; an over-cap import can start higher under D7) and settles
   `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
 - **D3** (owner, 2026-12-19, grilling R2 #1a–#2a & R3 #1b, with Opus): Pair `CHO-082`
-  with hard prerequisite [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
+  with hard prerequisite [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (moving `tags` off `'lists'` snapshots into `O(1)` `change_summaries`), and set the
   global `Final` code constants to **`10,000` tags** (pure abuse ceiling) and **`200` each
   for families, categories and organisations** in a shared pure module
@@ -219,7 +219,7 @@ and `PATCH` updates.
 
 ## Out of scope
 
-- Moving `tags` out of `'lists'` snapshots into `change_summaries` ([CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md), hard prerequisite).
+- Moving `tags` out of `'lists'` snapshots into `change_summaries` ([CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md), hard prerequisite).
 - Tenant-wide tag read API and editor tag suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)) and tenant-wide tag search ([IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
 - Per-tenant runtime cap overrides via a platform operator CLI job ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md)).
 - Unified one-click removal of refused (over-limit and retired) tags from pending edits ([IDA-009](../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).

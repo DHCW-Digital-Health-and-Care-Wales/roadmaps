@@ -231,7 +231,7 @@ Audited at `ce42f6f51`:
 ## Out of scope
 
 - `pre-prod` Terraform module, network, secrets and `audit-logs` bucket
-  ([STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)).
+  ([STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)).
 - Live `pre-prod` execution proof and custom time-bound operator IAM role
   ([STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
 - ~24-hour unread `platform-operator-output` version cleanup and alerting

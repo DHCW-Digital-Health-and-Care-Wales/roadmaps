@@ -26,3 +26,8 @@ need beyond it.
   evidence (`STY-126` D2).
 - **Cloud Run checks a template without changing the service**: a v2 `services.patch`
   with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.
+- **Mocked Terraform tests pass with a dependency missing**: in `infra/envs/pre-prod/`,
+  `local.service_accounts` builds each address from strings, so a grant to `platform` or
+  `purge` needs `depends_on = [google_service_account.operations]`, and a log exclusion needs
+  one on its sink. After adding a resource, read what it waits for with `terraform graph`, on
+  a copy without the `backend` block.

@@ -1,11 +1,12 @@
-# The two secrets, each global but replicated to europe-west2 alone, since Cloud Run reads
-# no regional secret, under Google-managed encryption (STY-121 D4). Each names everyone who
-# may hold the accessor role on it: the next apply removes any other granted it by hand with
-# no condition, but not one with a condition or a wider role.
+# The database's and the sign-in client's secrets, each global but replicated to
+# europe-west2 alone, since Cloud Run reads no regional secret, under Google-managed
+# encryption (STY-121 D4). Each names everyone who may hold the accessor role on it: the next
+# apply removes any other granted it by hand with no condition, but not one with a condition
+# or a wider role.
 
 locals {
   secret_readers = {
-    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate"]
+    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate", "platform"]
     google-client-secret = ["editor-runtime"]
   }
 }
@@ -32,6 +33,8 @@ resource "google_secret_manager_secret_iam_binding" "readers" {
   secret_id = google_secret_manager_secret.this[each.key].id
   role      = "roles/secretmanager.secretAccessor"
   members   = [for name in each.value : "serviceAccount:${local.service_accounts[name]}"]
+
+  depends_on = [google_service_account.operations]
 }
 
 # The certificate authority of this one database server, which is public, unlike the

@@ -45,7 +45,7 @@ run "with_no_image_no_api_code_is_planned" {
   command = plan
 
   assert {
-    condition     = length(module.service) == 0 && length(google_cloud_run_v2_job.migrate) == 0
+    condition     = length(module.service) == 0 && length(google_cloud_run_v2_job.migrate) == 0 && length(module.platform_operator) == 0
     error_message = "Before Phase 1 sign-off the stack plans nothing that runs the API (STY-120 D2)."
   }
 }
@@ -96,11 +96,35 @@ run "each_login_and_secret_reader_is_named" {
         "serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com",
         "serviceAccount:pre-prod-public-runtime@example-project.iam.gserviceaccount.com",
         "serviceAccount:pre-prod-migrate@example-project.iam.gserviceaccount.com",
+        "serviceAccount:pre-prod-platform@example-project.iam.gserviceaccount.com",
       ])
       google-client-secret = toset(["serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com"])
     }
-    error_message = "The editor alone reads the sign-in client's secret; the platform and purge accounts read neither."
+    error_message = "The editor alone reads the sign-in client's secret, and the purge account reads neither."
   }
+}
+
+run "what_default_leaves_out_the_audit_bucket_takes" {
+  command = plan
+
+  assert {
+    condition     = google_logging_project_sink.audit.filter == google_logging_project_exclusion.audit.filter
+    error_message = "Whatever _Default leaves out, the audit-logs bucket keeps (STY-260 D5). To keep more, add to the sink with OR alone: Google reads `a OR b AND c` as `(a OR b) AND c`."
+  }
+  assert {
+    condition     = length(google_logging_log_view_iam_binding.audit_readers.members) == 0
+    error_message = "With nobody named, nobody has a standing right to read them."
+  }
+}
+
+run "an_audit_reader_that_is_everyone_is_refused" {
+  command = plan
+
+  variables {
+    audit_log_readers = ["domain:example.com"]
+  }
+
+  expect_failures = [var.audit_log_readers]
 }
 
 run "the_migration_comes_before_the_services" {
@@ -180,6 +204,55 @@ run "each_service_takes_its_own_settings" {
     condition     = local.services.roadmaps-public.vpc.subnetwork == "the isolated subnet" && local.services.roadmaps-public.vpc.egress == "ALL_TRAFFIC"
     error_message = "The public read sends everything through the isolated subnet (STY-120 D13)."
   }
+}
+
+run "the_platform_operator_jobs_take_their_own_login" {
+  command = plan
+
+  variables {
+    migration_image   = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    platform_image    = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    editor_host       = "editor.example"
+    google_allowed_hd = "example.com"
+  }
+
+  assert {
+    condition = output.platform_config == {
+      database_url           = "postgresql+psycopg://pre-prod-platform%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+      editor_origin          = "https://editor.example"
+      google_allowed_hd      = "example.com"
+      operator_output_secret = "projects/example-project/secrets/platform-operator-output"
+    }
+    error_message = "The jobs log in as the platform account, open links on the editor's host, and a plan shows it all."
+  }
+  assert {
+    condition     = length(module.service) == 0
+    error_message = "The jobs need the migration, not the services."
+  }
+}
+
+run "platform_operator_jobs_with_no_migration_are_refused" {
+  command = plan
+
+  variables {
+    platform_image    = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    editor_host       = "editor.example"
+    google_allowed_hd = "example.com"
+  }
+
+  expect_failures = [var.platform_image]
+}
+
+run "platform_operator_jobs_with_a_setting_missing_are_refused" {
+  command = plan
+
+  variables {
+    migration_image = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    platform_image  = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    editor_host     = "editor.example"
+  }
+
+  expect_failures = [var.platform_image]
 }
 
 run "services_with_no_migration_are_refused" {

@@ -37,7 +37,7 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   the project's ID and the environment's name, and `pre-prod.tfvars.json` the project's
   ID, the images as the verified copy printed them, both host names, the Google
   sign-in client's ID, admitted domains and secret version, never the secret, and the
-  edge's rate limits, emergency rules and request-log readers. For
+  edge's rate limits, emergency rules, and request-log and audit-log readers. For
   `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's private governance record
   until bootstrap creates that project's config bucket, then transfer it there with
   operator-only access. Operators write the config bucket; `dev-infra-apply` and
@@ -817,21 +817,22 @@ first deployment still waits for Phase 1 sign-off.
 ## Set up `pre-prod`'s network, database and services
 
 [`infra/envs/pre-prod/`](../../infra/envs/pre-prod/) holds the network, PostgreSQL, the
-secrets, the migration's job, the two services and the load balancer in front of them. An operator applies it by hand, under
-the host, account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod),
-whose policy check and stack come first. It goes in four stages, each finished before
-the next:
+secrets, the audit logs, the migration's job, the two services, the load balancer in front
+of them and the platform operator jobs. An operator applies it by hand, under the host,
+account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod), whose policy
+check and stack come first. It goes in five stages, each finished before the next:
 
-| Stage                                           | Private variables it adds                                                                                          | Waits for                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| 1. Apply the network, database and secrets      | `project_id`                                                                                                       | The bootstrap                |
-| 2. [Set up the database](#set-up-the-database)  | None                                                                                                               | Phase 1 sign-off             |
-| 3. Apply the migration's job, then run it       | `migration_image`                                                                                                  | A verified copy of the image |
-| 4. Apply the services and [the edge](#the-edge) | `service_image`, `editor_host`, `public_host`, the three `google_` settings the services require and `rate_limits` | A migration that succeeded   |
+| Stage                                                                          | Private variables it adds                                                                                          | Waits for                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 1. Apply the network, database, secrets and [audit logs](#read-the-audit-logs) | `project_id`                                                                                                       | The bootstrap                |
+| 2. [Set up the database](#set-up-the-database)                                 | None                                                                                                               | Phase 1 sign-off             |
+| 3. Apply the migration's job, then run it                                      | `migration_image`                                                                                                  | A verified copy of the image |
+| 4. Apply the services and [the edge](#the-edge)                                | `service_image`, `editor_host`, `public_host`, the three `google_` settings the services require and `rate_limits` | A migration that succeeded   |
+| 5. Apply [the platform operator jobs](#apply-the-platform-operator-jobs)       | `platform_image`                                                                                                   | A migration that succeeded   |
 
-Terraform refuses `service_image` without `migration_image`, but cannot tell whether the
-migration ran, so check that yourself. It also refuses any image outside this project's own
-repository, and any run while an organisation policy is not enforced.
+Terraform refuses `service_image` and `platform_image` without `migration_image`, but cannot
+tell whether the migration ran, so check that yourself. It also refuses any image outside
+this project's own repository, and any run while an organisation policy is not enforced.
 
 ### Apply `infra/envs/pre-prod/`
 
@@ -839,13 +840,14 @@ repository, and any run while an organisation policy is not enforced.
    `roles/orgpolicy.policyViewer`, `roles/storage.objectAdmin` on the
    `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config` buckets,
    `roles/compute.networkAdmin`, `roles/compute.securityAdmin`, `roles/cloudsql.admin`,
-   `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin` and
-   `roles/resourcemanager.projectIamAdmin`. A plan reads all that earlier stages made, so
-   each stage's own roles are needed in every later apply too. Stage 3 adds
-   `roles/run.admin`, `roles/logging.viewer`, `roles/artifactregistry.reader` on the
-   `roadmaps` repository, and `roles/iam.serviceAccountUser` on the three runtime accounts
-   alone. Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
-   `roles/certificatemanager.owner`, `roles/dns.admin` and `roles/logging.admin`.
+   `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
+   `roles/resourcemanager.projectIamAdmin` and `roles/logging.admin`. A plan reads all that
+   earlier stages made, so each stage's own roles are needed in every later apply too.
+   Stage 3 adds `roles/run.admin`, `roles/artifactregistry.reader` on the `roadmaps`
+   repository, and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
+   Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
+   `roles/certificatemanager.owner` and `roles/dns.admin`. Stage 5 adds
+   `roles/iam.roleAdmin`, and `roles/iam.serviceAccountUser` on the `platform` account.
 2. **Review and apply one saved plan**:
 
    ```bash
@@ -874,14 +876,31 @@ repository, and any run while an organisation policy is not enforced.
    )
    ```
 
-   Refuse any deletion or replacement. Stage 1 makes one network with two subnets, two
-   firewall rules and Cloud SQL's private range; one database server with one database
-   and five logins; two service accounts; five `roles/cloudsql.instanceUser` grants; two
-   secrets, each with its readers; and the audit configuration of Secret Manager and
-   Cloud SQL. It makes no Cloud Run service or job. Stage 3 adds `api-migrate` alone,
-   and stage 4 `roadmaps`, `roadmaps-public` and [the edge](#the-edge).
+   Refuse any deletion or replacement but
+   [the one stage 5 allows](#apply-the-platform-operator-jobs). Stage 1 makes one network
+   with two subnets, two firewall rules and Cloud SQL's private range; one database server
+   with one database and five logins; two service accounts; five
+   `roles/cloudsql.instanceUser` grants; two secrets, each with its readers, and one
+   version, the database's certificate authority; the audit configuration of Secret Manager,
+   Cloud SQL and Cloud Run; and one log bucket, one sink, one exclusion and the list of the
+   bucket's standing readers, which may be empty. It makes no Cloud Run service or job.
+   Stage 3 adds `api-migrate` alone, stage 4 `roadmaps`, `roadmaps-public` and
+   [the edge](#the-edge), and stage 5 the platform operator jobs.
 
-3. **In stage 3, run the migration**, and go no further unless the command succeeds, which
+3. **Check that the network has no way to the internet**, after stage 1 and before stage 5.
+   This lists nothing:
+
+   ```sh
+   gcloud compute routes list --project="$PROJECT_ID" \
+     --filter='network~"/roadmaps$" AND destRange="0.0.0.0/0"'
+   ```
+
+   Google leaves out the default route only as it makes a network, so one made before
+   `STY-260` keeps it, whatever the plan says. Delete it with
+   `gcloud compute routes delete <name> --project="$PROJECT_ID"`, check again, and log it
+   under [Changes made by hand](#changes-made-by-hand).
+
+4. **In stage 3, run the migration**, and go no further unless the command succeeds, which
    it does only once the job has logged `migrate.done`:
 
    ```sh
@@ -891,7 +910,7 @@ repository, and any run while an organisation policy is not enforced.
    A refused login looks like a slow network: either is retried for about three minutes,
    each try logged as `database.connect_retried`.
 
-4. **Close access even on failure**, as the bootstrap's last step does.
+5. **Close access even on failure**, as the bootstrap's last step does.
 
 ### Set up the database
 
@@ -904,9 +923,9 @@ API, which reaches a private server from outside, is on.
 **The administrator is that one operator**, named with the time and reason in DHCW's
 private governance record. Cloud SQL's Admin Activity audit logs, which are always on,
 record who turned the Data API on and off. Its Data Access audit logs, which stage 1
-turns on, record who made and removed the login and each request to the Data API. The
-SQL itself is the file at the commit the session ran from, and the output is kept
-privately.
+turns on and sends to [a bucket of their own](#read-the-audit-logs), record who made and
+removed the login and each request to the Data API. The SQL itself is the file at the commit
+the session ran from, and the output is kept privately.
 
 1. **Grant the operator** `roles/cloudsql.admin`, `roles/cloudsql.instanceUser` and
    `roles/logging.privateLogViewer`, each expiring within two hours.
@@ -1003,14 +1022,18 @@ privately.
 4. **Take the clean backup**, once step 3 is confirmed and before any migration
    (`STY-264` S3):
    `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`.
-5. **Read the session back** from the audit logs, which can take some minutes to arrive.
-   Every line names the operator. There is at least one for each request, for each change to
-   a login, and for turning the Data API on and then off (`instances.update`):
+5. **Read the session back** from the audit logs, which can take some minutes to arrive and
+   are in two places. Every line names the operator. The first command has at least one line
+   for each time the Data API was turned on or off, which step 3 has already shown to be off,
+   and the second at least one for each request and for each change to a login:
 
    ```sh
-   gcloud logging read --project="$PROJECT_ID" --freshness=3h \
-     --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)' \
-     'protoPayload.methodName=("cloudsql.instances.update" OR "cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
+   columns='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)'
+   gcloud logging read --project="$PROJECT_ID" --freshness=3h --format="$columns" \
+     'log_id("cloudaudit.googleapis.com/activity") AND protoPayload.methodName="cloudsql.instances.update"'
+   gcloud logging read --project="$PROJECT_ID" --freshness=3h --format="$columns" \
+     --bucket=audit-logs --location="$REGION" --view=_AllLogs \
+     'protoPayload.methodName=("cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
    ```
 
 6. Remove every grant, and log the session under
@@ -1091,8 +1114,8 @@ Data API reads it only from a regional secret:
    `iap.googleapis.com` off again, and remove every grant. With
    `--project="$PROJECT_ID"` on each, confirm that `gcloud compute instances list` and
    `gcloud compute disks list` are empty, that `gcloud compute firewall-rules list`
-   shows only `allow-cloud-sql` and `deny-egress`, and that no one holds
-   `roles/iap.tunnelResourceAccessor`.
+   shows only `allow-cloud-sql`, `deny-egress` and, after stage 5,
+   `allow-secret-manager-vip`, and that no one holds `roles/iap.tunnelResourceAccessor`.
 
 ### Set or rotate the Google sign-in secret
 
@@ -1154,8 +1177,119 @@ redirect URI is `https://<editor host>/api/v1/auth/callback/google`.
    and destroy the other. Neither can be undone.
 
 **If a secret may have leaked**, turn it off on the client first. New sign-ins fail until
-step 4 finishes, while people already signed in stay signed in. Then read the audit logs
-for any reader but the editor's account, and tell the owner privately.
+step 4 finishes, while people already signed in stay signed in. Then read
+[the audit logs](#read-the-audit-logs) for any reader but the editor's account, and tell the
+owner privately. They go back 30 days:
+
+```sh
+gcloud logging read --project="$PROJECT_ID" --freshness=30d \
+  --bucket=audit-logs --location="$REGION" --view=_AllLogs \
+  --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.resourceName)' \
+  'protoPayload.methodName:"AccessSecretVersion" AND protoPayload.resourceName:"/secrets/google-client-secret/"'
+```
+
+### Apply the platform operator jobs
+
+[`infra/modules/platform-operator/`](../../infra/modules/platform-operator/) makes the seven
+jobs that create a tenant, invite its first Admin and act on a person (ADR-019), each running
+one command. `STY-261` runs them live for the first time, and `STY-270` adds how to start one.
+
+1. **Before the apply**, check that `api-migrate` has succeeded from a `migration_image` that
+   holds every database revision `platform_image` needs. The simplest way is to give both the
+   same image. Check too that the network has
+   [no way to the internet](#apply-infraenvspre-prod).
+2. **[Apply](#apply-infraenvspre-prod)** with `platform_image` set, keeping your grants
+   until step 4 unless it fails. A first plan makes:
+   - one subnet, one route, one firewall rule, and one private DNS zone with one record,
+     which together open the way to Secret Manager. Only its name resolves there, but the
+     route and rule admit Google's whole restricted API address, where other Google APIs
+     answer too, in any project: an accepted risk (`STY-260` D4);
+   - two secrets, `platform-config`, with one version, and `platform-operator-output`, with
+     none, and five lists of who holds a role on them, three of them empty;
+   - one custom role, `roadmapsPlatformOutputReader`;
+   - seven jobs, and the `platform_config` output, which shows what `platform-config` holds.
+
+   If Google refuses a job because its account cannot read a secret, the grant made moments
+   before has not taken effect yet: wait a few minutes, then plan and apply again.
+
+3. **Check who could read or add to the two secrets, or start a job**, before the first run
+   and in each access review. Run the three commands of
+   [step 1 for the sign-in secret](#set-or-rotate-the-google-sign-in-secret), the first for
+   each of the two, and look for both kinds of role in every answer:
+
+   | Secret                     | Who may always read it (`secretmanager.versions.access`) | Who may always add to it (`secretmanager.versions.add`) |
+   | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+   | `platform-config`          | The `platform` account alone                             | Nobody                                                  |
+   | `platform-operator-output` | Nobody                                                   | The `platform` account alone                            |
+
+   The second secret holds invitation links and people's details, and whoever adds to it can
+   forge one. Besides step 1's roles, `roles/secretmanager.secretVersionAdder`,
+   `roles/secretmanager.secretVersionManager`, `roles/secretmanager.editor`, `roles/editor`
+   and `roles/writer` can add. Terraform removes only some of these, only on the secret
+   itself, and only a grant with no condition.
+
+   Look too, in the answers for the project and above it and on each job, for who could
+   already start or change one: any role for which `gcloud iam roles describe` lists
+   `run.jobs.run`, `run.jobs.runWithOverrides` or `run.jobs.update`, such as
+   `roles/run.admin`, `roles/run.developer`, `roles/run.invoker` and
+   `roles/run.jobsExecutor`. Terraform makes no grant on a job and removes none:
+
+   ```sh
+   (
+     set -eu
+     for job in create-tenant invite-admin revoke-invitation lookup-person disable-person \
+       enable-person remove-identity; do
+       echo "roadmaps-$job"
+       gcloud run jobs get-iam-policy "roadmaps-$job" --project="$PROJECT_ID" \
+         --region="$REGION" --format=json
+     done
+     echo 'ALL SEVEN JOBS READ'
+   )
+   ```
+
+   It stops at the first job it cannot read, so go on only if it ends with
+   `ALL SEVEN JOBS READ`. Report any other standing holder of any of these rights to the
+   owner privately, and start no job until the owner has had it removed or accepted it.
+
+4. **Remove every grant made for the apply**, as its last step does, and before testing what
+   an operator who only starts jobs may do, or the test proves nothing.
+
+**When `editor_host`, `google_allowed_hd` or the database's address changes on purpose**, the
+plan replaces `platform-config`'s version, making the new one before it destroys the old, and
+updates all seven jobs to name it. This is the one replacement to accept, and only when the
+`platform_config` output shows the change you meant.
+
+**To turn the jobs off**, take away every right to start them that step 3 finds, on the jobs
+themselves, the project and above it. Setting `platform_image` back to null fails, since the
+jobs are protected from deletion.
+
+### Read the audit logs
+
+Data Access audit logs, which say who read a secret, sent the database SQL through the Data
+API, started a Cloud Run job, used the state and config buckets or pushed an image, go to the
+`audit-logs` bucket in `europe-west2`, for 30 days, and never to `_Default`. An entry for a
+started job may hold the arguments typed, an email address among them. Admin Activity audit
+logs, such as a change to a grant, stay in Google's own `_Required` bucket.
+
+`audit_log_readers` names whoever may always read them, and is empty by default. Grant anyone
+else time-limited access as for [the request logs](#read-the-request-logs), with
+`--bucket=audit-logs`. This shows who started which job:
+
+```sh
+gcloud logging read --project="$PROJECT_ID" --freshness=1d \
+  --bucket=audit-logs --location="$REGION" --view=_AllLogs \
+  --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.resourceName)' \
+  'protoPayload.methodName:"Jobs.RunJob"'
+```
+
+**Check who could read them** after stage 1 and in each access review. List the view's own
+readers, then look for any role that holds `logging.views.access` on the project or above it,
+as for the request logs, which the same roles read:
+
+```sh
+gcloud logging views get-iam-policy _AllLogs --bucket=audit-logs \
+  --location="$REGION" --project="$PROJECT_ID"
+```
 
 ## The edge
 

@@ -1,17 +1,17 @@
 # STY-260: `pre-prod` platform operator Cloud Run Jobs Terraform and `audit-logs` bucket
 
-- **Status**: Proposed — grilled (2026-12-23, R1–R2 with Opus & Astra); Python operator
-  wrapper split to `STY-270`
+- **Status**: Done — delivered in code; first applied live by `STY-264` (stage 1) and
+  `STY-261` (stage 5)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
-  [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
-  [STY-257](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
-  [STY-104](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
-  [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
-  [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
+  [STY-254](STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md) (hard),
+  [STY-256](STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
+  [STY-257](STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
+  [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md) (hard),
+  [STY-263](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md) (hard),
+  [STY-259](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
   §Platform operators, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020,
   ADR-021
@@ -223,7 +223,7 @@ which `deletion_protection` refuses) is the off-switch.
   and giving `STY-122` an identical security boundary for `prod`.
 - **D8** (owner, 2026-12-23, grilling R2 #2a, with Copilot Astra 6.3 & Opus; settles Q3 /
   D2): split the operator wrapper into
-  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) as a stdlib-only
+  [STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) as a stdlib-only
   Python script (`infra/scripts/run_platform_job.py`), keeping `STY-260` focused on the
   Terraform module, `audit-logs` bucket, mocked tests and provisioning runbook.
 
@@ -255,12 +255,82 @@ Audited at `ce42f6f51`:
 ## Out of scope
 
 - Python operator wrapper (`infra/scripts/run_platform_job.py`) and invocation/recovery
-  runbook ([STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md)).
+  runbook ([STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md)).
 - Live `pre-prod` apply, CLI/CDN `200` proof, DPIA audit-log check and clean baseline reset
-  ([STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
+  ([STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
 - ~24-hour unread `platform-operator-output` cleanup/alerting and widening/locking
-  `audit-logs` to two years ([STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md)).
+  `audit-logs` to two years ([STY-267](../../EPC-023-hosting-and-infrastructure-security/STY-267-pre-prod-retention-purges-and-locked-audit-export.md)).
 - Operator start-right governance (PAM vs two-person IAM) and security alerting
-  ([STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md)).
+  ([STY-268](../../EPC-023-hosting-and-infrastructure-security/STY-268-pre-prod-security-alerts-and-operator-start-rights.md)).
 - `prod` instantiation of `infra/modules/platform-operator/`
-  ([STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)).
+  ([STY-122](../../EPC-023-hosting-and-infrastructure-security/STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)).
+
+## Delivery
+
+### Departures
+
+- **S4's own-repository digest check sits on the module's `image`** (agent), as `service_image`'s
+  does on its own module, so `prod` takes it too. The missing settings are refused on
+  `var.platform_image` itself.
+- **`audit_log_readers` can name a standing reader** (agent), people and groups alone, as
+  `request_log_readers` does. It is empty by default, as S2 asks.
+- **The configuration is shown by an output of the module and of the stack** (agent), over
+  `terraform_data`: a plan shows only the stack's own outputs, and the stack's test reads it.
+- **The jobs depend on everything else the module makes** (agent, quality review), so setting
+  `platform_image` back to null is refused at the jobs before their network path or secrets go.
+- **The exclusion from `_Default` waits for the sink** (agent, correctness and security
+  reviews), so an apply that fails partway duplicates audit logs rather than losing them.
+  `request-logs.tf`, which S2 leaves alone, has the same gap: `CHO-145`.
+- **The runbook also checks who may add to the two secrets, and who may already start or change
+  a job** (agent, correctness and security reviews), beside S5's check of who may read them:
+  `roles/editor` can add a version and not read one. Which start rights to give is `STY-268`'s.
+- **`roles/logging.viewer` left stage 3's list** (agent), since stage 1's `roles/logging.admin`
+  now includes it.
+- **Trivy's all-log-types check (`AVD-GCP-0079`) is off for Cloud Run's audit configuration**
+  (agent), which D5 limits to `DATA_WRITE`, as it is for `dev`'s IAP.
+
+### Contract for dependents
+
+- [STY-264](../../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): its
+  first stage is the first to send Google a role binding with no members, on the
+  `audit-logs` view. The provider sends one as it is, and Google does not say whether it takes
+  it. Stage 5's three on `platform-operator-output` and the edge's one rest on the same answer.
+- [STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md): follow the
+  runbook's _Apply the platform operator jobs_. Only a live run can show that Direct VPC
+  egress resolves the private zone and reaches Secret Manager with no default route, that an
+  egress rule's source range binds Cloud Run, that Cloud Run takes both mounts, and what a
+  `RunJob` entry in `audit-logs` holds. Google's audit page also lists `RunJob` under system
+  events, which stay in `_Required`, where every `roles/logging.viewer` can read them: check
+  whether that copy holds the arguments typed too.
+- [STY-265](../../EPC-023-hosting-and-infrastructure-security/STY-265-pre-prod-change-control-and-approved-promotion.md): Google lists
+  `roles/cloudbuild.builds.builder` among the roles that hold `logging.views.access`, which
+  would let a promotion account read both restricted buckets. Confirm it before granting one.
+- [STY-267](../../EPC-023-hosting-and-infrastructure-security/STY-267-pre-prod-retention-purges-and-locked-audit-export.md): widen
+  `google_logging_project_sink.audit`'s filter alone in `infra/envs/pre-prod/audit-logs.tf`,
+  with `OR` only: Google binds `OR` before `AND`, so a later `AND` would narrow the whole. The
+  test holds the two filters equal, so change it to hold that the exclusion's filter is still
+  a branch of its own. Set the retention and lock on the bucket beside them, and add `purge` to
+  the readers in `secrets.tf`. Reads of the bucket itself are not logged.
+- [STY-268](../../EPC-023-hosting-and-infrastructure-security/STY-268-pre-prod-security-alerts-and-operator-start-rights.md): an operator's
+  read right is `projects/<project>/roles/roadmapsPlatformOutputReader` on
+  `platform-operator-output`, always with a condition: the next apply removes one without.
+  Grant start rights on each job, never on the project, where they would reach `api-migrate`,
+  whose database account and environment are the migration's.
+- [STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md): the jobs carry the
+  seven names S4 lists, in `europe-west2`. Its runbook section follows _Apply the platform
+  operator jobs_.
+- [STY-122](../../EPC-023-hosting-and-infrastructure-security/STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md):
+  the module takes a network that has no default route and denies egress, a `/26` for its own
+  subnet, and an account that can already read the certificate authority's secret. `prod`'s
+  stack must output the module's `config` too, or its plans hide a change to it, and needs
+  its own `audit-logs.tf`, which is not in the module.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/modules/platform-operator/tests/platform_operator.tftest.hcl` (`the_subnet_reaches_secret_manager_alone`, and each job's subnet and egress); `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`through_the_network_everything_reaches_postgresql_alone`, unchanged); the network's setting is read in `network.tf` |
+| S2 ✅    | `pre_prod.tftest.hcl` (`what_default_leaves_out_the_audit_bucket_takes`, `an_audit_reader_that_is_everyone_is_refused`); the bucket and audit types are read in `audit-logs.tf`; `infra/modules/edge/` is unchanged                                                                                                       |
+| S3 ✅    | `platform_operator.tftest.hcl` (`a_job_reads_two_pinned_files`, `the_jobs_write_an_output_that_nobody_may_keep_reading`); `pre_prod.tftest.hcl` (`each_login_and_secret_reader_is_named`, `the_platform_operator_jobs_take_their_own_login`)                                                                              |
+| S4 ✅    | `platform_operator.tftest.hcl` (each job's command, runs, mounts and refused images); `pre_prod.tftest.hcl` (nothing planned without an image, refused missing settings)                                                                                                                                                  |
+| S5 ✅    | the runbook's _Set up `pre-prod`'s network, database and services_, _Apply the platform operator jobs_ and _Read the audit logs_; `build/public-identifiers.test.ts`                                                                                                                                                      |

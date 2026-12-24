@@ -1212,8 +1212,8 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    If Google refuses a job because its account cannot read a secret, the grant made moments
    before has not taken effect yet: wait a few minutes, then plan and apply again.
 
-3. **Check who could read or add to the two secrets**, before the first run and in each
-   access review. Run the three commands of
+3. **Check who could read or add to the two secrets, or start a job**, before the first run
+   and in each access review. Run the three commands of
    [step 1 for the sign-in secret](#set-or-rotate-the-google-sign-in-secret), the first for
    each of the two, and look for both kinds of role in every answer:
 
@@ -1226,8 +1226,13 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    forge one. Besides step 1's roles, `roles/secretmanager.secretVersionAdder`,
    `roles/secretmanager.secretVersionManager`, `roles/secretmanager.editor`, `roles/editor`
    and `roles/writer` can add. Terraform removes only some of these, only on the secret
-   itself, and only a grant with no condition. Report any other standing holder to the owner
-   privately, and start no job until the owner has had the right removed or accepted it.
+   itself, and only a grant with no condition.
+
+   Look too, in the answers for the project and above it, for who could already start or
+   change the jobs: any role for which `gcloud iam roles describe` lists `run.jobs.run` or
+   `run.jobs.update`, such as `roles/run.admin`, `roles/run.developer`, `roles/run.invoker`
+   and `roles/run.jobsExecutor`. Report any other standing holder of any of these rights to
+   the owner privately, and start no job until the owner has had it removed or accepted it.
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing.
@@ -1237,8 +1242,8 @@ plan replaces `platform-config`'s version, making the new one before it destroys
 updates all seven jobs to name it. This is the one replacement to accept, and only when the
 `platform_config` output shows the change you meant.
 
-**To turn the jobs off**, take away the right to start them. Setting `platform_image` back to
-null fails, since the jobs are protected from deletion.
+**To turn the jobs off**, take away every right to start them that step 3 finds. Setting
+`platform_image` back to null fails, since the jobs are protected from deletion.
 
 ### Read the audit logs
 

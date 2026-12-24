@@ -1,8 +1,8 @@
 # The platform operator commands (ADR-019), each a job of its own, so a right to start one
-# starts no other. Whoever may start a job may override its arguments and environment, never
-# its image, command or mounted files, so a job sets no environment and no arguments of its
-# own: the command refuses any variable Cloud Run and the image do not set
-# (apps/api/src/roadmaps_api/platform/launch.py).
+# starts no other. Whoever may start a job may override its arguments, environment, task count
+# and timeout, never its image, command or mounted files, so a job sets no environment and no
+# arguments of its own: the command refuses more than one task, and any variable Cloud Run and
+# the image do not set (apps/api/src/roadmaps_api/platform/launch.py).
 
 resource "google_cloud_run_v2_job" "this" {
   for_each = toset([

@@ -281,8 +281,9 @@ Audited at `ce42f6f51`:
 - **The exclusion from `_Default` waits for the sink** (agent, correctness and security
   reviews), so an apply that fails partway duplicates audit logs rather than losing them.
   `request-logs.tf`, which S2 leaves alone, has the same gap: `CHO-145`.
-- **The runbook also checks who may add to the two secrets** (agent, correctness review),
-  beside S5's check of who may read them: `roles/editor` can add a version and not read one.
+- **The runbook also checks who may add to the two secrets, and who may already start or change
+  a job** (agent, correctness and security reviews), beside S5's check of who may read them:
+  `roles/editor` can add a version and not read one. Which start rights to give is `STY-268`'s.
 - **`roles/logging.viewer` left stage 3's list** (agent), since stage 1's `roles/logging.admin`
   now includes it.
 - **Trivy's all-log-types check (`AVD-GCP-0079`) is off for Cloud Run's audit configuration**
@@ -299,7 +300,8 @@ Audited at `ce42f6f51`:
   egress resolves the private zone and reaches Secret Manager with no default route, that an
   egress rule's source range binds Cloud Run, that Cloud Run takes both mounts, and what a
   `RunJob` entry in `audit-logs` holds. Google's audit page also lists `RunJob` under system
-  events, which stay in `_Required`.
+  events, which stay in `_Required`, where every `roles/logging.viewer` can read them: check
+  whether that copy holds the arguments typed too.
 - [STY-265](../../EPC-023-hosting-and-infrastructure-security/STY-265-pre-prod-change-control-and-approved-promotion.md): Google lists
   `roles/cloudbuild.builds.builder` among the roles that hold `logging.views.access`, which
   would let a promotion account read both restricted buckets. Confirm it before granting one.

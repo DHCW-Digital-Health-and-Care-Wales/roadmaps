@@ -13,12 +13,14 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.services.families import FAMILY_CONFLICTS
+from roadmaps_api.services.organisations import ORGANISATION_CONFLICTS
 from roadmaps_api.services.roadmaps import ROADMAP_CONFLICTS
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
+    Refusal,
     answering_conflicts,
-    unique_violation_code,
+    unique_violation_refusal,
 )
 
 
@@ -48,6 +50,14 @@ def _violation(worker_admin: psycopg.Connection, constraint: str) -> IntegrityEr
         (FAMILY_CONFLICTS, "pk_families", ErrorCode.IDEMPOTENCY_CONFLICT),
         (FAMILY_CONFLICTS, "uq_families_tenant_id_id", ErrorCode.IDEMPOTENCY_CONFLICT),
         (FAMILY_CONFLICTS, "uq_categories_tenant_id_name_en_key", None),
+        (
+            ORGANISATION_CONFLICTS,
+            "uq_organisations_tenant_id_name_en_key",
+            ErrorCode.ORGANISATION_NAME_TAKEN,
+        ),
+        (ORGANISATION_CONFLICTS, "pk_organisations", ErrorCode.IDEMPOTENCY_CONFLICT),
+        (ORGANISATION_CONFLICTS, "uq_organisations_tenant_id_id", ErrorCode.IDEMPOTENCY_CONFLICT),
+        (ORGANISATION_CONFLICTS, "uq_organisations_tenant_id_key", None),
     ],
 )
 def test_a_unique_violation_is_classified_by_its_constraint_name(
@@ -56,10 +66,12 @@ def test_a_unique_violation_is_classified_by_its_constraint_name(
     constraint: str,
     expected: ErrorCode | None,
 ) -> None:
-    assert unique_violation_code(_violation(worker_admin, constraint), codes) == expected
+    refusal = unique_violation_refusal(_violation(worker_admin, constraint), codes)
+
+    assert refusal == (None if expected is None else Refusal(expected))
 
 
-@pytest.mark.parametrize("codes", [ROADMAP_CONFLICTS, FAMILY_CONFLICTS])
+@pytest.mark.parametrize("codes", [ROADMAP_CONFLICTS, FAMILY_CONFLICTS, ORGANISATION_CONFLICTS])
 def test_each_write_s_table_answers_a_reused_key_as_every_write_does(codes: ConflictCodes) -> None:
     assert codes.items() >= IDEMPOTENCY_CONFLICTS.items()
 
@@ -77,9 +89,8 @@ def test_each_write_s_table_answers_a_reused_key_as_every_write_does(codes: Conf
 def test_a_violation_naming_no_constraint_is_a_reused_key(
     error: psycopg.Error, expected: ErrorCode | None
 ) -> None:
-    assert (
-        unique_violation_code(IntegrityError("SELECT", {}, error), IDEMPOTENCY_CONFLICTS)
-        == expected
+    assert unique_violation_refusal(IntegrityError("SELECT", {}, error), IDEMPOTENCY_CONFLICTS) == (
+        None if expected is None else Refusal(expected)
     )
 
 
@@ -100,3 +111,18 @@ def test_a_classified_violation_is_refused_with_its_code_and_any_other_re_raised
         None,
     )
     assert raised.value is unknown
+
+
+@pytest.mark.parametrize("language", ["en", "cy"])
+def test_an_abbreviation_in_use_is_refused_naming_its_language(
+    worker_admin: psycopg.Connection, language: str
+) -> None:
+    taken = _violation(worker_admin, f"uq_organisations_tenant_id_abbreviation_{language}_key")
+
+    with pytest.raises(ApiError) as refused, answering_conflicts(ORGANISATION_CONFLICTS):
+        raise taken
+
+    assert (refused.value.code, refused.value.params) == (
+        ErrorCode.ORGANISATION_ABBREVIATION_TAKEN,
+        {"language": language},
+    )

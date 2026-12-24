@@ -5,6 +5,7 @@ ADR-017 _STY-128 amendments_: by SQLSTATE and constraint name, never the error's
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from typing import Final, cast
 
 import psycopg
@@ -13,7 +14,16 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.errors import ApiError, ErrorCode
 
-type ConflictCodes = Mapping[str | None, ErrorCode]
+
+@dataclass(frozen=True)
+class Refusal:
+    """A code whose `params` say more of the refusal, such as which language's text is in use."""
+
+    code: ErrorCode
+    params: Mapping[str, str] = field(default_factory=dict)
+
+
+type ConflictCodes = Mapping[str | None, ErrorCode | Refusal]
 """A write's answer to each unique violation, by constraint name; `None` names none."""
 
 # Every write that opens a change set under the caller's `Idempotency-Key` answers these
@@ -26,8 +36,8 @@ IDEMPOTENCY_CONFLICTS: Final[ConflictCodes] = {
 }
 
 
-def unique_violation_code(error: IntegrityError, codes: ConflictCodes) -> ErrorCode | None:
-    """The code `codes` gives the violated constraint, or `None` if it is the code's fault.
+def unique_violation_refusal(error: IntegrityError, codes: ConflictCodes) -> Refusal | None:
+    """The refusal `codes` gives the violated constraint, or `None` if it is the code's fault.
 
     `None` is the key of a unique violation naming no constraint, as a change-set routine
     raises for a key reused with another request.
@@ -36,19 +46,20 @@ def unique_violation_code(error: IntegrityError, codes: ConflictCodes) -> ErrorC
     cause = cast("psycopg.Error", error.orig)
     if not isinstance(cause, pg_errors.UniqueViolation):
         return None
-    return codes.get(cause.diag.constraint_name)
+    answer = codes.get(cause.diag.constraint_name)
+    return Refusal(answer) if isinstance(answer, ErrorCode) else answer
 
 
 @contextmanager
 def answering_conflicts(codes: ConflictCodes) -> Generator[None]:
-    """Refuses a unique violation `codes` names with its code; re-raises any other.
+    """Refuses a unique violation `codes` names as it says; re-raises any other.
 
     Enter it before the write's session, so the session has rolled back first.
     """
     try:
         yield
     except IntegrityError as error:
-        code = unique_violation_code(error, codes)
-        if code is None:
+        refusal = unique_violation_refusal(error, codes)
+        if refusal is None:
             raise
-        raise ApiError(code) from None
+        raise ApiError(refusal.code, dict(refusal.params)) from None

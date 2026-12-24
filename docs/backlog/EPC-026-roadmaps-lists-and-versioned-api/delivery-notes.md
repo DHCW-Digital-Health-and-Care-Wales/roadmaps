@@ -81,8 +81,7 @@ What agents delivering or reviewing this epic's stories need, beside
   editor's tag input collapses it takes `wire.COLLAPSED_TEXT`, after refusing what it must
   not collapse.
 - **A tenant list's name is collapsed at its wire model** (`STY-144`, `CHO-077`): every
-  list's name a request writes (families', categories', tags', and organisations' when
-  their write routes land) is trimmed with each inner run of white space one space, then
+  list's name a request writes is trimmed with each inner run of white space one space, then
   bounded. A family's, category's or organisation's takes `wire.ListNameRequest` (or
   `wire.ListNameChange` for a rename, `STY-273`); a tag's takes `COLLAPSED_TEXT` after
   refusing its separators. A rename's `base` stays `LocalisedTextRequest`, trimmed only, so it
@@ -167,12 +166,14 @@ What agents delivering or reviewing this epic's stories need, beside
   since is one conflict) for `canonical`, `refuse_conflicts`, `value_after` and `listed`. A
   language a change leaves as its base is kept as stored, whatever a new name may not
   hold (`wire.read_changed_languages`), which is safe only because `refuse_conflicts`
-  compares the whole pair with the stored one. What a list's entry is used by is `repositories/list_usage.py`, read in
+  compares the whole pair with the stored one. A bilingual field with a bound of its own
+  annotates its change's `value` with `wire.KEEPS_UNTOUCHED_LANGUAGES` (`STY-243`). What a list's entry is used by is `repositories/list_usage.py`, read in
   `begin_one_snapshot`.
-- **A new category's key comes from `list_key.free_list_key`** (`STY-242`), given every key
+- **A new category's or organisation's key comes from `list_key.free_list_key`** (`STY-242`,
+  `STY-243`), given every key
   the tenant's list holds, retired entries' included, read after the open: the lists lock
-  makes it free, so `uq_categories_tenant_id_key` is left out of the route's conflicts and
-  answers `500`. Nothing about the id or the name is read before the insert, or an id
+  makes it free, so `uq_<table>_tenant_id_key` is left out of the route's conflicts and
+  answers `500`. Nothing about the id, name or abbreviation is read before the insert, or an id
   another tenant holds would answer differently from one of the caller's own.
 - **A route that adds a list entry calls `refuse_past_cap` right before the insert**
   (`CHO-082`): after the replay and any match on an existing entry, with the list's

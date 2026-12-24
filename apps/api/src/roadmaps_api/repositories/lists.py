@@ -1,8 +1,9 @@
 """The tenant's lists: families, categories (STY-128), organisations (STY-131) and tags.
 
 Families and categories group a roadmap; organisations are those an item is for, and tags
-mark it. Read, and families (STY-132), categories (STY-242) and tags (STY-144) written,
-under tenant-scoped row-level security. Never ends a transaction (ADR-017 _Layering_).
+mark it. Read, and written (families STY-132, categories STY-242, organisations STY-243,
+tags STY-144), under tenant-scoped row-level security. Never ends a transaction (ADR-017
+_Layering_).
 """
 
 from collections.abc import Collection, Sequence
@@ -124,6 +125,75 @@ class TenantListsRepository:
         category.updated_at = func.now()
         self._session.flush()
 
+    def organisation(self, organisation_id: UUID) -> Organisation | None:
+        """The organisation, active or retired, if the tenant has it."""
+        statement = select(Organisation).where(
+            Organisation.tenant_id == self._tenant_id, Organisation.id == organisation_id
+        )
+        return self._session.scalar(statement)
+
+    def organisation_keys(self) -> frozenset[str]:
+        """The key of each of the tenant's organisations, active and retired."""
+        statement = select(Organisation.key).where(Organisation.tenant_id == self._tenant_id)
+        return frozenset(self._session.scalars(statement))
+
+    def add_organisation(  # noqa: PLR0913 - one keyword per field
+        self,
+        organisation_id: UUID,
+        *,
+        key: str,
+        abbreviation: LocalisedText | None,
+        short_name: LocalisedText,
+        name: LocalisedText,
+        national: bool,
+    ) -> None:
+        """Inserts an active organisation, in the transaction's open lists change set.
+
+        An English name any of the tenant's organisations holds, ignoring case and outer
+        spaces, raises `IntegrityError` on `uq_organisations_tenant_id_name_en_key`, and an id
+        any tenant's holds on `pk_organisations`. An abbreviation shown as one of theirs is
+        raises it on `uq_organisations_tenant_id_abbreviation_en_key`, or on `…_cy_key` when
+        only Welsh screens show the two alike.
+        """
+        abbreviation_en, abbreviation_cy = _optional_columns(abbreviation)
+        self._session.execute(
+            insert(Organisation).values(
+                id=organisation_id,
+                tenant_id=self._tenant_id,
+                key=key,
+                abbreviation_en=abbreviation_en,
+                abbreviation_cy=abbreviation_cy,
+                short_name_en=short_name.en,
+                short_name_cy=short_name.cy,
+                name_en=name.en,
+                name_cy=name.cy,
+                national=national,
+            )
+        )
+
+    def change_organisation(
+        self,
+        organisation: Organisation,
+        *,
+        abbreviation: LocalisedText | None,
+        short_name: LocalisedText,
+        name: LocalisedText,
+        national: bool,
+    ) -> None:
+        """Writes the fields, in the open change set, where the organisation's differ.
+
+        As `change_family` does; a name or abbreviation in use raises `IntegrityError` as
+        `add_organisation` does.
+        """
+        organisation.abbreviation_en, organisation.abbreviation_cy = _optional_columns(abbreviation)
+        organisation.short_name_en = short_name.en
+        organisation.short_name_cy = short_name.cy
+        organisation.name_en = name.en
+        organisation.name_cy = name.cy
+        organisation.national = national
+        organisation.updated_at = func.now()
+        self._session.flush()
+
     def tag(self, tag_id: UUID) -> Tag | None:
         """The tag, active or retired, if the tenant has it."""
         return self._session.scalar(
@@ -229,3 +299,8 @@ class TenantListsRepository:
             .with_for_update(read=True)
         )
         return frozenset(self._session.scalars(statement))
+
+
+def _optional_columns(text: LocalisedText | None) -> tuple[str | None, str | None]:
+    """The `_en` and `_cy` columns of optional text, as `optional_text` reads them."""
+    return (None, None) if text is None else (text.en, text.cy)

@@ -194,7 +194,7 @@ production data
 - Immutable `organisations.key` and the public site's identity on it
   ([DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
 - Adding or changing an organisation
-  ([STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)).
+  ([STY-243](STY-243-tenant-organisation-create-and-update-api.md)).
 - Welsh full-name uniqueness across the four lists
   ([CHO-141](../../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)).
 

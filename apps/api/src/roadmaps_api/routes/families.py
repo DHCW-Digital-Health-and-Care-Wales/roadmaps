@@ -4,16 +4,16 @@ Each write takes an `Idempotency-Key` and answers the family as `GET …/familie
 The usage names the roadmaps a change would show on (STY-273).
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Path
-from pydantic import UUID7, Field, model_validator
-from pydantic_core import PydanticCustomError
+from pydantic import UUID7, Field
 
 from roadmaps_api.authz import CurrentTenant, Permission, PolicyAPIRoute, tenant_permission
 from roadmaps_api.models import FAMILY_COLOUR_PATTERN
 from roadmaps_api.routes.lists import (
+    ListEntryChangeRequest,
     ListEntryUsageResponse,
     RoadmapFamilyResponse,
     family_response,
@@ -52,18 +52,11 @@ class FamilyColourChange(ApiRequestModel):
     value: FamilyColour
 
 
-class ChangeFamilyRequest(ApiRequestModel):
+class ChangeFamilyRequest(ListEntryChangeRequest):
     """A change to the name, in either language, the colour or both."""
 
     name: ListNameChange | None = None
     colour: FamilyColourChange | None = None
-
-    @model_validator(mode="after")
-    def _changes_a_field(self) -> Self:
-        if self.name is None and self.colour is None:
-            error_type = "change_empty"
-            raise PydanticCustomError(error_type, "The change names no field.")
-        return self
 
 
 @router.post(

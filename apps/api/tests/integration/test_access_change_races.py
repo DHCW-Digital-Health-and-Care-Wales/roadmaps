@@ -44,6 +44,7 @@ from roadmaps_api.models import (
     Category,
     ChangeSet,
     Family,
+    Organisation,
     Publication,
     Roadmap,
     RoadmapAssignment,
@@ -59,6 +60,11 @@ from roadmaps_api.services.categories import CategoriesService, CategoryChange, 
 from roadmaps_api.services.families import FamiliesService, FamilyChange, NewFamily
 from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.services.members import MembersService
+from roadmaps_api.services.organisations import (
+    NewOrganisation,
+    OrganisationChange,
+    OrganisationsService,
+)
 from roadmaps_api.services.roadmap_assignments import RoadmapAssignmentsService
 from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
@@ -104,9 +110,10 @@ class RaceFixture:
     draft: uuid.UUID
     draft_snapshot: uuid.UUID
     live: uuid.UUID
-    # A listed family and category, each "Nursing".
+    # A listed family, category and organisation, each "Nursing".
     family: uuid.UUID
     category: uuid.UUID
+    organisation: uuid.UUID
 
 
 @pytest.fixture
@@ -124,6 +131,7 @@ def env(
         with seeding.lists_change_set(session, tenant, "lists"):
             family = seeding.family(session, tenant, "Nursing").id
             category = seeding.category(session, tenant, "Nursing").id
+            organisation = seeding.organisation(session, tenant, "NUR", name_en="Nursing").id
         with seeding.access_change_set(session, tenant, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
             seeding.membership(session, tenant, actor, roles[ShippedRoleKey.ADMIN])
@@ -142,6 +150,7 @@ def env(
         live=live,
         family=family,
         category=category,
+        organisation=organisation,
     )
 
 
@@ -1088,6 +1097,27 @@ def _rename_category(caller: TenantContext, env: RaceFixture) -> Callable[[], ob
     )
 
 
+def _add_organisation(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
+    key, organisation_id = uuid.uuid4(), uuid.uuid7()
+    name = LocalisedText(en="Diagnostics", cy=None)
+    return lambda: OrganisationsService().add_organisation(
+        caller,
+        idempotency_key=key,
+        organisation=NewOrganisation(
+            id=organisation_id, abbreviation=None, short_name=name, name=name, national=False
+        ),
+    )
+
+
+def _rename_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: OrganisationsService().change_organisation(
+        caller,
+        idempotency_key=key,
+        change=OrganisationChange(organisation_id=env.organisation, name=RENAME),
+    )
+
+
 def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
     key, tag_id = uuid.uuid4(), uuid.uuid7()
     name = LocalisedText(en="Referrals", cy=None)
@@ -1098,7 +1128,10 @@ def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
 
 def _list_names(worker_database: str) -> list[set[str]]:
     with harness.admin_session(worker_database) as session:
-        return [set(session.scalars(select(model.name_en))) for model in (Family, Category, Tag)]
+        return [
+            set(session.scalars(select(model.name_en)))
+            for model in (Family, Category, Organisation, Tag)
+        ]
 
 
 # Each write, made by a caller whose role holds its permission.
@@ -1109,9 +1142,19 @@ list_writes = pytest.mark.parametrize(
         (_rename_family, "admin"),
         (_add_category, "admin"),
         (_rename_category, "admin"),
+        (_add_organisation, "admin"),
+        (_rename_organisation, "admin"),
         (_add_tag, "lead"),
     ],
-    ids=["add family", "change family", "add category", "change category", "add tag"],
+    ids=[
+        "add family",
+        "change family",
+        "add category",
+        "change category",
+        "add organisation",
+        "change organisation",
+        "add tag",
+    ],
 )
 
 

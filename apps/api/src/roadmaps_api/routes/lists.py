@@ -4,9 +4,12 @@ Families and categories are STY-128 S1's; organisations STY-131 S1's. A tag's an
 shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
 """
 
+from typing import Self
 from uuid import UUID
 
 from fastapi import APIRouter
+from pydantic import model_validator
+from pydantic_core import PydanticCustomError
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
 from roadmaps_api.localised_text import LocalisedText
@@ -20,6 +23,7 @@ from roadmaps_api.services.lists import (
     RoadmapTag,
 )
 from roadmaps_api.wire import (
+    ApiRequestModel,
     ApiResponseModel,
     ListNameChange,
     LocalisedTextResponse,
@@ -76,6 +80,17 @@ class CategoriesResponse(ApiResponseModel):
 
 class OrganisationsResponse(ApiResponseModel):
     organisations: list[RoadmapOrganisationResponse]
+
+
+class ListEntryChangeRequest(ApiRequestModel):
+    """A change to a list entry's optional fields, at least one given and not `null`."""
+
+    @model_validator(mode="after")
+    def _changes_a_field(self) -> Self:
+        if all(getattr(self, name) is None for name in type(self).model_fields):
+            error_type = "change_empty"
+            raise PydanticCustomError(error_type, "The change names no field.")
+        return self
 
 
 def family_response(family: RoadmapFamily) -> RoadmapFamilyResponse:

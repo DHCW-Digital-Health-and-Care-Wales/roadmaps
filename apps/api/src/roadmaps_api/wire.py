@@ -21,7 +21,7 @@ from pydantic import (
     Field,
     ValidationInfo,
     ValidatorFunctionWrapHandler,
-    field_validator,
+    WrapValidator,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -250,7 +250,7 @@ class ListNameRequest(ApiRequestModel):
     cy: ListNameValue | None = None
 
 
-class _BilingualBase(Protocol):
+class _Bilingual(Protocol):
     @property
     def en(self) -> str: ...
     @property
@@ -264,7 +264,7 @@ _UNTOUCHED: Final = "untouched"
 
 def read_changed_languages[Value: ApiRequestModel](
     sent: Any,  # noqa: ANN401 - any input, as sent
-    base: _BilingualBase | None,
+    base: _Bilingual | None,
     validate: Callable[[Any], Value],
 ) -> Value:
     """A bilingual field's new value, its rules applied only to the languages it changes.
@@ -289,6 +289,19 @@ def read_changed_languages[Value: ApiRequestModel](
     return value.model_copy(update=untouched)
 
 
+def _keep_untouched_languages(
+    sent: Any,  # noqa: ANN401 - any input, as sent
+    validate: ValidatorFunctionWrapHandler,
+    info: ValidationInfo,
+) -> Any:  # noqa: ANN401 - the field's own type
+    return read_changed_languages(sent, info.data.get("base"), validate)
+
+
+# Annotates a list change's bilingual `value`, declared after its `base`, so that the
+# languages it leaves as its base are kept (`read_changed_languages`).
+KEEPS_UNTOUCHED_LANGUAGES: Final = WrapValidator(_keep_untouched_languages)
+
+
 class ListNameChange(ApiRequestModel):
     """The name the editor showed (`base`) and the one it becomes (`value`), both languages.
 
@@ -299,17 +312,7 @@ class ListNameChange(ApiRequestModel):
     """
 
     base: LocalisedTextRequest
-    value: ListNameRequest
-
-    @field_validator("value", mode="wrap")
-    @classmethod
-    def _keep_untouched_languages(
-        cls,
-        sent: Any,  # noqa: ANN401 - any input, as sent
-        validate: ValidatorFunctionWrapHandler,
-        info: ValidationInfo,
-    ) -> ListNameRequest:
-        return read_changed_languages(sent, info.data.get("base"), validate)
+    value: Annotated[ListNameRequest, KEEPS_UNTOUCHED_LANGUAGES]
 
 
 _TAG_NAME_SEPARATOR: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)
@@ -346,9 +349,7 @@ class TagNameRequest(ApiRequestModel):
     cy: TagNameValue | None = None
 
 
-def localised_text(
-    text: LocalisedTextRequest | ListNameRequest | TagNameRequest,
-) -> LocalisedText:
+def localised_text(text: _Bilingual) -> LocalisedText:
     """Maps a request's `{ en, cy }` object to the bilingual text a service takes."""
     return LocalisedText(en=text.en, cy=text.cy)
 

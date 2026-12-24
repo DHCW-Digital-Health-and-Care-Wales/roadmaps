@@ -2,6 +2,7 @@ import { TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { cn } from "@/lib/utils"
 
 export interface FamiliesUnavailableProps {
   /** `alert` in an open form, whose Save it explains; `note` in place of the list. */
@@ -17,6 +18,7 @@ export function FamiliesUnavailable({ role }: FamiliesUnavailableProps) {
       variant="warning"
       Icon={TriangleAlertIcon}
       title={t("roadmaps.families.unavailable.title")}
+      className={cn(role === "note" && "max-w-2xl")}
     >
       <p>{t("roadmaps.families.unavailable.description")}</p>
     </DismissibleNotice>

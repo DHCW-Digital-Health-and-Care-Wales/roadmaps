@@ -6,8 +6,9 @@ export const CONFIRMATION_DWELL_MS = 8_000
 /**
  * Calls `onElapse` once `active` has held for {@link CONFIRMATION_DWELL_MS}, waiting while
  * the pointer is over the element or focus is inside it, and starting the full dwell again
- * once both leave (focus stays inside while its window is away): content is never removed from under someone reading or using it (WCAG
- * 2.2.1, 2.2.2). Spread the returned handlers on the element.
+ * once both leave (focus stays inside while its window is away): content is never removed
+ * from under someone reading or using it (WCAG 2.2.1, 2.2.2). Spread the returned handlers
+ * on the element.
  */
 export function useNoticeDwell(active: boolean, onElapse: () => void) {
   const [hovered, setHovered] = useState(false)

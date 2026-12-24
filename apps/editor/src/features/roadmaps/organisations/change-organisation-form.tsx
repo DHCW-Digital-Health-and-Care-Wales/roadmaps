@@ -20,13 +20,14 @@ import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import {
   changedNotice,
+  goneNotice,
   notFoundNotice,
   type ChangeImpact,
 } from "../shared-lists/change-impact"
 import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
-import { useListReadBack } from "../shared-lists/use-list-read-back"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { useUsageImpact } from "../shared-lists/use-usage-impact"
 import { OrganisationChangeConfirmation } from "./organisation-change-confirmation"
 import { OrganisationConflictReview } from "./organisation-conflict-review"
@@ -76,7 +77,7 @@ export function ChangeOrganisationForm({
   )
   const usage = useUsageImpact(open)
   const [base, setBase] = useState(organisation)
-  const startReadBack = useListReadBack<Organisation>(organisationList.queryKey)
+  const markWriteStart = useListSinceWrite(organisationList)
   const { problems, focusRequest, check, refuseTaken } =
     useOrganisationInputCheck(organisations, base)
   const [values, setValues] = useState(() => organisationInputOf(organisation))
@@ -95,7 +96,7 @@ export function ChangeOrganisationForm({
   } = useChangeSteps<Asked, OrganisationConflict>()
 
   const write = ({ input, impact }: Asked) => {
-    const readBack = startReadBack()
+    const listSince = markWriteStart()
     change.mutate(
       { organisation: base, input },
       {
@@ -106,12 +107,12 @@ export function ChangeOrganisationForm({
               return
             case "organisation-not-found":
               onDone(
-                notFoundNotice("organisations", organisation.id, readBack()),
+                notFoundNotice("organisations", organisation.id, listSince()),
               )
               return
             case "name-taken":
               backToFix()
-              refuseTaken("nameEn", input, readBack())
+              refuseTaken("nameEn", input, listSince())
               return
             case "abbreviation-taken": {
               const field = abbreviationField(
@@ -119,7 +120,7 @@ export function ChangeOrganisationForm({
                 input.abbreviation,
               )
               backToFix()
-              refuseTaken(field, input, readBack())
+              refuseTaken(field, input, listSince())
               return
             }
             case "refused":
@@ -158,7 +159,7 @@ export function ChangeOrganisationForm({
           proceed({ input, impact }, write)
         },
         onGone: () => {
-          onDone(notFoundNotice("organisations", organisation.id, null))
+          onDone(goneNotice("organisations"))
         },
         onError: fail,
       },

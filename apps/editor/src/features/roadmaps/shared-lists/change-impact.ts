@@ -41,6 +41,11 @@ export function changedNotice(
   return { kind: countOf(published) > 0 ? "changedPublic" : "changed", name }
 }
 
+/** Says that an entry is no longer listed. */
+export function goneNotice(list: "categories" | "organisations"): ListNotice {
+  return { kind: "gone", messageKey: `roadmaps.families.${list}.gone` }
+}
+
 /**
  * Says why the entry with `id` wasn't there to change, by its list as read again since, or
  * `null` when it wasn't: it was retired, so it can be reinstated, or it is no longer listed.
@@ -53,7 +58,7 @@ export function notFoundNotice(
   const entry = readAgain?.find((each) => each.id === id)
   return entry && entry.retiredAt !== null
     ? { kind: "retiredMeanwhile", name: entry.name }
-    : { kind: "gone", messageKey: `roadmaps.families.${list}.gone` }
+    : goneNotice(list)
 }
 
 /** Whether nothing uses the entry, so a change to it needs no confirmation. */

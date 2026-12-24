@@ -87,12 +87,13 @@ untouched.
 - **An abbreviation is only said to be a retired one's when no active organisation shows it
   either**, in the languages its input answers for, since reinstating wouldn't free it.
 - **A read-back that failed counts as not read, though an older list is cached.** The record
-  names `getQueryData`, which would give that older list; `useListReadBack` reads the
+  names `getQueryData`, which would give that older list; `useListSinceWrite` reads the
   query's state too.
 - **An entry the `404` was for that is listed as active again**, retired and reinstated
   between the two reads, is still announced as no longer listed.
 - **The page's cases are in a suite of their own**, `families-page-retired-match.test.tsx`,
-  run for both lists, not in `families-page.test.tsx`. The neutral refusals stay in the
+  run for both lists, not in `families-page.test.tsx`. That a failed read-back can't say who
+  has the name is held by `use-list-since-write.test.ts`. The neutral refusals stay in the
   suites of `STY-245`, `STY-246` and `STY-275`.
 
 ### Contract for dependents
@@ -103,8 +104,8 @@ Paths are from `apps/editor/src/`.
   an abbreviation is active (`taken`) or only retired (`taken-by-retired`).
   `englishNameTaken` and `checkOrganisationInput` go through it, and each form's
   `refuseTaken` runs the same check over the list read again after a refusal.
-- **`useListReadBack`** (`features/roadmaps/shared-lists/`) gives the list as a write's own
-  read-back left it, or `null` when it wasn't read.
+- **`useListSinceWrite`** (`features/roadmaps/shared-lists/`) gives the list as a write's own
+  read-back left it, or `null` when it wasn't read. It makes no read of its own.
 
 ### Scenario evidence
 
@@ -114,4 +115,4 @@ Paths are from `apps/editor/`.
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S2 ✅    | `src/domain/roadmap/list-entry-name.test.ts` and `organisation-changes.test.ts`; `src/features/roadmaps/pages/families-page-retired-match.test.tsx` and `families-page-organisations.test.tsx`                                                                                                |
 | S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `tests/e2e/full-stack/retiring-list-entries.spec.ts`; the read-only and Google Sheets cases of `families-page-retirement.test.tsx`, `families-page-categories.test.tsx` and `families-page-organisations.test.tsx`; before/after screenshots in the PR |
-| S5 ✅    | `families-page-retired-match.test.tsx`; `src/features/roadmaps/shared-lists/use-list-read-back.test.ts` and `change-impact.test.ts`; the limit cases of `families-page-categories.test.tsx` and `families-page-organisations.test.tsx`                                                        |
+| S5 ✅    | `families-page-retired-match.test.tsx`; `src/features/roadmaps/shared-lists/use-list-since-write.test.ts` and `change-impact.test.ts`; the limit cases of `families-page-categories.test.tsx` and `families-page-organisations.test.tsx`                                                      |

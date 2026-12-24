@@ -233,6 +233,6 @@ What agents delivering or reviewing this epic's stories need, beside
   name what a roadmap or item holds or to check a name is free. See archived `STY-271`
   _Contract for dependents_.
 - **A refused list write is explained by the list its own read-back left (`STY-276`)**: take
-  it with `useListReadBack`, never `getQueryData`, which gives an older list once that read
+  it with `useListSinceWrite`, never `getQueryData`, which gives an older list once that read
   has failed, and never read the list again. See archived `STY-276` _Contract for
   dependents_.

@@ -7,7 +7,6 @@ import {
   TESTS_SCANS_AND_RESULTS,
 } from "@/domain/roadmap/testing/test-lists"
 import { RETIRED_ORGANISATION } from "@/domain/roadmap/testing/test-organisations"
-import { AppError } from "@/lib/errors"
 
 import {
   createInMemoryRoadmapRepository,
@@ -203,22 +202,6 @@ describe.each(TABS)("A name a retired entry of %s holds (STY-276)", (tab) => {
     expect(
       main().queryByRole("button", { name: `Change ${unused.name.en}` }),
     ).toBeNull()
-  })
-})
-
-describe("A refusal the page can't put down to a retired entry (STY-276 S5)", () => {
-  it("says only that the name is in use when the list couldn't be read again", async () => {
-    const { repository, calls, openAdd, submit } = await renderTab("Categories")
-    await openAdd()
-    await addRetired(repository, "Categories", DENTAL)
-    calls.read.mockRejectedValue(new AppError("forbidden"))
-    await submit("Dental")
-
-    await waitFor(() => {
-      expect(english()).toHaveAccessibleDescription(
-        "Error: This name is already in use. Choose another.",
-      )
-    })
   })
 })
 

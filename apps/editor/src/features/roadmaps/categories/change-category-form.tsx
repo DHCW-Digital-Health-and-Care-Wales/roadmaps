@@ -17,6 +17,7 @@ import { useRoadmapKeys } from "../roadmap-scope"
 import {
   changedNotice,
   countOf,
+  goneNotice,
   notFoundNotice,
   type ChangeImpact,
 } from "../shared-lists/change-impact"
@@ -27,7 +28,7 @@ import { ListChangeHeader } from "../shared-lists/list-change-header"
 import { ListConflictReview } from "../shared-lists/list-conflict-review"
 import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
 import { useChangeSteps } from "../shared-lists/use-change-steps"
-import { useListReadBack } from "../shared-lists/use-list-read-back"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { useUsageImpact } from "../shared-lists/use-usage-impact"
 import { CategoryForm } from "./category-form"
 import { useCategoryNameCheck } from "./use-category-name-check"
@@ -75,7 +76,7 @@ export function ChangeCategoryForm({
   )
   const usage = useUsageImpact(open)
   const [base, setBase] = useState(category)
-  const startReadBack = useListReadBack<Category>(categoryList.queryKey)
+  const markWriteStart = useListSinceWrite(categoryList)
   const { problems, focusRequest, check, refuseTaken } = useCategoryNameCheck(
     categories,
     base,
@@ -96,7 +97,7 @@ export function ChangeCategoryForm({
   } = useChangeSteps<Asked, CategoryConflict>()
 
   const write = ({ name, impact }: Asked) => {
-    const readBack = startReadBack()
+    const listSince = markWriteStart()
     change.mutate(
       { category: base, name },
       {
@@ -106,11 +107,11 @@ export function ChangeCategoryForm({
               onDone(changedNotice(impact, outcome.category.name))
               return
             case "category-not-found":
-              onDone(notFoundNotice("categories", category.id, readBack()))
+              onDone(notFoundNotice("categories", category.id, listSince()))
               return
             case "name-taken":
               backToFix()
-              refuseTaken(name, readBack())
+              refuseTaken(name, listSince())
               return
             case "refused":
               review([outcome.conflict])
@@ -147,7 +148,7 @@ export function ChangeCategoryForm({
           proceed({ name: checked, impact }, write)
         },
         onGone: () => {
-          onDone(notFoundNotice("categories", category.id, null))
+          onDone(goneNotice("categories"))
         },
         onError: fail,
       },

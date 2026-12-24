@@ -5,14 +5,16 @@ import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Category } from "@/domain/roadmap/category"
 import { toAppError, type AppError } from "@/lib/errors"
 
+import { categoryListQueryOptions } from "../hooks/roadmap-queries"
 import { useAddCategory } from "../hooks/use-category-changes"
+import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import {
   ListLimitReached,
   ListWriteFailed,
   type ListNotice,
 } from "../shared-lists/list-notices"
-import { useListReadBack } from "../shared-lists/use-list-read-back"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { CategoryForm } from "./category-form"
 import { useCategoryNameCheck } from "./use-category-name-check"
 
@@ -37,7 +39,9 @@ export function AddCategoryForm({
   const { t } = useTranslation()
   const titleId = useId()
   const add = useAddCategory()
-  const startReadBack = useListReadBack<Category>(useRoadmapKeys().categories())
+  const markWriteStart = useListSinceWrite(
+    categoryListQueryOptions(useRoadmapRepository(), useRoadmapKeys()),
+  )
   const { problems, focusRequest, check, refuseTaken } =
     useCategoryNameCheck(categories)
   const [name, setName] = useState({ en: "", cy: "" })
@@ -49,7 +53,7 @@ export function AddCategoryForm({
     if (checked === null) return
     setError(null)
     setLimitReached(false)
-    const readBack = startReadBack()
+    const listSince = markWriteStart()
     add.mutate(checked, {
       onSuccess: (outcome) => {
         switch (outcome.status) {
@@ -61,7 +65,7 @@ export function AddCategoryForm({
             onDone(null)
             return
           case "name-taken":
-            refuseTaken(checked, readBack())
+            refuseTaken(checked, listSince())
             return
           case "limit-reached":
             setLimitReached(true)

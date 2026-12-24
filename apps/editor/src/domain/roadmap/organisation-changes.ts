@@ -177,12 +177,13 @@ function checkAbbreviation(
     (language) =>
       !stored || localise(stored, language) !== localise(text, language),
   )
-  for (const language of compared) {
-    const field = abbreviationField(language, text)
-    // A blank Welsh one is put right in the English, whichever language it is taken in.
+  // A blank Welsh one is put right in the English, whichever language it is taken in.
+  const fieldOf = (language: ContentLanguage) =>
+    abbreviationField(language, text)
+  for (const field of new Set(compared.map(fieldOf))) {
     const holders = compared
-      .filter((each) => abbreviationField(each, text) === field)
-      .flatMap((each) => abbreviationHolders(text, each, others))
+      .filter((language) => fieldOf(language) === field)
+      .flatMap((language) => abbreviationHolders(text, language, others))
     const taken = takenProblem(holders)
     if (taken) problems[field] ??= taken
   }

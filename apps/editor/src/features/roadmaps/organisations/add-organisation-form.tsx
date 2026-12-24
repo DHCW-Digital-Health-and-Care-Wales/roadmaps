@@ -10,14 +10,16 @@ import {
 } from "@/domain/roadmap/organisation-changes"
 import { toAppError, type AppError } from "@/lib/errors"
 
+import { organisationListQueryOptions } from "../hooks/roadmap-queries"
 import { useAddOrganisation } from "../hooks/use-organisation-changes"
+import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import {
   ListLimitReached,
   ListWriteFailed,
   type ListNotice,
 } from "../shared-lists/list-notices"
-import { useListReadBack } from "../shared-lists/use-list-read-back"
+import { useListSinceWrite } from "../shared-lists/use-list-since-write"
 import { OrganisationForm } from "./organisation-form"
 import { useOrganisationInputCheck } from "./use-organisation-input-check"
 
@@ -49,8 +51,8 @@ export function AddOrganisationForm({
   const { t } = useTranslation()
   const titleId = useId()
   const add = useAddOrganisation()
-  const startReadBack = useListReadBack<Organisation>(
-    useRoadmapKeys().organisations(),
+  const markWriteStart = useListSinceWrite(
+    organisationListQueryOptions(useRoadmapRepository(), useRoadmapKeys()),
   )
   const { problems, focusRequest, check, refuseTaken } =
     useOrganisationInputCheck(organisations)
@@ -67,7 +69,7 @@ export function AddOrganisationForm({
     const input = check(values)
     if (input === null) return
     setFailure(null)
-    const readBack = startReadBack()
+    const listSince = markWriteStart()
     add.mutate(input, {
       onSuccess: (outcome) => {
         switch (outcome.status) {
@@ -79,14 +81,14 @@ export function AddOrganisationForm({
             onDone(null)
             return
           case "name-taken":
-            refuseTaken("nameEn", input, readBack())
+            refuseTaken("nameEn", input, listSince())
             return
           case "abbreviation-taken": {
             const field = abbreviationField(
               outcome.language,
               input.abbreviation,
             )
-            refuseTaken(field, input, readBack())
+            refuseTaken(field, input, listSince())
             return
           }
           case "limit-reached":

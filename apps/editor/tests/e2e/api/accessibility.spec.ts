@@ -337,7 +337,7 @@ for (const theme of THEMES) {
       await expectAccessible(page, theme)
     })
 
-    test("an organisation retired with what uses it, unread, then read, and a retired one reinstated, on a desktop and a phone (STY-247)", async ({
+    test("an organisation retired with what uses it, unread, then read, a retired one reinstated, and one retired while it was being changed, on a desktop and a phone (STY-247, STY-276)", async ({
       page,
       api,
     }) => {
@@ -345,13 +345,16 @@ for (const theme of THEMES) {
       const retiredAt = "2026-12-01T10:00:00Z"
       const [allWales, ...organisations] = DHCW_ORGANISATIONS
       const unbroken = { en: "Reorganised".repeat(9), cy: null }
+      let retiredMeanwhile: string | null = null
       const path = "**/api/v1/tenants/dhcw/organisations"
       await page.route(`${path}?*`, (route) =>
         route.fulfill({
           json: {
             organisations: [
               { ...allWales, name: unbroken, retiredAt },
-              ...organisations,
+              ...organisations.map((each) =>
+                each.id === retiredMeanwhile ? { ...each, retiredAt } : each,
+              ),
             ],
           },
         }),
@@ -419,70 +422,26 @@ for (const theme of THEMES) {
         .getByRole("heading")
         .evaluate((title) => title.scrollWidth > title.clientWidth)
       expect(overflows, "A name with nowhere to break wraps").toBe(false)
-    })
+      await dialog.getByRole("button", { name: "Cancel" }).click()
+      await expect(dialog).toBeHidden()
 
-    test("an organisation refused a retired one's name and abbreviation, then one retired while it was being changed, on a desktop and a phone (STY-276)", async ({
-      page,
-      api,
-    }) => {
-      api.signIn(BETHAN)
-      const retiredAt = "2026-12-01T10:00:00Z"
-      const retired = new Set<string>([DHCW_ORGANISATIONS[1].id])
-      const path = "**/api/v1/tenants/dhcw/organisations"
-      await page.route(`${path}?*`, (route) =>
-        route.fulfill({
-          json: {
-            organisations: DHCW_ORGANISATIONS.map((each) =>
-              retired.has(each.id) ? { ...each, retiredAt } : each,
-            ),
-          },
-        }),
-      )
-      const unused: OrganisationUsageResponse = {
-        draftRoadmapIds: [],
-        publishedRoadmapIds: [],
-        draftItemCount: 0,
-        publishedItemCount: 0,
-      }
-      await page.route(`${path}/*/usage`, (route) =>
-        route.fulfill({ json: unused }),
-      )
       // Another Admin retires it between the read and the write.
       await page.route(`${path}/*`, (route) => {
-        retired.add(DHCW_ORGANISATIONS[2].id)
+        retiredMeanwhile = DHCW_ORGANISATIONS[2].id
         return route.fulfill({
           status: 404,
           json: { code: "request.not_found", detail: "Not found", params: {} },
         })
       })
-      await page.goto("./#/dhcw/families")
-      const main = page.getByRole("main")
-      await main.getByRole("tab", { name: /^Organisations/ }).click()
-
-      await main.getByRole("button", { name: "Add an organisation" }).click()
-      const form = page.getByRole("form")
-      const english = (pair: string) =>
-        form
-          .getByRole("group", { name: pair })
-          .getByRole("textbox", { name: "English" })
-      await expect(english("Full name")).toBeFocused()
-      await english("Full name").fill("Betsi Cadwaladr University Health Board")
-      await english("Short name").fill("Betsi")
-      await english("Abbreviation").fill("BCUHB")
-      await form.getByRole("button", { name: "Add organisation" }).click()
-      await expect(
-        form.getByText(/^(Error: )?A retired organisation already uses/),
-      ).toHaveCount(2)
-      await expectAccessible(page, theme)
-      await form.getByRole("button", { name: "Cancel" }).click()
-      await expect(form).toBeHidden()
-
+      await main.getByRole("button", { name: /^Active / }).click()
       await main.getByRole("button", { name: /^Change Cardiff/ }).click()
-      await english("Full name").fill("Cardiff and Vale Health Board")
-      await form.getByRole("button", { name: "Save changes" }).click()
-      await expect(main.getByRole("alert")).toContainText(
-        "has been retired, so your change wasn't saved",
-      )
+      await page
+        .getByRole("group", { name: "Full name" })
+        .getByRole("textbox", { name: "English" })
+        .fill("Cardiff and Vale Health Board")
+      await page.getByRole("button", { name: "Save changes" }).click()
+      await page.getByRole("button", { name: "Change organisation" }).click()
+      await expect(main.getByRole("alert")).toContainText("has been retired")
       await expectAccessible(page, theme)
     })
 

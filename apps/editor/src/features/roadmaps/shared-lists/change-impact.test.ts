@@ -108,6 +108,7 @@ describe("notFoundNotice (STY-276 S5)", () => {
       [TESTS_SCANS_AND_RESULTS, RETIRED_CATEGORY],
       { kind: "retiredMeanwhile", name: RETIRED_CATEGORY.name },
     ],
+    ["reinstated since, too", [{ ...RETIRED_CATEGORY, retiredAt: null }], GONE],
     ["no longer listed", [TESTS_SCANS_AND_RESULTS], GONE],
     ["in a list that wasn't read again", null, GONE],
   ])("says what became of an entry %s", (_what, readAgain, notice) => {

@@ -115,9 +115,10 @@ is added or deleted. No client calls the routes until `STY-247`, and there is no
 What the editor writes to a spreadsheet does not change (`README.md`, _What the editor
 writes_).
 
-The public site's contract does not change. It reads the live list rows through the API, in
-one transaction for every roadmap, active or retired alike, so a published roadmap or item
-keeps showing a category or organisation retired since, and nothing there says it is retired.
+The public site's contract does not change. It reads the published roadmaps with the live rows
+of the categories and organisations they name, retired ones included, in one transaction, so
+a published roadmap or item keeps showing one retired since, and nothing there says it is
+retired.
 The `'lists'` snapshots are not part of what it reads.
 
 - `POST /categories/{categoryId}/retire` and `…/reinstate`, and the same two of

@@ -280,7 +280,7 @@ Audited at `ce42f6f51`:
   `platform_image` back to null is refused at the jobs before their network path or secrets go.
 - **The exclusion from `_Default` waits for the sink** (agent, correctness and security
   reviews), so an apply that fails partway duplicates audit logs rather than losing them.
-  `request-logs.tf`, which S2 leaves alone, has the same gap: `CHO-145`.
+  `request-logs.tf`, which S2 leaves alone, had the same gap: `CHO-145`.
 - **The runbook also checks who may add to the two secrets, and who may already start or change
   a job** (agent, correctness and security reviews), beside S5's check of who may read them:
   `roles/editor` can add a version and not read one. Which start rights to give is `STY-268`'s.

@@ -24,12 +24,15 @@ resource "google_logging_project_sink" "requests" {
   filter      = local.request_logs
 }
 
-# A project's exclusions apply to its `_Default` sink alone.
+# A project's exclusions apply to its `_Default` sink alone. This one waits for the sink
+# above, or a failed apply could leave the logs going nowhere: Google routes none again.
 resource "google_logging_project_exclusion" "requests" {
   project     = var.project_id
   name        = "request-logs"
   description = "In the request-logs bucket instead"
   filter      = local.request_logs
+
+  depends_on = [google_logging_project_sink.requests]
 }
 
 # `_AllLogs` is the view Google makes on every bucket. This is the whole list of who

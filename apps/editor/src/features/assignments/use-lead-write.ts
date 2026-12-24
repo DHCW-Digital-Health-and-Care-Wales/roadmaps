@@ -12,6 +12,7 @@ import {
   type Lead,
   type RoadmapAssignments,
   type UnassignOutcome,
+  type UnconfirmedAssignment,
 } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -45,7 +46,7 @@ type LeadProblem =
   | { readonly kind: "notEligible"; readonly name: string }
   /** The roadmap or the member is gone, or the person's own membership ended. */
   | { readonly kind: "notFound" }
-  /** Its answer was lost twice, or its replay failed on the server. */
+  /** Nothing confirmed it: it may have landed. */
   | { readonly kind: "unconfirmed" }
   | { readonly kind: "failed"; readonly error: AppErrorKind }
 
@@ -211,13 +212,26 @@ async function settleUnconfirmedSelfUnassigned(
   return { kind: "left", discarded: false }
 }
 
+/** A change nothing confirmed, checking the session first if its replay was refused. */
+async function settleUnconfirmed(
+  deps: LeadWriteDeps,
+  lead: Lead,
+  { replayRefused }: UnconfirmedAssignment,
+  bound: Bound,
+): Promise<LeadResult> {
+  if (replayRefused) await deps.auth.refreshSession()
+  if (bound.self) return settleUnconfirmedSelfUnassigned(deps, lead, bound)
+  void readAgain(deps, bound)
+  return { kind: "problem", problem: { kind: "unconfirmed" } }
+}
+
 async function settleAssigned(
   deps: LeadWriteDeps,
   lead: Lead,
-  { status }: AssignOutcome,
+  outcome: AssignOutcome,
   bound: Bound,
 ): Promise<LeadResult> {
-  switch (status) {
+  switch (outcome.status) {
     case "assigned":
       void readAgain(deps, bound)
       return { kind: "assigned", name: lead.displayName }
@@ -233,18 +247,17 @@ async function settleAssigned(
       await recheck(deps, bound)
       return { kind: "problem", problem: { kind: "notFound" } }
     case "unconfirmed":
-      void readAgain(deps, bound)
-      return { kind: "problem", problem: { kind: "unconfirmed" } }
+      return settleUnconfirmed(deps, lead, outcome, bound)
   }
 }
 
 async function settleUnassigned(
   deps: LeadWriteDeps,
   lead: Lead,
-  { status }: UnassignOutcome,
+  outcome: UnassignOutcome,
   bound: Bound,
 ): Promise<LeadResult> {
-  switch (status) {
+  switch (outcome.status) {
     case "unassigned":
       if (bound.self) return settleSelfUnassigned(deps, bound)
       void readAgain(deps, bound)
@@ -253,9 +266,7 @@ async function settleUnassigned(
       await recheck(deps, bound)
       return { kind: "problem", problem: { kind: "notFound" } }
     case "unconfirmed":
-      if (bound.self) return settleUnconfirmedSelfUnassigned(deps, lead, bound)
-      void readAgain(deps, bound)
-      return { kind: "problem", problem: { kind: "unconfirmed" } }
+      return settleUnconfirmed(deps, lead, outcome, bound)
   }
 }
 
@@ -300,9 +311,9 @@ async function settleRefusedLeadChange(
  * unassigning themselves loses the roadmap's pending edits only once the API says they
  * are unassigned and the re-read (or `editsAny` as fallback) shows their edit access
  * ended, and hears so once both reads are back, or have failed (D2, D7, STY-198 S3). A
- * refusal for permission, or one finding nothing, checks the session too, as the
- * person's role or membership may have changed (D6). A 401 rejects to the query client,
- * which ends the session (ADR-018).
+ * refusal for permission, or one finding nothing, checks the session too, a replay's
+ * included, as the person's role or membership may have changed (D6, CHO-143 S1). A 401
+ * rejects to the query client, which ends the session (ADR-018).
  */
 export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   const client = useQueryClient()
@@ -317,8 +328,6 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
 
   const { mutate, isPending, reset } = useMutation({
     mutationKey: ["roadmap-assignments-write", tenantSlug],
-    // An offline send must settle through the adapter, not lock the panel in a queue.
-    networkMode: "always",
     gcTime: 0,
     mutationFn: async ({
       change,

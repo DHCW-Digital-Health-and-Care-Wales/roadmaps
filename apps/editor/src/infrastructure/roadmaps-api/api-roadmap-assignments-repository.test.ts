@@ -166,6 +166,22 @@ describe("ApiRoadmapAssignmentsRepository's writes (STY-168 D5, D6)", () => {
     },
   )
 
+  it.each([
+    ["put", 403, "authz.forbidden", "forbidden"],
+    ["put", 404, "request.not_found", "not-found"],
+    ["delete", 403, "authz.forbidden", "forbidden"],
+    ["delete", 404, "request.not_found", "not-found"],
+  ] as const)(
+    "leaves a %s unconfirmed when its replay is refused with %i, saying so for the session to be checked (CHO-143 S1)",
+    async (method, status, code, replayRefused) => {
+      answerInTurn(method, lost, refused(status, code))
+      expect(await write(method)).toEqual({
+        status: "unconfirmed",
+        replayRefused,
+      })
+    },
+  )
+
   it("reads an assignment refused as not eligible as its outcome", async () => {
     answerInTurn("put", refused(409, "assignment.not_eligible"))
     expect(await write("put")).toEqual({ status: "not-eligible" })

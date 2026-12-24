@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
@@ -110,6 +111,23 @@ describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
       await answer()
 
       expect(heldState.writeHold.getSnapshot()?.request.tenantSlug).toBe("dhcw")
+    },
+  )
+
+  it.each(WRITES)(
+    "sends %s made offline at once, holding the app for its lost answer (CHO-143 S3)",
+    async (_name, call, useWrite) => {
+      const { heldState, write, answer } = renderHeldWrite(call, useWrite)
+
+      onlineManager.setOnline(false)
+      try {
+        await write()
+        await answer()
+      } finally {
+        onlineManager.setOnline(true)
+      }
+
+      expect(heldState.writeHold.getSnapshot()?.request.landed).toBe(false)
     },
   )
 

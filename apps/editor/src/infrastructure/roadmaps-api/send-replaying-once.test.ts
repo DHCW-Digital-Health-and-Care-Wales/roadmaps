@@ -2,10 +2,18 @@ import { describe, expect, it, vi } from "vitest"
 
 import { AppError } from "@/lib/errors"
 
+import { ApiError } from "./api-error"
 import { sendReplayingOnce } from "./send-replaying-once"
 
 const LOST = new AppError("network")
 const ON_SERVER = new AppError("unknown", { status: 503 })
+/** A success whose body was cut short, or is outside the contract. */
+const UNREADABLE = new AppError("invalid-response")
+/** A newer API's refusal: answered, though by a code this build doesn't know. */
+const UNKNOWN_CONFLICT = new ApiError("invalid-response", {
+  status: 409,
+  code: undefined,
+})
 const REFUSED = new AppError("forbidden", { status: 403 })
 
 /** A send answering each call in turn: a value resolves, an `AppError` rejects. */
@@ -19,7 +27,7 @@ function sendAnswering(...answers: (string | AppError)[]) {
   })
 }
 
-describe("sendReplayingOnce (STY-149 S2, D5; STY-227 S2)", () => {
+describe("sendReplayingOnce (STY-149 S2, D5; STY-227 S2; CHO-143 S1)", () => {
   it.each([
     [
       "answered on the first send",
@@ -31,7 +39,17 @@ describe("sendReplayingOnce (STY-149 S2, D5; STY-227 S2)", () => {
       [LOST, "saved"],
       { status: "answered", answer: "saved", replayed: true },
     ],
+    [
+      "answered unreadably, then answered on replay (CHO-143 S1)",
+      [UNREADABLE, "saved"],
+      { status: "answered", answer: "saved", replayed: true },
+    ],
     ["lost twice", [LOST, LOST], { status: "unconfirmed" }],
+    [
+      "answered unreadably twice (CHO-143 S1)",
+      [UNREADABLE, UNREADABLE],
+      { status: "unconfirmed" },
+    ],
     [
       "lost, then failed on the server",
       [LOST, ON_SERVER],
@@ -50,6 +68,12 @@ describe("sendReplayingOnce (STY-149 S2, D5; STY-227 S2)", () => {
   it.each([
     ["refused on the first send", [REFUSED], REFUSED, false],
     ["failed on the server on the first send", [ON_SERVER], ON_SERVER, false],
+    [
+      "refused by a code it doesn't know (CHO-143 S1)",
+      [UNKNOWN_CONFLICT],
+      UNKNOWN_CONFLICT,
+      false,
+    ],
     ["lost, then refused on replay", [LOST, REFUSED], REFUSED, true],
   ] as const)(
     "returns a refused outcome with replay provenance, sending no more, once %s",

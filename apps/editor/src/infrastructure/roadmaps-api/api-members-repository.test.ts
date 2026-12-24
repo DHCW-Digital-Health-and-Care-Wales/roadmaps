@@ -237,6 +237,21 @@ describe("a tenant's invitations", () => {
     )
     expect(await repositoryFor().createInvitation(INVITE)).toEqual({ status })
   })
+  it.each(["create", "reissue"] as const)(
+    "reads a lost %s whose replay is refused as its provider is off, a 400 checked after any replay (CHO-143 S1)",
+    async (action) => {
+      server.use(
+        http.post(`${PATH}*`, () => HttpResponse.error(), { once: true }),
+        http.post(`${PATH}*`, refused(400, "auth.provider_not_enabled")),
+      )
+      const repository = repositoryFor()
+      expect(
+        action === "create"
+          ? await repository.createInvitation(INVITE)
+          : await repository.reissueInvitation("abc def"),
+      ).toEqual({ status: "providerDisabled" })
+    },
+  )
 })
 
 const MEMBER_PATH = `/api/v1/tenants/dhcw/members/${PERSON_ID}`
@@ -347,6 +362,22 @@ describe("a tenant's member and invitation changes (STY-113 S3)", () => {
   it("rejects a change refused as not found for the page to handle", async () => {
     answerInTurn("delete", MEMBER_PATH, refused(404, "request.not_found"))
     await expect(write("remove")).rejects.toMatchObject({ kind: "not-found" })
+  })
+
+  it.each([
+    [403, "authz.forbidden", "forbidden"],
+    [404, "request.not_found", "not-found"],
+  ] as const)(
+    "rejects a change whose replay is refused with %i for the page to check the session, as the change may have ended the person's own access (STY-113 D8, D20)",
+    async (status, code, kind) => {
+      answerInTurn("patch", MEMBER_PATH, lost, refused(status, code))
+      await expect(write("change")).rejects.toMatchObject({ kind })
+    },
+  )
+
+  it("leaves a change unconfirmed when its replay is refused otherwise (CHO-143 S1)", async () => {
+    answerInTurn("patch", MEMBER_PATH, lost, refused(422, "request.invalid"))
+    expect(await write("change")).toEqual({ status: "unconfirmed" })
   })
 })
 

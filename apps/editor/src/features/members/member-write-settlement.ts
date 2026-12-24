@@ -382,13 +382,14 @@ async function settleRoleChanged(
  * write that didn't land, the save settles only once every list it may have changed
  * is read again, so the checklist's baseline has caught up before Save changes can
  * retry only what is left; a refusal for permission, or one finding nothing, checks
- * the session first, and a member no longer listed closes the panel.
+ * the session first, and a member no longer listed closes the panel, as they do when only
+ * the replay of an unconfirmed write was refused so (CHO-143 S1).
  */
 async function settleAssignmentsWritten(
   deps: MemberWriteDeps,
   change: Extract<MemberChange, { kind: "access" }>,
   changed: ChangedRole | null,
-  { saved, failed }: AssignmentsWritten,
+  { saved, failed, refused }: AssignmentsWritten,
   bound: Bound,
 ): Promise<MemberChangeResult> {
   const { member } = change
@@ -418,10 +419,10 @@ async function settleAssignmentsWritten(
     assignmentKeysFor(bound.tenantSlug),
     roadmapKeysFor(bound.tenantSlug).list(),
   )
-  if (failed.why === "forbidden" || failed.why === "notFound") {
+  if (refused) {
     if (!(await checkOwnMembership(deps, bound)) || bound.scope.letGo())
       return {}
-    if (failed.why === "notFound" && !(await stillListed(deps, bound, member)))
+    if (refused === "not-found" && !(await stillListed(deps, bound, member)))
       return { notice: { kind: "memberGone", name: member.displayName } }
   }
   return {

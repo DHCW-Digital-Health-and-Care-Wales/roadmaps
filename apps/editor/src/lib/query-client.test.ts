@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query"
+import { onlineManager, type QueryClient } from "@tanstack/react-query"
 import { describe, expect, it, vi } from "vitest"
 
 import { AppError } from "./errors"
@@ -31,6 +31,23 @@ describe("createQueryClient", () => {
       refetchOnWindowFocus: false,
       retry: shouldRetryQuery,
     })
+  })
+
+  it("sends a mutation made offline rather than queueing it (CHO-143 S3)", async () => {
+    const client = createQueryClient()
+    const send = vi.fn(() => Promise.reject(new AppError("network")))
+    onlineManager.setOnline(false)
+    try {
+      await expect(
+        client
+          .getMutationCache()
+          .build(client, { mutationFn: send })
+          .execute(undefined),
+      ).rejects.toMatchObject({ kind: "network" })
+    } finally {
+      onlineManager.setOnline(true)
+    }
+    expect(send).toHaveBeenCalledOnce()
   })
 })
 

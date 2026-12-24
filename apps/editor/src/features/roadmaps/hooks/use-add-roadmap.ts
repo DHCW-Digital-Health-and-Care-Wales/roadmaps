@@ -43,7 +43,6 @@ export function useAddRoadmap() {
     mutationKey: ADD_ROADMAP_KEY,
     mutationFn: (input: NewRoadmapInput) =>
       repositoryInScope(repository).addRoadmap(input),
-    retry: false,
     // The scope the add is made in, for its answer (STY-129 S3).
     onMutate: () => ({ keys, tenantSlug, readBackOrHold, since: stampWrite() }),
     onSuccess: (outcome, _input, scope) => {

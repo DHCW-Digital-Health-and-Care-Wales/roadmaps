@@ -24,7 +24,6 @@ export function useMatchRoadmap() {
   return useMutation({
     mutationFn: (loaded: Roadmap) =>
       repositoryInScope(repository).matchRoadmapToLists(loaded),
-    retry: false,
     onSuccess: (outcome) => {
       if (outcome.status !== "changed") return
       const state = queryClient.getQueryState<Roadmap[]>(keys.list())

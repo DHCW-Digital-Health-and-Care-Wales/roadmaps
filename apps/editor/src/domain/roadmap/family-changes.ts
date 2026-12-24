@@ -77,7 +77,7 @@ export type FamilyOutcome =
   | { status: "members-changed"; members: Roadmap[] }
   /** The family is no longer listed. */
   | { status: "family-not-found" }
-  /** The answer was lost and a re-read failed: the family may have been saved (DEF-015). */
+  /** Its answer was lost and nothing settled it: the family may have been saved (DEF-015). */
   | { status: "unconfirmed" }
 
 interface Settled {
@@ -231,54 +231,6 @@ export function familyHeld(
 }
 
 /**
- * What a family addition whose answer was lost came to, from the families read again
- * (STY-134 D4): its `id` listed is the family saved; else another family with its name,
- * as the API folds names, means the name was taken. `null` when neither is listed, so
- * the write may not have been made.
- */
-export function settleLostNewFamily(
-  id: string,
-  name: string,
-  families: readonly Family[],
-): FamilyOutcome | null {
-  const written = families.find((family) => family.id === id)
-  if (written) return { status: "saved", family: written }
-  return apiNameTaken(name, families, id) ? { status: "name-taken" } : null
-}
-
-/**
- * What a family change whose answer was lost came to, from the families read again
- * (STY-134 D4): gone is `family-not-found`; each changed field listed as pending is the
- * change saved; a field listed as neither its base nor pending is a conflict, as is a name
- * whose Welsh is not its base's, since the API changes a name as one pair (STY-243 D9);
- * another family with the new name, as the API folds names, means the name was taken.
- * `null` when the fields are still listed as their base, so the write may not have been
- * made.
- */
-export function settleLostFamilyChange(
-  edit: FamilyEdit,
-  families: readonly Family[],
-): FamilyOutcome | null {
-  const family = families.find(({ id }) => id === edit.family.id)
-  if (family === undefined) return { status: "family-not-found" }
-
-  const changed = familyFieldChanges(edit, family)
-  const conflicts = changed.filter(
-    (field) =>
-      inConflict(field) ||
-      (field.field === "name" && field.currentCy !== edit.family.name.cy),
-  )
-  if (conflicts.length > 0) return { status: "refused", conflicts }
-  if (changed.every(({ current, pending }) => current === pending)) {
-    return { status: "saved", family }
-  }
-  return edit.changes.name !== undefined &&
-    apiNameTaken(edit.changes.name, families, family.id)
-    ? { status: "name-taken" }
-    : null
-}
-
-/**
  * The field `held` of `edit`, the value it holds now beside its base and pending values;
  * `null` when the edit does not change it.
  */
@@ -342,20 +294,5 @@ function nameTaken(
   const key = nameKey(name)
   return families.some(
     ({ id, name: { en } }) => id !== ownId && nameKey(en) === key,
-  )
-}
-
-/**
- * Whether another family has `name` as the API tells family names apart: trimmed and in
- * any letter case (`lower(btrim(name_en))`), not as `nameKey` folds them (STY-134 D4).
- */
-function apiNameTaken(
-  name: string,
-  families: readonly Family[],
-  ownId: string,
-): boolean {
-  const key = name.trim().toLowerCase()
-  return families.some(
-    ({ id, name: { en } }) => id !== ownId && en.trim().toLowerCase() === key,
   )
 }

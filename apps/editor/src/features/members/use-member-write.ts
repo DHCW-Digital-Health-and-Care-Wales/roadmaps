@@ -82,8 +82,6 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
 
   const { mutate, isPending, data, error, reset } = useMutation({
     mutationKey: membersWriteKey(tenantSlug),
-    // An offline send must settle through the adapter, not lock the panel in a queue.
-    networkMode: "always",
     // The change names members and invitees: keep none of it once the page lets go.
     gcTime: 0,
     mutationFn: async ({ change, bound }: Variables) => {

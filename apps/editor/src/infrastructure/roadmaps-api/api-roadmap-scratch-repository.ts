@@ -44,7 +44,7 @@ import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
 import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
 import { refusedSave } from "./save-refusals"
-import { sendReplayingOnce } from "./send-replaying-once"
+import { settleWrite } from "./settle-write"
 import {
   createTenantApiContext,
   roadmapPath,
@@ -139,48 +139,26 @@ async function fetchStoredScratch(
   }
 }
 
-/**
- * Maps a `POST …/save` or `save-and-publish` refusal to its domain outcome, rethrowing
- * errors outside the save refusal contract.
- */
-function settleSaveRefusal(
-  error: unknown,
-  replayed: boolean,
+/** A `POST …/save` or `save-and-publish` refusal's domain outcome, `null` for any other. */
+function saveRefusal(
+  error: ApiError,
   input: SaveDraftInput,
-): SaveScratchOutcome {
-  if (!(error instanceof ApiError)) throw error
-  if (replayed && error.kind === "forbidden") {
-    // The first send may have landed before permissions changed and the API re-checked
-    // rights on replay; settle as unconfirmed until Refresh rather than claiming
-    // nothing landed (STY-217 security review).
-    return { status: "unconfirmed" }
-  }
+): SaveScratchOutcome | null {
   switch (error.code) {
     case "scratch.version_conflict":
-      // STY-187 D11 / STY-227 S2: a first-attempt 409 enters stale-tab recovery; a
-      // replayed 409 after a lost answer may mean the first send landed and deleted
-      // the scratch (STY-148), so settle as unconfirmed until Refresh.
-      return replayed
-        ? { status: "unconfirmed" }
-        : { status: "version-conflict" }
+      return { status: "version-conflict" }
     case "scratch.unreadable":
       return { status: "unreadable" }
     case "roadmap.snapshot_unreadable":
       return { status: "snapshot-unreadable" }
     case "request.not_found":
       return { status: "roadmap-not-found" }
-    case "roadmap.conflict":
-    case "roadmap.choice_not_listed": {
-      const refused = refusedSave(
+    default:
+      return refusedSave(
         error,
         input.changes,
         saveRefusalWrite(input.changes, input.pendingTags, input.resolvedTags),
       )
-      if (refused) return refused
-      throw error
-    }
-    default:
-      throw error
   }
 }
 
@@ -397,17 +375,17 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       scratchVersion: input.scratchVersion,
       ...(note ? { note } : {}),
     }
-    const saved = await sendReplayingOnce((idempotencyKey) =>
-      this.#context.http.post(
-        `${roadmapPath(this.#context, roadmap.itemsLocation)}/${route}`,
-        zRoadmapResponse,
-        { body, idempotencyKey },
-      ),
+    const saved = await settleWrite(
+      (idempotencyKey) =>
+        this.#context.http.post(
+          `${roadmapPath(this.#context, roadmap.itemsLocation)}/${route}`,
+          zRoadmapResponse,
+          { body, idempotencyKey },
+        ),
+      (error) => saveRefusal(error, input),
     )
     if (saved.status === "unconfirmed") return { status: "unconfirmed" }
-    if (saved.status === "refused") {
-      return settleSaveRefusal(saved.error, saved.replayed, input)
-    }
+    if (saved.status === "refused") return saved.refusal
     const fresh = toRoadmap(saved.answer)
     if (route === "save-and-publish" && !fresh.published) {
       return { status: "unconfirmed" }

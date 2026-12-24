@@ -26,23 +26,35 @@ export interface RoadmapAssignments {
   readonly assignableMembers: readonly Lead[] | null
 }
 
+/** Why a refusal calls for the person's own role and membership to be checked. */
+export type AccessRefusal = "forbidden" | "not-found"
+
+/**
+ * An assignment or unassignment nothing confirmed: it may have landed. `replayRefused`
+ * says the write, sent again as its answer was lost, was refused for permission or found
+ * nothing, which leaves the first send unsettled (CHO-143 S1).
+ */
+export interface UnconfirmedAssignment {
+  readonly status: "unconfirmed"
+  readonly replayRefused?: AccessRefusal | undefined
+}
+
 /**
  * What assigning a lead came to (STY-168 D6): done, refused as the member may not lead
  * roadmaps, refused as the roadmap or the member (or the person's own membership) is
- * gone, or none confirmed, its answer lost twice or its replay failed on the server.
+ * gone, or none confirmed.
  */
-export interface AssignOutcome {
-  readonly status: "assigned" | "not-eligible" | "not-found" | "unconfirmed"
-}
+export type AssignOutcome =
+  | { readonly status: "assigned" | "not-eligible" | "not-found" }
+  | UnconfirmedAssignment
 
 /**
  * What unassigning a lead came to (STY-168 D6): done, the assignment already ended
  * included (STY-167 D9), refused as the roadmap (or the person's own membership) is
  * gone, or none confirmed.
  */
-export interface UnassignOutcome {
-  readonly status: "unassigned" | "not-found" | "unconfirmed"
-}
+export type UnassignOutcome =
+  { readonly status: "unassigned" | "not-found" } | UnconfirmedAssignment
 
 /** The leads assigned to `roadmap`, in the answer's order. */
 export function leadsForRoadmap(

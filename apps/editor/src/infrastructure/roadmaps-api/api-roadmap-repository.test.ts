@@ -9,7 +9,6 @@ import { server } from "@/test/msw-server"
 
 import {
   answerAddRoadmap,
-  answerGet,
   answerRoadmaps,
   createdRoadmap,
   FAMILIES,
@@ -412,26 +411,14 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
     },
   )
 
-  it.each([
-    [
-      "a server failure",
-      () => errorEnvelope(500, "server.internal_error"),
-      { kind: "unknown", status: 500 },
-    ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ slug: "x" }, { status: 201 }),
-      { kind: "invalid-response", retryable: false },
-    ],
-  ])("rejects %s, sending it once", async (_name, answer, expected) => {
-    const sent = answerAddRoadmap(answer)
+  it("rejects a server failure, sending it once", async () => {
+    const sent = answerAddRoadmap(() =>
+      errorEnvelope(500, "server.internal_error"),
+    )
 
-    const error: unknown = await repositoryFor()
-      .addRoadmap(newRoadmap())
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected)
+    await expect(
+      repositoryFor().addRoadmap(newRoadmap()),
+    ).rejects.toMatchObject({ kind: "unknown", status: 500 })
     expect(sent).toHaveLength(1)
   })
 
@@ -474,76 +461,63 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
   })
 })
 
-describe("ApiRoadmapRepository.addRoadmap, once its answer is lost (STY-129 S1, STY-040 S7)", () => {
-  /** Loses the add's answer, then lists `listed(sent)` when the roadmaps are read again. */
-  function loseAnswer(listed: (sent: Sent) => Response): {
-    sent: Sent[]
-    reads: Request[]
-  } {
-    const sent = answerAddRoadmap(() => HttpResponse.error())
-    const reads = answerGet("/api/v1/tenants/dhcw/roadmaps", () => {
-      const [each] = sent
-      return each ? listed(each) : HttpResponse.error()
-    })
-    return { sent, reads }
+// Which replays settle a write is `settleWrite`'s: these hold what an add makes of one.
+describe("ApiRoadmapRepository.addRoadmap, once its answer is lost (CHO-143 S1)", () => {
+  /** Loses the add's first answer, then answers its replay with `replay`. */
+  function loseAnswer(replay: (sent: Sent) => Response) {
+    const sent = answerAddRoadmap((each) =>
+      sent.length === 1 ? HttpResponse.error() : replay(each),
+    )
+    return sent
   }
 
-  it("is added, as listed, when the roadmaps read again hold its id", async () => {
-    const { sent, reads } = loseAnswer((each) =>
-      HttpResponse.json({ roadmaps: [response, createdRoadmap(each)] }),
+  it("is added, as the replay under the same key and body answers it, reading nothing", async () => {
+    const reads = answerRoadmaps(() => HttpResponse.json({ roadmaps: [] }))
+    const sent = loseAnswer((each) =>
+      HttpResponse.json(createdRoadmap(each), { status: 201 }),
     )
 
     const outcome = await repositoryFor().addRoadmap(newRoadmap())
 
-    expect(outcome).toEqual({
+    expect(outcome).toMatchObject({
       status: "added",
-      roadmap: expect.objectContaining({
-        id: "community-nursing",
-        itemsLocation: sent[0]?.body.id,
-      }) as unknown,
+      roadmap: { id: "community-nursing", itemsLocation: sent[0]?.body.id },
     })
-    // Read once, never sent again.
-    expect(reads).toHaveLength(1)
-    expect(sent).toHaveLength(1)
-  })
-
-  it("is short-name-taken when another's roadmap now has its address", async () => {
-    const { sent } = loseAnswer((each) =>
-      HttpResponse.json({
-        roadmaps: [
-          createdRoadmap(each, {
-            id: "0193a1b2-0000-7000-8000-0000000000ff",
-          }),
-        ],
-      }),
+    const [first, replay] = sent
+    expect(sent).toHaveLength(2)
+    expect(replay?.body).toEqual(first?.body)
+    expect(replay?.headers.get("Idempotency-Key")).toBe(
+      first?.headers.get("Idempotency-Key"),
     )
-
-    await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual({
-      status: "short-name-taken",
-    })
-    expect(sent).toHaveLength(1)
+    expect(reads).toEqual([])
   })
 
-  it("rejects as the write did when neither it nor its address is listed", async () => {
-    const { sent } = loseAnswer(() =>
-      HttpResponse.json({ roadmaps: [response] }),
+  it.each([
+    [
+      "short-name-taken",
+      () => refusal("roadmap.short_name_taken"),
+      { status: "short-name-taken" },
+    ],
+    [
+      "choice-not-listed",
+      () =>
+        refusal("roadmap.choice_not_listed", {
+          fields: ["familyId"],
+          items: [],
+        }),
+      { status: "choice-not-listed", fields: ["familyId"] },
+    ],
+    [
+      "unconfirmed, retired since it may have been added,",
+      () => errorEnvelope(404, "request.not_found"),
+      { status: "unconfirmed" },
+    ],
+  ])("is %s when its replay is refused so", async (_name, replay, outcome) => {
+    loseAnswer(replay)
+
+    await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual(
+      outcome,
     )
-
-    const error: unknown = await repositoryFor()
-      .addRoadmap(newRoadmap())
-      .catch((reason: unknown) => reason)
-
-    expect(error).toMatchObject({ kind: "network", retryable: true })
-    expect(sent).toHaveLength(1)
-  })
-
-  it("is unconfirmed when the roadmaps can't be read again", async () => {
-    const { sent } = loseAnswer(() => errorEnvelope(503, "service.unavailable"))
-
-    await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual({
-      status: "unconfirmed",
-    })
-    expect(sent).toHaveLength(1)
   })
 })
 

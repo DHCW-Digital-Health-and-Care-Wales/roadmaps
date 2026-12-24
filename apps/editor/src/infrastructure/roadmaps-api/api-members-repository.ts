@@ -1,4 +1,5 @@
 import {
+  type ErrorCode,
   zMembersResponse,
   zMemberResponse,
   zMemberRemovedResponse,
@@ -23,8 +24,8 @@ import type {
 import type { MembersRepository } from "@/domain/members/members-repository"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 
-import { settleWrite } from "./settle-write"
 import type { ApiHttpClient } from "./api-http-client"
+import { accessRefusal, refusalByCode, settleWrite } from "./settle-write"
 
 export interface ApiMembersRepositoryOptions {
   http: ApiHttpClient
@@ -52,6 +53,25 @@ function toMember({
       disabled: management.disabled,
     },
   }
+}
+
+/**
+ * Settles a member or invitation write to its answer, `unconfirmed` or the status
+ * `refusals` names. A replay refused for permission, or finding nothing, rejects as it
+ * was: the person's own change may have landed and ended their access, which the page
+ * finds by checking the session (STY-113 D8, D20).
+ */
+async function settleMemberWrite<T, Refusal extends string>(
+  send: (idempotencyKey: string) => Promise<T>,
+  refusals: Partial<Record<ErrorCode, Refusal>>,
+): Promise<
+  { status: "answered"; answer: T } | { status: "unconfirmed" | Refusal }
+> {
+  const settled = await settleWrite(send, refusalByCode(refusals))
+  if (settled.status === "answered") return settled
+  if (settled.status === "refused") return { status: settled.refusal }
+  if (accessRefusal(settled.error)) throw settled.error
+  return { status: "unconfirmed" }
 }
 
 /**
@@ -127,7 +147,7 @@ export class ApiMembersRepository implements MembersRepository {
 
   async revokeInvitation(id: string): Promise<RevokeOutcome> {
     const path = `${this.#tenantPath}/invitations/${encodeURIComponent(id)}/revoke`
-    const { status } = await settleWrite(
+    const { status } = await settleMemberWrite(
       (idempotencyKey) =>
         this.#http.post(path, zRevokedInvitationResponse, { idempotencyKey }),
       { "invitation.not_pending": "notPending" } as const,
@@ -139,7 +159,7 @@ export class ApiMembersRepository implements MembersRepository {
     personId: string,
     roleId: string,
   ): Promise<RoleChangeOutcome> {
-    const outcome = await settleWrite(
+    const outcome = await settleMemberWrite(
       (idempotencyKey) =>
         this.#http.patch(this.#memberPath(personId), zMemberResponse, {
           idempotencyKey,
@@ -156,7 +176,7 @@ export class ApiMembersRepository implements MembersRepository {
   }
 
   async removeMember(personId: string): Promise<RemovalOutcome> {
-    const { status } = await settleWrite(
+    const { status } = await settleMemberWrite(
       (idempotencyKey) =>
         this.#http.delete(this.#memberPath(personId), zMemberRemovedResponse, {
           idempotencyKey,
@@ -174,7 +194,7 @@ export class ApiMembersRepository implements MembersRepository {
     path: string,
     body?: CreateInvitationRequest,
   ): Promise<InvitationOutcome> {
-    const outcome = await settleWrite(
+    const outcome = await settleMemberWrite(
       (idempotencyKey) =>
         this.#http.post(path, zIssuedInvitationResponse, {
           idempotencyKey,

@@ -150,8 +150,10 @@ function createTestServices({
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   syncScratchWithAuth(authClient, heldState)
   // Keep retry semantics, without waiting for the back-off.
+  const defaults = queryClient.getDefaultOptions()
   queryClient.setDefaultOptions({
-    queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
+    ...defaults,
+    queries: { ...defaults.queries, retryDelay: 0 },
   })
   return {
     services: {

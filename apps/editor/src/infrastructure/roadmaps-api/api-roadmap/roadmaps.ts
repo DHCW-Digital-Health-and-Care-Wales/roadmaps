@@ -8,17 +8,17 @@ import {
 import { planListMatch, type MatchOutcome } from "@/domain/roadmap/list-match"
 import {
   checkNewRoadmapInput,
-  settleLostNewRoadmap,
   type NewRoadmapInput,
   type NewRoadmapOutcome,
 } from "@/domain/roadmap/new-roadmap"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapChoiceField } from "@/domain/roadmap/roadmap-changes"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
-import { AppError, isAppError } from "@/lib/errors"
+import { AppError } from "@/lib/errors"
 
-import { ApiError } from "../api-error"
+import type { ApiError } from "../api-error"
 import { zChoiceNotListedParams } from "../save-refusals"
+import { settleWrite } from "../settle-write"
 import type { TenantApiContext } from "../tenant-api-context"
 import { toRoadmap } from "../to-roadmap"
 import { createUuid7 } from "../uuid7"
@@ -42,8 +42,7 @@ function newRoadmapUnlistedFields(
  * What a refused create came to, when it was one of the outcomes the domain names: its
  * short name in use, or a choice no longer listed. `null` for any other refusal.
  */
-function refusedNewRoadmap(error: unknown): NewRoadmapOutcome | null {
-  if (!(error instanceof ApiError)) return null
+function refusedNewRoadmap(error: ApiError): NewRoadmapOutcome | null {
   if (error.code === "roadmap.short_name_taken") {
     return { status: "short-name-taken" }
   }
@@ -127,32 +126,6 @@ export function createRoadmapsResource({
     return listed.itemsLocation
   }
 
-  /**
-   * Reads the roadmaps once after a create whose answer was lost: `id` listed is the
-   * roadmap added; else its short name in use is another's; else `lost` is rethrown. A
-   * failed read is unconfirmed.
-   */
-  async function settleLostRoadmap(
-    id: string,
-    shortName: string,
-    lost: AppError,
-  ): Promise<NewRoadmapOutcome> {
-    let roadmaps: Roadmap[]
-    try {
-      roadmaps = await listRoadmaps()
-    } catch {
-      return { status: "unconfirmed" }
-    }
-    const written = roadmaps.find(({ itemsLocation }) => itemsLocation === id)
-    // The API keeps no name but a roadmap's: its address is all that is in use.
-    const settled = settleLostNewRoadmap(written ?? null, shortName, {
-      roadmaps,
-      names: [],
-    })
-    if (settled === null) throw lost
-    return settled
-  }
-
   async function addRoadmap(
     unchecked: NewRoadmapInput,
     { signal }: RepositoryReadOptions = {},
@@ -173,21 +146,21 @@ export function createRoadmapsResource({
       categoryId: input.categoryId,
       productLead: input.productLead === "" ? null : input.productLead,
     }
-    try {
-      const created = await http.post(
-        `${tenantPath}/roadmaps`,
-        zRoadmapResponse,
-        { body, idempotencyKey: crypto.randomUUID() },
-      )
-      const roadmap = rememberRoadmap(created)
-      return { status: "added", roadmap }
-    } catch (error) {
-      if (isAppError(error) && error.kind === "network") {
-        return settleLostRoadmap(body.id, body.shortName, error)
-      }
-      const refused = refusedNewRoadmap(error)
-      if (refused) return refused
-      throw error
+    const settled = await settleWrite(
+      (idempotencyKey) =>
+        http.post(`${tenantPath}/roadmaps`, zRoadmapResponse, {
+          body,
+          idempotencyKey,
+        }),
+      refusedNewRoadmap,
+    )
+    switch (settled.status) {
+      case "answered":
+        return { status: "added", roadmap: rememberRoadmap(settled.answer) }
+      case "refused":
+        return settled.refusal
+      case "unconfirmed":
+        return { status: "unconfirmed" }
     }
   }
 

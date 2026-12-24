@@ -42,7 +42,6 @@ function useFamilyWriteOptions() {
   const stampWrite = useWriteStamp()
   return {
     mutationKey,
-    retry: false,
     onMutate: (): FamilyWriteScope => ({ readBackOrHold, since: stampWrite() }),
     onSettled: (
       outcome: FamilyOutcome | undefined,

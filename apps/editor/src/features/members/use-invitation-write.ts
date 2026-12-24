@@ -39,8 +39,6 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
   const { mutate, isPending, data, error, reset } = useMutation({
     mutationKey: membersWriteKey(tenantSlug),
     gcTime: 0,
-    // An offline send must settle through the adapter, not lock the dialog in a queue.
-    networkMode: "always",
     mutationFn: async ({
       request,
       scope,

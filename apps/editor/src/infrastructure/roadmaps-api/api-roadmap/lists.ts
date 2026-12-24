@@ -16,17 +16,16 @@ import type { Family } from "@/domain/roadmap/family"
 import {
   checkFamilyInput,
   fieldChange,
-  settleLostFamilyChange,
-  settleLostNewFamily,
   type FamilyEdit,
   type FamilyInput,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
-import { AppError, isAppError } from "@/lib/errors"
+import { AppError } from "@/lib/errors"
 
-import { ApiError } from "../api-error"
+import type { ApiError } from "../api-error"
+import { settleWrite } from "../settle-write"
 import type { TenantApiContext } from "../tenant-api-context"
 import { toLocalisedText } from "../to-localised-text"
 import { toOrganisation } from "../to-organisation"
@@ -71,8 +70,7 @@ const zFamilyConflictParams = z.object({
  * What a refused family addition came to: its name in use, or the tenant at its limit of
  * families (CHO-082); `null` for any other.
  */
-function refusedNewFamily(error: unknown): FamilyOutcome | null {
-  if (!(error instanceof ApiError)) return null
+function refusedNewFamily(error: ApiError): FamilyOutcome | null {
   switch (error.code) {
     case "family.name_taken":
       return { status: "name-taken" }
@@ -89,10 +87,9 @@ function refusedNewFamily(error: unknown): FamilyOutcome | null {
  * refusal. A conflict in a field `edit` did not send is outside the contract.
  */
 function refusedFamilyChange(
-  error: unknown,
+  error: ApiError,
   edit: FamilyEdit,
 ): FamilyOutcome | null {
-  if (!(error instanceof ApiError)) return null
   if (error.code === "family.name_taken") return { status: "name-taken" }
   if (error.code === "request.not_found") return { status: "family-not-found" }
   if (error.code !== "family.conflict") return null
@@ -159,23 +156,25 @@ export async function listOrganisations(
 }
 
 /**
- * Reads the families once after a family write whose answer was lost, and settles it
- * as `settle` finds; else `lost` is rethrown. A failed read is unconfirmed.
+ * Settles a family write `send` makes: the family as the API answers it, a refusal
+ * `refusalOf` names, or `unconfirmed`.
  */
-async function settleLostFamilyWrite(
-  context: TenantApiContext,
-  lost: AppError,
-  settle: (families: readonly Family[]) => FamilyOutcome | null,
+async function settleFamilyWrite(
+  send: (idempotencyKey: string) => Promise<RoadmapFamilyResponse>,
+  refusalOf: (error: ApiError) => FamilyOutcome | null,
 ): Promise<FamilyOutcome> {
-  let families: Family[]
-  try {
-    families = await listFamilies(context)
-  } catch {
-    return { status: "unconfirmed" }
+  const settled = await settleWrite(
+    async (idempotencyKey) => toWrittenFamily(await send(idempotencyKey)),
+    refusalOf,
+  )
+  switch (settled.status) {
+    case "answered":
+      return { status: "saved", family: settled.answer }
+    case "refused":
+      return settled.refusal
+    case "unconfirmed":
+      return { status: "unconfirmed" }
   }
-  const settled = settle(families)
-  if (settled === null) throw lost
-  return settled
 }
 
 export async function addFamily(
@@ -191,29 +190,20 @@ export async function addFamily(
   }
   signal?.throwIfAborted()
 
-  const id = createUuid7()
   const body: CreateFamilyRequest = {
-    id,
+    id: createUuid7(),
     name: { en: input.name, cy: null },
     colour: input.colour,
   }
-  try {
-    const added = await context.http.post(
-      `${context.tenantPath}/families`,
-      zRoadmapFamilyResponse,
-      { body, idempotencyKey: crypto.randomUUID() },
-    )
-    return { status: "saved", family: toWrittenFamily(added) }
-  } catch (error) {
-    if (isAppError(error) && error.kind === "network") {
-      return settleLostFamilyWrite(context, error, (families) =>
-        settleLostNewFamily(id, input.name, families),
-      )
-    }
-    const refused = refusedNewFamily(error)
-    if (refused) return refused
-    throw error
-  }
+  return settleFamilyWrite(
+    (idempotencyKey) =>
+      context.http.post(
+        `${context.tenantPath}/families`,
+        zRoadmapFamilyResponse,
+        { body, idempotencyKey },
+      ),
+    refusedNewFamily,
+  )
 }
 
 export async function changeFamily(
@@ -258,21 +248,13 @@ export async function changeFamily(
     body.colour = { base: family.colour, value: input.colour }
   }
 
-  try {
-    const changed = await context.http.patch(
-      `${context.tenantPath}/families/${encodeURIComponent(family.id)}`,
-      zRoadmapFamilyResponse,
-      { body, idempotencyKey: crypto.randomUUID() },
-    )
-    return { status: "saved", family: toWrittenFamily(changed) }
-  } catch (error) {
-    if (isAppError(error) && error.kind === "network") {
-      return settleLostFamilyWrite(context, error, (families) =>
-        settleLostFamilyChange(edit, families),
-      )
-    }
-    const refused = refusedFamilyChange(error, edit)
-    if (refused) return refused
-    throw error
-  }
+  return settleFamilyWrite(
+    (idempotencyKey) =>
+      context.http.patch(
+        `${context.tenantPath}/families/${encodeURIComponent(family.id)}`,
+        zRoadmapFamilyResponse,
+        { body, idempotencyKey },
+      ),
+    (error) => refusedFamilyChange(error, edit),
+  )
 }

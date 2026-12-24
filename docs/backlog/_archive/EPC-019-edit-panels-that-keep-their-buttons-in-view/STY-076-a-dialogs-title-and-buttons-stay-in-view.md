@@ -3,7 +3,7 @@
 - **Status**: Done — delivered in the PR below; the owner's grilling of 2026-11-19 settled scope and look
 - **Type**: Feature
 - **Area**: Features/UI + E2E
-- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](../../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
+- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-005, ADR-010
 - **Suggested model**: Sonnet — one shared primitive and two forms, with the rules

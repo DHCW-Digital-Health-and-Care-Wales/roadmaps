@@ -18,7 +18,7 @@
     and
     [STY-247](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md),
     with their later splits (`STY-271`, `STY-274`–`STY-276`)
-    (building on [STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)).
+    (building on [STY-078](../backlog/_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)).
   - API-visible open questions in [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md):
     [STY-242](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md),
     [STY-243](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)
@@ -289,7 +289,7 @@ Owner decisions recorded on **21 December 2026** and distilled into the Decision
 
 ## Related
 
-- [EPC-019: Edit panels that keep their buttons in view](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) ([STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md))
+- [EPC-019: Edit panels that keep their buttons in view](../backlog/_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) ([STY-078](../backlog/_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md))
 - [EPC-026: Roadmaps, lists and versioned API](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md) (`STY-242`–`STY-244`, `STY-272`, `STY-273`)
 - [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md) (`STY-245`–`STY-248`, `STY-271`, `STY-274`–`STY-276`)
 - [DEF-065: Organisation identity and bilingual fields](../backlog/_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)

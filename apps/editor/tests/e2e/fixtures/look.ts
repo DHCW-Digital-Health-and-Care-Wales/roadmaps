@@ -20,13 +20,6 @@ export async function expectTheme(page: Page, theme: Theme) {
     : expect(html).not.toHaveClass(/\bdark\b/))
 }
 
-/** Starts the page opening its forms as dialogs, as if the user had chosen it earlier (STY-083). */
-export async function useDialog(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem("roadmaps.edit.surface", "dialog")
-  })
-}
-
 /** Starts the page in `language`, as if the user had chosen it earlier. */
 export async function useLanguage(page: Page, language: Language) {
   await page.addInitScript((value) => {

@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test"
 
+import { clickOutside } from "../fixtures/dialogs"
 import { NHS_WALES_APP_DRAFT_SNAPSHOT } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
@@ -87,6 +88,9 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
       await expect
         .poll(async () => (await activeScroll(panel)).scrollTop)
         .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
+      // A click on the page beside it leaves it open, as every side panel (STY-078 S4).
+      await clickOutside(page, panel)
+      await expect(panel).toBeVisible()
       await panel.getByRole("button", { name: "Done" }).click()
     } else {
       // Below the pinned breakpoint, DialogContent scrolls as one piece; closing with

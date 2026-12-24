@@ -306,9 +306,8 @@ For Tenant Admin shared-lists management, with
 [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
 (2026-12-21) and [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
 (unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`)
-done, complete `EPC-019`'s
-`STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel
-across Sheets and API modes and ships top section tabs and `PinnedFoot` outcome notices, with no
+and `EPC-019`'s `STY-078` (the shared `SidePanel` shell) done, `STY-248` moves
+`FamiliesSection` onto the side panel across Sheets and API modes and ships top section tabs and `PinnedFoot` outcome notices, with no
 new API need; `STY-274` follows `STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired
 `PATCH /families` Welsh support and `GET /families/{familyId}/usage`), introducing the API-only
 `TenantListsAdminRepository` port and the reusable list controls; `STY-245` follows `CHO-143`,

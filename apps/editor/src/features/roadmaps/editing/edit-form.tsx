@@ -60,7 +60,7 @@ export interface EditFormProps<F extends string> {
   note?: ReactNode
   /**
    * Puts focus in the first field as the form is drawn. A dialog gives the form it
-   * opens on its first focus (`FormDialog`); a form drawn in an open dialog, in place
+   * opens on its first focus (`SidePanel`); a form drawn in an open dialog, in place
    * of one just confirmed, takes it itself.
    */
   takesFocus?: boolean | undefined
@@ -143,7 +143,7 @@ function fieldError<F extends string>(
  * values pending and the dialog's Cancel to leave them. The item dialog's adding form is
  * this one too, over an item with nothing in it (STY-046): its buttons are named for
  * adding, and a note says when the item is published. Its first focus, Escape and
- * closing are the dialog's (`FormDialog`). A field that is `required` holds a value, as
+ * closing are the dialog's (`SidePanel`). A field that is `required` holds a value, as
  * a title does, a date is a real one and not after today, text is no longer than its
  * field may hold (STY-155 S2), and a tag added or renamed holds no character that cannot
  * be seen (CHO-080): confirming otherwise keeps the form open with an error linked to each

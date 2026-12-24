@@ -4,7 +4,6 @@ import type { i18n } from "i18next"
 import type { ReactNode } from "react"
 import { I18nextProvider } from "react-i18next"
 
-import { EditSurfaceProvider } from "@/components/edit-surface/edit-surface-provider"
 import { AppInfoProvider, type AppInfo } from "@/components/layout/app-info"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { AuthClient } from "@/domain/auth/auth-client"
@@ -60,10 +59,10 @@ export interface AppProvidersProps {
  * Every app-wide provider, outermost first: Base UI's CSP settings, which render no
  * inline `<style>` element, so the editor's CSP holds `style-src 'self'` (STY-118 D6;
  * the one rule those elements would add is in `globals.css`), then i18n (so everything
- * below, the session warning included, is translated), theme, where the forms open,
- * query cache, auth, the dialog that asks to reconnect before an action that needs a
- * session, the roadmap data source, the members' and the assignments', the Product Lead's pending edits
- * (which outlive a session, and decide what Disconnect asks), the hold after a write the
+ * below, the session warning included, is translated), theme, query cache, auth, the
+ * dialog that asks to reconnect before an action that needs a session, the roadmap data
+ * source, the members' and the assignments', the Product Lead's pending edits (which
+ * outlive a session, and decide what Disconnect asks), the hold after a write the
  * app couldn't read back, then the app's own details (version, feedback address). The
  * reconnect dialog, the hold and the session warning are dialogs over whichever page is
  * open.
@@ -73,42 +72,40 @@ export function AppProviders({ services, children }: AppProvidersProps) {
     <CSPProvider disableStyleElements>
       <I18nextProvider i18n={services.i18n}>
         <ThemeProvider>
-          <EditSurfaceProvider>
-            <QueryClientProvider client={services.queryClient}>
-              <AuthProvider client={services.authClient}>
-                <ReconnectDialogProvider>
-                  <RoadmapRepositoryProvider
-                    repositoryFor={services.roadmapRepositoryFor}
+          <QueryClientProvider client={services.queryClient}>
+            <AuthProvider client={services.authClient}>
+              <ReconnectDialogProvider>
+                <RoadmapRepositoryProvider
+                  repositoryFor={services.roadmapRepositoryFor}
+                >
+                  <SnapshotsRepositoryProvider
+                    repositoryFor={services.snapshotsRepositoryFor}
                   >
-                    <SnapshotsRepositoryProvider
-                      repositoryFor={services.snapshotsRepositoryFor}
+                    <MembersRepositoryProvider
+                      repositoryFor={services.membersRepositoryFor}
                     >
-                      <MembersRepositoryProvider
-                        repositoryFor={services.membersRepositoryFor}
+                      <AssignmentsRepositoryProvider
+                        repositoryFor={services.assignmentsRepositoryFor}
                       >
-                        <AssignmentsRepositoryProvider
-                          repositoryFor={services.assignmentsRepositoryFor}
-                        >
-                          <HeldStateContext value={services.heldState}>
-                            <PendingChangesProvider>
-                              <WriteHoldProvider
-                                store={services.heldState.writeHold}
-                              >
-                                <AppInfoProvider info={services.appInfo}>
-                                  {children}
-                                </AppInfoProvider>
-                                <SessionWarning />
-                              </WriteHoldProvider>
-                            </PendingChangesProvider>
-                          </HeldStateContext>
-                        </AssignmentsRepositoryProvider>
-                      </MembersRepositoryProvider>
-                    </SnapshotsRepositoryProvider>
-                  </RoadmapRepositoryProvider>
-                </ReconnectDialogProvider>
-              </AuthProvider>
-            </QueryClientProvider>
-          </EditSurfaceProvider>
+                        <HeldStateContext value={services.heldState}>
+                          <PendingChangesProvider>
+                            <WriteHoldProvider
+                              store={services.heldState.writeHold}
+                            >
+                              <AppInfoProvider info={services.appInfo}>
+                                {children}
+                              </AppInfoProvider>
+                              <SessionWarning />
+                            </WriteHoldProvider>
+                          </PendingChangesProvider>
+                        </HeldStateContext>
+                      </AssignmentsRepositoryProvider>
+                    </MembersRepositoryProvider>
+                  </SnapshotsRepositoryProvider>
+                </RoadmapRepositoryProvider>
+              </ReconnectDialogProvider>
+            </AuthProvider>
+          </QueryClientProvider>
         </ThemeProvider>
       </I18nextProvider>
     </CSPProvider>

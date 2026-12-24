@@ -134,7 +134,7 @@ function DialogContent({
 
 /**
  * Where the header's `DialogTitle` gives its id, so the header can be named by it while it
- * scrolls: the title's id is the caller's own where it sets one (`FormDialog`).
+ * scrolls: the title's id is the caller's own where it sets one (`ItemDialog`).
  */
 const DialogHeaderTitleContext = React.createContext<
   ((id: string | undefined) => void) | null

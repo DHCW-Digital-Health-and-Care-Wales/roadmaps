@@ -63,7 +63,7 @@ _Settled 2026-11-27; see [Outcome](#outcome) for the full decision table. Reject
 and prototype rounds remain below._
 
 - **Authenticated shell (`1A`)**: header `AccountMenu` (display name, role + active
-  organisation, Theme, Edit surface, Account, Sign out), quiet sidebar organisation band
+  organisation, Theme, Account, Sign out), quiet sidebar organisation band
   (`DHCW` rail chip when folded), icon-only 375px phone account button, and the `Members`
   utility slot reserved directly beneath `Families, categories and organisations`
   (`STY-113`).
@@ -159,9 +159,8 @@ organisations`) is placed here per D8.
   restructuring the shell.
 - **Clean header-only shell when outside a tenant (D6)**: Sign-in, refusals and `No
 organisation access` drop the sidebar, drawer menu button and search completely.
-- **Preferences stay in `AccountMenu` (D7)**: `Switch to dark theme` and `Edit in a
-dialog` / `Edit in a side panel` remain inside `AccountMenu` alongside `Account` and
-  `Sign out`, keeping the top bar uncluttered. Email stays on each sign-in identity on
+- **Preferences stay in `AccountMenu` (D7)**: `Switch to dark theme` remains inside
+  `AccountMenu` alongside `Account` and `Sign out`, keeping the top bar uncluttered. Email stays on each sign-in identity on
   the Account page, never in the header, menu or person-level profile header (ADR-018
   §Who a person is, Option 16).
 - **Compact 375px phone header (D7)**: the phone Account trigger is always 32px square
@@ -313,7 +312,8 @@ On 2026-11-27 (Phase 2 of `STY-108` D9), the owner selected designs across all f
 journeys:
 
 - **Journey 1 — Design 1A (as recommended):** header `AccountMenu` (person display name,
-  role + active organisation, Theme, Edit surface, Account, Sign out) + quiet sidebar
+  role + active organisation, Theme, Edit surface (removed by `STY-078`), Account, Sign
+  out) + quiet sidebar
   organisation band (`Organisation: Digital Health and Care Wales`, folded to a `DHCW`
   rail chip), compact icon-only 375px phone account button (#2a), and the future `Members`
   utility slot reserved directly beneath `Families, categories and organisations` for

@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { type ReactElement, useId, useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { SidePanel } from "@/components/layout/side-panel"
 import {
   Alert,
   AlertContent,
@@ -11,10 +12,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogBody,
   DialogClose,
-  DialogContent,
   DialogFooter,
   DialogForm,
   DialogHeader,
@@ -219,167 +218,150 @@ export function ManageMemberPanel(props: ManageMemberPanelProps) {
   const organisation = <ContentText value={tenant.name} />
 
   return (
-    <Dialog
-      open
-      disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next && !busy) onClose()
-      }}
-    >
-      <DialogContent
-        position="right"
-        finalFocus={finalFocus}
-        closeLabel={t("common.close")}
-        closeDisabled={busy}
+    <SidePanel open busy={busy} onClose={onClose} finalFocus={finalFocus}>
+      <MemberPanelHeader member={member} self={self} connected={connected} />
+      <DialogForm
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          save(event.nativeEvent.submitter)
+        }}
       >
-        <MemberPanelHeader member={member} self={self} connected={connected} />
-        <DialogForm
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            save(event.nativeEvent.submitter)
-          }}
-        >
-          <DialogBody>
-            <ManageMemberAlerts
-              problem={problem}
-              meanwhile={draft.meanwhile}
-              guarded={guarded}
-              guardId={guardId}
-              memberName={member.displayName}
-              self={self}
-              organisation={organisation}
-            />
-            {roles.isPending ? (
-              <div role="status">
-                <span className="sr-only">
-                  {t("members.manage.rolesLoading")}
-                </span>
-                <Skeleton className="h-48 w-full" />
-              </div>
-            ) : roles.isError ? (
-              <ListLoadError
-                title={t("members.invite.rolesFailed")}
-                retry={() => void roles.refetch()}
-                busy={roles.isFetching}
-              />
-            ) : (
-              <RolePicker
-                roles={roles.data}
-                selected={draft.selected}
-                onChange={(role) => {
-                  draft.chooseRole(role)
-                  onEdit()
-                }}
-                disabled={busy}
-                guardedBy={guardedBy}
-              />
-            )}
-            {from && chosen && chosen.id !== from.id && (
-              <RoleChangeWarnings
-                name={member.displayName}
-                from={from}
-                to={chosen}
-                self={self}
-                assignments={assignments && baseline.size}
-              />
-            )}
-            {memberRoadmaps.managesAssignments && (
-              <MemberRoadmapsSection
-                memberRoadmaps={memberRoadmaps}
-                offers={offers}
-                name={roadmapMemberName}
-                checklist={
-                  roadmaps && (
-                    <AssignedRoadmapsChecklist
-                      roadmaps={roadmaps}
-                      isSelected={(roadmap) =>
-                        isSelected(baseline, draft.toggles, roadmap)
-                      }
-                      selected={selectedCount(
-                        baseline,
-                        draft.toggles,
-                        roadmaps,
-                      )}
-                      onToggle={(roadmap, checked) => {
-                        draft.toggle(roadmap, checked)
-                        onEdit()
-                      }}
-                      name={roadmapMemberName}
-                      disabled={busy}
-                    />
-                  )
-                }
-              />
-            )}
-            <section
-              aria-labelledby={`${guardId}-remove`}
-              className="mt-2 flex flex-col items-start gap-2 border-t pt-4"
-            >
-              <h3 id={`${guardId}-remove`} className="font-bold">
-                {t("members.manage.removeHeading")}
-              </h3>
-              <p className="text-body-xs text-muted-foreground">
-                <Trans
-                  i18nKey={
-                    self
-                      ? "members.manage.removeHintSelf"
-                      : "members.manage.removeHint"
-                  }
-                  values={{ name: member.displayName }}
-                  components={{ organisation }}
-                />
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={guarded || busy}
-                focusableWhenDisabled
-                aria-describedby={guardedBy}
-                onClick={(event) => {
-                  if (!guarded) remove(event.currentTarget)
-                }}
-              >
-                {t("members.manage.remove")}
-              </Button>
-            </section>
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              ref={saveRef}
-              type="submit"
-              disabled={!canSave}
-              focusableWhenDisabled
-              aria-busy={busy}
-            >
-              {t(busy ? "members.manage.saving" : "members.manage.save")}
-            </Button>
-            <DialogClose disabled={busy}>{t("common.cancel")}</DialogClose>
-          </DialogFooter>
-        </DialogForm>
-        {asked && assignments && (
-          <UnassignRoadmapsQuestion
-            open={asking && selectionMatches}
-            name={member.displayName}
-            roadmaps={asked}
-            leaderless={leftWithoutLeads(assignments, asked, member.personId)}
-            onConfirm={() => {
-              setAsking(false)
-              if (selectionMatches) onSave(change)
-            }}
-            onClose={() => {
-              setAsking(false)
-            }}
-            onClosed={() => {
-              setAsking(false)
-              setAsked(null)
-            }}
-            returnTo={saveRef}
+        <DialogBody>
+          <ManageMemberAlerts
+            problem={problem}
+            meanwhile={draft.meanwhile}
+            guarded={guarded}
+            guardId={guardId}
+            memberName={member.displayName}
+            self={self}
+            organisation={organisation}
           />
-        )}
-      </DialogContent>
-    </Dialog>
+          {roles.isPending ? (
+            <div role="status">
+              <span className="sr-only">
+                {t("members.manage.rolesLoading")}
+              </span>
+              <Skeleton className="h-48 w-full" />
+            </div>
+          ) : roles.isError ? (
+            <ListLoadError
+              title={t("members.invite.rolesFailed")}
+              retry={() => void roles.refetch()}
+              busy={roles.isFetching}
+            />
+          ) : (
+            <RolePicker
+              roles={roles.data}
+              selected={draft.selected}
+              onChange={(role) => {
+                draft.chooseRole(role)
+                onEdit()
+              }}
+              disabled={busy}
+              guardedBy={guardedBy}
+            />
+          )}
+          {from && chosen && chosen.id !== from.id && (
+            <RoleChangeWarnings
+              name={member.displayName}
+              from={from}
+              to={chosen}
+              self={self}
+              assignments={assignments && baseline.size}
+            />
+          )}
+          {memberRoadmaps.managesAssignments && (
+            <MemberRoadmapsSection
+              memberRoadmaps={memberRoadmaps}
+              offers={offers}
+              name={roadmapMemberName}
+              checklist={
+                roadmaps && (
+                  <AssignedRoadmapsChecklist
+                    roadmaps={roadmaps}
+                    isSelected={(roadmap) =>
+                      isSelected(baseline, draft.toggles, roadmap)
+                    }
+                    selected={selectedCount(baseline, draft.toggles, roadmaps)}
+                    onToggle={(roadmap, checked) => {
+                      draft.toggle(roadmap, checked)
+                      onEdit()
+                    }}
+                    name={roadmapMemberName}
+                    disabled={busy}
+                  />
+                )
+              }
+            />
+          )}
+          <section
+            aria-labelledby={`${guardId}-remove`}
+            className="mt-2 flex flex-col items-start gap-2 border-t pt-4"
+          >
+            <h3 id={`${guardId}-remove`} className="font-bold">
+              {t("members.manage.removeHeading")}
+            </h3>
+            <p className="text-body-xs text-muted-foreground">
+              <Trans
+                i18nKey={
+                  self
+                    ? "members.manage.removeHintSelf"
+                    : "members.manage.removeHint"
+                }
+                values={{ name: member.displayName }}
+                components={{ organisation }}
+              />
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={guarded || busy}
+              focusableWhenDisabled
+              aria-describedby={guardedBy}
+              onClick={(event) => {
+                if (!guarded) remove(event.currentTarget)
+              }}
+            >
+              {t("members.manage.remove")}
+            </Button>
+          </section>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            ref={saveRef}
+            type="submit"
+            disabled={!canSave}
+            focusableWhenDisabled
+            aria-busy={busy}
+          >
+            {t(busy ? "members.manage.saving" : "members.manage.save")}
+          </Button>
+          <DialogClose disabled={busy}>{t("common.cancel")}</DialogClose>
+        </DialogFooter>
+      </DialogForm>
+      {asked && assignments && (
+        <UnassignRoadmapsQuestion
+          open={asking && selectionMatches}
+          name={member.displayName}
+          roadmaps={asked}
+          leaderless={leftWithoutLeads(assignments, asked, member.personId)}
+          onConfirm={() => {
+            setAsking(false)
+            if (selectionMatches) onSave(change)
+          }}
+          onClose={() => {
+            setAsking(false)
+          }}
+          onClosed={() => {
+            setAsking(false)
+            setAsked(null)
+          }}
+          returnTo={saveRef}
+        />
+      )}
+    </SidePanel>
   )
 }
 

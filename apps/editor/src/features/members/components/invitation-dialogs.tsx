@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SidePanel } from "@/components/layout/side-panel"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,12 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { TenantMembership } from "@/domain/auth/api-session"
 import type { MemberRole } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
@@ -111,49 +107,41 @@ export function InvitationDialog({
   }, [issued, inPlace])
 
   return (
-    <Dialog
+    <SidePanel
       open
-      disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+      busy={busy}
+      onClose={onClose}
+      finalFocus={finalFocus}
+      initialFocus={issued ? primaryRef : undefined}
     >
-      <DialogContent
-        position="right"
-        finalFocus={finalFocus}
-        closeLabel={t("common.close")}
-        closeDisabled={busy}
-        initialFocus={issued ? primaryRef : undefined}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t(issued ? "members.invite.created" : "members.invite.title")}
-          </DialogTitle>
-          {!issued && (
-            <p className="wrap-anywhere text-muted-foreground">
-              <ContentText value={tenant.name} />
-            </p>
-          )}
-        </DialogHeader>
-        {issued ? (
-          <ShareInvitation
-            tenant={tenant}
-            sender={sender}
-            issued={issued}
-            primary={primaryRef}
-            role={roles.data?.find(
-              (role) => role.id === issued.invitation.roleId,
-            )}
-          />
-        ) : (
-          <InvitationForm
-            // Like the directory, match member emails only while connected.
-            members={connected ? members : []}
-            roles={roles}
-            write={write}
-          />
+      <DialogHeader>
+        <DialogTitle>
+          {t(issued ? "members.invite.created" : "members.invite.title")}
+        </DialogTitle>
+        {!issued && (
+          <p className="wrap-anywhere text-muted-foreground">
+            <ContentText value={tenant.name} />
+          </p>
         )}
-      </DialogContent>
-    </Dialog>
+      </DialogHeader>
+      {issued ? (
+        <ShareInvitation
+          tenant={tenant}
+          sender={sender}
+          issued={issued}
+          primary={primaryRef}
+          role={roles.data?.find(
+            (role) => role.id === issued.invitation.roleId,
+          )}
+        />
+      ) : (
+        <InvitationForm
+          // Like the directory, match member emails only while connected.
+          members={connected ? members : []}
+          roles={roles}
+          write={write}
+        />
+      )}
+    </SidePanel>
   )
 }

@@ -50,12 +50,7 @@ describe("API mode's account menu while signed in (STY-109 D19)", () => {
     expect(menu.getByText("Digital Health and Care Wales")).toBeInTheDocument()
     expect(
       menu.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual([
-      "Account",
-      expect.stringContaining("theme"),
-      "Edit in a dialog",
-      "Sign out",
-    ])
+    ).toEqual(["Account", expect.stringContaining("theme"), "Sign out"])
   })
 
   it("shows the organisation in Welsh where it has a Welsh name", async () => {

@@ -18,8 +18,8 @@ export function openAccountMenu(
 }
 
 /**
- * Chooses the item named `name` in the header's account menu: the theme, where the
- * forms open (STY-077), and the session's action, whose name follows the connection (Connect Google, Reconnect,
+ * Chooses the item named `name` in the header's account menu: the theme and the
+ * session's action, whose name follows the connection (Connect Google, Reconnect,
  * Disconnect). `language` names the trigger; the caller gives the item's name. Returns
  * once the menu has gone: the choice is acted on as it finishes closing.
  */

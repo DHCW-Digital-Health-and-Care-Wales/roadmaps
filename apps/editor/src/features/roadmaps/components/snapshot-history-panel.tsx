@@ -2,13 +2,12 @@ import { InfoIcon } from "lucide-react"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SidePanel } from "@/components/layout/side-panel"
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogBody,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -57,7 +56,7 @@ export interface SnapshotHistoryPanelProps {
 
 /**
  * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a right-hand
- * side panel on desktop and a bottom sheet on phones (`DialogContent position="right"`).
+ * side panel on desktop and a bottom sheet on phones (`SidePanel`).
  */
 export function SnapshotHistoryPanel({
   tenantSlug,
@@ -143,121 +142,114 @@ export function SnapshotHistoryPanel({
   }
 
   return (
-    <Dialog
+    <SidePanel
+      ref={attachContent}
       open
-      onOpenChange={(next) => {
-        if (!next) handleClose()
-      }}
+      onClose={handleClose}
+      initialFocus={initialFocus}
+      finalFocus={finalFocus}
+      onKeyDown={markUserInteracted}
+      onPointerDown={markUserInteracted}
     >
-      <DialogContent
-        ref={attachContent}
-        position="right"
-        initialFocus={initialFocus}
-        finalFocus={finalFocus}
-        closeLabel={t("common.close")}
-        onKeyDown={markUserInteracted}
-        onPointerDown={markUserInteracted}
-      >
-        <DialogHeader>
-          <DialogTitle>{t("roadmaps.snapshots.history.title")}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">
-            <ContentText value={roadmapTitle} />
-          </DialogDescription>
-          {view.showViewingBeyondLoaded && viewingDate !== undefined && (
-            <p
-              data-slot="viewing-beyond-loaded"
-              className="text-body-xs text-muted-foreground"
-            >
-              {t("roadmaps.snapshots.history.viewingHeading", {
-                date: viewingDate,
-              })}
-            </p>
-          )}
-        </DialogHeader>
-        <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-6 pinned:py-3">
-          <SegmentedSwitch
-            label={t("roadmaps.snapshots.history.filterLabel")}
-            value={filter}
-            onChoose={handleSwitchFilter}
-            size="sm"
-            choices={[
-              {
-                value: "all",
-                label: t("roadmaps.snapshots.history.filterAll"),
-                ref: attachAllFilter,
-              },
-              {
-                value: "published",
-                label: t("roadmaps.snapshots.history.filterPublished"),
-              },
-            ]}
-          />
-        </div>
-        <DialogBody ref={attachBody}>
-          <p role="status" aria-live="polite" className="sr-only">
-            {history.isFetchingNextPage
-              ? t("roadmaps.snapshots.history.loadingOlder")
-              : announcement}
+      <DialogHeader>
+        <DialogTitle>{t("roadmaps.snapshots.history.title")}</DialogTitle>
+        <DialogDescription className="wrap-anywhere">
+          <ContentText value={roadmapTitle} />
+        </DialogDescription>
+        {view.showViewingBeyondLoaded && viewingDate !== undefined && (
+          <p
+            data-slot="viewing-beyond-loaded"
+            className="text-body-xs text-muted-foreground"
+          >
+            {t("roadmaps.snapshots.history.viewingHeading", {
+              date: viewingDate,
+            })}
           </p>
+        )}
+      </DialogHeader>
+      <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-6 pinned:py-3">
+        <SegmentedSwitch
+          label={t("roadmaps.snapshots.history.filterLabel")}
+          value={filter}
+          onChoose={handleSwitchFilter}
+          size="sm"
+          choices={[
+            {
+              value: "all",
+              label: t("roadmaps.snapshots.history.filterAll"),
+              ref: attachAllFilter,
+            },
+            {
+              value: "published",
+              label: t("roadmaps.snapshots.history.filterPublished"),
+            },
+          ]}
+        />
+      </div>
+      <DialogBody ref={attachBody}>
+        <p role="status" aria-live="polite" className="sr-only">
+          {history.isFetchingNextPage
+            ? t("roadmaps.snapshots.history.loadingOlder")
+            : announcement}
+        </p>
 
-          {view.refreshError && problem !== null && (
-            <RoadmapsErrorState
-              variant="alert"
-              subject="snapshotHistory"
-              error={problem}
-              onRetry={() => {
-                void history.refetch(JOIN_READ)
-              }}
-              retrying={history.isFetching}
-            />
-          )}
-
-          {view.showNeverPublishedNotice && (
-            <Alert variant="info" role="status">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <div className="flex flex-col items-start gap-2.5">
-                  <AlertDescription>
-                    {viewingDate !== undefined
-                      ? t(
-                          "roadmaps.snapshots.history.neverPublishedSelectionDated",
-                          {
-                            date: viewingDate,
-                          },
-                        )
-                      : t("roadmaps.snapshots.history.neverPublishedSelection")}
-                  </AlertDescription>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleShowAll}
-                  >
-                    {t("roadmaps.snapshots.history.showAll")}
-                  </Button>
-                </div>
-              </AlertContent>
-            </Alert>
-          )}
-
-          <SnapshotHistoryContent
-            tenantSlug={tenantSlug}
-            roadmapId={roadmap.id}
-            filter={filter}
-            view={view}
-            snapshots={snapshots}
-            onLoadOlder={handleLoadOlder}
-            onShowAll={handleShowAll}
-            onAttachRow={attachRow}
-            onSelectRow={handleSelectRow}
+        {view.refreshError && problem !== null && (
+          <RoadmapsErrorState
+            variant="alert"
+            subject="snapshotHistory"
+            error={problem}
+            onRetry={() => {
+              void history.refetch(JOIN_READ)
+            }}
+            retrying={history.isFetching}
           />
-        </DialogBody>
-        <DialogFooter>
-          <DialogClose variant="default">
-            {t("roadmaps.snapshots.history.done")}
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+
+        {view.showNeverPublishedNotice && (
+          <Alert variant="info" role="status">
+            <InfoIcon aria-hidden="true" />
+            <AlertContent>
+              <div className="flex flex-col items-start gap-2.5">
+                <AlertDescription>
+                  {viewingDate !== undefined
+                    ? t(
+                        "roadmaps.snapshots.history.neverPublishedSelectionDated",
+                        {
+                          date: viewingDate,
+                        },
+                      )
+                    : t("roadmaps.snapshots.history.neverPublishedSelection")}
+                </AlertDescription>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleShowAll}
+                >
+                  {t("roadmaps.snapshots.history.showAll")}
+                </Button>
+              </div>
+            </AlertContent>
+          </Alert>
+        )}
+
+        <SnapshotHistoryContent
+          tenantSlug={tenantSlug}
+          roadmapId={roadmap.id}
+          filter={filter}
+          view={view}
+          snapshots={snapshots}
+          onLoadOlder={handleLoadOlder}
+          onShowAll={handleShowAll}
+          onAttachRow={attachRow}
+          onSelectRow={handleSelectRow}
+        />
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose variant="default">
+          {t("roadmaps.snapshots.history.done")}
+        </DialogClose>
+      </DialogFooter>
+    </SidePanel>
   )
 }

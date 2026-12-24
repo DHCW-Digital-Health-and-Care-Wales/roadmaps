@@ -1,7 +1,7 @@
 # EPC-019: Edit panels that keep their buttons in view — a long form scrolls its buttons away
 
-- **Status**: Active — raised and grilled by the owner on 2026-11-19
-- **Progress**: 3 of 4 terminal (STY-076, STY-077, STY-083); next selectable: STY-078 (`Proposed`, 2026-12-22)
+- **Status**: Done — raised and grilled by the owner on 2026-11-19, delivered
+- **Progress**: 4 of 4 terminal (STY-076, STY-077, STY-083, STY-078)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 
 ## Summary
@@ -18,7 +18,7 @@ owner chose to keep the side panel and remove the dialog option (STY-078).
 
 ## Owner decisions waiting
 
-None — [STY-078](STY-078-settle-on-one-way-to-edit-after-the-trial.md) is `Proposed` (2026-12-22).
+None.
 
 ## Findings
 
@@ -121,17 +121,17 @@ glossary keeps "sheet" away from the Product Lead's words.
 <!-- prettier-ignore -->
 | ID | Story | Area | Depends on | State |
 | --- | --- | --- | --- | --- |
-| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E | — | ✅ |
-| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md) | Features/UI + i18n + E2E | STY-076 | ✅ |
-| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md) | Features/UI + E2E | STY-077 | ✅ |
-| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md) | Features/UI + i18n (en + cy) + E2E | STY-077, STY-083 | |
+| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E | — | ✅ |
+| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](STY-077-edit-in-a-side-panel.md) | Features/UI + i18n + E2E | STY-076 | ✅ |
+| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](STY-083-edit-in-a-side-panel-by-default.md) | Features/UI + E2E | STY-077 | ✅ |
+| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md) | Features/UI + i18n (en + cy) + E2E | STY-077, STY-083 | ✅ |
 
 ## Sequencing
 
 STY-076 first: it builds the three-part layout that STY-077's side panel reuses. STY-083, which the
 owner asked for once the trial had begun, made the side panel the default after STY-077. STY-078
 was promoted from Placeholder to `Needs grilling` on 2026-12-18 once the owner settled on keeping
-the side panel and removing the dialog option, and grilled to `Proposed` on 2026-12-22.
+the side panel and removing the dialog option, grilled to `Proposed` on 2026-12-22, and came last.
 
 ## Out of scope
 
@@ -147,15 +147,15 @@ the side panel and removing the dialog option, and grilled to `Proposed` on 2026
 
 ## Defects
 
-- [DEF-025](../_archive/defects/DEF-025-a-side-panel-test-measures-the-panel-before-it-has-slid-in.md):
+- [DEF-025](../defects/DEF-025-a-side-panel-test-measures-the-panel-before-it-has-slid-in.md):
   a side panel test measures the panel before it has slid in, so E2E fails now and
   then, seen in CI on PR #216. Done; found by STY-082's retro.
 
 ## Related
 
-- [EPC-017](../_archive/EPC-017-closing-a-dialog-from-its-top/README.md): the X,
+- [EPC-017](../EPC-017-closing-a-dialog-from-its-top/README.md): the X,
   whose "scrolls away with the title" STY-076 changes at the pinned sizes
-- [EPC-011](../EPC-011-adding-roadmaps-and-items/README.md), _The dialogs_: the closing
+- [EPC-011](../../EPC-011-adding-roadmaps-and-items/README.md), _The dialogs_: the closing
   and focus rules both stories keep
 - ADR-010 (DHCW look): why the footer is not upstream shadcn's muted band
-- [Shared lists administration UX analysis](../../analysis/shared-lists-ux-analysis.md)
+- [Shared lists administration UX analysis](../../../analysis/shared-lists-ux-analysis.md)

@@ -30,7 +30,7 @@ import {
   withTabItems,
 } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
-import { THEMES, useDialog, useLanguage, useTheme } from "./fixtures/look"
+import { THEMES, useLanguage, useTheme } from "./fixtures/look"
 import {
   conflictReview,
   goToList,
@@ -112,21 +112,6 @@ for (const theme of THEMES) {
 
       await page.setViewportSize({ width: 844, height: 390 })
       await openEditItemDialog(page, "Minimal card")
-      await expectNoAxeViolations(page, theme)
-    })
-
-    test("the item form as a dialog, once a Product Lead chooses it (STY-083)", async ({
-      page,
-    }) => {
-      await useDialog(page)
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      await expect(
-        page.getByRole("heading", { level: 3, name: "Minimal card" }),
-      ).toBeVisible()
-
-      await openEditItemDialog(page, "Minimal card")
-
       await expectNoAxeViolations(page, theme)
     })
 

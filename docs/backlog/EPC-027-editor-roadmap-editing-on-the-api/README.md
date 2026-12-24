@@ -5,10 +5,10 @@
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
   `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-253` and `DEF-056` need grilling (`CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247` are `Proposed`).
+  `DEF-056` needs grilling (`CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271`, `STY-247` and `STY-253` are `Proposed`).
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 36 of 45 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21), `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247` are `Proposed`, and `STY-252` is `Proposed` ahead of grilling `STY-253` (tenant-wide tag suggestions).
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21), `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271`, `STY-247` and `STY-253` (tenant-wide tag suggestions, with `STY-252`) are `Proposed`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -43,9 +43,7 @@ stays working until
   [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
-  — Needs grilling.
-- [STY-253 Q1–Q2](STY-253-editor-api-tenant-wide-tag-suggestions.md#open-questions)
-  — ranking and display cap for organisation-wide tag suggestions in `TagsField`. (`CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q5–Q7 and `STY-247` Q4–Q5 settled.)
+  — Needs grilling. (`CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271`, `STY-247` and `STY-253` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q5–Q7, `STY-247` Q4–Q5 and `STY-253` Q1–Q2 settled.)
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
   tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
   redaction UI and Welsh content editing UI.
@@ -262,7 +260,7 @@ keeping the Sheets adapter unaffected until
 | [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)                                                                       | Add and change organisations in API mode as a Tenant Admin (`Proposed`)                                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-243`, `STY-248`, `shared-lists-ux-analysis`                                             |       |
 | [STY-271](STY-271-editor-api-retired-category-and-organisation-references.md)                                                                        | Display and edit retired categories and organisations cleanly in API mode (`Proposed`)                   | Domain + Infrastructure + Features/UI + i18n (en + cy)                        | `STY-244`, `STY-245`, `STY-246`                                                                         |       |
 | [STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)                                                                      | Retire and reinstate categories and organisations in API mode (`Proposed`)                               | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `CHO-143`, `STY-244`, `STY-248`, `STY-245`, `STY-246`, `STY-271`, `shared-lists-ux-analysis`            |       |
-| [STY-253](STY-253-editor-api-tenant-wide-tag-suggestions.md)                                                                                         | Suggest organisation-wide tags when editing an item in API mode (`Needs grilling`)                       | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-252`, `CHO-082`                                                                                    |       |
+| [STY-253](STY-253-editor-api-tenant-wide-tag-suggestions.md)                                                                                         | Suggest organisation-wide tags when editing an item in API mode (`Proposed`)                             | API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-252`, `CHO-082`                                                                                    |       |
 
 ## Sequencing
 

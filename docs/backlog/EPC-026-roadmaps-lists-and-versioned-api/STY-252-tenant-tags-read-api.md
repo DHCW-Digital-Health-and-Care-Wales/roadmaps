@@ -126,11 +126,11 @@ revision-sensitive fixtures stay untouched) proving:
   (`COUNT(DISTINCT it.roadmap_id) DESC, lower(btrim(t.name_en)), t.id`). Surfaces widely
   shared themes above rare near-duplicates without letting one item-heavy roadmap
   outrank cross-organisation tags or mixing unsaved local counts with saved org counts in
-  `TagsField`, fitting `STY-253` Q1(a) (_"in `STY-252`'s order"_). Changes: S1.
+  `TagsField`, fitting `STY-253` D3 (_"in `STY-252`'s order"_). Changes: S1.
 - **D4** (owner, 2026-12-21, grilling R1 #3a & R2 #2c, with Opus): Return all matching
   active tags in one unpaged response with no query parameters, ordered per D3. Preserves
   synchronous client-side `spelt()` matching for normalised tags in `TagsField`
-  (imported uncollapsed-whitespace tags are handled by `STY-253` D2), keeps over-cap
+  (imported uncollapsed-whitespace tags are normalised at import time per `STY-253` D5), keeps over-cap
   `roadmaps-import-sheets` imports readable (`CHO-082` D7), and keeps search text out of
   URLs and edge logs (`ADR-018`, analogous to `TM-15`). Uncompressed JSON is ~5–80 kB for
   50–800 short tags (~2.7 MB ASCII / ~8.7 MB unescaped 4-byte UTF-8, higher with JSON
@@ -153,7 +153,7 @@ revision-sensitive fixtures stay untouched) proving:
     rows rather than the 10,000-tag output cap, bounded by the 10 s `statement_timeout` —
     record an `EXPLAIN` check in Delivery), zero new `ErrorCode`s, zero Alembic migration,
     strictly read-only (`README.md`). Cache invalidation after committed saves (not
-    `resolveTags`) is pinned in `STY-253` D2.
+    `resolveTags`) is pinned in `STY-253` D2 and D6.
 
 ## Starting point
 

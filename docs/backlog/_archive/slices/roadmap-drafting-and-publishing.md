@@ -118,7 +118,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
   (six-monthly member access review),
   [CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md) (drop frozen
   `roadmaps.published`),
-  [CHO-101](../../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
+  [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (lists write guard), and assigned-roadmaps visibility, split on 2026-12-13
   ([STY-196](../EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md),
   [STY-197](../EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md)

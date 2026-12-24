@@ -1,10 +1,9 @@
 # CHO-101: Tenant list writes guard against concurrent membership end and role change
 
-- **Status**: Proposed — aligns `'lists'` write routes with `STY-175`'s `memberships`
-  `FOR SHARE` guard (deferred from `STY-166` D5)
+- **Status**: Done
 - **Type**: Chore
 - **Area**: API
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: STY-175 (hard — reuses its `memberships` `FOR SHARE` helper)
 - **Binding ADRs**: ADR-015 §STY-166 amendments, ADR-019 §Enforcement
 - **Delivered**: _(PR link in merge history)_
@@ -56,3 +55,21 @@ entry or `'lists'` change set
 
 - Future category and organisation write routes (will call the same shared helper when
   introduced).
+
+## Delivery
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅    | `apps/api/tests/integration/test_access_change_races.py`, _CHO-101_: each write queued behind a membership end or role change, and a membership end queued behind a new family |
+| D3 ✅    | The same section: each write, retried, whose caller is disabled while it waits for the tenant's lists                                                                          |
+
+### Contract for dependents
+
+- **A further `'lists'` write** calls `hold_caller_membership(session, tenant)` right after
+  `ListsChangeSetRepository.open`, before it answers a replay or reads a list entry, and
+  joins `list_writes` in `test_access_change_races.py`.
+- **A replay is refused too**: a retry whose caller is removed, disabled or moved to another
+  role between its authorisation and the hold answers `404` or `403`, though its first write
+  stands.

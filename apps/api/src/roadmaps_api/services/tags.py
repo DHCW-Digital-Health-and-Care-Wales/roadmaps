@@ -20,6 +20,7 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag, tag_entry
 from roadmaps_api.services.unique_violations import (
@@ -79,7 +80,8 @@ class TagsService:
     ) -> ListedTag:
         """Answers the tag of the request's name, adding it if none has it (STY-144 S1).
 
-        In order: an exact replay answers the tag it added as it is now, or not found once
+        In order: a caller removed, disabled or moved to another role meanwhile is refused
+        (CHO-101); an exact replay answers the tag it added as it is now, or not found once
         retired; an active tag of the name answers as it is, with no change set kept; a
         retired one answers `tag.retired`, with none kept; otherwise the tag is added.
         Nothing about the id is checked before the insert, so an id in use answers alike
@@ -91,6 +93,7 @@ class TagsService:
             opened = change_sets.open(
                 idempotency_key=str(idempotency_key), request_hash=tag.request_hash()
             )
+            hold_caller_membership(session, tenant)
             if opened.is_replay:
                 added = lists.tag(tag.id)
                 if added is None or added.retired_at is not None:

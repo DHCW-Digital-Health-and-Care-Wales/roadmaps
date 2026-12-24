@@ -138,6 +138,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-098](chores/CHO-098-the-api-guide-files-public-read-routes-and-generated-contracts.md) | The API guide files public-read routes and the public contract's generated files | Done |
 | [CHO-099](chores/CHO-099-reap-stops-idle-databases-and-reclaims-idle-slots.md) | Reap stops idle worktree databases after 6h (keeping volumes and slots) and reclaims 3d+ idle slots without deleting worktrees, with fast slot re-allocation on resume | Done |
 | [CHO-100](chores/CHO-100-assembled-ux-prototype-pages-stay-compact.md) | Assembled `ux-prototypes` frames pages deduplicate repeated SVGs and data-URI images and stay compact under Prettier | Done |
+| [CHO-101](chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) | Tenant list writes guard against concurrent membership end and role change (EPC-026) | Done |
 | [CHO-102](chores/CHO-102-reduce-agent-reading-context-overhead.md) | Agents load binding rules and settled designs without reading full ADR and analysis histories | Done |
 | [CHO-103](chores/CHO-103-screenshot-capture-specs-run-through-one-helper.md) | Screenshot capture specs run through one helper | Done |
 | [CHO-104](chores/CHO-104-a-pull-request-that-changes-only-agent-scripts-runs-no-apps-jobs.md) | A pull request that changes only agent scripts runs no app's jobs | Done |

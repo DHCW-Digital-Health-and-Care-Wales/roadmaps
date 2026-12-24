@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-23, STY-259)
+- Date: 2026-11-20 (last amended 2026-12-24, CHO-101)
 
 ## Binding rules
 
-_Synced through: STY-185 amendments, STY-259 amendments; sections below are authoritative on conflict._
+_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -34,7 +34,8 @@ _Synced through: STY-185 amendments, STY-259 amendments; sections below are auth
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
   order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
   `roadmap_assignments`, lists, `roadmap_scratches` (bounded by timeouts, rate ceiling,
-  `disable-person`), refusing a caller found disabled `404`. Platform and redemption
+  `disable-person`), refusing a caller found disabled `404`; `'lists'` writes hold the
+  membership alike, right after their open. Platform and redemption
   routines lock access scopes by `tenant_id`, then `people`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
@@ -1110,6 +1111,18 @@ _STY-166 amendments_, they hold; the rest stands.
   scope too. Any other roadmap write and `disable_person` do not wait for each other: a write
   that has already checked its caller commits. `roadmaps_app` never locks `people`, on which
   it holds no `UPDATE`.
+
+### CHO-101 amendments
+
+From `STY-166` D5 and `CHO-101` D1 and D3. It extends the access-change race guard in
+_STY-166 amendments_ and _STY-259 amendments_ to the tenant's lists; the rest stands.
+
+- **A `'lists'` write holds its caller's membership `FOR SHARE`** (`POST /families`,
+  `PATCH /families/{familyId}`, `POST /tags` and each later one), right after its open and
+  before it answers a replay: `404` when it has ended or the caller is disabled, `403` when
+  the role changed. Its lock order is `tenant_scopes('lists')` → `memberships` → list
+  entries, and it takes neither the access scope nor an assignment. It and
+  `disable_person` do not wait for each other.
 
 ## Consequences
 

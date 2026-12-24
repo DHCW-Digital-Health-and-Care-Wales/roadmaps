@@ -159,10 +159,9 @@ What agents delivering or reviewing this epic's stories need, beside
   person's real membership `role_id`, as `tests/roadmap_saves.as_caller` does, and a test
   hook that ends or changes that membership or assignment after the hold waits on its own
   transaction; a race against an access change follows `test_access_change_races.py`.
-- **A `'lists'` write holds its caller's membership too** (`CHO-101`): call
-  `hold_caller_membership` right after `ListsChangeSetRepository.open`, before a replay is
-  answered or a list entry read, and add the write to `list_writes` in
-  `test_access_change_races.py`.
+- **A `'lists'` write opens through `list_changes.open_lists_change`** (`CHO-101`,
+  `STY-242`), which holds its caller's membership too: answer a replay and read a list entry
+  only after it, and add the write to `list_writes` in `test_access_change_races.py`.
 - **A change to a list entry shares `services/list_changes.py`** (`STY-273`): each field is a
   `ListFieldChange` (a bilingual one a whole `LocalisedText`, so either language changed
   since is one conflict) for `canonical`, `refuse_conflicts`, `value_after` and `listed`. A

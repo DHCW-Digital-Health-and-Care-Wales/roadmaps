@@ -65,7 +65,7 @@ export type CategoriesResponse = {
  * A change to the name, in either language or both.
  */
 export type ChangeCategoryRequest = {
-    name?: ListNameChange | null;
+    name: ListNameChange;
 };
 
 /**

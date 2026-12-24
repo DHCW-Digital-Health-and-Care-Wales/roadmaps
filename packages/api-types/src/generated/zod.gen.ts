@@ -312,7 +312,7 @@ export const zListNameChange = z.object({
  * A change to the name, in either language or both.
  */
 export const zChangeCategoryRequest = z.object({
-    name: z.nullish(zListNameChange)
+    name: zListNameChange
 });
 
 /**

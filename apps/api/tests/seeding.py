@@ -45,7 +45,7 @@ from roadmaps_api.models import (
     Tenant,
 )
 from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind
-from roadmaps_api.short_name import short_name_slug
+from roadmaps_api.text import slug
 from tests import harness
 from tools.seed.factories import (
     CategoryInput,
@@ -390,7 +390,7 @@ def category(  # noqa: PLR0913 - one keyword per field a test sets
         session,
         CategoryInput(
             tenant_id=tenant_id,
-            key=short_name_slug(name_en),
+            key=slug(name_en),
             position=position,
             name_en=name_en,
             name_cy=name_cy,

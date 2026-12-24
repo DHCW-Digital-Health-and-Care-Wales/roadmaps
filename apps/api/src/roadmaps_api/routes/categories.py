@@ -4,12 +4,11 @@ Each write takes an `Idempotency-Key` and answers the category as `GET …/categ
 it, without the key and position it is given.
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Path
-from pydantic import UUID7, model_validator
-from pydantic_core import PydanticCustomError
+from pydantic import UUID7
 
 from roadmaps_api.authz import CurrentTenant, Permission, PolicyAPIRoute, tenant_permission
 from roadmaps_api.routes.lists import (
@@ -42,14 +41,7 @@ class CreateCategoryRequest(ApiRequestModel):
 class ChangeCategoryRequest(ApiRequestModel):
     """A change to the name, in either language or both."""
 
-    name: ListNameChange | None = None
-
-    @model_validator(mode="after")
-    def _changes_a_field(self) -> Self:
-        if self.name is None:
-            error_type = "change_empty"
-            raise PydanticCustomError(error_type, "The change names no field.")
-        return self
+    name: ListNameChange
 
 
 @router.post(

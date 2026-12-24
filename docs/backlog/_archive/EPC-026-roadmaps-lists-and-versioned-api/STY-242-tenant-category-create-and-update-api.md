@@ -115,6 +115,9 @@ Audited at `d609287cf`:
   `{ name: { base: { en, cy }, value: { en, cy } } }`, and a name conflicts as a whole.
 - **The position is worked out in the `INSERT`** (agent), from the tenant's highest under
   the `'lists'` lock, rather than by a read of its own.
+- **`PATCH`'s `name` is required** (agent), as the only field a category's change has. D9
+  treats a `null` as a field not sent, and a body that sends no field is refused, so the
+  contract now says so: `{}` and `{ "name": null }` each answer `422` at `name`.
 
 ### Shared contract changes
 
@@ -136,6 +139,8 @@ under the same `key`; a new category shows once a published roadmap uses it. The
 
 ### Contract for dependents
 
+- **`STY-243` and `STY-244`, the open**: `list_changes.open_lists_change` opens a `'lists'`
+  change set and holds the caller's membership; every list write now goes through it.
 - **`STY-243`, keys**: `list_key.free_list_key(text, fallback=…, taken=…)` gives the key. It
   takes one text: pass the first of the abbreviation, short name and name whose `text.slug`
   is not empty (`STY-243` D8). `routes/lists.name_change` maps a request's name change.
@@ -144,7 +149,9 @@ under the same `key`; a new category shows once a published roadmap uses it. The
 - **`STY-244`**: a category's position counts retired ones and never moves, so reinstating
   puts it back where it was. A replayed add or rename of a retired category answers `404`.
 - **`STY-245`**: a rename sends both languages, and one left as its base is kept as stored.
-  At the cap, a name or id already in use answers `category.limit_reached`.
+  At the cap, a name or id already in use answers `category.limit_reached`. The public site's
+  data names a category by its key, which keeps the first English name for good, whatever it
+  is renamed to, so the add form may need to say so.
 
 ### Scenario evidence
 

@@ -91,16 +91,12 @@
         "description": "A change to the name, in either language or both.",
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ListNameChange"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/ListNameChange"
           }
         },
+        "required": [
+          "name"
+        ],
         "title": "ChangeCategoryRequest",
         "type": "object"
       },

@@ -89,10 +89,8 @@ def usage_response(usage: ListEntryUsage) -> ListEntryUsageResponse:
     )
 
 
-def name_change(change: ListNameChange | None) -> ListFieldChange[LocalisedText] | None:
-    """Maps a request's change of a list entry's name, if it gives one, for its service."""
-    if change is None:
-        return None
+def name_change(change: ListNameChange) -> ListFieldChange[LocalisedText]:
+    """Maps a request's change of a list entry's name to the one its service takes."""
     return ListFieldChange(base=localised_text(change.base), value=localised_text(change.value))
 
 

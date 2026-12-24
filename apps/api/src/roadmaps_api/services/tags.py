@@ -21,11 +21,9 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.list_limits import MAX_TAGS
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Tag
-from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
-from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
-from roadmaps_api.services.list_changes import listed
+from roadmaps_api.services.list_changes import listed, open_lists_change
 from roadmaps_api.services.lists import RoadmapTag, refuse_past_cap, tag_entry
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -93,12 +91,13 @@ class TagsService:
         whatever tenant holds it.
         """
         with answering_conflicts(TAG_CONFLICTS), tenant.open_session() as session:
-            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-            lists = TenantListsRepository(session, tenant.tenant_id)
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key), request_hash=tag.request_hash()
+            change_sets, opened = open_lists_change(
+                session,
+                tenant,
+                idempotency_key=idempotency_key,
+                request_hash=tag.request_hash(),
             )
-            hold_caller_membership(session, tenant)
+            lists = TenantListsRepository(session, tenant.tenant_id)
             if opened.is_replay:
                 return ListedTag(tag=tag_entry(listed(lists.tag(tag.id))), added=True)
             # The scope's lock, taken by the open, holds every other lists writer until

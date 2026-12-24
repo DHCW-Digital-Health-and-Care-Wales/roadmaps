@@ -8,7 +8,6 @@ them, `test_create_roadmap_request.py`'s; how a unique violation is classified i
 `test_unique_violations.py`'s.
 """
 
-import hashlib
 import json
 import uuid
 from collections.abc import Iterator
@@ -44,6 +43,7 @@ from tests.seeding import SEED_TIME
 from tests.support import (
     RESPONSE_HEADERS,
     SAME_ORIGIN_HEADERS,
+    canonical_hash,
     make_principal,
     make_settings,
     statements_run,
@@ -191,11 +191,6 @@ def _counts(worker_database: str) -> tuple[int, int, int]:
         )
 
 
-def _request_hash(canonical: dict[str, Any]) -> bytes:
-    text = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return hashlib.sha256(text.encode()).digest()
-
-
 # S2: creation, its snapshot and the creator's assignment.
 
 
@@ -256,7 +251,7 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
         "hasScratch": False,
     }
 
-    request_hash = _request_hash(
+    request_hash = canonical_hash(
         {
             "id": str(roadmap_id),
             "shortName": "District Nursing Môn",

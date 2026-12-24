@@ -1,4 +1,4 @@
-"""What every change to a tenant's list entry shares: its fields' bases, conflicts and target.
+"""What the writes to a tenant's lists share: their open, and a change's bases and conflicts.
 
 A `PATCH` of an entry gives each field it changes the value the editor showed (`base`) and
 the one it becomes (`value`), a bilingual field as one `{ en, cy }` pair, so a change to
@@ -9,13 +9,34 @@ either language since conflicts with a change to the other (STY-242 D9). Apart f
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
+from sqlalchemy.orm import Session
+
+from roadmaps_api.authz import TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category, Family, Organisation, Tag
+from roadmaps_api.repositories.change_set import ChangeSetOpenResult, ListsChangeSetRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 
 # A list entry's field: English text or a colour, a flag, bilingual text, or none.
 type ListFieldValue = str | bool | LocalisedText | None
+
+
+def open_lists_change(
+    session: Session, tenant: TenantContext, *, idempotency_key: UUID, request_hash: bytes
+) -> tuple[ListsChangeSetRepository, ChangeSetOpenResult]:
+    """Opens (or replays) the tenant's lists change set, then holds its caller's membership.
+
+    A caller removed, disabled or moved to another role meanwhile is refused before a
+    replay is answered or a list entry read (CHO-101). The scope's lock, taken by the open,
+    then holds every other lists writer until the transaction ends.
+    """
+    change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
+    opened = change_sets.open(idempotency_key=str(idempotency_key), request_hash=request_hash)
+    hold_caller_membership(session, tenant)
+    return change_sets, opened
 
 
 @dataclass(frozen=True)

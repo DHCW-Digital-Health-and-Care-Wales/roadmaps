@@ -110,7 +110,7 @@ def change_family(
         idempotency_key=idempotency_key,
         change=FamilyChange(
             family_id=family_id,
-            name=name_change(body.name),
+            name=None if body.name is None else name_change(body.name),
             colour=None
             if body.colour is None
             else ListFieldChange(base=body.colour.base, value=body.colour.value),

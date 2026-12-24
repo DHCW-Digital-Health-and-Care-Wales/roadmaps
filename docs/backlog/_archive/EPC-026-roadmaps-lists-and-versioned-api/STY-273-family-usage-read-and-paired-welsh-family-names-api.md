@@ -137,4 +137,4 @@ there is no migration.
 | S3 ✅, authorisation | `test_authorisation.py` (both routes in `CALL_SPECS`; another tenant's family under the caller's own path)                                                                     |
 | S3 ✅, contract      | `pnpm api:contract:check`; `api-roadmap-repository-lists.test.ts`, `family-changes.test.ts`; `families-admin.spec.ts` (full stack)                                             |
 | S5 ✅                | `test_list_changes.py` (text, flags and pairs); `test_family_writes.py` (Welsh set, changed and cleared; the other language as stored, with no summary row; pairs in conflict) |
-| S6 ✅                | `test_family_usage.py`                                                                                                                                                         |
+| S6 ✅                | `test_list_usage.py`                                                                                                                                                           |

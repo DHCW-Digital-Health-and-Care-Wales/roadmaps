@@ -18,17 +18,15 @@ from roadmaps_api.list_key import free_list_key
 from roadmaps_api.list_limits import MAX_CATEGORIES
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category
-from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.list_usage import ListEntryUsage, ListUsageRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
-from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.list_changes import (
     ListFieldChange,
     canonical,
     listed,
+    open_lists_change,
     refuse_conflicts,
-    value_after,
 )
 from roadmaps_api.services.lists import RoadmapCategory, category_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
@@ -61,7 +59,7 @@ class CategoryChange:
     """A change to a category's name, as its request normalised it."""
 
     category_id: UUID
-    name: ListFieldChange[LocalisedText] | None = None
+    name: ListFieldChange[LocalisedText]
 
     def request_hash(self) -> bytes:
         """The hash of the request, tagged with its operation and the category it changes."""
@@ -97,12 +95,13 @@ class CategoriesService:
         holds it.
         """
         with answering_conflicts(CATEGORY_CONFLICTS), tenant.open_session() as session:
-            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-            lists = TenantListsRepository(session, tenant.tenant_id)
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key), request_hash=category.request_hash()
+            change_sets, opened = open_lists_change(
+                session,
+                tenant,
+                idempotency_key=idempotency_key,
+                request_hash=category.request_hash(),
             )
-            hold_caller_membership(session, tenant)
+            lists = TenantListsRepository(session, tenant.tenant_id)
             if opened.is_replay:
                 return category_entry(listed(lists.category(category.id)))
             refuse_past_cap(
@@ -122,18 +121,19 @@ class CategoriesService:
         The answers and their order are `FamiliesService.change_family`'s.
         """
         with answering_conflicts(CATEGORY_CONFLICTS), tenant.open_session() as session:
-            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-            lists = TenantListsRepository(session, tenant.tenant_id)
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key), request_hash=change.request_hash()
+            change_sets, opened = open_lists_change(
+                session,
+                tenant,
+                idempotency_key=idempotency_key,
+                request_hash=change.request_hash(),
             )
-            hold_caller_membership(session, tenant)
+            lists = TenantListsRepository(session, tenant.tenant_id)
             category = listed(lists.category(change.category_id))
             current = category_entry(category)
             if opened.is_replay:
                 return current
             refuse_conflicts(ErrorCode.CATEGORY_CONFLICT, {"name": (change.name, current.name)})
-            changed = RoadmapCategory(id=current.id, name=value_after(change.name, current.name))
+            changed = RoadmapCategory(id=current.id, name=change.name.value)
             if changed == current:
                 session.rollback()
                 return current

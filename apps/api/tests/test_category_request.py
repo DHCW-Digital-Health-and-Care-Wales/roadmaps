@@ -34,8 +34,8 @@ NEW: Final = {"id": "01950000-0000-7000-8000-000000000041", "name": NAME}
             ("name", "cy"),
             "too_short",
         ),
-        (ChangeCategoryRequest, {}, (), "change_empty"),
-        (ChangeCategoryRequest, {"name": None}, (), "change_empty"),
+        (ChangeCategoryRequest, {}, ("name",), "missing"),
+        (ChangeCategoryRequest, {"name": None}, ("name",), "model_type"),
         (ChangeCategoryRequest, {"name": {"value": NAME}}, ("name", "base"), "missing"),
         (ChangeCategoryRequest, {"name": {"base": NAME}}, ("name", "value"), "missing"),
         (

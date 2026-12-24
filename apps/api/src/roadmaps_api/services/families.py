@@ -19,15 +19,14 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.list_limits import MAX_FAMILIES
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Family
-from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.list_usage import ListEntryUsage, ListUsageRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
-from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.list_changes import (
     ListFieldChange,
     canonical,
     listed,
+    open_lists_change,
     refuse_conflicts,
     value_after,
 )
@@ -106,12 +105,13 @@ class FamiliesService:
         whatever name the request gives.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
-            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-            lists = TenantListsRepository(session, tenant.tenant_id)
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key), request_hash=family.request_hash()
+            change_sets, opened = open_lists_change(
+                session,
+                tenant,
+                idempotency_key=idempotency_key,
+                request_hash=family.request_hash(),
             )
-            hold_caller_membership(session, tenant)
+            lists = TenantListsRepository(session, tenant.tenant_id)
             if opened.is_replay:
                 return family_entry(listed(lists.family(family.id)))
             refuse_past_cap(lists, Family, cap=MAX_FAMILIES, code=ErrorCode.FAMILY_LIMIT_REACHED)
@@ -133,12 +133,13 @@ class FamiliesService:
         refusal, and a change already made, ends with no change set kept.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
-            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-            lists = TenantListsRepository(session, tenant.tenant_id)
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key), request_hash=change.request_hash()
+            change_sets, opened = open_lists_change(
+                session,
+                tenant,
+                idempotency_key=idempotency_key,
+                request_hash=change.request_hash(),
             )
-            hold_caller_membership(session, tenant)
+            lists = TenantListsRepository(session, tenant.tenant_id)
             # The scope's lock, taken by the open, holds every other lists writer
             # until this transaction ends, so the family read here stays current.
             family = listed(lists.family(change.family_id))

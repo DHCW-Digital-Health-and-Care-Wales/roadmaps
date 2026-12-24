@@ -1,6 +1,6 @@
 # DEF-080: `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build
 
-- **Status**: Needs triage — found by an audit-log review on 2026-12-24
+- **Status**: In progress — branch `fix/def-080-pipeline-id-token-refusals`
 - **Severity**: Low — nothing fails, but each push to `main` adds about five `ERROR` audit
   entries that look like an attempt to act as a service account
 - **Area**: Infrastructure + CI/CD
@@ -93,13 +93,8 @@ watches for
 **Then** the queries above show builds and no refusal for either account, and rows under
 _Observations_ say so
 
-## Open questions _(while Needs grilling)_
-
-- **Q1**: fix it, or accept the noise? (a) **Recommended**: fix it, at low priority. Read the
-  access token from the metadata server directly, since `infra/scripts/google.sh` does so only
-  where `gcloud` is absent. `DEF-064` could carry `policy-check`'s half, which takes effect
-  only when an operator applies `infra/bootstrap/`; `deploy-dev` needs a change of its own.
-  (b) Won't fix: log reviews then discount only this pattern, one refusal for each build of
-  these two accounts, and follow up anything else.
-
 ## Decisions
+
+- **D1** (owner, 2026-12-24, triage in chat): fix it, at low priority, by reading the access
+  token from the metadata server directly in both builds. Accepting the noise was the
+  alternative; it would have left log reviews to discount one refusal for each build.

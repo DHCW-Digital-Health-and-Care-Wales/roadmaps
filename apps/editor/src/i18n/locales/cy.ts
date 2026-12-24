@@ -2343,6 +2343,7 @@ export const cy = {
         publish: "newid y map trywydd hwn",
         families: "newid teuluoedd",
         categories: "newid categorïau",
+        organisations: "newid sefydliadau",
         add: "ychwanegu mapiau trywydd",
         leads: "newid arweinwyr y map trywydd hwn",
       },
@@ -2478,8 +2479,51 @@ export const cy = {
       organisations: {
         heading: "Sefydliadau",
         description: "Does dim modd newid sefydliadau yma eto.",
-        entry: "<name /> (<abbreviation />)",
+        readOnly:
+          "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid sefydliadau.",
         none: "Does dim sefydliadau wedi'u rhestru.",
+        columns: {
+          name: "Enw llawn",
+          shortName: "Enw byr",
+          abbreviation: "Talfyriad",
+        },
+        national: "Cenedlaethol",
+        noAbbreviation: "Dim",
+        add: "Ychwanegu sefydliad",
+        submit: "Ychwanegu'r sefydliad",
+        form: {
+          abbreviation: "Talfyriad (dewisol)",
+          national: "Sefydliad cenedlaethol",
+          nationalHint:
+            "Mae'n cael ei restru'n gyntaf yma, ac o dan “Cymru gyfan” yn hidlydd y wefan gyhoeddus oni bai bod y wefan eisoes yn rhoi grŵp arall iddo.",
+          shortNameShared:
+            "Mae sefydliad arall yn defnyddio'r enw byr hwn. Dim ond yr enw byr sydd ar gardiau eitemau.",
+        },
+        errors: {
+          nameBlank: "Rhowch enw llawn",
+          shortNameBlank: "Rhowch enw byr",
+          "invisible-character":
+            "Mae nod cudd yma. Cliriwch y testun a'i deipio eto.",
+          "needs-english":
+            "Rhowch dalfyriad Saesneg hefyd, neu cliriwch yr un Cymraeg",
+          nameTaken:
+            "Mae'r enw hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
+          abbreviationTaken:
+            "Mae'r talfyriad hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
+        },
+        preview: {
+          title: "Rhagolwg",
+          empty: "Rhowch enw byr Saesneg i weld sut y bydd yn ymddangos.",
+          label: "<name /> (<abbreviation />)",
+          fallback: "Yn defnyddio'r Saesneg lle nad oes Cymraeg",
+          note: "Fel hyn y bydd yn ymddangos wrth ddewis sefydliadau eitem. Dim ond yr enw byr sydd ar gardiau eitemau.",
+        },
+        failed: { add: "Doedd dim modd ychwanegu'r sefydliad" },
+        limitReached: {
+          title: "Mae'r rhestr sefydliadau yn llawn",
+          description:
+            "Chafodd y sefydliad mo'i ychwanegu. Os oes angen rhagor o sefydliadau yn y rhestr, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+        },
       },
     },
     hold: {
@@ -2493,6 +2537,7 @@ export const cy = {
           added: "Cafodd y map trywydd ei ychwanegu",
           family: "Cafodd y teulu ei gadw",
           category: "Cafodd y categori ei gadw",
+          organisation: "Cafodd y sefydliad ei gadw",
           matched:
             "Mae'r map trywydd bellach yn cyfateb i'w deulu a'i gategori",
         },
@@ -2505,6 +2550,7 @@ export const cy = {
           added: "Efallai bod y map trywydd wedi'i ychwanegu",
           family: "Efallai bod y teulu wedi'i gadw",
           category: "Efallai bod y categori wedi'i gadw",
+          organisation: "Efallai bod y sefydliad wedi'i gadw",
           matched:
             "Efallai bod y map trywydd bellach yn cyfateb i'w deulu a'i gategori",
         },

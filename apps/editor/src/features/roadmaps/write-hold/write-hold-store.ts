@@ -22,6 +22,8 @@ type HeldWrite =
   | "family"
   /** A category added or changed. */
   | "category"
+  /** An organisation added. */
+  | "organisation"
   /** A roadmap matched to its family and category. */
   | "matched"
 

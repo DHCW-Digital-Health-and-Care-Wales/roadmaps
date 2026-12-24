@@ -2393,6 +2393,7 @@ export const en = {
         publish: "change this roadmap",
         families: "change families",
         categories: "change categories",
+        organisations: "change organisations",
         add: "add roadmaps",
         leads: "change this roadmap's leads",
       },
@@ -2539,12 +2540,66 @@ export const en = {
             "The category wasn't added. If your organisation needs more categories, contact Digital Health and Care Wales support.",
         },
       },
-      /** The organisations, read-only (STY-033); each entry with an abbreviation reads "Full name (ABBR)". */
+      /** The organisations an item can be for: a table, which an admin adds to in API mode (STY-246). */
       organisations: {
         heading: "Organisations",
+        /** Google Sheets mode. */
         description: "Organisations can't be changed here yet.",
-        entry: "<name /> (<abbreviation />)",
+        /** API mode, to a member whose role may not change them. */
+        readOnly: "Only admins can add or change organisations.",
         none: "No organisations are listed.",
+        /** Also what the form calls the first two. */
+        columns: {
+          name: "Full name",
+          shortName: "Short name",
+          abbreviation: "Abbreviation",
+        },
+        /** Tags an organisation that stands for work across Wales. */
+        national: "National",
+        /** To assistive technology, in place of an abbreviation. */
+        noAbbreviation: "None",
+        add: "Add an organisation",
+        submit: "Add organisation",
+        form: {
+          abbreviation: "Abbreviation (optional)",
+          national: "National organisation",
+          /** "All of Wales" is the public site's own heading in its organisation filter. */
+          nationalHint:
+            "Listed first here, and under “All of Wales” in the public site's filter unless the site already gives it another group.",
+          /** Said while typing; it can still be saved. */
+          shortNameShared:
+            "Another organisation uses this short name. Item cards show only the short name.",
+        },
+        errors: {
+          nameBlank: "Enter a full name",
+          shortNameBlank: "Enter a short name",
+          "invisible-character":
+            "This has a hidden character. Clear it and type it again.",
+          /** A Welsh abbreviation was given alone. */
+          "needs-english":
+            "Enter an English abbreviation too, or clear the Welsh one",
+          /** A retired organisation, which isn't listed, may have either. */
+          nameTaken: "This name is already in use. Choose another.",
+          abbreviationTaken:
+            "This abbreviation is already in use. Choose another.",
+        },
+        /** How the organisation will show, a line for each interface language. */
+        preview: {
+          title: "Display preview",
+          /** Until there is an English short name. */
+          empty: "Enter an English short name to see how it will show.",
+          label: "<name /> (<abbreviation />)",
+          /** Beside the Welsh line, when any of it is the English. */
+          fallback: "Uses English where there's no Welsh",
+          note: "This is how it shows when choosing an item's organisations. Item cards show only the short name.",
+        },
+        failed: { add: "Couldn't add the organisation" },
+        /** In the Add form, which keeps what was typed (CHO-082 D6). */
+        limitReached: {
+          title: "The list of organisations is full",
+          description:
+            "The organisation wasn't added. If you need more organisations in the list, contact Digital Health and Care Wales support.",
+        },
       },
     },
     /**
@@ -2562,6 +2617,7 @@ export const en = {
           added: "The roadmap was added",
           family: "The family was saved",
           category: "The category was saved",
+          organisation: "The organisation was saved",
           matched: "The roadmap now matches its family and category",
         },
         lost: {
@@ -2573,6 +2629,7 @@ export const en = {
           added: "The roadmap may have been added",
           family: "The family may have been saved",
           category: "The category may have been saved",
+          organisation: "The organisation may have been saved",
           matched: "The roadmap may now match its family and category",
         },
       },

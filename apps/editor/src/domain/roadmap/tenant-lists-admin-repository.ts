@@ -4,6 +4,10 @@ import type {
   NewCategoryOutcome,
 } from "./category-changes"
 import type { LocalisedText } from "./localised-text"
+import type {
+  NewOrganisationOutcome,
+  OrganisationInput,
+} from "./organisation-changes"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
 /**
@@ -39,6 +43,8 @@ export interface TenantListsAdminRepository {
   addCategory(name: LocalisedText): Promise<NewCategoryOutcome>
   /** Renames a category, on every roadmap that uses it. */
   changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome>
+  /** Adds an organisation, as `checkOrganisationInput` gives it. */
+  addOrganisation(input: OrganisationInput): Promise<NewOrganisationOutcome>
 }
 
 /** The lists admin repository for a tenant; `null` in Sheets mode or outside any tenant. */

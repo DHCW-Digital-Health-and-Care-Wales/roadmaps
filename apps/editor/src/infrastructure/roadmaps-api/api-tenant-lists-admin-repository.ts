@@ -6,6 +6,10 @@ import type {
   NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
+import type {
+  NewOrganisationOutcome,
+  OrganisationInput,
+} from "@/domain/roadmap/organisation-changes"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
   ListEntryUsage,
@@ -14,6 +18,7 @@ import type {
 
 import type { ApiHttpClient } from "./api-http-client"
 import { addCategory, changeCategory } from "./category-writes"
+import { addOrganisation } from "./organisation-writes"
 import {
   createTenantApiContext,
   type TenantApiContext,
@@ -25,7 +30,7 @@ interface ApiTenantListsAdminRepositoryOptions {
   tenantSlug: string
 }
 
-/** What changing one tenant's shared lists needs from the API (STY-273, STY-274, STY-245). */
+/** What changing one tenant's shared lists needs from the API (STY-273, STY-274). */
 export class ApiTenantListsAdminRepository implements TenantListsAdminRepository {
   readonly #context: TenantApiContext
 
@@ -53,6 +58,10 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
 
   changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome> {
     return changeCategory(this.#context, edit)
+  }
+
+  addOrganisation(input: OrganisationInput): Promise<NewOrganisationOutcome> {
+    return addOrganisation(this.#context, input)
   }
 
   #getUsage(

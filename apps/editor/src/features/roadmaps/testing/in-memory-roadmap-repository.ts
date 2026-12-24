@@ -24,6 +24,11 @@ import {
 } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
+  abbreviationListedIn,
+  organisationOf,
+  type NewOrganisationOutcome,
+} from "@/domain/roadmap/organisation-changes"
+import {
   heldWrites,
   planRoadmapPublish,
   type PublishWrites,
@@ -163,6 +168,10 @@ export function createInMemoryRoadmapRepository(
   const lists = {
     families: cloneList(families),
     categories: cloneList(categories),
+    organisations:
+      organisations instanceof AppError
+        ? organisations
+        : organisations.map((each) => structuredClone(each)),
   }
   const held = new Map(
     Object.entries(items).map(([id, value]) => [
@@ -224,9 +233,9 @@ export function createInMemoryRoadmapRepository(
         ...(lists.categories === null ? (["categoryId"] as const) : []),
       ]),
       organisationIds: new Set(
-        organisations instanceof AppError
+        lists.organisations instanceof AppError
           ? []
-          : organisations.map(({ id }) => id),
+          : lists.organisations.map(({ id }) => id),
       ),
     }
   }
@@ -397,6 +406,11 @@ export function createInMemoryRoadmapRepository(
     return lists.categories
   }
 
+  const organisationList = (): Organisation[] => {
+    if (lists.organisations instanceof AppError) throw lists.organisations
+    return lists.organisations
+  }
+
   const usageOf = (uses: (roadmap: Roadmap) => boolean) =>
     respond(undefined, (list): ListEntryUsage => {
       const using = list.filter(uses)
@@ -443,6 +457,18 @@ export function createInMemoryRoadmapRepository(
         }
         return { status: "saved", category: structuredClone(category) }
       }),
+    addOrganisation: (input) =>
+      respond(undefined, (): NewOrganisationOutcome => {
+        const listed = organisationList()
+        if (englishNameListed(input.name.en, listed)) {
+          return { status: "name-taken" }
+        }
+        const [language] = abbreviationListedIn(input.abbreviation, listed)
+        if (language) return { status: "abbreviation-taken", language }
+        const organisation = organisationOf(createItemId(), input)
+        listed.push(structuredClone(organisation))
+        return { status: "saved", organisation }
+      }),
   }
 
   return {
@@ -461,10 +487,7 @@ export function createInMemoryRoadmapRepository(
     listCategories: ({ signal } = {}) =>
       respond(signal, () => cloneList(lists.categories)),
     listOrganisations: ({ signal } = {}) =>
-      respond(signal, () => {
-        if (organisations instanceof AppError) throw organisations
-        return structuredClone([...organisations])
-      }),
+      respond(signal, () => structuredClone(organisationList())),
     newItemId,
     listRoadmapItems: (roadmapId, { signal } = {}) =>
       respond(signal, (list) => {

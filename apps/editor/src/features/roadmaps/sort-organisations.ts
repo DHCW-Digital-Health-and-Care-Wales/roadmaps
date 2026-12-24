@@ -5,22 +5,25 @@ import {
 } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 
+import { textOrder } from "./title-order"
+
 /**
  * The order every screen shows organisations in (ADR-014): the national one first, then
- * by `label`, the text that screen shows for each, compared as people read `language`
- * (Welsh sorts `ch`, `dd` and `ll` as letters). The repository promises no order, so a
- * screen sorts what it was given; `organisations` is not changed.
+ * by `label`, the text that screen shows for each, as people read `language`
+ * (`textOrder`), then by ID. The repository promises no order, so a screen sorts what it
+ * was given; `organisations` is not changed.
  */
 export function sortOrganisations(
   organisations: readonly Organisation[],
   label: (organisation: Organisation) => string,
   language: ContentLanguage,
 ): Organisation[] {
-  const collator = new Intl.Collator(language, { numeric: true })
-  return [...organisations].sort(
+  const compare = textOrder(language)
+  return organisations.toSorted(
     (a, b) =>
       Number(b.national) - Number(a.national) ||
-      collator.compare(label(a), label(b)),
+      compare(label(a), label(b)) ||
+      (a.id < b.id ? -1 : 1),
   )
 }
 

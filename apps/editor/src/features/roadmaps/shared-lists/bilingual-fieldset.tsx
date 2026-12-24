@@ -21,6 +21,11 @@ export interface BilingualFieldsetProps {
   errors: Partial<Record<ContentLanguage, string | undefined>>
   refs: Record<ContentLanguage, Ref<HTMLInputElement>>
   readOnly: boolean
+  /**
+   * Something to know about the pair, which doesn't stop it being saved: said as it comes
+   * up, and `null` until then. Leave out where there is never any.
+   */
+  hint?: string | null | undefined
   onChange: (value: LocalisedText) => void
 }
 
@@ -36,6 +41,7 @@ export function BilingualFieldset({
   errors,
   refs,
   readOnly,
+  hint,
   onChange,
 }: BilingualFieldsetProps) {
   const { t } = useTranslation()
@@ -71,6 +77,12 @@ export function BilingualFieldset({
           )}
         </FormField>
       ))}
+      {hint !== undefined && (
+        // Mounted before it says anything, so that it is announced when it does.
+        <p role="status" className="text-muted-foreground empty:-mt-3">
+          {hint}
+        </p>
+      )}
     </fieldset>
   )
 }

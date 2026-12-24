@@ -24,8 +24,8 @@ export type ListNotice =
 export interface ListOutcomeNoticeProps {
   ref: RefObject<HTMLDivElement | null>
   notice: ListNotice
-  /** That the entry is no longer listed, in its list's own words. */
-  gone: string
+  /** That the entry is no longer listed, in its list's own words: only a change can find it so. */
+  gone?: string
   onDismiss: () => void
 }
 

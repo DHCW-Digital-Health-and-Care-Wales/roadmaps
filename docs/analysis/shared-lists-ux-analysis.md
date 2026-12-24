@@ -14,7 +14,7 @@
   - Editor stories in [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md):
     [STY-248](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md),
     [STY-245](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md),
-    [STY-246](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)
+    [STY-246](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)
     and
     [STY-247](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md),
     with their later splits (`STY-271`, `STY-274`–`STY-276`)

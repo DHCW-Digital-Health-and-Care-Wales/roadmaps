@@ -2,11 +2,11 @@
 
 - Status: Accepted (owner, 2026-11-13, EPC-007 grilling rounds 1–4, Q1–Q25); amends
   ADR-011 and ADR-012
-- Date: 2026-11-13 (last amended 2026-12-24, STY-272)
+- Date: 2026-11-13 (last amended 2026-12-24, STY-246)
 
 ## Binding rules
 
-_Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
+_Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments, STY-246 amendments; sections below are authoritative on conflict._
 
 - **Placement**: a pending edit to any of the six placements, from the card's Move menu or
   the form; a placed item can't be made unplaced, and an unplaced one can be placed. A
@@ -15,12 +15,14 @@ _Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments; sec
 - **Organisations are served, never a constant**: `listOrganisations()` returns `id`,
   `abbreviation` (English and optional Welsh, or `null`), `shortName` and `name` (English and
   optional Welsh) and `national`, in no promised order; items hold `organisationIds`.
+- **Managed** in API mode by the tenant's admins (`lists:edit`), who add them; read-only in
+  Google Sheets mode.
 - **Order**: national first, then by the label the screen shows, compared in the interface's
-  language.
-- **Shown**: short names on the card; "Short name (ABBR)" checkboxes in the form; full name
-  and abbreviation, read-only, on the families page. Brackets only when there is an
-  abbreviation (never by asking `national`), and in the form only when it differs from the
-  short name.
+  language, then by `id`.
+- **Shown**: short names on the card; "Short name (ABBR)" checkboxes in the form; on the
+  families page, each one's full name, short name, abbreviation and whether it is national.
+  Brackets only when there is an abbreviation (never by asking `national`), and in the form
+  only when it differs from the short name.
 - **Edited** as one set of ids: a different set is a conflict, a reordering is not. An
   organisation the list doesn't hold is dropped on publish, and the form says so first.
 - **Identity**: an immutable `key` for the public site (`?org=`, groups, items), never in the
@@ -164,6 +166,19 @@ and _DEF-065 amendments_ above, they hold; the rest stands.
   `P&I` and `CAVUHB` stay beside the built-in lists as `sheetValue` (`sheet_code` in the
   API's import), outside the domain and the public site's snapshot. Publishing writes them
   as it wrote codes, national first and then by that spelling. No spreadsheet changes.
+
+### STY-246 amendments
+
+From `STY-246`. Where these bullets refine the sections above, they hold; the rest stands.
+
+- **A tenant's admins manage its organisations in API mode** (`lists:edit`, ADR-019): they add
+  them, any of them national, so `national` is no longer All Wales's alone. Google Sheets
+  mode keeps the built-in list, which no one can change there.
+- **The families page shows each organisation in full**, in both modes: its full name, short
+  name and abbreviation in the reader's language with the other under it, and whether it is
+  national. It replaces "Full name (ABBR)".
+- **Two organisations may share a short name**, though a card shows nothing else to tell them
+  apart: the form says so and lets it be saved.
 
 ## Consequences
 

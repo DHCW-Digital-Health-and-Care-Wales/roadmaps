@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { cleanup, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createRef } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -7,7 +7,7 @@ import { renderWithI18n } from "@/test/render-with-i18n"
 
 import { BilingualFieldset } from "./bilingual-fieldset"
 
-function renderFieldset(onChange = vi.fn()) {
+function renderFieldset(onChange = vi.fn(), hint?: string | null) {
   renderWithI18n(
     <BilingualFieldset
       id="full-name"
@@ -16,6 +16,7 @@ function renderFieldset(onChange = vi.fn()) {
       errors={{ cy: "Too long" }}
       refs={{ en: createRef(), cy: createRef() }}
       readOnly={false}
+      hint={hint}
       onChange={onChange}
     />,
   )
@@ -46,6 +47,20 @@ describe("BilingualFieldset (STY-274)", () => {
     expect(
       fields.getByLabelText("Welsh (optional)"),
     ).toHaveAccessibleDescription("Error: Too long")
+  })
+
+  it("says a hint politely, in a status that is there before it says anything (STY-246 D13)", () => {
+    expect(
+      renderFieldset(vi.fn(), null).getByRole("status"),
+    ).toBeEmptyDOMElement()
+    cleanup()
+
+    expect(
+      renderFieldset(vi.fn(), "Shared").getByRole("status"),
+    ).toHaveTextContent("Shared")
+    cleanup()
+
+    expect(renderFieldset().queryByRole("status")).toBeNull()
   })
 
   it("changes one language, keeping the other", async () => {

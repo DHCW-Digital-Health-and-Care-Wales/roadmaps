@@ -265,7 +265,8 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
 
     await user.click(main().getByRole("tab", { name: "Organisations (1)" }))
-    expect(main().getByText(/^All Wales$/)).toBeInTheDocument()
+    expect(main().getByText("Short name")).toBeInTheDocument()
+    expect(main().getAllByText("All Wales")).not.toHaveLength(0)
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 })

@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next"
 import { InsetText } from "@/components/layout/inset-text"
 import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import { localise } from "@/domain/roadmap/localised-text"
-import type { Organisation } from "@/domain/roadmap/organisation"
+import {
+  organisationLabel,
+  type Organisation,
+} from "@/domain/roadmap/organisation"
 import {
   ITEM_TEXT_FIELDS,
   itemValue,
@@ -166,19 +169,23 @@ export function ItemForm({
       organisations,
       ({ shortName }) => localise(shortName, language),
       language,
-    ).map(({ id, abbreviation, shortName }) => {
-      // A label takes one `lang`, the short name's, whatever its abbreviation's
-      // (ADR-008, _STY-272 amendments_).
-      const shown = content(shortName)
-      const short = abbreviation && localise(abbreviation, language)
-      const label =
-        short && short !== shown.text
+    ).map((organisation) => {
+      const { shortName, abbreviation } = organisationLabel(
+        organisation,
+        language,
+      )
+      return {
+        value: organisation.id,
+        label: abbreviation
           ? t("roadmaps.edit.organisationChoice", {
-              shortName: shown.text,
-              abbreviation: short,
+              shortName: shortName.text,
+              abbreviation: abbreviation.text,
             })
-          : shown.text
-      return { value: id, label, lang: shown.lang }
+          : shortName.text,
+        // A label takes one `lang`, the short name's, whatever its abbreviation's
+        // (ADR-008, _STY-272 amendments_).
+        lang: content(organisation.shortName).lang,
+      }
     }),
     many: {
       ofValue: organisationIdsOf,

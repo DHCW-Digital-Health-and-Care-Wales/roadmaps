@@ -1,9 +1,7 @@
-import { PlusIcon } from "lucide-react"
 import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
-import { Button } from "@/components/ui/button"
 import type { Category } from "@/domain/roadmap/category"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
@@ -11,6 +9,7 @@ import { useListWriting } from "../hooks/use-list-write"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { ListOutcomeNotice } from "../shared-lists/list-notices"
+import { ListSectionHeader } from "../shared-lists/list-section-header"
 import { useListPanel } from "../shared-lists/use-list-panel"
 import { AddCategoryForm } from "./add-category-form"
 import { CategoriesTable } from "./categories-table"
@@ -63,41 +62,31 @@ export function CategoriesSection({
   })
   const listed = categories ?? []
   const editable = admin !== null && mayEdit
+  const readOnlyNote =
+    admin === null
+      ? t("roadmaps.families.categories.description")
+      : t("roadmaps.families.categories.readOnly")
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <h2
-            id={HEADING_ID}
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-heading-l outline-none focus-visible:focus-ring"
-          >
-            {t("roadmaps.families.categories.heading")}
-          </h2>
-          {!editable && (
-            <p className="text-muted-foreground">
-              {admin === null
-                ? t("roadmaps.families.categories.description")
-                : t("roadmaps.families.categories.readOnly")}
-            </p>
-          )}
-        </div>
-        {editable && (
-          <Button
-            id={ADD_ID}
-            variant="secondary"
-            disabled={writing}
-            onClick={() => {
-              start({ kind: "add" })
-            }}
-          >
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            {t("roadmaps.families.categories.add")}
-          </Button>
-        )}
-      </div>
+      <ListSectionHeader
+        headingId={HEADING_ID}
+        headingRef={headingRef}
+        heading={t("roadmaps.families.categories.heading")}
+        note={editable ? null : readOnlyNote}
+        add={
+          editable
+            ? {
+                id: ADD_ID,
+                label: t("roadmaps.families.categories.add"),
+                disabled: writing,
+                onClick: () => {
+                  start({ kind: "add" })
+                },
+              }
+            : null
+        }
+      />
       {listed.length > 0 ? (
         <CategoriesTable
           labelledBy={HEADING_ID}

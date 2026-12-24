@@ -35,7 +35,7 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
        holds them, a line each at the level it shows at;
      - `listOrganisations` returns the organisations table as `Organisation`s (`id`,
        `abbreviation` or `null`, `shortName` and `name`, each in English and Welsh, and a
-       `national` column, true for All Wales only), in any order: the screens sort them. Items link to it by
+       `national` column, true for All Wales and any other a tenant marks national), in any order: the screens sort them. Items link to it by
        `organisationIds` through a join table (ADR-014). Every id an item holds is in
        the list, so one the list doesn't hold never reaches `organisationIds`; the
        Sheets adapter keeps those a cell names as `unknownOrganisations`, which the API can

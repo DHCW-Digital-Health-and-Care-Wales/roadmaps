@@ -4,7 +4,7 @@
 - **Type**: Feature + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard — organisations table and cards, input validation, `Display preview` and `"organisation"` write holds), [STY-243](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard, Done — `PATCH /organisations/{organisationId}` and `GET …/usage`), [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — `ListChangeConfirmation`, usage resolver and `ListConflictReview`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Depends on**: [STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard, Done — organisations table and cards, input validation, `Display preview` and `"organisation"` write holds), [STY-243](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard, Done — `PATCH /organisations/{organisationId}` and `GET …/usage`), [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — `ListChangeConfirmation`, usage resolver and `ListConflictReview`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -75,6 +75,6 @@ Audited at `552b365e9` (moved from `STY-246`, whose decisions the labels below c
 
 ## Out of scope
 
-- The organisations table, Add and the glossary and `ADR-014` updates ([STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)).
+- The organisations table, Add and the glossary and `ADR-014` updates ([STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)).
 - Retiring and reinstating organisations ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Google Sheets organisation editing (`ADR-014`).

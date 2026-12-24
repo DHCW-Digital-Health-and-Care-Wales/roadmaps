@@ -1,6 +1,6 @@
 /**
- * An entry's name in a tenant's shared lists (ADR-013): the rules a family's and a
- * category's share, as the API holds them.
+ * An entry's name in a tenant's shared lists (ADR-013, ADR-014): the rules every list's
+ * share, as the API holds them.
  */
 
 import { collapseWhiteSpace, isVisibleText } from "@/lib/text"
@@ -27,12 +27,14 @@ export interface ListNameProblems {
  * `typed` as it would be saved, trimmed and each run of white space one space as the API
  * keeps it (CHO-077), and what is wrong with it. `stored` is the name of the entry being
  * changed: a language left as it was keeps its stored text and is not checked (CHO-080
- * D5). `taken` tells whether another entry has an English name.
+ * D5). `taken` tells whether another entry has an English name. `maxLength` bounds a text
+ * shorter than a name.
  */
 export function checkListName(
   typed: LocalisedText,
   stored: LocalisedText | undefined,
   taken: (en: string) => boolean,
+  maxLength = LIST_NAME_MAX_LENGTH,
 ): { name: LocalisedText; problems: ListNameProblems } {
   const en = checkedText(typed.en, stored?.en)
   const cy = checkedText(typed.cy, stored?.cy)
@@ -41,11 +43,11 @@ export function checkListName(
     const problem =
       en.text === ""
         ? "blank"
-        : (textProblem(en.text) ?? (taken(en.text) ? "taken" : null))
+        : (textProblem(en.text, maxLength) ?? (taken(en.text) ? "taken" : null))
     if (problem) problems.en = problem
   }
   if (cy.changed && cy.text !== "") {
-    const problem = textProblem(cy.text)
+    const problem = textProblem(cy.text, maxLength)
     if (problem) problems.cy = problem
   }
   return { name: { en: en.text, cy: cy.text }, problems }
@@ -68,8 +70,8 @@ function checkedText(
   return { text, changed: true }
 }
 
-function textProblem(text: string): NameTextProblem | null {
-  if (tooLong(text, LIST_NAME_MAX_LENGTH)) return "too-long"
+function textProblem(text: string, maxLength: number): NameTextProblem | null {
+  if (tooLong(text, maxLength)) return "too-long"
   return isVisibleText(text) ? null : "invisible-character"
 }
 

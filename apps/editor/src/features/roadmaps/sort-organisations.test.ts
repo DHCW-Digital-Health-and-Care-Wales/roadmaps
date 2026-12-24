@@ -65,6 +65,14 @@ describe("sortOrganisations", () => {
     expect(labels("cy")).toEqual(["Cymru", "Chwarae", "Dyfed"])
   })
 
+  it("sorts organisations with the same label by ID", () => {
+    const shared = ["b", "c", "a"].map((id) => organisation(id, "Mid Wales"))
+
+    expect(
+      sortOrganisations(shared, shortName, "en").map(({ id }) => id),
+    ).toEqual(["a", "b", "c"])
+  })
+
   it("does not change the list it is given", () => {
     const organisations = [...TEST_ORGANISATIONS]
 

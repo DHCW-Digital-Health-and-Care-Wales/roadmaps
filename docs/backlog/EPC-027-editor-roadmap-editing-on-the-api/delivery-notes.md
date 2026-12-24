@@ -223,6 +223,6 @@ What agents delivering or reviewing this epic's stories need, beside
   cancelled read with an earlier answer if one is cached, so the hook drops that first. See
   archived `STY-274` _Contract for dependents_.
 - **A shared list's section is built from `features/roadmaps/shared-lists/` (`STY-245`)**:
-  follow `features/roadmaps/categories/`, the smaller of the two that use it. Gate every
+  follow `features/roadmaps/categories/`, the smallest with both Add and Change. Gate every
   write control on the admin repository not being `null` as well as on `mayEdit`, which is
-  always true in Google Sheets mode. See archived `STY-245` _Contract for dependents_.
+  always true in Google Sheets mode. See archived `STY-245` and `STY-246` _Contract for dependents_.

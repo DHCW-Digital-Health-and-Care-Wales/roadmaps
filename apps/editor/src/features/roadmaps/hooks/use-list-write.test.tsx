@@ -18,6 +18,7 @@ import { LET_GO } from "../testing/let-go"
 import { snapshotKeysFor } from "./snapshot-queries"
 import { useAddCategory, useChangeCategory } from "./use-category-changes"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
+import { useAddOrganisation } from "./use-organisation-changes"
 
 const [dhcw] = createTestApiSession().memberships
 if (!dhcw) throw new Error("No DHCW membership")
@@ -78,6 +79,22 @@ const WRITES = [
     },
     { write: "category", reads: ["categories", "roadmaps"] },
   ],
+  [
+    "an organisation's addition",
+    "addOrganisation",
+    () => {
+      const { mutate } = useAddOrganisation()
+      return () => {
+        mutate({
+          name: { en: "Dental Wales", cy: "" },
+          shortName: { en: "Dental", cy: "" },
+          abbreviation: { en: "", cy: "" },
+          national: false,
+        })
+      }
+    },
+    { write: "organisation", reads: ["organisations"] },
+  ],
 ] as const
 
 /**
@@ -129,7 +146,7 @@ function renderHeldWrite(
   return { ...rendered, write, moveTo, answer }
 }
 
-describe("a write to a shared list (STY-134 S3, STY-245 S3)", () => {
+describe("a write to a shared list (STY-134 S3, STY-245 S3, STY-246 S1)", () => {
   it.each(WRITES)(
     "holds %s's lost answer for the tenant it was made in, though the hook has moved to another since",
     async (_name, call, useWrite, held) => {
@@ -182,8 +199,8 @@ describe("a write to a shared list (STY-134 S3, STY-245 S3)", () => {
   )
 })
 
-describe("a change's snapshots (STY-274, STY-245 D12)", () => {
-  it.each([WRITES[1], WRITES[3]])(
+describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14)", () => {
+  it.each([WRITES[1], WRITES[3], WRITES[4]])(
     "are marked stale by %s, those cached for the tenant it was made in, whoever read them, asking for none",
     async (_name, call, useWrite) => {
       const { queryClient, write, moveTo, answer } = renderHeldWrite(

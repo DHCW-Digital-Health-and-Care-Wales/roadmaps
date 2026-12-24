@@ -17,7 +17,7 @@ import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { usePublishTimingKey } from "../publish-timing-key"
 import {
   type PinnedDraftPublish,
@@ -95,7 +95,7 @@ function draftPublishedLine(
   if (!roadmapPublished) {
     return t("roadmaps.draftSave.postSave.unpublished")
   }
-  const publishedDate = formatPublishedDate(publishedAt, t)
+  const publishedDate = formatTimestampDate(publishedAt, t)
   return publishedDate !== undefined
     ? t("roadmaps.draftSave.postSave.published", { date: publishedDate })
     : t("roadmaps.draftSave.postSave.publishedFallback")

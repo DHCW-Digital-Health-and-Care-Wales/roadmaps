@@ -1,9 +1,11 @@
+import type { Category } from "./category"
 import type {
   CategoryChangeOutcome,
   CategoryEdit,
   NewCategoryOutcome,
 } from "./category-changes"
 import type { LocalisedText } from "./localised-text"
+import type { Organisation } from "./organisation"
 import type {
   NewOrganisationOutcome,
   OrganisationChangeOutcome,
@@ -26,6 +28,15 @@ export interface ListEntryUsage {
    */
   readonly itemCounts?: { readonly drafts: number; readonly published: number }
 }
+
+/** What retiring or reinstating an entry of a tenant's shared lists came to. */
+export type RetirementOutcome<Entry extends Category | Organisation> =
+  /** As asked, or already so. The entry is as the data source now holds it. */
+  | { status: "saved"; entry: Entry }
+  /** The entry has gone, so nothing was written. */
+  | { status: "not-found" }
+  /** Its answer was lost, or someone has since moved the entry back. */
+  | { status: "unconfirmed" }
 
 /**
  * What changing a tenant's shared lists needs beyond `RoadmapRepository` (ADR-002, STY-274):
@@ -50,6 +61,10 @@ export interface TenantListsAdminRepository {
   addCategory(name: LocalisedText): Promise<NewCategoryOutcome>
   /** Renames a category, on every roadmap that uses it. */
   changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome>
+  /** Retires a category: nothing new can choose it, and the roadmaps that have it keep it. */
+  retireCategory(categoryId: string): Promise<RetirementOutcome<Category>>
+  /** Lets a retired category be chosen again. */
+  reinstateCategory(categoryId: string): Promise<RetirementOutcome<Category>>
   /** Adds an organisation, as `checkOrganisationInput` gives it. */
   addOrganisation(input: OrganisationInput): Promise<NewOrganisationOutcome>
   /** The roadmaps and items that use the organisation now; rejects as `getFamilyUsage` does. */
@@ -59,6 +74,14 @@ export interface TenantListsAdminRepository {
   ): Promise<ListEntryUsage>
   /** Changes what `edit` changes of an organisation, on every item that is for it. */
   changeOrganisation(edit: OrganisationEdit): Promise<OrganisationChangeOutcome>
+  /** Retires an organisation: no new item can name it, and the items that do keep it. */
+  retireOrganisation(
+    organisationId: string,
+  ): Promise<RetirementOutcome<Organisation>>
+  /** Lets a retired organisation be chosen again. */
+  reinstateOrganisation(
+    organisationId: string,
+  ): Promise<RetirementOutcome<Organisation>>
 }
 
 /** The lists admin repository for a tenant; `null` in Sheets mode or outside any tenant. */

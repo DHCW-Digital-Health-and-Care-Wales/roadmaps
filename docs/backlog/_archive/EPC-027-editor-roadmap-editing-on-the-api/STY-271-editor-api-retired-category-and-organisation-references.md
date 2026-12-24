@@ -92,7 +92,7 @@ Audited at `377c35901`:
 
 ## Out of scope
 
-- Tenant Admin `Retire` / `Reinstate` controls, `Active (N) | Retired (N)` filter, `GLOSSARY.md` **Retired** update and full-stack Playwright retire/reinstate spec ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)), and `409` retired-match & concurrent-retire `404` guidance ([STY-276](../../EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md)).
+- Tenant Admin `Retire` / `Reinstate` controls, `Active (N) | Retired (N)` filter, `GLOSSARY.md` **Retired** update and full-stack Playwright retire/reinstate spec ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)), and `409` retired-match & concurrent-retire `404` guidance ([STY-276](../../EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md)).
 - Tag retire/reinstate UI (`IDA-005`), family retire/reinstate (`IDA-004`) and roadmap retire/reinstate ([STY-048](../../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
 
 ## Delivery

@@ -2,7 +2,7 @@ import type { TFunction } from "i18next"
 
 import type { RoadmapSnapshotMetadata } from "@/domain/roadmap/roadmap-snapshot"
 
-import { formatPublishedDate } from "./format-published-date"
+import { formatTimestampDate } from "./format-timestamp-date"
 import { formatSnapshotAuthor } from "./format-snapshot-author"
 import { formatSnapshotTime } from "./format-snapshot-time"
 
@@ -25,7 +25,7 @@ export function snapshotBannerFacts(
     savedTime: formatSnapshotTime(snapshot.createdAt, t),
     author: formatSnapshotAuthor(snapshot.author, t),
     lastPublishedDate: snapshot.lastPublishedAt
-      ? formatPublishedDate(snapshot.lastPublishedAt, t)
+      ? formatTimestampDate(snapshot.lastPublishedAt, t)
       : undefined,
     note: snapshot.note?.trim() ? snapshot.note : null,
   }

@@ -11,23 +11,23 @@ import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { OtherEntryName } from "../shared-lists/entry-name"
 import {
-  ListChangeButton,
-  type ListChange,
-} from "../shared-lists/list-change-button"
+  ListEntryButtons,
+  type ListEntryActions,
+} from "../shared-lists/list-entry-buttons"
 
 export interface FamilyEntryProps {
   family: Family
   /** Its roadmaps, in list order. */
   roadmaps: readonly Roadmap[]
   /** `null` for a member who may not change it (STY-133 S2). */
-  change: ListChange<Family> | null
+  actions: ListEntryActions<Family> | null
 }
 
 /**
  * A family as listed (S1): its colour, its name in the interface's language with the other
  * under it (STY-248 D12), its roadmaps, and Change.
  */
-export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
+export function FamilyEntry({ family, roadmaps, actions }: FamilyEntryProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   return (
@@ -44,7 +44,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
               {family.colour}
             </p>
           </div>
-          {change && <ListChangeButton entry={family} change={change} />}
+          {actions && <ListEntryButtons entry={family} actions={actions} />}
         </div>
         {roadmaps.length > 0 ? (
           <ul className="flex flex-col gap-1.5">

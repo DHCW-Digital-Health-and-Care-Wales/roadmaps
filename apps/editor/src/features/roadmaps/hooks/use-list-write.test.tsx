@@ -20,11 +20,18 @@ import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { LET_GO } from "../testing/let-go"
 import { snapshotKeysFor } from "./snapshot-queries"
-import { useAddCategory, useChangeCategory } from "./use-category-changes"
+import {
+  useAddCategory,
+  useChangeCategory,
+  useReinstateCategory,
+  useRetireCategory,
+} from "./use-category-changes"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
 import {
   useAddOrganisation,
   useChangeOrganisation,
+  useReinstateOrganisation,
+  useRetireOrganisation,
 } from "./use-organisation-changes"
 
 const [dhcw] = createTestApiSession().memberships
@@ -40,7 +47,10 @@ const ORGANISATION = organisationOf("dental", {
   national: false,
 })
 
-/** Each list write, its repository call, a hook that starts it, and what a hold reads. */
+/**
+ * Each list write, its repository call, a hook that starts it, what a hold reads, and
+ * whether it marks the tenant's cached snapshots stale.
+ */
 const WRITES = [
   [
     "a family's addition",
@@ -52,6 +62,7 @@ const WRITES = [
       }
     },
     { write: "family", reads: ["families", "roadmaps"] },
+    "leaves",
   ],
   [
     "a family's change",
@@ -67,6 +78,7 @@ const WRITES = [
       }
     },
     { write: "family", reads: ["families", "roadmaps"] },
+    "marks",
   ],
   [
     "a category's addition",
@@ -78,6 +90,7 @@ const WRITES = [
       }
     },
     { write: "category", reads: ["categories"] },
+    "leaves",
   ],
   [
     "a category's change",
@@ -92,6 +105,7 @@ const WRITES = [
       }
     },
     { write: "category", reads: ["categories", "roadmaps"] },
+    "marks",
   ],
   [
     "an organisation's addition",
@@ -108,6 +122,7 @@ const WRITES = [
       }
     },
     { write: "organisation", reads: ["organisations"] },
+    "marks",
   ],
   [
     "an organisation's change",
@@ -122,6 +137,55 @@ const WRITES = [
       }
     },
     { write: "organisation", reads: ["organisations"] },
+    "marks",
+  ],
+  [
+    "a category's retirement",
+    "retireCategory",
+    () => {
+      const { mutate } = useRetireCategory()
+      return () => {
+        mutate(TESTS_SCANS_AND_RESULTS)
+      }
+    },
+    { write: "category", reads: ["categories"] },
+    "leaves",
+  ],
+  [
+    "a category's reinstatement",
+    "reinstateCategory",
+    () => {
+      const { mutate } = useReinstateCategory()
+      return () => {
+        mutate(TESTS_SCANS_AND_RESULTS)
+      }
+    },
+    { write: "category", reads: ["categories"] },
+    "leaves",
+  ],
+  [
+    "an organisation's retirement",
+    "retireOrganisation",
+    () => {
+      const { mutate } = useRetireOrganisation()
+      return () => {
+        mutate(ORGANISATION)
+      }
+    },
+    { write: "organisation", reads: ["organisations"] },
+    "leaves",
+  ],
+  [
+    "an organisation's reinstatement",
+    "reinstateOrganisation",
+    () => {
+      const { mutate } = useReinstateOrganisation()
+      return () => {
+        mutate(ORGANISATION)
+      }
+    },
+    { write: "organisation", reads: ["organisations"] },
+    "leaves",
   ],
 ] as const
 
@@ -227,16 +291,17 @@ describe("a write to a shared list (STY-134 S3, STY-245 S3, STY-246 S1)", () => 
   )
 })
 
-describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14, STY-275)", () => {
-  it.each([WRITES[1], WRITES[3], WRITES[4], WRITES[5]])(
+describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14, STY-275, STY-247 D12)", () => {
+  const detail = (tenantSlug: string) =>
+    snapshotKeysFor("a-person", tenantSlug).detail("producta", "a-snapshot")
+
+  it.each(WRITES.filter(([, , , , snapshots]) => snapshots === "marks"))(
     "are marked stale by %s, those cached for the tenant it was made in, whoever read them, asking for none",
     async (_name, call, useWrite) => {
       const { queryClient, write, moveTo, answer } = renderHeldWrite(
         call,
         useWrite,
       )
-      const detail = (tenantSlug: string) =>
-        snapshotKeysFor("a-person", tenantSlug).detail("producta", "a-snapshot")
       for (const slug of ["dhcw", "cwm-aur"]) {
         queryClient.setQueryData(detail(slug), { status: "not-found" })
       }
@@ -250,6 +315,21 @@ describe("the snapshots a list write marks (STY-274, STY-245 D12, STY-246 D14, S
         fetchStatus: "idle",
       })
       expect(queryClient.getQueryState(detail("cwm-aur"))?.isInvalidated).toBe(
+        false,
+      )
+    },
+  )
+
+  it.each(WRITES.filter(([, , , , snapshots]) => snapshots === "leaves"))(
+    "are left alone by %s, which changes none",
+    async (_name, call, useWrite) => {
+      const { queryClient, write, answer } = renderHeldWrite(call, useWrite)
+      queryClient.setQueryData(detail("dhcw"), { status: "not-found" })
+
+      await write()
+      await answer()
+
+      expect(queryClient.getQueryState(detail("dhcw"))?.isInvalidated).toBe(
         false,
       )
     },

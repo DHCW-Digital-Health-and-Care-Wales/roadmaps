@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
 import { FieldError } from "../components/field-error"
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { useWorkspaceTenant } from "../navigation/workspace-links"
 import { MarkUpdatedCheckbox } from "./mark-updated-checkbox"
 import { countChanges } from "./pending-changes"
@@ -149,7 +149,7 @@ export function SaveDraftDialog({
   const noteLength = trimmedLength(note)
   const overLimit = tooLong(note, NOTE_MAX_LENGTH)
   const publishedDate = roadmapPublished
-    ? formatPublishedDate(publishedAt, t)
+    ? formatTimestampDate(publishedAt, t)
     : undefined
   const draftDescription = roadmapPublished
     ? publishedDate !== undefined

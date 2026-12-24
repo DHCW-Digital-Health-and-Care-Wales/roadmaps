@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next"
 
 import type { RoadmapPublicationState } from "@/domain/roadmap/roadmap"
 
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { NotPublishedNotice } from "./not-published-notice"
 import { StatusStrip } from "./status-strip"
 
@@ -73,7 +73,7 @@ export function PublicationStatus({
     case "not-published":
       return <NotPublishedNotice action={action} />
     case "draft-ahead": {
-      const publishedDate = formatPublishedDate(status.publishedAt, t)
+      const publishedDate = formatTimestampDate(status.publishedAt, t)
       const keys = hasPrivateEdits
         ? DRAFT_AHEAD_KEYS.withPrivate
         : DRAFT_AHEAD_KEYS.sharedOnly
@@ -97,7 +97,7 @@ export function PublicationStatus({
       )
     }
     case "up-to-date": {
-      const publishedDate = formatPublishedDate(status.publishedAt, t)
+      const publishedDate = formatTimestampDate(status.publishedAt, t)
       return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="flex min-w-48 flex-1 items-start gap-2 text-body-xs text-muted-foreground">

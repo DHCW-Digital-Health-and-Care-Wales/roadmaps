@@ -11,16 +11,17 @@ import { useLanguage } from "@/i18n"
 import { ContentText } from "../components/content-text"
 import { OtherEntryName } from "../shared-lists/entry-name"
 import {
-  ListChangeButton,
-  type ListChange,
-} from "../shared-lists/list-change-button"
+  ListEntryButtons,
+  type ListEntryActions,
+} from "../shared-lists/list-entry-buttons"
+import { RetiredOn } from "../shared-lists/retired-on"
 import { sortCategories } from "../sort-categories"
 
 export interface CategoriesTableProps {
   labelledBy: string
   categories: readonly Category[]
-  /** Each category's Change button; `null` where none may be changed. */
-  change: ListChange<Category> | null
+  /** Each category's buttons; `null` where none may be changed. */
+  actions: ListEntryActions<Category> | null
 }
 
 /**
@@ -30,7 +31,7 @@ export interface CategoriesTableProps {
 export function CategoriesTable({
   labelledBy,
   categories,
-  change,
+  actions,
 }: CategoriesTableProps) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -39,7 +40,7 @@ export function CategoriesTable({
       labelledBy={labelledBy}
       columns={[
         t("roadmaps.families.categories.columns.category"),
-        ...(change ? [t("roadmaps.sharedLists.actions")] : []),
+        ...(actions ? [t("roadmaps.sharedLists.actions")] : []),
       ]}
     >
       {sortCategories(categories, language).map((category) => (
@@ -49,10 +50,11 @@ export function CategoriesTable({
               <ContentText value={category.name} />
             </p>
             <OtherEntryName name={category.name} />
+            <RetiredOn retiredAt={category.retiredAt} />
           </ListRowHeader>
-          {change && (
+          {actions && (
             <ListCell>
-              <ListChangeButton entry={category} change={change} />
+              <ListEntryButtons entry={category} actions={actions} />
             </ListCell>
           )}
         </tr>

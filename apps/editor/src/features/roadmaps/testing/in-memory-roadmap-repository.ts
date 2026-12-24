@@ -63,6 +63,7 @@ import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import type {
   ListEntryUsage,
+  RetirementOutcome,
   TenantListsAdminRepository,
 } from "@/domain/roadmap/tenant-lists-admin-repository"
 import {
@@ -76,6 +77,9 @@ import { inStep } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { writtenItems } from "@/domain/roadmap/testing/written-items"
 import { AppError } from "@/lib/errors"
+
+/** When every entry it retires was retired. */
+const RETIRED_AT = "2026-12-01T09:00:00Z"
 
 /**
  * Each roadmap's items by roadmap id, or the `AppError` reading them fails with. A
@@ -430,6 +434,20 @@ export function createInMemoryRoadmapRepository(
       }
     })
 
+  /** Retires or reinstates the entry of `entries` with `id`, or leaves it as it is already. */
+  const moveEntry = <Entry extends Category | Organisation>(
+    entries: () => readonly Entry[],
+    id: string,
+    action: "retire" | "reinstate",
+  ) =>
+    respond(undefined, (): RetirementOutcome<Entry> => {
+      const entry = entries().find((each) => each.id === id)
+      if (!entry) return { status: "not-found" }
+      entry.retiredAt =
+        action === "retire" ? (entry.retiredAt ?? RETIRED_AT) : null
+      return { status: "saved", entry: structuredClone(entry) }
+    })
+
   const listsAdmin: TenantListsAdminRepository = {
     getFamilyUsage: (id) => usageOf(({ familyId }) => familyId === id),
     getCategoryUsage: (id) => usageOf(({ categoryId }) => categoryId === id),
@@ -469,6 +487,8 @@ export function createInMemoryRoadmapRepository(
         }
         return { status: "saved", category: structuredClone(category) }
       }),
+    retireCategory: (id) => moveEntry(categoryList, id, "retire"),
+    reinstateCategory: (id) => moveEntry(categoryList, id, "reinstate"),
     addOrganisation: (input) =>
       respond(undefined, (): NewOrganisationOutcome => {
         const listed = organisationList()
@@ -539,6 +559,8 @@ export function createInMemoryRoadmapRepository(
         )
         return { status: "saved", organisation: structuredClone(organisation) }
       }),
+    retireOrganisation: (id) => moveEntry(organisationList, id, "retire"),
+    reinstateOrganisation: (id) => moveEntry(organisationList, id, "reinstate"),
   }
 
   /**
@@ -606,7 +628,7 @@ export function createInMemoryRoadmapRepository(
       )
       if (!entry)
         throw new Error(`No category or organisation has the id ${id}`)
-      entry.retiredAt = "2026-12-01T09:00:00Z"
+      entry.retiredAt = RETIRED_AT
     },
     listRoadmaps: ({ signal } = {}) =>
       respond(signal, (list) => {

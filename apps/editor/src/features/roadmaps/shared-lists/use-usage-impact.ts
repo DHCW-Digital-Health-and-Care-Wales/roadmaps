@@ -1,7 +1,6 @@
 import {
   CancelledError,
   useQueryClient,
-  type QueryFunction,
   type QueryKey,
 } from "@tanstack/react-query"
 import { use, useEffect, useRef, useState } from "react"
@@ -9,21 +8,24 @@ import { use, useEffect, useRef, useState } from "react"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type { ListEntryUsage } from "@/domain/roadmap/tenant-lists-admin-repository"
 import { AuthContext } from "@/features/auth/auth-context"
-import { AppError, isAppError, toAppError } from "@/lib/errors"
+import { AppError, toAppError } from "@/lib/errors"
 
 import { roadmapListQueryOptions } from "../hooks/roadmap-queries"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
-import { namesEvery, usageImpact, type ChangeImpact } from "./change-impact"
+import type { ChangeImpact } from "./change-impact"
+import {
+  namedImpact,
+  READ_NOW,
+  usageUnlessGone,
+  type EntryListQuery,
+} from "./usage-reads"
 
 /** The entry whose usage is read, and how. */
 export interface UsageRequest<Key extends QueryKey> {
   entryId: string
   /** The query of the list the entry is in, as its page reads it. */
-  list: {
-    queryKey: Key
-    queryFn?: QueryFunction<readonly { readonly id: string }[] | null, Key>
-  }
+  list: EntryListQuery<Key>
   readUsage: (options: RepositoryReadOptions) => Promise<ListEntryUsage>
 }
 
@@ -34,9 +36,6 @@ export interface UsageImpactHandlers {
   onGone: () => void
   onError: (error: AppError) => void
 }
-
-/** Read now, sent though the browser is offline, and never retried or sent again later. */
-const NOW = { staleTime: 0, networkMode: "always", retry: false } as const
 
 /**
  * Reads what a change to a shared list's entry affects, before it is confirmed (STY-248
@@ -62,18 +61,6 @@ export function useUsageImpact(open: boolean) {
     }
   }, [open])
 
-  /** The roadmap list, read again unless the page's names every roadmap in `usage`. */
-  const roadmapsFor = async (usage: ListEntryUsage) => {
-    const listed = queryClient.getQueryData(roadmapList.queryKey) ?? []
-    if (namesEvery(usage, listed)) return listed
-    try {
-      return await queryClient.query({ ...roadmapList, ...NOW })
-    } catch {
-      // Those still not named are counted, so the change can be confirmed all the same.
-      return listed
-    }
-  }
-
   /** Why a read failed. Nothing but the session's end should cancel one still wanted. */
   const failureOf = (cause: unknown): AppError => {
     if (!(cause instanceof CancelledError)) return toAppError(cause)
@@ -93,32 +80,22 @@ export function useUsageImpact(open: boolean) {
       abort: () => void queryClient.cancelQueries(query),
     }
 
-    /** The entry's usage, or `null` once the list, read again, has the entry no more. */
-    const usageNow = async () => {
-      try {
-        return await queryClient.query({
-          queryKey: query.queryKey,
-          queryFn: ({ signal }) => readUsage({ signal }),
-          ...NOW,
-        })
-      } catch (cause) {
-        if (!isAppError(cause) || cause.kind !== "not-found") throw cause
-        const answers = () =>
-          queryClient.getQueryState(list.queryKey)?.dataUpdateCount
-        const before = answers()
-        const entries = await queryClient.query({ ...list, ...NOW })
-        // One cancelled as the session ends comes back with what was cached before.
-        if (answers() === before) throw new CancelledError()
-        if (entries?.every(({ id }) => id !== entryId)) return null
-        throw cause
-      }
-    }
+    const usageNow = () =>
+      queryClient.query({
+        queryKey: query.queryKey,
+        queryFn: ({ signal }) => readUsage({ signal }),
+        ...READ_NOW,
+      })
     const answer = async (): Promise<() => void> => {
       try {
-        const usage = await usageNow()
+        const usage = await usageUnlessGone(
+          queryClient,
+          { entryId, list },
+          usageNow,
+        )
         if (usage === null) return onGone
         if (currentRef.current !== current) return () => undefined
-        const impact = usageImpact(usage, await roadmapsFor(usage))
+        const impact = await namedImpact(queryClient, roadmapList, usage)
         return () => {
           onRead(impact)
         }

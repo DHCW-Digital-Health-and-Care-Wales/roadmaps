@@ -96,7 +96,7 @@ Audited at `fd50a82f8`:
 
 - Changing Google Sheets mode's lost-answer settlement (`settleLostNewRoadmap`, `familyHeld`).
 - Adding replay to `PUT`/`DELETE …/scratch` or `POST /tags` (justified exceptions in S2).
-- Adding new API endpoints or editor UI for categories ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)), organisations ([STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)) or retire/reinstate ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Adding new API endpoints or editor UI for categories ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)), organisations ([STY-246](../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)) or retire/reinstate ([STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 
 ## Delivery
 

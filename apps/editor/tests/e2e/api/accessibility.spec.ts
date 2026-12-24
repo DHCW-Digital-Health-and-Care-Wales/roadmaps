@@ -337,6 +337,90 @@ for (const theme of THEMES) {
       await expectAccessible(page, theme)
     })
 
+    test("an organisation retired with what uses it, unread, then read, and a retired one reinstated, on a desktop and a phone (STY-247)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn(BETHAN)
+      const retiredAt = "2026-12-01T10:00:00Z"
+      const [allWales, ...organisations] = DHCW_ORGANISATIONS
+      const unbroken = { en: "Reorganised".repeat(9), cy: null }
+      const path = "**/api/v1/tenants/dhcw/organisations"
+      await page.route(`${path}?*`, (route) =>
+        route.fulfill({
+          json: {
+            organisations: [
+              { ...allWales, name: unbroken, retiredAt },
+              ...organisations,
+            ],
+          },
+        }),
+      )
+      const usage: OrganisationUsageResponse = {
+        draftRoadmapIds: [
+          NHS_WALES_APP,
+          // One the page's list can't name.
+          "c0ffee00-0000-4000-8000-000000000099",
+        ],
+        publishedRoadmapIds: [NHS_WALES_APP],
+        draftItemCount: 5,
+        publishedItemCount: 4,
+      }
+      let reads = 0
+      await page.route(`${path}/*/usage`, (route) =>
+        (reads += 1) === 1
+          ? route.fulfill({ status: 503 })
+          : route.fulfill({ json: usage }),
+      )
+      await page.goto("./#/dhcw/families")
+      const main = page.getByRole("main")
+      await main.getByRole("tab", { name: /^Organisations/ }).click()
+
+      await main
+        .getByRole("button", { name: /^Retire / })
+        .first()
+        .click()
+      const dialog = page.getByRole("alertdialog")
+      await expect(
+        dialog.getByText("Couldn't check what uses this organisation"),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+      await dialog.getByRole("button", { name: "Retry" }).click()
+      await expect(dialog.getByRole("status")).toContainText("Shared drafts:")
+      await expect(
+        dialog.getByRole("button", { name: "Retire organisation" }),
+      ).toBeEnabled()
+      await expectAccessible(page, theme)
+      // On the smallest pinned screen what uses it scrolls, by the keyboard too, with
+      // both buttons in view.
+      const desktop = page.viewportSize()
+      if (theme === "light" && desktop) {
+        await page.setViewportSize({ width: 640, height: 500 })
+        await expect(
+          dialog.getByRole("region", { name: /^Retire .*\?$/ }),
+        ).toHaveAttribute("tabindex", "0")
+        for (const name of ["Retire organisation", "Cancel"]) {
+          await expect(dialog.getByRole("button", { name })).toBeInViewport({
+            ratio: 1,
+          })
+        }
+        await page.setViewportSize(desktop)
+      }
+      await dialog.getByRole("button", { name: "Cancel" }).click()
+      await expect(dialog).toBeHidden()
+
+      await main.getByRole("button", { name: "Retired (1)" }).click()
+      await expect(main.getByText("Retired 1 December 2026")).toBeVisible()
+      await expectAccessible(page, theme)
+      await main.getByRole("button", { name: /^Reinstate / }).click()
+      await expect(dialog).toBeVisible()
+      await expectAccessible(page, theme)
+      const overflows = await dialog
+        .getByRole("heading")
+        .evaluate((title) => title.scrollWidth > title.clientWidth)
+      expect(overflows, "A name with nowhere to break wraps").toBe(false)
+    })
+
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({
       page,
       api,

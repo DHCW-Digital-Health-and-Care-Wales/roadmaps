@@ -226,7 +226,8 @@ What agents delivering or reviewing this epic's stories need, beside
   follow `features/roadmaps/categories/`, the smallest with both Add and Change. Gate every
   write control on the admin repository not being `null` as well as on `mayEdit`, which is
   always true in Google Sheets mode. See archived `STY-245`, `STY-246` and
-  `STY-275` _Contract for dependents_.
+  `STY-275` _Contract for dependents_, and `STY-247`'s for a row action that asks first in a
+  dialog.
 - **The cached categories and organisations include retired ones (`STY-271`)**: pass a list
   through `activeEntries()` before offering, counting or listing it, and leave it whole to
   name what a roadmap or item holds or to check a name is free. See archived `STY-271`

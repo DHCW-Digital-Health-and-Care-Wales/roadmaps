@@ -18,7 +18,7 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import { ContentText } from "../components/content-text"
 import { SnapshotSavedLine } from "../components/snapshot-saved-line"
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { formatSnapshotAuthor } from "../format-snapshot-author"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { PublicationSessionRecheck } from "./publication-session-recheck"
@@ -66,7 +66,7 @@ export function UnpublishRoadmapDialog({
   const savedTime = formatSnapshotTime(savedMeta?.createdAt, t)
   const author =
     savedMeta !== null ? formatSnapshotAuthor(savedMeta.author, t) : null
-  const publishedDate = formatPublishedDate(
+  const publishedDate = formatTimestampDate(
     target?.draftStatus?.publication?.publishedAt,
     t,
   )

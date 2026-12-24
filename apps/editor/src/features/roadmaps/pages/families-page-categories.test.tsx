@@ -2,11 +2,8 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
+import type { ApiSession } from "@/domain/auth/api-session"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { Category } from "@/domain/roadmap/category"
 import type { CategoryChangeOutcome } from "@/domain/roadmap/category-changes"
 import type {
@@ -17,7 +14,6 @@ import {
   GP_AND_COMMUNITY_SERVICES,
   TESTS_SCANS_AND_RESULTS,
 } from "@/domain/roadmap/testing/test-lists"
-import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
@@ -27,6 +23,16 @@ import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { marked } from "../testing/marked"
 import { expectOpeningFocus } from "../testing/opening-focus"
+import {
+  ADMIN,
+  findNotice,
+  main,
+  PRODUCT_LEAD,
+  renderSharedLists,
+  ROADMAPS,
+  rows,
+  VIEWER,
+} from "../testing/shared-lists-page"
 import { expectWriteHold } from "../testing/write-hold"
 
 // The shared lists page's Categories tab (STY-245). What a write's hooks, its usage read
@@ -44,54 +50,8 @@ const CATEGORIES = [
   GP_AND_COMMUNITY_SERVICES,
 ]
 
-function roadmap(id: string, title: string, published: boolean) {
-  return createTestRoadmap(id, title, {
-    // Kept under a UUID that its slug doesn't give away.
-    itemsLocation: `uuid-of-${id}`,
-    published,
-    categoryId: TESTS_SCANS_AND_RESULTS.id,
-    category: TESTS_SCANS_AND_RESULTS.name,
-  })
-}
-const ROADMAPS = [
-  roadmap("winter", "Winter Pressures", true),
-  roadmap("audit", "Audit", false),
-]
-
-const membership =
-  createTestApiSession().memberships[0] ?? expect.fail("No DHCW membership")
-
-/** A member of DHCW, and of Cwm Aur, with `permissions`. */
-function sessionWith(permissions: TenantMembership["permissions"]): ApiSession {
-  return createTestApiSession({
-    memberships: [
-      { ...membership, permissions },
-      {
-        ...membership,
-        tenantId: "a1b2c3d4-0000-4000-8000-000000000004",
-        tenantSlug: "cwm-aur",
-        permissions,
-      },
-    ],
-  })
-}
-const ADMIN = sessionWith(["roadmaps:create", "lists:edit", "tags:edit"])
-const PRODUCT_LEAD = sessionWith(["roadmaps:create", "roadmaps:edit"])
-const VIEWER = sessionWith([])
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
 function dialog() {
   return within(screen.getByRole("dialog"))
-}
-
-/** The categories table's cells as read, a row each, its header first. */
-function rows() {
-  return main()
-    .getAllByRole("row")
-    .map((row) => [...row.children].map((cell) => cell.textContent))
 }
 
 function button(name: string) {
@@ -108,12 +68,11 @@ interface PageOptions {
 
 /** The Categories tab in API mode, by default for an Admin, and its writes. */
 async function renderCategories({
-  session = ADMIN,
-  language = "en",
+  session,
+  language,
   categories = CATEGORIES,
   admin = {},
 }: PageOptions = {}) {
-  const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(
     ROADMAPS,
     {},
@@ -124,15 +83,13 @@ async function renderCategories({
     addCategory: vi.spyOn(listsAdmin, "addCategory"),
     changeCategory: vi.spyOn(listsAdmin, "changeCategory"),
   }
-  const rendered = await renderWithProviders({
-    authMode: "api",
-    authState: apiConnected(session),
-    path: "/dhcw/families",
+  const rendered = await renderSharedLists("Categories", {
     repository,
-    listsAdminRepositoryFor: () => listsAdmin,
+    listsAdmin,
+    session,
     language,
   })
-  await user.click(await main().findByRole("tab", { name: /^Categor/ }))
+  const { user } = rendered
 
   const openPanel = async (name: string) => {
     await user.click(button(name))
@@ -159,14 +116,9 @@ async function renderCategories({
   }
   const confirm = async () =>
     user.click(await screen.findByRole("button", { name: "Change category" }))
-  /** The page's own notice, once the panel, which hides the page, has closed. */
-  const findNotice = async (role: "status" | "alert") =>
-    within(await screen.findByRole("main")).findByRole(role)
-
   return {
     ...rendered,
     repository,
-    user,
     calls,
     openPanel,
     retype,
@@ -174,7 +126,6 @@ async function renderCategories({
     add,
     rename,
     confirm,
-    findNotice,
   }
 }
 
@@ -186,13 +137,13 @@ describe("The Categories table (STY-245 S3, D10, D11)", () => {
         ["Category", "Actions"],
         [
           "GP & Community ServicesWelsh: Meddygon Teulu a Gwasanaethau Cymunedol",
-          "Change GP & Community Services",
+          "Change GP & Community ServicesRetire GP & Community Services",
         ],
         [
           "Tests, Scans & ResultsWelsh: Profion, Sganiau a Chanlyniadau",
-          "Change Tests, Scans & Results",
+          "Change Tests, Scans & ResultsRetire Tests, Scans & Results",
         ],
-        ["Urgent CareNo Welsh name", "Change Urgent Care"],
+        ["Urgent CareNo Welsh name", "Change Urgent CareRetire Urgent Care"],
       ],
       [
         "cy: Meddygon Teulu a Gwasanaethau Cymunedol",
@@ -205,13 +156,13 @@ describe("The Categories table (STY-245 S3, D10, D11)", () => {
         ["Categori", "Camau gweithredu"],
         [
           "Meddygon Teulu a Gwasanaethau CymunedolSaesneg: GP & Community Services",
-          "Newid Meddygon Teulu a Gwasanaethau Cymunedol",
+          "Newid Meddygon Teulu a Gwasanaethau CymunedolYmddeol Meddygon Teulu a Gwasanaethau Cymunedol",
         ],
         [
           "Profion, Sganiau a ChanlyniadauSaesneg: Tests, Scans & Results",
-          "Newid Profion, Sganiau a Chanlyniadau",
+          "Newid Profion, Sganiau a ChanlyniadauYmddeol Profion, Sganiau a Chanlyniadau",
         ],
-        ["Urgent CareDim enw Cymraeg", "Newid Urgent Care"],
+        ["Urgent CareDim enw Cymraeg", "Newid Urgent CareYmddeol Urgent Care"],
       ],
       [
         "en: GP & Community Services",
@@ -220,7 +171,7 @@ describe("The Categories table (STY-245 S3, D10, D11)", () => {
       ],
     ],
   ] as const)(
-    "gives an Admin each category by its name in %s, the other language under it, and its Change",
+    "gives an Admin each category by its name in %s, the other language under it, and its buttons",
     async (language, expected, languages) => {
       await renderCategories({ language })
 
@@ -243,15 +194,15 @@ describe("The Categories table (STY-245 S3, D10, D11)", () => {
       expect(
         main().getByText(
           language === "en"
-            ? "Only admins can add or change categories."
-            : "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid categorïau.",
+            ? "Only admins can add, change or retire categories."
+            : "Dim ond gweinyddwyr sy'n gallu ychwanegu, newid neu ymddeol categorïau.",
         ),
       ).toBeInTheDocument()
     },
   )
 
   it("offers Add where none are listed yet", async () => {
-    const { add, findNotice } = await renderCategories({ categories: [] })
+    const { add } = await renderCategories({ categories: [] })
     expect(main().getByText("No categories are listed.")).toBeInTheDocument()
 
     await add("Dental")
@@ -284,7 +235,11 @@ describe("The Categories tab in Google Sheets mode (STY-245 D4)", () => {
       ["Tests, Scans & ResultsWelsh: Profion, Sganiau a Chanlyniadau"],
       ["Urgent CareNo Welsh name"],
     ])
-    expect(main().queryByRole("button", { name: /^(Add|Change)/ })).toBeNull()
+    expect(
+      main().queryByRole("button", { name: /^(Add|Change|Retire|Reinstate)/ }),
+    ).toBeNull()
+    // Nothing there is ever retired, so there is no choice of view either.
+    expect(main().queryByRole("group")).toBeNull()
   })
 
   it("offers nothing without a category list either", async () => {
@@ -292,13 +247,15 @@ describe("The Categories tab in Google Sheets mode (STY-245 D4)", () => {
 
     expect(main().getByText("No categories are listed.")).toBeInTheDocument()
     expect(main().queryByRole("table")).toBeNull()
-    expect(main().queryByRole("button", { name: /^(Add|Change)/ })).toBeNull()
+    expect(
+      main().queryByRole("button", { name: /^(Add|Change|Retire|Reinstate)/ }),
+    ).toBeNull()
   })
 })
 
 describe("Adding a category (STY-245 S1)", () => {
   it("adds it with its Welsh, shows it in its place and says so, with focus on the notice", async () => {
-    const { calls, add, findNotice } = await renderCategories()
+    const { calls, add } = await renderCategories()
     await add(" Dental  care ", "Gofal deintyddol")
 
     const notice = await findNotice("status")
@@ -312,7 +269,7 @@ describe("Adding a category (STY-245 S1)", () => {
     })
     expect(rows()[1]).toEqual([
       "Dental careWelsh: Gofal deintyddol",
-      "Change Dental care",
+      "Change Dental careRetire Dental care",
     ])
   })
 
@@ -413,8 +370,7 @@ describe("Adding a category (STY-245 S1)", () => {
 
 describe("Changing a category (STY-245 S2)", () => {
   it("names what uses it, then renames it on its roadmaps, saying when the public site shows it", async () => {
-    const { repository, calls, rename, confirm, findNotice } =
-      await renderCategories()
+    const { repository, calls, rename, confirm } = await renderCategories()
     await rename()
 
     const confirmation = await screen.findByRole("dialog", {
@@ -453,7 +409,7 @@ describe("Changing a category (STY-245 S2)", () => {
   })
 
   it("isn't said to be public when only shared drafts use it", async () => {
-    const { rename, confirm, findNotice } = await renderCategories({
+    const { rename, confirm } = await renderCategories({
       admin: {
         getCategoryUsage: () =>
           Promise.resolve({
@@ -474,8 +430,7 @@ describe("Changing a category (STY-245 S2)", () => {
   })
 
   it("saves a cleared Welsh name straight away when nothing uses it", async () => {
-    const { calls, openPanel, retype, press, findNotice } =
-      await renderCategories()
+    const { calls, openPanel, retype, press } = await renderCategories()
     await openPanel("Change GP & Community Services")
     await retype("Welsh (optional)", "")
     await press("Save changes")
@@ -508,7 +463,7 @@ describe("Changing a category (STY-245 S2)", () => {
     "asks which name to keep once someone else has changed it, %s leaving their Welsh",
     async (choice, kept) => {
       const theirs = { en: "All Tests", cy: "Profion Pawb" }
-      const { repository, user, calls, rename, confirm, press, findNotice } =
+      const { repository, user, calls, rename, confirm, press } =
         await renderCategories()
       await rename()
       await screen.findByRole("button", { name: "Change category" })
@@ -577,7 +532,7 @@ describe("Changing a category (STY-245 S2)", () => {
       "The category may have been saved",
     ],
   ])("closes and %s", async (_what, status, said) => {
-    const { rename, confirm, findNotice } = await renderCategories({
+    const { rename, confirm } = await renderCategories({
       admin: {
         changeCategory: () =>
           Promise.resolve({ status } as CategoryChangeOutcome),
@@ -615,7 +570,7 @@ describe("What uses a category, read before it is changed (STY-245 D11)", () => 
   })
 
   it("closes, saying the category is no longer listed, once the list read again has it no more", async () => {
-    const { repository, rename, findNotice } = await renderCategories({
+    const { repository, rename } = await renderCategories({
       admin: {
         getCategoryUsage: () => {
           vi.spyOn(repository, "listCategories").mockResolvedValue([])

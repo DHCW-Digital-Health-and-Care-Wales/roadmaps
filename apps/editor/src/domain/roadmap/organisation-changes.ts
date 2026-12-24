@@ -81,7 +81,7 @@ export interface OrganisationConflict {
 type OrganisationWriteOutcome =
   /** The organisation, as the data source now holds it. */
   | { status: "saved"; organisation: Organisation }
-  /** Another has the English full name, perhaps a retired one, which the page doesn't show. */
+  /** Another has the English full name, perhaps a retired one. */
   | { status: "name-taken" }
   /** Another shows the same abbreviation in `language`, perhaps a retired one. */
   | { status: "abbreviation-taken"; language: ContentLanguage }

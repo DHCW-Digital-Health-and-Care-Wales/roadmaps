@@ -2,11 +2,8 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
+import type { ApiSession } from "@/domain/auth/api-session"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   organisationInputOf,
@@ -17,12 +14,7 @@ import type {
   ListEntryUsage,
   TenantListsAdminRepository,
 } from "@/domain/roadmap/tenant-lists-admin-repository"
-import {
-  RETIRED_ORGANISATION,
-  TEST_ORGANISATIONS,
-} from "@/domain/roadmap/testing/test-organisations"
-import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { RETIRED_ORGANISATION } from "@/domain/roadmap/testing/test-organisations"
 import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
@@ -33,16 +25,24 @@ import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { marked } from "../testing/marked"
 import { expectOpeningFocus } from "../testing/opening-focus"
+import {
+  findNotice,
+  ITEMS,
+  main,
+  NATIONAL,
+  PHW,
+  PRODUCT_LEAD,
+  renderSharedLists,
+  ROADMAPS,
+  rows,
+  SWANSEA,
+  VIEWER,
+} from "../testing/shared-lists-page"
 import { expectWriteHold } from "../testing/write-hold"
 
 // The shared lists page's Organisations tab (STY-246, STY-275). What a write's hook and the
 // panel share with the other lists, a session's end included, is tested once, beside each.
 
-const [PHW, NATIONAL, SWANSEA] = ["phw", "national", "sbuhb"].map(
-  (id) =>
-    TEST_ORGANISATIONS.find((each) => each.id === id) ??
-    expect.fail(`No ${id}`),
-) as [Organisation, Organisation, Organisation]
 const DENTAL: Organisation = {
   id: "dental",
   name: { en: "Dental Wales", cy: "" },
@@ -53,51 +53,6 @@ const DENTAL: Organisation = {
 }
 // In neither language's order.
 const ORGANISATIONS = [SWANSEA, PHW, DENTAL, NATIONAL]
-
-function roadmap(id: string, title: string, published: boolean) {
-  // Kept under a UUID that its slug doesn't give away.
-  return createTestRoadmap(id, title, {
-    itemsLocation: `uuid-of-${id}`,
-    published,
-  })
-}
-const ROADMAPS = [
-  roadmap("winter", "Winter Pressures", true),
-  roadmap("audit", "Audit", false),
-]
-const forPhw = (title: string) =>
-  createTestRoadmapItem(title, { organisationIds: [PHW.id] })
-/** Three items for Public Health Wales, two of them on the published roadmap. */
-const ITEMS = {
-  winter: [
-    forPhw("Flu clinics"),
-    forPhw("Vaccines"),
-    createTestRoadmapItem("Beds"),
-  ],
-  audit: [forPhw("Survey")],
-}
-
-const membership =
-  createTestApiSession().memberships[0] ?? expect.fail("No DHCW membership")
-
-/** A member of DHCW, and of Cwm Aur, with `permissions`. */
-function sessionWith(permissions: TenantMembership["permissions"]): ApiSession {
-  return createTestApiSession({
-    memberships: ["dhcw", "cwm-aur"].map((tenantSlug) => ({
-      ...membership,
-      tenantId: `id-of-${tenantSlug}`,
-      tenantSlug,
-      permissions,
-    })),
-  })
-}
-const ADMIN = sessionWith(["roadmaps:create", "lists:edit", "tags:edit"])
-const PRODUCT_LEAD = sessionWith(["roadmaps:create", "roadmaps:edit"])
-const VIEWER = sessionWith([])
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 function dialog() {
   return within(screen.getByRole("dialog"))
@@ -114,18 +69,6 @@ function input(
   )
 }
 
-/** The organisations table's cells as read, a row each, its header first. */
-function rows() {
-  return main()
-    .getAllByRole("row")
-    .map((row) => [...row.children].map((cell) => cell.textContent))
-}
-
-/** The page's own notice, once the panel, which hides the page, has closed. */
-async function findNotice(role: "status" | "alert") {
-  return within(await screen.findByRole("main")).findByRole(role)
-}
-
 const ADD = /^(Add an organisation|Ychwanegu sefydliad)$/
 
 interface PageOptions {
@@ -138,29 +81,24 @@ interface PageOptions {
 
 /** The Organisations tab in API mode, by default for an Admin, and its writes. */
 async function renderOrganisations({
-  session = ADMIN,
-  language = "en",
+  session,
+  language,
   organisations = ORGANISATIONS,
   admin = {},
 }: PageOptions = {}) {
-  const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(ROADMAPS, ITEMS, {
     organisations,
   })
   const listsAdmin = { ...repository.listsAdmin, ...admin }
   const added = vi.spyOn(listsAdmin, "addOrganisation")
   const changed = vi.spyOn(listsAdmin, "changeOrganisation")
-  const rendered = await renderWithProviders({
-    authMode: "api",
-    authState: apiConnected(session),
-    path: "/dhcw/families",
+  const rendered = await renderSharedLists("Organisations", {
     repository,
-    listsAdminRepositoryFor: () => listsAdmin,
+    listsAdmin,
+    session,
     language,
   })
-  await user.click(
-    await main().findByRole("tab", { name: /^(Organisations|Sefydliadau)/ }),
-  )
+  const { user } = rendered
 
   const openPanel = async (name: string | RegExp = ADD) => {
     await user.click(main().getByRole("button", { name }))
@@ -200,7 +138,6 @@ async function renderOrganisations({
   return {
     ...rendered,
     repository,
-    user,
     added,
     changed,
     openPanel,
@@ -221,25 +158,25 @@ describe("The Organisations list (STY-246 S1, D12, STY-275 S3)", () => {
           "All Wales (national) NationalWelsh: Cymru gyfan (cenedlaethol)",
           "All WalesWelsh: Cymru gyfan",
           "—None",
-          "Change All Wales (national)",
+          "Change All Wales (national)Retire All Wales (national)",
         ],
         [
           "Dental Wales No Welsh name",
           "Dental",
           "—None",
-          "Change Dental Wales",
+          "Change Dental WalesRetire Dental Wales",
         ],
         [
           "Public Health Wales Welsh: Iechyd Cyhoeddus Cymru",
           "Public Health WalesWelsh: Iechyd Cyhoeddus Cymru",
           "PHWWelsh: ICC",
-          "Change Public Health Wales",
+          "Change Public Health WalesRetire Public Health Wales",
         ],
         [
           "Swansea Bay University Health Board Welsh: Bwrdd Iechyd Prifysgol Bae Abertawe",
           "Swansea BayWelsh: Bae Abertawe",
           "SBUHB",
-          "Change Swansea Bay University Health Board",
+          "Change Swansea Bay University Health BoardRetire Swansea Bay University Health Board",
         ],
       ],
       languages: [
@@ -259,25 +196,25 @@ describe("The Organisations list (STY-246 S1, D12, STY-275 S3)", () => {
           "Cymru gyfan (cenedlaethol) CenedlaetholSaesneg: All Wales (national)",
           "Cymru gyfanSaesneg: All Wales",
           "—Dim",
-          "Newid Cymru gyfan (cenedlaethol)",
+          "Newid Cymru gyfan (cenedlaethol)Ymddeol Cymru gyfan (cenedlaethol)",
         ],
         [
           "Bwrdd Iechyd Prifysgol Bae Abertawe Saesneg: Swansea Bay University Health Board",
           "Bae AbertaweSaesneg: Swansea Bay",
           "SBUHB",
-          "Newid Bwrdd Iechyd Prifysgol Bae Abertawe",
+          "Newid Bwrdd Iechyd Prifysgol Bae AbertaweYmddeol Bwrdd Iechyd Prifysgol Bae Abertawe",
         ],
         [
           "Dental Wales Dim enw Cymraeg",
           "Dental",
           "—Dim",
-          "Newid Dental Wales",
+          "Newid Dental WalesYmddeol Dental Wales",
         ],
         [
           "Iechyd Cyhoeddus Cymru Saesneg: Public Health Wales",
           "Iechyd Cyhoeddus CymruSaesneg: Public Health Wales",
           "ICCSaesneg: PHW",
-          "Newid Iechyd Cyhoeddus Cymru",
+          "Newid Iechyd Cyhoeddus CymruYmddeol Iechyd Cyhoeddus Cymru",
         ],
       ],
       languages: [
@@ -296,7 +233,7 @@ describe("The Organisations list (STY-246 S1, D12, STY-275 S3)", () => {
   } as const
 
   it.each(["en", "cy"] as const)(
-    "gives an Admin all each holds as a table, in %s, the other language under it, and its Change",
+    "gives an Admin all each holds as a table, in %s, the other language under it, and its buttons",
     async (language) => {
       matchMediaQueries(TABLET_WIDTH)
       await renderOrganisations({ language })
@@ -348,8 +285,8 @@ describe("The Organisations list (STY-246 S1, D12, STY-275 S3)", () => {
       expect(
         main().getByText(
           language === "en"
-            ? "Only admins can add or change organisations."
-            : "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid sefydliadau.",
+            ? "Only admins can add, change or retire organisations."
+            : "Dim ond gweinyddwyr sy'n gallu ychwanegu, newid neu ymddeol sefydliadau.",
         ),
       ).toBeInTheDocument()
     },
@@ -437,7 +374,7 @@ describe("Adding an organisation (STY-246 S1)", () => {
       "Eye Care Wales NationalWelsh: Gofal Llygaid Cymru",
       "Eye CareWelsh: Gofal Llygaid",
       "ECWWelsh: GLC",
-      "Change Eye Care Wales",
+      "Change Eye Care WalesRetire Eye Care Wales",
     ])
   })
 
@@ -648,7 +585,7 @@ describe("Changing an organisation (STY-275 S2)", () => {
       "Public Health Wales Trust NationalWelsh: Iechyd Cyhoeddus Cymru",
       "Public Health",
       "—None",
-      "Change Public Health Wales Trust",
+      "Change Public Health Wales TrustRetire Public Health Wales Trust",
     ])
   })
 

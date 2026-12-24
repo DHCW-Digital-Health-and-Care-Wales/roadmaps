@@ -1,15 +1,20 @@
 import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 
+import type { Category } from "@/domain/roadmap/category"
 import type {
   CategoryChangeOutcome,
   NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type {
   NewOrganisationOutcome,
   OrganisationChangeOutcome,
 } from "@/domain/roadmap/organisation-changes"
-import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
+import type {
+  RetirementOutcome,
+  TenantListsAdminRepository,
+} from "@/domain/roadmap/tenant-lists-admin-repository"
 
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { useRoadmapScope } from "../roadmap-scope"
@@ -28,6 +33,7 @@ type ListWriteOutcome =
   | CategoryChangeOutcome
   | NewOrganisationOutcome
   | OrganisationChangeOutcome
+  | RetirementOutcome<Category | Organisation>
 
 /**
  * A list write's mutation key in the tab's scope, so the page can tell one is under way
@@ -38,7 +44,7 @@ function useListWriteKey(kind: ListEntryKind) {
 }
 
 /** The scope a list write is made in, for its answer. */
-interface ListWriteScope {
+export interface ListWriteScope {
   readBackOrHold: ReturnType<typeof useReadBackOrHold>
   since: WriteStamp
   tenantSlug: string | null

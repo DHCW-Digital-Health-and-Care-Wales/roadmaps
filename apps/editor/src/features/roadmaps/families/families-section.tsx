@@ -120,12 +120,13 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
               <FamilyEntry
                 family={family}
                 roadmaps={familyMembers(roadmaps, family.id)}
-                change={
+                actions={
                   mayEdit
                     ? {
-                        idOf: changeId,
+                        offered: ["change"],
+                        idOf: (_change, family) => changeId(family),
                         disabled: writing,
-                        onChange: (family) => {
+                        onPress: (_change, family) => {
                           start({ kind: "change", family, families })
                         },
                       }

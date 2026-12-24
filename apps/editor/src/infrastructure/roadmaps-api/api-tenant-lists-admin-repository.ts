@@ -1,15 +1,19 @@
 import {
   zListEntryUsageResponse,
   zOrganisationUsageResponse,
+  zRoadmapCategoryResponse,
+  zRoadmapOrganisationResponse,
 } from "@roadmaps/api-types"
 import type { ZodMiniType } from "zod/mini"
 
+import type { Category } from "@/domain/roadmap/category"
 import type {
   CategoryChangeOutcome,
   CategoryEdit,
   NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type {
   NewOrganisationOutcome,
   OrganisationChangeOutcome,
@@ -19,16 +23,20 @@ import type {
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
   ListEntryUsage,
+  RetirementOutcome,
   TenantListsAdminRepository,
 } from "@/domain/roadmap/tenant-lists-admin-repository"
 
 import type { ApiHttpClient } from "./api-http-client"
 import { addCategory, changeCategory } from "./category-writes"
+import { sendRetirement } from "./list-retirement"
 import { addOrganisation, changeOrganisation } from "./organisation-writes"
 import {
   createTenantApiContext,
   type TenantApiContext,
 } from "./tenant-api-context"
+import { toCategory } from "./to-category"
+import { toOrganisation } from "./to-organisation"
 
 interface ApiTenantListsAdminRepositoryOptions {
   http: ApiHttpClient
@@ -76,6 +84,14 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
     return changeCategory(this.#context, edit)
   }
 
+  retireCategory(categoryId: string): Promise<RetirementOutcome<Category>> {
+    return this.#moveCategory(categoryId, "retire")
+  }
+
+  reinstateCategory(categoryId: string): Promise<RetirementOutcome<Category>> {
+    return this.#moveCategory(categoryId, "reinstate")
+  }
+
   addOrganisation(input: OrganisationInput): Promise<NewOrganisationOutcome> {
     return addOrganisation(this.#context, input)
   }
@@ -101,6 +117,38 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
     edit: OrganisationEdit,
   ): Promise<OrganisationChangeOutcome> {
     return changeOrganisation(this.#context, edit)
+  }
+
+  retireOrganisation(
+    organisationId: string,
+  ): Promise<RetirementOutcome<Organisation>> {
+    return this.#moveOrganisation(organisationId, "retire")
+  }
+
+  reinstateOrganisation(
+    organisationId: string,
+  ): Promise<RetirementOutcome<Organisation>> {
+    return this.#moveOrganisation(organisationId, "reinstate")
+  }
+
+  #moveCategory(id: string, action: "retire" | "reinstate") {
+    return sendRetirement(this.#context, {
+      list: "categories",
+      id,
+      action,
+      schema: zRoadmapCategoryResponse,
+      toEntry: toCategory,
+    })
+  }
+
+  #moveOrganisation(id: string, action: "retire" | "reinstate") {
+    return sendRetirement(this.#context, {
+      list: "organisations",
+      id,
+      action,
+      schema: zRoadmapOrganisationResponse,
+      toEntry: toOrganisation,
+    })
   }
 
   #getUsage<Usage>(

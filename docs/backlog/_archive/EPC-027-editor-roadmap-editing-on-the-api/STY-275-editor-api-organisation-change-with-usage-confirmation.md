@@ -76,7 +76,7 @@ Audited at `552b365e9` (moved from `STY-246`, whose decisions the labels below c
 ## Out of scope
 
 - The organisations table, Add and the glossary and `ADR-014` updates ([STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)).
-- Retiring and reinstating organisations ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Retiring and reinstating organisations ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Google Sheets organisation editing (`ADR-014`).
 
 ## Delivery

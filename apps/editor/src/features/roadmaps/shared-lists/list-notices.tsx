@@ -21,7 +21,10 @@ import { usePublishTimingKey } from "../publish-timing-key"
  * own words.
  */
 export type ListNotice =
-  | { kind: "added" | "changed" | "changedPublic"; name: LocalisedText }
+  | {
+      kind: "added" | "changed" | "changedPublic" | "retired" | "reinstated"
+      name: LocalisedText
+    }
   | {
       kind: "gone"
       messageKey:
@@ -40,7 +43,7 @@ export interface ListOutcomeNoticeProps {
  * A list write's outcome as a page notice at the foot of the screen, in view however far
  * down the list the change was made (STY-248 D8): a confirmation that clears itself after
  * a dwell, or, when the entry had gone, a warning that stays until dismissed. Focus comes
- * here when the panel closes.
+ * here when the panel or dialog closes.
  */
 export function ListOutcomeNotice({
   ref,
@@ -100,7 +103,7 @@ export interface ListWriteFailedProps {
   onDismiss: () => void
 }
 
-/** Why adding or changing an entry failed; what was typed stays in the form. */
+/** Why a write to an entry failed, in the form or dialog that asked for it, which stays. */
 export function ListWriteFailed({
   title,
   subject,

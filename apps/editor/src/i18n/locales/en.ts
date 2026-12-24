@@ -900,9 +900,23 @@ export const en = {
       actions: "Actions",
       /** A list's tab, or a confirmation's group of roadmaps, with how many it holds. */
       counted: "{{name}} ({{total, number}})",
-      /** Followed by the entry's name, for assistive technology. */
+      /** Each followed by the entry's name, for assistive technology. */
       change: "Change",
+      retire: "Retire",
+      reinstate: "Reinstate",
+      /** Which entries of a list show, once any is retired: each is `counted`. */
+      view: {
+        label: "Show active or retired",
+        active: "Active",
+        retired: "Retired",
+      },
+      /** Under a retired entry's name, the day it was retired. */
+      retiredOn: "Retired {{date}}",
       changeTitle: "Change <name />",
+      retireTitle: "Retire <name />?",
+      reinstateTitle: "Reinstate <name />?",
+      /** Before an entry can be retired. */
+      checkingUsage: "Checking what uses it…",
       save: "Save changes",
       errors: {
         blank: "Enter a name",
@@ -951,6 +965,8 @@ export const en = {
       notice: {
         added: "<name /> added",
         changed: "<name /> changed",
+        retired: "<name /> retired. You can find it under Retired.",
+        reinstated: "<name /> reinstated. It can be chosen again.",
         changedPublic:
           "<name /> changed. The public site shows it after its next nightly update.",
         changedPublicApi:
@@ -2551,22 +2567,41 @@ export const en = {
         /** Google Sheets mode. */
         description: "Categories can't be changed here yet.",
         /** API mode, to a member whose role may not change them. */
-        readOnly: "Only admins can add or change categories.",
+        readOnly: "Only admins can add, change or retire categories.",
         none: "No categories are listed.",
         columns: { category: "Category" },
         add: "Add a category",
         submit: "Add category",
-        /** A retired category, which the page doesn't show, may have the name. */
+        /** A retired category may have the name. */
         taken: "This name is already in use. Choose another.",
         /** For a category only shared drafts use. */
         notPublic:
           "No published version uses this category, so the public site won't change.",
         confirm: "Change category",
+        retire: {
+          description:
+            "Roadmaps that already use this category keep it, including on the public site. It can't be chosen for any others.",
+          /** When no shared draft or published version uses it. */
+          unused: "No roadmaps use this category.",
+          reserved:
+            "Its name stays reserved, so no other category can use it. You can reinstate it at any time.",
+          confirm: "Retire category",
+        },
+        reinstate: {
+          description: "It can be chosen for roadmaps again.",
+          confirm: "Reinstate category",
+        },
+        /** Over the retired categories. */
+        retiredNote:
+          "Retired categories stay on the roadmaps that already use them, but can't be chosen for any others.",
         refused: "Someone else has changed this category",
         gone: "This category is no longer listed, so your change wasn't saved.",
         failed: {
           add: "Couldn't add the category",
           change: "Couldn't change the category",
+          retire: "Couldn't retire the category",
+          reinstate: "Couldn't reinstate the category",
+          usage: "Couldn't check what uses this category",
         },
         /** In the Add form, which keeps what was typed (CHO-082 D6). */
         limitReached: {
@@ -2581,7 +2616,7 @@ export const en = {
         /** Google Sheets mode. */
         description: "Organisations can't be changed here yet.",
         /** API mode, to a member whose role may not change them. */
-        readOnly: "Only admins can add or change organisations.",
+        readOnly: "Only admins can add, change or retire organisations.",
         none: "No organisations are listed.",
         /** Also what the form calls the first two. */
         columns: {
@@ -2613,7 +2648,7 @@ export const en = {
           /** A Welsh abbreviation was given alone. */
           "needs-english":
             "Enter an English abbreviation too, or clear the Welsh one",
-          /** A retired organisation, which the page doesn't show, may have either. */
+          /** A retired organisation may have either. */
           nameTaken: "This name is already in use. Choose another.",
           abbreviationTaken:
             "This abbreviation is already in use. Choose another.",
@@ -2634,11 +2669,30 @@ export const en = {
         notPublic:
           "No published version uses this organisation, so the public site won't change.",
         confirm: "Change organisation",
+        retire: {
+          description:
+            "Items that already use this organisation keep it, including on the public site. It can't be chosen for any others.",
+          /** When no item in a shared draft or published version uses it. */
+          unused: "No items use this organisation.",
+          reserved:
+            "Its full name and any abbreviation stay reserved, so no other organisation can use them. You can reinstate it at any time.",
+          confirm: "Retire organisation",
+        },
+        reinstate: {
+          description: "It can be chosen for items again.",
+          confirm: "Reinstate organisation",
+        },
+        /** Over the retired organisations. */
+        retiredNote:
+          "Retired organisations stay on the items that already use them, but can't be chosen for any others.",
         refused: "Someone else has changed this organisation",
         gone: "This organisation is no longer listed, so your change wasn't saved.",
         failed: {
           add: "Couldn't add the organisation",
           change: "Couldn't change the organisation",
+          retire: "Couldn't retire the organisation",
+          reinstate: "Couldn't reinstate the organisation",
+          usage: "Couldn't check what uses this organisation",
         },
         /** In the Add form, which keeps what was typed (CHO-082 D6). */
         limitReached: {

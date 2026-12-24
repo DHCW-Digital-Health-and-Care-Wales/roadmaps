@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
 import { SnapshotSavedLine } from "../components/snapshot-saved-line"
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { RoadmapScopeContext } from "../roadmap-scope"
@@ -104,7 +104,7 @@ export function PublishVersionDialog({
     replacedSnapshot.status === "loaded"
       ? formatSnapshotTime(replacedSnapshot.metadata.createdAt, t)
       : undefined
-  const replacedPublishedDate = formatPublishedDate(expectedPublishedAt, t)
+  const replacedPublishedDate = formatTimestampDate(expectedPublishedAt, t)
   const latestDraftTime = formatSnapshotTime(latestDraftMetadata?.createdAt, t)
 
   const replacesText = (() => {

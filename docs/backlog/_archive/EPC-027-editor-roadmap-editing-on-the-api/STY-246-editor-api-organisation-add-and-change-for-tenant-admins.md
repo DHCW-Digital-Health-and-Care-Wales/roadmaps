@@ -97,7 +97,7 @@ Audited at `552b365e9`:
 
 - Changing an organisation, its usage confirmation and conflict review ([STY-275](STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
 - Google Sheets organisation editing (`ADR-014`).
-- Retiring and reinstating organisations ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Retiring and reinstating organisations ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Custom public-site organisation filter groups (`IDA-006`).
 
 ## Delivery

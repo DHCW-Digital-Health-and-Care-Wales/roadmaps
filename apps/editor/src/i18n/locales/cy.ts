@@ -931,7 +931,18 @@ export const cy = {
       actions: "Camau gweithredu",
       counted: "{{name}} ({{total, number}})",
       change: "Newid",
+      retire: "Ymddeol",
+      reinstate: "Adfer",
+      view: {
+        label: "Dangos y rhai gweithredol neu'r rhai wedi'u hymddeol",
+        active: "Gweithredol",
+        retired: "Wedi'u hymddeol",
+      },
+      retiredOn: "Wedi'i ymddeol ar {{date}}",
       changeTitle: "Newid <name />",
+      retireTitle: "Ymddeol <name />?",
+      reinstateTitle: "Adfer <name />?",
+      checkingUsage: "Wrthi'n gwirio beth sy'n ei ddefnyddio…",
       save: "Cadw'r newidiadau",
       errors: {
         blank: "Rhowch enw",
@@ -974,6 +985,8 @@ export const cy = {
       notice: {
         added: "<name /> wedi'i ychwanegu",
         changed: "<name /> wedi'i newid",
+        retired: "<name /> wedi'i ymddeol. Mae i'w weld o dan Wedi'u hymddeol.",
+        reinstated: "<name /> wedi'i adfer. Mae modd ei ddewis eto.",
         changedPublic:
           "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
         changedPublicApi:
@@ -2489,7 +2502,7 @@ export const cy = {
         heading: "Categorïau",
         description: "Does dim modd newid categorïau yma eto.",
         readOnly:
-          "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid categorïau.",
+          "Dim ond gweinyddwyr sy'n gallu ychwanegu, newid neu ymddeol categorïau.",
         none: "Does dim categorïau wedi'u rhestru.",
         columns: { category: "Categori" },
         add: "Ychwanegu categori",
@@ -2498,11 +2511,28 @@ export const cy = {
         notPublic:
           "Does dim fersiwn a gyhoeddwyd yn defnyddio'r categori hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
         confirm: "Newid y categori",
+        retire: {
+          description:
+            "Bydd mapiau trywydd sydd eisoes yn defnyddio'r categori hwn yn ei gadw, gan gynnwys ar y wefan gyhoeddus. Fydd dim modd ei ddewis ar gyfer unrhyw rai eraill.",
+          unused: "Does dim mapiau trywydd yn defnyddio'r categori hwn.",
+          reserved:
+            "Bydd ei enw'n dal wedi'i gadw, felly fydd dim categori arall yn gallu ei ddefnyddio. Gallwch ei adfer unrhyw bryd.",
+          confirm: "Ymddeol y categori",
+        },
+        reinstate: {
+          description: "Bydd modd ei ddewis ar gyfer mapiau trywydd eto.",
+          confirm: "Adfer y categori",
+        },
+        retiredNote:
+          "Mae categorïau wedi'u hymddeol yn aros ar y mapiau trywydd sydd eisoes yn eu defnyddio, ond does dim modd eu dewis ar gyfer unrhyw rai eraill.",
         refused: "Mae rhywun arall wedi newid y categori hwn",
         gone: "Dydy'r categori hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
         failed: {
           add: "Doedd dim modd ychwanegu'r categori",
           change: "Doedd dim modd newid y categori",
+          retire: "Doedd dim modd ymddeol y categori",
+          reinstate: "Doedd dim modd adfer y categori",
+          usage: "Doedd dim modd gwirio beth sy'n defnyddio'r categori hwn",
         },
         limitReached: {
           title: "Mae eich sefydliad wedi cyrraedd ei derfyn categorïau",
@@ -2514,7 +2544,7 @@ export const cy = {
         heading: "Sefydliadau",
         description: "Does dim modd newid sefydliadau yma eto.",
         readOnly:
-          "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid sefydliadau.",
+          "Dim ond gweinyddwyr sy'n gallu ychwanegu, newid neu ymddeol sefydliadau.",
         none: "Does dim sefydliadau wedi'u rhestru.",
         columns: {
           name: "Enw llawn",
@@ -2556,11 +2586,28 @@ export const cy = {
         notPublic:
           "Does dim fersiwn a gyhoeddwyd yn defnyddio'r sefydliad hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
         confirm: "Newid y sefydliad",
+        retire: {
+          description:
+            "Bydd eitemau sydd eisoes yn defnyddio'r sefydliad hwn yn ei gadw, gan gynnwys ar y wefan gyhoeddus. Fydd dim modd ei ddewis ar gyfer unrhyw rai eraill.",
+          unused: "Does dim eitemau yn defnyddio'r sefydliad hwn.",
+          reserved:
+            "Bydd ei enw llawn ac unrhyw dalfyriad yn dal wedi'u cadw, felly fydd dim sefydliad arall yn gallu eu defnyddio. Gallwch ei adfer unrhyw bryd.",
+          confirm: "Ymddeol y sefydliad",
+        },
+        reinstate: {
+          description: "Bydd modd ei ddewis ar gyfer eitemau eto.",
+          confirm: "Adfer y sefydliad",
+        },
+        retiredNote:
+          "Mae sefydliadau wedi'u hymddeol yn aros ar yr eitemau sydd eisoes yn eu defnyddio, ond does dim modd eu dewis ar gyfer unrhyw rai eraill.",
         refused: "Mae rhywun arall wedi newid y sefydliad hwn",
         gone: "Dydy'r sefydliad hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
         failed: {
           add: "Doedd dim modd ychwanegu'r sefydliad",
           change: "Doedd dim modd newid y sefydliad",
+          retire: "Doedd dim modd ymddeol y sefydliad",
+          reinstate: "Doedd dim modd adfer y sefydliad",
+          usage: "Doedd dim modd gwirio beth sy'n defnyddio'r sefydliad hwn",
         },
         limitReached: {
           title: "Mae'r rhestr sefydliadau yn llawn",

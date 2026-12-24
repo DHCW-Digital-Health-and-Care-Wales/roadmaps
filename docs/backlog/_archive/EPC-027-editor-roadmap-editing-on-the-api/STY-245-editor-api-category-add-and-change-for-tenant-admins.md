@@ -98,7 +98,7 @@ Audited at `fd50a82f8`:
 ## Out of scope
 
 - Google Sheets category editing (`ADR-013`).
-- Retiring and reinstating categories ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Retiring and reinstating categories ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Category reordering (`IDA-002`) and custom category descriptions, colours or icons (`IDA-003`).
 
 ## Delivery

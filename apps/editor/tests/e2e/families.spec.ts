@@ -1,5 +1,6 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
+import { expectNoAxeViolations } from "./fixtures/axe"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_LISTS,
@@ -72,7 +73,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
 
   // Adding: one write, a new Families row, no roadmap changed.
   await main.getByRole("button", { name: "Add a family" }).click()
-  const add = main.getByRole("form", { name: "Add a family" })
+  const add = page.getByRole("form", { name: "Add a family" })
   await add.getByRole("textbox", { name: "Name" }).fill("Screening")
   await add.getByRole("textbox", { name: "Colour" }).fill("#00796B")
   await add.getByRole("button", { name: "Add family" }).click()
@@ -94,12 +95,13 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
 
   // Changing: confirmed first, naming each roadmap, then one write for the family and them.
   await main.getByRole("button", { name: "Change Single Record" }).click()
-  const form = main.getByRole("form", { name: "Change Single Record" })
+  const form = page.getByRole("form", { name: "Change Single Record" })
   await form.getByRole("textbox", { name: "Name" }).fill("Shared Care Record")
   await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
   await form.getByRole("button", { name: "Save changes" }).click()
 
-  const dialog = page.getByRole("alertdialog", {
+  // The panel asks in place of the form, which "Back to edit" shows again.
+  const dialog = page.getByRole("dialog", {
     name: "Change Single Record on its roadmaps?",
   })
   await expect(dialog.getByRole("listitem")).toHaveText([
@@ -108,7 +110,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   ])
   await expect(dialog).toContainText("after its next nightly update")
   await expect(dialog).not.toContainText("Welsh")
-  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await dialog.getByRole("button", { name: "Back to edit" }).click()
   expect(sheets.writes).toHaveLength(1)
 
   await form.getByRole("button", { name: "Save changes" }).click()
@@ -136,4 +138,58 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   expect(indexCell(sheets, "ProductB", "Family")).toBe(
     "Medicines & Diagnostics",
   )
+})
+
+test("keeps a one-word family name inside the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
+  page,
+  sheets,
+}) => {
+  const name = "DigitalClinicalServicesForThePeopleOfWales"
+  const [, productA = []] = EXAMPLE_INDEX_ROWS
+  const members = Array.from({ length: 15 }, (_, index) =>
+    productA.map((cell, column) => {
+      if (header[column] === "Sheet") return `Extra${String(index)}`
+      if (header[column] === "Family") return name
+      return cell
+    }),
+  )
+  sheets.spreadsheet = [
+    ...withRoadmapIndex([header, ...members]),
+    ...EXAMPLE_LISTS,
+  ]
+  sheets.coLead("Families", "fc29g5b9", "Name", name)
+  const overflowsAcross = (box: Locator) =>
+    box.evaluate((element) => element.scrollWidth > element.clientWidth)
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("./#/families")
+  await connect(page)
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: `Change ${name}` })
+    .click()
+  const dialog = page.getByRole("dialog")
+  const form = page.getByRole("form", { name: `Change ${name}` })
+  await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+  expect.soft(await overflowsAcross(dialog)).toBe(false)
+  await form.getByRole("button", { name: "Save changes" }).click()
+  await expect(dialog.getByRole("listitem")).toHaveCount(15)
+  expect.soft(await overflowsAcross(dialog)).toBe(false)
+
+  // The shortest window that pins the panel's buttons, so its middle scrolls alone.
+  await page.setViewportSize({ width: 640, height: 500 })
+  await expectNoAxeViolations(page, "light", { only: "[role=dialog]" })
+  const list = dialog.getByRole("region")
+  await list.focus()
+  await page.keyboard.press("End")
+  const last = dialog.getByText("Published roadmaps show the change")
+  await expect(last).toBeInViewport()
+
+  // Someone moves a roadmap out of the family before this is confirmed.
+  sheets.coLead("Roadmaps", "Extra0", "Family", "Medicines & Diagnostics")
+  await dialog.getByRole("button", { name: "Change family" }).click()
+  await expect(
+    dialog.getByText("The roadmaps in this family have changed."),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(dialog.getByRole("listitem")).toHaveCount(14)
 })

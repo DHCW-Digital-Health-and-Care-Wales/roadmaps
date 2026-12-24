@@ -458,6 +458,29 @@ test.describe("light theme", () => {
     )
   })
 
+  test("the shared lists' tabs take the fill, open or not, and what a tab shows takes the ring (STY-248)", async ({
+    page,
+  }) => {
+    await page.goto("./#/families")
+    await connect(page)
+    const colours = await focusColours(page)
+    const main = page.getByRole("main")
+    const tab = (name: string) => main.getByRole("tab", { name })
+    await tab("Families").click()
+
+    await page.keyboard.press("ArrowRight")
+    await expectIndicator(tab("Categories"), colours, "fill")
+    await page.keyboard.press("Enter")
+    await expect(tab("Categories")).toHaveAttribute("aria-selected", "true")
+    await expectIndicator(tab("Categories"), colours, "fill")
+    await page.keyboard.press("Tab")
+    await expectIndicator(
+      main.getByRole("tabpanel", { name: "Categories" }),
+      colours,
+      "ring",
+    )
+  })
+
   test("the navigation's count takes the fill and keeps it once pressed (STY-063 S8)", async ({
     page,
   }) => {

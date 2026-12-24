@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   changedFamilyFields,
   familyMembers,
@@ -14,7 +15,7 @@ import { AppError, toAppError } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
 import { useChangeFamily } from "../hooks/use-family-changes"
-import { FamilyChangeDialog } from "./family-change-dialog"
+import { FamilyChangeConfirmation } from "./family-change-confirmation"
 import { FamilyConflictReview } from "./family-conflict-review"
 import { FamilyForm } from "./family-form"
 import type { FamilyNotice } from "./family-outcome-notice"
@@ -30,6 +31,9 @@ export interface ChangeFamilyFormProps {
   roadmaps: readonly Roadmap[]
   /** Whether saving is available: only with a usable family list (S7). */
   available: boolean
+  /** A write is under way, or the panel is sliding away. */
+  busy: boolean
+  /** Closes the panel, with what the write did, if anything. */
   onDone: (notice: FamilyNotice | null) => void
 }
 
@@ -44,42 +48,55 @@ function inputOf(family: Family): FamilyInput {
 }
 
 /**
- * Renames or recolours a family (S3–S9). A change to a family with roadmaps is confirmed
- * first, naming them; a refusal shows each conflict to decide (S5); a changed set of
- * roadmaps asks again (S8). Nothing changed closes the form.
+ * The side panel that renames or recolours a family (S3–S9), a step at a time (STY-248
+ * D5): the form; for a family with roadmaps, a confirmation naming them, asked again if
+ * they changed (S8); and, after a refusal, each conflict to decide (S5), then the form
+ * again. Focus goes to a new step's title, and back to Save changes from the
+ * confirmation. Nothing changed closes the panel.
  */
 export function ChangeFamilyForm({
   family,
   families,
   roadmaps,
   available,
+  busy,
   onDone,
 }: ChangeFamilyFormProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const change = useChangeFamily()
   const [base, setBase] = useState(family)
-  const { problems, focusRequest, check, refuse, clearFocusRequest } =
-    useFamilyInputCheck(families, base)
+  const { problems, focusRequest, check, refuse } = useFamilyInputCheck(
+    families,
+    base,
+  )
   const [values, setValues] = useState(() => inputOf(family))
   const [conflicts, setConflicts] = useState<readonly FamilyConflict[]>([])
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [error, setError] = useState<AppError | null>(null)
-  // Open from the confirmation's opening until it has finished closing: focus moves to
-  // what a write found only then, or the dialog would take it back.
-  const [dialogShown, setDialogShown] = useState(false)
-  const [reviewRequest, setReviewRequest] = useState<object | null>(null)
-  const reviewRef = useRef<HTMLDivElement>(null)
+  // Where focus goes as a step is shown: each new request moves it once.
+  const [stepFocus, setStepFocus] = useState<{ on: "title" | "save" } | null>(
+    null,
+  )
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (reviewRequest !== null && !dialogShown) reviewRef.current?.focus()
-  }, [reviewRequest, dialogShown])
+    if (stepFocus === null) return
+    const ref = stepFocus.on === "title" ? titleRef : saveRef
+    ref.current?.focus()
+  }, [stepFocus])
 
   const confirm = (next: Confirming) => {
     setConfirming(next)
-    setDialogShown(true)
-    clearFocusRequest()
-    setReviewRequest(null)
+    setStepFocus({ on: "title" })
+  }
+
+  const fail = (cause: AppError) => {
+    setError(cause)
+    if (confirming === null) return
+    setConfirming(null)
+    setStepFocus({ on: "title" })
   }
 
   /** The checked input's fields that differ from the base, or `null` when it has a problem. */
@@ -94,7 +111,6 @@ export function ChangeFamilyForm({
       setConfirming(null)
       return
     }
-    setError(null)
     change.mutate(
       { family: base, changes, members: members.map(({ id }) => id) },
       {
@@ -121,23 +137,20 @@ export function ChangeFamilyForm({
             case "refused":
               setConfirming(null)
               setConflicts(outcome.conflicts)
-              setReviewRequest({})
+              setStepFocus({ on: "title" })
               return
             case "unconfirmed":
               // The app is held, saying the family may have been saved (DEF-015).
-              setConfirming(null)
               onDone(null)
               return
             case "limit-reached":
               // An addition's outcome, which no change comes to.
-              setConfirming(null)
-              setError(new AppError("unknown"))
+              fail(new AppError("unknown"))
               return
           }
         },
         onError: (cause) => {
-          setConfirming(null)
-          setError(toAppError(cause))
+          fail(toAppError(cause))
         },
       },
     )
@@ -150,6 +163,7 @@ export function ChangeFamilyForm({
       onDone(null)
       return
     }
+    setError(null)
     const members = familyMembers(roadmaps, family.id)
     if (members.length > 0) confirm({ members, changed: false })
     else write([])
@@ -166,19 +180,31 @@ export function ChangeFamilyForm({
     setConflicts((current) =>
       current.filter(({ field }) => field !== conflict.field),
     )
+    // The button pressed goes with its conflict.
+    setStepFocus({ on: "title" })
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h3 id={titleId} className="text-heading-s">
-        <Trans
-          i18nKey="roadmaps.families.form.changeTitle"
-          components={{ name: <ContentText value={family.name} /> }}
-        />
-      </h3>
-      {conflicts.length > 0 && (
+    <>
+      <DialogHeader>
+        <DialogTitle
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="wrap-anywhere"
+        >
+          <Trans
+            i18nKey={
+              confirming
+                ? "roadmaps.families.confirm.title"
+                : "roadmaps.families.form.changeTitle"
+            }
+            components={{ name: <ContentText value={family.name} /> }}
+          />
+        </DialogTitle>
+      </DialogHeader>
+      {conflicts.length > 0 ? (
         <FamilyConflictReview
-          ref={reviewRef}
           conflicts={conflicts}
           onKeepMine={(conflict) => {
             decide(conflict, "mine")
@@ -187,48 +213,46 @@ export function ChangeFamilyForm({
             decide(conflict, "theirs")
           }}
         />
-      )}
-      {error && (
-        <FamilyWriteFailed
-          action="change"
-          error={error}
-          onDismiss={() => {
-            setError(null)
+      ) : confirming ? (
+        <FamilyChangeConfirmation
+          labelledBy={titleId}
+          members={confirming.members}
+          membersChanged={confirming.changed}
+          busy={busy}
+          available={available}
+          onConfirm={() => {
+            write(confirming.members)
+          }}
+          onBack={() => {
+            setConfirming(null)
+            setStepFocus({ on: "save" })
           }}
         />
+      ) : (
+        <FamilyForm
+          labelledBy={titleId}
+          values={values}
+          problems={problems}
+          focusRequest={focusRequest}
+          submitLabel={t("roadmaps.families.form.save")}
+          submitRef={saveRef}
+          busy={busy}
+          available={available}
+          notice={
+            error && (
+              <FamilyWriteFailed
+                action="change"
+                error={error}
+                onDismiss={() => {
+                  setError(null)
+                }}
+              />
+            )
+          }
+          onChange={setValues}
+          onSubmit={submit}
+        />
       )}
-      <FamilyForm
-        labelledBy={titleId}
-        values={values}
-        problems={problems}
-        focusRequest={dialogShown ? null : focusRequest}
-        submitLabel={t("roadmaps.families.form.save")}
-        busy={change.isPending}
-        available={available}
-        onChange={setValues}
-        onSubmit={submit}
-        onCancel={() => {
-          onDone(null)
-        }}
-      />
-      <FamilyChangeDialog
-        open={confirming !== null}
-        name={family.name}
-        members={confirming?.members ?? []}
-        membersChanged={confirming?.changed ?? false}
-        saving={change.isPending}
-        available={available}
-        returnFocus={() => focusRequest === null && reviewRequest === null}
-        onClosed={() => {
-          setDialogShown(false)
-        }}
-        onConfirm={() => {
-          if (confirming) write(confirming.members)
-        }}
-        onCancel={() => {
-          setConfirming(null)
-        }}
-      />
-    </div>
+    </>
   )
 }

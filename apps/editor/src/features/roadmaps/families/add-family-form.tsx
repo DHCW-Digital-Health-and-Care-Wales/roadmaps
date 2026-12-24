@@ -3,6 +3,7 @@ import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { FamilyInput } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
 import { AppError, toAppError } from "@/lib/errors"
@@ -18,21 +19,23 @@ export interface AddFamilyFormProps {
   families: readonly Family[]
   /** Whether saving is available: only with a usable family list (S7). */
   available: boolean
-  onAdded: (notice: FamilyNotice) => void
-  onCancel: () => void
+  /** A write is under way, or the panel is sliding away. */
+  busy: boolean
+  /** Closes the panel, with what the write did, if anything. */
+  onDone: (notice: FamilyNotice | null) => void
 }
 
 const EMPTY: FamilyInput = { name: "", colour: "" }
 
 /**
- * Adds a family with its name and colour and no Welsh name (S2). Refused, it stays open
- * with what was typed, saying why.
+ * The side panel's form that adds a family with its name and colour and no Welsh name
+ * (S2). Refused, it stays open with what was typed, saying why.
  */
 export function AddFamilyForm({
   families,
   available,
-  onAdded,
-  onCancel,
+  busy,
+  onDone,
 }: AddFamilyFormProps) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -52,11 +55,11 @@ export function AddFamilyForm({
       onSuccess: (outcome) => {
         switch (outcome.status) {
           case "saved":
-            onAdded({ kind: "added", name: outcome.family.name.en })
+            onDone({ kind: "added", name: outcome.family.name.en })
             return
           case "unconfirmed":
             // The app is held, saying the family may have been added (DEF-015).
-            onCancel()
+            onDone(null)
             return
           case "name-taken":
             refuse({ name: "taken" })
@@ -79,45 +82,47 @@ export function AddFamilyForm({
   }
 
   return (
-    <div className="flex flex-col gap-4 border bg-card p-4">
-      <h3 id={titleId} className="text-heading-s">
-        {t("roadmaps.families.add")}
-      </h3>
-      {error && (
-        <FamilyWriteFailed
-          action="add"
-          error={error}
-          onDismiss={() => {
-            setError(null)
-          }}
-        />
-      )}
-      {limitReached && (
-        <DismissibleNotice
-          role="alert"
-          variant="warning"
-          Icon={TriangleAlertIcon}
-          title={t("roadmaps.families.notice.limitReached.title")}
-          onDismiss={() => {
-            setLimitReached(false)
-          }}
-          className="max-w-2xl"
-        >
-          <p>{t("roadmaps.families.notice.limitReached.description")}</p>
-        </DismissibleNotice>
-      )}
+    <>
+      <DialogHeader>
+        <DialogTitle id={titleId}>{t("roadmaps.families.add")}</DialogTitle>
+      </DialogHeader>
       <FamilyForm
         labelledBy={titleId}
         values={values}
         problems={problems}
         focusRequest={focusRequest}
         submitLabel={t("roadmaps.families.form.add")}
-        busy={add.isPending}
+        busy={busy}
         available={available}
+        notice={
+          <>
+            {error && (
+              <FamilyWriteFailed
+                action="add"
+                error={error}
+                onDismiss={() => {
+                  setError(null)
+                }}
+              />
+            )}
+            {limitReached && (
+              <DismissibleNotice
+                role="alert"
+                variant="warning"
+                Icon={TriangleAlertIcon}
+                title={t("roadmaps.families.notice.limitReached.title")}
+                onDismiss={() => {
+                  setLimitReached(false)
+                }}
+              >
+                <p>{t("roadmaps.families.notice.limitReached.description")}</p>
+              </DismissibleNotice>
+            )}
+          </>
+        }
         onChange={setValues}
         onSubmit={submit}
-        onCancel={onCancel}
       />
-    </div>
+    </>
   )
 }

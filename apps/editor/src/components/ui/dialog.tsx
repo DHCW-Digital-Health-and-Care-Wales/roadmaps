@@ -196,6 +196,36 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
+ * A body with nothing focusable in it, such as a question before a change. While it
+ * scrolls it is a tab stop, as the header is: a region the caller names, that the arrow
+ * keys scroll. It stands 3px inside the popup's sides, with as much less padding, so they
+ * don't clip its `focus-ring`.
+ */
+function DialogTextBody({
+  ref,
+  className,
+  "aria-labelledby": labelledBy,
+  ...props
+}: Omit<React.ComponentProps<"div">, "ref"> & {
+  ref: React.RefObject<HTMLDivElement | null>
+  "aria-labelledby": string
+}) {
+  const region = useScrollableRegionFocus(ref)
+  return (
+    <DialogBody
+      ref={ref}
+      className={cn(
+        "outline-none focus-visible:focus-ring pinned:mx-0.75 pinned:px-5.25",
+        className,
+      )}
+      {...region}
+      aria-labelledby={region && labelledBy}
+      {...props}
+    />
+  )
+}
+
+/**
  * A dialog's form, which holds its body and its footer so Done and Cancel submit it: it
  * is the column the footer is pinned in. Its header is outside it, in `DialogContent`.
  */
@@ -271,5 +301,6 @@ export {
   DialogFooter,
   DialogForm,
   DialogHeader,
+  DialogTextBody,
   DialogTitle,
 }

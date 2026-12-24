@@ -208,3 +208,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `patchCachedScratchPresence` (`roadmap-queries.ts`), while Save/publication replace whole cached
   roadmaps and `useLeadWrite.withdrawEditing` clears `hasScratch` on self-unassignment. See archived
   `STY-189` and `STY-219` _Contract for dependents_.
+- **A shared list edits in the side panel under its own tab (`STY-248`)**: follow
+  `FamiliesSection`. Its `SidePanel` stays mounted, with `open` apart from what is being
+  edited; a saved or `gone` write calls `outcome.confirmed()` and its notice, in the
+  section's one `PinnedFoot`, takes focus. While the panel is open the page is
+  `aria-hidden`, so a test finds nothing there by role, the page's own notes included: a
+  message for someone in the panel goes inside it. In a full-stack spec, check that a save
+  left the page alone by where the row sits on screen, never `scrollY`, which moves when a
+  spec beside it adds a row above.

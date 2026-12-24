@@ -23,7 +23,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
       .filter({ has: page.getByRole("heading", { level: 3, name }) })
 
   await main.getByRole("button", { name: "Add a family" }).click()
-  const add = main.getByRole("form", { name: "Add a family" })
+  const add = page.getByRole("form", { name: "Add a family" })
   await add.getByLabel("Name").fill(added)
   await add.getByLabel("Colour").fill("#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
@@ -34,7 +34,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await expect(entry(added)).toContainText("#a0522d")
 
   await main.getByRole("button", { name: `Change ${added}` }).click()
-  const change = main.getByRole("form", { name: `Change ${added}` })
+  const change = page.getByRole("form", { name: `Change ${added}` })
   await change.getByLabel("Name").fill(renamed)
   await change.getByLabel("Colour").fill("#5b2d8e")
   await change.getByRole("button", { name: "Save changes" }).click()
@@ -47,12 +47,12 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
 
   // A name another tab takes while this one's form is open, so the API refuses it.
   await main.getByRole("button", { name: "Add a family" }).click()
-  const late = main.getByRole("form", { name: "Add a family" })
+  const late = page.getByRole("form", { name: "Add a family" })
   const other = await context.newPage()
   await other.goto("./#/cwm-aur/families")
   const otherMain = other.getByRole("main")
   await otherMain.getByRole("button", { name: "Add a family" }).click()
-  const otherAdd = otherMain.getByRole("form", { name: "Add a family" })
+  const otherAdd = other.getByRole("form", { name: "Add a family" })
   await otherAdd.getByLabel("Name").fill(`Clinics ${suffix}`)
   await otherAdd.getByLabel("Colour").fill("#00796b")
   await otherAdd.getByRole("button", { name: "Add family" }).click()
@@ -68,4 +68,49 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   // The API's own refusal, not the form's check against a list read since.
   expect((await refusal).status()).toBe(409)
   await expect(late.getByText("Another family has this name")).toBeVisible()
+})
+
+test("recolouring a family part-way down the list says so in view, where focus goes, and leaves the page where it was, on a desktop and a phone (STY-248)", async ({
+  page,
+}) => {
+  // Among the seed's five in the list's order, new to each attempt.
+  const name = `Maternity ${crypto.randomUUID().slice(0, 8)}`
+  await page.goto("./#/cwm-aur/families")
+  await signInAs(page, IWAN)
+  const main = page.getByRole("main")
+  await main.getByRole("button", { name: "Add a family" }).click()
+  const add = page.getByRole("form", { name: "Add a family" })
+  await add.getByLabel("Name").fill(name)
+  await add.getByLabel("Colour").fill("#a0522d")
+  await add.getByRole("button", { name: "Add family" }).click()
+  const notice = main.getByRole("status")
+  const change = main.getByRole("button", { name: `Change ${name}` })
+  const form = page.getByRole("form", { name: `Change ${name}` })
+  // Its place on screen, not `scrollY`, which the browser corrects as a test beside this
+  // one adds a family above it.
+  const top = () =>
+    change.evaluate((button) => button.getBoundingClientRect().top)
+
+  for (const { viewport, colour } of [
+    { viewport: { width: 1280, height: 800 }, colour: "#5b2d8e" },
+    { viewport: { width: 375, height: 812 }, colour: "#00796b" },
+  ]) {
+    await expect(notice).toBeFocused()
+    await notice.getByRole("button", { name: "Dismiss message" }).click()
+    await expect(notice).toHaveCount(0)
+    await page.setViewportSize(viewport)
+    await change.evaluate((button) => {
+      button.scrollIntoView({ block: "center" })
+    })
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    const before = await top()
+    await change.click()
+    await form.getByLabel("Colour").fill(colour)
+    await form.getByRole("button", { name: "Save changes" }).click()
+
+    await expect(notice).toHaveText(`${name} changed`)
+    await expect(notice).toBeFocused()
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    expect(await top()).toBeCloseTo(before, 0)
+  }
 })

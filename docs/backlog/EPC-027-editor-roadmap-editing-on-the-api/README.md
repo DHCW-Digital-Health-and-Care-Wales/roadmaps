@@ -3,12 +3,12 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251` and `CHO-143` done, with defects
+  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251`, `STY-248` and `CHO-143` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `DEF-056` needs grilling (`STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed`).
+  `DEF-056` needs grilling (`STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed`).
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 36 of 48 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` done; `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` (tenant-wide tag suggestions, with `STY-252`) are `Proposed`.
+- **Progress**: 37 of 48 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` and first story `STY-248` done; `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` (tenant-wide tag suggestions, with `STY-252`) are `Proposed`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -43,7 +43,7 @@ stays working until
   [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
   core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
-  — Needs grilling. (`STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed` with `STY-248` Q1–Q7, `STY-245` Q3–Q4, `STY-246` Q5–Q7, `STY-247` Q4–Q5 and `STY-253` Q1–Q2 settled.)
+  — Needs grilling. (`STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276` and `STY-253` are `Proposed` with `STY-245` Q3–Q4, `STY-246` Q5–Q7, `STY-247` Q4–Q5 and `STY-253` Q1–Q2 settled.)
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
   tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
   redaction UI and Welsh content editing UI.
@@ -152,7 +152,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
   `STY-193` (discard shared draft) and `STY-194` (scratch expiry warning).
 
-_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24; `CHO-143` done, the rest `Proposed`, following `shared-lists-ux-analysis`):_
+_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24; `CHO-143` and `STY-248` done, the rest `Proposed`, following `shared-lists-ux-analysis`):_
 
 - **`CHO-143` (unified replay-allowlist lost-answer recovery & mutation `networkMode`)**:
   done; `settleWrite` is one strict
@@ -161,10 +161,11 @@ _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CH
   publish/unpublish), API-only `settleLostNewFamily` / `settleLostFamilyChange` are
   deleted, and `defaultOptions.mutations = { networkMode: "always" }` is set once in
   `createQueryClient()`.
-- **`STY-248` (Families side panel, section tabs & outcome notices)**: move `FamiliesSection` add/change
-  onto the settled `SidePanel` shell (`STY-078`) across Google Sheets and API modes, ship top
-  section tabs (`Families | Categories | Organisations`) and `PinnedFoot` outcome notices, and
-  record the `ADR-005` amendment, keeping today's English names and cached-roadmaps confirmation.
+- **`STY-248` (Families side panel, section tabs & outcome notices)**: done;
+  `FamiliesSection` adds and changes in the `SidePanel` shell (`STY-078`) across Google
+  Sheets and API modes, under top section tabs (`Families | Categories | Organisations`)
+  and with `PinnedFoot` outcome notices (`ADR-005` amended), keeping English names and
+  cached-roadmaps confirmation.
 - **`STY-274` (Welsh family names & shared list controls)**: introduce the API-only
   `TenantListsAdminRepository` port (`getFamilyUsage`), add optional Welsh family name editing
   and usage-backed confirmation in API mode (keeping Sheets Welsh read-only per `ADR-013`),
@@ -262,7 +263,7 @@ keeping the Sheets adapter unaffected until
 | [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) | Background polling and live co-lead draft-update awareness (`Placeholder`) | Features/UI + Infrastructure + API + i18n (en + cy) | `STY-186`, `STY-187` | |
 | [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md) | Side-by-side snapshot comparison and change-summary history (`Placeholder`) | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-184`, `STY-188`, `CHO-134` | |
 | [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) | Cross-roadmap "Save all" sharing a batch reference (`Placeholder`) | API + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-183`, `STY-186`, `STY-187` | |
-| [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Edit Product Families in the side panel, with section tabs and pinned outcome notices (`Proposed`) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-078`, `STY-134`, `shared-lists-ux-analysis` | |
+| [STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Edit Product Families in the side panel, with section tabs and pinned outcome notices | Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-078`, `STY-134`, `shared-lists-ux-analysis` | ✅ |
 | [STY-274](STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) | Edit Welsh family names with usage-backed confirmation, and share the list controls (`Proposed`) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-248`, `STY-273`, `CHO-143`, `shared-lists-ux-analysis` | |
 | [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) | Add and change categories in API mode as a Tenant Admin (`Proposed`) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-242`, `STY-274`, `STY-134`, `shared-lists-ux-analysis` | |
 | [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) | See full organisation details and add an organisation in API mode as a Tenant Admin (`Proposed`) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-243`, `STY-274`, `shared-lists-ux-analysis` | |
@@ -305,12 +306,11 @@ follow the core drafting and publishing stories.
 For Tenant Admin shared-lists management, with
 [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
 (2026-12-21) and [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
-(unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`)
-and `EPC-019`'s `STY-078` (the shared `SidePanel` shell) done, `STY-248` moves
-`FamiliesSection` onto the side panel across Sheets and API modes and ships top section
-tabs and `PinnedFoot` outcome notices, with no new API need; `STY-274` follows
-`STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired `PATCH /families` Welsh support
-and `GET /families/{familyId}/usage`), introducing the API-only
+(unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`),
+`EPC-019`'s `STY-078` (the shared `SidePanel` shell) and `STY-248` (`FamiliesSection`
+in the side panel across Sheets and API modes, top section tabs and `PinnedFoot` outcome
+notices) done, `STY-274` follows `STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired
+`PATCH /families` Welsh support and `GET /families/{familyId}/usage`), introducing the API-only
 `TenantListsAdminRepository` port and the reusable list controls; `STY-245` follows
 `CHO-143`, `STY-242` and `STY-274`, extending that port; `STY-246` follows `CHO-143`,
 `STY-243` and `STY-274` (hard) and prefers `STY-245` so both share that port; `STY-275`
@@ -319,7 +319,7 @@ follows `STY-246` and adds `Change`; `STY-271` follows `STY-244`, `STY-245` and
 and item-named `not-listed` notices ship first; `STY-247` follows `STY-244`, `STY-245`,
 `STY-275` and `STY-271`; `STY-276` follows `STY-247`; `STY-253` (organisation-wide tag
 suggestions) follows `EPC-026`'s `STY-252` (hard) and `CHO-082` (preferred order), both
-done, and is independent of `STY-248`.
+done, and is independent of the shared-lists UI stories.
 Remaining post-parity
 `EPC-027` stories
 continue interleaving with

@@ -20,6 +20,8 @@ export interface SidePanelProps extends Pick<
    */
   finalFocus:
     RefObject<HTMLElement | null> | (() => HTMLElement | boolean | null)
+  /** Called once it has finished opening (`true`) or closing (`false`). */
+  onOpenChangeComplete?: (open: boolean) => void
 }
 
 /**
@@ -32,6 +34,7 @@ export function SidePanel({
   open,
   busy = false,
   onClose,
+  onOpenChangeComplete,
   ...content
 }: SidePanelProps) {
   const { t } = useTranslation()
@@ -42,6 +45,7 @@ export function SidePanel({
       onOpenChange={(next) => {
         if (!next && !busy) onClose()
       }}
+      {...(onOpenChangeComplete && { onOpenChangeComplete })}
     >
       <DialogContent
         {...content}

@@ -31,7 +31,7 @@ describe("roadmap snapshot schema", () => {
     firstRoadmap(data).items.now[0] as unknown as Record<string, unknown>
   const organisation = {
     key: "ynys-mon",
-    code: "YM",
+    abbreviation: { en: "YM", cy: "" },
     shortName: { en: "Short", cy: "" },
     name: { en: "Name", cy: "" },
     national: false,

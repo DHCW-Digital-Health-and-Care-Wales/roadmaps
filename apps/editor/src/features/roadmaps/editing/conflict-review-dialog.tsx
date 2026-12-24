@@ -24,13 +24,18 @@ import { localise, type LocalisedText } from "@/domain/roadmap/localised-text"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { formatCalendarDate, useLanguage } from "@/i18n"
 
-import { ContentText, ShownText, WrittenText } from "../components/content-text"
+import {
+  ContentText,
+  ShownText,
+  ShownTexts,
+  WrittenText,
+} from "../components/content-text"
 import { DetailList } from "../components/detail-list"
 import { FieldName } from "../components/field-name"
 import { useOrganisations } from "../hooks/use-organisations"
 import { showEnglishDetails } from "../localise-details"
 import { AS_PLAIN_WORDS } from "../plain-words"
-import { unmarked } from "../shown-content"
+import { showWritten, unmarked } from "../shown-content"
 import {
   describeOrganisations,
   type OpenConflict,
@@ -431,17 +436,17 @@ function english(value: string): ReactNode {
 /**
  * An item's field's value as the review shows it: details as the nested list they will
  * read as, a placement by its heading, organisations as `describeOrganisations` names
- * them, with any codes the list doesn't know, and English text as written.
+ * them, with any the list doesn't know as written, and English text as written.
  */
 function useShownItemValue(): (
   field: EditableItemField,
   value: string,
-  unknownCodes?: readonly string[],
+  unknown?: readonly string[],
 ) => ReactNode {
   const { t } = useTranslation()
   const language = useLanguage()
   const { data: organisations } = useOrganisations()
-  return (field, value, unknownCodes = []) => {
+  return (field, value, unknown = []) => {
     switch (field) {
       case "details":
         // None reads "No text", as any other field does.
@@ -456,15 +461,13 @@ function useShownItemValue(): (
         return isRoadmapPlacement(value)
           ? t(`roadmaps.items.placements.${value}`)
           : t("roadmaps.items.unplaced.title")
-      case "organisationIds":
-        return english(
-          [
-            describeOrganisations(value, organisations, language),
-            ...unknownCodes,
-          ]
-            .filter((each) => each !== "")
-            .join(", "),
-        )
+      case "organisationIds": {
+        const named = [
+          ...describeOrganisations(value, organisations, language),
+          ...unknown.map((entry) => showWritten(entry, "en", language)),
+        ]
+        return named.length > 0 ? <ShownTexts contents={named} /> : ""
+      }
       default:
         return english(value)
     }
@@ -509,10 +512,10 @@ function RemovalConflictItem({
                     </FieldName>
                   </dt>
                   <dd>
-                    {current === "" && !notes.unknownCodes ? (
+                    {current === "" && !notes.unknown ? (
                       <i>{t("roadmaps.publish.notice.refused.empty")}</i>
                     ) : (
-                      itemValue(field, current, notes.unknownCodes)
+                      itemValue(field, current, notes.unknown)
                     )}
                   </dd>
                   {notes.writtenHorizon !== undefined && (

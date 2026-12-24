@@ -43,7 +43,7 @@ export function toRoadmapItem(
     tags: item.tags.map(({ id, name }) => ({ id, ...toLocalisedText(name) })),
     hasWelshTags: false,
     organisationIds,
-    unknownOrganisationCodes: [],
+    unknownOrganisations: [],
     details: {
       en: details ? detailsOf(details.en) : [],
       cy: details?.cy ? detailsOf(details.cy) : [],

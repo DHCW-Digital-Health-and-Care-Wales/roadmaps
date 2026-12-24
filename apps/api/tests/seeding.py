@@ -393,23 +393,30 @@ def category(session: Session, tenant_id: UUID, name_en: str, position: int = 1)
 def organisation(  # noqa: PLR0913 - one keyword per field a test sets
     session: Session,
     tenant_id: UUID,
-    code: str,
+    abbreviation: str,
     *,
     key: str | None = None,
+    abbreviation_cy: str | None = None,
+    short_name_cy: str | None = None,
     name_en: str | None = None,
     name_cy: str | None = None,
     national: bool = False,
     retired_at: datetime | None = None,
 ) -> Organisation:
-    """An organisation keyed by `key`, or its code in lower case; call inside `lists_change_set`."""
+    """An organisation keyed by `key`, or its abbreviation in lower case.
+
+    Call inside `lists_change_set`.
+    """
     return create_organisation(
         session,
         OrganisationInput(
             tenant_id=tenant_id,
-            key=key or code.lower(),
-            code=code,
-            short_name=f"{code} short",
-            name_en=name_en or f"{code} organisation",
+            key=key or abbreviation.lower(),
+            abbreviation_en=abbreviation,
+            abbreviation_cy=abbreviation_cy,
+            short_name_en=f"{abbreviation} short",
+            short_name_cy=short_name_cy,
+            name_en=name_en or f"{abbreviation} organisation",
             name_cy=name_cy,
             national=national,
             retired_at=retired_at,

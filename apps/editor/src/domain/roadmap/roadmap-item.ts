@@ -56,11 +56,11 @@ export interface RoadmapItem {
    */
   organisationIds: string[]
   /**
-   * The organisation codes the data source names that the list doesn't hold, as written,
+   * The organisations the data source names that the list doesn't hold, as written,
    * in the order written, no repeats: they are not shown, and the public site drops
    * them too.
    */
-  unknownOrganisationCodes: string[]
+  unknownOrganisations: string[]
   details: LocalisedDetails
   /**
    * Whether the data source holds any Welsh for its details, in `details.cy` or not, as

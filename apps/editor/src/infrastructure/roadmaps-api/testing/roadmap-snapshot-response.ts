@@ -60,8 +60,8 @@ export function createTestSnapshotItemResponse(
     organisations: [
       {
         id: "019b0000-0000-7000-8000-000000004001",
-        code: "ALLWALES",
-        shortName: "All Wales",
+        abbreviation: null,
+        shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru Gyfan" },
         national: true,
       },

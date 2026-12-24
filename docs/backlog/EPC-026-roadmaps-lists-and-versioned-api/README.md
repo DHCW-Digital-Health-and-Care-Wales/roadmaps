@@ -2,11 +2,11 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076`, `CHO-077`, `CHO-080` and `CHO-101` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-082`, `CHO-111`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080` and `CHO-101` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`, `CHO-082`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 41 terminal. `STY-272` and `STY-273` are selectable (`CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `STY-242`–`STY-244`, `STY-252`, `STY-272` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
+- **Progress**: 33 of 41 terminal. `CHO-134` and `STY-273` are selectable (`CHO-082` waits on `CHO-134`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242`–`STY-244`, `STY-252` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -140,11 +140,11 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day scratch
   expiry scheduled CLI job and 23-day warning).
 
-_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-272` and `STY-273` split by size 2026-12-24; all `Proposed`):_
+_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-272` and `STY-273` split by size 2026-12-24; `STY-272` done, the rest `Proposed`):_
 
-- **`STY-272` (bilingual organisation short names and abbreviations; `Proposed`)**: split from
-  `DEF-065` (done), which added the immutable `organisations.key`. Replaces `code` with an
-  optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness) and makes `short_name`
+- **`STY-272` (bilingual organisation short names and abbreviations; ✅ Done)**: split from
+  `DEF-065` (done), which added the immutable `organisations.key`. Replaced `code` with an
+  optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness) and made `short_name`
   bilingual across the database, API, editor and public site, ahead of `CHO-134`.
 - **`STY-273` (paired Welsh family names, family usage & shared list helpers; `Proposed`)**:
   split from `STY-242`. Paired bilingual `name: { base: { en, cy }, value: { en, cy } }` on
@@ -251,7 +251,7 @@ authorisation and error-envelope contracts of
 | [STY-243](STY-243-tenant-organisation-create-and-update-api.md) | Tenant organisation create and update API (`Proposed`) | API + Infrastructure | DEF-065, STY-272, CHO-101, CHO-080, CHO-134, CHO-082, STY-242, STY-273, STY-131, STY-175 | |
 | [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md) | Tenant category and organisation retire, reinstate and retired-entry read API (`Proposed`) | API + Infrastructure | DEF-065, STY-272, CHO-101, CHO-134, CHO-082, STY-242, STY-243 | |
 | [STY-252](STY-252-tenant-tags-read-api.md) | Tenant tags read API (`Proposed`) | API + Infrastructure | STY-144, CHO-082 | |
-| [STY-272](STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) | Organisations carry bilingual short names and optional bilingual abbreviations (`Proposed`) | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | DEF-065 | |
+| [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) | Organisations carry bilingual short names and optional bilingual abbreviations | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | DEF-065 | ✅ |
 | [STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md) | Paired Welsh family names and family usage API (`Proposed`) | API + Infrastructure | CHO-101, CHO-080, STY-132 | |
 
 Follow-up chores:
@@ -283,7 +283,7 @@ Follow-up chores:
   final organisation shape once, skipping snapshots on tag-only/empty writes via
   `change_summaries` (`entity_type <> 'tag'`), revoking `roadmaps_history_definer`'s
   `tags` `SELECT`/policy, and recording the v4-only `ADR-015` amendment after `STY-272`
-  and ahead of `CHO-082`; `Proposed`, hard-depends on `STY-272`).
+  and ahead of `CHO-082`; `Proposed`, hard-depends on `STY-272`, done).
 - [CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)
   (enforce Welsh displayed-name uniqueness `coalesce(name_cy, name_en)` across tenant
   lists to match English name uniqueness and `STY-272`'s abbreviation rule; `Needs
@@ -329,7 +329,7 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` →
 [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-→ `STY-272` → `CHO-134` → `CHO-082` → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
+→ `STY-272` (done) → `CHO-134` → `CHO-082` → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
 `FOR SHARE` membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `DEF-065`'s immutable
 `organisations.key`, `STY-272`'s optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)

@@ -97,7 +97,7 @@ function chosenCategory(
  * changed tags keep those the item holds and add the rest in English alone, as only an
  * item with no Welsh ones has them changed in a spreadsheet (STY-037 S20, STY-155 S1),
  * changed details keep the Welsh outline as it was (STY-039 S18,
- * STY-151 S1), and chosen organisations have no unknown codes (STY-034 S4).
+ * STY-151 S1), and chosen organisations leave no unknown ones (STY-034 S4).
  */
 export function applyItemChanges(
   item: RoadmapItem,
@@ -122,7 +122,7 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
     ...(tags !== undefined && { tags: pendingTags(item, tags) }),
     ...(organisationIds !== undefined && {
       organisationIds: organisationIdsOf(organisationIds),
-      unknownOrganisationCodes: [],
+      unknownOrganisations: [],
     }),
     ...(details !== undefined && {
       details: { en: detailsOf(details), cy: item.details.cy },
@@ -146,7 +146,7 @@ const BLANK_ITEM: RoadmapItem = {
   tags: [],
   hasWelshTags: false,
   organisationIds: [],
-  unknownOrganisationCodes: [],
+  unknownOrganisations: [],
   details: { en: [], cy: [] },
   hasWelshDetails: false,
   writtenWelshDetails: null,

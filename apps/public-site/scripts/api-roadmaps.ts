@@ -77,14 +77,12 @@ function details(text: LocalisedTextResponse | null): Outlines | undefined {
   return en.length > 0 ? { en, cy: outline(text?.cy) } : undefined
 }
 
-// The API has no Welsh short name yet (STY-158 D5): Welsh pages show the English
-// one, marked as English where it is rendered.
 const organisationRef = (
   organisation: PublicOrganisationResponse,
 ): OrganisationRef => ({
   key: organisation.key,
-  code: organisation.code,
-  shortName: { en: organisation.shortName, cy: "" },
+  abbreviation: orAbsent(organisation.abbreviation),
+  shortName: localised(organisation.shortName),
   name: localised(organisation.name),
   national: organisation.national,
 })

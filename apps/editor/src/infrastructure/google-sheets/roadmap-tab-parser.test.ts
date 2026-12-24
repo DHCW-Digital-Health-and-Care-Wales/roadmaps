@@ -107,7 +107,7 @@ describe("parseRoadmapTab", () => {
         ],
         hasWelshTags: true,
         organisationIds: ["cavuhb", "sbuhb"],
-        unknownOrganisationCodes: [],
+        unknownOrganisations: [],
         details: {
           en: [
             { text: "First bullet point", level: 0 },
@@ -501,7 +501,7 @@ describe("parseRoadmapTab", () => {
       expect(tab.problems).toEqual([])
     })
 
-    it("names known organisations by id in the built-in order, recording an unknown code and keeping it as written (S3)", () => {
+    it("names known organisations by id in the built-in order, recording an unknown one and keeping it as written (S3)", () => {
       const tab = parseRows({
         Title: "An item",
         Horizon: "Now",
@@ -512,7 +512,7 @@ describe("parseRoadmapTab", () => {
         "cavuhb",
         "sbuhb",
       ])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual(["Mars"])
+      expect(tab.items[0]?.unknownOrganisations).toEqual(["Mars"])
       expect(tab.problems).toEqual([
         problem("unknown-organisation", {
           row: 2,
@@ -534,18 +534,18 @@ describe("parseRoadmapTab", () => {
         "dhcw",
         "pi",
       ])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual([])
+      expect(tab.items[0]?.unknownOrganisations).toEqual([])
       expect(tab.problems).toEqual([])
     })
 
-    it("holds `c.a.v.u.h.b` as cavuhb and `CAVHB` as an unknown code, kept as written (S3)", () => {
+    it("holds `c.a.v.u.h.b` as cavuhb and `CAVHB` as an unknown organisation, kept as written (S3)", () => {
       const tab = parseRows({
         Title: "An item",
         Horizon: "Now",
         Organisations: "c.a.v.u.h.b, CAVHB",
       })
       expect(tab.items[0]?.organisationIds).toEqual(["cavuhb"])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual(["CAVHB"])
+      expect(tab.items[0]?.unknownOrganisations).toEqual(["CAVHB"])
       expect(tab.problems).toEqual([
         problem("unknown-organisation", {
           row: 2,

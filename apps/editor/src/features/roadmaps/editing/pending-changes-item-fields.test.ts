@@ -17,10 +17,10 @@ describe("a choice of organisations (STY-034)", () => {
   const forCardiff = createTestRoadmapItem("For Cardiff", {
     id: "cardiffx",
     organisationIds: ["cavuhb"],
-    unknownOrganisationCodes: ["CAVHB"],
+    unknownOrganisations: ["CAVHB"],
   })
 
-  it("shows the chosen set, whose unknown codes go once published (S2, S4)", () => {
+  it("shows the chosen set, whose unknown organisations go once published (S2, S4)", () => {
     const chosen = editItem(NO_CHANGES, undefined, forCardiff, 0, {
       organisationIds: "cavuhb,sbuhb",
     })
@@ -31,7 +31,7 @@ describe("a choice of organisations (STY-034)", () => {
     expect(applyItemChanges(forCardiff, chosen.items[0])).toEqual({
       ...forCardiff,
       organisationIds: ["cavuhb", "sbuhb"],
-      unknownOrganisationCodes: [],
+      unknownOrganisations: [],
     })
     expect(
       changedParts(chosen).flatMap((part) =>
@@ -64,7 +64,7 @@ describe("a choice of organisations (STY-034)", () => {
     const theirs = {
       ...forCardiff,
       organisationIds: ["sbuhb", "cavuhb"],
-      unknownOrganisationCodes: [],
+      unknownOrganisations: [],
     }
 
     expect(reconcileItems(chosen, [theirs]).items).toEqual([
@@ -79,7 +79,7 @@ describe("a choice of organisations (STY-034)", () => {
   })
 
   it("keeps an edit made while a choice was published, whatever order the read gives the set in", () => {
-    const loaded = { ...forCardiff, id: null, unknownOrganisationCodes: [] }
+    const loaded = { ...forCardiff, id: null, unknownOrganisations: [] }
     const chosen = editItem(NO_CHANGES, undefined, loaded, 0, {
       organisationIds: "phw,sbuhb",
     })

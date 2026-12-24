@@ -35,15 +35,15 @@ describe("ApiRoadmapSnapshotsRepository", () => {
   it("maps a saved snapshot detail response with ordered items, retired list labels and deduplicated organisations", async () => {
     const retiredOrg = {
       id: "019b0000-0000-7000-8000-000000004099",
-      code: "OLDHB",
-      shortName: "Retired Board",
+      abbreviation: { en: "OLDHB", cy: null },
+      shortName: { en: "Retired Board", cy: null },
       name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
       national: false,
     }
     const allWales = {
       id: "019b0000-0000-7000-8000-000000004001",
-      code: "ALLWALES",
-      shortName: "All Wales",
+      abbreviation: null,
+      shortName: { en: "All Wales", cy: "Cymru gyfan" },
       name: { en: "All Wales", cy: "Cymru Gyfan" },
       national: true,
     }
@@ -151,15 +151,15 @@ describe("ApiRoadmapSnapshotsRepository", () => {
     expect(outcome.snapshot.organisations).toEqual([
       {
         id: allWales.id,
-        code: "ALLWALES",
-        shortName: "All Wales",
+        abbreviation: null,
+        shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru Gyfan" },
         national: true,
       },
       {
         id: retiredOrg.id,
-        code: "OLDHB",
-        shortName: "Retired Board",
+        abbreviation: { en: "OLDHB", cy: "" },
+        shortName: { en: "Retired Board", cy: "" },
         name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
         national: false,
       },

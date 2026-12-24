@@ -59,13 +59,19 @@ describe("syncRoadmaps", () => {
   })
 
   // DEF-065: `P&I` and `PI` once made one filter id, which failed every sync.
-  it("syncs two organisations whose codes fold alike, and one's take-down after", async () => {
-    const naming = (slug: string, key: string, code: string) =>
+  it("syncs two organisations whose abbreviations fold alike, and one's take-down after", async () => {
+    const naming = (slug: string, key: string, abbreviation: string) =>
       roadmap(slug, {
         items: [
           item("Card", {
             organisations: [
-              { key, code, shortName: code, name: text(code), national: false },
+              {
+                key,
+                abbreviation: text(abbreviation),
+                shortName: text(abbreviation),
+                name: text(abbreviation),
+                national: false,
+              },
             ],
           }),
         ],
@@ -87,7 +93,9 @@ describe("syncRoadmaps", () => {
       ["pi"],
       ["pi-2"],
     ])
-    expect(organisationDirectory(both).map((o) => [o.key, o.code])).toEqual([
+    expect(
+      organisationDirectory(both).map((o) => [o.key, o.abbreviation?.en]),
+    ).toEqual([
       ["pi", "P&I"],
       ["pi-2", "PI"],
     ])

@@ -41,7 +41,7 @@ const toOrganisation = (ref: OrganisationRef): Organisation => ({
     (ref.national ? "all-wales" : "other-nhs-wales-bodies"),
 })
 
-// Built-in organisations first, in their order, then the rest by code.
+// Built-in organisations first, in their order, then the rest by English name.
 const builtInRank = (key: string) => {
   const rank = BUILT_IN_ORDER.indexOf(key)
   return rank === -1 ? BUILT_IN_ORDER.length : rank
@@ -51,7 +51,7 @@ const compareOrganisations = (a: Organisation, b: Organisation) =>
   ORGANISATION_GROUP_IDS.indexOf(a.group) -
     ORGANISATION_GROUP_IDS.indexOf(b.group) ||
   builtInRank(a.key) - builtInRank(b.key) ||
-  compareText(a.code, b.code)
+  compareText(a.name.en, b.name.en)
 
 /**
  * Every organisation the roadmaps name, once each by key (they all name it alike), in

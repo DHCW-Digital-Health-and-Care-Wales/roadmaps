@@ -70,7 +70,7 @@ const CONTENT: Record<Exclude<keyof RoadmapItem, "id">, true> = {
   tags: true,
   hasWelshTags: true,
   organisationIds: true,
-  unknownOrganisationCodes: true,
+  unknownOrganisations: true,
   details: true,
   hasWelshDetails: true,
   writtenWelshDetails: true,
@@ -80,7 +80,7 @@ const CONTENT_KEYS = Object.keys(CONTENT) as (keyof typeof CONTENT)[]
 /**
  * Whether `current` holds `loaded`'s content, with `edited` fields' values replaced: a
  * text field's Welsh must still be `loaded`'s where both reads show it, a placed item has
- * no horizon as written, an item whose organisations were written has no unknown codes,
+ * no horizon as written, an item whose organisations were written has no unknown ones,
  * as only known ones are written (ADR-014), and details, edited or not, are compared as
  * the list the card shows (STY-039).
  */
@@ -93,8 +93,8 @@ function sameContent(
     if (key === "writtenHorizon" && edited.has("placement")) {
       return current.writtenHorizon === null
     }
-    if (key === "unknownOrganisationCodes" && edited.has("organisationIds")) {
-      return current.unknownOrganisationCodes.length === 0
+    if (key === "unknownOrganisations" && edited.has("organisationIds")) {
+      return current.unknownOrganisations.length === 0
     }
     if (!isEditable(key)) return sameValue(current[key], loaded[key])
     const value = edited.get(key)
@@ -130,7 +130,7 @@ function sameContent(
 /**
  * Each field, in the form's order, whose content differs between two reads of an item,
  * as `itemHoldsLoaded` compares content: its English and Welsh, a placement with its
- * horizon as written, organisations as a set with the codes the list doesn't know, tags
+ * horizon as written, organisations as a set with those the list doesn't know, tags
  * with their Welsh, or as a set of IDs where they have them (STY-155 S1), and details
  * with their Welsh, as the lists the card shows, with any Welsh they leave out as
  * written (STY-070 S4, STY-151 S1).
@@ -153,7 +153,7 @@ function fieldContent(item: RoadmapItem, field: EditableItemField): unknown {
     case "tags":
       return tagIdSet(item) ?? [item.tags, item.hasWelshTags]
     case "organisationIds":
-      return [itemValue(item, field), item.unknownOrganisationCodes]
+      return [itemValue(item, field), item.unknownOrganisations]
     case "details":
       return [
         shownDetails(item),

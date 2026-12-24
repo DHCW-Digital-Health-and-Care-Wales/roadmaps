@@ -219,10 +219,12 @@ class CategoryInput:
 class OrganisationInput:
     tenant_id: UUID
     key: str
-    code: str
-    short_name: str
+    short_name_en: str
     name_en: str
     created_at: datetime
+    abbreviation_en: str | None = None
+    abbreviation_cy: str | None = None
+    short_name_cy: str | None = None
     name_cy: str | None = None
     national: bool = False
     retired_at: datetime | None = None
@@ -794,8 +796,10 @@ def create_organisation(session: Session, data: OrganisationInput) -> Organisati
     organisation = Organisation(
         tenant_id=data.tenant_id,
         key=data.key,
-        code=data.code,
-        short_name=data.short_name,
+        abbreviation_en=data.abbreviation_en,
+        abbreviation_cy=data.abbreviation_cy,
+        short_name_en=data.short_name_en,
+        short_name_cy=data.short_name_cy,
         name_en=data.name_en,
         name_cy=data.name_cy,
         national=data.national,

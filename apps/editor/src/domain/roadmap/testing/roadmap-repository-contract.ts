@@ -300,7 +300,7 @@ export function describeRoadmapRepositoryContract(
       await expect(repository.listCategories({ signal })).rejects.toBe(reason)
     })
 
-    it("lists the organisations as plain data, each with its id, code, names and whether it is national (S2)", async () => {
+    it("lists the organisations as plain data, each with its id, abbreviation, names and whether it is national (S2)", async () => {
       const repository = setup.withRoadmaps(fixtures, itemFixtures)
 
       const organisations = await repository.listOrganisations()
@@ -309,15 +309,16 @@ export function describeRoadmapRepositoryContract(
       expect(new Set(organisations.map(({ id }) => id)).size).toBe(
         organisations.length,
       )
+      const localised = {
+        en: expect.stringMatching(/\S/) as unknown,
+        cy: expect.any(String) as unknown,
+      }
       for (const organisation of organisations) {
         expect(organisation).toStrictEqual({
           id: expect.stringMatching(/^[a-z0-9]+$/) as unknown,
-          code: expect.stringMatching(/\S/) as unknown,
-          shortName: expect.stringMatching(/\S/) as unknown,
-          name: {
-            en: expect.stringMatching(/\S/) as unknown,
-            cy: expect.any(String) as unknown,
-          },
+          abbreviation: organisation.abbreviation && localised,
+          shortName: localised,
+          name: localised,
           national: expect.any(Boolean) as unknown,
         })
       }
@@ -925,16 +926,16 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         ...laterWork,
         id: "cardiffx",
         organisationIds: ["cavuhb"],
-        unknownOrganisationCodes: ["CAVHB"],
+        unknownOrganisations: ["CAVHB"],
       }
       /** An item's organisations as a set, whatever order the read gives them in. */
       const organisationsOf = async (repository: RoadmapRepository) =>
         (await repository.listRoadmapItems("producta")).map((item) => ({
           ids: [...item.organisationIds].sort(),
-          unknown: item.unknownOrganisationCodes,
+          unknown: item.unknownOrganisations,
         }))
 
-      it("writes a chosen set, known codes only, so an unknown code goes (S4, S5)", async () => {
+      it("writes a chosen set, known organisations only, so an unknown one goes (S4, S5)", async () => {
         const repository = setup.withRoadmaps(fixtures, {
           producta: [forCardiff],
         })
@@ -971,7 +972,7 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         ])
       })
 
-      it("keeps an unknown code when the item's other fields are published (S4)", async () => {
+      it("keeps an unknown organisation when the item's other fields are published (S4)", async () => {
         const repository = setup.withRoadmaps(fixtures, {
           producta: [forCardiff],
         })

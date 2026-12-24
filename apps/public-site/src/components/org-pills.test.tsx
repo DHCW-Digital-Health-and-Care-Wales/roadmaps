@@ -7,7 +7,6 @@ import { OrgPills } from "./org-pills"
 
 const organisation = (shortName: Organisation["shortName"]): Organisation => ({
   key: "hb",
-  code: "HB",
   group: "other-nhs-wales-bodies",
   shortName,
   name: { en: "Health Board", cy: "" },

@@ -870,7 +870,7 @@ test.describe("the Organisations field opens on request (STY-038)", () => {
     expect(await scrollsSideways(page)).toBe(false)
 
     await page.keyboard.press("Enter")
-    const first = form.getByRole("checkbox", { name: "All Wales (National)" })
+    const first = form.getByRole("checkbox", { name: "All Wales" })
     await expect(first).toBeFocused()
     await page.keyboard.press("Space")
     await expect(first).toBeChecked()

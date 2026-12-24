@@ -26,8 +26,8 @@
     - paragraph: Organisations
     - button "Close organisations" [expanded]
     - group "Organisations":
-      - checkbox "All Wales (National)"
-      - text: All Wales (National)
+      - checkbox "All Wales"
+      - text: All Wales
       - checkbox "Aneurin Bevan (ABUHB)"
       - text: Aneurin Bevan (ABUHB)
       - checkbox "Betsi Cadwaladr (BCUHB)"
@@ -38,8 +38,8 @@
       - text: Cwm Taf Morgannwg (CTMUHB)
       - checkbox "Digital Health and Care Wales (DHCW)"
       - text: Digital Health and Care Wales (DHCW)
-      - checkbox "Health Education and Improvement Wales (HEIW)"
-      - text: Health Education and Improvement Wales (HEIW)
+      - checkbox "HEIW"
+      - text: HEIW
       - checkbox "Hywel Dda (HDUHB)"
       - text: Hywel Dda (HDUHB)
       - checkbox "Performance and Improvement (P&I)"
@@ -52,8 +52,8 @@
       - text: Swansea Bay (SBUHB)
       - checkbox "Velindre (VUNHST)"
       - text: Velindre (VUNHST)
-      - checkbox "Welsh Ambulance (WAST)"
-      - text: Welsh Ambulance (WAST)
+      - checkbox "Welsh Ambulance Services (WAST)"
+      - text: Welsh Ambulance Services (WAST)
     - paragraph: Details
     - list:
       - listitem:

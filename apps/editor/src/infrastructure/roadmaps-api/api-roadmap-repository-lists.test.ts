@@ -38,15 +38,15 @@ const CATEGORIES = [
 const ORGANISATIONS = [
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
-    code: "National",
-    shortName: "All Wales",
+    abbreviation: null,
+    shortName: { en: "All Wales", cy: "Cymru gyfan" },
     name: { en: "All Wales", cy: "Cymru gyfan" },
     national: true,
   },
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
-    code: "CAVUHB",
-    shortName: "Cardiff and Vale",
+    abbreviation: { en: "CAVUHB", cy: null },
+    shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
     name: { en: "Cardiff and Vale University Health Board", cy: null },
     national: false,
   },
@@ -165,15 +165,15 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
     await expect(repositoryFor().listOrganisations()).resolves.toEqual([
       {
         id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
-        code: "National",
-        shortName: "All Wales",
+        abbreviation: null,
+        shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru gyfan" },
         national: true,
       },
       {
         id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
-        code: "CAVUHB",
-        shortName: "Cardiff and Vale",
+        abbreviation: { en: "CAVUHB", cy: "" },
+        shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
         name: { en: "Cardiff and Vale University Health Board", cy: "" },
         national: false,
       },

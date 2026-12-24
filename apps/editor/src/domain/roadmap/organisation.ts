@@ -8,10 +8,10 @@ import type { LocalisedText } from "./localised-text"
 export interface Organisation {
   /** Unique in the list, and never changes: items name their organisations by it. */
   id: string
-  /** Its standard code, as a Product Lead types it: `CAVUHB`. The same in both languages. */
-  code: string
-  /** The name a card shows, in English in both languages: `Cardiff and Vale`. */
-  shortName: string
+  /** What it is known by in short, `CAVUHB`; `null` for one with none, as All Wales. */
+  abbreviation: LocalisedText | null
+  /** The name a card shows: `Cardiff and Vale`. */
+  shortName: LocalisedText
   /** The full name: `Cardiff and Vale University Health Board`. */
   name: LocalisedText
   /** True for All Wales only, which screens show before the others. */

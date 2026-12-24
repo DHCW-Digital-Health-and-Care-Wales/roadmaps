@@ -60,7 +60,7 @@ const allWales: OrgFilter = {
   org: organisation("national"),
   includeNational: true,
 }
-// An organisation with no Welsh names, as the public read API gives its short name.
+// An organisation with no Welsh names.
 const englishOnly: OrgFilter = {
   org: {
     ...organisation("cavuhb"),

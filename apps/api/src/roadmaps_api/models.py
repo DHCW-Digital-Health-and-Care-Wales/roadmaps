@@ -771,7 +771,7 @@ class _TenantListEntry:
 # Each list's name bound, in code points, as the database counts them (STY-130 D2).
 LIST_NAME_MAX_LENGTH: Final = 300
 TAG_NAME_MAX_LENGTH: Final = 100
-ORGANISATION_CODE_MAX_LENGTH: Final = 32
+ORGANISATION_ABBREVIATION_MAX_LENGTH: Final = 32
 ORGANISATION_SHORT_NAME_MAX_LENGTH: Final = 100
 
 
@@ -804,6 +804,25 @@ def _list_key_table_args(table: str) -> tuple[UniqueConstraint | CheckConstraint
         UniqueConstraint("tenant_id", "key", name=f"uq_{table}_tenant_id_key"),
         CheckConstraint(f"key ~ '{LIST_KEY_PATTERN}'", name="key_format"),
         _max_length("key", LIST_KEY_MAX_LENGTH),
+    )
+
+
+def _optional_bilingual_checks(max_lengths: dict[str, int]) -> tuple[CheckConstraint, ...]:
+    """Each optional bilingual field's checks: Welsh only beside English, both bounded."""
+    return tuple(
+        check
+        for field, bound in max_lengths.items()
+        for check in (
+            CheckConstraint(
+                f"{field}_en IS NULL OR btrim({field}_en) <> ''", name=f"{field}_en_non_blank"
+            ),
+            CheckConstraint(
+                f"{field}_cy IS NULL OR ({field}_en IS NOT NULL AND btrim({field}_cy) <> '')",
+                name=f"{field}_cy_needs_en",
+            ),
+            _max_length(f"{field}_en", bound, nullable=True),
+            _max_length(f"{field}_cy", bound, nullable=True),
+        )
     )
 
 
@@ -846,29 +865,44 @@ class Organisation(_TenantListEntry, Base):
 
     Its `key` is unique within its tenant across active and retired organisations and
     never changes, so the public site's filter addresses keep working (DEF-065 D1). Its
-    code, like its English name, stays reserved, folded, across the same rows; its short
-    name need not be unique, nor is one organisation alone national (D2).
+    optional abbreviation is reserved, folded, across the same rows as each language
+    shows it, so Welsh falls back to English, and no two organisations read alike on an
+    English or a Welsh screen (STY-272 S3); one organisation may use the same in both. Its
+    short name need not be unique, nor is one organisation alone national (STY-130 D2).
     """
 
     __tablename__ = "organisations"
     __table_args__ = (
         *_tenant_list_table_args("organisations", name_max_length=LIST_NAME_MAX_LENGTH),
         *_list_key_table_args("organisations"),
-        CheckConstraint("btrim(code) <> ''", name="code_non_blank"),
-        _max_length("code", ORGANISATION_CODE_MAX_LENGTH),
-        CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
-        _max_length("short_name", ORGANISATION_SHORT_NAME_MAX_LENGTH),
+        *_optional_bilingual_checks({"abbreviation": ORGANISATION_ABBREVIATION_MAX_LENGTH}),
+        CheckConstraint("btrim(short_name_en) <> ''", name="short_name_en_non_blank"),
+        CheckConstraint(
+            "short_name_cy IS NULL OR btrim(short_name_cy) <> ''", name="short_name_cy_non_blank"
+        ),
+        _max_length("short_name_en", ORGANISATION_SHORT_NAME_MAX_LENGTH),
+        _max_length("short_name_cy", ORGANISATION_SHORT_NAME_MAX_LENGTH, nullable=True),
         Index(
-            "uq_organisations_tenant_id_code_key",
+            "uq_organisations_tenant_id_abbreviation_en_key",
             "tenant_id",
-            text("lower(btrim(code))"),
+            text("lower(btrim(abbreviation_en))"),
             unique=True,
+            postgresql_where=text("abbreviation_en IS NOT NULL"),
+        ),
+        Index(
+            "uq_organisations_tenant_id_abbreviation_cy_key",
+            "tenant_id",
+            text("lower(btrim(coalesce(abbreviation_cy, abbreviation_en)))"),
+            unique=True,
+            postgresql_where=text("abbreviation_en IS NOT NULL"),
         ),
     )
 
     key: Mapped[str] = mapped_column(Text, nullable=False)
-    code: Mapped[str] = mapped_column(Text, nullable=False)
-    short_name: Mapped[str] = mapped_column(Text, nullable=False)
+    abbreviation_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    abbreviation_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    short_name_en: Mapped[str] = mapped_column(Text, nullable=False)
+    short_name_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
     national: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
 
 
@@ -907,25 +941,6 @@ _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
     "vision": ROADMAP_VISION_MAX_LENGTH,
     "service_description": ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
 }
-
-
-def _optional_bilingual_checks(max_lengths: dict[str, int]) -> tuple[CheckConstraint, ...]:
-    """Each optional bilingual field's checks: Welsh only beside English, both bounded."""
-    return tuple(
-        check
-        for field, bound in max_lengths.items()
-        for check in (
-            CheckConstraint(
-                f"{field}_en IS NULL OR btrim({field}_en) <> ''", name=f"{field}_en_non_blank"
-            ),
-            CheckConstraint(
-                f"{field}_cy IS NULL OR ({field}_en IS NOT NULL AND btrim({field}_cy) <> '')",
-                name=f"{field}_cy_needs_en",
-            ),
-            _max_length(f"{field}_en", bound, nullable=True),
-            _max_length(f"{field}_cy", bound, nullable=True),
-        )
-    )
 
 
 class Roadmap(Base):

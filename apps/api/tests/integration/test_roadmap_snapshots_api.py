@@ -751,15 +751,15 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                 "organisations": [
                     {
                         "id": str(national_org_id),
-                        "code": "z9",
-                        "shortName": "z9 short",
+                        "abbreviation": {"en": "z9", "cy": None},
+                        "shortName": {"en": "z9 short", "cy": None},
                         "name": {"en": "All Wales renamed", "cy": None},
                         "national": True,
                     },
                     {
                         "id": str(retired_org_id),
-                        "code": "old",
-                        "shortName": "old short",
+                        "abbreviation": {"en": "old", "cy": None},
+                        "shortName": {"en": "old short", "cy": None},
                         "name": {"en": "old organisation", "cy": None},
                         "national": False,
                     },

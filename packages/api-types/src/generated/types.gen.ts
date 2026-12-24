@@ -887,10 +887,7 @@ export type RoadmapItemsResponse = {
  * RoadmapOrganisationResponse
  */
 export type RoadmapOrganisationResponse = {
-    /**
-     * Code
-     */
-    code: string;
+    abbreviation: LocalisedTextResponse | null;
     /**
      * Id
      */
@@ -900,10 +897,7 @@ export type RoadmapOrganisationResponse = {
      * National
      */
     national: boolean;
-    /**
-     * Shortname
-     */
-    shortName: string;
+    shortName: LocalisedTextResponse;
 };
 
 /**

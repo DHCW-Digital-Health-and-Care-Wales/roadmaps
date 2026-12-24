@@ -2,7 +2,31 @@
 
 - Status: Accepted (owner, 2026-11-13, EPC-007 grilling rounds 1–4, Q1–Q25); amends
   ADR-011 and ADR-012
-- Date: 2026-11-13 (last amended 2026-12-24, DEF-065)
+- Date: 2026-11-13 (last amended 2026-12-24, STY-272)
+
+## Binding rules
+
+_Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
+
+- **Placement**: a pending edit to any of the six placements, from the card's Move menu or
+  the form; a placed item can't be made unplaced, and an unplaced one can be placed. A
+  moved item goes last in its new placement: in Sheets, publishing writes `Horizon` and
+  moves the row. Undoing or moving back is no change.
+- **Organisations are served, never a constant**: `listOrganisations()` returns `id`,
+  `abbreviation` (English and optional Welsh, or `null`), `shortName` and `name` (English and
+  optional Welsh) and `national`, in no promised order; items hold `organisationIds`.
+- **Order**: national first, then by the label the screen shows, compared in the interface's
+  language.
+- **Shown**: short names on the card; "Short name (ABBR)" checkboxes in the form; full name
+  and abbreviation, read-only, on the families page. Brackets only when there is an
+  abbreviation (never by asking `national`), and in the form only when it differs from the
+  short name.
+- **Edited** as one set of ids: a different set is a conflict, a reordering is not. An
+  organisation the list doesn't hold is dropped on publish, and the form says so first.
+- **Identity**: an immutable `key` for the public site (`?org=`, groups, items), never in the
+  tenant API or the editor.
+- **Sheets**: the list is built in, and a cell's spelling (`sheetValue`) stays in the
+  adapters; cells are written national first, then by spelling, separated by `, `.
 
 ## Context
 
@@ -120,6 +144,26 @@ rest stands.
   spreadsheet cell holds, never an identity.
 - **The editor does not read the key**: it keeps the repository's `id`, and the tenant API
   leaves the key out.
+
+### STY-272 amendments
+
+From `DEF-065` D2 and D3, built in `STY-272`. Where these bullets refine _Organisations_
+and _DEF-065 amendments_ above, they hold; the rest stands.
+
+- **An optional abbreviation replaces `code`**: `listOrganisations()` returns `abbreviation`
+  (English and Welsh, or `null`) and a `shortName` in English and Welsh, beside `id`, `name`
+  and `national`. Welsh is optional in each and falls back to the English, marked as
+  English. All Wales has no abbreviation.
+- **The screen sorts by what it shows**: the card and form by short name in the interface's
+  language, no longer by the English one.
+- **An abbreviation shows in brackets only when there is one**: "Cardiff and Vale (CAVUHB)"
+  and "All Wales". The form also leaves it out when it reads the same as the short name
+  ("HEIW"). Screens ask whether an abbreviation is there, never whether an organisation is
+  national.
+- **How a cell spells an organisation is the Sheets adapters' alone** (ADR-002): `National`,
+  `P&I` and `CAVUHB` stay beside the built-in lists as `sheetValue` (`sheet_code` in the
+  API's import), outside the domain and the public site's snapshot. Publishing writes them
+  as it wrote codes, national first and then by that spelling. No spreadsheet changes.
 
 ## Consequences
 

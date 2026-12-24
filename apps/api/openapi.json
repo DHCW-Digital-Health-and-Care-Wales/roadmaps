@@ -1523,9 +1523,15 @@
       },
       "RoadmapOrganisationResponse": {
         "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
+          "abbreviation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -1540,13 +1546,12 @@
             "type": "boolean"
           },
           "shortName": {
-            "title": "Shortname",
-            "type": "string"
+            "$ref": "#/components/schemas/LocalisedTextResponse"
           }
         },
         "required": [
           "id",
-          "code",
+          "abbreviation",
           "shortName",
           "name",
           "national"

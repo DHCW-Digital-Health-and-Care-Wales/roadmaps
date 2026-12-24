@@ -693,13 +693,13 @@ describe("FamiliesPage organisations (STY-033)", () => {
     return within(section)
   }
 
-  it("lists each by full name and code, All Wales first, then by name, read-only (S2)", async () => {
+  it("lists each by full name and abbreviation, or its name alone without one, All Wales first, then by name, read-only (S2)", async () => {
     const section = await organisationsSection()
 
     expect(
       section.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual([
-      "All Wales (National)",
+      "All Wales (national)",
       "Betsi Cadwaladr University Health Board (BCUHB)",
       "Cardiff and Vale University Health Board (CAVUHB)",
       "Health Education and Improvement Wales (HEIW)",
@@ -736,20 +736,22 @@ describe("FamiliesPage organisations (STY-033)", () => {
     ])
   })
 
-  it("shows the Welsh full names, sorted as Welsh (S3)", async () => {
+  it("shows the Welsh full names and abbreviations, sorted as Welsh, an English abbreviation marked (S3)", async () => {
     const section = await organisationsSection({ language: "cy" })
 
     expect(
       section.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual([
-      "Cymru gyfan (National)",
-      "Addysg a Gwella Iechyd Cymru (HEIW)",
+      "Cymru gyfan (cenedlaethol)",
+      "Addysg a Gwella Iechyd Cymru (AaGIC)",
       "Bwrdd Iechyd Prifysgol Bae Abertawe (SBUHB)",
       "Bwrdd Iechyd Prifysgol Betsi Cadwaladr (BCUHB)",
       "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro (CAVUHB)",
       "Bwrdd Iechyd Prifysgol Hywel Dda (HDUHB)",
-      "Iechyd Cyhoeddus Cymru (PHW)",
+      "Iechyd Cyhoeddus Cymru (ICC)",
     ])
+    expect(section.getByText("BCUHB")).toHaveAttribute("lang", "en")
+    expect(section.getByText(/ICC/)).not.toHaveAttribute("lang")
   })
 
   it("says none are listed when the list is empty (S4)", async () => {

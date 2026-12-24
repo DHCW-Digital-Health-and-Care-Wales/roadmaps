@@ -1,16 +1,17 @@
-import { Fragment, useId, useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { useMeasure } from "@/lib/use-measure"
 import { cn } from "@/lib/utils"
 
-import type { ShownContent, ShownDetail } from "../shown-content"
-import { ShownText } from "./content-text"
+import {
+  PART_SEPARATOR,
+  type ShownContent,
+  type ShownDetail,
+} from "../shown-content"
+import { ShownTexts } from "./content-text"
 import { DetailList } from "./detail-list"
-
-/** Between a field's parts, an item's tags: as drawn, and as measured. */
-const PART_SEPARATOR = ", "
 
 /** A field shows this many lines before it is cut (STY-066). */
 const CUT_LINES = 3
@@ -127,13 +128,7 @@ export function CutField({ subject, value }: CutFieldProps) {
   return (
     <>
       <div ref={valueRef} id={id} className={cn(!open && "line-clamp-3")}>
-        {value.map((part, index) => (
-          // eslint-disable-next-line @eslint-react/no-array-index-key -- Two parts may read alike, so only the place is an identity.
-          <Fragment key={index}>
-            {index > 0 && PART_SEPARATOR}
-            <ShownText content={part} />
-          </Fragment>
-        ))}
+        <ShownTexts contents={value} />
       </div>
       {(runsPast || open) && (
         <CutControl

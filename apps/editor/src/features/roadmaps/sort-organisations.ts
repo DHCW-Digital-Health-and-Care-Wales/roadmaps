@@ -1,4 +1,8 @@
-import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+import {
+  type ContentLanguage,
+  localise,
+  type LocalisedText,
+} from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 
 /**
@@ -22,17 +26,16 @@ export function sortOrganisations(
 
 /**
  * The short names of the organisations among `ids` that `organisations` holds, in the
- * order every screen shows them; `[]` while the list is unread. Short names are English
- * in both languages (ADR-014).
+ * order every screen shows them; `[]` while the list is unread.
  */
 export function shortNamesOf(
   organisations: readonly Organisation[] | undefined,
   ids: readonly string[],
   language: ContentLanguage,
-): string[] {
+): LocalisedText[] {
   return sortOrganisations(
     (organisations ?? []).filter(({ id }) => ids.includes(id)),
-    ({ shortName }) => shortName,
+    ({ shortName }) => localise(shortName, language),
     language,
   ).map(({ shortName }) => shortName)
 }

@@ -79,7 +79,7 @@ const MAPPED: RoadmapItem[] = [
     tags: [],
     hasWelshTags: false,
     organisationIds: [],
-    unknownOrganisationCodes: [],
+    unknownOrganisations: [],
     details: { en: [], cy: [] },
     hasWelshDetails: false,
     writtenWelshDetails: null,
@@ -113,7 +113,7 @@ const MAPPED: RoadmapItem[] = [
     ],
     hasWelshTags: false,
     organisationIds: [ORGANISATION_B, ORGANISATION_A],
-    unknownOrganisationCodes: [],
+    unknownOrganisations: [],
     details: {
       en: [
         { text: "Choose a time", level: 0 },
@@ -140,7 +140,7 @@ const MAPPED: RoadmapItem[] = [
     tags: [],
     hasWelshTags: false,
     organisationIds: [],
-    unknownOrganisationCodes: [],
+    unknownOrganisations: [],
     details: {
       en: [
         { text: "Consent recorded", level: 0 },

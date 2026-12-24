@@ -42,9 +42,9 @@ export function cachedChoiceLists(
 /**
  * The choices a publish found no longer listed (STY-149 S3), by name, one list at a time:
  * the family and category chosen by their names in `lists`, the organisations by their
- * short names, English in both languages as a card shows them (ADR-014), and the retired
- * tags as the items held them. A choice `lists` doesn't name is left out, and a list
- * with none left, so a notice never shows an ID.
+ * short names, as a card shows them, and the retired tags as the items held them. A
+ * choice `lists` doesn't name is left out, and a list with none left, so a notice never
+ * shows an ID.
  */
 export function unlistedNames(
   { fields, tags, organisationIds }: UnlistedChoices,
@@ -63,12 +63,10 @@ export function unlistedNames(
       { list: "tags", names: tags },
       {
         list: "organisations",
-        names: organisationIds.map((id) => {
-          const organisation = lists.organisations?.find(
-            (each) => each.id === id,
-          )
-          return organisation && { en: organisation.shortName, cy: "" }
-        }),
+        names: organisationIds.map(
+          (id) =>
+            lists.organisations?.find((each) => each.id === id)?.shortName,
+        ),
       },
     ]
   return named.flatMap(({ list, names }) => {

@@ -478,7 +478,7 @@ def _planned_roadmap(roadmap: _Roadmap) -> PlannedRoadmap:
                 phase=item.phase,
                 details=item.details,
                 tag_keys=tuple(tag_key(tag.en) for tag in item.tags),
-                organisation_codes=item.organisation_codes,
+                organisation_keys=item.organisation_keys,
             )
         )
     title = roadmap.title or LocalisedText(en=roadmap.short_name, cy=None)

@@ -293,7 +293,7 @@ function tabRowsFor(items: readonly RoadmapItem[]): string[][] {
       item.placement ?? item.writtenHorizon ?? "",
       [
         ...item.organisationIds.map((id) => id.toUpperCase()),
-        ...item.unknownOrganisationCodes,
+        ...item.unknownOrganisations,
       ].join(", "),
     ]),
   ]
@@ -727,40 +727,26 @@ describe("GoogleSheetsRoadmapRepository", () => {
       ])
     })
 
-    it("serves the built-in organisations, by short name, without a request (S2)", async () => {
+    it("serves the built-in organisations without a request, their cells' spelling left out (S2)", async () => {
       const requests = serveLists()
 
       const organisations = await httpRepository().listOrganisations()
 
       expect(requests).toEqual([])
-      expect(
-        organisations.map(({ id, code, shortName }) => [id, code, shortName]),
-      ).toEqual([
-        ["national", "National", "All Wales"],
-        ["abuhb", "ABUHB", "Aneurin Bevan"],
-        ["bcuhb", "BCUHB", "Betsi Cadwaladr"],
-        ["cavuhb", "CAVUHB", "Cardiff and Vale"],
-        ["ctmuhb", "CTMUHB", "Cwm Taf Morgannwg"],
-        ["hduhb", "HDUHB", "Hywel Dda"],
-        ["pthb", "PTHB", "Powys"],
-        ["sbuhb", "SBUHB", "Swansea Bay"],
-        ["vunhst", "VUNHST", "Velindre"],
-        ["wast", "WAST", "Welsh Ambulance"],
-        ["phw", "PHW", "Public Health Wales"],
-        ["heiw", "HEIW", "Health Education and Improvement Wales"],
-        ["dhcw", "DHCW", "Digital Health and Care Wales"],
-        ["pi", "P&I", "Performance and Improvement"],
-      ])
-      expect(
-        organisations.filter(({ national }) => national).map(({ id }) => id),
-      ).toEqual(["national"])
-      expect(organisations[0]?.name).toEqual({
-        en: "All Wales",
-        cy: "Cymru gyfan",
+      expect(organisations).toHaveLength(14)
+      expect(organisations[0]).toStrictEqual({
+        id: "national",
+        abbreviation: null,
+        shortName: { en: "All Wales", cy: "Cymru gyfan" },
+        name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
+        national: true,
       })
-      expect(organisations[3]?.name).toEqual({
-        en: "Cardiff and Vale University Health Board",
-        cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
+      expect(organisations.find(({ id }) => id === "phw")).toStrictEqual({
+        id: "phw",
+        abbreviation: { en: "PHW", cy: "ICC" },
+        shortName: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
+        name: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
+        national: false,
       })
     })
 
@@ -2077,18 +2063,22 @@ describe("GoogleSheetsRoadmapRepository", () => {
         })
       }
 
-      it("writes the codes, national first then by code, in that cell alone (S5)", async () => {
+      it("writes each as the public site reads it, national first then by spelling, in that cell alone (S5, STY-272 S2)", async () => {
         const spreadsheet = serveStatefulSpreadsheet(exampleTabs())
         const before = spreadsheet.tabs()
+        const organisations = await httpRepository().listOrganisations()
+        const nationalLast = organisations.map(({ id }) => id).reverse()
 
-        await choose("producta", "cavuhb,sbuhb", "national,sbuhb")
+        await choose("producta", "cavuhb,sbuhb", nationalLast.join(","))
 
         const column = organisationsColumn(EXAMPLE_TAB_ROWS.ProductA)
         expect(
           changedCells(before, spreadsheet.tabs()).filter(
             (change) => !change.includes("C15 "),
           ),
-        ).toEqual([`ProductA!R2C${String(column)} National, SBUHB`])
+        ).toEqual([
+          `ProductA!R2C${String(column)} National, ABUHB, BCUHB, CAVUHB, CTMUHB, DHCW, HDUHB, HEIW, P&I, PHW, PTHB, SBUHB, VUNHST, WAST`,
+        ])
       })
 
       it("writes none chosen as an empty cell (S5)", async () => {

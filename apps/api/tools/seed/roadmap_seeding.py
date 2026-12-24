@@ -74,7 +74,7 @@ from tools.seed.tenants import TENANT_ROADMAPS
 
 @dataclass(frozen=True)
 class TenantListIds:
-    """A tenant's seeded lists: organisations by code, the others by English name."""
+    """A tenant's seeded lists: organisations by key, the others by English name."""
 
     families: dict[str, UUID]
     categories: dict[str, UUID]
@@ -217,17 +217,17 @@ def _link_item_organisations(
 ) -> None:
     roadmap = seeded.row
     item_row = seeded.items[item_key]
-    for index, code in enumerate(organisations):
+    for index, key in enumerate(organisations):
         create_item_organisation(
             scope.ctx.session,
             ItemOrganisationInput(
                 tenant_id=scope.tenant.id,
                 roadmap_id=roadmap.id,
                 item_id=item_row.id,
-                organisation_id=scope.lists.organisations[code],
+                organisation_id=scope.lists.organisations[key],
                 created_at=at,
                 item_organisation_id=deterministic_uuidv7(
-                    f"item-organisation:{scope.tenant.slug}:{roadmap.slug}:{item_key}:{code}",
+                    f"item-organisation:{scope.tenant.slug}:{roadmap.slug}:{item_key}:{key}",
                     at + timedelta(milliseconds=index),
                 ),
             ),
@@ -648,7 +648,7 @@ def _scratch_removal(seeded: _SeededRoadmap, item_key: str, lists: TenantListIds
             "details": _baseline_text(item.details_en, item.details_cy),
             "tagIds": [str(lists.tags[name]) for name in seeded.item_tags[item_key]],
             "organisationIds": [
-                str(lists.organisations[code]) for code in seeded.item_orgs[item_key]
+                str(lists.organisations[key]) for key in seeded.item_orgs[item_key]
             ],
         },
     }
@@ -671,7 +671,7 @@ def _scratch_new_item(
         "placement": item.placement,
         "description": item.description,
         "tagIds": [_resolve_tag_id(name, scope.lists, pending_tags) for name in item.tags],
-        "organisationIds": [str(scope.lists.organisations[code]) for code in item.organisations],
+        "organisationIds": [str(scope.lists.organisations[key]) for key in item.organisations],
     }
 
 

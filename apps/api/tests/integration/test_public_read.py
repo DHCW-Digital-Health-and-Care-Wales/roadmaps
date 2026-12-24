@@ -109,8 +109,10 @@ def _seed(session: Session) -> Catalogue:
             for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha", "Legacy", "Draft only")
         }
         organisations = {
-            code: seeding.organisation(session, alpha, code, national=code == "z9")
-            for code in ("b2", "B1", "a3", "z9", "old", "draft")
+            abbreviation: seeding.organisation(
+                session, alpha, abbreviation, national=abbreviation == "z9"
+            )
+            for abbreviation in ("b2", "B1", "a3", "z9", "old", "draft")
         }
     with seeding.lists_change_set(session, beta, "lists:beta"):
         beta_family = seeding.family(session, beta, "Beta family")
@@ -144,7 +146,7 @@ def _seed(session: Session) -> Catalogue:
             expected_outcome_cy="Canlyniad",
             phase_en="Beta",
             tag_ids=[tags[name].id for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha")],
-            organisation_ids=[organisations[code].id for code in ("b2", "B1", "a3", "z9")],
+            organisation_ids=[organisations[name].id for name in ("b2", "B1", "a3", "z9")],
         )
         seeding.roadmap_item(
             session,
@@ -187,7 +189,11 @@ def _seed(session: Session) -> Catalogue:
         session.get_one(Family, digital.id).name_en = "Digital services"
         session.get_one(Category, community.id).name_en = "Community care"
         session.get_one(Tag, tags["zeta"].id).name_cy = "Zeta newydd"
-        session.get_one(Organisation, organisations["a3"].id).name_en = "A3 renamed"
+        renamed = session.get_one(Organisation, organisations["a3"].id)
+        renamed.name_en = "A3 renamed"
+        renamed.abbreviation_cy = "A3c"
+        renamed.short_name_cy = "A3 byr"
+        session.get_one(Organisation, organisations["z9"].id).abbreviation_en = None
         session.get_one(Organisation, organisations["old"].id).retired_at = seeding.SEED_TIME
         session.get_one(Tag, tags["Legacy"].id).retired_at = seeding.SEED_TIME
         session.flush()
@@ -198,13 +204,14 @@ def text(en: str, cy: str | None = None) -> dict[str, str | None]:
     return {"en": en, "cy": cy}
 
 
-def organisation(code: str, *, name: str | None = None, national: bool = False) -> dict[str, Any]:
+def organisation(abbreviation_en: str, **fields: Any) -> dict[str, Any]:  # noqa: ANN401
     return {
-        "key": code.lower(),
-        "code": code,
-        "shortName": f"{code} short",
-        "name": text(name or f"{code} organisation"),
-        "national": national,
+        "key": abbreviation_en.lower(),
+        "abbreviation": text(abbreviation_en),
+        "shortName": text(f"{abbreviation_en} short"),
+        "name": text(f"{abbreviation_en} organisation"),
+        "national": False,
+        **fields,
     }
 
 
@@ -276,8 +283,13 @@ ALPHA = {
                     ],
                     # National first, then by key, byte by byte.
                     organisations=[
-                        organisation("z9", national=True),
-                        organisation("a3", name="A3 renamed"),
+                        organisation("z9", abbreviation=None, national=True),
+                        organisation(
+                            "a3",
+                            name=text("A3 renamed"),
+                            abbreviation=text("a3", "A3c"),
+                            shortName=text("a3 short", "A3 byr"),
+                        ),
                         organisation("B1"),
                         organisation("b2"),
                     ],

@@ -26,7 +26,7 @@ describe("loadRoadmaps", () => {
     await loadRoadmaps("/product-roadmaps/assets/roadmaps.json")
 
     expect(getRoadmaps()).toEqual([first])
-    expect(findOrganisation("cavuhb")?.code).toBe("CAVUHB")
+    expect(findOrganisation("cavuhb")?.shortName.en).toBe("Cardiff and Vale")
   })
 
   it.each([

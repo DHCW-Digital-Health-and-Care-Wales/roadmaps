@@ -4,7 +4,7 @@
 - **Type**: Chore + Docs
 - **Area**: API + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — delivered `organisations.key`), [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard — delivers `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
+- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — delivered `organisations.key`), [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard, Done — delivered `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
@@ -242,13 +242,13 @@ production data ahead of go-live
   migration revision after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4`
   once with those final organisation columns and zero throwaway v5 bump.
 - **D7** (owner, 2026-12-24, refine-sizing 1a): `DEF-065` is split by size, so
-  [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
+  [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
   delivers the `abbreviation` and `short_name` columns after `DEF-065`'s `key`. This chore
   now follows both: read D6's and S1's "after `DEF-065`" as after `STY-272`, and take the
   next free migration number then (`0025` is already used, so not `0023`).
 - **D8** (agent, 2026-12-24, `DEF-065`): replace the sign-off routine from its latest copy
-  (`0026_organisation_keys.sql`, or `STY-272`'s after it), not the `0015` copy _Measurement_
-  names, which holds no organisation `key`.
+  (`0027_bilingual_organisations.sql`, from `STY-272`), not the `0015` copy _Measurement_
+  names, which holds no organisation `key`, abbreviation or Welsh short name.
 
 ## Out of scope
 

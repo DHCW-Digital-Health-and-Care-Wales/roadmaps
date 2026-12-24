@@ -48,6 +48,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 
 import type { RoadmapLists } from "../hooks/use-roadmap-lists"
+import { showContent, type ShownContent, unmarked } from "../shown-content"
 import { shortNamesOf } from "../sort-organisations"
 import {
   applyItemChanges,
@@ -225,7 +226,7 @@ function placementOf(open: OpenConflict): RoadmapItem["placement"] {
 /**
  * What a removal's conflict found in `field` that its English value may not show
  * (STY-049 S6): the field's Welsh, if it changed, `""` for none; an unplaced item's
- * horizon as written, if it changed; and the organisation codes the list doesn't know,
+ * horizon as written, if it changed; and the organisations the list doesn't know,
  * if they changed.
  */
 export function removalFieldNotes(
@@ -234,10 +235,10 @@ export function removalFieldNotes(
 ): {
   welsh?: string
   writtenHorizon?: string
-  unknownCodes?: readonly string[]
+  unknown?: readonly string[]
 } {
   const welsh = welshOf(current, field)
-  const codes = current.unknownOrganisationCodes
+  const unknown = current.unknownOrganisations
   return {
     ...(welsh !== welshOf(loaded, field) && { welsh }),
     ...(field === "placement" &&
@@ -246,8 +247,8 @@ export function removalFieldNotes(
         writtenHorizon: current.writtenHorizon,
       }),
     ...(field === "organisationIds" &&
-      codes.join(",") !== loaded.unknownOrganisationCodes.join(",") && {
-        unknownCodes: codes,
+      unknown.join(",") !== loaded.unknownOrganisations.join(",") && {
+        unknown,
       }),
   }
 }
@@ -584,11 +585,13 @@ export function describeOrganisations(
   value: string,
   organisations: readonly Organisation[] | undefined,
   language: ContentLanguage,
-): string {
+): ShownContent[] {
   const ids = organisationIdsOf(value)
   const listed = new Set(organisations?.map(({ id }) => id))
   return [
-    ...shortNamesOf(organisations, ids, language),
-    ...ids.filter((id) => !listed.has(id)),
-  ].join(", ")
+    ...shortNamesOf(organisations, ids, language).map((shortName) =>
+      showContent(shortName, language),
+    ),
+    ...ids.filter((id) => !listed.has(id)).map(unmarked),
+  ]
 }

@@ -41,9 +41,9 @@ _TAG_FORBIDDEN: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)
 _DETAILS: Final = re.compile(ROADMAP_ITEM_DETAILS_PATTERN)
 _PLACEMENTS: Final = {match_key(placement): placement for placement in ROADMAP_ITEM_PLACEMENTS}
 _ORGANISATIONS: Final = {
-    match_key(organisation.code): organisation.code for organisation in BUILT_IN_ORGANISATIONS
+    match_key(organisation.sheet_code): organisation.key for organisation in BUILT_IN_ORGANISATIONS
 }
-_ORGANISATION_ORDER: Final = [organisation.code for organisation in BUILT_IN_ORGANISATIONS]
+_ORGANISATION_ORDER: Final = [organisation.key for organisation in BUILT_IN_ORGANISATIONS]
 _BOUNDS: Final = ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS
 
 
@@ -60,7 +60,7 @@ class Item:
     phase: LocalisedText | None
     details: LocalisedText | None
     tags: list[LocalisedText]
-    organisation_codes: tuple[str, ...]
+    organisation_keys: tuple[str, ...]
 
 
 def tag_key(name: str) -> str:
@@ -91,7 +91,7 @@ def read_item(row: Row, findings: RowFindings) -> Item:
         phase=read_text(row, "Phase", _BOUNDS["phase"], findings),
         details=_details(row, findings),
         tags=_tags(row, findings),
-        organisation_codes=_organisations(row, findings),
+        organisation_keys=_organisations(row, findings),
     )
 
 
@@ -175,14 +175,14 @@ def _check_tag_name(name: str, column: str, findings: RowFindings) -> None:
 
 
 def _organisations(row: Row, findings: RowFindings) -> tuple[str, ...]:
-    """The item's organisation codes, in the built-in list's order, each once."""
+    """The item's organisations' keys, in the built-in list's order, each once."""
     found: set[str] = set()
     for value in split_entries(row.read("Organisations")):
         if value == "":
             continue
-        code = _ORGANISATIONS.get(match_key(value))
-        if code is None:
+        key = _ORGANISATIONS.get(match_key(value))
+        if key is None:
             findings.quarantine("organisation.unknown", "Organisations", value)
         else:
-            found.add(code)
-    return tuple(code for code in _ORGANISATION_ORDER if code in found)
+            found.add(key)
+    return tuple(key for key in _ORGANISATION_ORDER if key in found)

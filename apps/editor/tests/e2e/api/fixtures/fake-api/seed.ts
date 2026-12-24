@@ -224,15 +224,15 @@ const DIGITAL_HEALTH = "c0ffee00-0000-4000-8000-000000000034"
 export const DHCW_ORGANISATIONS = [
   {
     id: ALL_WALES,
-    code: "National",
-    shortName: "All Wales",
-    name: { en: "All Wales", cy: "Cymru gyfan" },
+    abbreviation: null,
+    shortName: { en: "All Wales", cy: "Cymru gyfan" },
+    name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
     national: true,
   },
   {
     id: BETSI_CADWALADR,
-    code: "BCUHB",
-    shortName: "Betsi Cadwaladr",
+    abbreviation: { en: "BCUHB", cy: null },
+    shortName: { en: "Betsi Cadwaladr", cy: "Betsi Cadwaladr" },
     name: {
       en: "Betsi Cadwaladr University Health Board",
       cy: "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
@@ -241,8 +241,8 @@ export const DHCW_ORGANISATIONS = [
   },
   {
     id: CARDIFF_AND_VALE,
-    code: "CAVUHB",
-    shortName: "Cardiff and Vale",
+    abbreviation: { en: "CAVUHB", cy: null },
+    shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
     name: {
       en: "Cardiff and Vale University Health Board",
       cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
@@ -251,8 +251,11 @@ export const DHCW_ORGANISATIONS = [
   },
   {
     id: DIGITAL_HEALTH,
-    code: "DHCW",
-    shortName: "Digital Health and Care Wales",
+    abbreviation: { en: "DHCW", cy: "IGDC" },
+    shortName: {
+      en: "Digital Health and Care Wales",
+      cy: "Iechyd a Gofal Digidol Cymru",
+    },
     name: {
       en: "Digital Health and Care Wales",
       cy: "Iechyd a Gofal Digidol Cymru",

@@ -99,7 +99,15 @@ What agents delivering or reviewing this epic's stories need, beside
   inserted with one, `roadmaps_app` can never update it, and the site's schema refuses a
   snapshot whose roadmaps give one key different content. A revision that
   replaces the lists sign-off or summary routine starts from
-  `0026_organisation_keys.sql`, the latest copy of both.
+  `0027_bilingual_organisations.sql`, the latest copy of both.
+- **Test an organisation's `abbreviation` for being there, never `national`** (`STY-272`): any
+  organisation may have none. Only the Sheets adapters and the import know how a cell spells
+  one (`sheetValue`, `sheet_code`). The 14 built-in organisations are written out three times
+  (`sheet-lists.ts`, `built-in-organisations.ts`, `sheets_import/lists.py`, which the seeder
+  reads), so change them together; a new Welsh abbreviation needs a source on the body's own
+  Welsh-language site.
+- **A backfill on a lists table** (`STY-272`) runs inside `ddl.lists_backfill(table)`, which
+  lifts the change-set triggers and forced row-level security and puts both back.
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`
   and the editor's `planRoadmapPublish` run `fixtures/roadmap-merge/vectors.json`; a merge
   rule changed or added adds its vectors, and a case only the API holds, such as tags as

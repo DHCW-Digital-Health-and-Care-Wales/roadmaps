@@ -37,11 +37,18 @@ const booking: RoadmapItem = {
   ...createTestRoadmapItem("Online booking", {
     id: "item-1",
     tags: [{ id: null, en: "Patients", cy: "" }],
-    organisationIds: ["national"],
+    organisationIds: ["national", "sbuhb"],
     details: detailed("Book by phone"),
   }),
   title: { en: "Online booking", cy: "Archebu ar-lein" },
 }
+
+// Swansea Bay has no Welsh short name, so its English shows and is marked.
+const organisations = TEST_ORGANISATIONS.map((each) =>
+  each.id === "sbuhb"
+    ? { ...each, shortName: { ...each.shortName, cy: "" } }
+    : each,
+)
 
 const other = createTestRoadmapItem("Reminders", {
   id: "item-2",
@@ -53,7 +60,7 @@ async function renderPage(language: Language, items: RoadmapItem[]) {
   const repository = createInMemoryRoadmapRepository(
     roadmaps,
     { producta: items },
-    { organisations: TEST_ORGANISATIONS },
+    { organisations },
   )
   const rendered = await renderWithProviders({
     path: "/roadmaps/producta",
@@ -70,10 +77,13 @@ afterEach(() => {
 })
 
 describe("An item's text in English alone (DEF-033 S1)", () => {
-  it("marks its organisations' short names on its card in Welsh", async () => {
+  it("marks on its card in Welsh only the organisation with no Welsh short name (STY-272)", async () => {
     await renderPage("cy", [booking, other])
 
-    expect(marked(card("Archebu ar-lein"))).toContain("en: All Wales")
+    const shown = card("Archebu ar-lein")
+    expect(shown).toHaveTextContent("Cymru gyfan, Swansea Bay")
+    expect(marked(shown)).toContain("en: Swansea Bay")
+    expect(marked(shown)).not.toContain("cy: Cymru gyfan")
   })
 
   it("marks in Welsh the tags and organisations its form shows, shut and open, and its shut details", async () => {
@@ -83,17 +93,18 @@ describe("An item's text in English alone (DEF-033 S1)", () => {
 
     expect(marked(dialog)).toEqual([
       "en: Patients",
-      "en: All Wales",
+      "en: Swansea Bay",
       "en: Book by phone",
     ])
 
     await user.click(form.getByRole("button", { name: "Newid sefydliadau" }))
-    expect(marked(dialog)).toEqual(
-      expect.arrayContaining([
-        "en: All Wales (National)",
-        "en: Swansea Bay (SBUHB)",
-      ]),
-    )
+    // A label takes its short name's language, whatever its abbreviation's.
+    expect(marked(dialog).filter((text) => text.includes("("))).toEqual([
+      "en: Swansea Bay (SBUHB)",
+    ])
+    expect(
+      form.getByRole("checkbox", { name: "Caerdydd a’r Fro (CAVUHB)" }),
+    ).toBeInTheDocument()
 
     await user.click(form.getByRole("button", { name: "Newid tagiau" }))
     // The tag's row, then the other items' tag offered under the field.
@@ -136,9 +147,7 @@ describe("A conflict's text in one language (DEF-033 S1)", () => {
       "next",
     )
     await user.click(form.getByRole("button", { name: "Add organisations" }))
-    await user.click(
-      form.getByRole("checkbox", { name: "All Wales (National)" }),
-    )
+    await user.click(form.getByRole("checkbox", { name: "All Wales" }))
     await user.click(form.getByRole("button", { name: "Add details" }))
     await user.keyboard("My detail")
     await user.type(form.getByRole("textbox", { name: "Phase" }), "Alpha")
@@ -189,13 +198,13 @@ describe("A conflict's text in one language (DEF-033 S1)", () => {
 
     await act(() => i18n.changeLanguage("cy"))
 
-    // The placements, the product leads' names and "No text" are not marked.
+    // The placements, the product leads' names, "No text" and
+    // the Welsh short name are not marked.
     expect(markedValues(review)).toEqual([
       "en: My vision.",
       "en: Their vision.",
       "en: Alpha",
       "en: Beta",
-      "en: All Wales",
       "en: Swansea Bay",
       "en: My detail",
       "en: Their detail",

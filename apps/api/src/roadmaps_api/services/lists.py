@@ -12,7 +12,7 @@ from uuid import UUID
 from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
-from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.lists import TenantListsRepository
 
@@ -39,8 +39,8 @@ class RoadmapTag:
 @dataclass(frozen=True)
 class RoadmapOrganisation:
     id: UUID
-    code: str
-    short_name: str
+    abbreviation: LocalisedText | None
+    short_name: LocalisedText
     name: LocalisedText
     national: bool
 
@@ -66,8 +66,8 @@ def tag_entry(tag: Tag) -> RoadmapTag:
 def organisation_entry(organisation: Organisation) -> RoadmapOrganisation:
     return RoadmapOrganisation(
         id=organisation.id,
-        code=organisation.code,
-        short_name=organisation.short_name,
+        abbreviation=optional_text(organisation.abbreviation_en, organisation.abbreviation_cy),
+        short_name=LocalisedText(en=organisation.short_name_en, cy=organisation.short_name_cy),
         name=LocalisedText(en=organisation.name_en, cy=organisation.name_cy),
         national=organisation.national,
     )

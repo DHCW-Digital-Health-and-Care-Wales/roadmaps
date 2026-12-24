@@ -135,6 +135,8 @@ export const cy = {
     organisationHint:
       "Dangos trywyddion a gwaith ar gyfer y sefydliad hwn yn unig",
     allOrganisations: "Pob sefydliad",
+    nameWithAbbreviation: ({ name, abbreviation }) =>
+      `${name} (${abbreviation})`,
     includeAllWales: "Cynnwys gwaith Cymru gyfan",
     includeAllWalesHint:
       "Gwaith ar gyfer pob sefydliad yng Nghymru, fel systemau cenedlaethol",

@@ -15,6 +15,7 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 
+import { unmarked } from "../shown-content"
 import { editItem } from "./pending-changes"
 import { reorderItem, settleOrders, undoOrder } from "./pending-orders"
 import {
@@ -494,17 +495,33 @@ describe("describeOrganisations (STY-034 S7)", () => {
   it("names a set by short name, as the card sorts them", () => {
     expect(
       describeOrganisations("national,sbuhb,cavuhb", TEST_ORGANISATIONS, "en"),
-    ).toBe("All Wales, Cardiff and Vale, Swansea Bay")
-    expect(describeOrganisations("", TEST_ORGANISATIONS, "en")).toBe("")
+    ).toEqual(["All Wales", "Cardiff and Vale", "Swansea Bay"].map(unmarked))
+    expect(describeOrganisations("", TEST_ORGANISATIONS, "en")).toEqual([])
   })
 
   it("names an organisation by its id while the list doesn't hold it, never leaving a set blank", () => {
-    expect(describeOrganisations("cavuhb,pthb", TEST_ORGANISATIONS, "en")).toBe(
-      "Cardiff and Vale, pthb",
+    expect(
+      describeOrganisations("cavuhb,pthb", TEST_ORGANISATIONS, "en"),
+    ).toEqual(["Cardiff and Vale", "pthb"].map(unmarked))
+    expect(describeOrganisations("cavuhb,sbuhb", undefined, "en")).toEqual(
+      ["cavuhb", "sbuhb"].map(unmarked),
     )
-    expect(describeOrganisations("cavuhb,sbuhb", undefined, "en")).toBe(
-      "cavuhb, sbuhb",
+  })
+
+  it("names each in Welsh, marking alone the ones with no Welsh short name (STY-272)", () => {
+    const organisations = TEST_ORGANISATIONS.map((each) =>
+      each.id === "sbuhb"
+        ? { ...each, shortName: { en: "Swansea Bay", cy: "" } }
+        : each,
     )
+
+    expect(
+      describeOrganisations("national,sbuhb,cavuhb", organisations, "cy"),
+    ).toEqual([
+      unmarked("Cymru gyfan"),
+      unmarked("Caerdydd a’r Fro"),
+      { text: "Swansea Bay", lang: "en" },
+    ])
   })
 })
 
@@ -709,7 +726,7 @@ describe("a removal's conflict (STY-070 S4)", () => {
     expect(withCurrentItemText([newer], [conflict], items)[0]).toBe(newer)
   })
 
-  it("notes what a field's English may not show: its Welsh, a horizon as written, unknown codes (STY-049 S6)", () => {
+  it("notes what a field's English may not show: its Welsh, a horizon as written, unknown organisations (STY-049 S6)", () => {
     const loaded = createTestRoadmapItem("Fourth", {
       id: "fourth",
       placement: null,
@@ -723,7 +740,7 @@ describe("a removal's conflict (STY-070 S4)", () => {
         ...loaded,
         writtenHorizon: "Someday",
         description: { en: "Same", cy: "Yr un" },
-        unknownOrganisationCodes: ["MARS"],
+        unknownOrganisations: ["MARS"],
       },
       fields: [],
     }
@@ -735,7 +752,7 @@ describe("a removal's conflict (STY-070 S4)", () => {
       writtenHorizon: "Someday",
     })
     expect(removalFieldNotes(changed, "organisationIds")).toEqual({
-      unknownCodes: ["MARS"],
+      unknown: ["MARS"],
     })
     expect(removalFieldNotes(changed, "title")).toEqual({})
   })

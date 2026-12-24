@@ -55,7 +55,7 @@ _NHS_APP_INITIAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Archebion presgripsiwn arferol yn cael eu trin yn yr ap.",
         ),
         tags=("Patient safety", "Accessibility"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="book-gp-appointments",
@@ -67,7 +67,7 @@ _NHS_APP_INITIAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Welsh language", "Accessibility"),
-        organisations=("CAVUHB", "SBUHB"),
+        organisations=("cavuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="proxy-access",
@@ -82,7 +82,7 @@ _NHS_APP_INITIAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Consent recorded by the practice\n- Reviewed every year\nAccess ends when consent does"
         ),
         tags=("Cyber security",),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="hospital-letters",
@@ -92,7 +92,7 @@ _NHS_APP_INITIAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Read letters about hospital appointments in the app instead of on paper.",
             "Darllen llythyrau am apwyntiadau ysbyty yn yr ap yn lle ar bapur.",
         ),
-        organisations=("ABUHB", "HDUHB"),
+        organisations=("abuhb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="nhs-login",
@@ -106,7 +106,7 @@ _NHS_APP_INITIAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Un ffordd ddiogel o fewngofnodi i bob gwasanaeth GIG Cymru.",
         ),
         tags=("Cyber security", "Accessibility"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
 )
 
@@ -141,7 +141,7 @@ _NHS_APP_V2_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "- Nodyn gan glinigydd gyda phob canlyniad",
         ),
         tags=("Patient safety", "Data sharing"),
-        organisations=("National", "PHW"),
+        organisations=("national", "phw"),
     ),
     RoadmapItemSpec(
         key="wearable-data",
@@ -174,7 +174,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Accessibility", "Mobile first"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="clinic-reminders",
@@ -200,7 +200,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "- Dolen gadarnhau dau ddiwrnod",
         ),
         tags=("Outpatients", "Welsh language"),
-        organisations=("CAVUHB", "ABUHB", "SBUHB"),
+        organisations=("cavuhb", "abuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="two-way-replies",
@@ -214,7 +214,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Outpatients", "Accessibility"),
-        organisations=("CAVUHB", "BCUHB"),
+        organisations=("cavuhb", "bcuhb"),
     ),
     RoadmapItemSpec(
         key="screening-invites",
@@ -225,7 +225,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Dosbarthu gwahoddiadau sgrinio yn ddigidol ledled Cymru.",
         ),
         tags=("Welsh language", "Data sharing"),
-        organisations=("National", "PHW"),
+        organisations=("national", "phw"),
     ),
     RoadmapItemSpec(
         key="letter-archive",
@@ -235,7 +235,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Keep historic clinical messages available for patients to download as PDF."
         ),
         tags=("Accessibility",),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="legacy-pager-bridge",
@@ -250,7 +250,7 @@ _PATIENT_MESSAGING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Welsh language", "Accessibility"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
 )
 
@@ -265,7 +265,7 @@ _APPOINTMENT_BOOKING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Outpatients", "Mobile first"),
-        organisations=("CAVUHB", "CTMUHB"),
+        organisations=("cavuhb", "ctmuhb"),
     ),
     RoadmapItemSpec(
         key="waiting-list-validation",
@@ -281,7 +281,7 @@ _APPOINTMENT_BOOKING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Rhestrau aros cywirach a chynigion cyflymach i gleifion.",
         ),
         tags=("Outpatients", "Clinical workflow"),
-        organisations=("National", "P&I"),
+        organisations=("national", "pi"),
     ),
     RoadmapItemSpec(
         key="interpreter-requests",
@@ -292,7 +292,7 @@ _APPOINTMENT_BOOKING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Cofnodi anghenion cyfieithu Cymraeg, BSL neu ieithoedd eraill wrth drefnu.",
         ),
         tags=("Accessibility", "Welsh language"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="short-notice-offers",
@@ -303,7 +303,7 @@ _APPOINTMENT_BOOKING_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Cynnig slotiau a ganslwyd o fewn 48 awr i gleifion sy'n barod i fynychu'n fyr.",
         ),
         tags=("Outpatients",),
-        organisations=("ABUHB", "SBUHB"),
+        organisations=("abuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="private-clinic-sync",
@@ -322,7 +322,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Smartcard-free Entra sign-in", "Mewngofnodi Entra heb gerdyn smart"),
         phase=Bilingual("Live", "Byw"),
         tags=("Cyber security", "Clinical workflow"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="unified-results",
@@ -340,7 +340,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "- Direct PACS image launch"
         ),
         tags=("Patient safety", "Data sharing", "Clinical workflow"),
-        organisations=("National", "BCUHB", "CAVUHB"),
+        organisations=("national", "bcuhb", "cavuhb"),
     ),
     RoadmapItemSpec(
         key="discharge-summaries",
@@ -356,7 +356,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Trosglwyddo gofal mwy diogel rhwng wardiau ysbyty a gofal sylfaenol.",
         ),
         tags=("Patient safety", "Interoperability"),
-        organisations=("ABUHB", "CTMUHB", "HDUHB", "SBUHB"),
+        organisations=("abuhb", "ctmuhb", "hduhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="allergy-banner",
@@ -364,7 +364,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Persistent national allergy banner", "Baner alergeddau genedlaethol"),
         phase=Bilingual("Beta", "Beta"),
         tags=("Patient safety",),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="clinical-documents",
@@ -374,7 +374,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Filter uploaded clinic letters by specialty, author and hospital site."
         ),
         tags=("Clinical workflow",),
-        organisations=("BCUHB", "PTHB"),
+        organisations=("bcuhb", "pthb"),
     ),
     RoadmapItemSpec(
         key="maternity-summary",
@@ -382,14 +382,14 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Maternity care summary tab", "Tab crynodeb gofal mamolaeth"),
         phase=Bilingual("Discovery", "Darganfod"),
         tags=("Data sharing",),
-        organisations=("CAVUHB", "SBUHB"),
+        organisations=("cavuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="mobile-ward-view",
         placement="later",
         title=Bilingual("Tablet-first ward round layout"),
         tags=("Mobile first", "Clinical workflow"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="gp-summary-v3",
@@ -399,7 +399,7 @@ _CLINICAL_PORTAL_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Data sharing", "Integration"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="desktop-tray-notifier",
@@ -418,7 +418,7 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Real-time EMPI patient matching", "Paru cleifion EMPI mewn amser real"),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Interoperability"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="social-care-summary",
@@ -443,7 +443,7 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "-- Rhybuddion pan fydd gofal yn oedi yn ystod derbyniad",
         ),
         tags=("Data sharing", "Patient safety", "Interoperability"),
-        organisations=("CAVUHB", "CTMUHB", "ABUHB"),
+        organisations=("cavuhb", "ctmuhb", "abuhb"),
     ),
     RoadmapItemSpec(
         key="respect-plans",
@@ -459,7 +459,7 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Parafeddygon a chlinigwyr brys yn gweithredu ar ddymuniadau'r claf yn syth.",
         ),
         tags=("Patient safety", "Clinical workflow"),
-        organisations=("National", "WAST"),
+        organisations=("national", "wast"),
     ),
     RoadmapItemSpec(
         key="mental-health-crisis-plan",
@@ -467,7 +467,7 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Crisis contingency summaries", "Crynodebau cynllun argyfwng"),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Patient safety", "Data sharing"),
-        organisations=("BCUHB", "HDUHB", "WAST"),
+        organisations=("bcuhb", "hduhb", "wast"),
     ),
     RoadmapItemSpec(
         key="community-pharmacy-view",
@@ -478,14 +478,14 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Dangos meddyginiaethau rhyddhau diweddar a rhybuddion alergedd mewn fferyllfeydd.",
         ),
         tags=("Patient safety", "Interoperability"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="optometry-referrals",
         placement="next",
         title=Bilingual("Optometry shared eye-care summary"),
         tags=("Data sharing",),
-        organisations=("SBUHB", "HDUHB"),
+        organisations=("sbuhb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="audit-transparency",
@@ -496,14 +496,14 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Gadael i ddinasyddion weld pa sefydliadau GIG Cymru a edrychodd ar eu cofnod.",
         ),
         tags=("Cyber security", "Welsh language"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="english-border-exchange",
         placement="later",
         title=Bilingual("Cross-border NHS England summary exchange"),
         tags=("Interoperability", "Data sharing"),
-        organisations=("BCUHB", "PTHB", "ABUHB"),
+        organisations=("bcuhb", "pthb", "abuhb"),
     ),
     RoadmapItemSpec(
         key="legacy-xml-broker",
@@ -516,7 +516,7 @@ _SHARED_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("FHIR R4 patient record gateway", "Porth cofnodion cleifion FHIR R4"),
         phase=Bilingual("Live", "Byw"),
         tags=("Interoperability", "Integration"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="billing-integration",
@@ -538,7 +538,7 @@ _CHOOSE_PHARMACY_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Treat minor illnesses at a pharmacy without a GP appointment.",
             "Trin mân salwch mewn fferyllfa heb apwyntiad meddyg teulu.",
         ),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="emergency-medicines",
@@ -546,7 +546,7 @@ _CHOOSE_PHARMACY_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Emergency medicine supply", "Cyflenwad meddyginiaethau brys"),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety",),
-        organisations=("National",),
+        organisations=("national",),
     ),
 )
 
@@ -557,7 +557,7 @@ _LINC_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("National microbiology reporting", "Adrodd microbioleg cenedlaethol"),
         phase=Bilingual("Live", "Byw"),
         tags=("Data sharing", "Patient safety"),
-        organisations=("National", "PHW"),
+        organisations=("national", "phw"),
     ),
     RoadmapItemSpec(
         key="blood-transfusion-lims",
@@ -573,7 +573,7 @@ _LINC_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Hanes grŵp gwaed a gwrthgyrff cenedlaethol ym mhob ysbyty yng Nghymru.",
         ),
         tags=("Patient safety", "Integration"),
-        organisations=("CAVUHB", "ABUHB", "BCUHB", "SBUHB"),
+        organisations=("cavuhb", "abuhb", "bcuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="cellular-pathology",
@@ -581,7 +581,7 @@ _LINC_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Cellular pathology workflow", "Llif gwaith patholeg gellog"),
         phase=Bilingual("Beta", "Beta"),
         tags=("Clinical workflow",),
-        organisations=("CAVUHB", "VUNHST"),
+        organisations=("cavuhb", "vunhst"),
     ),
     RoadmapItemSpec(
         key="gp-order-comms",
@@ -592,14 +592,14 @@ _LINC_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Safoni paneli profion patholeg a labeli electronig mewn practisau meddygon teulu.",
         ),
         tags=("Interoperability", "Clinical workflow"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="point-of-care-feeds",
         placement="later",
         title=Bilingual("Ward point-of-care analyser feeds"),
         tags=("Integration",),
-        organisations=("CTMUHB", "HDUHB"),
+        organisations=("ctmuhb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="biochemistry-go-live",
@@ -607,7 +607,7 @@ _LINC_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Biochemistry national LIMS", "LIMS biocemeg cenedlaethol"),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Data sharing"),
-        organisations=("National",),
+        organisations=("national",),
     ),
 )
 
@@ -618,7 +618,7 @@ _EPMA_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Digital inpatient medicines charts", "Siartiau meddyginiaethau digidol"),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Clinical workflow"),
-        organisations=("SBUHB", "CAVUHB"),
+        organisations=("sbuhb", "cavuhb"),
     ),
     RoadmapItemSpec(
         key="antimicrobial-stewardship",
@@ -630,7 +630,7 @@ _EPMA_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Patient safety", "Clinical workflow"),
-        organisations=("SBUHB", "BCUHB", "ABUHB"),
+        organisations=("sbuhb", "bcuhb", "abuhb"),
     ),
     RoadmapItemSpec(
         key="allergy-decision-support",
@@ -642,7 +642,7 @@ _EPMA_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Atal gwallau rhagnodi wrth ochr y gwely ar bob ward acíwt.",
         ),
         tags=("Patient safety",),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="eps-primary-care",
@@ -654,28 +654,28 @@ _EPMA_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Rolling out", "Wrthi'n cael ei gyflwyno"),
         tags=("Interoperability", "Patient safety"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="paediatric-dosing",
         placement="next",
         title=Bilingual("Weight-based paediatric dosing calculators"),
         tags=("Patient safety",),
-        organisations=("CAVUHB", "BCUHB"),
+        organisations=("cavuhb", "bcuhb"),
     ),
     RoadmapItemSpec(
         key="robot-dispensing",
         placement="later",
         title=Bilingual("Hospital pharmacy robot stock integration"),
         tags=("Integration",),
-        organisations=("ABUHB", "CTMUHB"),
+        organisations=("abuhb", "ctmuhb"),
     ),
     RoadmapItemSpec(
         key="controlled-drugs-register",
         placement="later",
         title=Bilingual("Electronic controlled drugs register", "Cofrestr cyffuriau dan reolaeth"),
         tags=("Cyber security", "Patient safety"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="medicines-reconciliation",
@@ -685,7 +685,7 @@ _EPMA_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Data sharing"),
-        organisations=("SBUHB", "HDUHB"),
+        organisations=("sbuhb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="retail-pos-till",
@@ -704,7 +704,7 @@ _CANCER_INFORMATICS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Single Cancer Pathway breach alerts", "Rhybuddion Llwybr Canser Sengl"),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Data sharing"),
-        organisations=("National", "VUNHST", "P&I"),
+        organisations=("national", "vunhst", "pi"),
     ),
     RoadmapItemSpec(
         key="mdt-outcomes",
@@ -717,7 +717,7 @@ _CANCER_INFORMATICS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Clinical workflow", "Data sharing"),
-        organisations=("VUNHST", "CAVUHB", "SBUHB", "BCUHB"),
+        organisations=("vunhst", "cavuhb", "sbuhb", "bcuhb"),
     ),
     RoadmapItemSpec(
         key="pathology-auto-coding",
@@ -725,14 +725,14 @@ _CANCER_INFORMATICS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Automated SNOMED pathology coding", "Codio patholeg SNOMED awtomatig"),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Interoperability", "Integration"),
-        organisations=("National", "PHW"),
+        organisations=("national", "phw"),
     ),
     RoadmapItemSpec(
         key="sact-outcomes-dashboard",
         placement="next",
         title=Bilingual("National SACT outcomes dashboard", "Dangosfwrdd canlyniadau SACT"),
         tags=("Data sharing",),
-        organisations=("VUNHST", "PHW", "DHCW"),
+        organisations=("vunhst", "phw", "dhcw"),
     ),
     RoadmapItemSpec(
         key="proms-collection",
@@ -741,14 +741,14 @@ _CANCER_INFORMATICS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Patient-reported cancer outcomes", "Canlyniadau canser a adroddir gan gleifion"
         ),
         tags=("Welsh language", "Accessibility"),
-        organisations=("National", "VUNHST"),
+        organisations=("national", "vunhst"),
     ),
     RoadmapItemSpec(
         key="radiotherapy-registry",
         placement="later",
         title=Bilingual("All-Wales radiotherapy dosage archive"),
         tags=("Data sharing", "Cyber security"),
-        organisations=("VUNHST", "BCUHB", "SBUHB"),
+        organisations=("vunhst", "bcuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="wcisu-feed",
@@ -756,7 +756,7 @@ _CANCER_INFORMATICS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Automated WCISU cancer registry feed", "Porthiant awtomatig WCISU"),
         phase=Bilingual("Live", "Byw"),
         tags=("Data sharing", "Integration"),
-        organisations=("PHW", "DHCW"),
+        organisations=("phw", "dhcw"),
     ),
     RoadmapItemSpec(
         key="private-trial-crm",
@@ -772,7 +772,7 @@ _POPULATION_HEALTH_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Winter respiratory surveillance feed", "Gwyliadwriaeth anadlol y gaeaf"),
         phase=Bilingual("Live", "Byw"),
         tags=("Data sharing",),
-        organisations=("PHW", "DHCW"),
+        organisations=("phw", "dhcw"),
     ),
     RoadmapItemSpec(
         key="frailty-stratification",
@@ -786,21 +786,21 @@ _POPULATION_HEALTH_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Data sharing", "Clinical workflow"),
-        organisations=("National", "PHW"),
+        organisations=("national", "phw"),
     ),
     RoadmapItemSpec(
         key="vaccination-equity",
         placement="next",
         title=Bilingual("Immunisation uptake equity maps", "Mapiau tegwch brechu"),
         tags=("Accessibility", "Data sharing"),
-        organisations=("PHW", "ABUHB", "CTMUHB"),
+        organisations=("phw", "abuhb", "ctmuhb"),
     ),
     RoadmapItemSpec(
         key="air-quality-linkage",
         placement="later",
         title=Bilingual("Environmental and respiratory data linkage"),
         tags=("Data sharing",),
-        organisations=("PHW",),
+        organisations=("phw",),
     ),
     RoadmapItemSpec(
         key="deidentified-sandpit",
@@ -808,7 +808,7 @@ _POPULATION_HEALTH_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Governed de-identified analytics sandpit", "Man profi dadansoddeg di-enw"),
         phase=Bilingual("Live", "Byw"),
         tags=("Cyber security", "Data sharing"),
-        organisations=("DHCW", "HEIW"),
+        organisations=("dhcw", "heiw"),
     ),
 )
 
@@ -821,7 +821,7 @@ _GP_SYSTEMS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Cyber security", "Integration"),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="gp2gp-welsh-transfers",
@@ -836,7 +836,7 @@ _GP_SYSTEMS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Interoperability", "Patient safety"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="document-workflow-ai",
@@ -844,21 +844,21 @@ _GP_SYSTEMS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Structured clinic letter coding aid", "Cymorth codio llythyrau clinig"),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Clinical workflow",),
-        organisations=("ABUHB", "CAVUHB", "PTHB"),
+        organisations=("abuhb", "cavuhb", "pthb"),
     ),
     RoadmapItemSpec(
         key="cluster-shared-rota",
         placement="next",
         title=Bilingual("Cluster extended-hours booking hub", "Hyb trefnu oriau estynedig clwstwr"),
         tags=("Outpatients", "Integration"),
-        organisations=("BCUHB", "HDUHB", "SBUHB"),
+        organisations=("bcuhb", "hduhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="home-visit-mobile",
         placement="later",
         title=Bilingual("Offline mobile GP home-visit app"),
         tags=("Mobile first", "Welsh language"),
-        organisations=("PTHB", "HDUHB"),
+        organisations=("pthb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="snomed-ct-migration",
@@ -866,7 +866,7 @@ _GP_SYSTEMS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         title=Bilingual("Read-to-SNOMED CT terminology cut-over", "Trosi terminoleg i SNOMED CT"),
         phase=Bilingual("Live", "Byw"),
         tags=("Interoperability",),
-        organisations=("National", "DHCW"),
+        organisations=("national", "dhcw"),
     ),
     RoadmapItemSpec(
         key="practice-payroll",
@@ -886,7 +886,7 @@ _PHARMACY_REFERRALS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Clinical workflow", "Interoperability"),
-        organisations=("National", "WAST"),
+        organisations=("national", "wast"),
     ),
     RoadmapItemSpec(
         key="gp-triage-redirect",
@@ -896,7 +896,7 @@ _PHARMACY_REFERRALS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Alpha", "Alffa"),
         tags=("Outpatients",),
-        organisations=("CAVUHB", "CTMUHB"),
+        organisations=("cavuhb", "ctmuhb"),
     ),
     RoadmapItemSpec(
         key="outcome-writeback",
@@ -905,14 +905,14 @@ _PHARMACY_REFERRALS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Automated consultation write-back to GP", "Ysgrifennu'n ôl at y meddyg teulu"
         ),
         tags=("Data sharing", "Patient safety"),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="dental-urgent-redirect",
         placement="later",
         title=Bilingual("Urgent dental triage referral pilot"),
         tags=("Clinical workflow",),
-        organisations=("SBUHB", "ABUHB"),
+        organisations=("sbuhb", "abuhb"),
     ),
 )
 
@@ -926,7 +926,7 @@ _URGENT_CARE_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Patient safety", "Integration"),
-        organisations=("National", "WAST"),
+        organisations=("national", "wast"),
     ),
     RoadmapItemSpec(
         key="ed-live-queue",
@@ -939,7 +939,7 @@ _URGENT_CARE_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Accessibility", "Welsh language", "Data sharing"),
-        organisations=("National", "WAST", "P&I"),
+        organisations=("national", "wast", "pi"),
     ),
     RoadmapItemSpec(
         key="handover-timer",
@@ -951,7 +951,7 @@ _URGENT_CARE_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Trosglwyddiadau clinigol cyflymach heb ail-deipio arsylwadau.",
         ),
         tags=("Patient safety", "Clinical workflow", "Mobile first"),
-        organisations=("WAST", "CAVUHB", "ABUHB", "SBUHB"),
+        organisations=("wast", "cavuhb", "abuhb", "sbuhb"),
     ),
     RoadmapItemSpec(
         key="same-day-emergency",
@@ -960,14 +960,14 @@ _URGENT_CARE_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
             "Same-Day Emergency Care direct booking", "Trefnu Gofal Brys yr Un Diwrnod"
         ),
         tags=("Clinical workflow", "Outpatients"),
-        organisations=("BCUHB", "CTMUHB", "HDUHB"),
+        organisations=("bcuhb", "ctmuhb", "hduhb"),
     ),
     RoadmapItemSpec(
         key="major-incident-board",
         placement="later",
         title=Bilingual("All-Wales major incident casualty tracker"),
         tags=("Patient safety", "Cyber security"),
-        organisations=("National", "WAST", "DHCW"),
+        organisations=("national", "wast", "dhcw"),
     ),
     RoadmapItemSpec(
         key="nhs111-directory",
@@ -977,7 +977,7 @@ _URGENT_CARE_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Live", "Byw"),
         tags=("Data sharing", "Welsh language"),
-        organisations=("National", "WAST"),
+        organisations=("national", "wast"),
     ),
 )
 
@@ -990,7 +990,7 @@ _NURSING_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         ),
         phase=Bilingual("Beta", "Beta"),
         tags=("Patient safety",),
-        organisations=("BCUHB", "CTMUHB"),
+        organisations=("bcuhb", "ctmuhb"),
     ),
     RoadmapItemSpec(
         key="wound-assessments",
@@ -1005,14 +1005,14 @@ _WELSH_PAS_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
         placement="delivered-this-year",
         title=Bilingual("One patient index for Wales", "Un mynegai cleifion i Gymru"),
         tags=("Legacy migration",),
-        organisations=("National",),
+        organisations=("national",),
     ),
     RoadmapItemSpec(
         key="pas-archive-export",
         placement="recently-delivered",
         title=Bilingual("Historic PAS referral archive export"),
         tags=("Legacy migration", "Data sharing"),
-        organisations=("CAVUHB", "ABUHB"),
+        organisations=("cavuhb", "abuhb"),
     ),
 )
 
@@ -1081,7 +1081,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Nodiadau atgoffa cyn eich apwyntiad",
                             ),
                             tags=("Welsh language", "Data sharing", "Accessibility"),
-                            organisations=("CAVUHB", "SBUHB", "BCUHB"),
+                            organisations=("cavuhb", "sbuhb", "bcuhb"),
                         ),
                     ),
                     added_items=_NHS_APP_V3_ITEMS,
@@ -1142,7 +1142,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Cais am adborth ar ôl apwyntiad",
                             ),
                             tags=("Welsh language", "Outpatients"),
-                            organisations=("National",),
+                            organisations=("national",),
                         ),
                     ),
                 ),
@@ -1190,7 +1190,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Dangos rheswm yr atgyfeiriad cyn trefnu",
                             ),
                             tags=("Accessibility", "Outpatients"),
-                            organisations=("CAVUHB", "ABUHB"),
+                            organisations=("cavuhb", "abuhb"),
                         ),
                     ),
                 ),
@@ -1256,7 +1256,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                             placement="next",
                             title=Bilingual("12-lead ECG waveform viewer"),
                             tags=("Clinical workflow", "Patient safety"),
-                            organisations=("CAVUHB", "SBUHB", "ABUHB"),
+                            organisations=("cavuhb", "sbuhb", "abuhb"),
                         ),
                     ),
                 ),
@@ -1296,7 +1296,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                             placement="later",
                             title=Bilingual("Filter clinical inbox by specialty"),
                             tags=("Clinical workflow",),
-                            organisations=("National",),
+                            organisations=("national",),
                         ),
                     ),
                 ),
@@ -1372,7 +1372,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "gofal brys.",
                             ),
                             tags=("Patient safety", "Data sharing"),
-                            organisations=("National", "VUNHST", "WAST"),
+                            organisations=("national", "vunhst", "wast"),
                         ),
                     ),
                 ),
@@ -1419,7 +1419,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Atal cenhedlu mewn fferyllfeydd cymunedol",
                             ),
                             tags=("Data sharing",),
-                            organisations=("ABUHB",),
+                            organisations=("abuhb",),
                         ),
                     ),
                 ),
@@ -1436,7 +1436,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Cofnodi profion a thriniaeth dolur gwddf",
                             ),
                             tags=("Clinical workflow", "Patient safety"),
-                            organisations=("National",),
+                            organisations=("national",),
                         ),
                         RoadmapItemSpec(
                             key="discharge-medicines-review",
@@ -1446,7 +1446,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Rhybuddion adolygu meddyginiaethau ar ôl rhyddhau",
                             ),
                             tags=("Patient safety", "Interoperability"),
-                            organisations=("CAVUHB", "SBUHB", "BCUHB"),
+                            organisations=("cavuhb", "sbuhb", "bcuhb"),
                         ),
                     ),
                 ),
@@ -1485,7 +1485,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Olrhain cod bar samplau o'r dechrau i'r diwedd",
                             ),
                             tags=("Patient safety", "Clinical workflow"),
-                            organisations=("National",),
+                            organisations=("national",),
                         ),
                     ),
                 ),
@@ -1598,7 +1598,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Carfan atal diabetes Cymru gyfan",
                             ),
                             tags=("Data sharing",),
-                            organisations=("National", "PHW"),
+                            organisations=("national", "phw"),
                         ),
                     ),
                 ),
@@ -1655,7 +1655,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Gwerthuso arddywediad clinigol dwyieithog",
                             ),
                             tags=("Welsh language", "Accessibility"),
-                            organisations=("National",),
+                            organisations=("national",),
                         ),
                     ),
                 ),
@@ -1690,7 +1690,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Trosglwyddo cyflyrau llygaid mân i fferyllfeydd",
                             ),
                             tags=("Clinical workflow",),
-                            organisations=("HDUHB", "PTHB"),
+                            organisations=("hduhb", "pthb"),
                         ),
                     ),
                 ),
@@ -1726,7 +1726,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                                 "Trosglwyddo GIG 111 gwasgwch 2 i dimau argyfwng",
                             ),
                             tags=("Patient safety", "Integration"),
-                            organisations=("National", "WAST"),
+                            organisations=("national", "wast"),
                         ),
                     ),
                 ),
@@ -1775,7 +1775,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                     placement="delivered-this-year",
                     title=Bilingual("Decommission inbound fax lines"),
                     tags=("Legacy migration",),
-                    organisations=("National",),
+                    organisations=("national",),
                 ),
             ),
             events=(
@@ -1840,7 +1840,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                     title="Childhood immunisation timeline",
                     description="Show routine NHS Wales vaccinations in one chronological view.",
                     tags=("Accessibility", "Welsh language"),
-                    organisations=("National", "PHW"),
+                    organisations=("national", "phw"),
                 ),
             ),
         ),
@@ -1885,7 +1885,7 @@ DHCW_ROADMAPS: Final = TenantRoadmapsSpec(
                     placement="later",
                     title="Hospital clinic wayfinding links",
                     tags=("Accessibility", "Mobile first"),
-                    organisations=("CAVUHB",),
+                    organisations=("cavuhb",),
                 ),
             ),
         ),

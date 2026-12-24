@@ -3,10 +3,11 @@
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
 off, by a person or internally, stores one snapshot built from its own tenant's working
 rows alone: `schema_version = 3` of all four lists, each category with its key and
-position (STY-157 S7) and each organisation with its key (DEF-065 S5), and `2` of a
-roadmap, naming its family and category by key, never by name or colour, without the
-interim `published`, and with its own items alone in their page's order, each naming its
-tags and organisations by key, beside the tenant's lists revision; that `roadmaps_app`
+position (STY-157 S7) and each organisation with its key (DEF-065 S5) and its abbreviation
+and short name in both languages (STY-272 S5), and `2` of a roadmap, naming its family and
+category by key, never by name or colour, without the interim `published`, and with its own
+items alone in their page's order, each naming its tags and organisations by key, beside
+the tenant's lists revision; that `roadmaps_app`
 reads only its tenant's snapshots; and that nobody updates, deletes or truncates one, so a
 version 1 or 2 snapshot stays as stored.
 """
@@ -80,7 +81,13 @@ def snapshots_env(
                 session, tenant_a, "GP & Community Services", position=2
             ).id
             organisation_a = seeding.organisation(
-                session, tenant_a, "National", name_cy="Cymru gyfan", national=True
+                session,
+                tenant_a,
+                "National",
+                abbreviation_cy="Cenedlaethol",
+                short_name_cy="Cymru gyfan",
+                name_cy="Cymru gyfan (cenedlaethol)",
+                national=True,
             ).id
             tag_a = seeding.tag(session, tenant_a, "Accessibility", name_cy="Hygyrchedd").id
         # The same names in another tenant, which no snapshot of tenant A may hold.
@@ -165,8 +172,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         added_organisation = Organisation(
             tenant_id=env.tenant_a,
             key="dhcw",
-            code="DHCW",
-            short_name="DHCW",
+            short_name_en="DHCW",
             name_en="DHCW full",
         )
         session.add(added_organisation)
@@ -205,18 +211,22 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         env.organisation_a: {
             "id": str(env.organisation_a),
             "key": "national",
-            "code": "National",
-            "short_name": "National short",
+            "abbreviation_en": "National",
+            "abbreviation_cy": "Cenedlaethol",
+            "short_name_en": "National short",
+            "short_name_cy": "Cymru gyfan",
             "name_en": "National organisation",
-            "name_cy": "Cymru gyfan",
+            "name_cy": "Cymru gyfan (cenedlaethol)",
             "national": True,
             "retired_at": None,
         },
         added_organisation_id: {
             "id": str(added_organisation_id),
             "key": "dhcw",
-            "code": "DHCW",
-            "short_name": "DHCW",
+            "abbreviation_en": None,
+            "abbreviation_cy": None,
+            "short_name_en": "DHCW",
+            "short_name_cy": None,
             "name_en": "DHCW full",
             "name_cy": None,
             "national": False,

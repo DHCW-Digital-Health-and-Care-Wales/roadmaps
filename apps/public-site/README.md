@@ -52,8 +52,7 @@ in place. Fix the error before building.
 
 Run `pnpm site:test:e2e:api` and `pnpm site:lighthouse:built` before changing
 the snapshot or rebuilding. The browser tests read the same snapshot as the build,
-so keep `ROADMAPS_DATA` unset for both. On Welsh pages, expect English short
-names for organisations: the API doesn’t supply Welsh short names yet.
+so keep `ROADMAPS_DATA` unset for both.
 
 ## Check the built site
 
@@ -87,8 +86,10 @@ Changing a spreadsheet tab’s short name can break all three links.
 
 In `roadmap.json`, each entry in `organisations` has a `key`, such as `cavuhb`. An
 item’s `organisations` lists those keys, and `?org=` in a page address takes the same
-one. A key never changes. Use it to identify an organisation, and use `code`, such as
-`CAVUHB`, only as a label.
+one. A key never changes, so use it to identify an organisation. Each entry also has a
+`name` and a `shortName`, and an `abbreviation` such as `CAVUHB` if the organisation has
+one: all three are `{ "en": …, "cy": … }`. Use them only as labels. An empty `cy` means
+there’s no Welsh version, so show the English.
 
 The [JSON format](scripts/roadmap-schema.ts) isn’t versioned. Roadmap content uses
 the Open Government Licence v3.0 and the [code uses MIT](../../LICENSE).

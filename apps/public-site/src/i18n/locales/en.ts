@@ -150,6 +150,14 @@ export const en = {
     organisation: "Organisation",
     organisationHint: "Show only roadmaps and work for this organisation",
     allOrganisations: "All organisations",
+    // An organisation in the dropdown; one with no abbreviation shows its name alone.
+    nameWithAbbreviation: ({
+      name,
+      abbreviation,
+    }: {
+      name: string
+      abbreviation: string
+    }) => `${name} (${abbreviation})`,
     includeAllWales: "Include all-Wales work",
     includeAllWalesHint:
       "Work for every organisation in Wales, such as national systems",

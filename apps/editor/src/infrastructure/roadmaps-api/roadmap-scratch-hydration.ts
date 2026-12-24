@@ -362,7 +362,7 @@ function hydrateItemChange(
       value: organisationIdsValue(fields.organisationIds.value),
     }
     baseItem.organisationIds = [...fields.organisationIds.base]
-    baseItem.unknownOrganisationCodes = []
+    baseItem.unknownOrganisations = []
   }
   if (fields.details !== null) {
     itemFields.details = {
@@ -464,7 +464,7 @@ function hydrateRemovalBaseline(
     tags: resolvedTags,
     hasWelshTags: false,
     organisationIds: [...storedBaseline.organisationIds],
-    unknownOrganisationCodes: [],
+    unknownOrganisations: [],
     details: {
       en: storedBaseline.details ? detailsOf(storedBaseline.details.en) : [],
       cy: storedBaseline.details?.cy

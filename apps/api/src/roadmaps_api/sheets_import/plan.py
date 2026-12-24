@@ -47,7 +47,7 @@ class PlannedItem:
     phase: LocalisedText | None
     details: LocalisedText | None
     tag_keys: tuple[str, ...]
-    organisation_codes: tuple[str, ...]
+    organisation_keys: tuple[str, ...]
 
 
 @dataclass(frozen=True)

@@ -1,10 +1,12 @@
+import { Fragment } from "react"
+
 import type {
   ContentLanguage,
   LocalisedText,
 } from "@/domain/roadmap/localised-text"
 
 import { useContent, useWritten } from "../hooks/use-content"
-import type { ShownContent } from "../shown-content"
+import { PART_SEPARATOR, type ShownContent } from "../shown-content"
 
 /**
  * Roadmap content in the interface's language. English shown in place of empty Welsh
@@ -38,4 +40,19 @@ export function ShownText({
   content: ShownContent
 }) {
   return lang ? <span lang={lang}>{text}</span> : text
+}
+
+/** Texts already resolved, with commas between, each marked on its own. */
+export function ShownTexts({
+  contents,
+}: {
+  contents: readonly ShownContent[]
+}) {
+  return contents.map((content, index) => (
+    // eslint-disable-next-line @eslint-react/no-array-index-key -- Two parts may read alike, so only the place is an identity.
+    <Fragment key={index}>
+      {index > 0 && PART_SEPARATOR}
+      <ShownText content={content} />
+    </Fragment>
+  ))
 }

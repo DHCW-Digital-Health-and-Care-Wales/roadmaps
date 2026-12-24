@@ -1392,19 +1392,19 @@ export const cy = {
         organisationIds: "Sefydliadau",
         details: "Manylion (Saesneg)",
       },
-      organisationChoice: "{{shortName}} ({{code}})",
+      organisationChoice: "{{shortName}} ({{abbreviation}})",
       unknownOrganisations_zero:
-        "Dydy {{codes}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
+        "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       unknownOrganisations_one:
-        "Dydy {{codes}} ddim yn cael ei adnabod. Bydd newid y sefydliadau yn ei dynnu.",
+        "Dydy {{entries}} ddim yn cael ei adnabod. Bydd newid y sefydliadau yn ei dynnu.",
       unknownOrganisations_two:
-        "Dydy {{codes}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
+        "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       unknownOrganisations_few:
-        "Dydy {{codes}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
+        "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       unknownOrganisations_many:
-        "Dydy {{codes}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
+        "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       unknownOrganisations_other:
-        "Dydy {{codes}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
+        "Dydy {{entries}} ddim yn cael eu hadnabod. Bydd newid y sefydliadau yn eu tynnu.",
       organisations: {
         subject: "sefydliadau",
         none: "Dim sefydliadau",
@@ -2401,7 +2401,7 @@ export const cy = {
       organisations: {
         heading: "Sefydliadau",
         description: "Does dim modd newid sefydliadau yma eto.",
-        entry: "<name /> ({{code}})",
+        entry: "<name /> (<abbreviation />)",
         none: "Does dim sefydliadau wedi'u rhestru.",
       },
     },

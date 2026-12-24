@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.database import session_info
-from roadmaps_api.models import ItemTag, Roadmap, Tag
+from roadmaps_api.models import ItemTag, Roadmap
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.scratch_payload import RoadmapScratchPayload
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, app_as
@@ -41,10 +42,9 @@ def _seed_tags(session: Session, tenant_id: uuid.UUID, *names: str) -> list[uuid
         return [seeding.tag(session, tenant_id, name).id for name in names]
 
 
-def _retire_tag(session: Session, tenant_id: uuid.UUID, tag_id: uuid.UUID) -> None:
-    with seeding.lists_change_set(session, tenant_id, f"retire:{tag_id}"):
-        session.get_one(Tag, tag_id).retired_at = SEED_TIME
-        session.flush()
+def _seed_retired_tag(session: Session, tenant_id: uuid.UUID) -> uuid.UUID:
+    with seeding.lists_change_set(session, tenant_id, "retired-tag"):
+        return seeding.tag(session, tenant_id, "Retired", retired_at=SEED_TIME).id
 
 
 def _seed_roadmap(
@@ -58,7 +58,7 @@ def _seed_roadmap(
     return roadmap
 
 
-def _read(database_url: str, person_id: uuid.UUID, tenant: str, query: str = "") -> Any:  # noqa: ANN401 - the body as sent
+def _read(database_url: str, person_id: uuid.UUID, tenant: str, query: str = "") -> dict[str, Any]:
     with TestClient(app_as(database_url, person_id)) as client:
         response = client.get(f"/api/v1/tenants/{tenant}/tags{query}")
     assert response.status_code == 200, response.text
@@ -68,7 +68,7 @@ def _read(database_url: str, person_id: uuid.UUID, tenant: str, query: str = "")
     return response.json()
 
 
-def _names(body: Any) -> list[str]:  # noqa: ANN401 - as `_read` answers
+def _names(body: dict[str, Any]) -> list[str]:
     return [tag["name"]["en"] for tag in body["tags"]]
 
 
@@ -123,17 +123,17 @@ def test_every_member_lists_only_what_the_shared_drafts_of_roadmaps_not_retired_
                 admin: ShippedRoleKey.ADMIN,
             },
         )
-        (in_one, in_two, on_retired, retired, removed, in_scratch, _unused) = _seed_tags(
+        (in_one, in_two, on_retired, removed, in_scratch, _unused) = _seed_tags(
             session,
             alpha,
             "Alpha",
             "Beta",
             "On a retired roadmap",
-            "Retired",
             "Removed since publishing",
             "In a scratch",
             "Unused",
         )
+        retired = _seed_retired_tag(session, alpha)
         # `Alpha` is on three roadmaps to `Beta`'s two, but two of them are retired.
         kept = _seed_roadmap(session, alpha, "kept", [in_one, in_two, retired], [removed])
         _seed_roadmap(session, alpha, "kept-too", [in_two])
@@ -146,7 +146,6 @@ def test_every_member_lists_only_what_the_shared_drafts_of_roadmaps_not_retired_
                 seeding.roadmap_assignment(session, alpha, roadmap.id, lead)
         for roadmap in gone:
             seeding.retire(session, alpha, roadmap.id, f"retire:{roadmap.slug}")
-        _retire_tag(session, alpha, retired)
         # Its active publication still pins the snapshot naming `removed`.
         seeding.publish(session, alpha, kept.id, "publish")
         with seeding.roadmap_change_set(session, alpha, kept.id, "remove", kind="save"):
@@ -154,7 +153,15 @@ def test_every_member_lists_only_what_the_shared_drafts_of_roadmaps_not_retired_
         # Each may edit the roadmap, so each reads beside a scratch of their own and another's.
         for person_id in (lead, admin):
             scratch = seeding.scratch(alpha, kept.id, person_id)
-            scratch.payload = {"newItems": [{"tagIds": [str(in_scratch)]}]}
+            new_item = {
+                "id": str(uuid.uuid7()),
+                "title": "New",
+                "placement": "now",
+                "tagIds": [str(in_scratch)],
+            }
+            scratch.payload = RoadmapScratchPayload.model_validate(
+                {"newItems": [new_item]}
+            ).stored_payload()
             session.add(scratch)
         session.commit()
 
@@ -170,9 +177,8 @@ def test_a_tenant_using_no_active_tag_lists_none(database_url: str, worker_datab
         members = {member: ShippedRoleKey.VIEWER}
         _seed_tenant(session, "empty", members)
         unused = _seed_tenant(session, "unused", members)
-        _orphan, retired = _seed_tags(session, unused, "Orphan", "Retired")
-        _seed_roadmap(session, unused, "roadmap", [retired])
-        _retire_tag(session, unused, retired)
+        _seed_tags(session, unused, "Orphan")
+        _seed_roadmap(session, unused, "roadmap", [_seed_retired_tag(session, unused)])
         session.commit()
 
     for tenant in ("empty", "unused"):
@@ -185,16 +191,17 @@ def test_a_member_of_two_tenants_lists_each_one_s_tags_alone(
     with harness.admin_session(worker_database) as session:
         member = seeding.person(session, "Member")[0].id
         tenants: dict[str, uuid.UUID] = {}
+        tags: dict[str, uuid.UUID] = {}
         for slug in ("alpha", "beta"):
-            tenant_id = _seed_tenant(session, slug, {member: ShippedRoleKey.VIEWER})
-            _seed_roadmap(
-                session, tenant_id, "roadmap", _seed_tags(session, tenant_id, f"Only {slug}")
-            )
-            tenants[slug] = tenant_id
+            tenants[slug] = _seed_tenant(session, slug, {member: ShippedRoleKey.VIEWER})
+            (tags[slug],) = _seed_tags(session, tenants[slug], f"Only {slug}")
+            _seed_roadmap(session, tenants[slug], "roadmap", [tags[slug]])
         session.commit()
 
-    for slug in tenants:
-        assert _names(_read(database_url, member, slug)) == [f"Only {slug}"]
+    for slug, tag_id in tags.items():
+        assert _read(database_url, member, slug) == {
+            "tags": [{"id": str(tag_id), "name": {"en": f"Only {slug}", "cy": None}}]
+        }
     with TestClient(app_as(database_url, member)) as client:
         unknown = client.get("/api/v1/tenants/unknown/tags")
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
@@ -203,6 +210,9 @@ def test_a_member_of_two_tenants_lists_each_one_s_tags_alone(
     # filters keep them from Alpha's repository.
     with sessions(info=session_info(tenant_id=tenants["beta"], person_id=member)) as session:
         assert [
-            [tag.name_en for tag in TenantListsRepository(session, tenant_id).tags_in_use()]
+            [
+                tag.name_en
+                for tag in TenantListsRepository(session, tenant_id).tags_on_shared_drafts()
+            ]
             for tenant_id in tenants.values()
         ] == [[], ["Only beta"]]

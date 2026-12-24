@@ -79,7 +79,7 @@ What agents delivering or reviewing this epic's stories need, beside
   (`STY-252`): the database's `en_US.utf8` collation already gives case and spaces little
   weight, so `alpha`, ` Mid` and `Zeta` keep their order without the fold. `On site` and
   `onsite` swap without `lower`, and `e mail` and ` email` without `btrim`
-  (`test_tenant_tags_read.py`).
+  (`test_tenant_tags_read.py`, `test_tenant_lists_read.py`).
 - **Find a tag by name in SQL** (`STY-144`): only through
   `TenantListsRepository.tag_named`, which folds as `uq_tags_tenant_id_name_en_key` does
   (`lower(btrim(name_en))`), never with Python's case folding; a name collapsed as the

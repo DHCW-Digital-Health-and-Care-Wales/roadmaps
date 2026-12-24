@@ -3,9 +3,9 @@
 Reads the tenant's active families, categories (STY-128 S1) or organisations (STY-131) in
 one read-only transaction, by English name (organisations national first), for the choices
 a roadmap is grouped by (ADR-013) and the organisations an item is for (ADR-014); on
-request, retired categories and organisations too (STY-244 D7). Of its tags, those in use
-(STY-252). The services that write to a list share its
-entries' shapes and `refuse_past_cap`.
+request, retired categories and organisations too (STY-244 D7). Of its tags, the active ones
+on its shared drafts (STY-252). The services that write to a list share its entries' shapes
+and `refuse_past_cap`.
 """
 
 from dataclasses import dataclass
@@ -125,7 +125,7 @@ class ListsService:
 
     def list_tags(self, tenant: TenantContext) -> tuple[RoadmapTag, ...]:
         with tenant.open_session() as session:
-            tags = TenantListsRepository(session, tenant.tenant_id).tags_in_use()
+            tags = TenantListsRepository(session, tenant.tenant_id).tags_on_shared_drafts()
             return tuple(tag_entry(tag) for tag in tags)
 
 

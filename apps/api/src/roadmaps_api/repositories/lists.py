@@ -216,11 +216,12 @@ class TenantListsRepository:
         )
         return self._session.scalars(statement).all()
 
-    def tags_in_use(self) -> Sequence[Tag]:
+    def tags_on_shared_drafts(self) -> Sequence[Tag]:
         """The active tags on an item of a roadmap not retired, in its shared draft.
 
-        Those on the most roadmaps first, however many items hold them, then by English
-        name, ignoring case and outer spaces.
+        A tag missing here may still be public, in the snapshot a publication pins. Those on
+        the most roadmaps come first, however many items hold them, then by English name,
+        ignoring case and outer spaces.
         """
         statement = (
             select(Tag)

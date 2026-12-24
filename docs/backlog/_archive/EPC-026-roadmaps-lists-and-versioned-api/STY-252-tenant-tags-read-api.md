@@ -194,25 +194,30 @@ None.
 ### `EXPLAIN` check (D6)
 
 The query was run with `EXPLAIN (ANALYZE)` on 2026-12-24, on local PostgreSQL 18 as the
-application's login under tenant row-level security. The larger volumes were generated in a
-throwaway copy of the seeded database, with a second tenant of the same size.
+application's login under tenant row-level security. Every row but the first was generated in a
+throwaway copy of the seeded database.
 
-| Active tags, roadmaps not retired and `item_tags` rows | Execution | Plan                                                                          |
-| ------------------------------------------------------ | --------- | ----------------------------------------------------------------------------- |
-| 10, 15 and 162 (`dhcw` as seeded)                      | 0.5 ms    | Sequential scans, hash joins, one sort and a grouped aggregate                |
-| 800, 100 and 15,162                                    | 29 ms     | The same                                                                      |
-| 9,999, 500 and 250,162                                 | 265 ms    | A parallel scan of `item_tags`, its sort spilling about 14 MB to disk, merged |
+| Active tags, roadmaps not retired, `item_tags` rows | Beside it in the table        | Execution | How `item_tags` is read                             |
+| --------------------------------------------------- | ----------------------------- | --------- | --------------------------------------------------- |
+| 10, 15, 162 (`dhcw` as seeded)                      | The other seeded tenants      | 0.5 ms    | Sequential scan                                     |
+| 10, 15, 162                                         | A tenant of 2.5 million rows  | 1 ms      | Index scan of the tenant's rows                     |
+| 800, 100, 15,162                                    | A tenant of the same size     | 29 ms     | Sequential scan                                     |
+| 800, 100, 15,162                                    | A tenant of 2.5 million rows  | 29 ms     | Index scan of the tenant's rows                     |
+| 9,999, 500, 250,162                                 | A tenant of the same size     | 0.27 s    | Parallel sequential scan, its sort spilling to disk |
+| 9,996, 493, 2.5 million                             | The seeded tenants, all small | 2.7 s     | The same, its sort spilling about 140 MB to disk    |
 
-The scan reads every tenant's `item_tags` rows and discards the others' (half of them here), so
-the time grows with the whole table as well as with the tenant. At the `10,000`-tag cap it is
-under a thirtieth of the 10 s `statement_timeout`, so no index was added.
+So the time follows the tenant's own `item_tags` rows, as D6 accepts: the planner leaves another
+tenant's rows unread, through the index of `uq_item_tags_tenant_id_id`, once they are most of
+the table. It is about a second for each million rows, which the `10,000`-tag cap does not bound,
+so the 10 s `statement_timeout` would be met near nine million. No index was added.
 
 ### Contract for dependents
 
-- **`STY-253`**: the order is the API's, so keep it rather than sorting again. A tag
-  taken off its last item leaves the list when the Save commits, and one newly made by
-  `POST /tags` joins it only when a Save puts it on an item. `name.cy` is `null` for every tag the API has made. The
-  answer holds no count and nothing about retired tags.
+- **`STY-253`**: the order is the API's, so keep it rather than sorting again. A tag taken off
+  its last item leaves the list when the Save commits, and one newly made by `POST /tags` joins
+  it only when a Save puts it on an item. `name.cy` is `null` where the tag has no Welsh name:
+  the editor sends none, but `POST /tags`, an import or the seeder may set one. The answer holds
+  no count and nothing about retired tags.
 
 ### Scenario evidence
 

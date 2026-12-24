@@ -309,7 +309,7 @@ export function createInMemoryRoadmapRepository(
     const item = storedItems(roadmap.id).find(({ id }) => id === firstItem?.id)
     if (!firstItem || !item) return
     if (firstItem.field === "organisationIds") {
-      // As the Google adapter reads a cell a co-lead typed over: an organisation it doesn't know.
+      // As the Google adapter reads a cell a co-lead typed over: one it doesn't know.
       item.organisationIds = []
       item.unknownOrganisations = [CO_LEAD_VALUE]
     } else {

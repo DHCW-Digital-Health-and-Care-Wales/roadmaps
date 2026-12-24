@@ -109,8 +109,10 @@ def _seed(session: Session) -> Catalogue:
             for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha", "Legacy", "Draft only")
         }
         organisations = {
-            code: seeding.organisation(session, alpha, code, national=code == "z9")
-            for code in ("b2", "B1", "a3", "z9", "old", "draft")
+            abbreviation: seeding.organisation(
+                session, alpha, abbreviation, national=abbreviation == "z9"
+            )
+            for abbreviation in ("b2", "B1", "a3", "z9", "old", "draft")
         }
     with seeding.lists_change_set(session, beta, "lists:beta"):
         beta_family = seeding.family(session, beta, "Beta family")
@@ -144,7 +146,7 @@ def _seed(session: Session) -> Catalogue:
             expected_outcome_cy="Canlyniad",
             phase_en="Beta",
             tag_ids=[tags[name].id for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha")],
-            organisation_ids=[organisations[code].id for code in ("b2", "B1", "a3", "z9")],
+            organisation_ids=[organisations[name].id for name in ("b2", "B1", "a3", "z9")],
         )
         seeding.roadmap_item(
             session,

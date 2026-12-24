@@ -3,7 +3,9 @@
  * the snapshot's categories and organisations. A sheet names a category by its
  * English name and an organisation by its `sheetValue` alone, so their other names are
  * here. The API's Sheets import and DHCW's seeded tenant hold the same ones
- * (apps/api/src/roadmaps_api/sheets_import/lists.py, held to this file by its test).
+ * (apps/api/src/roadmaps_api/sheets_import/lists.py), and the editor the same
+ * organisations (apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts),
+ * each held to this file by its test.
  */
 import type {
   BuiltInCategoryKey,

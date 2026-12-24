@@ -2063,34 +2063,22 @@ describe("GoogleSheetsRoadmapRepository", () => {
         })
       }
 
-      it("writes each as a cell spells it, national first then by spelling, in that cell alone (S5)", async () => {
+      it("writes each as the public site reads it, national first then by spelling, in that cell alone (S5, STY-272 S2)", async () => {
         const spreadsheet = serveStatefulSpreadsheet(exampleTabs())
         const before = spreadsheet.tabs()
+        const organisations = await httpRepository().listOrganisations()
+        const nationalLast = organisations.map(({ id }) => id).reverse()
 
-        await choose("producta", "cavuhb,sbuhb", "national,sbuhb")
+        await choose("producta", "cavuhb,sbuhb", nationalLast.join(","))
 
         const column = organisationsColumn(EXAMPLE_TAB_ROWS.ProductA)
         expect(
           changedCells(before, spreadsheet.tabs()).filter(
             (change) => !change.includes("C15 "),
           ),
-        ).toEqual([`ProductA!R2C${String(column)} National, SBUHB`])
-      })
-
-      it("writes every organisation as the public site reads it (STY-272 S2)", async () => {
-        const spreadsheet = serveStatefulSpreadsheet(exampleTabs())
-        const organisations = await httpRepository().listOrganisations()
-
-        await choose(
-          "producta",
-          "cavuhb,sbuhb",
-          organisations.map(({ id }) => id).join(","),
-        )
-
-        const column = organisationsColumn(EXAMPLE_TAB_ROWS.ProductA)
-        expect(spreadsheet.tabs()[1]?.rows[1]?.[column - 1]).toBe(
-          "National, ABUHB, BCUHB, CAVUHB, CTMUHB, DHCW, HDUHB, HEIW, P&I, PHW, PTHB, SBUHB, VUNHST, WAST",
-        )
+        ).toEqual([
+          `ProductA!R2C${String(column)} National, ABUHB, BCUHB, CAVUHB, CTMUHB, DHCW, HDUHB, HEIW, P&I, PHW, PTHB, SBUHB, VUNHST, WAST`,
+        ])
       })
 
       it("writes none chosen as an empty cell (S5)", async () => {

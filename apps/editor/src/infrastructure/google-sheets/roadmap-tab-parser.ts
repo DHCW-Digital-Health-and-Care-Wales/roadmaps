@@ -119,7 +119,7 @@ const PLACEMENTS_BY_KEY = new Map<string, RoadmapPlacement>(
   ]),
 )
 
-/** Organisations as a cell spells them match like headers: `C.A.V.U.H.B` is the id `cavuhb`. */
+/** Organisations' spellings match like headers: `C.A.V.U.H.B` is the id `cavuhb`. */
 const ORGANISATION_IDS_BY_KEY = new Map<string, string>(
   BUILT_IN_ORGANISATIONS.map(({ sheetValue, organisation }) => [
     matchKey(sheetValue),
@@ -343,8 +343,8 @@ function readTags(row: ItemRow): RoadmapTag[] {
 }
 
 /**
- * Comma or line separated organisations. The ids of those the built-in list holds come in its
- * order, however the cell orders them; an unknown one is recorded and kept as written
+ * Comma or line separated organisations. The ids of those the built-in list holds come in
+ * its order, however the cell orders them; an unknown one is recorded and kept as written
  * (ADR-014).
  */
 function readOrganisations(

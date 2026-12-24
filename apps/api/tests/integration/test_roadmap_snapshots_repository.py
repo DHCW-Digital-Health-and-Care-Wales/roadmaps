@@ -554,14 +554,14 @@ def test_snapshot_lists_repository_resolves_active_and_retired_entries_in_public
                 for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha", "Legacy")
             }
             org_ids_a = {
-                code: seeding.organisation(
+                abbreviation: seeding.organisation(
                     session,
                     tenant_a,
-                    code,
-                    national=code == "z9",
-                    retired_at=SEED_TIME if code == "old" else None,
+                    abbreviation,
+                    national=abbreviation == "z9",
+                    retired_at=SEED_TIME if abbreviation == "old" else None,
                 ).id
-                for code in ("b2", "B1", "a3", "z9", "old")
+                for abbreviation in ("b2", "B1", "a3", "z9", "old")
             }
             session.flush()
         with seeding.lists_change_set(session, tenant_b, "lists-b"):

@@ -72,7 +72,7 @@ export const en = {
   },
   layout: {
     skipToContent: "Skip to main content",
-    /** The header's menu of the theme, where the forms open and the session's action (STY-056, STY-077). */
+    /** The header's menu of the theme and the session's action (STY-056). */
     account: "Account",
     /** API mode: the same menu's name, with the signed-in person's (STY-109 D19). */
     accountOf: "Account, {{name}}",
@@ -2572,14 +2572,6 @@ export const en = {
   theme: {
     switchToDark: "Switch to dark theme",
     switchToLight: "Switch to light theme",
-  },
-  /**
-   * The account menu's item that switches where the forms open (STY-077), named for what
-   * it switches to.
-   */
-  editSurface: {
-    useSidePanel: "Edit in a side panel",
-    useDialog: "Edit in a dialog",
   },
   language: {
     label: "Language",

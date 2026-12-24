@@ -3,7 +3,7 @@
 - **Status**: Done — delivered in the PR below; the owner asked for it on 2026-11-20
 - **Type**: Feature
 - **Area**: Features/UI + E2E
-- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](../../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
+- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](README.md)
 - **Depends on**: STY-077 (hard: the side panel and its toggle)
 - **Binding ADRs**: ADR-005, ADR-010
 - **Suggested model**: Sonnet — a flipped default in one preference, with its tests and fixtures

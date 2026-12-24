@@ -3,7 +3,7 @@
 - **Status**: Done — delivered in the PR below; grilled with the owner on 2026-11-19; a trial, settled by STY-078
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](../../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
+- **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](README.md)
 - **Depends on**: STY-076 (hard: the pinned layout the panel reuses)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010
 - **Suggested model**: Sonnet — a placement on the existing dialog and a stored

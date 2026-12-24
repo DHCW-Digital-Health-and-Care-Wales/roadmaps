@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SidePanel } from "@/components/layout/side-panel"
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogBody,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -61,14 +60,13 @@ interface Question {
 }
 
 /**
- * `Assigned leads` (STY-168 S2, D4 `3A2`, `3A5`, D10): a right-hand panel, a bottom sheet
- * on a phone, listing who can edit the roadmap, each change written as it is made. A
- * member who manages every roadmap's leads may assign any eligible member and unassign
- * any lead; a lead of the roadmap may add a co-lead and unassign only themselves, never
- * while a publish of their changes is under way. Each unassignment is asked first. Under
- * them, what the public site shows as the roadmap's product lead, which the leads never
- * change, with a way to edit it for a member who may. Pointer clicks outside never close
- * it, nor anything while a change is being made.
+ * `Assigned leads` (STY-168 S2, D4 `3A2`, `3A5`, D10): a `SidePanel` listing who can edit
+ * the roadmap, each change written as it is made. A member who manages every roadmap's
+ * leads may assign any eligible member and unassign any lead; a lead of the roadmap may
+ * add a co-lead and unassign only themselves, never while a publish of their changes is
+ * under way. Each unassignment is asked first. Under them, what the public site shows as
+ * the roadmap's product lead, which the leads never change, with a way to edit it for a
+ * member who may.
  */
 export function AssignedLeadsPanel({
   tenantSlug,
@@ -142,175 +140,160 @@ export function AssignedLeadsPanel({
 
   const title = <ContentText value={shown.title} />
   return (
-    <Dialog
-      open
-      disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next && !write.busy) onClose()
-      }}
-    >
-      <DialogContent
-        position="right"
-        finalFocus={finalFocus}
-        closeLabel={t("common.close")}
-        closeDisabled={write.busy}
-      >
-        <DialogHeader>
-          <DialogTitle>{t("roadmaps.assignedLeads.panel.title")}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">
-            {title}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div ref={messageRef} tabIndex={-1} className="outline-none">
-            <ResultMessage result={result} />
-          </div>
-          <section
-            aria-labelledby={`${baseId}-leads`}
-            className="flex flex-col gap-3"
-          >
-            <h3 id={`${baseId}-leads`} className="font-bold">
-              {current === undefined
-                ? t("roadmaps.assignedLeads.panel.headingUncounted")
-                : t("roadmaps.assignedLeads.panel.heading", {
-                    total: current.length,
-                  })}
-            </h3>
-            {leads.problem && (
-              // Over any leads still held from before, which may be out of date.
-              <RoadmapsErrorState
-                variant="alert"
-                subject="assignments"
-                error={leads.problem}
-                onRetry={() => {
-                  leads.refetch()
-                }}
-                retrying={leads.fetching}
-              />
-            )}
-            {current === undefined ? (
-              leads.problem ? null : (
-                <div role="status">
-                  <span className="sr-only">{t("common.loading")}</span>
-                  <Skeleton aria-hidden="true" className="h-16 w-full" />
-                </div>
-              )
-            ) : current.length === 0 ? (
-              <p>{t("roadmaps.assignedLeads.panel.none")}</p>
-            ) : (
-              <ul className="flex flex-col border-t">
-                {current.map((lead) => (
-                  <li
-                    key={lead.personId}
-                    className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b py-2"
-                  >
-                    <span className="wrap-anywhere">
-                      {leadName(lead, personId, t)}
-                    </span>
-                    <LeadControl
-                      self={lead.personId === personId}
-                      manageAll={manageAll}
-                      name={lead.displayName}
-                      busy={write.busy}
-                      publishing={publishing}
-                      publishingHint={publishingHint}
-                      onUnassign={(from) => {
-                        setQuestion({ lead, from })
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {publishing &&
-              current?.some((lead) => lead.personId === personId) && (
-                <p
-                  id={publishingHint}
-                  className="text-body-xs text-muted-foreground"
+    <SidePanel open busy={write.busy} onClose={onClose} finalFocus={finalFocus}>
+      <DialogHeader>
+        <DialogTitle>{t("roadmaps.assignedLeads.panel.title")}</DialogTitle>
+        <DialogDescription className="wrap-anywhere">{title}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <div ref={messageRef} tabIndex={-1} className="outline-none">
+          <ResultMessage result={result} />
+        </div>
+        <section
+          aria-labelledby={`${baseId}-leads`}
+          className="flex flex-col gap-3"
+        >
+          <h3 id={`${baseId}-leads`} className="font-bold">
+            {current === undefined
+              ? t("roadmaps.assignedLeads.panel.headingUncounted")
+              : t("roadmaps.assignedLeads.panel.heading", {
+                  total: current.length,
+                })}
+          </h3>
+          {leads.problem && (
+            // Over any leads still held from before, which may be out of date.
+            <RoadmapsErrorState
+              variant="alert"
+              subject="assignments"
+              error={leads.problem}
+              onRetry={() => {
+                leads.refetch()
+              }}
+              retrying={leads.fetching}
+            />
+          )}
+          {current === undefined ? (
+            leads.problem ? null : (
+              <div role="status">
+                <span className="sr-only">{t("common.loading")}</span>
+                <Skeleton aria-hidden="true" className="h-16 w-full" />
+              </div>
+            )
+          ) : current.length === 0 ? (
+            <p>{t("roadmaps.assignedLeads.panel.none")}</p>
+          ) : (
+            <ul className="flex flex-col border-t">
+              {current.map((lead) => (
+                <li
+                  key={lead.personId}
+                  className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b py-2"
                 >
-                  {t("roadmaps.assignedLeads.panel.publishing")}
-                </p>
-              )}
-            <p className="text-body-xs text-muted-foreground">
-              {t(
-                manageAll
-                  ? "roadmaps.assignedLeads.panel.adminNote"
-                  : "roadmaps.assignedLeads.panel.leadNote",
-              )}
-            </p>
-          </section>
-          {current !== undefined && leads.assignable && (
-            <AssignLeadForm
-              manageAll={manageAll}
-              candidates={candidates}
-              noneEligible={leads.assignable.length === 0}
-              chosen={candidate ? chosen : ""}
-              busy={write.busy}
-              onChoose={(personId) => {
-                setChosen(personId)
-                setResult(null)
-              }}
-              onAssign={assign}
-            />
+                  <span className="wrap-anywhere">
+                    {leadName(lead, personId, t)}
+                  </span>
+                  <LeadControl
+                    self={lead.personId === personId}
+                    manageAll={manageAll}
+                    name={lead.displayName}
+                    busy={write.busy}
+                    publishing={publishing}
+                    publishingHint={publishingHint}
+                    onUnassign={(from) => {
+                      setQuestion({ lead, from })
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
-          <section
-            aria-labelledby={`${baseId}-public`}
-            className="mt-2 flex flex-col items-start gap-2 border-t pt-4"
-          >
-            <h3 id={`${baseId}-public`} className="font-bold">
-              {t("roadmaps.assignedLeads.panel.publicHeading")}
-            </h3>
-            <p className="flex flex-wrap items-center gap-2 wrap-anywhere">
-              {t("roadmaps.facts.productLead", {
-                name: shown.productLead ?? t("roadmaps.assignedLeads.none"),
-              })}
-              {productLeadChanged && <ChangedTag />}
-            </p>
-            <p className="text-body-xs text-muted-foreground">
-              {t("roadmaps.assignedLeads.panel.publicNote")}
-            </p>
-            {roadmap.canEdit && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={write.busy}
-                onClick={onEditDetails}
+          {publishing &&
+            current?.some((lead) => lead.personId === personId) && (
+              <p
+                id={publishingHint}
+                className="text-body-xs text-muted-foreground"
               >
-                {t("roadmaps.editDetails")}
-              </Button>
+                {t("roadmaps.assignedLeads.panel.publishing")}
+              </p>
             )}
-          </section>
-          {question && (
-            <UnassignLeadQuestion
-              lead={question.lead}
-              self={question.lead.personId === personId}
-              editsAny={editsAny}
-              title={shown.title}
-              others={(current ?? []).filter(
-                (lead) => lead.personId !== question.lead.personId,
-              )}
-              pendingCount={pendingCount}
-              busy={write.busy}
-              onConfirm={unassign}
-              onClose={() => {
-                setQuestion(null)
-              }}
-              finalFocus={() =>
-                question.from?.isConnected
-                  ? question.from
-                  : (messageRef.current ?? true)
-              }
-            />
+          <p className="text-body-xs text-muted-foreground">
+            {t(
+              manageAll
+                ? "roadmaps.assignedLeads.panel.adminNote"
+                : "roadmaps.assignedLeads.panel.leadNote",
+            )}
+          </p>
+        </section>
+        {current !== undefined && leads.assignable && (
+          <AssignLeadForm
+            manageAll={manageAll}
+            candidates={candidates}
+            noneEligible={leads.assignable.length === 0}
+            chosen={candidate ? chosen : ""}
+            busy={write.busy}
+            onChoose={(personId) => {
+              setChosen(personId)
+              setResult(null)
+            }}
+            onAssign={assign}
+          />
+        )}
+        <section
+          aria-labelledby={`${baseId}-public`}
+          className="mt-2 flex flex-col items-start gap-2 border-t pt-4"
+        >
+          <h3 id={`${baseId}-public`} className="font-bold">
+            {t("roadmaps.assignedLeads.panel.publicHeading")}
+          </h3>
+          <p className="flex flex-wrap items-center gap-2 wrap-anywhere">
+            {t("roadmaps.facts.productLead", {
+              name: shown.productLead ?? t("roadmaps.assignedLeads.none"),
+            })}
+            {productLeadChanged && <ChangedTag />}
+          </p>
+          <p className="text-body-xs text-muted-foreground">
+            {t("roadmaps.assignedLeads.panel.publicNote")}
+          </p>
+          {roadmap.canEdit && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={write.busy}
+              onClick={onEditDetails}
+            >
+              {t("roadmaps.editDetails")}
+            </Button>
           )}
-        </DialogBody>
-        <DialogFooter>
-          <DialogClose variant="default" disabled={write.busy}>
-            {t("roadmaps.assignedLeads.panel.done")}
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </section>
+        {question && (
+          <UnassignLeadQuestion
+            lead={question.lead}
+            self={question.lead.personId === personId}
+            editsAny={editsAny}
+            title={shown.title}
+            others={(current ?? []).filter(
+              (lead) => lead.personId !== question.lead.personId,
+            )}
+            pendingCount={pendingCount}
+            busy={write.busy}
+            onConfirm={unassign}
+            onClose={() => {
+              setQuestion(null)
+            }}
+            finalFocus={() =>
+              question.from?.isConnected
+                ? question.from
+                : (messageRef.current ?? true)
+            }
+          />
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose variant="default" disabled={write.busy}>
+          {t("roadmaps.assignedLeads.panel.done")}
+        </DialogClose>
+      </DialogFooter>
+    </SidePanel>
   )
 }
 

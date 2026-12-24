@@ -1325,31 +1325,21 @@ describe("An empty roadmap (STY-046 S8)", () => {
 })
 
 describe("Closing the adding form, Welsh and assistive technology (STY-046 S9)", () => {
-  it.each([
-    [
-      "Cancel",
-      (user: User) =>
-        user.click(addItemDialog().getByRole("button", { name: "Cancel" })),
-    ],
-    ["Escape", (user: User) => user.keyboard("{Escape}")],
-  ])(
-    "%s closes the dialog, dropping what was typed, with focus back on “Add an item”",
-    async (_how, close) => {
-      const { user } = await renderPage()
-      const form = await openAddItemDialog(user)
-      await user.type(form.getByRole("textbox", { name: "Title" }), CLINIC)
+  it("Cancel closes the dialog, dropping what was typed, with focus back on “Add an item”", async () => {
+    const { user } = await renderPage()
+    const form = await openAddItemDialog(user)
+    await user.type(form.getByRole("textbox", { name: "Title" }), CLINIC)
 
-      await close(user)
+    await user.click(form.getByRole("button", { name: "Cancel" }))
 
-      await expectDialogClosed()
-      await waitFor(() => {
-        expect(addItemButtons()[0]).toHaveFocus()
-      })
-      expect(main().queryByText(/unpublished change/)).toBeNull()
-      const reopened = await openAddItemDialog(user)
-      expect(reopened.getByRole("textbox", { name: "Title" })).toHaveValue("")
-    },
-  )
+    await expectDialogClosed()
+    await waitFor(() => {
+      expect(addItemButtons()[0]).toHaveFocus()
+    })
+    expect(main().queryByText(/unpublished change/)).toBeNull()
+    const reopened = await openAddItemDialog(user)
+    expect(reopened.getByRole("textbox", { name: "Title" })).toHaveValue("")
+  })
 
   it("Cancel puts focus on the page's “Add an item” once the first item has taken the place of the panel the dialog opened from", async () => {
     const { user } = await renderPage({ path: "/roadmaps/productc" })

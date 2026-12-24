@@ -27,12 +27,13 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - **An E2E spec that needs a roadmap with other items, or none, uses `withTabItems`**
   (`apps/editor/tests/e2e/fixtures/fake-sheets.ts`), or `withTabRows` for a tab's whole rows: it
   does not map over `EXAMPLE_SPREADSHEET` itself.
-- **A dialog's closing and focus rules are `FormDialog`'s**, and a form's fields are
+- **A form panel's closing and focus rules are `SidePanel`'s**
+  (`apps/editor/src/components/layout/side-panel.tsx`, STY-078), and a form's fields are
   `FormField`, `ChoiceField` and `FixedField`: STY-041's _Contract for dependents_
-  (archived) says how each is used. A new dialog passes its form to `FormDialog`; it
-  does not handle Escape, a click outside or focus itself.
+  (archived) says how each is used. A new form goes in a `SidePanel`; it does
+  not handle Escape, a click outside or focus itself.
 - **`EditForm` is always a dialog's form** (STY-044): its buttons are the dialog's
-  footer, and it leaves Escape and the first focus to `FormDialog`. A form that focuses
+  footer, and it leaves Escape and the first focus to `SidePanel`. A form that focuses
   a field as it mounts moves focus before the dialog has noted what opened it, and
   closing then returns focus nowhere; only a form drawn in a dialog already open, as
   after "Add and start another", takes focus itself (`takesFocus`). A field that uses
@@ -42,13 +43,13 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   an item with nothing in it: a field added to one is in the other. `EditForm` takes
   what differs: the buttons' names and a second button, and a note. No field is
   required but one that says so (`required`), a title included.
-- **A dialog is given its `opener`**, the ref of the control that opens it
-  (`FormDialog`, `RoadmapDialog`): Safari leaves a clicked button unfocused, so the
-  dialog can't find it by where focus was. A test clicks without focusing
-  (`fireEvent.click`) to show it. `opener` is required, so the type check names a dialog
-  that gives none. "Add a roadmap" falls back to the button beside Refresh when a read
-  removes the empty panel's; the item dialog to the page's "Add an item" once what
-  opened it has gone (`firstMounted`, STY-081).
+- **A side panel is given its `finalFocus`**, the ref of the control that opens it, or a
+  function that reads it (`SidePanel`, `RoadmapDialog`): Safari leaves a clicked button
+  unfocused, so the panel can't find it by where focus was. A test clicks without
+  focusing (`fireEvent.click`) to show it. `finalFocus` is required, so the type check
+  names a panel that gives none. "Add a roadmap" falls back to the button beside Refresh
+  when a read removes the empty panel's; the item dialog to the page's "Add an item"
+  once what opened it has gone (`firstMounted`, STY-081).
 - **A read can land while a dialog is open**, and drop or change what the dialog
   lists, what opened it or what it will send: each dialog, and each thing one comes to
   show, gets a test of that read, written with it and not left to review. Nothing

@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { chooseFromAccountMenu, openAccountMenu } from "./fixtures/account-menu"
 import {
   askToRemove,
   clickOutside,
@@ -18,17 +17,16 @@ import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { escapeFrom, tabTo } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"
 import { LONGEST_TITLE } from "./fixtures/long-fields"
-import { focusColours, indicatorOf, useDialog } from "./fixtures/look"
+import { focusColours, indicatorOf } from "./fixtures/look"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
- * Where a form opens and what of it stays in view. The item and roadmap forms open along
- * the right of the screen, unless a Product Lead chose "Edit in a dialog" in the account
- * menu (STY-077, STY-083), and rise from the foot on a phone. Either keeps its title,
- * its close button and its buttons in view while its form scrolls (STY-076), where there
- * is room: a screen at least 640px wide and 500px tall; narrower or shorter it scrolls as
- * one piece. A click outside a form does nothing (STY-068). Geometry, so one run at each
- * size, in English and the light theme (CHO-014).
+ * Where a form opens and what of it stays in view. The item and roadmap forms open in
+ * a side panel along the right of the screen (STY-077, STY-078), and rise from the foot on
+ * a phone. The panel keeps its title, its close button and its buttons in view while its
+ * form scrolls (STY-076), where there is room: a screen at least 640px wide and 500px
+ * tall; narrower or shorter it scrolls as one piece. A click outside a form does nothing
+ * (STY-068). Geometry, so one run at each size, in English and the light theme (CHO-014).
  */
 
 const ITEM = "Card being explored"
@@ -80,43 +78,8 @@ function scrolls(locator: Locator): Promise<boolean> {
   )
 }
 
-test.describe("where a form opens, with reduced motion (STY-077, STY-083)", () => {
+test.describe("where a form opens, with reduced motion (STY-077)", () => {
   test.use({ reducedMotion: "reduce" })
-
-  test("the account menu offers the dialog, and the way back, and the choice survives a reload (S1, S2, S3, S4)", async ({
-    page,
-  }) => {
-    await page.setViewportSize(LAPTOP)
-    await openProductA(page)
-    const panel = await openEditItemDialog(page, ITEM)
-    await expectPanel(page, panel)
-    await escapeFrom(panel)
-    const menu = await openAccountMenu(page)
-    await expect(
-      menu.getByRole("menuitem", { name: "Edit in a side panel" }),
-    ).toHaveCount(0)
-
-    await menu.getByRole("menuitem", { name: "Edit in a dialog" }).click()
-
-    await expect(menu).toBeHidden()
-    await expect(
-      page.getByRole("banner").getByRole("button", { name: "Account" }),
-    ).toBeFocused()
-    await page.reload()
-    await connect(page)
-    await expect(
-      page.getByRole("heading", { level: 3, name: ITEM }),
-    ).toBeVisible()
-    const dialog = await openEditItemDialog(page, ITEM)
-    const { box, size } = await panelBox(page, dialog)
-    expect(box.right).toBeLessThan(size.width)
-    expect(box.height).toBeLessThan(size.height)
-    await escapeFrom(dialog)
-
-    await chooseFromAccountMenu(page, "Edit in a side panel")
-
-    await expectPanel(page, await openEditItemDialog(page, ITEM))
-  })
 
   test("on a laptop, an item's form is a panel along the right with its title, close button and buttons in view while its fields scroll (S2, STY-076 S1)", async ({
     page,
@@ -316,7 +279,7 @@ test.describe("where a form opens, with reduced motion (STY-077, STY-083)", () =
   })
 })
 
-// FormDialog holds every form: one form's run holds them all.
+// Every side panel closes by `SidePanel`'s rules: one panel's run holds them all.
 test("a click outside the item's form does nothing, and its close button closes it, focus back on Edit (STY-068 S2, S3)", async ({
   page,
 }) => {
@@ -544,29 +507,26 @@ test("on the smallest pinned screen, the add-item form keeps its buttons in view
   }
 })
 
-for (const surface of ["side panel", "dialog"] as const) {
-  test(`on the smallest pinned screen, the add-item ${surface} stays put when its buttons are scrolled into view (DEF-026)`, async ({
-    page,
-  }) => {
-    // A scroll into view, as a click's retry makes, scrolls each box around its target:
-    // the pinned popup is none, or its title would leave the screen (DEF-026).
-    if (surface === "dialog") await useDialog(page)
-    await page.setViewportSize({ width: 640, height: 500 })
-    await openProductA(page)
-    const dialog = await openAddItemDialog(page)
-    const cancel = dialog.getByRole("button", { name: "Cancel" })
-    const parts = [
-      dialog.getByRole("heading", { name: "Add an item" }),
-      cornerClose(dialog),
-      dialog.getByRole("button", { name: "Add item", exact: true }),
-      cancel,
-    ]
+test("on the smallest pinned screen, the add-item side panel stays put when its buttons are scrolled into view (DEF-026)", async ({
+  page,
+}) => {
+  // A scroll into view, as a click's retry makes, scrolls each box around its target:
+  // the pinned popup is none, or its title would leave the screen (DEF-026).
+  await page.setViewportSize({ width: 640, height: 500 })
+  await openProductA(page)
+  const dialog = await openAddItemDialog(page)
+  const cancel = dialog.getByRole("button", { name: "Cancel" })
+  const parts = [
+    dialog.getByRole("heading", { name: "Add an item" }),
+    cornerClose(dialog),
+    dialog.getByRole("button", { name: "Add item", exact: true }),
+    cancel,
+  ]
 
-    for (const block of ["start", "center", "end"] as const) {
-      await cancel.evaluate((button, at) => {
-        button.scrollIntoView({ block: at })
-      }, block)
-      for (const part of parts) expect(await isInView(page, part)).toBe(true)
-    }
-  })
-}
+  for (const block of ["start", "center", "end"] as const) {
+    await cancel.evaluate((button, at) => {
+      button.scrollIntoView({ block: at })
+    }, block)
+    for (const part of parts) expect(await isInView(page, part)).toBe(true)
+  }
+})

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react"
 
+import type { SidePanelProps } from "@/components/layout/side-panel"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import type { EditRoadmapFormProps } from "../dialogs/edit-roadmap-form"
-import type { FormDialogProps } from "../dialogs/form-dialog"
 import { editRoadmap, type RoadmapValues } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 
@@ -11,7 +11,7 @@ import { usePendingChangesStore } from "./pending-changes-context"
 export interface RoadmapEdit {
   /** What `RoadmapDialog` takes. */
   readonly dialog: Pick<EditRoadmapFormProps, "roadmap" | "onDone"> &
-    Pick<FormDialogProps, "open" | "onClose" | "opener">
+    Pick<SidePanelProps, "open" | "onClose" | "finalFocus">
   /** Opens the dialog; `from` is the control pressed, where focus returns as it closes. */
   readonly open: (from: HTMLElement | null) => void
 }
@@ -53,7 +53,7 @@ export function useRoadmapEdit(roadmap: Roadmap, shown: Roadmap): RoadmapEdit {
         close()
       },
       onClose: close,
-      opener: openerRef,
+      finalFocus: openerRef,
     },
     open: (from) => {
       openerRef.current = from

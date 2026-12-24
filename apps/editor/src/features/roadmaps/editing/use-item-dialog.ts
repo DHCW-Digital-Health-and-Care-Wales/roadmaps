@@ -202,7 +202,7 @@ export function useItemDialog({
   }
 
   // An empty roadmap's Add button can disappear while the dialog is open.
-  const opener =
+  const finalFocus =
     opening?.form === "add" && opening.addedKey === null
       ? firstMounted(opening.from, addItemButton)
       : cardOpenerRef
@@ -236,7 +236,7 @@ export function useItemDialog({
   return {
     drawn:
       opening && props
-        ? { key: opening.count, props: { ...props, opener } }
+        ? { key: opening.count, props: { ...props, finalFocus } }
         : null,
     canAdd,
     cardAt,

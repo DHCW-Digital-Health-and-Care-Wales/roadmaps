@@ -7,7 +7,7 @@ Primitives are Base UI (ADR-005): there is no `asChild` and no `@radix-ui/*`. Wh
 - Replace a part's element with `render`; wrap a trigger in no extra element.
 - Apply it to every trigger, close and link part (`DropdownMenuTrigger`, `TooltipTrigger`, `CollapsibleTrigger`, `SheetTrigger`, `SheetClose`, `DialogClose`).
 - `Button` and `Badge` take `render` too.
-- The editor's dialogs have no trigger part: `FormDialog` opens a controlled `Dialog` from its `opener`, so focus returns to it.
+- The editor's dialogs have no trigger part: `SidePanel` is a controlled `Dialog` given its `finalFocus`, the control that opened it, so focus returns to it.
 
 ```tsx
 <DropdownMenuTrigger render={<Button variant="secondary" />}>

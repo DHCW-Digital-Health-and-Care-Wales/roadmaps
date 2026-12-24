@@ -1,8 +1,10 @@
 import { CircleCheckIcon } from "lucide-react"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { SidePanel, type SidePanelProps } from "@/components/layout/side-panel"
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { ItemValues } from "@/domain/roadmap/roadmap-changes"
 import {
   isRoadmapPlacement,
@@ -12,7 +14,6 @@ import {
 import { ContentText } from "../components/content-text"
 import { blankItem } from "../editing/pending-changes"
 import type { PublishAction } from "../editing/pending-changes-store"
-import { FormDialog, type FormDialogProps } from "./form-dialog"
 import { ItemForm, type ItemFormProps } from "./item-form"
 
 /** What follows adding an item: the dialog closes, or its form empties for the next. */
@@ -39,41 +40,42 @@ type EditingItem = Pick<ItemFormProps, "opened" | "item" | "onDone">
 
 export type ItemDialogProps = (AddingItems | EditingItem) &
   Pick<ItemFormProps, "tagsInUse" | "organisations"> &
-  Pick<FormDialogProps, "open" | "onClose" | "opener">
+  Pick<SidePanelProps, "open" | "onClose" | "finalFocus">
 
 /**
  * The item dialog (EPC-011): the one place an item is added and edited. Given an
  * `item` it edits it (STY-044); given none it adds one, or several (STY-046). It closes
- * as `FormDialog` sets.
+ * as `SidePanel` sets.
  */
 export function ItemDialog({
   open,
   onClose,
-  opener,
+  finalFocus,
   tagsInUse,
   organisations,
   ...form
 }: ItemDialogProps) {
   const { t } = useTranslation()
+  const titleId = useId()
+  const fields = { labelledBy: titleId, tagsInUse, organisations }
   const editing = "item" in form
   return (
-    <FormDialog
-      open={open}
-      title={t(
-        editing ? "roadmaps.edit.itemHeading" : "roadmaps.edit.addItem.title",
+    <SidePanel open={open} onClose={onClose} finalFocus={finalFocus}>
+      <DialogHeader>
+        <DialogTitle id={titleId}>
+          {t(
+            editing
+              ? "roadmaps.edit.itemHeading"
+              : "roadmaps.edit.addItem.title",
+          )}
+        </DialogTitle>
+      </DialogHeader>
+      {editing ? (
+        <ItemForm {...fields} {...form} />
+      ) : (
+        <AddItemForms {...fields} {...form} />
       )}
-      onClose={onClose}
-      opener={opener}
-    >
-      {(labelledBy) => {
-        const fields = { labelledBy, tagsInUse, organisations }
-        return editing ? (
-          <ItemForm {...fields} {...form} />
-        ) : (
-          <AddItemForms {...fields} {...form} />
-        )
-      }}
-    </FormDialog>
+    </SidePanel>
   )
 }
 

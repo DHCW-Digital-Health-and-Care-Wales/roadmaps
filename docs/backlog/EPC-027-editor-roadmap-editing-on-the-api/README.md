@@ -306,20 +306,20 @@ For Tenant Admin shared-lists management, with
 [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
 (2026-12-21) and [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
 (unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`)
-done, complete `EPC-019`'s
-`STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel
-across Sheets and API modes and ships top section tabs and `PinnedFoot` outcome notices, with no
-new API need; `STY-274` follows `STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired
-`PATCH /families` Welsh support and `GET /families/{familyId}/usage`), introducing the API-only
-`TenantListsAdminRepository` port and the reusable list controls; `STY-245` follows `CHO-143`,
-`STY-242` and `STY-274`, extending that port; `STY-246` follows `CHO-143`, `STY-243` and
-`STY-274` (hard) and prefers `STY-245` so both share that port; `STY-275` follows `STY-246` and
-adds `Change`; `STY-271` follows `STY-244`, `STY-245` and `STY-246` (preferring `STY-275`) so
-retired-reference reads, edit forms, conflict review and item-named `not-listed` notices ship
-first; `STY-247` follows `STY-244`, `STY-245`, `STY-275` and `STY-271`; `STY-276` follows
-`STY-247`; `STY-253` (organisation-wide tag
-suggestions) follows `EPC-026`'s `STY-252` (hard) and `CHO-082` (preferred order), both done, and is
-independent of `STY-248`.
+and `EPC-019`'s `STY-078` (the shared `SidePanel` shell) done, `STY-248` moves
+`FamiliesSection` onto the side panel across Sheets and API modes and ships top section
+tabs and `PinnedFoot` outcome notices, with no new API need; `STY-274` follows
+`STY-248`, `CHO-143` and `EPC-026`'s `STY-273` (paired `PATCH /families` Welsh support
+and `GET /families/{familyId}/usage`), introducing the API-only
+`TenantListsAdminRepository` port and the reusable list controls; `STY-245` follows
+`CHO-143`, `STY-242` and `STY-274`, extending that port; `STY-246` follows `CHO-143`,
+`STY-243` and `STY-274` (hard) and prefers `STY-245` so both share that port; `STY-275`
+follows `STY-246` and adds `Change`; `STY-271` follows `STY-244`, `STY-245` and
+`STY-246` (preferring `STY-275`) so retired-reference reads, edit forms, conflict review
+and item-named `not-listed` notices ship first; `STY-247` follows `STY-244`, `STY-245`,
+`STY-275` and `STY-271`; `STY-276` follows `STY-247`; `STY-253` (organisation-wide tag
+suggestions) follows `EPC-026`'s `STY-252` (hard) and `CHO-082` (preferred order), both
+done, and is independent of `STY-248`.
 Remaining post-parity
 `EPC-027` stories
 continue interleaving with

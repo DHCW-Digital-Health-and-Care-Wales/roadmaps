@@ -6,7 +6,6 @@ import {
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { EditSurfaceMenuItem } from "@/components/edit-surface/edit-surface-menu-item"
 import { ThemeMenuItem } from "@/components/theme/theme-menu-item"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,8 +30,8 @@ import { roleName } from "../role-name"
 import { SignInAgainLink } from "./sign-in-again-link"
 
 /**
- * The header's menu of what a Product Lead seldom changes: the theme, where the forms
- * open, and the session's one action, Disconnect while connected, otherwise Connect
+ * The header's menu of what a Product Lead seldom changes: the theme and the
+ * session's one action, Disconnect while connected, otherwise Connect
  * (Reconnect after expiry). The state itself is not shown: only a session that needs
  * action asks for it (STY-056 D3). It stays on screen as the session changes, so focus is
  * never lost with its item.
@@ -65,7 +64,6 @@ function SheetsAccountMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         <ThemeMenuItem />
-        <EditSurfaceMenuItem />
         <DropdownMenuSeparator />
         <SessionMenuItem
           onDisconnect={() => {
@@ -110,8 +108,8 @@ function SessionMenuItem({ onDisconnect }: SessionMenuItemProps) {
 /**
  * API mode's account menu (STY-109 Design 1A, D19): always in the header. Signed in, its
  * trigger names the person (in full from `lg`, the 375px trigger staying an icon, D5) and
- * it shows their organisation and role, the Account page, the theme, where the forms open
- * and Sign out, or, once the session has expired, Sign in again in a new tab beside it.
+ * it shows their organisation and role, the Account page, the theme and
+ * Sign out, or, once the session has expired, Sign in again in a new tab beside it.
  * Signed out, it holds the theme alone.
  */
 function ApiAccountMenu() {
@@ -157,7 +155,6 @@ function ApiAccountMenu() {
           </DropdownMenuItem>
         )}
         <ThemeMenuItem />
-        {session && <EditSurfaceMenuItem />}
         {session && (
           <>
             <DropdownMenuSeparator />

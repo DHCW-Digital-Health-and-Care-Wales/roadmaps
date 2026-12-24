@@ -33,8 +33,8 @@ at the expected control, without a stranded backdrop or scroll lock
 ## Open questions
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
-  (a) moves overlays. [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
-  settled on the right-hand side panel (`STY-078`, `Proposed`).
+  (a) moves overlays. [EPC-019](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
+  settled on the right-hand side panel (`STY-078`, Done).
 
 ## Decisions
 

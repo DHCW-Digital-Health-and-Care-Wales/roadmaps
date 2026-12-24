@@ -162,7 +162,7 @@ describe("a dialog's header that scrolls (CHO-026)", () => {
 
   it.each([
     ["its own", undefined, expect.stringMatching(/.+/)],
-    // A caller's id stays the title's, for whatever else it names (`FormDialog`).
+    // A caller's id stays the title's, for whatever else it names (`ItemDialog`).
     ["the caller's", "caller-title", "caller-title"],
   ])(
     "is a stop in the tab order, a region named by its title by %s id",

@@ -1,10 +1,10 @@
 # STY-078: Settle on one way to edit after the side-panel trial
 
-- **Status**: Proposed — grilled with the owner on 2026-12-22; settled `SidePanel` shell, `FormDialog` removal, uniform pointer-dismissal rule and edit-surface cleanup
+- **Status**: Done — delivered in the PR below; grilled with the owner on 2026-12-22
 - **Type**: Feature + Refactor + Copy
 - **Area**: Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-019-edit-panels-that-keep-their-buttons-in-view](README.md)
-- **Depends on**: [STY-077](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md) (hard, Done), [STY-083](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md) (hard, Done)
+- **Depends on**: [STY-077](STY-077-edit-in-a-side-panel.md) (hard, Done), [STY-083](STY-083-edit-in-a-side-panel-by-default.md) (hard, Done)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
@@ -100,4 +100,35 @@ Audited at `2b6c72903` (verified unchanged at `69124e8ab`):
 
 - Changing centred dialogs (`ConflictReviewDialog`, `RemovalDialog`, `SaveDraftDialog`, `PublishVersionDialog`, `UnpublishRoadmapDialog` and `AlertDialog`s).
 - Renaming `RoadmapDialog`, `ItemDialog` or `InvitationDialog` (D3).
-- Moving inline Product Family forms onto `SidePanel` ([STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
+- Moving inline Product Family forms onto `SidePanel` ([STY-248](../../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
+
+## Delivery
+
+The shared data source's format, what the editor writes to it and the public site are
+unchanged (`README.md`, _What the editor writes_). The API is unchanged too.
+
+### Departures
+
+- **S1 names `FormDialog`, which is gone**: the roadmap and item forms open in
+  `SidePanel` (S4, D3).
+- **S2's "settled per Q2"** is D5: an old stored value is left unread, and no code or test
+  names its key.
+
+### Contract for dependents
+
+- **`SidePanel`** (`apps/editor/src/components/layout/side-panel.tsx`) is every right-hand
+  panel's shell, with the props _Starting point_ gives. Its caller draws the
+  `DialogHeader` and `DialogTitle`, then a `DialogForm`, or a `DialogBody` and a
+  `DialogFooter`. `STY-248` adds `onOpenChangeComplete` (D7).
+- **`RoadmapDialog` and `ItemDialog` take `finalFocus`**, not `opener`.
+
+### Scenario evidence
+
+Paths are from `apps/editor/`.
+
+| Scenario | Held by                                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `tests/e2e/form-surface.spec.ts` (laptop, tall, phone and short-window tests)                                                                                                            |
+| S2 ✅    | `src/features/auth/components/account-menu.test.tsx` and `account-menu-api.test.tsx`; `tests/e2e/structure.spec.ts` (_the account menu, open_); `pnpm knip`                              |
+| S3 ✅    | `tests/e2e/accessibility.spec.ts`, `focus-indicator.spec.ts` and `form-surface.spec.ts`; before/after screenshots in the PR                                                              |
+| S4 ✅    | `src/components/layout/side-panel.test.tsx`; an outside click in `tests/e2e/form-surface.spec.ts` and `tests/e2e/api/snapshot-history-panel.spec.ts`; geometry in `form-surface.spec.ts` |

@@ -412,6 +412,7 @@ def organisation(  # noqa: PLR0913 - one keyword per field a test sets
     name_cy: str | None = None,
     national: bool = False,
     retired_at: datetime | None = None,
+    organisation_id: UUID | None = None,
 ) -> Organisation:
     """An organisation keyed by `key`, or its abbreviation in lower case.
 
@@ -431,6 +432,7 @@ def organisation(  # noqa: PLR0913 - one keyword per field a test sets
             national=national,
             retired_at=retired_at,
             created_at=SEED_TIME,
+            organisation_id=organisation_id,
         ),
     )
 

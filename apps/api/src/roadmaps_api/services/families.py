@@ -26,6 +26,7 @@ from roadmaps_api.services.list_changes import (
     ListFieldChange,
     canonical,
     listed,
+    on_the_wire,
     open_lists_change,
     refuse_conflicts,
     value_after,
@@ -52,7 +53,7 @@ class NewFamily:
             {
                 "op": "family.create",
                 "id": str(self.id),
-                "name": {"en": self.name.en, "cy": self.name.cy},
+                "name": on_the_wire(self.name),
                 "colour": self.colour,
             }
         )

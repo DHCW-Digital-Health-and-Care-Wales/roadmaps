@@ -7,31 +7,35 @@ access change is `test_access_change_races.py`'s; how a name gives a key is
 `tests/test_list_key.py`'s, and what the models refuse `tests/test_category_request.py`'s.
 """
 
-import threading
 import uuid
-from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Annotated, Any, Final, Protocol
+from typing import Any, Final, Protocol
 
 import httpx2
 import pytest
-from fastapi import Header
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
-from roadmaps_api.authz import (
-    PERSON_ASSERTION_HEADER,
-    AuthenticatedPrincipal,
-    ShippedRoleKey,
-    get_current_principal,
-)
-from roadmaps_api.models import Category, ChangeSet, ChangeSummary, Snapshot, TenantScope
+from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.models import Category
 from roadmaps_api.services import categories as categories_service
 from tests import harness, seeding
+from tests.list_writes import (
+    IDEMPOTENCY_CONFLICT,
+    NOT_FOUND,
+    Answer,
+    answer,
+    asserted_principal,
+    race,
+    refusal,
+    retire_entry,
+    signed_off,
+    write_headers,
+    written,
+)
 from tests.seeding import SEED_TIME
-from tests.support import SAME_ORIGIN_HEADERS, canonical_hash, make_principal, make_settings
+from tests.support import canonical_hash, make_settings
 
 CATEGORIES: Final = "/api/v1/tenants/alpha/categories"
 SUBMITTED: Final = "submitted-value-never-echoed"
@@ -79,17 +83,10 @@ def env(
         )
 
 
-def _asserted_principal(
-    person_id: Annotated[uuid.UUID, Header(alias=PERSON_ASSERTION_HEADER)],
-) -> AuthenticatedPrincipal:
-    """Signs in whom the request names, so two people may write at once."""
-    return make_principal(person_id)
-
-
 @pytest.fixture
 def client(database_url: str) -> Iterator[TestClient]:
     app = create_app(make_settings(database_url))
-    app.dependency_overrides[get_current_principal] = _asserted_principal
+    app.dependency_overrides[get_current_principal] = asserted_principal
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
 
@@ -103,14 +100,6 @@ class Send(Protocol):
         key: uuid.UUID | str | None = None,
         person_id: uuid.UUID | None = None,
     ) -> httpx2.Response: ...
-
-
-def _headers(person_id: uuid.UUID, key: uuid.UUID | str) -> dict[str, str]:
-    return {
-        **SAME_ORIGIN_HEADERS,
-        PERSON_ASSERTION_HEADER: str(person_id),
-        "Idempotency-Key": str(key),
-    }
 
 
 @pytest.fixture
@@ -127,7 +116,7 @@ def send(client: TestClient, env: CategoriesFixture) -> Send:
         key: uuid.UUID | str | None = None,
         person_id: uuid.UUID | None = None,
     ) -> httpx2.Response:
-        headers = _headers(person_id or env.admin, key or uuid.uuid4())
+        headers = write_headers(person_id or env.admin, key or uuid.uuid4())
         if category_id is None:
             return client.post(CATEGORIES, headers=headers, json=body)
         return client.patch(f"{CATEGORIES}/{category_id}", headers=headers, json=body)
@@ -142,26 +131,6 @@ def _new_category(**fields: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON value
 def _rename(base_en: str, value_en: str, cy: str | None = "Nyrsio") -> dict[str, Any]:
     """A change from one English name to another, the Welsh one left as it is."""
     return {"name": {"base": {"en": base_en, "cy": cy}, "value": {"en": value_en, "cy": cy}}}
-
-
-@dataclass(frozen=True)
-class Written:
-    change_sets: int
-    lists_revision: int
-    categories: tuple[tuple[object, ...], ...]
-
-
-def _written(worker_database: str, tenant_id: uuid.UUID) -> Written:
-    """What a write leaves in the database: change sets and categories anywhere."""
-    with harness.admin_session(worker_database) as session:
-        return Written(
-            change_sets=session.scalar(select(func.count()).select_from(ChangeSet)) or 0,
-            lists_revision=session.get_one(TenantScope, (tenant_id, "lists")).revision,
-            categories=tuple(
-                (c.id, c.key, c.position, c.name_en, c.name_cy, c.updated_at)
-                for c in session.scalars(select(Category).order_by(Category.id))
-            ),
-        )
 
 
 def _category(worker_database: str, category_id: uuid.UUID | str) -> Category:
@@ -180,73 +149,19 @@ def _stored(worker_database: str, env: CategoriesFixture, en: str, cy: str | Non
         return category_id
 
 
-def _retire(worker_database: str, env: CategoriesFixture, category_id: uuid.UUID) -> None:
-    with harness.admin_session(worker_database) as session:
-        with seeding.lists_change_set(session, env.alpha, f"retire-{category_id}"):
-            session.get_one(Category, category_id).retired_at = SEED_TIME
-            session.flush()
-        session.commit()
-
-
-def _signed_off(
-    worker_database: str, env: CategoriesFixture
-) -> tuple[ChangeSet, Snapshot, list[tuple[object, ...]]]:
-    """The last change set a person made, its snapshot, and its summaries in field order."""
-    with harness.admin_session(worker_database) as session:
-        change_set = session.scalars(
-            select(ChangeSet)
-            .where(ChangeSet.tenant_id == env.alpha, ChangeSet.actor_kind == "person")
-            .order_by(ChangeSet.revision.desc())
-            .limit(1)
-        ).one()
-        snapshot = session.scalars(
-            select(Snapshot).where(Snapshot.change_set_id == change_set.id)
-        ).one()
-        summaries = session.scalars(
-            select(ChangeSummary)
-            .where(ChangeSummary.change_set_id == change_set.id)
-            .order_by(ChangeSummary.field)
-        )
-        return (
-            change_set,
-            snapshot,
-            [
-                (s.entity_type, s.entity_id, s.action, s.field, s.old_value, s.new_value)
-                for s in summaries
-            ],
-        )
-
-
-type Answer = tuple[int, dict[str, Any]]
-
-
-def _refusal(status: int, code: str, detail: str, **params: object) -> Answer:
-    return status, {"detail": detail, "code": code, "params": params}
-
-
-NOT_FOUND: Final = _refusal(404, "request.not_found", "Nothing is found at this path.")
-NAME_TAKEN: Final = _refusal(409, "category.name_taken", "This category name is already in use.")
-LIMIT_REACHED: Final = _refusal(
+NAME_TAKEN: Final = refusal(409, "category.name_taken", "This category name is already in use.")
+LIMIT_REACHED: Final = refusal(
     409, "category.limit_reached", "This tenant has too many categories to add another."
-)
-IDEMPOTENCY_CONFLICT: Final = _refusal(
-    409,
-    "request.idempotency_conflict",
-    "This request's key or id was already used for another request.",
 )
 
 
 def _conflict(current: dict[str, str | None]) -> Answer:
-    return _refusal(
+    return refusal(
         409,
         "category.conflict",
         "This category was changed by someone else.",
         conflicts=[{"field": "name", "current": current}],
     )
-
-
-def _answer(response: httpx2.Response) -> Answer:
-    return response.status_code, response.json()
 
 
 # S1: adding a category.
@@ -256,7 +171,7 @@ def test_an_admin_adds_a_category_last_in_a_signed_off_lists_change_set(
     send: Send, env: CategoriesFixture, worker_database: str
 ) -> None:
     category_id, key = str(uuid.uuid7()), uuid.uuid4()
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
 
     response = send(
         {"id": category_id, "name": {"en": " Môn &  Rural Care ", "cy": "\u3000Gofal\tGwledig"}},
@@ -264,12 +179,12 @@ def test_an_admin_adds_a_category_last_in_a_signed_off_lists_change_set(
     )
 
     name = {"en": "Môn & Rural Care", "cy": "Gofal Gwledig"}
-    assert _answer(response) == (201, {"id": category_id, "name": name})
+    assert answer(response) == (201, {"id": category_id, "name": name})
     assert "location" not in response.headers
     category = _category(worker_database, category_id)
     assert (category.tenant_id, category.retired_at) == (env.alpha, None)
     assert (category.key, category.position) == ("mon-rural-care", 8)
-    change_set, snapshot, summaries = _signed_off(worker_database, env)
+    change_set, snapshot, summaries = signed_off(worker_database, env.alpha)
     assert (
         change_set.scope,
         change_set.kind,
@@ -316,7 +231,7 @@ def test_a_tenant_s_first_category_is_first_in_order(
 
     response = client.post(
         "/api/v1/tenants/empty/categories",
-        headers=_headers(env.admin, uuid.uuid4()),
+        headers=write_headers(env.admin, uuid.uuid4()),
         json=_new_category(),
     )
 
@@ -328,15 +243,15 @@ def test_a_name_in_use_is_refused_and_nothing_is_kept(
     send: Send, env: CategoriesFixture, worker_database: str
 ) -> None:
     other = _stored(worker_database, env, "Another", None)
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
 
     # An active category's and a retired one's, each folded and the second collapsed.
     for name_en in (" NURSING ", "old \u00a0 CATEGORY"):
         added = send(_new_category(name={"en": name_en}))
         renamed = send(_rename("Another", name_en, cy=None), category_id=other)
-        assert (_answer(added), _answer(renamed)) == (NAME_TAKEN, NAME_TAKEN)
+        assert (answer(added), answer(renamed)) == (NAME_TAKEN, NAME_TAKEN)
 
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Category) == before
 
 
 def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
@@ -345,7 +260,7 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
     key = uuid.uuid4()
     body = _new_category()
     assert send(body, key=key).status_code == 201
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
     other = {"name": {"en": "Other name"}}
     # No name is checked before the id, so no answer tells whose an id is.
     taken = {"name": {"en": "Nursing"}}
@@ -364,9 +279,9 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
         "another tenant's id with a name in use": send(_new_category(id=elsewhere, **taken)),
     }
 
-    answers = {name: _answer(refusal) for name, refusal in refusals.items()}
+    answers = {name: answer(refused) for name, refused in refusals.items()}
     assert answers == dict.fromkeys(refusals, IDEMPOTENCY_CONFLICT)
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Category) == before
 
 
 def test_a_tenant_adds_categories_to_its_limit_retired_ones_counted_and_no_further(
@@ -376,14 +291,14 @@ def test_a_tenant_adds_categories_to_its_limit_retired_ones_counted_and_no_furth
     monkeypatch.setattr(categories_service, "MAX_CATEGORIES", 3)
     last, key = _new_category(), uuid.uuid4()
     assert send(last, key=key).status_code == 201
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
 
     refused = send(_new_category(name={"en": "One too many"}))
     replay = send(last, key=key)
 
-    assert _answer(refused) == LIMIT_REACHED
-    assert _answer(replay) == (201, last)
-    assert _written(worker_database, env.alpha) == before
+    assert answer(refused) == LIMIT_REACHED
+    assert answer(replay) == (201, last)
+    assert written(worker_database, env.alpha, Category) == before
     # Past its limit, as an import may leave it, a category is still renamed.
     monkeypatch.setattr(categories_service, "MAX_CATEGORIES", 2)
     assert send(_rename("Nursing", "Nurses"), category_id=env.category).status_code == 200
@@ -408,11 +323,11 @@ def test_an_admin_renames_a_category_keeping_its_key_position_and_welsh_name(
     response = send(_rename("Nursing", " Community  Nursing "), category_id=env.category)
 
     name = {"en": "Community Nursing", "cy": "Nyrsio"}
-    assert _answer(response) == (200, {"id": str(env.category), "name": name})
+    assert answer(response) == (200, {"id": str(env.category), "name": name})
     category = _category(worker_database, env.category)
     assert (category.key, category.position) == ("nursing", 3)
     assert category.updated_at > SEED_TIME
-    change_set, snapshot, summaries = _signed_off(worker_database, env)
+    change_set, snapshot, summaries = signed_off(worker_database, env.alpha)
     assert change_set.request_hash == canonical_hash(
         {
             "op": "category.update",
@@ -440,10 +355,10 @@ def test_a_welsh_name_is_set_changed_and_cleared_beside_an_english_one_left_as_s
         )
 
         name = {"en": en, "cy": value}
-        assert _answer(response) == (200, {"id": str(category_id), "name": name})
+        assert answer(response) == (200, {"id": str(category_id), "name": name})
         category = _category(worker_database, category_id)
         assert (category.name_en, category.name_cy) == (en, value)
-        _change_set, _snapshot, summaries = _signed_off(worker_database, env)
+        _change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
         assert summaries == [("category", category_id, "changed", "name_cy", base, value)]
 
 
@@ -458,7 +373,7 @@ def test_an_english_rename_leaves_a_welsh_name_no_new_name_could_be_as_it_is_sto
     assert response.status_code == 200, response.text
     category = _category(worker_database, category_id)
     assert (category.name_en, category.name_cy) == ("Shared Record", name_cy)
-    _change_set, _snapshot, summaries = _signed_off(worker_database, env)
+    _change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
     assert [summary[3] for summary in summaries] == ["name_en"]
 
 
@@ -473,22 +388,22 @@ def test_a_replay_answers_the_category_as_it_is_now_until_it_is_retired(
     assert send(rename, category_id=category_id, key=rename_key).status_code == 200
     # Renamed again since: as new requests, each would be refused.
     assert send(_rename("Midwives", "Matrons"), category_id=category_id).status_code == 200
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
 
     def replays() -> tuple[Answer, Answer]:
         return (
-            _answer(send(body, key=add_key)),
-            _answer(send(rename, category_id=category_id, key=rename_key)),
+            answer(send(body, key=add_key)),
+            answer(send(rename, category_id=category_id, key=rename_key)),
         )
 
     now = body | {"name": {"en": "Matrons", "cy": "Nyrsio"}}
     assert replays() == ((201, now), (200, now))
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Category) == before
     # The key replays only on the category it renamed.
     elsewhere = send(rename, category_id=env.category, key=rename_key)
-    assert _answer(elsewhere) == IDEMPOTENCY_CONFLICT
+    assert answer(elsewhere) == IDEMPOTENCY_CONFLICT
 
-    _retire(worker_database, env, category_id)
+    retire_entry(worker_database, env.alpha, Category, category_id)
 
     assert replays() == (NOT_FOUND, NOT_FOUND)
 
@@ -496,7 +411,7 @@ def test_a_replay_answers_the_category_as_it_is_now_until_it_is_retired(
 def test_a_rename_refused_or_already_made_keeps_nothing(
     send: Send, env: CategoriesFixture, worker_database: str
 ) -> None:
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
     unchanged = (200, {"id": str(env.category), "name": NURSING})
     # From a base that conflicts, so a target not listed is seen to answer first.
     elsewhere = _rename("Not its name", "Taken")
@@ -514,7 +429,7 @@ def test_a_rename_refused_or_already_made_keeps_nothing(
         "a change another made": send(_rename("Old", "Nursing"), category_id=env.category),
     }
 
-    assert {name: _answer(answer) for name, answer in answers.items()} == {
+    assert {name: answer(given) for name, given in answers.items()} == {
         "an unknown category": NOT_FOUND,
         "a retired category": NOT_FOUND,
         "another tenant's category": NOT_FOUND,
@@ -523,29 +438,17 @@ def test_a_rename_refused_or_already_made_keeps_nothing(
         "no change": unchanged,
         "a change another made": unchanged,
     }
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Category) == before
 
 
 # Two Admins at once: the tenant's lists scope queues them, so the second sees the first.
-
-
-def _race(*calls: Callable[[], httpx2.Response]) -> list[httpx2.Response]:
-    """Makes the calls at once, each on its own connection from the app's pool."""
-    barrier = threading.Barrier(len(calls))
-
-    def run(call: Callable[[], httpx2.Response]) -> httpx2.Response:
-        barrier.wait(timeout=5.0)
-        return call()
-
-    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
-        return list(pool.map(run, calls))
 
 
 def test_two_admins_add_categories_at_once_and_each_gets_its_own_key_and_place(
     send: Send, env: CategoriesFixture, worker_database: str
 ) -> None:
     # Two names that give one key.
-    responses = _race(
+    responses = race(
         lambda: send(_new_category(name={"en": "Theatres!"})),
         lambda: send(_new_category(name={"en": "Theatres?"}), person_id=env.other_admin),
     )
@@ -560,20 +463,20 @@ def test_two_admins_add_a_category_for_the_last_place_and_the_second_is_refused(
 ) -> None:
     monkeypatch.setattr(categories_service, "MAX_CATEGORIES", 3)
 
-    responses = _race(
+    responses = race(
         lambda: send(_new_category(name={"en": "Theatres"})),
         lambda: send(_new_category(name={"en": "Wards"}), person_id=env.other_admin),
     )
 
     won, lost = sorted(responses, key=lambda response: response.status_code)
     assert won.status_code == 201
-    assert _answer(lost) == LIMIT_REACHED
+    assert answer(lost) == LIMIT_REACHED
 
 
 def test_two_admins_rename_from_one_base_and_the_second_answers_a_conflict(
     send: Send, env: CategoriesFixture
 ) -> None:
-    responses = _race(
+    responses = race(
         lambda: send(_rename("Nursing", "Nurses"), category_id=env.category),
         lambda: send(
             _rename("Nursing", "Midwives"), category_id=env.category, person_id=env.other_admin
@@ -582,7 +485,7 @@ def test_two_admins_rename_from_one_base_and_the_second_answers_a_conflict(
 
     won, lost = sorted(responses, key=lambda response: response.status_code)
     assert won.status_code == 200
-    assert _answer(lost) == _conflict(won.json()["name"])
+    assert answer(lost) == _conflict(won.json()["name"])
 
 
 # S3: an invalid request; what else the models refuse is `tests/test_category_request.py`'s.
@@ -591,10 +494,10 @@ def test_two_admins_rename_from_one_base_and_the_second_answers_a_conflict(
 def test_an_invalid_request_is_refused_without_echoing_it(
     send: Send, client: TestClient, env: CategoriesFixture, worker_database: str
 ) -> None:
-    before = _written(worker_database, env.alpha)
+    before = written(worker_database, env.alpha, Category)
     hidden = f"{SUBMITTED}\u202e"
     rename = _rename("Nursing", "Nurses")
-    no_key = _headers(env.admin, "")
+    no_key = write_headers(env.admin, "")
     del no_key["Idempotency-Key"]
 
     refusals = [
@@ -631,4 +534,4 @@ def test_an_invalid_request_is_refused_without_echoing_it(
         assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
         assert response.json()["params"]["errors"] == [{"loc": loc, "type": error_type}]
         assert SUBMITTED not in response.text
-    assert _written(worker_database, env.alpha) == before
+    assert written(worker_database, env.alpha, Category) == before

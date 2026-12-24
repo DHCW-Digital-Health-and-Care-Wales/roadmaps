@@ -11,7 +11,7 @@ answers, is `test_roadmap_save.py`'s; the route and its wire, `test_roadmap_save
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any, Final
@@ -27,6 +27,7 @@ from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     ChangeSet,
     Family,
+    Organisation,
     Publication,
     Roadmap,
     RoadmapItem,
@@ -41,6 +42,7 @@ from roadmaps_api.repositories.roadmap_snapshots import (
 )
 from roadmaps_api.services.families import FamiliesService, FamilyChange, NewFamily
 from roadmaps_api.services.list_changes import ListFieldChange
+from roadmaps_api.services.organisations import OrganisationChange, OrganisationsService
 from roadmaps_api.services.roadmap_save import (
     PublishMode,
     RoadmapSaveService,
@@ -729,13 +731,30 @@ def _family_renamed(sessions: sessionmaker[Session], env: SaveFixture) -> None:
     )
 
 
+def _organisation_renamed(sessions: sessionmaker[Session], env: SaveFixture) -> None:
+    OrganisationsService().change_organisation(
+        as_caller(sessions, env, "admin", ADMIN),
+        idempotency_key=uuid.uuid4(),
+        change=OrganisationChange(
+            organisation_id=env.entry("new_organisation"),
+            name=ListFieldChange(
+                base=LocalisedText(en="NEW organisation", cy=None),
+                value=LocalisedText(en="Renamed organisation", cy=None),
+            ),
+        ),
+    )
+
+
 def _choosing_listed_entries(env: SaveFixture) -> dict[str, Any]:
     return {
         "roadmap": {"familyId": edit(str(env.entry("family")), str(env.entry("new_family")))},
         "items": [
             {
                 "itemId": str(env.item("second")),
-                "fields": {"tagIds": edit([], ids(env.entry("new_tag")))},
+                "fields": {
+                    "tagIds": edit([], ids(env.entry("new_tag"))),
+                    "organisationIds": edit([], ids(env.entry("new_organisation"))),
+                },
             }
         ],
     }
@@ -745,6 +764,14 @@ def _choosing_listed_entries(env: SaveFixture) -> dict[str, Any]:
     ("first", "holding"),
     [("save", "INSERT INTO publications"), ("list write", "sign_off_lists_change_set")],
 )
+@pytest.mark.parametrize(
+    ("rename", "model", "entry", "name_en"),
+    [
+        (_family_renamed, Family, "new_family", "Renamed family"),
+        (_organisation_renamed, Organisation, "new_organisation", "Renamed organisation"),
+    ],
+    ids=["a family", "an organisation"],
+)
 def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_deadlock(  # noqa: PLR0913, PLR0917
     sessions: sessionmaker[Session],
     engine: Engine,
@@ -752,11 +779,15 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
     worker_database: str,
     first: str,
     holding: str,
+    rename: Callable[[sessionmaker[Session], SaveFixture], None],
+    model: type[Family | Organisation],
+    entry: str,
+    name_en: str,
 ) -> None:
     """Each starts while the other holds its locks: the second waits, never in a cycle.
 
     The save takes the roadmap's lock, then the entries it chooses `FOR SHARE`; the list
-    write its tenant's lists scope, then the family it changes, and nothing of a roadmap's
+    write its tenant's lists scope, then the entry it changes, and nothing of a roadmap's
     (ADR-015 _History_). A cycle would fail one with SQLSTATE 40P01.
     """
     lead = as_caller(sessions, env, "lead")
@@ -766,7 +797,7 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
         return _save(lead, env.roadmap, version, uuid.uuid4())
 
     def write_list() -> None:
-        _family_renamed(sessions, env)
+        rename(sessions, env)
 
     run_first, run_second = (save, write_list) if first == "save" else (write_list, save)
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -787,9 +818,9 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
     assert after.active is not None
     assert after.titles[-1] == "Roadmap roadmap"
     with harness.admin_session(worker_database) as session:
-        family = session.get_one(Family, env.entry("new_family"))
         roadmap = session.get_one(Roadmap, env.roadmap)
-        assert (family.name_en, roadmap.family_id) == ("Renamed family", family.id)
+        assert session.get_one(model, env.entry(entry)).name_en == name_en
+        assert roadmap.family_id == env.entry("new_family")
 
 
 # STY-224 S3 (`STY-185` D4, D6): note ownership, convergence and replay across publish modes.

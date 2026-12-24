@@ -17,8 +17,9 @@ from roadmaps_api.services.roadmaps import ROADMAP_CONFLICTS
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
+    Refusal,
     answering_conflicts,
-    unique_violation_code,
+    unique_violation_refusal,
 )
 
 
@@ -56,7 +57,9 @@ def test_a_unique_violation_is_classified_by_its_constraint_name(
     constraint: str,
     expected: ErrorCode | None,
 ) -> None:
-    assert unique_violation_code(_violation(worker_admin, constraint), codes) == expected
+    refusal = unique_violation_refusal(_violation(worker_admin, constraint), codes)
+
+    assert refusal == (None if expected is None else Refusal(expected))
 
 
 @pytest.mark.parametrize("codes", [ROADMAP_CONFLICTS, FAMILY_CONFLICTS])
@@ -77,9 +80,8 @@ def test_each_write_s_table_answers_a_reused_key_as_every_write_does(codes: Conf
 def test_a_violation_naming_no_constraint_is_a_reused_key(
     error: psycopg.Error, expected: ErrorCode | None
 ) -> None:
-    assert (
-        unique_violation_code(IntegrityError("SELECT", {}, error), IDEMPOTENCY_CONFLICTS)
-        == expected
+    assert unique_violation_refusal(IntegrityError("SELECT", {}, error), IDEMPOTENCY_CONFLICTS) == (
+        None if expected is None else Refusal(expected)
     )
 
 
@@ -100,3 +102,12 @@ def test_a_classified_violation_is_refused_with_its_code_and_any_other_re_raised
         None,
     )
     assert raised.value is unknown
+
+
+def test_a_refusal_with_params_is_raised_with_them(worker_admin: psycopg.Connection) -> None:
+    refusal = Refusal(ErrorCode.ORGANISATION_ABBREVIATION_TAKEN, {"language": "cy"})
+
+    with pytest.raises(ApiError) as refused, answering_conflicts({"uq_taken": refusal}):
+        raise _violation(worker_admin, "uq_taken")
+
+    assert (refused.value.code, refused.value.params) == (refusal.code, {"language": "cy"})

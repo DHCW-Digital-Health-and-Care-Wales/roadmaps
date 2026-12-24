@@ -25,6 +25,7 @@ from roadmaps_api.services.list_changes import (
     ListFieldChange,
     canonical,
     listed,
+    on_the_wire,
     open_lists_change,
     refuse_conflicts,
 )
@@ -49,7 +50,7 @@ class NewCategory:
             {
                 "op": "category.create",
                 "id": str(self.id),
-                "name": {"en": self.name.en, "cy": self.name.cy},
+                "name": on_the_wire(self.name),
             }
         )
 

@@ -3,6 +3,38 @@
 import * as z from 'zod/mini';
 
 /**
+ * AbbreviationBase
+ *
+ * The abbreviation the editor showed, only trimmed.
+ */
+export const zAbbreviationBase = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(32))),
+    en: z.string().check(z.minLength(1), z.maxLength(32))
+});
+
+/**
+ * AbbreviationRequest
+ *
+ * An organisation's abbreviation, read as `ListNameRequest` is: at most 32 code points.
+ */
+export const zAbbreviationRequest = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(32))),
+    en: z.string().check(z.minLength(1), z.maxLength(32))
+});
+
+/**
+ * AbbreviationChange
+ *
+ * The abbreviation the editor showed and the one it becomes, as `ListNameChange` is.
+ *
+ * Each is `null` for none, so a `null` value clears it in both languages.
+ */
+export const zAbbreviationChange = z.object({
+    base: z.nullable(zAbbreviationBase),
+    value: z.nullable(zAbbreviationRequest)
+});
+
+/**
  * AssignableMemberResponse
  */
 export const zAssignableMemberResponse = z.object({
@@ -54,6 +86,10 @@ export const zErrorCode = z.enum([
     'category.name_taken',
     'category.conflict',
     'category.limit_reached',
+    'organisation.name_taken',
+    'organisation.abbreviation_taken',
+    'organisation.conflict',
+    'organisation.limit_reached',
     'tag.retired',
     'tag.limit_reached',
     'invitation.already_pending',
@@ -407,6 +443,16 @@ export const zMemberRemovedResponse = z.object({
 });
 
 /**
+ * NationalChange
+ *
+ * Whether the editor showed the organisation as national, and whether it becomes so.
+ */
+export const zNationalChange = z.object({
+    base: z.boolean(),
+    value: z.boolean()
+});
+
+/**
  * OidcProviderId
  *
  * Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.
@@ -426,6 +472,76 @@ export const zAuthProviderResponse = z.object({
  */
 export const zAuthProvidersResponse = z.object({
     providers: z.array(zAuthProviderResponse)
+});
+
+/**
+ * OrganisationShortNameBase
+ *
+ * The short name the editor showed, only trimmed.
+ */
+export const zOrganisationShortNameBase = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
+    en: z.string().check(z.minLength(1), z.maxLength(100))
+});
+
+/**
+ * OrganisationShortNameRequest
+ *
+ * An organisation's short name, read as `ListNameRequest` is: at most 100 code points.
+ */
+export const zOrganisationShortNameRequest = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
+    en: z.string().check(z.minLength(1), z.maxLength(100))
+});
+
+/**
+ * CreateOrganisationRequest
+ *
+ * A new organisation; its abbreviation, and each field's Welsh, are optional.
+ */
+export const zCreateOrganisationRequest = z.object({
+    abbreviation: z.nullish(zAbbreviationRequest),
+    id: z.string(),
+    name: zListNameRequest,
+    national: z.boolean(),
+    shortName: zOrganisationShortNameRequest
+});
+
+/**
+ * OrganisationShortNameChange
+ *
+ * The short name the editor showed and the one it becomes, as `ListNameChange` is.
+ */
+export const zOrganisationShortNameChange = z.object({
+    base: zOrganisationShortNameBase,
+    value: zOrganisationShortNameRequest
+});
+
+/**
+ * ChangeOrganisationRequest
+ *
+ * A change to at least one field; one absent or `null` is left as it is.
+ */
+export const zChangeOrganisationRequest = z.object({
+    abbreviation: z.nullish(zAbbreviationChange),
+    name: z.nullish(zListNameChange),
+    national: z.nullish(zNationalChange),
+    shortName: z.nullish(zOrganisationShortNameChange)
+});
+
+/**
+ * OrganisationUsageResponse
+ *
+ * The roadmaps not retired that use an organisation, and how many of their items do.
+ *
+ * `draftItemCount` counts the items of the roadmaps in `draftRoadmapIds`, and
+ * `publishedItemCount` those of `publishedRoadmapIds`.
+ */
+export const zOrganisationUsageResponse = z.object({
+    draftItemCount: z.int().check(z.gte(0)),
+    draftRoadmapIds: z.array(z.uuid()),
+    publishedItemCount: z.int().check(z.gte(0)),
+    publishedRoadmapIds: z.array(z.uuid())
 });
 
 /**
@@ -1645,6 +1761,47 @@ export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.ob
  * Successful Response
  */
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = zOrganisationsResponse;
+
+export const zAddOrganisationApiV1TenantsTenantSlugOrganisationsPostBody = zCreateOrganisationRequest;
+
+export const zAddOrganisationApiV1TenantsTenantSlugOrganisationsPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zAddOrganisationApiV1TenantsTenantSlugOrganisationsPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponse = zRoadmapOrganisationResponse;
+
+export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchBody = zChangeOrganisationRequest;
+
+export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchPath = z.object({
+    tenantSlug: z.string(),
+    organisationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse = zRoadmapOrganisationResponse;
+
+export const zGetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetPath = z.object({
+    tenantSlug: z.string(),
+    organisationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponse = zOrganisationUsageResponse;
 
 export const zListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetPath = z.object({
     tenantSlug: z.string()

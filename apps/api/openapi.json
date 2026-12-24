@@ -1,6 +1,98 @@
 {
   "components": {
     "schemas": {
+      "AbbreviationBase": {
+        "additionalProperties": false,
+        "description": "The abbreviation the editor showed, only trimmed.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "AbbreviationBase",
+        "type": "object"
+      },
+      "AbbreviationChange": {
+        "additionalProperties": false,
+        "description": "The abbreviation the editor showed and the one it becomes, as `ListNameChange` is.\n\nEach is `null` for none, so a `null` value clears it in both languages.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbbreviationBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbbreviationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "AbbreviationChange",
+        "type": "object"
+      },
+      "AbbreviationRequest": {
+        "additionalProperties": false,
+        "description": "An organisation's abbreviation, read as `ListNameRequest` is: at most 32 code points.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "AbbreviationRequest",
+        "type": "object"
+      },
       "AssignableMemberResponse": {
         "properties": {
           "displayName": {
@@ -128,6 +220,55 @@
         "title": "ChangeFamilyRequest",
         "type": "object"
       },
+      "ChangeOrganisationRequest": {
+        "additionalProperties": false,
+        "description": "A change to at least one field; one absent or `null` is left as it is.",
+        "properties": {
+          "abbreviation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbbreviationChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent or `null` leaves the abbreviation as it is; to clear it, send its `base` with a `value` of `null`."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListNameChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "national": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NationalChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shortName": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationShortNameChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ChangeOrganisationRequest",
+        "type": "object"
+      },
       "ChangeRoleRequest": {
         "additionalProperties": false,
         "description": "The tenant's role to move the member to.",
@@ -214,6 +355,45 @@
           "roleId"
         ],
         "title": "CreateInvitationRequest",
+        "type": "object"
+      },
+      "CreateOrganisationRequest": {
+        "additionalProperties": false,
+        "description": "A new organisation; its abbreviation, and each field's Welsh, are optional.",
+        "properties": {
+          "abbreviation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbbreviationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ListNameRequest"
+          },
+          "national": {
+            "title": "National",
+            "type": "boolean"
+          },
+          "shortName": {
+            "$ref": "#/components/schemas/OrganisationShortNameRequest"
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "name",
+          "national"
+        ],
+        "title": "CreateOrganisationRequest",
         "type": "object"
       },
       "CreateRoadmapRequest": {
@@ -305,6 +485,10 @@
           "category.name_taken",
           "category.conflict",
           "category.limit_reached",
+          "organisation.name_taken",
+          "organisation.abbreviation_taken",
+          "organisation.conflict",
+          "organisation.limit_reached",
           "tag.retired",
           "tag.limit_reached",
           "invitation.already_pending",
@@ -1184,6 +1368,26 @@
         "title": "MembersResponse",
         "type": "object"
       },
+      "NationalChange": {
+        "additionalProperties": false,
+        "description": "Whether the editor showed the organisation as national, and whether it becomes so.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "NationalChange",
+        "type": "object"
+      },
       "OidcProviderId": {
         "description": "Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.",
         "enum": [
@@ -1192,6 +1396,123 @@
         ],
         "title": "OidcProviderId",
         "type": "string"
+      },
+      "OrganisationShortNameBase": {
+        "additionalProperties": false,
+        "description": "The short name the editor showed, only trimmed.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "OrganisationShortNameBase",
+        "type": "object"
+      },
+      "OrganisationShortNameChange": {
+        "additionalProperties": false,
+        "description": "The short name the editor showed and the one it becomes, as `ListNameChange` is.",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/OrganisationShortNameBase"
+          },
+          "value": {
+            "$ref": "#/components/schemas/OrganisationShortNameRequest"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "OrganisationShortNameChange",
+        "type": "object"
+      },
+      "OrganisationShortNameRequest": {
+        "additionalProperties": false,
+        "description": "An organisation's short name, read as `ListNameRequest` is: at most 100 code points.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "OrganisationShortNameRequest",
+        "type": "object"
+      },
+      "OrganisationUsageResponse": {
+        "description": "The roadmaps not retired that use an organisation, and how many of their items do.\n\n`draftItemCount` counts the items of the roadmaps in `draftRoadmapIds`, and\n`publishedItemCount` those of `publishedRoadmapIds`.",
+        "properties": {
+          "draftItemCount": {
+            "minimum": 0.0,
+            "title": "Draftitemcount",
+            "type": "integer"
+          },
+          "draftRoadmapIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Draftroadmapids",
+            "type": "array"
+          },
+          "publishedItemCount": {
+            "minimum": 0.0,
+            "title": "Publisheditemcount",
+            "type": "integer"
+          },
+          "publishedRoadmapIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Publishedroadmapids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draftRoadmapIds",
+          "publishedRoadmapIds",
+          "draftItemCount",
+          "publishedItemCount"
+        ],
+        "title": "OrganisationUsageResponse",
+        "type": "object"
       },
       "OrganisationsResponse": {
         "properties": {
@@ -5240,6 +5561,181 @@
           }
         },
         "summary": "List Organisations"
+      },
+      "post": {
+        "description": "Adds an active organisation, or answers the one an exact retry added (STY-243 S1).\n\nA replay answers the organisation as it is now, with `201` again and no `Location`. An\nabbreviation in use answers `organisation.abbreviation_taken`, naming the `language`\nwhose screens would show two alike.",
+        "operationId": "add_organisation_api_v1_tenants__tenantSlug__organisations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganisationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Organisation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}": {
+      "patch": {
+        "description": "Changes a listed organisation from the values the editor showed (STY-243 S2).\n\nA field someone else changed since then answers `organisation.conflict` with its current\nvalue; a change already made answers the organisation and writes nothing.",
+        "operationId": "change_organisation_api_v1_tenants__tenantSlug__organisations__organisationId__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisationid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOrganisationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Organisation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage": {
+      "get": {
+        "description": "The roadmaps and items a change to the organisation would show on (STY-243 S3).\n\nThe organisation may be active or retired.",
+        "operationId": "get_organisation_usage_api_v1_tenants__tenantSlug__organisations__organisationId__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisationid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Organisation Usage"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmap-assignments": {

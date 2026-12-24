@@ -5,6 +5,50 @@ export type ClientOptions = {
 };
 
 /**
+ * AbbreviationBase
+ *
+ * The abbreviation the editor showed, only trimmed.
+ */
+export type AbbreviationBase = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * AbbreviationChange
+ *
+ * The abbreviation the editor showed and the one it becomes, as `ListNameChange` is.
+ *
+ * Each is `null` for none, so a `null` value clears it in both languages.
+ */
+export type AbbreviationChange = {
+    base: AbbreviationBase | null;
+    value: AbbreviationRequest | null;
+};
+
+/**
+ * AbbreviationRequest
+ *
+ * An organisation's abbreviation, read as `ListNameRequest` is: at most 32 code points.
+ */
+export type AbbreviationRequest = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
  * AssignableMemberResponse
  */
 export type AssignableMemberResponse = {
@@ -79,6 +123,21 @@ export type ChangeFamilyRequest = {
 };
 
 /**
+ * ChangeOrganisationRequest
+ *
+ * A change to at least one field; one absent or `null` is left as it is.
+ */
+export type ChangeOrganisationRequest = {
+    /**
+     * Absent or `null` leaves the abbreviation as it is; to clear it, send its `base` with a `value` of `null`.
+     */
+    abbreviation?: AbbreviationChange | null;
+    name?: ListNameChange | null;
+    national?: NationalChange | null;
+    shortName?: OrganisationShortNameChange | null;
+};
+
+/**
  * ChangeRoleRequest
  *
  * The tenant's role to move the member to.
@@ -138,6 +197,25 @@ export type CreateInvitationRequest = {
 };
 
 /**
+ * CreateOrganisationRequest
+ *
+ * A new organisation; its abbreviation, and each field's Welsh, are optional.
+ */
+export type CreateOrganisationRequest = {
+    abbreviation?: AbbreviationRequest | null;
+    /**
+     * Id
+     */
+    id: string;
+    name: ListNameRequest;
+    /**
+     * National
+     */
+    national: boolean;
+    shortName: OrganisationShortNameRequest;
+};
+
+/**
  * CreateRoadmapRequest
  *
  * A new roadmap: its slug is derived from its short name here, never sent (D3).
@@ -169,7 +247,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.publication_conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'family.limit_reached' | 'category.name_taken' | 'category.conflict' | 'category.limit_reached' | 'tag.retired' | 'tag.limit_reached' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.publication_conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'family.limit_reached' | 'category.name_taken' | 'category.conflict' | 'category.limit_reached' | 'organisation.name_taken' | 'organisation.abbreviation_taken' | 'organisation.conflict' | 'organisation.limit_reached' | 'tag.retired' | 'tag.limit_reached' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -696,11 +774,96 @@ export type MembersResponse = {
 };
 
 /**
+ * NationalChange
+ *
+ * Whether the editor showed the organisation as national, and whether it becomes so.
+ */
+export type NationalChange = {
+    /**
+     * Base
+     */
+    base: boolean;
+    /**
+     * Value
+     */
+    value: boolean;
+};
+
+/**
  * OidcProviderId
  *
  * Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.
  */
 export type OidcProviderId = 'google' | 'local_mock';
+
+/**
+ * OrganisationShortNameBase
+ *
+ * The short name the editor showed, only trimmed.
+ */
+export type OrganisationShortNameBase = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * OrganisationShortNameChange
+ *
+ * The short name the editor showed and the one it becomes, as `ListNameChange` is.
+ */
+export type OrganisationShortNameChange = {
+    base: OrganisationShortNameBase;
+    value: OrganisationShortNameRequest;
+};
+
+/**
+ * OrganisationShortNameRequest
+ *
+ * An organisation's short name, read as `ListNameRequest` is: at most 100 code points.
+ */
+export type OrganisationShortNameRequest = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * OrganisationUsageResponse
+ *
+ * The roadmaps not retired that use an organisation, and how many of their items do.
+ *
+ * `draftItemCount` counts the items of the roadmaps in `draftRoadmapIds`, and
+ * `publishedItemCount` those of `publishedRoadmapIds`.
+ */
+export type OrganisationUsageResponse = {
+    /**
+     * Draftitemcount
+     */
+    draftItemCount: number;
+    /**
+     * Draftroadmapids
+     */
+    draftRoadmapIds: Array<string>;
+    /**
+     * Publisheditemcount
+     */
+    publishedItemCount: number;
+    /**
+     * Publishedroadmapids
+     */
+    publishedRoadmapIds: Array<string>;
+};
 
 /**
  * OrganisationsResponse
@@ -2727,6 +2890,107 @@ export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses = {
 };
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses[keyof ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses];
+
+export type AddOrganisationApiV1TenantsTenantSlugOrganisationsPostData = {
+    body: CreateOrganisationRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations';
+};
+
+export type AddOrganisationApiV1TenantsTenantSlugOrganisationsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type AddOrganisationApiV1TenantsTenantSlugOrganisationsPostError = AddOrganisationApiV1TenantsTenantSlugOrganisationsPostErrors[keyof AddOrganisationApiV1TenantsTenantSlugOrganisationsPostErrors];
+
+export type AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: RoadmapOrganisationResponse;
+};
+
+export type AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponse = AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponses[keyof AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponses];
+
+export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchData = {
+    body: ChangeOrganisationRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Organisationid
+         */
+        organisationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations/{organisationId}';
+};
+
+export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchError = ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchErrors[keyof ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchErrors];
+
+export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapOrganisationResponse;
+};
+
+export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse = ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses[keyof ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses];
+
+export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Organisationid
+         */
+        organisationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage';
+};
+
+export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetError = GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetErrors[keyof GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetErrors];
+
+export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganisationUsageResponse;
+};
+
+export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponse = GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponses[keyof GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponses];
 
 export type ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetData = {
     body?: never;

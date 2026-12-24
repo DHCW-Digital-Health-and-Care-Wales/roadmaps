@@ -51,7 +51,7 @@ def canonical(change: ListFieldChange[Any] | None) -> dict[str, object] | None:
     """The change as its request's hash holds it; `None` for a field not given."""
     if change is None:
         return None
-    return {"base": _on_the_wire(change.base), "value": _on_the_wire(change.value)}
+    return {"base": on_the_wire(change.base), "value": on_the_wire(change.value)}
 
 
 def value_after[T: ListFieldValue](change: ListFieldChange[T] | None, current: T) -> T:
@@ -70,7 +70,7 @@ def refuse_conflicts(
     only what each field holds now, never a base or value sent.
     """
     conflicts = [
-        {"field": field, "current": _on_the_wire(current)}
+        {"field": field, "current": on_the_wire(current)}
         for field, (change, current) in fields.items()
         if change is not None and current not in {change.base, change.value}
     ]
@@ -85,5 +85,6 @@ def listed[Entry: (Family, Category, Organisation, Tag)](entry: Entry | None) ->
     return entry
 
 
-def _on_the_wire(value: ListFieldValue) -> object:
+def on_the_wire(value: ListFieldValue) -> object:
+    """The value as JSON holds it, in a request's hash or a conflict: a pair as `{ en, cy }`."""
     return {"en": value.en, "cy": value.cy} if isinstance(value, LocalisedText) else value

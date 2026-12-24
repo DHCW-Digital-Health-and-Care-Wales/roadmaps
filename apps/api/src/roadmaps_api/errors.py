@@ -58,6 +58,10 @@ class ErrorCode(StrEnum):
     CATEGORY_NAME_TAKEN = "category.name_taken"
     CATEGORY_CONFLICT = "category.conflict"
     CATEGORY_LIMIT_REACHED = "category.limit_reached"
+    ORGANISATION_NAME_TAKEN = "organisation.name_taken"
+    ORGANISATION_ABBREVIATION_TAKEN = "organisation.abbreviation_taken"
+    ORGANISATION_CONFLICT = "organisation.conflict"
+    ORGANISATION_LIMIT_REACHED = "organisation.limit_reached"
     TAG_RETIRED = "tag.retired"
     TAG_LIMIT_REACHED = "tag.limit_reached"
     INVITATION_ALREADY_PENDING = "invitation.already_pending"
@@ -165,6 +169,22 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.CATEGORY_LIMIT_REACHED: (
         HTTPStatus.CONFLICT,
         "This tenant has too many categories to add another.",
+    ),
+    ErrorCode.ORGANISATION_NAME_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This organisation name is already in use.",
+    ),
+    ErrorCode.ORGANISATION_ABBREVIATION_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This organisation abbreviation is already in use.",
+    ),
+    ErrorCode.ORGANISATION_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This organisation was changed by someone else.",
+    ),
+    ErrorCode.ORGANISATION_LIMIT_REACHED: (
+        HTTPStatus.CONFLICT,
+        "This tenant has too many organisations to add another.",
     ),
     ErrorCode.TAG_RETIRED: (
         HTTPStatus.CONFLICT,

@@ -36,6 +36,10 @@ At commit `263eb5cc2`:
 | `apps/api/src/roadmaps_api/repositories/lists.py` (`tag_named`)                       | `POST /tags` matches existing tags on `lower(btrim(name_en))` and currently stores `name_cy = NULL`                                                                                                      | Keep `POST /tags` behaviour consistent with Q1 choice                         |
 | `apps/api/tools/seed/lists.py` & `apps/api/src/roadmaps_api/sheets_import/lists.py`   | Zero colliding Welsh displayed names among seeded families, categories, organisations or tags                                                                                                            | Safe to add an upgrade-only index migration ahead of go-live with no backfill |
 
+Since then `STY-243` has shipped on the same pattern: `services/organisations.py` maps
+`uq_organisations_tenant_id_name_en_key` to `409 organisation.name_taken`, and
+`unique_violations.Refusal(code, params)` lets any of these tables answer with `params`.
+
 ## Acceptance criteria
 
 _Scenarios replace the open questions once Q1–Q2 are grilled._

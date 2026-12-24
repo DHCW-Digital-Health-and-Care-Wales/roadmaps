@@ -1,8 +1,8 @@
 """The tenant's lists: families, categories (STY-128), organisations (STY-131) and tags.
 
 Families and categories group a roadmap; organisations are those an item is for, and tags
-mark it. Read, and families (STY-132) and tags (STY-144) written, under tenant-scoped
-row-level security. Never ends a transaction (ADR-017 _Layering_).
+mark it. Read, and families (STY-132), categories (STY-242) and tags (STY-144) written,
+under tenant-scoped row-level security. Never ends a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Collection, Sequence
@@ -77,6 +77,51 @@ class TenantListsRepository:
         family.name_cy = name.cy
         family.colour = colour
         family.updated_at = func.now()
+        self._session.flush()
+
+    def category(self, category_id: UUID) -> Category | None:
+        """The category, active or retired, if the tenant has it."""
+        statement = select(Category).where(
+            Category.tenant_id == self._tenant_id, Category.id == category_id
+        )
+        return self._session.scalar(statement)
+
+    def category_keys(self) -> frozenset[str]:
+        """The key of each of the tenant's categories, active and retired."""
+        statement = select(Category.key).where(Category.tenant_id == self._tenant_id)
+        return frozenset(self._session.scalars(statement))
+
+    def add_category(self, category_id: UUID, *, key: str, name: LocalisedText) -> None:
+        """Inserts an active category, placed last, in the transaction's open lists change set.
+
+        Its position is one past the tenant's last, retired ones counted. A name any of the
+        tenant's categories holds, ignoring case and outer spaces, raises `IntegrityError` on
+        `uq_categories_tenant_id_name_en_key`, and an id any tenant's category holds on
+        `pk_categories`.
+        """
+        last = select(func.coalesce(func.max(Category.position), 0)).where(
+            Category.tenant_id == self._tenant_id
+        )
+        self._session.execute(
+            insert(Category).values(
+                id=category_id,
+                tenant_id=self._tenant_id,
+                key=key,
+                position=last.scalar_subquery() + 1,
+                name_en=name.en,
+                name_cy=name.cy,
+            )
+        )
+
+    def change_category(self, category: Category, *, name: LocalisedText) -> None:
+        """Writes the name, in the open change set, where the category's differs.
+
+        As `change_family` does; an English name another of the tenant's categories holds
+        raises `IntegrityError` on `uq_categories_tenant_id_name_en_key`.
+        """
+        category.name_en = name.en
+        category.name_cy = name.cy
+        category.updated_at = func.now()
         self._session.flush()
 
     def tag(self, tag_id: UUID) -> Tag | None:

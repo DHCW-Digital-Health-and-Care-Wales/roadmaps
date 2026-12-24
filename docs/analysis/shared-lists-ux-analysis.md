@@ -20,7 +20,7 @@
     with their later splits (`STY-271`, `STY-274`–`STY-276`)
     (building on [STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)).
   - API-visible open questions in [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md):
-    [STY-242](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md),
+    [STY-242](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md),
     [STY-243](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)
     and
     [STY-244](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md),

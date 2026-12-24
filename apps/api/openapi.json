@@ -86,6 +86,24 @@
         "title": "CategoriesResponse",
         "type": "object"
       },
+      "ChangeCategoryRequest": {
+        "additionalProperties": false,
+        "description": "A change to the name, in either language or both.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListNameChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ChangeCategoryRequest",
+        "type": "object"
+      },
       "ChangeFamilyRequest": {
         "additionalProperties": false,
         "description": "A change to the name, in either language, the colour or both.",
@@ -128,6 +146,26 @@
           "roleId"
         ],
         "title": "ChangeRoleRequest",
+        "type": "object"
+      },
+      "CreateCategoryRequest": {
+        "additionalProperties": false,
+        "description": "A new category; its Welsh name is optional.",
+        "properties": {
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ListNameRequest"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CreateCategoryRequest",
         "type": "object"
       },
       "CreateFamilyRequest": {
@@ -268,6 +306,9 @@
           "family.name_taken",
           "family.conflict",
           "family.limit_reached",
+          "category.name_taken",
+          "category.conflict",
+          "category.limit_reached",
           "tag.retired",
           "tag.limit_reached",
           "invitation.already_pending",
@@ -4436,6 +4477,181 @@
           }
         },
         "summary": "List Categories"
+      },
+      "post": {
+        "description": "Adds an active category, or answers the one an exact retry added (STY-242 S1).\n\nA replay answers the category as it is now, with `201` again and no `Location`.",
+        "operationId": "add_category_api_v1_tenants__tenantSlug__categories_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapCategoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Category"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/categories/{categoryId}": {
+      "patch": {
+        "description": "Renames a listed category from the name the editor showed (STY-242 S2).\n\nA name someone else changed since then answers `category.conflict` with its current\nvalue; a change already made answers the category and writes nothing.",
+        "operationId": "change_category_api_v1_tenants__tenantSlug__categories__categoryId__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Categoryid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapCategoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Category"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage": {
+      "get": {
+        "description": "The roadmaps a change to the category, active or retired, would show on (STY-242 S4).",
+        "operationId": "get_category_usage_api_v1_tenants__tenantSlug__categories__categoryId__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Categoryid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEntryUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Category Usage"
       }
     },
     "/api/v1/tenants/{tenantSlug}/families": {

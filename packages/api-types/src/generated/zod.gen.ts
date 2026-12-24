@@ -51,6 +51,9 @@ export const zErrorCode = z.enum([
     'family.name_taken',
     'family.conflict',
     'family.limit_reached',
+    'category.name_taken',
+    'category.conflict',
+    'category.limit_reached',
     'tag.retired',
     'tag.limit_reached',
     'invitation.already_pending',
@@ -213,6 +216,16 @@ export const zListNameRequest = z.object({
 });
 
 /**
+ * CreateCategoryRequest
+ *
+ * A new category; its Welsh name is optional.
+ */
+export const zCreateCategoryRequest = z.object({
+    id: z.string(),
+    name: zListNameRequest
+});
+
+/**
  * CreateFamilyRequest
  *
  * A new family; its Welsh name is optional.
@@ -291,6 +304,15 @@ export const zCreateRoadmapRequest = z.object({
 export const zListNameChange = z.object({
     base: zLocalisedTextRequest,
     value: zListNameRequest
+});
+
+/**
+ * ChangeCategoryRequest
+ *
+ * A change to the name, in either language or both.
+ */
+export const zChangeCategoryRequest = z.object({
+    name: z.nullish(zListNameChange)
 });
 
 /**
@@ -1432,6 +1454,47 @@ export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetPath = z.object({
  * Successful Response
  */
 export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse = zCategoriesResponse;
+
+export const zAddCategoryApiV1TenantsTenantSlugCategoriesPostBody = zCreateCategoryRequest;
+
+export const zAddCategoryApiV1TenantsTenantSlugCategoriesPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zAddCategoryApiV1TenantsTenantSlugCategoriesPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddCategoryApiV1TenantsTenantSlugCategoriesPostResponse = zRoadmapCategoryResponse;
+
+export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchBody = zChangeCategoryRequest;
+
+export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchPath = z.object({
+    tenantSlug: z.string(),
+    categoryId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse = zRoadmapCategoryResponse;
+
+export const zGetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetPath = z.object({
+    tenantSlug: z.string(),
+    categoryId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponse = zListEntryUsageResponse;
 
 export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetPath = z.object({
     tenantSlug: z.string()

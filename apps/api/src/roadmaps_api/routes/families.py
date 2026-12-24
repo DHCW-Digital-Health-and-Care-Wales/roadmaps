@@ -17,6 +17,7 @@ from roadmaps_api.routes.lists import (
     ListEntryUsageResponse,
     RoadmapFamilyResponse,
     family_response,
+    name_change,
     usage_response,
 )
 from roadmaps_api.services.families import FamiliesSvc, FamilyChange, NewFamily
@@ -109,11 +110,7 @@ def change_family(
         idempotency_key=idempotency_key,
         change=FamilyChange(
             family_id=family_id,
-            name=None
-            if body.name is None
-            else ListFieldChange(
-                base=localised_text(body.name.base), value=localised_text(body.name.value)
-            ),
+            name=name_change(body.name),
             colour=None
             if body.colour is None
             else ListFieldChange(base=body.colour.base, value=body.colour.value),

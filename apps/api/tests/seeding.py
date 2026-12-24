@@ -376,7 +376,15 @@ def family(
     )
 
 
-def category(session: Session, tenant_id: UUID, name_en: str, position: int = 1) -> Category:
+def category(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    position: int = 1,
+    *,
+    name_cy: str | None = None,
+    category_id: UUID | None = None,
+) -> Category:
     """An active category keyed by its name's slug; call inside `lists_change_set`."""
     return create_category(
         session,
@@ -385,7 +393,9 @@ def category(session: Session, tenant_id: UUID, name_en: str, position: int = 1)
             key=short_name_slug(name_en),
             position=position,
             name_en=name_en,
+            name_cy=name_cy,
             created_at=SEED_TIME,
+            category_id=category_id,
         ),
     )
 

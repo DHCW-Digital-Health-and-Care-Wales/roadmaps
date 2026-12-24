@@ -60,6 +60,15 @@ export type CategoriesResponse = {
 };
 
 /**
+ * ChangeCategoryRequest
+ *
+ * A change to the name, in either language or both.
+ */
+export type ChangeCategoryRequest = {
+    name?: ListNameChange | null;
+};
+
+/**
  * ChangeFamilyRequest
  *
  * A change to the name, in either language, the colour or both.
@@ -79,6 +88,19 @@ export type ChangeRoleRequest = {
      * Roleid
      */
     roleId: string;
+};
+
+/**
+ * CreateCategoryRequest
+ *
+ * A new category; its Welsh name is optional.
+ */
+export type CreateCategoryRequest = {
+    /**
+     * Id
+     */
+    id: string;
+    name: ListNameRequest;
 };
 
 /**
@@ -147,7 +169,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.publication_conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'family.limit_reached' | 'tag.retired' | 'tag.limit_reached' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.publication_conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'family.limit_reached' | 'category.name_taken' | 'category.conflict' | 'category.limit_reached' | 'tag.retired' | 'tag.limit_reached' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -2250,6 +2272,107 @@ export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses = {
 };
 
 export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse = ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses[keyof ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses];
+
+export type AddCategoryApiV1TenantsTenantSlugCategoriesPostData = {
+    body: CreateCategoryRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories';
+};
+
+export type AddCategoryApiV1TenantsTenantSlugCategoriesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type AddCategoryApiV1TenantsTenantSlugCategoriesPostError = AddCategoryApiV1TenantsTenantSlugCategoriesPostErrors[keyof AddCategoryApiV1TenantsTenantSlugCategoriesPostErrors];
+
+export type AddCategoryApiV1TenantsTenantSlugCategoriesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: RoadmapCategoryResponse;
+};
+
+export type AddCategoryApiV1TenantsTenantSlugCategoriesPostResponse = AddCategoryApiV1TenantsTenantSlugCategoriesPostResponses[keyof AddCategoryApiV1TenantsTenantSlugCategoriesPostResponses];
+
+export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchData = {
+    body: ChangeCategoryRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Categoryid
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories/{categoryId}';
+};
+
+export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchError = ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchErrors[keyof ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchErrors];
+
+export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapCategoryResponse;
+};
+
+export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse = ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses[keyof ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses];
+
+export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Categoryid
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage';
+};
+
+export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetError = GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetErrors[keyof GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetErrors];
+
+export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListEntryUsageResponse;
+};
+
+export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponse = GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponses[keyof GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponses];
 
 export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetData = {
     body?: never;

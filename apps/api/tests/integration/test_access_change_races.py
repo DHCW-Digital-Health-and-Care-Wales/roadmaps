@@ -41,6 +41,7 @@ from roadmaps_api.database import session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
+    Category,
     ChangeSet,
     Family,
     Publication,
@@ -54,6 +55,7 @@ from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
 )
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.categories import CategoriesService, CategoryChange, NewCategory
 from roadmaps_api.services.families import FamiliesService, FamilyChange, NewFamily
 from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.services.members import MembersService
@@ -102,8 +104,9 @@ class RaceFixture:
     draft: uuid.UUID
     draft_snapshot: uuid.UUID
     live: uuid.UUID
-    # A listed family, "Nursing".
+    # A listed family and category, each "Nursing".
     family: uuid.UUID
+    category: uuid.UUID
 
 
 @pytest.fixture
@@ -120,6 +123,7 @@ def env(
         live = seeding.roadmap(session, tenant, "live", published=True).id
         with seeding.lists_change_set(session, tenant, "lists"):
             family = seeding.family(session, tenant, "Nursing").id
+            category = seeding.category(session, tenant, "Nursing").id
         with seeding.access_change_set(session, tenant, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
             seeding.membership(session, tenant, actor, roles[ShippedRoleKey.ADMIN])
@@ -137,6 +141,7 @@ def env(
         draft_snapshot=draft_snapshot,
         live=live,
         family=family,
+        category=category,
     )
 
 
@@ -1051,16 +1056,35 @@ def _add_family(caller: TenantContext, _env: RaceFixture) -> Callable[[], object
     )
 
 
+RENAME: Final = ListFieldChange(
+    base=LocalisedText(en="Nursing", cy=None),
+    value=LocalisedText(en="Community nursing", cy=None),
+)
+
+
 def _rename_family(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     key = uuid.uuid4()
-    name = ListFieldChange(
-        base=LocalisedText(en="Nursing", cy=None),
-        value=LocalisedText(en="Community nursing", cy=None),
-    )
     return lambda: FamiliesService().change_family(
         caller,
         idempotency_key=key,
-        change=FamilyChange(family_id=env.family, name=name),
+        change=FamilyChange(family_id=env.family, name=RENAME),
+    )
+
+
+def _add_category(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
+    key, category_id = uuid.uuid4(), uuid.uuid7()
+    name = LocalisedText(en="Diagnostics", cy=None)
+    return lambda: CategoriesService().add_category(
+        caller, idempotency_key=key, category=NewCategory(id=category_id, name=name)
+    )
+
+
+def _rename_category(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: CategoriesService().change_category(
+        caller,
+        idempotency_key=key,
+        change=CategoryChange(category_id=env.category, name=RENAME),
     )
 
 
@@ -1072,18 +1096,22 @@ def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
     )
 
 
-def _list_names(worker_database: str) -> tuple[set[str], set[str]]:
+def _list_names(worker_database: str) -> list[set[str]]:
     with harness.admin_session(worker_database) as session:
-        return set(session.scalars(select(Family.name_en))), set(
-            session.scalars(select(Tag.name_en))
-        )
+        return [set(session.scalars(select(model.name_en))) for model in (Family, Category, Tag)]
 
 
 # Each write, made by a caller whose role holds its permission.
 list_writes = pytest.mark.parametrize(
     ("prepare", "person"),
-    [(_add_family, "admin"), (_rename_family, "admin"), (_add_tag, "lead")],
-    ids=["add family", "change family", "add tag"],
+    [
+        (_add_family, "admin"),
+        (_rename_family, "admin"),
+        (_add_category, "admin"),
+        (_rename_category, "admin"),
+        (_add_tag, "lead"),
+    ],
+    ids=["add family", "change family", "add category", "change category", "add tag"],
 )
 
 

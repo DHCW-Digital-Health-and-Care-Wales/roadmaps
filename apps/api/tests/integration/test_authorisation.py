@@ -63,6 +63,8 @@ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 # Tenant A's one family, which the matrix changes (STY-132).
 FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
+# Tenant A's one category, "Category A", which the matrix renames (STY-242).
+CATEGORY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000ca")
 # Tenant A's first roadmap, active, whose items every member reads (STY-137) and which its
 # Admin and its assigned Product Lead publish and unpublish (STY-141) and keep a scratch
 # of (STY-153), which each saves (STY-154).
@@ -106,13 +108,15 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families, tags, publications, scratches, items,
+# beside the change sets, roadmaps, families, categories, tags, publications, scratches, items,
 # invitations, memberships and assignments, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
     " (SELECT count(*) FROM public.families),"
     " (SELECT max(updated_at) FROM public.families),"
+    " (SELECT count(*) FROM public.categories),"
+    " (SELECT max(updated_at) FROM public.categories),"
     " (SELECT count(*) FROM public.tags),"
     " (SELECT count(*) FROM public.publications),"
     " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL),"
@@ -275,6 +279,7 @@ def authz_data(
 
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
+            seeding.category(session, tenant_a_id, "Category A", category_id=CATEGORY_A_ID)
         with seeding.lists_change_set(session, tenant_b_id, "lists-b"):
             tag_b_id = seeding.tag(session, tenant_b_id, "Secret Tenant B Tag").id
         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
@@ -456,6 +461,12 @@ def _new_family(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _new_category(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
+    category_id = uuid.uuid7()
+    body = {"id": str(category_id), "name": {"en": f"Matrix {category_id.hex}"}}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 def _new_tag(_data: AuthzFixture | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     tag_id = uuid.uuid7()
     body = {"id": str(tag_id), "name": {"en": f"Matrix {tag_id.hex}"}}
@@ -508,6 +519,12 @@ def _family_change(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]
     # From the seeded colour to one fixed value, so a second admitted change is one
     # already made, answering 200 again.
     body = {"colour": {"base": FAMILY_A_COLOUR, "value": "#000000"}}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _category_change(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
+    # To one fixed name, as `_family_change` is to one colour.
+    body = {"name": {"base": {"en": "Category A"}, "value": {"en": "Category A renamed"}}}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
@@ -594,6 +611,21 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories",
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories",
+        success_status=201,
+        new_request=_new_category,
+    ),
+    ("PATCH", "/api/v1/tenants/{tenantSlug}/categories/{categoryId}"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}",
+        new_request=_category_change,
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}/usage",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/organisations"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -1195,15 +1227,31 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
             )
             assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
-        # Tenant A's family under the caller's own tenant's path (STY-273 S3).
-        path = f"/api/v1/tenants/{authz_data.tenant_b_slug}/families/{FAMILY_A_ID}"
-        body, key = _family_change(authz_data)
-        headers = _headers_for("PATCH", authz_data.admin_b) | key
-        for response in (
-            client.patch(path, headers=headers, json=body),
-            client.get(f"{path}/usage"),
+        # Tenant A's family and category under the caller's own tenant's path (STY-273 S3,
+        # STY-242 S3).
+        lists_path = f"/api/v1/tenants/{authz_data.tenant_b_slug}"
+        for path, (body, key) in (
+            (f"{lists_path}/families/{FAMILY_A_ID}", _family_change(authz_data)),
+            (f"{lists_path}/categories/{CATEGORY_A_ID}", _category_change(authz_data)),
         ):
-            assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+            headers = _headers_for("PATCH", authz_data.admin_b) | key
+            for response in (
+                client.patch(path, headers=headers, json=body),
+                client.get(f"{path}/usage"),
+            ):
+                assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+
+        # A new category under its id answers as any id in use does.
+        body, key = _new_category(authz_data)
+        response = client.post(
+            f"{lists_path}/categories",
+            headers=_headers_for("POST", authz_data.admin_b) | key,
+            json=body | {"id": str(CATEGORY_A_ID)},
+        )
+        assert (response.status_code, response.json()["code"]) == (
+            409,
+            "request.idempotency_conflict",
+        )
 
         assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
 

@@ -27,9 +27,9 @@ const TITLE_ID = "families-title"
 
 /**
  * `/families`: each family with its colour, names and roadmaps, which anyone connected
- * whose role may edit the lists can add to, rename or recolour (STY-133); the categories,
- * which only API mode lets them add to or rename (STY-245); and the organisations, which
- * only API mode lets them add to (STY-246). Each has a tab (STY-248).
+ * whose role may edit the lists can add to, rename or recolour (STY-133); and the
+ * categories and organisations, which only API mode lets them add to, change, retire and
+ * reinstate (STY-245, STY-246, STY-247). Each has a tab (STY-248).
  * Handles not connected, loading and failure, as the roadmap list does. Refresh is
  * offered once something has been read: a page asking to connect has nothing to refresh.
  */

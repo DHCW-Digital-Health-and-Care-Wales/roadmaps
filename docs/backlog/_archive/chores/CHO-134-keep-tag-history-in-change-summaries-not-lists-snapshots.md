@@ -1,10 +1,10 @@
 # CHO-134: Keep tag history in change summaries rather than `'lists'` snapshots
 
-- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`, freezing `STY-272`'s final organisation shape once), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment after `STY-272` and ahead of `CHO-082` (D1–D7)
+- **Status**: Done
 - **Type**: Chore + Docs
 - **Area**: API + Docs
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — delivered `organisations.key`), [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard, Done — delivered `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — delivered `organisations.key`), [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard, Done — delivered `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
@@ -179,7 +179,7 @@ production data ahead of go-live
     `kind` by table name and still misses tag-only `'migration'`/`'redaction'`) and
     rebuilding/diffing v4 snapshot JSONB on every sign-off (re-reads three lists and the
     previous snapshot on every `POST /tags`)
-- [STY-192](../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
+- [STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
   remains aligned with the settled v4-only reconstruction and placeholder contract (D4–D5)
 
 ## Decisions
@@ -234,7 +234,7 @@ production data ahead of go-live
   rather than assumed from the SQL manual (matching `ChangeSetRepository.summaries_for`'s
   existing `ORDER BY change_summaries.id`).
 - **D6** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D4, with Opus): Sequence
-  [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+  [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
   ahead of `CHO-134` so `DEF-065` updates `sign_off_lists_change_set_internal` at
   `schema_version = 3` (without rewriting any stored immutable `public.snapshots` rows)
   with immutable `organisations.key`, optional bilingual `abbreviation_{en,cy}` and
@@ -242,7 +242,7 @@ production data ahead of go-live
   migration revision after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4`
   once with those final organisation columns and zero throwaway v5 bump.
 - **D7** (owner, 2026-12-24, refine-sizing 1a): `DEF-065` is split by size, so
-  [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
+  [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
   delivers the `abbreviation` and `short_name` columns after `DEF-065`'s `key`. This chore
   now follows both: read D6's and S1's "after `DEF-065`" as after `STY-272`, and take the
   next free migration number then (`0025` is already used, so not `0023`).
@@ -252,7 +252,49 @@ production data ahead of go-live
 
 ## Out of scope
 
-- Tenant list entry caps ([CHO-082](CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md), depends on this chore).
-- Historical `lists_revision` comparison UI and read endpoints ([STY-192](../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
+- Tenant list entry caps ([CHO-082](../../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md), depends on this chore).
+- Historical `lists_revision` comparison UI and read endpoints ([STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`, reserved in `EPC-026`).
-- Tenant-wide tag read API and editor suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+- Tenant-wide tag read API and editor suggestions ([STY-252](../../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+
+## Delivery
+
+### Departures
+
+- **`tools/seed/seeder.py`** (agent): it claimed nothing about snapshots, so it is unchanged.
+  The claim was in `tools/seed/factories.py` alone.
+
+### Shared contract changes
+
+What the editor writes to a spreadsheet does not change (`README.md`, _What the editor
+writes_). In the API's database, which the public site reads through the API:
+
+- **`'lists'` snapshots move to `schema_version = 4`**, holding `families`, `categories` and
+  `organisations` and no `tags`. Those already stored are not rewritten.
+- **A `'lists'` write of tags alone, or of nothing, stores no snapshot.** It still raises the
+  lists revision, so `'lists'` snapshot revisions have gaps: a reader looks up the latest
+  snapshot at or below a revision, never that revision exactly.
+- **The public site is unaffected.** It reads live list rows through the API as
+  `roadmaps_site_reader`, whose row-level security hides `'lists'` snapshots.
+
+### Contract for dependents
+
+- **`CHO-082`**: `POST /tags` stores no snapshot, whatever the tenant's number of tags. The
+  sign-off reads the change set's summaries through
+  `ix_change_summaries_tenant_id_change_set_id`.
+- **`STY-242`–`STY-244`**: a category or organisation write stores a version 4 snapshot with
+  no migration of its own. A new column on either goes in both the sign-off
+  (`0028_tag_history_in_summaries.sql`) and the summary routine
+  (`0027_bilingual_organisations.sql`).
+- **`STY-192`**: `ADR-015` _CHO-134 amendments_ hold the reconstruction rules, and match its D5.
+- **`content:redact`**: the same amendments say what it must keep of a tag's summaries.
+
+### Scenario evidence
+
+| Scenario                                  | Held by                                                                                                                                                                                             |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅, what a snapshot holds              | `test_snapshots.py` (version 4's content, and each entry equal to its `'added'` summary); `test_sheets_import.py`, `test_family_writes.py`                                                          |
+| S1 ✅, when one is stored                 | `test_snapshots.py` (nothing, a tag added or retired: none; a family, category or organisation: one; signed off and one revision on each time); `test_tag_writes.py` (`POST /tags`)                 |
+| S1 ✅, tag history                        | `test_lists_change_sets.py` (500 tags and three renames in one change set read back in order); `test_sheets_import.py` (every imported tag); `test_schema_and_privileges.py` (the four triggers on) |
+| S1 ✅, privileges, immutability, routines | `test_schema_and_privileges.py` (no `tags` grant or policy for `roadmaps_history_definer`); `test_snapshots.py` (nobody rewrites a snapshot); `test_plpgsql_check.py`; `test_migrations.py`         |
+| S2 ✅                                     | `ADR-015` _Binding rules_ and _CHO-134 amendments_; `STY-192`; `docs/analysis/identity-threat-model.md`                                                                                             |

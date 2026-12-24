@@ -4,9 +4,10 @@ The editor names each new tag on an item by name alone, so the tenant's tag of t
 folded as its unique index folds it, answers in place of a new one: an active tag as it
 is, with nothing written (D4); a retired one is refused, since only reinstating it would
 list it again. Otherwise the tag is added under the editor's id, in one transaction that
-opens and signs off a `'lists'` change set, which stores the tenant's lists snapshot
-(ADR-015 _History_). The tenant's lists share one change-set slot, so a request's hash
-names its operation: a key replays only the request that used it (D3).
+opens and signs off a `'lists'` change set, whose change summary is the tag's history: no
+snapshot holds a tag (ADR-015 _CHO-134 amendments_). The tenant's lists share one
+change-set slot, so a request's hash names its operation: a key replays only the request
+that used it (D3).
 """
 
 from dataclasses import dataclass

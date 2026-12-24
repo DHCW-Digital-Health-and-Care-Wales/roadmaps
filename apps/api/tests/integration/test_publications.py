@@ -78,7 +78,7 @@ def env(
         person_a = seeding.person(session, "Alice")[0].id
         person_b = seeding.person(session, "Bryn")[0].id
         with seeding.lists_change_set(session, tenant_a, "lists") as lists_change_set:
-            seeding.tag(session, tenant_a, "Accessibility")
+            seeding.family(session, tenant_a, "Single Record")
         roadmap = seeding.roadmap(session, tenant_a, "nhs-app").id
         other_roadmap = seeding.roadmap(session, tenant_a, "portal").id
         roadmap_b = seeding.roadmap(session, tenant_b, "nhs-app", published=True).id

@@ -699,10 +699,12 @@ class ChangeSetSignoff(Base):
 class Snapshot(Base):
     """A scope's content as one change set left it, built by its sign-off (ADR-015 _History_).
 
-    Append-only: written only by `roadmaps_history_definer`'s sign-off routines, one per
-    change set, and never updated, deleted or truncated (STY-127 S1). A `'roadmap'`
+    Append-only: written only by `roadmaps_history_definer`'s sign-off routines, at most one
+    per change set, and never updated, deleted or truncated (STY-127 S1). A `'roadmap'`
     snapshot names its family and category by key and records the tenant's lists
-    revision it was written against; a `'lists'` snapshot holds every family and category.
+    revision it was written against. A `'lists'` snapshot holds every family, category and
+    organisation and no tag; a change set that wrote tags alone, or nothing, stores none
+    (CHO-134).
     """
 
     __tablename__ = "snapshots"

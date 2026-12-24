@@ -15,8 +15,8 @@
   ahead of `STY-247`, and split by size 2026-12-24 into `STY-272`–`STY-276`), UX prototype
   gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; steps 1–4 (`CHO-101`, `CHO-080`, `DEF-065` and `STY-272`) are done, the
-  other 18 are `Proposed`
+  bypasses agreed; steps 1–5 (`CHO-101`, `CHO-080`, `DEF-065`, `STY-272` and
+  `CHO-134`) are done, the other 17 are `Proposed`
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -40,8 +40,8 @@
 
 - Tenant-owned `categories` (with immutable `key` and display `position`) and
   `organisations` tables under forced RLS, `roadmaps_app` `INSERT` and mutable-column
-  `UPDATE` grants, `'lists'` change-set guards/summaries and `schema_version = 3` lists
-  snapshots
+  `UPDATE` grants, `'lists'` change-set guards/summaries and `schema_version = 4` lists
+  snapshots without tags (`CHO-134`)
   ([STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md),
   [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md),
   [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md),
@@ -90,7 +90,7 @@ review):
   `Display preview`, in-panel `Change` confirmation (including adding
   `GET /families/{id}/usage`, now in `STY-273`), dedicated conflict-only panel review and
   calm browsing cards. `STY-242`–`STY-244` are grilled and `Proposed` with it in hand.
-  `CHO-101`, `CHO-080`, `DEF-065` and `STY-272` are done; the other 18 steps (`CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`) are `Proposed`
+  `CHO-101`, `CHO-080`, `DEF-065`, `STY-272` and `CHO-134` are done; the other 17 steps (`CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`) are `Proposed`
   (`CHO-143` has zero API dependency and
   may land even before `CHO-082`), and Step 22 (`STY-253`, once `STY-252` lands) can run
   independently of the shared-lists UI stories.
@@ -106,7 +106,7 @@ review):
   `STY-272` replaces `code` with optional bilingual `abbreviation` and promotes `short_name` to
   bilingual (each updating `sign_off_lists_change_set_internal` at `schema_version = 3`
   without rewriting stored snapshots, `STY-272` under an owner-accepted pre-launch `ADR-017`
-  migration waiver); `CHO-134` then moves `tags` out of `'lists'` snapshots
+  migration waiver); `CHO-134` then moved `tags` out of `'lists'` snapshots
   (`schema_version = 4` freezing families, categories and `STY-272`'s final organisation
   shape once, with tag history in `change_summaries`) ahead of `CHO-082` so `CHO-082`'s
   `10,000`-tag ceiling carries no `O(N²)` snapshot growth and `STY-242`–`STY-244` build
@@ -224,7 +224,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                                | Apply `CHO-080`'s rule (refuse `Cc`, non-emoji `Cf` & non-visible names; allow RGI emojis) via `wire.VISIBLE_TEXT`, editor & importer (✅ Done).                                                                                                                                                                                                     |
 | 3    | Standalone                                                                  | [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                             | Add immutable `organisations.key` and move `apps/public-site` onto `org.key`, ahead of `STY-272` (✅ Done).                                                                                                                                                                                                                                          |
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) | Replace `code` with an optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness) and promote `short_name` to bilingual across the database, API, editor and public site, ahead of `CHO-134` (✅ Done).                                                                                                                                      |
-| 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                               | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `STY-272`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (`Proposed`).                                                                     |
+| 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)                                      | Move `tags` out of `'lists'` snapshots (`schema_version = 4` freezing `STY-272`'s organisation shape once, `entity_type <> 'tag'` check, tag history in `change_summaries`, revoke definer `tags` `SELECT`/policy, v4-only `ADR-015` amendment) ahead of `CHO-082` (✅ Done).                                                                        |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                       | Cap all four lists (`10,000` tags; `200` each for families, categories, orgs; active + retired) under `'lists'` lock, with per-list `409`s, editor outcomes & importer warnings (`Proposed`).                                                                                                                                                        |
 | 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-273](../EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md)                  | Paired bilingual `name` on `PATCH /families`, `GET /families/{id}/usage` and the shared `ListFieldChange[T]` conflict and usage helpers (`Proposed`).                                                                                                                                                                                                |
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                                | `POST`/`PATCH /categories` (shared accent-folding key derivation per D7, paired bilingual `name`) and `GET /categories/{id}/usage` on `STY-273`'s helpers (`Proposed`).                                                                                                                                                                              |

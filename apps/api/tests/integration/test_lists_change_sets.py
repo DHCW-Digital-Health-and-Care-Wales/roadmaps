@@ -340,6 +340,38 @@ def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summar
         }
 
 
+def test_one_change_set_s_tag_summaries_read_back_in_the_order_written(
+    sessions: sessionmaker[Session], lists_env: ListsFixture
+) -> None:
+    # A tag's history is replayed from its summaries by id (CHO-134 D5). PostgreSQL's manual
+    # does not promise that one session's `uuidv7()` values rise, so this holds it to that:
+    # one statement writes enough rows that many share a millisecond.
+    names = [f"Tag {number}" for number in range(500)]
+    with _person_session(sessions, lists_env.tenant_a, lists_env.person_a1) as session:
+        repo = ListsChangeSetRepository(session, lists_env.tenant_a)
+        opened = repo.open(idempotency_key="many-tags", request_hash=HASH_ONE)
+        session.execute(
+            text(
+                "INSERT INTO public.tags (tenant_id, name_en)"
+                " SELECT :tenant_id, name FROM unnest(CAST(:names AS text[]))"
+                " WITH ORDINALITY AS given(name, position) ORDER BY position"
+            ),
+            {"tenant_id": lists_env.tenant_a, "names": names},
+        )
+        tag = session.get_one(Tag, lists_env.tag_a)
+        for renamed in ("First", "Second", "Third"):
+            tag.name_en = renamed
+            session.flush()
+        repo.sign_off(opened.change_set_id)
+        session.commit()
+
+        summaries = repo.summaries_for(opened.change_set_id)
+    assert [
+        s.new_value["name_en"] if s.action == "added" and s.new_value else s.new_value
+        for s in summaries
+    ] == [*names, "First", "Second", "Third"]
+
+
 def test_guard_refuses_writes_outside_an_open_lists_change_set_of_the_tenant(
     sessions: sessionmaker[Session],
     lists_env: ListsFixture,

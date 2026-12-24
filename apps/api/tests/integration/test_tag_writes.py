@@ -232,9 +232,9 @@ def test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set(
     with harness.admin_session(worker_database) as session:
         tag = session.get_one(Tag, tag_id)
         scope = session.get_one(TenantScope, (tags_env.alpha, "lists"))
-        snapshot = session.scalars(
-            select(Snapshot).where(Snapshot.change_set_id == change_set.id)
-        ).one()
+        snapshots = session.scalars(
+            select(Snapshot.id).where(Snapshot.change_set_id == change_set.id)
+        ).all()
         summaries = list(
             session.scalars(
                 select(ChangeSummary).where(ChangeSummary.change_set_id == change_set.id)
@@ -247,14 +247,16 @@ def test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set(
         None,
     )
     assert scope.revision == before.lists_revision + 1
-    assert (snapshot.scope, snapshot.schema_version) == ("lists", 3)
-    [entry] = [entry for entry in snapshot.content["tags"] if entry["id"] == str(tag_id)]
-    assert (entry["name_en"], entry["name_cy"], entry["retired_at"]) == (
-        "Patient Flow",
-        "Llif Cleifion",
-        None,
-    )
-    assert [(s.entity_type, s.entity_id, s.action) for s in summaries] == [("tag", tag_id, "added")]
+    # Its summary is the tag's history, and no snapshot repeats it (CHO-134 S1).
+    assert [(s.entity_type, s.entity_id, s.action, s.new_value) for s in summaries] == [
+        (
+            "tag",
+            tag_id,
+            "added",
+            {"name_en": "Patient Flow", "name_cy": "Llif Cleifion", "retired_at": None},
+        )
+    ]
+    assert snapshots == []
 
 
 def test_a_name_in_use_in_another_tenant_is_free_and_welsh_is_optional(send: Send) -> None:

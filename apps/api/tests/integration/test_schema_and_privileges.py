@@ -331,7 +331,7 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
         {"id", "tenant_id", "key", "position", "name_en", "name_cy", "retired_at"}
     ),
     ("organisations", "SELECT"): ORGANISATION_COLUMNS - {"created_at", "updated_at"},
-    ("tags", "SELECT"): TAG_COLUMNS - {"created_at", "updated_at"},
+    # Never `tags`, which no snapshot holds (CHO-134 S1).
     # What a roadmap snapshot holds of its items (STY-135 S2, S4).
     ("roadmap_items", "SELECT"): ROADMAP_ITEM_COLUMNS - {"created_at", "updated_at"},
     ("item_tags", "SELECT"): ITEM_TAG_COLUMNS - {"id", "created_at"},
@@ -804,6 +804,19 @@ def test_every_table_except_alembic_version_has_forced_rls_and_a_policy(
         assert policy_count >= 1, f"{table} has no RLS policy"
 
 
+def test_every_list_s_summary_trigger_is_on(worker_admin: psycopg.Connection) -> None:
+    # A lists sign-off decides by the summaries whether to store a snapshot, and they are a
+    # tag's only history (CHO-134 S1). `O`: on for every session but a replica's.
+    triggers = worker_admin.execute(
+        "SELECT tgrelid::regclass::text, tgname, tgenabled::text FROM pg_trigger"
+        " WHERE tgfoid = 'public.record_lists_change_summary()'::regprocedure ORDER BY 1"
+    ).fetchall()
+    assert triggers == [
+        (table, f"trg_{table}_02_lists_summary", "O")
+        for table in ("categories", "families", "organisations", "tags")
+    ]
+
+
 def _unbounded_text_columns(connection: psycopg.Connection) -> set[tuple[str, str]]:
     """Each `public` text column no CHECK bounds: `text`, `varchar` of no length, an array."""
     # Catalog probe: each text column, `text` or a `varchar` of no length, beside the CHECK
@@ -1113,7 +1126,6 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
         (HISTORY_DEFINER_ROLE, "snapshots", "INSERT"),
         (HISTORY_DEFINER_ROLE, "snapshots", "SELECT"),
-        (HISTORY_DEFINER_ROLE, "tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
         (PLATFORM_DEFINER_ROLE, "identities", "DELETE"),

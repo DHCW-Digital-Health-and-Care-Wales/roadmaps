@@ -282,7 +282,7 @@ def test_an_admin_adds_a_family_in_a_signed_off_lists_change_set(
         "Diagnosteg",
         None,
     )
-    assert (snapshot.scope, snapshot.schema_version) == ("lists", 3)
+    assert (snapshot.scope, snapshot.schema_version) == ("lists", 4)
     assert {
         "id": str(family_id),
         "name_en": "Diagnostics",
@@ -525,7 +525,7 @@ def test_an_admin_renames_and_recolours_a_family_keeping_its_welsh_name(
         (families_env.family, "changed", "name_en", "Nursing", "Nursing and Midwifery"),
         (families_env.family, "changed", "colour", SEEDED_COLOUR, "#ff0000"),
     }
-    assert snapshot.schema_version == 3
+    assert snapshot.schema_version == 4
 
 
 @pytest.mark.parametrize(

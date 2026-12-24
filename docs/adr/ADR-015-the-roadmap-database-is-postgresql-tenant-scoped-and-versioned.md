@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, STY-272)
+- Date: 2026-11-20 (last amended 2026-12-24, CHO-134)
 
 ## Binding rules
 
-_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
+_Synced through: CHO-134 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -46,7 +46,7 @@ _Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF
   update-only; mismatch `409`) and rotates `uuidv7()` `version`; `DELETE /scratch`
   (optional `?expectedVersion`) discards the caller's scratch under `FOR SHARE` edit-right
   holds; saves check `scratchVersion` and three-way merge carried bases. One shared reader
-  refuses unreadable stored scratches with `409 scratch.unreadable`
+  refuses unreadable scratches with `409 scratch.unreadable`
   (`roadmap_scratch.unreadable` log, parsed UUIDs only). `roadmaps_scratch_definer`
   deletes uneditable scratches (revocation/demotion/unassignment; later retirement/expiry)
   in open `'access'` change sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
@@ -61,11 +61,12 @@ _Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` handled alongside other hashed inputs); `note` never enters logs
   or error `params`.
-- **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v3,
-  readers handle v1–v3; `publish`/`unpublish`/`access` store none). Live-only item-ID
-  checks (open `'save'`) let removed IDs recur (accepted residual): history uses
+- **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
+  `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read the
+  latest `<= R`). Tag history: `change_summaries` alone. Live-only item-ID
+  checks (open `'save'`) let removed IDs recur: history uses
   `(roadmap, id)`; restores mint new IDs only on live conflict.
-- **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
+- **Publication**: `publications` pins `snapshot_id`, soft-ends,
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
   (converging `200` when active already matches, else `409 roadmap.publication_conflict`
@@ -1160,6 +1161,69 @@ abbreviation_en)`. One organisation may use the same abbreviation in both. The E
   place of `code` and `short_name`. A version 3 snapshot from before this keeps those: stored
   snapshots are never rewritten. As for `key`, that is accepted only before launch, and a
   reader may assume this shape from version 4 (`CHO-134`) alone.
+
+### CHO-134 amendments
+
+From the owner's `CHO-134` grilling (2026-12-20, `CHO-134` D2–D5, with Opus). These bullets
+replace what was written before version 4: the _Binding rules_ as they then stood,
+_Snapshots and kinds_ and the rest of _History_ (a list change always stores a snapshot,
+names resolve through the list snapshot "of exactly that revision", "nothing is
+reconstructed from rows", summaries are "rebuildable" from snapshots, a redaction that
+changes a list stores one), _Publication_ ("the names of its recorded list revision"),
+_What enforces this_ ("with a snapshot where its kind stores one"), _STY-130 and STY-132
+amendments_ (all four lists; readers handle versions 1 and 2), _STY-157 amendments_
+(version 3, earlier ones kept valid), _STY-184 amendments_ (history across versions 1–3) and
+_Consequences_ (readers handle every version). The rest stands.
+
+- **`'lists'` snapshots are `schema_version = 4`** and hold `families`, `categories` and
+  `organisations`, never `tags`. A tag is added by any Product Lead and never deleted, so
+  copying them all on each list write grew storage with the square of their number.
+- **A `'lists'` change set stores one only when it wrote more than tags**: when it has a
+  `change_summaries` row whose `entity_type` is not `'tag'`. A tag-only or empty one is still
+  signed off and still raises `tenant_scopes('lists').revision`, so the revisions that have a
+  `'lists'` snapshot have gaps, and a reader takes the latest at or below the one it wants.
+- **No reader or redaction handles a `'lists'` snapshot from before version 4**, as _STY-184
+  amendments_ read version 2 roadmap snapshots alone. No production data exists before it:
+  those rows are only in ephemeral or seeded non-production databases (`EPC-028`).
+- **`change_summaries` is the authoritative history of `tags`**, written by
+  `trg_tags_02_lists_summary`. It adds no table, and no snapshot can rebuild it.
+- **Names at `snapshot.lists_revision = R`** (`STY-192`):
+  - Families, categories and organisations come from the latest version 4 `'lists'` snapshot
+    whose change set has `revision <= R`; with none, each of the three lists is empty.
+  - A referenced tag is replayed from its `change_summaries` (`entity_type = 'tag'`) joined
+    to `change_sets` (`scope = 'lists'`, `revision <= R`, the revision produced), in
+    `(change_sets.revision, change_summaries.id)` order. The replay starts at the latest
+    `'added'` row and applies each `'changed'` row to its field; `'removed'` means absent.
+    `retired_at` is parsed as a `timestamptz` instant, since `to_jsonb` writes it in the
+    session's `TimeZone`.
+  - An entry that cannot be resolved shows a safe placeholder. It never falls back to the
+    live list, and never fails the read with `409`.
+- **Ordering by `change_summaries.id` within one change set is a narrow exception**, as
+  `ChangeSetRepository.summaries_for` already does. One change set is one transaction on one
+  backend, where PostgreSQL 18's `uuidv7()` always rises by at least `SUBMS_MINIMAL_STEP`
+  (`REL_18_STABLE`, `src/backend/utils/adt/uuid.c`, `get_real_time_ns_ascending()`). Its
+  manual does not promise that, so a database test holds it (`test_lists_change_sets.py`,
+  `test_one_change_set_s_tag_summaries_read_back_in_the_order_written`).
+- **`content:redact` (`roadmaps_redaction_definer`) keeps a tag's history replayable**:
+  - It never deletes a tag's summary or clears its `entity_type`, `entity_id`, `action` or
+    `field`. It replaces the redacted strings inside `old_value` and `new_value`, keeping an
+    `'added'` row's JSONB object shape and `ck_change_summaries_action_payload`.
+  - Its own `UPDATE public.tags` makes `trg_tags_02_lists_summary` write the old name as an
+    `old_value`, which it also redacts or avoids recording. That holds for every table with
+    summaries; for `tags` nothing else keeps the history.
+  - A redaction that changes tags alone stores no `'lists'` snapshot.
+- **Accepted residual: a tag write made with triggers off stays out of history.** The schema
+  owner or a database restore can make one (_History_). The next `'lists'` snapshot still
+  picks up such a write to one of the other three lists, but nothing now does for a tag.
+  Mitigated by a catalog test that all four `trg_*_02_lists_summary` triggers are on, by
+  `roadmaps-import-sheets` refusing a session whose `session_replication_role` is not
+  `'origin'`, and by the placeholder above.
+- **`roadmaps_history_definer` holds no `SELECT` and no policy on `tags`**: the lists
+  triggers read only the row being written.
+- **Rejected:** a `'tag_change'` kind (it would split `change_sets.kind` by table, and miss a
+  `'migration'` or `'redaction'` that writes tags alone); rebuilding the snapshot and
+  comparing it with the last on every sign-off (each `POST /tags` would read three lists and
+  the previous snapshot).
 
 ## Consequences
 

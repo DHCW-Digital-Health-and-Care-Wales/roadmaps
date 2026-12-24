@@ -1,7 +1,7 @@
 # CHO-147: Read-only operator audit-log review script
 
-- **Status**: Proposed — design settled with owner (2026-12-24, D1–D5; PR-review refinements
-  in D6)
+- **Status**: Done — the script, its tests and the runbook section are delivered; its first
+  read of live logs is an operator's, on a clean host (D6)
 - **Type**: Chore
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -207,3 +207,34 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
   summary's blind-spots footer).
 - Running from an agent host or inside GitHub Actions (`STY-121` D2 host isolation
   applies).
+
+## Delivery
+
+### Departures
+
+- **S1**: one read of `gcloud config list` gives the active account, with any impersonation or
+  credential override, which `manifest.json` records too (agent).
+- **S2**: a project whose chain of ancestors does not end in an organisation is `FAILED`, since
+  a short chain looks the same as a missing answer (agent). A failure to read the account or
+  version stops the run before `--out-dir` is made.
+- **S3**: a bucket or scope can hold more than one of `FAILED`, `EXPIRED` and `TRUNCATED`, and
+  shows them all (agent). The footer also names restricted fields, principals Google redacts and
+  entries lost to an earlier, shorter retention.
+- `run_platform_job.py`'s `gcloud` call, environment and error text moved to
+  `infra/scripts/gcloud_session.py`, which both scripts use. It now also turns off `gcloud`'s
+  offer to enable an API (agent).
+
+### Contract for dependents
+
+- `STY-265` D4 and `STY-121` D15: the runbook's _Review an operator session's audit logs_ is the
+  procedure. Nothing here has read live logs: the bucket list over REST and a permitted
+  `_AllLogs` read are first exercised by the operator who captures `STY-264`'s window.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_review_operator_audit_logs.py` (`FilterTest`, `DiscoveryTest`, `DescribedTest`); `test_gcloud_session.py`; observed run with a stand-in `gcloud`: its calls, and the token in none |
+| S2       | `ParseTest`, `StatusTest`; observed run: a denied folder left the other scopes collected, exit `1`                                                                                                   |
+| S3       | `ParseTest`, `WrittenTest`; observed run: modes `0700` and `0600`, and the printed digest matched; `build/public-identifiers.test.ts`                                                                |
+| S4       | `infra/ci/verify.sh`, `pnpm repo:python:lint`, `pnpm repo:test`, `pnpm test:docs`                                                                                                                    |

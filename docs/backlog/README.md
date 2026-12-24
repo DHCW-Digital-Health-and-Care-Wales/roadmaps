@@ -80,7 +80,6 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-120](chores/CHO-120-split-editor-gate-and-workspace-bundles.md) | Split editor gate and workspace layouts and drop the monolithic vendor chunk | Needs grilling |
 | [CHO-136](chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) | Consolidate optional editor component interface refactors logged during `CHO-119` (`RoadmapHeaderProps`, `EditFormField<F>`, `EditableItemProps`) | Needs grilling |
 | [CHO-141](chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md) | Enforce Welsh displayed-name uniqueness (`coalesce(name_cy, name_en)`) across tenant lists (EPC-026) | Needs grilling |
-| [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script with ancestor/bucket discovery across `_AllLogs` views (EPC-023) | Proposed |
 | [CHO-148](chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | Emit allow-listed `authz.refused` and `platform.person_created` API security events for `STY-268` alerts (EPC-023) | Proposed |
 | [CHO-149](chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) | Prepare Phase 1 DPIA input pack for `prod` go-live sign-off (EPC-023) | Needs grilling |
 

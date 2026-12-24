@@ -91,6 +91,7 @@ have no fixed shape, so search for the ones you know too.
 | `$JOB`            | A platform operator job's name                                                                      |
 | `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
 | `$VERSION`        | The number of one version of a secret                                                               |
+| `$OPERATOR`       | The email address of the operator whose session is reviewed                                         |
 
 ## What DHCW's platform team provides
 
@@ -1321,6 +1322,51 @@ as for the request logs, which the same roles read:
 gcloud logging views get-iam-policy _AllLogs --bucket=audit-logs \
   --location="$REGION" --project="$PROJECT_ID"
 ```
+
+#### Review an operator session's audit logs
+
+After a session by hand or a break-glass one, somebody other than its operator collects what
+the logs hold of it, on a clean host that no agent session can reach (`STY-121` D2), with
+[`infra/scripts/review_operator_audit_logs.py`](../../infra/scripts/review_operator_audit_logs.py).
+It needs Python 3.11 or later and a signed-in `gcloud`, and changes nothing in Google Cloud.
+Do it within 30 days of the session: most Data Access and Policy Denied entries are gone
+after that.
+
+1. **Grant the reviewer** `roles/logging.privateLogViewer` and
+   `resourcemanager.projects.get` (which `roles/browser` holds), to expire within two hours,
+   on each project and on every folder and the organisation above it. Without one of them the
+   review is `INCOMPLETE`.
+2. **Collect the entries.** Name every project the operator could reach. Times are in UTC, and
+   `--out-dir` is a new directory outside any Git repository:
+
+   ```sh
+   infra/scripts/review_operator_audit_logs.py --principal "$OPERATOR" \
+     --start 2026-01-01T09:00:00Z --end 2026-01-01T12:00:00Z \
+     --project "$PROJECT_ID" --project "$OTHER_PROJECT_ID" \
+     --out-dir "$HOME/audit-review"
+   ```
+
+   It finds the folders and organisation above each project and every log bucket in each, and
+   collects all that the operator did, themselves or through a service account, with everyone
+   else's changes and refusals. Whoever can read only what is above the projects names it
+   instead, with `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION_ID"`.
+
+3. **Act on how it ended:**
+
+   | Exit code | Status                 | What to do                                                                                                                                                       |
+   | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `0`       | `COMPLETE`             | Every bucket was read whole. Read `summary.txt`: this says nothing about whether the entries are as they should be                                               |
+   | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives. `EXPIRED` entries are gone: record the gap           |
+   | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                            |
+   | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries` |
+   | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                              |
+
+4. **Review `summary.txt`**, its last section too, which lists what no such review can show.
+   The entries themselves are in one JSON file for each bucket.
+5. **Move the directory to DHCW's private governance record** with the SHA-256 of
+   `manifest.json` that the script printed, then delete it from the host. It holds
+   colleagues' addresses. `manifest.json` holds the SHA-256 of every other file.
+6. **Remove the grants.**
 
 ## The edge
 

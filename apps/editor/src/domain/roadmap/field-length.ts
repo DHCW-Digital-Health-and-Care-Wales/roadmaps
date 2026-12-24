@@ -67,8 +67,9 @@ export function tagsTooLong(value: string): boolean {
 }
 
 /**
- * Why `name`, not blank, can't be a new tag's or a tag's new name, its length judged first
- * as the API judges it (CHO-080); `null` when it can.
+ * Why `name`, not blank, can't be a new tag's or a tag's new name; `null` when it can. Its
+ * length is judged first, as the API does, but trimmed like every other field's, where the
+ * API collapses its inner white space before it counts (CHO-080).
  */
 export function tagNameProblem(
   name: string,

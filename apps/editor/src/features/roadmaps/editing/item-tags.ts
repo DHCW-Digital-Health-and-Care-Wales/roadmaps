@@ -5,6 +5,7 @@
  */
 
 import { TAG_SEPARATOR } from "@/domain/roadmap/roadmap-changes"
+import { collapseWhiteSpace } from "@/lib/text"
 
 /** A tag the roadmap's other items carry, and how many of them carry it. */
 export interface TagInUse {
@@ -38,9 +39,6 @@ export const NO_DRAFT: TagsDraft = { adding: "", renaming: null }
 
 /** Tags that differ only in capitals are one tag (D6, D15). */
 const keyOf = (tag: string) => tag.toLocaleLowerCase("en-GB")
-
-/** A tag as kept: trimmed at its ends, each run of white space one space. */
-const clean = (text: string) => text.replace(/\s+/g, " ").trim()
 
 /** Whether `text` holds more than the one tag being typed: a comma or a line break (S7). */
 export function endsATag(text: string): boolean {
@@ -111,7 +109,7 @@ export function offeredTags(
   query: string,
 ): TagInUse[] {
   const has = new Set(tags.map(keyOf))
-  const wanted = keyOf(clean(query))
+  const wanted = keyOf(collapseWhiteSpace(query))
   return inUse.filter(
     ({ tag }) => !has.has(keyOf(tag)) && keyOf(tag).includes(wanted),
   )
@@ -135,7 +133,7 @@ export function addTags(
   const next = [...tags]
   const added: string[] = []
   const notes: TagNote[] = []
-  for (const typed of text.split(TAG_SEPARATOR).map(clean)) {
+  for (const typed of text.split(TAG_SEPARATOR).map(collapseWhiteSpace)) {
     if (typed === "") continue
     const tag = spelt(typed, inUse)
     const existing = next.find((other) => keyOf(other) === keyOf(tag))
@@ -163,7 +161,7 @@ export function renameTag(
   inUse: readonly TagInUse[],
 ): { tags: readonly string[]; notes: TagNote[] } {
   const old = tags[index]
-  const typed = clean(asOneName(text))
+  const typed = collapseWhiteSpace(asOneName(text))
   // A name left as it was read keeps its white space too.
   if (old === undefined || typed === "" || text.trim() === old) {
     return { tags, notes: [] }
@@ -198,7 +196,7 @@ export function settleTags(
   const renamed = renaming
     ? renameTag(tags, renaming.index, renaming.name, inUse)
     : { tags, notes: [] }
-  if (clean(adding) === "") return renamed
+  if (collapseWhiteSpace(adding) === "") return renamed
   const added = addTags(renamed.tags, adding, inUse)
   return { tags: added.tags, notes: [...renamed.notes, ...added.notes] }
 }

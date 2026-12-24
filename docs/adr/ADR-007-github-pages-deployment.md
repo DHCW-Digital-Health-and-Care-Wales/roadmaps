@@ -32,10 +32,10 @@ _Synced through: CHO-104 amendment, CHO-080 amendment; sections below are author
   `osv-scanner.toml`, or other apps' directories; shared fixtures run their readers
   (`fixtures/sheets/` → editor, site; `fixtures/roadmap-merge/`, `fixtures/short-names/`,
   `fixtures/list-names/` → editor, API). `scripts/ci/classify-changes.sh` fails closed on
-  unmapped fixtures, non-app `apps/` directories, and prefix collisions. `main` pushes and manual runs run
-  all jobs (except image Trivy scans below); `ci-result` needs every non-deploy job
-  (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required check
-  (_STY-087_, _CHO-062_, _CHO-072_, _CHO-080_, _CHO-104_).
+  unmapped fixtures, non-app `apps/` directories, and prefix collisions. `main` pushes and
+  manual runs run all jobs (except image Trivy scans below); `ci-result` needs every
+  non-deploy job (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required
+  check (_STY-087_, _CHO-062_, _CHO-072_, _CHO-080_, _CHO-104_).
 - **Public site CI and publishing**: `site-verify`, `site-e2e`, and `site-lighthouse`
   use the same fail-closed classifier and feed `ci-result`; nothing here deploys the
   site. `product-roadmaps` `deploy.yml` (nightly 02:00 UTC and manual, never on push)

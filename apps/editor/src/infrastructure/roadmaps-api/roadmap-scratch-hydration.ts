@@ -21,11 +21,11 @@ import {
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
-import { collapseWhiteSpace } from "@/lib/text"
 import type {
   ReadScratchOutcome,
   ScratchTag,
 } from "@/domain/roadmap/roadmap-scratch-repository"
+import { collapseWhiteSpace } from "@/lib/text"
 
 import { toLocalisedText, toOptionalText } from "./to-localised-text"
 

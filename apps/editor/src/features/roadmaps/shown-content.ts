@@ -40,9 +40,18 @@ export function showWritten(
 /** Between the parts of a value shown as one text, as an item's tags. */
 export const PART_SEPARATOR = ", "
 
-/** Text with no `lang` of its own: interface copy, or a value in no language, as an ID. */
+/** Text with no `lang` of its own: interface copy, or a value in no language. */
 export function unmarked(text: string): ShownContent {
   return { text, lang: undefined }
+}
+
+/**
+ * A family, category or organisation as shown by its name, `null` for one no list names,
+ * and whether it is retired: kept where it is, but no longer offered (STY-271).
+ */
+export interface ShownChoice {
+  name: ShownContent | null
+  retired: boolean
 }
 
 /** A detail as shown: its `lang` set where it is English in a Welsh interface. */

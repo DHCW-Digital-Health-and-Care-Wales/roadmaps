@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { RETIRED_CATEGORY } from "@/domain/roadmap/testing/test-lists"
 import { createItemId } from "@/domain/roadmap/item-id"
 import { removeItem } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
@@ -94,7 +95,13 @@ describe("apply", () => {
           colour: "#006747",
         },
       ],
-      categories: [{ id: "w7vrv5kn", name: { en: "Tests", cy: "Profion" } }],
+      categories: [
+        {
+          id: "w7vrv5kn",
+          name: { en: "Tests", cy: "Profion" },
+          retiredAt: null,
+        },
+      ],
     }
 
     it("shows a chosen family and category as the lists name them, with the family's colour", () => {
@@ -109,6 +116,22 @@ describe("apply", () => {
         colour: "#006747",
         category: { en: "Tests", cy: "Profion" },
         categoryId: "w7vrv5kn",
+      })
+    })
+
+    it("shows a retired category by its name (STY-271 S3)", () => {
+      const changes = editRoadmap(NO_CHANGES, singleRecord, {
+        categoryId: RETIRED_CATEGORY.id,
+      })
+
+      expect(
+        applyRoadmapChanges(singleRecord, changes, {
+          ...lists,
+          categories: [RETIRED_CATEGORY],
+        }),
+      ).toMatchObject({
+        category: RETIRED_CATEGORY.name,
+        categoryId: RETIRED_CATEGORY.id,
       })
     })
 

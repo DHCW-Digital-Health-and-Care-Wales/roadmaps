@@ -30,7 +30,11 @@ export function categoriesOf(roadmaps: readonly Roadmap[]): Category[] {
         `A roadmap linked to ${categoryId} needs its category's name`,
       )
     }
-    categories.set(categoryId, { id: categoryId, name: category })
+    categories.set(categoryId, {
+      id: categoryId,
+      name: category,
+      retiredAt: null,
+    })
   }
   return [...categories.values()]
 }

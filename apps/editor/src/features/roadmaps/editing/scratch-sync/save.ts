@@ -18,6 +18,7 @@ import {
   blockedSaveOutcome,
   failAction,
   finishOutcome,
+  itemsGivenRetiredTags,
   type QueuedAction,
   type SaveActionOptions,
   type SaveSettlement,
@@ -52,22 +53,21 @@ function acceptTags(
   state: ScratchState,
   req: SaveRequest,
   tagOutcome: ResolveTagsOutcome,
+  toSave: RoadmapChanges,
 ): boolean {
   const resolvedMatches =
     tagOutcome.status === "resolved" ? tagOutcome.tags : tagOutcome.resolved
   state.acceptResolvedTags(resolvedMatches)
   if (tagOutcome.status === "resolved") return true
-  const { retired, overLimit } = tagOutcome
+  const { overLimit } = tagOutcome
+  const retired = itemsGivenRetiredTags(toSave, tagOutcome.retired)
   state.inFlightSave = null
   state.publish("synced")
   finishOutcome(
     req,
     overLimit.length > 0
       ? { status: "tag-limit-reached", overLimit, retired }
-      : {
-          status: "not-listed",
-          unlisted: { fields: [], tags: [...retired], organisationIds: [] },
-        },
+      : { status: "not-listed", unlisted: { fields: [], items: retired } },
   )
   return false
 }
@@ -308,7 +308,7 @@ async function executeSave(
     const tagRequests = state.unresolvedTags(toSave)
     if (tagRequests.length > 0) {
       const tagOutcome = await repository.resolveTags(tagRequests)
-      if (!run.current() || !acceptTags(state, req, tagOutcome)) return
+      if (!run.current() || !acceptTags(state, req, tagOutcome, toSave)) return
     }
 
     const rev = revisionToWrite(state, roadmap, toSave)

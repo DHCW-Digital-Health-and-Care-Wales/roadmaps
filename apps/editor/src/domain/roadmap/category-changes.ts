@@ -30,7 +30,7 @@ export interface CategoryConflict {
 type CategoryWriteOutcome =
   /** The category, as the data source now holds it. */
   | { status: "saved"; category: Category }
-  /** Another category has the English name, perhaps a retired one, which isn't listed. */
+  /** Another category has the English name, perhaps a retired one, which the page doesn't show. */
   | { status: "name-taken" }
   /** Its answer was lost and nothing settled it: the category may have been saved. */
   | { status: "unconfirmed" }

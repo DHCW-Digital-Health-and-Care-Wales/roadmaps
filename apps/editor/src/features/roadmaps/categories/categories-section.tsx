@@ -2,6 +2,7 @@ import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
+import { activeEntries } from "@/domain/roadmap/active-entries"
 import type { Category } from "@/domain/roadmap/category"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
@@ -26,10 +27,10 @@ function changeId(category: Category): string {
 }
 
 /**
- * The categories in a table and, for a member who may edit the lists in API mode, Change
- * by each and Add above them, either opening the side panel (STY-245). Anyone else sees
- * them read-only, with a note of who can change them; Google Sheets mode changes them for
- * no one (ADR-013). The API's repository decides that, as the permission is always given
+ * The active categories in a table (STY-271) and, for a member who may edit the lists in
+ * API mode, Change by each and Add above them, either opening the side panel (STY-245).
+ * Anyone else sees them read-only, with a note of who can change them; Google Sheets mode
+ * changes them for no one (ADR-013). The API's repository decides that, as the permission is always given
  * in Google Sheets mode. A panel already open when a session check finds the role lost
  * stays open, with what was typed.
  */
@@ -59,6 +60,7 @@ export function CategoriesSection({
       editing.kind === "add" ? ADD_ID : changeId(editing.category),
   })
   const listed = categories ?? []
+  const active = activeEntries(listed)
   const editable = admin !== null && mayEdit
   const readOnlyNote =
     admin === null
@@ -85,10 +87,10 @@ export function CategoriesSection({
             : null
         }
       />
-      {listed.length > 0 ? (
+      {active.length > 0 ? (
         <CategoriesTable
           labelledBy={HEADING_ID}
-          categories={listed}
+          categories={active}
           change={
             editable
               ? {

@@ -1,3 +1,4 @@
+import { activeEntries } from "@/domain/roadmap/active-entries"
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
 import { detailsOf } from "@/domain/roadmap/item-details"
 import { createItemId } from "@/domain/roadmap/item-id"
@@ -52,6 +53,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   type EditableItemField,
   type EditableRoadmapField,
+  type NotListedRefusal,
   organisationIdsOf,
   type RoadmapChoiceField,
   tagsOf,
@@ -131,6 +133,8 @@ export interface InMemoryRoadmapRepository extends RoadmapRepository {
       itemsOf: (roadmapId: string) => RoadmapItem[],
     ) => void,
   ) => void
+  /** An admin's retirement of the category or organisation with `id` (STY-271). */
+  readonly retire: (id: string) => void
   /**
    * API mode's changes to the same lists, so what one adds or renames the reads give. By
    * its usage, each roadmap's shared draft uses its entries, and so does the published
@@ -435,7 +439,11 @@ export function createInMemoryRoadmapRepository(
         if (englishNameListed(name.en, categories)) {
           return { status: "name-taken" }
         }
-        const category = { id: createItemId(), name: { ...name } }
+        const category = {
+          id: createItemId(),
+          name: { ...name },
+          retiredAt: null,
+        }
         categories.push(category)
         return { status: "saved", category: structuredClone(category) }
       }),
@@ -533,11 +541,72 @@ export function createInMemoryRoadmapRepository(
       }),
   }
 
+  /**
+   * As the API refuses a choice newly made of a retired entry, and keeps one the roadmap
+   * or item already has: `null` when `writes`, the values that differ, make none.
+   */
+  const refusedChoices = (
+    roadmap: Roadmap,
+    writes: PublishWrites,
+  ): NotListedRefusal | null => {
+    const retired = new Set(
+      [
+        ...(lists.categories ?? []),
+        ...(lists.organisations instanceof AppError ? [] : lists.organisations),
+      ].flatMap(({ id, retiredAt }) => (retiredAt === null ? [] : [id])),
+    )
+    const stored = storedItems(roadmap.id)
+    const edited = [...new Set(writes.items.map(({ index }) => index))]
+    const given = [
+      ...edited.map((index) => ({
+        item: stored[index],
+        itemId: stored[index]?.id ?? null,
+        fields: writes.items.filter((each) => each.index === index),
+      })),
+      ...writes.newItems.map(({ id, fields }) => ({
+        item: undefined,
+        itemId: id,
+        fields,
+      })),
+    ]
+    const unlisted = {
+      fields: writes.roadmap.flatMap(({ field, value }) =>
+        field === "categoryId" && retired.has(value)
+          ? [{ field, id: value }]
+          : [],
+      ),
+      items: given.flatMap(({ item, itemId, fields }) => {
+        const valueOf = (field: EditableItemField) =>
+          fields.find((each) => each.field === field)?.value
+        const organisationIds = organisationIdsOf(
+          valueOf("organisationIds") ?? "",
+        ).filter((id) => retired.has(id) && !item?.organisationIds.includes(id))
+        if (organisationIds.length === 0) return []
+        const title = {
+          cy: item?.title.cy ?? "",
+          en: valueOf("title") ?? item?.title.en ?? "",
+        }
+        return [{ itemId, title, tags: [], organisationIds }]
+      }),
+    }
+    return unlisted.fields.length + unlisted.items.length > 0
+      ? { status: "not-listed", unlisted }
+      : null
+  }
+
   return {
     listsAdmin,
     coLead(edit) {
       if (roadmaps instanceof AppError) throw roadmaps
       edit(roadmaps, storedItems)
+    },
+    retire(id) {
+      const entry = [...categoryList(), ...organisationList()].find(
+        (each) => each.id === id,
+      )
+      if (!entry)
+        throw new Error(`No category or organisation has the id ${id}`)
+      entry.retiredAt = "2026-12-01T09:00:00Z"
     },
     listRoadmaps: ({ signal } = {}) =>
       respond(signal, (list) => {
@@ -571,6 +640,8 @@ export function createInMemoryRoadmapRepository(
         // A plan to write is made only over a snapshot.
         const roadmap = snapshot?.roadmap
         if (roadmap === undefined) throw new AppError("unknown")
+        const refused = refusedChoices(roadmap, plan.writes)
+        if (refused) return refused
         signal?.throwIfAborted()
 
         return settleWrite("published", {
@@ -599,7 +670,11 @@ export function createInMemoryRoadmapRepository(
             ...otherNames,
           ],
         })
-        const plan = planNewRoadmap(input, { ...inUse(), ...lists })
+        const plan = planNewRoadmap(input, {
+          ...inUse(),
+          ...lists,
+          categories: lists.categories && activeEntries(lists.categories),
+        })
         if (plan.kind === "settled") return plan.outcome
         signal?.throwIfAborted()
 

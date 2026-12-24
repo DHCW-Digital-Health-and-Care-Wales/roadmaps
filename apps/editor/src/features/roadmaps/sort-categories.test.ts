@@ -5,7 +5,7 @@ import type { Category } from "@/domain/roadmap/category"
 import { sortCategories } from "./sort-categories"
 
 function category(id: string, en: string, cy = ""): Category {
-  return { id, name: { en, cy } }
+  return { id, name: { en, cy }, retiredAt: null }
 }
 
 // Out of order in both languages, as a spreadsheet's rows may be.

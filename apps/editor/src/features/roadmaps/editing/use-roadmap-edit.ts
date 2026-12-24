@@ -10,7 +10,7 @@ import { usePendingChangesStore } from "./pending-changes-context"
 /** The page's one roadmap dialog, editing, as `useRoadmapEdit` gives it. */
 export interface RoadmapEdit {
   /** What `RoadmapDialog` takes. */
-  readonly dialog: Pick<EditRoadmapFormProps, "roadmap" | "onDone"> &
+  readonly dialog: Pick<EditRoadmapFormProps, "roadmap" | "read" | "onDone"> &
     Pick<SidePanelProps, "open" | "onClose" | "finalFocus">
   /** Opens the dialog; `from` is the control pressed, where focus returns as it closes. */
   readonly open: (from: HTMLElement | null) => void
@@ -42,6 +42,7 @@ export function useRoadmapEdit(roadmap: Roadmap, shown: Roadmap): RoadmapEdit {
       // As shown when it opened, so its options match the values it holds, whatever a
       // Refresh reads meanwhile (DEF-005).
       roadmap: opened?.shown ?? shown,
+      read: opened?.read ?? roadmap,
       onDone: (values: RoadmapValues) => {
         if (!opened) return
         store.update(roadmap.id, (current) =>

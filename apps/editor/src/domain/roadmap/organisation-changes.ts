@@ -1,3 +1,4 @@
+import { activeEntries } from "./active-entries"
 import {
   checkListName,
   englishNameListed,
@@ -80,7 +81,7 @@ export interface OrganisationConflict {
 type OrganisationWriteOutcome =
   /** The organisation, as the data source now holds it. */
   | { status: "saved"; organisation: Organisation }
-  /** Another has the English full name, perhaps a retired one, which isn't listed. */
+  /** Another has the English full name, perhaps a retired one, which the page doesn't show. */
   | { status: "name-taken" }
   /** Another shows the same abbreviation in `language`, perhaps a retired one. */
   | { status: "abbreviation-taken"; language: ContentLanguage }
@@ -103,9 +104,9 @@ export type OrganisationChangeOutcome =
 
 /**
  * An organisation as it would be saved, its texts as `checkListName` keeps them, and what
- * is wrong with each among `organisations`. A first check over those listed, which a
- * retired one isn't; the API has the last word. `own` is the organisation being changed,
- * as read: what is left as it was is not checked.
+ * is wrong with each among `organisations`. A first check over those last read, retired
+ * ones too, as they keep their names; the API has the last word. `own` is the organisation
+ * being changed, as read: what is left as it was is not checked.
  */
 export function checkOrganisationInput(
   typed: OrganisationInput,
@@ -204,7 +205,7 @@ export function abbreviationField(
 }
 
 /**
- * Whether another organisation listed shows the same short name in either language, which
+ * Whether another active organisation shows the same short name in either language, which
  * is allowed but makes the two look alike on an item's card (STY-246 D13). `ownId` is the
  * organisation being changed; without it, one with the same English full name is the one
  * being added, listed once it is saved.
@@ -214,7 +215,7 @@ export function shortNameListed(
   organisations: readonly Organisation[],
   ownId?: string,
 ): boolean {
-  const others = organisations.filter((listed) =>
+  const others = activeEntries(organisations).filter((listed) =>
     ownId === undefined
       ? !sharedIn(collapseText(name), [listed.name]).includes("en")
       : listed.id !== ownId,
@@ -251,7 +252,7 @@ export function abbreviationOf(abbreviation: LocalisedText) {
   return abbreviation.en === "" ? null : abbreviation
 }
 
-/** The organisation `input`, once checked, adds under `id`. */
+/** The organisation `input`, once checked, adds under `id`, not retired. */
 export function organisationOf(
   id: string,
   { name, shortName, abbreviation, national }: OrganisationInput,
@@ -262,6 +263,7 @@ export function organisationOf(
     shortName,
     name,
     national,
+    retiredAt: null,
   }
 }
 

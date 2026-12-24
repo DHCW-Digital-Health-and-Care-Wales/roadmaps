@@ -1,10 +1,10 @@
 # STY-271: Display and edit retired categories and organisations cleanly in API mode
 
-- **Status**: Proposed — split from `STY-247` (grilling R1 #6a, 2026-12-23); delivers unified `?includeRetired=true` reads, required `retiredAt` and retired-reference UI ahead of Admin retire/reinstate controls
+- **Status**: Done — delivered in the PR below; split from `STY-247` (grilling R1 #6a, 2026-12-23), for unified `?includeRetired=true` reads, required `retiredAt` and retired-reference UI ahead of Admin retire/reinstate controls
 - **Type**: Feature + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy)
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-244](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard, Done — `?includeRetired=true` and required-nullable `retiredAt` on wire), [STY-245](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard, Done — alphabetical category sorting and `CategoriesSection` table), [STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard, Done — bilingual `shortName`/`abbreviation` display, `OrganisationsSection` table and D13 duplicate short-name hint)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard, Done — `?includeRetired=true` and required-nullable `retiredAt` on wire), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard, Done — alphabetical category sorting and `CategoriesSection` table), [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard, Done — bilingual `shortName`/`abbreviation` display, `OrganisationsSection` table and D13 duplicate short-name hint)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Publication; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -92,5 +92,64 @@ Audited at `377c35901`:
 
 ## Out of scope
 
-- Tenant Admin `Retire` / `Reinstate` controls, `Active (N) | Retired (N)` filter, `GLOSSARY.md` **Retired** update and full-stack Playwright retire/reinstate spec ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)), and `409` retired-match & concurrent-retire `404` guidance ([STY-276](STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md)).
-- Tag retire/reinstate UI (`IDA-005`), family retire/reinstate (`IDA-004`) and roadmap retire/reinstate ([STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
+- Tenant Admin `Retire` / `Reinstate` controls, `Active (N) | Retired (N)` filter, `GLOSSARY.md` **Retired** update and full-stack Playwright retire/reinstate spec ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)), and `409` retired-match & concurrent-retire `404` guidance ([STY-276](../../EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md)).
+- Tag retire/reinstate UI (`IDA-005`), family retire/reinstate (`IDA-004`) and roadmap retire/reinstate ([STY-048](../../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
+
+## Delivery
+
+**What the editor writes** (`README.md`, _What the editor writes_): nothing new. API mode now
+reads a tenant's categories and organisations with `?includeRetired=true` and resolves
+references to retired ones in the interface, without changing what the editor writes or the
+shared data format. Google Sheets reads and writes are unchanged, each entry it lists having
+`retiredAt: null`. The API, its migrations and the public site are untouched.
+
+### Departures
+
+- **A held retired organisation's hint shows even while it is unticked**, in a pending edit
+  not yet saved. S2 asks for ticked ones' hints, but that is when "you can't add it back"
+  matters.
+- **A retired organisation the draft doesn't hold stays offered once unticked, until the
+  Organisations field shuts**, so its checkbox doesn't go from under the focus on it.
+- **An organisation the list doesn't name keeps its checkbox**, as "Name unavailable", with a
+  hint to untick it where only a private edit or new item holds it. S2 gives a category this
+  fallback; without it an organisation's ID stayed in the edit out of sight.
+- **Families are described by the same component in conflict review**, so one no list names
+  reads "Name unavailable" as a category does, not its UUID.
+- **`AddRoadmapForm`'s cases are in `roadmaps-page-adding.test.tsx`**, the suite that holds
+  that form, not `roadmap-detail-page-choices.test.tsx`; the settlement's outcomes are in
+  `use-roadmap-write-scope.test.tsx`.
+- **A refused item is titled as its card shows it once the page is read again**, not as it
+  was sent, since a co-lead may have renamed it. One whose organisations no list names keeps
+  its line, saying "Name unavailable".
+- **`tag-limit-reached` names each retired tag's item too**, as _Starting point_ asks.
+- **One API-mode axe journey was added** (`tests/e2e/api/accessibility.spec.ts`) for S4's
+  zero violations, which jsdom can't see: both forms, the refusal and the conflict review.
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/`.
+
+- **The cached lists hold retired entries**: `keys.categories()` and `keys.organisations()`
+  give both, each with `retiredAt`. Pass a list through `activeEntries()`
+  (`domain/roadmap/active-entries.ts`) to offer, count or table it, and leave it whole to
+  name what a roadmap or item holds, or to check that a name is free.
+- **`STY-247`**: `CategoriesSection`, `OrganisationsSection` and the tab counts filter in one
+  place each, where `Active | Retired` goes. `roadmaps.edit.retired` is the badge's word.
+  `InMemoryRoadmapRepository.retire(id)` retires an entry in a page test.
+- **`STY-276`**: the duplicate name and abbreviation checks still compare with retired
+  entries, in neutral words. `shortNameListed` leaves them out, as nothing new can have one.
+- **`UnlistedChoices.items`** (`domain/roadmap/roadmap-changes.ts`) and
+  `tag-limit-reached`'s `retired` give each refused item's ID and its title as sent, with its
+  tags and organisations. `unlistedNames` and `retiredTags`
+  (`features/roadmaps/editing/unlisted-names.ts`) turn them into a notice's lines.
+
+### Scenario evidence
+
+Paths are from `apps/editor/src/`, and its page tests from `features/roadmaps/pages/`.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅    | `domain/roadmap/active-entries.test.ts`; `domain/roadmap/organisation-changes.test.ts`; `infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `families-page.test.tsx`; `families-page-organisations.test.tsx`; `roadmaps-page-adding.test.tsx`                                                                                                                              |
+| S2 ✅    | `roadmap-detail-page-choosing-organisations.test.tsx`; `roadmap-detail-page-choices.test.tsx`                                                                                                                                                                                                                                                                                              |
+| S3 ✅    | `features/roadmaps/editing/`: `conflict-review-dialog.test.tsx`, `conflicts.test.ts`, `pending-changes-summary-and-shown.test.ts`, `scratch-sync-tags.test.ts`, `unlisted-names.test.ts` and `publish-outcome-notice.test.tsx`; `infrastructure/roadmaps-api/save-refusals.test.ts`; `features/roadmaps/hooks/use-roadmap-write-scope.test.tsx`; `roadmap-detail-page-not-listed.test.tsx` |
+| S4 ✅    | `domain/roadmap/testing/roadmap-repository-contract.ts`, run by the Google Sheets and in-memory suites; `tests/e2e/api/accessibility.spec.ts` in `apps/editor/`; the Welsh cases of the suites above; before/after screenshots in the PR                                                                                                                                                   |

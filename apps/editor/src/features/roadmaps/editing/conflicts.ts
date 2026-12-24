@@ -48,8 +48,8 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 
 import type { RoadmapLists } from "../hooks/use-roadmap-lists"
-import { showContent, type ShownContent, unmarked } from "../shown-content"
-import { shortNamesOf } from "../sort-organisations"
+import { showContent, type ShownChoice } from "../shown-content"
+import { organisationsAmong } from "../sort-organisations"
 import {
   applyItemChanges,
   applyRoadmapChanges,
@@ -577,21 +577,25 @@ function itemsByEntry(
 
 /**
  * A set of organisations, as a conflict holds it (`organisationIdsValue`), the way the
- * review shows it: by short name, as the card sorts them, then by ID each organisation
- * `organisations` doesn't hold, as while the list can't be read, so a set is never
- * shown as empty when it isn't (STY-034 S7).
+ * review shows it: by short name, as the card sorts them, each retired one so marked,
+ * then with no name each one `organisations` doesn't hold, as while the list can't be
+ * read, so a set is never shown as empty when it isn't (STY-034 S7, STY-271 S3).
  */
 export function describeOrganisations(
   value: string,
   organisations: readonly Organisation[] | undefined,
   language: ContentLanguage,
-): ShownContent[] {
+): ShownChoice[] {
   const ids = organisationIdsOf(value)
-  const listed = new Set(organisations?.map(({ id }) => id))
+  const listed = organisationsAmong(organisations, ids, language)
   return [
-    ...shortNamesOf(organisations, ids, language).map((shortName) =>
-      showContent(shortName, language),
-    ),
-    ...ids.filter((id) => !listed.has(id)).map(unmarked),
+    ...listed.map(({ shortName, retiredAt }) => ({
+      name: showContent(shortName, language),
+      retired: retiredAt !== null,
+    })),
+    ...Array.from({ length: ids.length - listed.length }, () => ({
+      name: null,
+      retired: false,
+    })),
   ]
 }

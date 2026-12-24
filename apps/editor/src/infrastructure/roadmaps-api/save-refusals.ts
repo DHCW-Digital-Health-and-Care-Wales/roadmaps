@@ -21,9 +21,11 @@ import {
   itemValue,
   organisationIdsValue,
   type PublishOutcome,
+  refusedItem,
   type RemovalConflict,
   type RoadmapChanges,
   type UnlistedChoices,
+  type UnlistedItemChoices,
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
@@ -325,7 +327,8 @@ function itemConflict(
 
 /**
  * The unlisted choices a save's refusal names, as the save sent them: each tag and
- * organisation one the save gave that item, each tag by the name it was sent under.
+ * organisation one the save gave that item, each tag by the name it was sent under, with
+ * the title of the item, so the notice can say where to change it (STY-271 S3).
  */
 function unlistedOf(
   { fields, items }: z.infer<typeof zChoiceNotListedParams>,
@@ -348,33 +351,42 @@ function unlistedOf(
       organisationIds: organisationIds ?? [],
     })
   }
-  for (const { itemId, tagIds, organisationIds } of items) {
-    const given = sent.get(itemId)
-    if (
-      !given ||
-      tagIds.some((id) => !given.tagIds.includes(id)) ||
-      organisationIds.some((id) => !given.organisationIds.includes(id))
-    ) {
-      throw outsideContract("roadmap.choice_not_listed")
-    }
-  }
+  const refusedItems = items.map(
+    ({ itemId, tagIds, organisationIds }): UnlistedItemChoices => {
+      const given = sent.get(itemId)
+      const entry =
+        changes.items.find(({ item }) => item.id === itemId) ??
+        changes.newItems.find(({ id }) => id === itemId)
+      if (
+        !given ||
+        !entry ||
+        tagIds.some((id) => !given.tagIds.includes(id)) ||
+        organisationIds.some((id) => !given.organisationIds.includes(id))
+      ) {
+        throw outsideContract("roadmap.choice_not_listed")
+      }
+      return {
+        ...refusedItem(entry),
+        tags: [...new Set(tagIds)].map((id) => {
+          const name = tagNames.get(id)
+          if (!name) throw outsideContract("roadmap.choice_not_listed")
+          return name
+        }),
+        organisationIds: [...new Set(organisationIds)],
+      }
+    },
+  )
   const unlisted: UnlistedChoices = {
     fields: [...new Set(fields)].map((field) => {
       const chosen = changes.roadmap[field]?.value.trim()
       if (!chosen) throw outsideContract("roadmap.choice_not_listed")
       return { field, id: chosen }
     }),
-    tags: [...new Set(items.flatMap(({ tagIds }) => tagIds))].map((id) => {
-      const name = tagNames.get(id)
-      if (!name) throw outsideContract("roadmap.choice_not_listed")
-      return name
-    }),
-    organisationIds: [
-      ...new Set(items.flatMap(({ organisationIds }) => organisationIds)),
-    ],
+    items: refusedItems.filter(
+      ({ tags, organisationIds }) => tags.length + organisationIds.length > 0,
+    ),
   }
-  const { fields: chosen, tags, organisationIds } = unlisted
-  if (chosen.length + tags.length + organisationIds.length === 0) {
+  if (unlisted.fields.length + unlisted.items.length === 0) {
     throw outsideContract("roadmap.choice_not_listed")
   }
   return unlisted

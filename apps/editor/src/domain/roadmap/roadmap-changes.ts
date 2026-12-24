@@ -492,10 +492,34 @@ export type PublishOutcome =
 export interface UnlistedChoices {
   /** The roadmap's family or category, each with the ID chosen. */
   fields: { field: RoadmapChoiceField; id: string }[]
-  /** The tags given to items that are retired, by their names as the items hold them. */
+  /** Each item given a choice no longer listed, in the order refused (STY-271 S3). */
+  items: UnlistedItemChoices[]
+}
+
+/** The choices no longer listed that one item was given. */
+export interface UnlistedItemChoices {
+  /** The item's ID, a new item's own; `null` for one the spreadsheet gives none. */
+  itemId: string | null
+  /** The item's title as it was sent: as loaded, with its pending edit. */
+  title: LocalisedText
+  /** The tags that are retired, by their names as the item holds them. */
   tags: LocalisedText[]
-  /** The organisations given to items that the list no longer holds, by ID. */
+  /** The organisations that are retired or no longer listed, by ID. */
   organisationIds: string[]
+}
+
+/** The ID and title that name an edited or new item in a refusal, its title as sent. */
+export function refusedItem(
+  entry: ItemChanges | NewItem,
+): Pick<UnlistedItemChoices, "itemId" | "title"> {
+  if ("values" in entry) {
+    return { itemId: entry.id, title: { en: entry.values.title, cy: "" } }
+  }
+  const { id, title } = entry.item
+  return {
+    itemId: id,
+    title: { ...title, en: entry.fields.title?.value ?? title.en },
+  }
 }
 
 /**

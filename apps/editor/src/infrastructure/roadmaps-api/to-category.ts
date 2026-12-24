@@ -8,6 +8,7 @@ import { toLocalisedText } from "./to-localised-text"
 export function toCategory({
   id,
   name,
-}: Pick<RoadmapCategoryResponse, "id" | "name">): Category {
-  return { id, name: toLocalisedText(name) }
+  retiredAt,
+}: RoadmapCategoryResponse): Category {
+  return { id, name: toLocalisedText(name), retiredAt }
 }

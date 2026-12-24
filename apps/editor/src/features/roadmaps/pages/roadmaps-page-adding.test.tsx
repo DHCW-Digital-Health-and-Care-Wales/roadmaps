@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { readAgain } from "../testing/held-refresh"
 import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
 import {
   apiConnected,
@@ -11,10 +12,11 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
   GP_AND_COMMUNITY_SERVICES,
+  RETIRED_CATEGORY,
   SINGLE_RECORD,
+  TESTS_SCANS_AND_RESULTS,
   TEST_CATEGORIES,
   TEST_FAMILIES,
-  TESTS_SCANS_AND_RESULTS,
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
@@ -836,6 +838,37 @@ describe("adding a roadmap from the list (STY-041)", () => {
         // The hook passes no options.
       )
     })
+  })
+
+  it("offers no retired category, and drops one retired while the form is open (STY-271 S1)", async () => {
+    const repository = repositoryWith({
+      categories: [...TEST_CATEGORIES, RETIRED_CATEGORY],
+    })
+    const { user, queryClient } = await renderList(repository)
+    const form = await openDialog(user)
+    await fillIn(user)
+    const category = form.getByRole("combobox", { name: "Category" })
+    const options = () =>
+      within(category)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    expect(options()).toEqual([
+      "No category",
+      "GP & Community Services",
+      "Tests, Scans & Results",
+    ])
+    await user.selectOptions(category, TESTS_SCANS_AND_RESULTS.id)
+
+    repository.retire(TESTS_SCANS_AND_RESULTS.id)
+    await readAgain(queryClient)
+
+    await waitFor(() => {
+      expect(category).toHaveAccessibleDescription(
+        "Error: This category is no longer listed. Choose another.",
+      )
+    })
+    expect(category).toHaveDisplayValue("No category")
+    expect(options()).toEqual(["No category", "GP & Community Services"])
   })
 
   describe("a write that failed (S7)", () => {

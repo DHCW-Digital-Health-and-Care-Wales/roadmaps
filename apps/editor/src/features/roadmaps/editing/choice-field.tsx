@@ -1,4 +1,4 @@
-import type { Ref } from "react"
+import type { ReactNode, Ref } from "react"
 
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
@@ -14,8 +14,17 @@ export interface ChoiceOption {
   lang?: ContentLanguage | undefined
   /** Its colour, shown beside the field while it is chosen; `null` for none. */
   colour?: string | null
-  /** Shown while the value is none, but never chosen (STY-031 S4). */
+  /** Offered, but can't be chosen, as none for an item to place (STY-031 S4). */
   disabled?: boolean
+  /** Retired, so marked beside its label where there is room to (STY-271 S2). */
+  retired?: boolean
+  /**
+   * Shown only while it is chosen, and never to choose: what a save would refuse
+   * (STY-271 S2).
+   */
+  onlyWhileChosen?: boolean
+  /** Said under the field's label while the choice is offered, or in a select chosen. */
+  hint?: ReactNode
 }
 
 export interface ChoiceFieldProps {
@@ -33,7 +42,7 @@ export interface ChoiceFieldProps {
 
 /**
  * A field chosen from a list (STY-028): a select, with the chosen option's colour beside
- * it when the options have colours.
+ * it when the options have colours, and its hint under the label.
  */
 export function ChoiceField({
   id,
@@ -48,7 +57,7 @@ export function ChoiceField({
   const chosen = options.find((option) => option.value === value)
   const coloured = options.some(({ colour }) => colour !== undefined)
   return (
-    <FormField id={id} label={label} error={error}>
+    <FormField id={id} label={label} hint={chosen?.hint} error={error}>
       {(control) => (
         <div className="flex items-stretch gap-2.5">
           {coloured && <RoadmapSwatch colour={chosen?.colour ?? null} />}
@@ -61,16 +70,18 @@ export function ChoiceField({
               onChange(event.target.value)
             }}
           >
-            {options.map((option) => (
-              <NativeSelectOption
-                key={option.value}
-                value={option.value}
-                lang={option.lang}
-                disabled={option.disabled}
-              >
-                {option.label}
-              </NativeSelectOption>
-            ))}
+            {options
+              .filter((option) => !option.onlyWhileChosen || option === chosen)
+              .map((option) => (
+                <NativeSelectOption
+                  key={option.value}
+                  value={option.value}
+                  lang={option.lang}
+                  disabled={option.disabled ?? option.onlyWhileChosen}
+                >
+                  {option.label}
+                </NativeSelectOption>
+              ))}
           </NativeSelect>
         </div>
       )}

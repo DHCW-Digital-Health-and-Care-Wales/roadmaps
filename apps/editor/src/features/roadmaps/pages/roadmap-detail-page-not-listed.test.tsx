@@ -9,6 +9,10 @@ import {
   TEST_CATEGORIES,
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
+import {
+  RETIRED_ORGANISATION,
+  TEST_ORGANISATIONS,
+} from "@/domain/roadmap/testing/test-organisations"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
@@ -31,16 +35,28 @@ const roadmap = createTestRoadmap("producta", "Product A roadmap", {
   colour: SINGLE_RECORD.colour,
 })
 
-/** The family chosen, two tags and two organisations, one not in the list read. */
+/** The family chosen, and one item's tags and organisations, one not in the list read, and another's. */
 const NOT_LISTED: PublishOutcome = {
   status: "not-listed",
   unlisted: {
     fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
-    tags: [
-      { en: "Wheelchair users", cy: "" },
-      { en: "Carers", cy: "Gofalwyr" },
+    items: [
+      {
+        itemId: null,
+        title: { en: "First item", cy: "Eitem gyntaf" },
+        tags: [
+          { en: "Wheelchair users", cy: "" },
+          { en: "Carers", cy: "Gofalwyr" },
+        ],
+        organisationIds: ["sbuhb", "unknown-organisation"],
+      },
+      {
+        itemId: null,
+        title: { en: "Second item", cy: "" },
+        tags: [],
+        organisationIds: [RETIRED_ORGANISATION.id],
+      },
     ],
-    organisationIds: ["sbuhb", "retired-organisation"],
   },
 }
 
@@ -54,7 +70,11 @@ async function publishRefused(language: Language) {
         createTestRoadmapItem("First item", { organisationIds: ["cavuhb"] }),
       ],
     },
-    { families: TEST_FAMILIES, categories: TEST_CATEGORIES },
+    {
+      families: TEST_FAMILIES,
+      categories: TEST_CATEGORIES,
+      organisations: [...TEST_ORGANISATIONS, RETIRED_ORGANISATION],
+    },
   )
   vi.spyOn(repository, "publishRoadmapChanges").mockResolvedValue(NOT_LISTED)
   await renderWithProviders({
@@ -103,8 +123,9 @@ describe("A publish refused for choices no longer listed (STY-149 S3)", () => {
       title: "Some choices are no longer listed",
       lines: [
         "Family: Medicines & Diagnostics",
-        "Tags: Wheelchair users, Carers",
-        "Organisation: Swansea Bay",
+        "Tags on “First item”: Wheelchair users, Carers",
+        "Organisations on “First item”: Swansea Bay, Name unavailable",
+        "Organisation on “Second item”: Velindre",
         "Nothing was published. Change these choices, then publish again.",
         "Your changes are kept in this tab.",
       ],
@@ -115,12 +136,13 @@ describe("A publish refused for choices no longer listed (STY-149 S3)", () => {
       title: "Dydy rhai dewisiadau ddim wedi'u rhestru mwyach",
       lines: [
         "Teulu: Medicines & Diagnostics",
-        "Tagiau: Wheelchair users, Gofalwyr",
-        "Sefydliad: Bae Abertawe",
+        "Tagiau ar “Eitem gyntaf”: Wheelchair users, Gofalwyr",
+        "Sefydliadau ar “Eitem gyntaf”: Bae Abertawe, Dydy'r enw ddim ar gael",
+        "Sefydliad ar “Second item”: Felindre",
         "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
         "Mae eich newidiadau wedi'u cadw yn y tab hwn.",
       ],
-      english: ["Medicines & Diagnostics", "Wheelchair users"],
+      english: ["Medicines & Diagnostics", "Wheelchair users", "Second item"],
     },
   ] as const)(
     "names each list's choices, as the lists were read, in $language, keeping the changes",

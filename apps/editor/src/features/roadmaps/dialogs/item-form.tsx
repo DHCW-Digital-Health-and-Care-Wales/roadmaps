@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
 import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
@@ -19,7 +19,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 import { useLanguage } from "@/i18n"
 
-import { ShownTexts } from "../components/content-text"
+import { ContentText, ShownTexts } from "../components/content-text"
 import { DetailList } from "../components/detail-list"
 import { useContent } from "../hooks/use-content"
 import { EditForm, type EditFormField } from "../editing/edit-form"
@@ -29,6 +29,7 @@ import type { PublishAction } from "../editing/pending-changes-store"
 import { TagList } from "../editing/tag-list"
 import { localiseDetails } from "../localise-details"
 import { AS_PLAIN_WORDS } from "../plain-words"
+import { unmarked } from "../shown-content"
 import { shortNamesOf, sortOrganisations } from "../sort-organisations"
 
 /** Fields that hold paragraphs; the others are one line unless they already break. */
@@ -67,6 +68,11 @@ export interface ItemFormProps {
   tagsInUse: readonly TagInUse[]
   /** The organisation list the item's organisations are named from (ADR-014). */
   organisations: readonly Organisation[]
+  /**
+   * The IDs of the organisations the shared draft's item holds, which it may keep though
+   * they are retired: none for an item not yet saved (STY-271 S2).
+   */
+  heldOrganisationIds: readonly string[]
   /** Done, or "Add item", was chosen, with each value changed since the form opened. */
   onDone: (values: ItemValues) => void
   /** Given, the form adds an item: `item` is what it starts from. */
@@ -89,6 +95,7 @@ export function ItemForm({
   item,
   tagsInUse,
   organisations,
+  heldOrganisationIds,
   onDone,
   adding,
 }: ItemFormProps) {
@@ -160,44 +167,72 @@ export function ItemForm({
         tags: { inUse: tagsInUse },
       }
 
-  // In the card's order (ADR-014).
   const unknown = opened.read.unknownOrganisations
+  // Added since the list was read: kept in sight, so one a save would refuse can go.
+  const unnamed = [
+    ...new Set([...heldOrganisationIds, ...opened.shown.organisationIds]),
+  ].filter((id) => organisations.every((each) => each.id !== id))
+  // In the card's order (ADR-014), then those the list doesn't name.
   const organisationsField: EditFormField<"organisationIds"> = {
     name: "organisationIds",
     label: t("roadmaps.edit.itemFields.organisationIds"),
     multiline: false,
-    options: sortOrganisations(
-      organisations,
-      ({ shortName }) => localise(shortName, language),
-      language,
-    ).map((organisation) => {
-      const { shortName, abbreviation } = organisationLabel(
-        organisation,
+    options: [
+      ...sortOrganisations(
+        organisations,
+        ({ shortName }) => localise(shortName, language),
         language,
-      )
-      return {
-        value: organisation.id,
-        label: abbreviation
-          ? t("roadmaps.edit.organisationChoice", {
-              shortName: shortName.text,
-              abbreviation: abbreviation.text,
-              ...AS_PLAIN_WORDS,
-            })
-          : shortName.text,
-        // A label takes one `lang`, the short name's, whatever its abbreviation's
-        // (ADR-008, _STY-272 amendments_).
-        lang: content(organisation.shortName).lang,
-      }
-    }),
+      ).map((organisation) => {
+        const held = heldOrganisationIds.includes(organisation.id)
+        const { shortName, abbreviation } = organisationLabel(
+          organisation,
+          language,
+        )
+        return {
+          value: organisation.id,
+          label: abbreviation
+            ? t("roadmaps.edit.organisationChoice", {
+                shortName: shortName.text,
+                abbreviation: abbreviation.text,
+                ...AS_PLAIN_WORDS,
+              })
+            : shortName.text,
+          // A label takes one `lang`, the short name's, whatever its abbreviation's
+          // (ADR-008, _STY-272 amendments_).
+          lang: content(organisation.shortName).lang,
+          ...(organisation.retiredAt !== null && {
+            retired: true,
+            onlyWhileChosen: !held,
+            hint: (
+              <Trans
+                i18nKey={`roadmaps.edit.retiredHint.${held ? "keepOrganisation" : "removeOrganisation"}`}
+                components={{
+                  name: <ContentText value={organisation.shortName} />,
+                }}
+              />
+            ),
+          }),
+        }
+      }),
+      ...unnamed.map((id) => ({
+        value: id,
+        label: t("roadmaps.edit.nameUnavailable"),
+        ...(!heldOrganisationIds.includes(id) && {
+          onlyWhileChosen: true,
+          hint: t("roadmaps.edit.retiredHint.unavailableOrganisation"),
+        }),
+      })),
+    ],
     many: {
       ofValue: organisationIdsOf,
       toValue: organisationIdsValue,
       // Named as the card names them (STY-038 D2).
       summary: (chosen) => {
-        const names = shortNamesOf(organisations, chosen, language)
-        return names.length > 0 ? (
-          <ShownTexts contents={names.map(content)} />
-        ) : null
+        const names = shortNamesOf(organisations, chosen, language).map(content)
+        if (unnamed.some((id) => chosen.includes(id))) {
+          names.push(unmarked(t("roadmaps.edit.nameUnavailable")))
+        }
+        return names.length > 0 ? <ShownTexts contents={names} /> : null
       },
       none: t("roadmaps.edit.organisations.none"),
       subject: t("roadmaps.edit.organisations.subject"),

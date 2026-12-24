@@ -49,6 +49,7 @@ const SAVED = {
     shortName: { en: "Dental", cy: "" },
     abbreviation: null,
     national: false,
+    retiredAt: null,
   },
 }
 
@@ -224,6 +225,7 @@ const STORED: Organisation = {
   shortName: { en: "Den  tal", cy: "Dein  tyddol" },
   abbreviation: { en: "D  W", cy: "D  C" },
   national: false,
+  retiredAt: null,
 }
 const PATCHED = `/api/v1/tenants/dhcw/organisations/${STORED.id}`
 

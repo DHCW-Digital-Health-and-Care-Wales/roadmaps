@@ -2,6 +2,11 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { use } from "react"
 
 import { type AuthClient, heldApiSessionOf } from "@/domain/auth/auth-client"
+import {
+  type Conflict,
+  isChoiceField,
+  type NotListedRefusal,
+} from "@/domain/roadmap/roadmap-changes"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AuthContext } from "@/features/auth/auth-context"
 import { useAuth } from "@/features/auth/use-auth"
@@ -69,17 +74,39 @@ export function recheckRoadmapAccess(
   return checks
 }
 
+/** What a write came to, as far as reading the page again needs to know. */
+interface RoadmapWriteOutcome {
+  readonly status: string
+  readonly conflicts?: readonly Conflict[]
+}
+
+/** Whether `outcome` tells that the family or category list may have changed. */
+function mayHaveStaleLists(
+  outcome: RoadmapWriteOutcome | null | undefined,
+): boolean {
+  const notListed: NotListedRefusal["status"] = "not-listed"
+  if (outcome?.status === notListed) return true
+  return (
+    outcome?.conflicts?.some(
+      (each) => each.subject === "roadmap" && isChoiceField(each.field),
+    ) ?? false
+  )
+}
+
 /**
  * Both kinds of write read the page again, including the items because a change
  * of publication state can change which row with the id is listed. A forbidden
  * write can mean a lost assignment or a changed role, so check both (STY-181).
  * The mutation still rejects, including on session expiry, which QueryClient handles.
+ * A choice refused, or a family or category someone else changed, may come of a list read
+ * before they changed it, so both lists are read again too; not awaited, since neither the
+ * notice nor the review waits for them (STY-271 S3).
  */
 export function useRoadmapWriteSettlement(roadmapId: string) {
   const queryClient = useQueryClient()
   const auth = use(AuthContext)
   return async (
-    _outcome: unknown,
+    outcome: RoadmapWriteOutcome | null | undefined,
     error: Error | null,
     call: RoadmapWriteCall,
   ) => {
@@ -101,6 +128,11 @@ export function useRoadmapWriteSettlement(roadmapId: string) {
         scope.tenantSlug,
         roadmapId,
       )
+    }
+    if (mayHaveStaleLists(outcome)) {
+      for (const queryKey of [scope.keys.families(), scope.keys.categories()]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
     }
     const [readBack] = await Promise.all([
       readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId)),

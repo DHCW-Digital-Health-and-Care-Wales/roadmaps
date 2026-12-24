@@ -170,8 +170,14 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
           status: "not-listed",
           unlisted: {
             fields: [],
-            tags: [{ en: "Carers", cy: "" }],
-            organisationIds: [],
+            items: [
+              {
+                itemId: null,
+                title: { en: "First item", cy: "" },
+                tags: [{ en: "Carers", cy: "" }],
+                organisationIds: [],
+              },
+            ],
           },
         },
       ],
@@ -338,8 +344,7 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       status: "not-listed",
       unlisted: {
         fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
-        tags: [],
-        organisationIds: [],
+        items: [],
       },
     })
     const families = roadmapKeysFor("dhcw").families()

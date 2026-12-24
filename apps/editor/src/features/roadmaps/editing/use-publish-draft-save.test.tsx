@@ -357,10 +357,9 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
         mode === "save-draft"
           ? scratchDouble.draftSaves
           : scratchDouble.saveAndPublishes
-      const names = {
-        overLimit: [{ en: "Too many", cy: "" }],
-        retired: [{ en: "Retired", cy: "" }],
-      }
+      const overLimit = [{ en: "Too many", cy: "" }]
+      const item = { en: "New card", cy: "" }
+      const tags = [{ en: "Retired", cy: "" }]
 
       let saving: Promise<void> = Promise.resolve()
       act(() => {
@@ -370,7 +369,11 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
         expect(saves).toHaveLength(1)
       })
       await act(async () => {
-        saves[0]?.control.resolve({ status: "tag-limit-reached", ...names })
+        saves[0]?.control.resolve({
+          status: "tag-limit-reached",
+          overLimit,
+          retired: [{ itemId: null, title: item, tags, organisationIds: [] }],
+        })
         await saving
       })
 
@@ -378,7 +381,8 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       expect(notices.get(roadmap.id)).toEqual({
         action: "draft",
         kind: "tag-limit-reached",
-        ...names,
+        overLimit,
+        retired: [{ item, names: tags }],
       })
       expect(changes.get(roadmap.id)).toEqual(CHANGES)
       expect(onSaved).not.toHaveBeenCalled()

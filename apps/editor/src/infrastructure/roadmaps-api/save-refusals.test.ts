@@ -276,7 +276,7 @@ describe("refusedSave (STY-149 S2, STY-186 D9)", () => {
     })
   })
 
-  it("maps choice_not_listed to the family chosen, the tags by the names sent and the organisations", () => {
+  it("maps choice_not_listed to the family chosen and, by the title each item now has, its tags by the names sent and its organisations (STY-271 S3)", () => {
     const outcome = refusedSave(
       conflictError("roadmap.choice_not_listed", {
         fields: ["familyId"],
@@ -297,11 +297,20 @@ describe("refusedSave (STY-149 S2, STY-186 D9)", () => {
       status: "not-listed",
       unlisted: {
         fields: [{ field: "familyId", id: NEW_FAMILY }],
-        tags: [
-          { en: "Paper forms", cy: "Ffurflenni papur" },
-          { en: "Carers", cy: "" },
+        items: [
+          {
+            itemId: BOOKING_EDIT.item.id,
+            title: { en: " Book appointments ", cy: "Trefnu apwyntiadau" },
+            tags: [{ en: "Paper forms", cy: "Ffurflenni papur" }],
+            organisationIds: [ORG_2],
+          },
+          {
+            itemId: NEW_ITEM,
+            title: { en: "Video calls", cy: "" },
+            tags: [{ en: "Carers", cy: "" }],
+            organisationIds: [],
+          },
         ],
-        organisationIds: [ORG_2],
       },
     } satisfies PublishOutcome)
   })

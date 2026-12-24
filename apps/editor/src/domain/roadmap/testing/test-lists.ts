@@ -32,6 +32,7 @@ export const GP_AND_COMMUNITY_SERVICES: Category = {
     en: "GP & Community Services",
     cy: "Meddygon Teulu a Gwasanaethau Cymunedol",
   },
+  retiredAt: null,
 }
 
 export const TESTS_SCANS_AND_RESULTS: Category = {
@@ -40,6 +41,7 @@ export const TESTS_SCANS_AND_RESULTS: Category = {
     en: "Tests, Scans & Results",
     cy: "Profion, Sganiau a Chanlyniadau",
   },
+  retiredAt: null,
 }
 
 /** The category list, in its order. */
@@ -47,3 +49,10 @@ export const TEST_CATEGORIES: readonly Category[] = [
   GP_AND_COMMUNITY_SERVICES,
   TESTS_SCANS_AND_RESULTS,
 ]
+
+/** A category no longer offered, kept by the roadmaps that have it (STY-271). */
+export const RETIRED_CATEGORY: Category = {
+  id: "r3t1c4tg",
+  name: { en: "Legacy Primary Care", cy: "Gofal Sylfaenol Blaenorol" },
+  retiredAt: "2026-12-01T09:00:00Z",
+}

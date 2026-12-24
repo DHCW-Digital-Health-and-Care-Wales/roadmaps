@@ -130,6 +130,12 @@ export async function listFamilies(
   return families.filter(({ colour }) => isHexColour(colour)).map(toFamily)
 }
 
+/**
+ * Asks for the retired entries with the rest (ADR-015): a roadmap or an item may still
+ * have one, and its name comes from the list (STY-271).
+ */
+const WITH_RETIRED = { includeRetired: "true" } as const
+
 export async function listCategories(
   { http, tenantPath }: TenantApiContext,
   { signal }: RepositoryReadOptions = {},
@@ -137,7 +143,7 @@ export async function listCategories(
   const { categories } = await http.get(
     `${tenantPath}/categories`,
     zCategoriesResponse,
-    { signal },
+    { signal, query: WITH_RETIRED },
   )
   return categories.map(toCategory)
 }
@@ -149,7 +155,7 @@ export async function listOrganisations(
   const { organisations } = await http.get(
     `${tenantPath}/organisations`,
     zOrganisationsResponse,
-    { signal },
+    { signal, query: WITH_RETIRED },
   )
   return organisations.map(toOrganisation)
 }

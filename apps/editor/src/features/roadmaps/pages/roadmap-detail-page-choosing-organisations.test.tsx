@@ -3,6 +3,10 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import {
+  RETIRED_ORGANISATION,
+  TEST_ORGANISATIONS,
+} from "@/domain/roadmap/testing/test-organisations"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
@@ -11,15 +15,19 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { expectDialogClosed } from "../testing/edit-dialog"
 import { fieldTerm } from "../testing/field-term"
+import { readAgain } from "../testing/held-refresh"
 import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapRepository,
 } from "../testing/in-memory-roadmap-repository"
 import {
+  addItemDialog,
   confirmItemEdit,
   editItemDialog,
+  openAddItemDialog,
   openEditItemDialog,
 } from "../testing/item-dialog"
+import { marked } from "../testing/marked"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
   card,
@@ -61,21 +69,31 @@ function organisationsOf(title: string) {
 async function renderPage({
   repository = createInMemoryRoadmapRepository(roadmaps, { producta: items }),
   language,
-}: { repository?: InMemoryRoadmapRepository; language?: Language } = {}) {
+  heading = "Typo",
+}: {
+  repository?: InMemoryRoadmapRepository
+  language?: Language | undefined
+  /** An item to wait for. */
+  heading?: string
+} = {}) {
   const user = userEvent.setup()
-  await renderWithProviders({
+  const { queryClient } = await renderWithProviders({
     path: "/roadmaps/producta",
     authState: connected,
     repository,
     ...(language ? { language } : {}),
   })
-  await main().findByRole("heading", { level: 3, name: "Typo" })
-  return { user, repository }
+  await main().findByRole("heading", { level: 3, name: heading })
+  return { user, repository, queryClient }
 }
 
 /** Opens the item dialog and its Organisations field, and returns the field's group. */
-async function openOrganisations(user: User, title: string) {
-  const form = await openEditItemDialog(user, title)
+async function openOrganisations(
+  user: User,
+  title: string,
+  opened?: ReturnType<typeof editItemDialog>,
+) {
+  const form = opened ?? (await openEditItemDialog(user, title))
   await user.click(
     form.getByRole("button", { name: /^(Change|Add) organisations$/ }),
   )
@@ -83,8 +101,13 @@ async function openOrganisations(user: User, title: string) {
 }
 
 /** Ticks or unticks each named checkbox in the item dialog, then confirms it. */
-async function choose(user: User, title: string, toggle: readonly string[]) {
-  const group = await openOrganisations(user, title)
+async function choose(
+  user: User,
+  title: string,
+  toggle: readonly string[],
+  opened?: ReturnType<typeof editItemDialog>,
+) {
+  const group = await openOrganisations(user, title, opened)
   for (const name of toggle) {
     await user.click(group.getByRole("checkbox", { name }))
   }
@@ -409,5 +432,213 @@ describe("The Organisations field opens on request (STY-038)", () => {
     expect(
       empty.getByRole("button", { name: "Ychwanegu sefydliadau" }),
     ).toBeVisible()
+  })
+})
+
+describe("Retired organisations on an item (STY-271 S2)", () => {
+  const KEEP =
+    "Velindre is retired. You can keep it, but once you save this item without it you can't add it back."
+  const UNTICK = "Swansea Bay is retired. Untick it before you save."
+  const VELINDRE = "Velindre (VUNHST) Retired"
+  const SWANSEA_BAY = "Swansea Bay (SBUHB) Retired"
+
+  /** A page whose "Held" item holds the retired Velindre, and "Other" doesn't. */
+  function renderRetired(language?: Language) {
+    return renderPage({
+      language,
+      heading: "Held",
+      repository: createInMemoryRoadmapRepository(
+        roadmaps,
+        {
+          producta: [
+            createTestRoadmapItem("Held", {
+              organisationIds: ["vunhst", "cavuhb"],
+            }),
+            createTestRoadmapItem("Other", { organisationIds: ["cavuhb"] }),
+          ],
+        },
+        { organisations: [...TEST_ORGANISATIONS, RETIRED_ORGANISATION] },
+      ),
+    })
+  }
+
+  it("shows one the shared draft holds calmly on its card, says so in the form with the field shut, and lets it be unticked and ticked again before a save", async () => {
+    const { user, repository } = await renderRetired()
+    expect(organisationsOf("Held")).toBe("Cardiff and Vale, Velindre")
+    expect(within(card("Held")).queryByText(/retired/i)).toBeNull()
+    const form = await openEditItemDialog(user, "Held")
+    expect(
+      form.getByRole("button", { name: "Change organisations" }),
+    ).toHaveAccessibleDescription(KEEP)
+
+    await choose(user, "Held", [VELINDRE], form)
+    expect(organisationsOf("Held")).toBe("Cardiff and Vale")
+
+    const group = await openOrganisations(user, "Held")
+    const velindre = group.getByRole("checkbox", { name: VELINDRE })
+    expect(velindre).not.toBeChecked()
+    expect(editItemDialog().getByText(KEEP)).toBeVisible()
+    await user.click(velindre)
+    await user.click(group.getByRole("checkbox", { name: "All Wales" }))
+    await confirmItemEdit(user)
+    await publish(user)
+
+    expect(await main().findByText(/^Changes published\./)).toBeInTheDocument()
+    const [held] = await repository.listRoadmapItems("producta")
+    expect(held?.organisationIds.toSorted()).toEqual([
+      "cavuhb",
+      "national",
+      "vunhst",
+    ])
+  })
+
+  it("offers none the item doesn't hold, but keeps one ticked as it is retired, saying to untick it, and its checkbox under the focus until the field shuts", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    const group = await openOrganisations(user, "Other")
+    expect(group.queryByRole("checkbox", { name: /Velindre/ })).toBeNull()
+    expect(editItemDialog().queryByText(/retired/)).toBeNull()
+    await user.click(
+      group.getByRole("checkbox", { name: "Swansea Bay (SBUHB)" }),
+    )
+    const hywelDda = group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" })
+    await user.click(hywelDda)
+    await user.click(hywelDda)
+    repository.retire("sbuhb")
+    // Unticked before it was retired, so never chosen while it was.
+    repository.retire("hduhb")
+    await readAgain(queryClient)
+
+    const box = await group.findByRole("checkbox", { name: SWANSEA_BAY })
+    expect(box).toBeChecked()
+    expect(group.queryByRole("checkbox", { name: /Hywel Dda/ })).toBeNull()
+    expect(editItemDialog().getByText(UNTICK)).toBeVisible()
+    await user.click(box)
+
+    expect(box).toHaveFocus()
+    expect(editItemDialog().queryByText(UNTICK)).toBeNull()
+    await user.click(
+      editItemDialog().getByRole("button", { name: "Close organisations" }),
+    )
+    await vi.waitFor(() => {
+      expect(editItemDialog().queryAllByRole("checkbox")).toEqual([])
+    })
+    await user.click(
+      editItemDialog().getByRole("button", { name: "Change organisations" }),
+    )
+    expect(
+      editItemDialog().queryByRole("checkbox", { name: /Swansea Bay/ }),
+    ).toBeNull()
+  })
+
+  it("says to untick one that only a private edit holds, and names the item once a publish refuses it", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    await choose(user, "Other", ["Swansea Bay (SBUHB)"])
+    repository.retire("sbuhb")
+    await readAgain(queryClient)
+
+    const form = await openEditItemDialog(user, "Other")
+    expect(
+      form.getByRole("button", { name: "Change organisations" }),
+    ).toHaveAccessibleDescription(UNTICK)
+    await confirmItemEdit(user)
+    await publish(user)
+
+    expect(await main().findByRole("alert")).toHaveTextContent(
+      "Organisation on “Other”: Swansea Bay",
+    )
+  })
+
+  it("keeps one the list doesn't name in sight, so it can be unticked before a save", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    await choose(user, "Other", ["Swansea Bay (SBUHB)"])
+    vi.spyOn(repository, "listOrganisations").mockResolvedValue(
+      TEST_ORGANISATIONS.filter(({ id }) => id !== "sbuhb"),
+    )
+    await readAgain(queryClient)
+
+    const form = await openEditItemDialog(user, "Other")
+    expect(form.getByText("Cardiff and Vale, Name unavailable")).toBeVisible()
+    expect(
+      form.getByRole("button", { name: "Change organisations" }),
+    ).toHaveAccessibleDescription(
+      "One of this item's organisations isn't available. Untick “Name unavailable” before you save.",
+    )
+    await choose(user, "Other", ["Name unavailable"], form)
+
+    expect(organisationsOf("Other")).toBe("Cardiff and Vale")
+    expect(within(card("Other")).queryByText("Changed")).toBeNull()
+  })
+
+  it("leaves the focus where it is as the first organisation offered is retired", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    const group = await openOrganisations(user, "Other")
+    await expectOpeningFocus(() =>
+      group.getByRole("checkbox", { name: "All Wales" }),
+    )
+    const title = editItemDialog().getByLabelText("Title")
+    await user.click(title)
+    repository.retire("national")
+    await readAgain(queryClient)
+
+    await vi.waitFor(() => {
+      expect(group.queryByRole("checkbox", { name: "All Wales" })).toBeNull()
+    })
+    expect(title).toHaveFocus()
+  })
+
+  it("says to untick one that an item not yet saved holds", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    await openAddItemDialog(user)
+    const adding = addItemDialog()
+    await user.type(adding.getByLabelText("Title"), "New item")
+    await user.selectOptions(
+      adding.getByRole("combobox", { name: "Horizon or section" }),
+      "Now",
+    )
+    await user.click(adding.getByRole("button", { name: "Add organisations" }))
+    await user.click(
+      adding.getByRole("checkbox", { name: "Swansea Bay (SBUHB)" }),
+    )
+    await user.click(adding.getByRole("button", { name: "Add item" }))
+    await expectDialogClosed()
+    repository.retire("sbuhb")
+    await readAgain(queryClient)
+
+    const form = await openEditItemDialog(user, "New item")
+
+    expect(form.getByText(UNTICK)).toBeVisible()
+  })
+
+  it("marks an English name alone in Welsh, not the word beside it", async () => {
+    const { user } = await renderPage({
+      language: "cy",
+      heading: "Held",
+      repository: createInMemoryRoadmapRepository(
+        roadmaps,
+        {
+          producta: [
+            createTestRoadmapItem("Held", { organisationIds: ["vunhst"] }),
+          ],
+        },
+        {
+          organisations: [
+            {
+              ...RETIRED_ORGANISATION,
+              shortName: { en: "Velindre", cy: "" },
+            },
+          ],
+        },
+      ),
+    })
+    const form = await openEditItemDialog(user, "Held", "cy")
+    await user.click(form.getByRole("button", { name: "Newid sefydliadau" }))
+
+    const label = form
+      .getByRole("checkbox", { name: "Velindre (VUNHST) Wedi'i ymddeol" })
+      .closest("label")
+    expect(label && marked(label)).toEqual(["en: Velindre (VUNHST)"])
+    expect(
+      form.getByRole("group", { name: "Sefydliadau" }),
+    ).toHaveAccessibleDescription(/^Mae Velindre wedi'i ymddeol\./)
   })
 })

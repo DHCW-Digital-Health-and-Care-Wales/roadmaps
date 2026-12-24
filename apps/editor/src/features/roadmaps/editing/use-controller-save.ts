@@ -35,6 +35,9 @@ import type { SaveActionOutcome, SaveSettlement } from "./scratch-sync-policy"
 import {
   cachedChoiceLists,
   type ChoiceLists,
+  type PageOfItems,
+  type RetiredTags,
+  retiredTags,
   type UnlistedNames,
   unlistedNames,
 } from "./unlisted-names"
@@ -94,7 +97,7 @@ export type ControllerSaveResult =
   | {
       readonly kind: "tag-limit-reached"
       readonly overLimit: readonly LocalisedText[]
-      readonly retired: readonly LocalisedText[]
+      readonly retired: readonly RetiredTags[]
     }
   | { readonly kind: "snapshot-unreadable" }
   | { readonly kind: "roadmap-not-found" }
@@ -333,6 +336,19 @@ async function settleRefusedOutcome(
   }
 }
 
+/** The roadmap's items as its page shows them now, to name them as their cards do. */
+function pageNow({
+  queryClient,
+  scope,
+  roadmapId,
+  store,
+}: SaveRunContext): PageOfItems {
+  return {
+    items: cachedRoadmapItems(queryClient, scope.tenantSlug, roadmapId),
+    changes: store.getSnapshot().changes.get(roadmapId),
+  }
+}
+
 /** An outcome that saved nothing and needs only the roadmap read back. */
 async function settleUnsavedOutcome(
   ctx: SaveRunContext,
@@ -353,13 +369,13 @@ async function settleUnsavedOutcome(
     case "not-listed":
       return {
         kind: "not-listed",
-        unlisted: unlistedNames(outcome.unlisted, ctx.lists),
+        unlisted: unlistedNames(outcome.unlisted, ctx.lists, pageNow(ctx)),
       }
     case "tag-limit-reached":
       return {
         kind: "tag-limit-reached",
         overLimit: outcome.overLimit,
-        retired: outcome.retired,
+        retired: retiredTags(outcome.retired, pageNow(ctx)),
       }
     case "roadmap-not-found":
       ctx.store.removeRoadmap(ctx.roadmapId)

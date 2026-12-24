@@ -5,12 +5,17 @@
  */
 
 import type { PinnedFootTone } from "@/components/layout/pinned-foot"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { removalOf } from "@/domain/roadmap/item-removal"
 import {
+  type ItemChanges,
+  type NewItem,
   pendingTags as pendingItemTags,
+  refusedItem,
   type RoadmapChanges,
   tagNameKey,
   tagsOf,
+  type UnlistedItemChoices,
 } from "@/domain/roadmap/roadmap-changes"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -409,6 +414,32 @@ export function blockedSaveOutcome(
   }
 }
 
+/** An edited or new item, and the names of the tags it was newly given. */
+interface NewlyTagged {
+  readonly entry: ItemChanges | NewItem
+  readonly names: readonly string[]
+}
+
+/**
+ * The items a Save newly gives tags to: an edited item's tags typed new, those it holds
+ * already having an ID, and every tag of a new item. One removed is dormant, so left out.
+ */
+function newlyTaggedItems(changes: RoadmapChanges): NewlyTagged[] {
+  const edited = changes.items.flatMap((entry): NewlyTagged[] => {
+    const { tags } = entry.fields
+    if (!tags || removalOf(changes, entry)) return []
+    const typed = pendingItemTags(entry.item, tags.value).filter(
+      ({ id }) => id === null,
+    )
+    return [{ entry, names: typed.map(({ en }) => en) }]
+  })
+  const added = changes.newItems.map((entry) => ({
+    entry,
+    names: tagsOf(entry.values.tags),
+  }))
+  return [...edited, ...added]
+}
+
 /** Collects active (non-dormant) unresolved tags for `POST /tags` at Save time (D2, D9). */
 export function collectActiveUnresolvedTags(
   changes: RoadmapChanges,
@@ -417,29 +448,32 @@ export function collectActiveUnresolvedTags(
 ): TagResolutionRequest[] {
   const seen = new Set<string>()
   const requests: TagResolutionRequest[] = []
-
-  const consider = (name: string) => {
+  for (const name of newlyTaggedItems(changes).flatMap(({ names }) => names)) {
     const key = tagNameKey(name)
-    if (key === "" || seen.has(key) || resolvedTagsByKey.has(key)) return
+    if (key === "" || seen.has(key) || resolvedTagsByKey.has(key)) continue
     seen.add(key)
     const pending = pendingTagsByKey.get(key)
     requests.push({ id: pending?.id ?? null, en: pending?.en ?? name })
   }
-
-  for (const entry of changes.items) {
-    if (removalOf(changes, entry)) continue
-    if (!entry.fields.tags) continue
-    for (const tag of pendingItemTags(entry.item, entry.fields.tags.value)) {
-      if (tag.id === null) consider(tag.en)
-    }
-  }
-  for (const newItem of changes.newItems) {
-    for (const name of tagsOf(newItem.values.tags)) {
-      consider(name)
-    }
-  }
-
   return requests
+}
+
+/**
+ * The items a Save newly gave any of the tags `retired`, refused as it resolved them,
+ * each with those of them it was given (STY-271 S3): one that held a retired tag already
+ * may keep it, so is not named.
+ */
+export function itemsGivenRetiredTags(
+  changes: RoadmapChanges,
+  retired: readonly LocalisedText[],
+): UnlistedItemChoices[] {
+  return newlyTaggedItems(changes).flatMap(({ entry, names }) => {
+    const given = new Set(names.map(tagNameKey))
+    const tags = retired.filter(({ en }) => given.has(tagNameKey(en)))
+    return tags.length > 0
+      ? [{ ...refusedItem(entry), tags, organisationIds: [] }]
+      : []
+  })
 }
 
 export function mergeTagsByKey(

@@ -12,6 +12,7 @@ const organisation = (id: string, en: string, cy = ""): Organisation => ({
   shortName: { en, cy },
   name: { en, cy },
   national: false,
+  retiredAt: null,
 })
 
 const shortName = ({ shortName }: Organisation) => shortName.en

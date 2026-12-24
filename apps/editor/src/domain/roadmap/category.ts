@@ -9,4 +9,9 @@ export interface Category {
   /** The `Item ID` format; unique in the list, and never changes. */
   id: string
   name: LocalisedText
+  /**
+   * When it was retired, as an ISO 8601 date and time, or `null` while it can be chosen.
+   * A roadmap that already has a retired one keeps it. Always `null` in Google Sheets.
+   */
+  retiredAt: string | null
 }

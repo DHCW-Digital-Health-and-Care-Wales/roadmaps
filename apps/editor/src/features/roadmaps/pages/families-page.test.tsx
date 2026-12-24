@@ -16,11 +16,15 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
   MEDICINES_AND_DIAGNOSTICS,
+  RETIRED_CATEGORY,
   SINGLE_RECORD,
   TEST_CATEGORIES,
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
-import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
+import {
+  RETIRED_ORGANISATION,
+  TEST_ORGANISATIONS,
+} from "@/domain/roadmap/testing/test-organisations"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import {
   findReconnectDialog,
@@ -799,6 +803,27 @@ describe("FamiliesPage's tabs (STY-248)", () => {
     expect(headings()).toEqual(["Categories"])
     await openTab(user, "Organisations")
     expect(headings()).toEqual(["Organisations"])
+  })
+
+  it("counts and lists no retired category or organisation, saying none are listed where all are retired (STY-271 S1)", async () => {
+    const { user } = await renderPage(
+      repositoryWith({}, { categories: [RETIRED_CATEGORY] }, [
+        ...TEST_ORGANISATIONS,
+        RETIRED_ORGANISATION,
+      ]),
+    )
+
+    await main().findByRole("tablist")
+    expect(tabs()).toEqual([
+      "Families (2)",
+      "Categories (0)",
+      "Organisations (7)",
+    ])
+    await openTab(user, "Categories")
+    expect(main().getByText("No categories are listed.")).toBeInTheDocument()
+    await openTab(user, "Organisations")
+    expect(main().getAllByRole("listitem")).toHaveLength(7)
+    expect(main().queryByText(/Velindre/)).toBeNull()
   })
 
   it("gives no count for a list the spreadsheet doesn't have", async () => {

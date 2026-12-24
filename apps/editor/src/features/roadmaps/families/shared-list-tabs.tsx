@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { activeEntries } from "@/domain/roadmap/active-entries"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -22,9 +23,10 @@ export interface SharedListTabsProps {
 }
 
 /**
- * The shared lists, a tab each with how many entries it holds (STY-248 D6), the families
- * open first. A tab's section is unmounted as another opens, and its notice with it, so
- * one `PinnedFoot` at most is ever up (D8). Key it by its tenant.
+ * The shared lists, a tab each with how many entries it shows (STY-248 D6), none of them
+ * retired (STY-271), the families open first. A tab's section is unmounted as another
+ * opens, and its notice with it, so one `PinnedFoot` at most is ever up (D8). Key it by its
+ * tenant.
  */
 export function SharedListTabs({
   labelledBy,
@@ -45,10 +47,16 @@ export function SharedListTabs({
           {label(t("roadmaps.families.heading"), families)}
         </TabsTrigger>
         <TabsTrigger value="categories">
-          {label(t("roadmaps.families.categories.heading"), categories)}
+          {label(
+            t("roadmaps.families.categories.heading"),
+            categories && activeEntries(categories),
+          )}
         </TabsTrigger>
         <TabsTrigger value="organisations">
-          {label(t("roadmaps.families.organisations.heading"), organisations)}
+          {label(
+            t("roadmaps.families.organisations.heading"),
+            activeEntries(organisations),
+          )}
         </TabsTrigger>
       </TabsList>
       <TabsContent value="families">

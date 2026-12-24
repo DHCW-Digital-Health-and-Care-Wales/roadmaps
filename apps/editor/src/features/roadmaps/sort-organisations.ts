@@ -28,17 +28,28 @@ export function sortOrganisations(
 }
 
 /**
- * The short names of the organisations among `ids` that `organisations` holds, in the
- * order every screen shows them; `[]` while the list is unread.
+ * The organisations among `ids` that `organisations` holds, in the order every screen
+ * shows them by short name; `[]` while the list is unread.
  */
+export function organisationsAmong(
+  organisations: readonly Organisation[] | undefined,
+  ids: readonly string[],
+  language: ContentLanguage,
+): Organisation[] {
+  return sortOrganisations(
+    (organisations ?? []).filter(({ id }) => ids.includes(id)),
+    ({ shortName }) => localise(shortName, language),
+    language,
+  )
+}
+
+/** The short names of `organisationsAmong`. */
 export function shortNamesOf(
   organisations: readonly Organisation[] | undefined,
   ids: readonly string[],
   language: ContentLanguage,
 ): LocalisedText[] {
-  return sortOrganisations(
-    (organisations ?? []).filter(({ id }) => ids.includes(id)),
-    ({ shortName }) => localise(shortName, language),
-    language,
-  ).map(({ shortName }) => shortName)
+  return organisationsAmong(organisations, ids, language).map(
+    ({ shortName }) => shortName,
+  )
 }

@@ -15,10 +15,10 @@
   ahead of `STY-247`, and split by size 2026-12-24 into `STY-272`–`STY-276`), UX prototype
   gate settled (2026-12-21,
   [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md)) and epic-order
-  bypasses agreed; steps 1–18 (`CHO-101`, `CHO-080`, `DEF-065`, `STY-272`,
+  bypasses agreed; steps 1–19 (`CHO-101`, `CHO-080`, `DEF-065`, `STY-272`,
   `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`,
-  `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246` and
-  `STY-275`) are done, the other 4 are `Proposed`
+  `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`,
+  `STY-275` and `STY-271`) are done, the other 3 are `Proposed`
 - **Spans**:
   [EPC-019](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -92,7 +92,7 @@ review):
   `Display preview`, in-panel `Change` confirmation (including adding
   `GET /families/{id}/usage`, now in `STY-273`), dedicated conflict-only panel review and
   calm browsing cards. `STY-242`–`STY-244` were grilled with it in hand.
-  `CHO-101`, `CHO-080`, `DEF-065`, `STY-272`, `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246` and `STY-275` are done; the other 4 steps (`STY-271`, `STY-247`, `STY-276`, `STY-253`) are `Proposed`,
+  `CHO-101`, `CHO-080`, `DEF-065`, `STY-272`, `CHO-134`, `CHO-082`, `STY-273`, `STY-242`, `STY-243`, `STY-244`, `STY-252`, `CHO-143`, `STY-078`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275` and `STY-271` are done; the other 3 steps (`STY-247`, `STY-276`, `STY-253`) are `Proposed`,
   and Step 22 (`STY-253`) can run
   independently of the shared-lists UI stories.
 - **Split by size (owner, 2026-12-24, refine-sizing Q1–Q4)**: `STY-272` takes `DEF-065`'s
@@ -119,7 +119,7 @@ review):
   amendment in `STY-274`), distinct from the later Welsh roadmap-prose editing pass;
   Google Sheets keeps family `Name (cy)` read-only (`ADR-013`).
 - **Retire-route safety**: `STY-244`'s retire endpoints landed ahead of `STY-247` under
-  API-first order; `STY-271` ships unified `?includeRetired=true` reads and retired-reference
+  API-first order; `STY-271` shipped unified `?includeRetired=true` reads and retired-reference
   display, edit forms, conflict review and item-named `not-listed` notices before `STY-247`
   exposes any Retire button.
 - **Sheets-mode guard**: `CategoriesSection` and `OrganisationsSection` gate every write
@@ -239,7 +239,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-245](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)              | Extend `TenantListsAdminRepository` (`adminPort !== null && mayEdit`) on `CHO-143`'s `settleWrite`, bordered Categories table & cross-mode alphabetical category sorting, Admin category side-panel forms, usage-backed confirmation, write holds and E2E (✅ Done).                    |
 | 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)          | Admin organisation rows with full details and the Add side-panel form on the shared port (three bilingual pairs per `shared-lists-ux-analysis`, `STY-272` abbreviation/short-name checks, write holds, `ADR-014` amendment and E2E; ✅ Done).                                           |
 | 18   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-275](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md)            | Admin organisation `Change` with consequence-partitioned usage confirmation, per-field conflict review and E2E (✅ Done).                                                                                                                                                               |
-| 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-271](../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)                    | Unified `?includeRetired=true` list reads, required `retiredAt`, `activeEntries()`, calm `4A` browsing, draft-held vs scratch/new-item retired options & hints, structured `ConflictReviewDialog` and item-named `not-listed` notices (`Proposed`).                                     |
+| 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-271](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)           | Unified `?includeRetired=true` list reads, required `retiredAt`, `activeEntries()`, calm `4A` browsing, draft-held vs scratch/new-item retired options & hints, structured `ConflictReviewDialog` and item-named `not-listed` notices (✅ Done).                                        |
 | 20   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)                  | Admin retire/reinstate pinned scrollable dialogs, `Active \| Retired` `SegmentedSwitch` (read-only for API Leads/Viewers when `> 0`), `Retired <date>` rows, glossary update and full-stack E2E (`Proposed`).                                                                           |
 | 21   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-276](../EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md)                       | Guide Admins to a retired entry whose name or abbreviation they reuse (local pre-check and `409`), note retired entries in the limit alert and announce a concurrent retirement on `404` (`Proposed`).                                                                                  |
 | 22   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                    | [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)                                     | Wire `GET /tags` into API-mode item tag suggestions (two-group UI, 10-item cap, prefix-first `searchKey` and importer tag-whitespace collapsing; `Proposed` — can land any time).                                                                                                       |

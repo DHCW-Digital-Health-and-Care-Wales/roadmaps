@@ -32,12 +32,14 @@ export interface RoadmapRepository {
   listFamilies(options?: RepositoryReadOptions): Promise<Family[] | null>
   /**
    * Lists the categories, in the list's order (ADR-013); `null` when the data source has
-   * no usable category list, so categories can't be chosen.
+   * no usable category list, so categories can't be chosen. Retired ones are in it, as a
+   * roadmap may still have one: offer only its `activeEntries` as a new choice.
    */
   listCategories(options?: RepositoryReadOptions): Promise<Category[] | null>
   /**
    * Lists the organisations (ADR-014), in no promised order: a screen sorts them, national
-   * ones first. Every id an item's `organisationIds` holds is in it. Rejects with an
+   * ones first. Every id an item's `organisationIds` holds is in it, retired ones too:
+   * offer only its `activeEntries` as a new choice. Rejects with an
    * `AppError` when the list can't be read.
    */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]>

@@ -1,7 +1,8 @@
 import { UploadIcon } from "lucide-react"
-import { type ReactNode, useRef } from "react"
+import { Fragment, type ReactNode, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,18 +25,18 @@ import { localise, type LocalisedText } from "@/domain/roadmap/localised-text"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { formatCalendarDate, useLanguage } from "@/i18n"
 
-import {
-  ContentText,
-  ShownText,
-  ShownTexts,
-  WrittenText,
-} from "../components/content-text"
+import { ContentText, ShownText, WrittenText } from "../components/content-text"
 import { DetailList } from "../components/detail-list"
 import { FieldName } from "../components/field-name"
 import { useOrganisations } from "../hooks/use-organisations"
 import { showEnglishDetails } from "../localise-details"
 import { AS_PLAIN_WORDS } from "../plain-words"
-import { showWritten, unmarked } from "../shown-content"
+import {
+  PART_SEPARATOR,
+  type ShownChoice,
+  showWritten,
+  unmarked,
+} from "../shown-content"
 import {
   describeOrganisations,
   type OpenConflict,
@@ -364,7 +365,7 @@ function FieldConflictItem({
   const shown = (value: string): ReactNode => {
     if (conflict.subject === "item") return itemValue(conflict.field, value)
     if (isChoiceField(conflict.field)) {
-      return <ShownText content={describe(conflict.field, value)} />
+      return <ShownChoices choices={[describe(conflict.field, value)]} />
     }
     if (conflict.field === "lastUpdated") {
       return formatCalendarDate(value, t) ?? value
@@ -462,11 +463,14 @@ function useShownItemValue(): (
           ? t(`roadmaps.items.placements.${value}`)
           : t("roadmaps.items.unplaced.title")
       case "organisationIds": {
-        const named = [
+        const choices = [
           ...describeOrganisations(value, organisations, language),
-          ...unknown.map((entry) => showWritten(entry, "en", language)),
+          ...unknown.map((entry) => ({
+            name: showWritten(entry, "en", language),
+            retired: false,
+          })),
         ]
-        return named.length > 0 ? <ShownTexts contents={named} /> : ""
+        return choices.length > 0 ? <ShownChoices choices={choices} /> : ""
       }
       default:
         return english(value)
@@ -639,4 +643,27 @@ function ConflictValue({ label, value }: { label: string; value: ReactNode }) {
       </dd>
     </div>
   )
+}
+
+/**
+ * Families, categories or organisations by name, with commas between, each retired one
+ * marked so and one no list names said to have no name, never shown by its ID (STY-271).
+ */
+function ShownChoices({ choices }: { choices: readonly ShownChoice[] }) {
+  const { t } = useTranslation()
+  return choices.map(({ name, retired }, index) => (
+    // eslint-disable-next-line @eslint-react/no-array-index-key -- Two choices may read alike, so only the place is an identity.
+    <Fragment key={index}>
+      {index > 0 && PART_SEPARATOR}
+      <ShownText
+        content={name ?? unmarked(t("roadmaps.edit.nameUnavailable"))}
+      />
+      {retired && (
+        <>
+          {" "}
+          <Badge>{t("roadmaps.edit.retired")}</Badge>
+        </>
+      )}
+    </Fragment>
+  ))
 }

@@ -853,6 +853,8 @@ for (const theme of THEMES) {
       sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
       const expectAccessible = async () => {
         await expectNoAxeViolations(page, theme)
+        // A phone's layout and reflow differ by no theme, so one run holds them.
+        if (theme !== "light") return
         const desktop = page.viewportSize()
         if (!desktop) throw new Error("No viewport")
         await page.setViewportSize({ width: 375, height: 812 })

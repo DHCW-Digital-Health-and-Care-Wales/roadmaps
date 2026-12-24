@@ -105,9 +105,9 @@ auth.status.connecting  Connecting…
 
 **Shape:** one sentence, about 80 characters, confirming what the reader just
 did, or what blocked it, as a callout in view (DHCW's notification banner; there
-are no toasts): at the top of the page, or at the foot of the screen for two
-outcomes: on a roadmap's page, of publishing its changes, or of publishing or
-unpublishing the roadmap; on the shared lists page, of adding or changing an
+are no toasts): at the top of the page, or at the foot of the screen on two
+pages: a roadmap's page, for publishing its changes, or publishing or
+unpublishing the roadmap; and the shared lists page, for adding or changing an
 entry. A failure stays until the next
 attempt or the reader dismisses it. A confirmation clears itself after a few
 seconds (waiting while it is hovered or focused), or sooner on the next change

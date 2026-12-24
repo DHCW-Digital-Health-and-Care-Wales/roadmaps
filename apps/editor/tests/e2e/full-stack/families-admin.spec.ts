@@ -70,46 +70,47 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await expect(late.getByText("Another family has this name")).toBeVisible()
 })
 
-for (const [device, viewport] of [
-  ["a desktop", { width: 1280, height: 800 }],
-  ["a phone", { width: 375, height: 812 }],
-] as const) {
-  test(`recolouring a family part-way down the list says so in view on ${device}, where focus goes, and leaves the page where it was (STY-248)`, async ({
-    page,
-  }) => {
-    // Among the seed's five in the list's order, new to each attempt.
-    const name = `Maternity ${crypto.randomUUID().slice(0, 8)}`
-    await page.setViewportSize(viewport)
-    await page.goto("./#/cwm-aur/families")
-    await signInAs(page, IWAN)
-    const main = page.getByRole("main")
-    await main.getByRole("button", { name: "Add a family" }).click()
-    const add = page.getByRole("form", { name: "Add a family" })
-    await add.getByLabel("Name").fill(name)
-    await add.getByLabel("Colour").fill("#a0522d")
-    await add.getByRole("button", { name: "Add family" }).click()
-    const notice = main.getByRole("status")
+test("recolouring a family part-way down the list says so in view, where focus goes, and leaves the page where it was, on a desktop and a phone (STY-248)", async ({
+  page,
+}) => {
+  // Among the seed's five in the list's order, new to each attempt.
+  const name = `Maternity ${crypto.randomUUID().slice(0, 8)}`
+  await page.goto("./#/cwm-aur/families")
+  await signInAs(page, IWAN)
+  const main = page.getByRole("main")
+  await main.getByRole("button", { name: "Add a family" }).click()
+  const add = page.getByRole("form", { name: "Add a family" })
+  await add.getByLabel("Name").fill(name)
+  await add.getByLabel("Colour").fill("#a0522d")
+  await add.getByRole("button", { name: "Add family" }).click()
+  const notice = main.getByRole("status")
+  const change = main.getByRole("button", { name: `Change ${name}` })
+  const form = page.getByRole("form", { name: `Change ${name}` })
+  // Its place on screen, not `scrollY`, which the browser corrects as a test beside this
+  // one adds a family above it.
+  const top = () =>
+    change.evaluate((button) => button.getBoundingClientRect().top)
+
+  for (const { viewport, colour } of [
+    { viewport: { width: 1280, height: 800 }, colour: "#5b2d8e" },
+    { viewport: { width: 375, height: 812 }, colour: "#00796b" },
+  ]) {
     await expect(notice).toBeFocused()
     await notice.getByRole("button", { name: "Dismiss message" }).click()
-
-    const change = main.getByRole("button", { name: `Change ${name}` })
+    await expect(notice).toHaveCount(0)
+    await page.setViewportSize(viewport)
     await change.evaluate((button) => {
       button.scrollIntoView({ block: "center" })
     })
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-    // Its place on screen, not `scrollY`, which the browser corrects as a test beside
-    // this one adds a family above it.
-    const top = () =>
-      change.evaluate((button) => button.getBoundingClientRect().top)
     const before = await top()
     await change.click()
-    const form = page.getByRole("form", { name: `Change ${name}` })
-    await form.getByLabel("Colour").fill("#5b2d8e")
+    await form.getByLabel("Colour").fill(colour)
     await form.getByRole("button", { name: "Save changes" }).click()
 
     await expect(notice).toHaveText(`${name} changed`)
     await expect(notice).toBeFocused()
     await expect(notice).toBeInViewport({ ratio: 1 })
     expect(await top()).toBeCloseTo(before, 0)
-  })
-}
+  }
+})

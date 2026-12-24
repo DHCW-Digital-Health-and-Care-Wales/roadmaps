@@ -31,6 +31,7 @@ export interface ChangeFamilyFormProps {
   roadmaps: readonly Roadmap[]
   /** Whether saving is available: only with a usable family list (S7). */
   available: boolean
+  /** A write is under way, or the panel is sliding away. */
   busy: boolean
   /** Closes the panel, with what the write did, if anything. */
   onDone: (notice: FamilyNotice | null) => void
@@ -186,7 +187,12 @@ export function ChangeFamilyForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle ref={titleRef} id={titleId} tabIndex={-1}>
+        <DialogTitle
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="wrap-anywhere"
+        >
           <Trans
             i18nKey={
               confirming
@@ -209,6 +215,7 @@ export function ChangeFamilyForm({
         />
       ) : confirming ? (
         <FamilyChangeConfirmation
+          labelledBy={titleId}
           members={confirming.members}
           membersChanged={confirming.changed}
           busy={busy}

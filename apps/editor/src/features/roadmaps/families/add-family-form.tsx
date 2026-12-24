@@ -19,6 +19,7 @@ export interface AddFamilyFormProps {
   families: readonly Family[]
   /** Whether saving is available: only with a usable family list (S7). */
   available: boolean
+  /** A write is under way, or the panel is sliding away. */
   busy: boolean
   /** Closes the panel, with what the write did, if anything. */
   onDone: (notice: FamilyNotice | null) => void

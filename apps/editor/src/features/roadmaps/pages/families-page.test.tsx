@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -944,6 +944,20 @@ describe("FamiliesPage's outcome notice (STY-248)", () => {
 
     expect(notice).not.toBeInTheDocument()
     expect(refresh).toHaveFocus()
+  })
+
+  it("stays, with focus, while the browser's window is away", async () => {
+    const { notice } = await addDental()
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+
+    // Leaving the window blurs the notice and leaves it the active element.
+    fireEvent.focusOut(notice, { relatedTarget: null })
+    act(() => {
+      vi.advanceTimersByTime(CONFIRMATION_DWELL_MS)
+    })
+
+    expect(notice).toBeInTheDocument()
+    expect(notice).toHaveFocus()
   })
 
   it("goes as another tab opens", async () => {

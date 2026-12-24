@@ -34,6 +34,9 @@ type Editing =
   | { kind: "add"; families: readonly Family[] }
   | { kind: "change"; family: Family; families: readonly Family[] }
 
+/** One opening of the panel: each starts a form of its own. */
+type Opening = Editing & { count: number }
+
 function changeId(family: Family): string {
   return `family-change-${family.id}`
 }
@@ -56,7 +59,7 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
   const { t } = useTranslation()
   const mayEdit = useTenantPermission(use(RoadmapScopeContext), "lists:edit")
   // Kept once the panel closes, which it shows until it has slid away.
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const [editing, setEditing] = useState<Opening | null>(null)
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<FamilyNotice | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -70,7 +73,7 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
     // A write begun before the tab left this tenant and came back is still under way.
     if (writing) return
     setNotice(null)
-    setEditing(next)
+    setEditing((last) => ({ ...next, count: (last?.count ?? 0) + 1 }))
     setOpen(true)
   }
   const close = (done: FamilyNotice | null) => {
@@ -90,11 +93,23 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
     setNotice(null)
   }
 
-  const form = editing && {
-    families: families ?? editing.families,
-    available: families !== null,
-    busy,
-    onDone: close,
+  const panelForm = (opening: Opening) => {
+    const form = {
+      families: families ?? opening.families,
+      available: families !== null,
+      busy,
+      onDone: close,
+    }
+    return opening.kind === "add" ? (
+      <AddFamilyForm key={opening.count} {...form} />
+    ) : (
+      <ChangeFamilyForm
+        key={opening.count}
+        family={opening.family}
+        roadmaps={roadmaps}
+        {...form}
+      />
+    )
   }
   return (
     <section aria-labelledby="families-heading" className="flex flex-col gap-4">
@@ -165,15 +180,7 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
         finalFocus={() => outcome.finalFocus(returnTarget())}
         onOpenChangeComplete={outcome.onOpenChangeComplete}
       >
-        {editing?.kind === "add" && form && <AddFamilyForm {...form} />}
-        {editing?.kind === "change" && form && (
-          <ChangeFamilyForm
-            key={editing.family.id}
-            family={editing.family}
-            roadmaps={roadmaps}
-            {...form}
-          />
-        )}
+        {editing && panelForm(editing)}
       </SidePanel>
       {notice && (
         <FamilyOutcomeNotice

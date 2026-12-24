@@ -1,10 +1,11 @@
 import { TriangleAlertIcon } from "lucide-react"
+import { useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { DialogBody, DialogFooter } from "@/components/ui/dialog"
+import { DialogFooter, DialogTextBody } from "@/components/ui/dialog"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useSessionAction } from "@/features/auth/session-action"
 
@@ -13,7 +14,9 @@ import { usePublishTimingKey } from "../publish-timing-key"
 import { FamiliesUnavailable } from "./families-unavailable"
 
 export interface FamilyChangeConfirmationProps {
-  /** The roadmaps the change rewrites. */
+  /** The id of the panel's title. */
+  labelledBy: string
+  /** The roadmaps the change rewrites: a new list is a new question, shown from its top. */
   members: readonly Roadmap[]
   /** Whether a re-read found these roadmaps different from those confirmed (S8). */
   membersChanged: boolean
@@ -31,6 +34,7 @@ export interface FamilyChangeConfirmationProps {
  * expired, it asks to reconnect first, then saves (STY-057).
  */
 export function FamilyChangeConfirmation({
+  labelledBy,
   members,
   membersChanged,
   busy,
@@ -42,10 +46,15 @@ export function FamilyChangeConfirmation({
   const timingKey = usePublishTimingKey()
   const published = members.some((roadmap) => roadmap.published)
   const confirm = useSessionAction(onConfirm)
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [members])
 
   return (
     <>
-      <DialogBody>
+      <DialogTextBody ref={bodyRef} aria-labelledby={labelledBy}>
         {!available && <FamiliesUnavailable role="alert" />}
         {membersChanged && (
           <Alert variant="warning">
@@ -64,7 +73,7 @@ export function FamilyChangeConfirmation({
           <>
             <ul className="flex list-disc flex-col gap-1.5 pl-5">
               {members.map((roadmap) => (
-                <li key={roadmap.id} className="wrap-break-word">
+                <li key={roadmap.id} className="wrap-anywhere">
                   <span className="font-bold">
                     <ContentText value={roadmap.title} />
                   </span>
@@ -88,7 +97,7 @@ export function FamilyChangeConfirmation({
             </p>
           </>
         )}
-      </DialogBody>
+      </DialogTextBody>
       <DialogFooter>
         <Button
           disabled={busy || !available}

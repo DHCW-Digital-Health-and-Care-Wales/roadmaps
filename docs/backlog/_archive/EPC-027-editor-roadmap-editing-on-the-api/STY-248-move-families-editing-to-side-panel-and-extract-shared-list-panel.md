@@ -107,6 +107,9 @@ unchanged (`README.md`, _What the editor writes_). The API is unchanged too.
   the list goes: the page's own note is behind the modal.
 - **`PinnedFoot`'s `bar` became optional**, as this page has no actions to pin. No other
   footer notice needed changing (D8).
+- **`useNoticeDwell` waits while the browser's window is away** with focus in the notice,
+  for every notice that clears itself. It used to run on, and would have moved focus here,
+  against D8.
 
 ### Contract for dependents
 
@@ -116,6 +119,8 @@ unchanged (`README.md`, _What the editor writes_). The API is unchanged too.
 - **`FamiliesSection`** is the pattern for a section that edits: `SidePanel` stays
   mounted, `useFocusNoticeOnClose` sends focus to the notice, and `returnTarget()` falls
   back to the heading. A step that replaces another focuses its own `DialogTitle`.
+- **`DialogTextBody`** (`components/ui/dialog.tsx`) is the body of a step with no control
+  in it, so that the keyboard can scroll it. A step asked again starts from its top.
 - **The confirmation is `FamilyChangeConfirmation`**, a step inside the panel fed from
   cached `roadmaps` in both modes; `STY-274` gives API mode the usage read.
 

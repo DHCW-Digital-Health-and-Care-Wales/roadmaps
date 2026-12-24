@@ -100,7 +100,7 @@ function ConflictValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 border border-border bg-card p-3">
       <dt className="font-bold">{label}</dt>
-      <dd className="wrap-break-word">{value}</dd>
+      <dd className="wrap-anywhere">{value}</dd>
     </div>
   )
 }

@@ -183,11 +183,17 @@ describe("PublishOutcomeNotice at the tenant's tag limit (CHO-082 S2)", () => {
     },
     {
       language: "cy",
-      retired: [{ en: "Paper forms", cy: "" }],
+      retired: [
+        {
+          list: "tags",
+          item: { en: "Order prescriptions", cy: "" },
+          names: [{ en: "Paper forms", cy: "" }],
+        },
+      ],
       title: "Mae eich sefydliad wedi cyrraedd ei derfyn tagiau",
       lines: [
         "Tag newydd nad oedd modd ei ychwanegu: Telehealth",
-        "Tag nad yw wedi'i restru mwyach: Paper forms",
+        "Tag ar “Order prescriptions” nad yw wedi'i restru mwyach: Paper forms",
         "Chafodd dim byd ei gadw i'r drafft a rennir. Tynnwch y tagiau sydd wedi'u henwi yma neu defnyddiwch rai sy'n bodoli eisoes, yna cadwch eto.",
         "Mae eich golygiadau preifat wedi'u cadw.",
         "Os oes angen rhagor o dagiau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",

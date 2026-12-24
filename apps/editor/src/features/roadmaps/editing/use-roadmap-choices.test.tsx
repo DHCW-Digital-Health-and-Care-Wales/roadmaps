@@ -9,8 +9,8 @@ import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-re
 import { useRoadmapChoices } from "./use-roadmap-choices"
 
 const CATEGORIES: readonly Category[] = [
-  { id: "care", name: { en: "Care", cy: "Chwarae" } },
-  { id: "tests", name: { en: "Tests", cy: "Clefydau" } },
+  { id: "care", name: { en: "Care", cy: "Chwarae" }, retiredAt: null },
+  { id: "tests", name: { en: "Tests", cy: "Clefydau" }, retiredAt: null },
 ]
 
 it("offers categories by the name shown, in the reader's language (STY-245 D10)", async () => {

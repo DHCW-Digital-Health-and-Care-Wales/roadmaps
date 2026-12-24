@@ -94,7 +94,7 @@ export type ControllerSaveResult =
   | {
       readonly kind: "tag-limit-reached"
       readonly overLimit: readonly LocalisedText[]
-      readonly retired: readonly LocalisedText[]
+      readonly retired: readonly UnlistedNames[]
     }
   | { readonly kind: "snapshot-unreadable" }
   | { readonly kind: "roadmap-not-found" }
@@ -359,7 +359,10 @@ async function settleUnsavedOutcome(
       return {
         kind: "tag-limit-reached",
         overLimit: outcome.overLimit,
-        retired: outcome.retired,
+        retired: unlistedNames(
+          { fields: [], items: outcome.retired },
+          ctx.lists,
+        ),
       }
     case "roadmap-not-found":
       ctx.store.removeRoadmap(ctx.roadmapId)

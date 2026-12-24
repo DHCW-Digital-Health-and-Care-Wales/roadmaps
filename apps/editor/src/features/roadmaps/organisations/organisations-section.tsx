@@ -2,6 +2,7 @@ import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
+import { activeEntries } from "@/domain/roadmap/active-entries"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
@@ -27,7 +28,7 @@ function changeId(organisation: Organisation): string {
 }
 
 /**
- * The organisations an item can be for, in full, and, for a member who may edit the lists
+ * The organisations a new item can be for, so none retired (STY-271), in full, and, for a member who may edit the lists
  * in API mode, Change by each and Add above them, either opening the side panel (STY-246,
  * STY-275). Anyone else sees them read-only, with a note of who can change them; Google
  * Sheets mode changes them for no one (ADR-014). The API's repository decides that, as the
@@ -58,6 +59,7 @@ export function OrganisationsSection({
     openerId: (editing) =>
       editing.kind === "add" ? ADD_ID : changeId(editing.organisation),
   })
+  const active = activeEntries(organisations)
   const editable = admin !== null && mayEdit
   const readOnlyNote =
     admin === null
@@ -88,10 +90,10 @@ export function OrganisationsSection({
             : null
         }
       />
-      {organisations.length > 0 ? (
+      {active.length > 0 ? (
         <OrganisationList
           labelledBy={HEADING_ID}
-          organisations={organisations}
+          organisations={active}
           change={
             editable
               ? {

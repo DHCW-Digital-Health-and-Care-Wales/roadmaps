@@ -25,6 +25,7 @@ import { errorEnvelope } from "./testing/error-envelope"
 const CATEGORY: Category = {
   id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
   name: { en: "Public Health", cy: "Iechyd y Cyhoedd" },
+  retiredAt: null,
 }
 const PATHS = {
   post: "/api/v1/tenants/dhcw/categories",
@@ -38,7 +39,11 @@ const ANSWERED: RoadmapCategoryResponse = {
 }
 const SAVED = {
   status: "saved",
-  category: { id: CATEGORY.id, name: { en: "Dental", cy: "" } },
+  category: {
+    id: CATEGORY.id,
+    name: { en: "Dental", cy: "" },
+    retiredAt: null,
+  },
 }
 
 type Answer = () => Response

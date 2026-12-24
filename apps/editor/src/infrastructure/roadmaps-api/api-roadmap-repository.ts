@@ -92,12 +92,12 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return listFamilies(this.#context, options)
   }
 
-  /** The tenant's categories that are not retired, in the API's order (STY-128). */
+  /** The tenant's categories, retired ones too, in the API's order (STY-128, STY-271). */
   listCategories(options?: RepositoryReadOptions): Promise<Category[]> {
     return listCategories(this.#context, options)
   }
 
-  /** The tenant's organisations that are not retired, in the API's order (STY-133). */
+  /** The tenant's organisations, retired ones too, in the API's order (STY-133, STY-271). */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]> {
     return listOrganisations(this.#context, options)
   }

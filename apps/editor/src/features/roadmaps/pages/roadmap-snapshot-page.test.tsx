@@ -117,6 +117,7 @@ function makeSnapshotDetail(
         shortName: { en: "Retired Board", cy: "" },
         name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
         national: false,
+        retiredAt: "2026-12-01T09:00:00Z",
       },
     ],
     ...overrides,

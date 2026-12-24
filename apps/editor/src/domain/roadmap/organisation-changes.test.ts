@@ -33,6 +33,7 @@ const listed = (over: Partial<Organisation>): Organisation => ({
   shortName: text("Listed"),
   abbreviation: null,
   national: false,
+  retiredAt: null,
   ...over,
 })
 
@@ -430,6 +431,16 @@ describe("shortNameListed (STY-246 D13)", () => {
     expect(shortNameListed({ ...DENTAL, shortName }, LISTED)).toBe(shared)
   })
 
+  it("leaves out a retired one, which no new item can have (STY-271 S1)", () => {
+    const retiredAt = "2026-12-01T09:00:00Z"
+
+    expect(
+      shortNameListed(DENTAL, [
+        listed({ shortName: text("Dental"), retiredAt }),
+      ]),
+    ).toBe(false)
+  })
+
   it("finds one stored before white space was collapsed", () => {
     const shortName = text("Mid  Wales")
 
@@ -467,6 +478,7 @@ describe("organisationOf", () => {
       ...DENTAL,
       id: "dental",
       abbreviation: null,
+      retiredAt: null,
     })
     const abbreviation = text("WDC")
     expect(

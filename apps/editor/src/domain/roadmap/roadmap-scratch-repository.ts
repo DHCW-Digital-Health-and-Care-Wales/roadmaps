@@ -1,6 +1,10 @@
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
-import type { PublishOutcome, RoadmapChanges } from "./roadmap-changes"
+import type {
+  PublishOutcome,
+  RoadmapChanges,
+  UnlistedItemChoices,
+} from "./roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
@@ -193,13 +197,13 @@ export type SaveScratchOutcome =
   | { readonly status: "roadmap-not-found" }
   /**
    * Nothing was saved: the tenant is at its limit of tags, so the new tags named
-   * `overLimit` were not added; `retired` names any retired ones refused with them
-   * (CHO-082 S2). Retired tags alone are `not-listed`.
+   * `overLimit` were not added; `retired` has any retired ones refused with them, by the
+   * items given them (CHO-082 S2, STY-271 S3). Retired tags alone are `not-listed`.
    */
   | {
       readonly status: "tag-limit-reached"
       readonly overLimit: readonly LocalisedText[]
-      readonly retired: readonly LocalisedText[]
+      readonly retired: UnlistedItemChoices[]
     }
   | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 

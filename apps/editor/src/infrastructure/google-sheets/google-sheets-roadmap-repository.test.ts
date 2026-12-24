@@ -717,6 +717,7 @@ describe("GoogleSheetsRoadmapRepository", () => {
         {
           id: "khzpchkh",
           name: { en: "GP & Community Services", cy: "Meddygon Teulu" },
+          retiredAt: null,
         },
       ])
       expect(requests.map((request) => tabTitleOf(request))).toEqual([
@@ -740,6 +741,7 @@ describe("GoogleSheetsRoadmapRepository", () => {
         shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
         national: true,
+        retiredAt: null,
       })
       expect(organisations.find(({ id }) => id === "phw")).toStrictEqual({
         id: "phw",
@@ -747,6 +749,7 @@ describe("GoogleSheetsRoadmapRepository", () => {
         shortName: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
         name: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
         national: false,
+        retiredAt: null,
       })
     })
 

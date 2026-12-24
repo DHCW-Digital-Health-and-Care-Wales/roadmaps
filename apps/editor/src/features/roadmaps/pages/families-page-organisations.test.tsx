@@ -17,7 +17,10 @@ import type {
   ListEntryUsage,
   TenantListsAdminRepository,
 } from "@/domain/roadmap/tenant-lists-admin-repository"
-import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
+import {
+  RETIRED_ORGANISATION,
+  TEST_ORGANISATIONS,
+} from "@/domain/roadmap/testing/test-organisations"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
@@ -46,6 +49,7 @@ const DENTAL: Organisation = {
   shortName: { en: "Dental", cy: "" },
   abbreviation: null,
   national: false,
+  retiredAt: null,
 }
 // In neither language's order.
 const ORGANISATIONS = [SWANSEA, PHW, DENTAL, NATIONAL]
@@ -465,6 +469,26 @@ describe("Adding an organisation (STY-246 S1)", () => {
     await fill(input("Full name"), "dental wales")
     await fill(input("Abbreviation (optional)"), "phw")
     await press("Add organisation")
+    expect(input("Full name")).toHaveAccessibleDescription(
+      "Error: This name is already in use. Choose another.",
+    )
+    expect(input("Abbreviation (optional)")).toHaveAccessibleDescription(
+      "Error: This abbreviation is already in use. Choose another.",
+    )
+    expect(added).not.toHaveBeenCalled()
+  })
+
+  it("refuses a retired organisation's full name and abbreviation, which it keeps, though not its short name (STY-271 S1)", async () => {
+    const { added, openPanel, fill, press } = await renderOrganisations({
+      organisations: [...ORGANISATIONS, RETIRED_ORGANISATION],
+    })
+    await openPanel()
+    await fill(input("Full name"), "Velindre University NHS Trust")
+    await fill(input("Short name"), "Velindre")
+    await fill(input("Abbreviation (optional)"), "VUNHST")
+    expect(dialog().queryByText(/uses this short name/)).toBeNull()
+    await press("Add organisation")
+
     expect(input("Full name")).toHaveAccessibleDescription(
       "Error: This name is already in use. Choose another.",
     )

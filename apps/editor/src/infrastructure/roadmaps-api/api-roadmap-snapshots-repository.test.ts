@@ -158,6 +158,7 @@ describe("ApiRoadmapSnapshotsRepository", () => {
         shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru Gyfan" },
         national: true,
+        retiredAt: null,
       },
       {
         id: retiredOrg.id,
@@ -165,6 +166,7 @@ describe("ApiRoadmapSnapshotsRepository", () => {
         shortName: { en: "Retired Board", cy: "" },
         name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
         national: false,
+        retiredAt: retiredOrg.retiredAt,
       },
     ])
   })

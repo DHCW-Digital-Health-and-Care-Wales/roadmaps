@@ -45,6 +45,15 @@ export function unmarked(text: string): ShownContent {
   return { text, lang: undefined }
 }
 
+/**
+ * A family, category or organisation as shown by its name, `null` for one no list names,
+ * and whether it is retired: kept where it is, but no longer offered (STY-271).
+ */
+export interface ShownChoice {
+  name: ShownContent | null
+  retired: boolean
+}
+
 /** A detail as shown: its `lang` set where it is English in a Welsh interface. */
 export interface ShownDetail extends DetailLine {
   lang?: ContentLanguage | undefined

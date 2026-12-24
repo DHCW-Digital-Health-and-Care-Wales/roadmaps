@@ -21,6 +21,11 @@ export interface Organisation {
   name: LocalisedText
   /** True for All Wales, and any other an admin marks so; screens show these first. */
   national: boolean
+  /**
+   * When it was retired, as an ISO 8601 date and time, or `null` while it can be chosen.
+   * An item that already has a retired one keeps it. Always `null` in Google Sheets.
+   */
+  retiredAt: string | null
 }
 
 /**

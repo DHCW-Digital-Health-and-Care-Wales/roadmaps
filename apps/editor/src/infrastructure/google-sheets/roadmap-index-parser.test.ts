@@ -822,10 +822,12 @@ describe("parseRoadmapIndex", () => {
     const GP = {
       id: "khzpchkh",
       name: { en: "GP & Community Services", cy: "Meddygon Teulu" },
+      retiredAt: null,
     }
     const TESTS = {
       id: "w7vrv5kn",
       name: { en: "Tests, Scans & Results", cy: "Profion" },
+      retiredAt: null,
     }
     const LIST_HEADER = [
       "Sheet",

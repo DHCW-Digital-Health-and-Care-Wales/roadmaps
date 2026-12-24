@@ -78,7 +78,11 @@ export function parseFamilies(rows: Rows | null): ListTab<Family> {
 
 /** Parses the `Categories` tab's rows, `null` when there is no such tab. */
 export function parseCategories(rows: Rows | null): ListTab<Category> {
-  return parseListTab(rows, ["ID", "Name"], ({ id, name }) => ({ id, name }))
+  return parseListTab(rows, ["ID", "Name"], ({ id, name }) => ({
+    id,
+    name,
+    retiredAt: null,
+  }))
 }
 
 function parseListTab<T>(

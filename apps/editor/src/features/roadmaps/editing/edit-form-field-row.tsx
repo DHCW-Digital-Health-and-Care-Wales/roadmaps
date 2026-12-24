@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -132,6 +133,11 @@ export function EditFormFieldRow<F extends string>({
   )
 }
 
+/**
+ * Any number of a list's options, as checkboxes in a field that opens on request. The
+ * hints of the options it offers are said with its own, shut or open, so a retired one it
+ * holds is known of without opening it (STY-271 S2).
+ */
 function ManyChoiceField({
   label,
   options,
@@ -152,6 +158,10 @@ function ManyChoiceField({
   const { ofValue, toValue, summary, none, subject } = many
   const chosen = ofValue(value)
   const ticked = new Set(chosen)
+  const hinted = options.filter(
+    ({ hint, onlyWhileChosen, value }) =>
+      hint !== undefined && (!onlyWhileChosen || ticked.has(value)),
+  )
   const toggle = (option: string, checked: boolean) => {
     onChange((current) => {
       const next = new Set(ofValue(current))
@@ -167,30 +177,77 @@ function ManyChoiceField({
       subject={subject}
       summary={summary(chosen)}
       none={none}
-      hint={hint}
-    >
-      {(focusOnOpen) =>
-        options.map((option, index) => (
-          <label
-            key={option.value}
-            className="flex min-h-10 cursor-pointer items-center gap-3"
-          >
-            <Checkbox
-              ref={index === 0 ? focusOnOpen : undefined}
-              checked={ticked.has(option.value)}
-              disabled={disabled}
-              onCheckedChange={(checked) => {
-                toggle(option.value, checked)
-              }}
-            />
-            <span lang={option.lang} className="min-w-0 wrap-break-word">
-              {option.label}
-            </span>
-          </label>
-        ))
+      hint={
+        (hint !== undefined || hinted.length > 0) && (
+          <>
+            {hint !== undefined && <p>{hint}</p>}
+            {hinted.map(({ value, hint }) => (
+              <p key={value}>{hint}</p>
+            ))}
+          </>
+        )
       }
+    >
+      {(focusOnOpen) => (
+        <ChoiceCheckboxes
+          options={options}
+          ticked={ticked}
+          disabled={disabled}
+          focusOnOpen={focusOnOpen}
+          onToggle={toggle}
+        />
+      )}
     </OpeningField>
   )
+}
+
+/** The checkboxes of an open `ManyChoiceField`, drawn afresh each time it opens. */
+function ChoiceCheckboxes({
+  options,
+  ticked,
+  disabled,
+  focusOnOpen,
+  onToggle,
+}: {
+  options: readonly ChoiceOption[]
+  ticked: ReadonlySet<string>
+  disabled: boolean | undefined
+  focusOnOpen: (control: HTMLElement | null) => void
+  onToggle: (option: string, checked: boolean) => void
+}) {
+  const { t } = useTranslation()
+  // One offered only while chosen stays until the field shuts once it is unticked, so
+  // its checkbox doesn't go from under the focus on it.
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set())
+  const offered = options.filter(
+    ({ value, onlyWhileChosen }) =>
+      !onlyWhileChosen || ticked.has(value) || unticked.has(value),
+  )
+  return offered.map((option, index) => (
+    <label
+      key={option.value}
+      className="flex min-h-10 cursor-pointer items-center gap-3"
+    >
+      <Checkbox
+        ref={index === 0 ? focusOnOpen : undefined}
+        checked={ticked.has(option.value)}
+        disabled={disabled}
+        onCheckedChange={(checked) => {
+          if (!checked) setUnticked(new Set([...unticked, option.value]))
+          onToggle(option.value, checked)
+        }}
+      />
+      <span className="min-w-0 wrap-break-word">
+        <span lang={option.lang}>{option.label}</span>
+        {option.retired && (
+          <>
+            {" "}
+            <Badge>{t("roadmaps.edit.retired")}</Badge>
+          </>
+        )}
+      </span>
+    </label>
+  ))
 }
 
 function DateInputField({

@@ -35,6 +35,7 @@ import { expectWriteHold } from "../testing/write-hold"
 const URGENT_CARE: Category = {
   id: "urgent",
   name: { en: "Urgent Care", cy: "" },
+  retiredAt: null,
 }
 // In neither language's order.
 const CATEGORIES = [

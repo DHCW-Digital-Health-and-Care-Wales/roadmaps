@@ -240,6 +240,7 @@ export function describeRoadmapRepositoryContract(
         {
           id: "khzpchkh",
           name: { en: "GP & Community Services", cy: "Meddygon Teulu" },
+          retiredAt: null,
         },
       ]
       const repository = setup.withRoadmaps([], {}, { families, categories })
@@ -320,6 +321,7 @@ export function describeRoadmapRepositoryContract(
           shortName: localised,
           name: localised,
           national: expect.any(Boolean) as unknown,
+          retiredAt: null,
         })
       }
       expect(organisations.filter(({ national }) => national)).toHaveLength(1)

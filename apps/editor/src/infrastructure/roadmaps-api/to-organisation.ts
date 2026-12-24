@@ -11,6 +11,7 @@ export function toOrganisation({
   shortName,
   name,
   national,
+  retiredAt,
 }: RoadmapOrganisationResponse): Organisation {
   return {
     id,
@@ -18,5 +19,6 @@ export function toOrganisation({
     shortName: toLocalisedText(shortName),
     name: toLocalisedText(name),
     national,
+    retiredAt,
   }
 }

@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
 import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
@@ -19,7 +19,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 import { useLanguage } from "@/i18n"
 
-import { ShownTexts } from "../components/content-text"
+import { ContentText, ShownTexts } from "../components/content-text"
 import { DetailList } from "../components/detail-list"
 import { useContent } from "../hooks/use-content"
 import { EditForm, type EditFormField } from "../editing/edit-form"
@@ -67,6 +67,11 @@ export interface ItemFormProps {
   tagsInUse: readonly TagInUse[]
   /** The organisation list the item's organisations are named from (ADR-014). */
   organisations: readonly Organisation[]
+  /**
+   * The IDs of the organisations the shared draft's item holds, which it may keep though
+   * they are retired: none for an item not yet saved (STY-271 S2).
+   */
+  heldOrganisationIds: readonly string[]
   /** Done, or "Add item", was chosen, with each value changed since the form opened. */
   onDone: (values: ItemValues) => void
   /** Given, the form adds an item: `item` is what it starts from. */
@@ -89,6 +94,7 @@ export function ItemForm({
   item,
   tagsInUse,
   organisations,
+  heldOrganisationIds,
   onDone,
   adding,
 }: ItemFormProps) {
@@ -171,6 +177,7 @@ export function ItemForm({
       ({ shortName }) => localise(shortName, language),
       language,
     ).map((organisation) => {
+      const held = heldOrganisationIds.includes(organisation.id)
       const { shortName, abbreviation } = organisationLabel(
         organisation,
         language,
@@ -187,6 +194,18 @@ export function ItemForm({
         // A label takes one `lang`, the short name's, whatever its abbreviation's
         // (ADR-008, _STY-272 amendments_).
         lang: content(organisation.shortName).lang,
+        ...(organisation.retiredAt !== null && {
+          retired: true,
+          onlyWhileChosen: !held,
+          hint: (
+            <Trans
+              i18nKey={`roadmaps.edit.retiredHint.${held ? "keepOrganisation" : "removeOrganisation"}`}
+              components={{
+                name: <ContentText value={organisation.shortName} />,
+              }}
+            />
+          ),
+        }),
       }
     }),
     many: {

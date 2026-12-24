@@ -8,8 +8,13 @@ import {
 } from "./category-changes"
 
 // The rules themselves are `list-entry-name.test.ts`'s.
-const MON: Category = { id: "mon", name: { en: "Mon", cy: "Môn" } }
-const APPS: Category = { id: "apps", name: { en: "Apps", cy: "" } }
+const category = (id: string, en: string, cy = ""): Category => ({
+  id,
+  name: { en, cy },
+  retiredAt: null,
+})
+const MON = category("mon", "Mon", "Môn")
+const APPS = category("apps", "Apps")
 
 describe("checkCategoryName (STY-245 S1)", () => {
   it("finds another category's English name in use", () => {
@@ -20,7 +25,7 @@ describe("checkCategoryName (STY-245 S1)", () => {
   })
 
   it("lets a category recase its own English, or keep one another shares", () => {
-    const twin = { id: "twin", name: { en: "mon", cy: "" } }
+    const twin = category("twin", "mon")
 
     expect(
       checkCategoryName({ en: "MON", cy: "Môn" }, [MON, APPS], MON).problems,

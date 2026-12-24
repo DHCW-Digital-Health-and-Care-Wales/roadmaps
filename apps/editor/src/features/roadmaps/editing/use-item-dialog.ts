@@ -227,6 +227,11 @@ export function useItemDialog({
       ...shared,
       opened: opening.opened,
       item: edited.shown,
+      // Every organisation of an item not yet saved is newly chosen (STY-271 S2).
+      heldOrganisationIds:
+        edited.newItemId === undefined
+          ? opening.opened.read.organisationIds
+          : [],
       onDone: done,
     }
   }

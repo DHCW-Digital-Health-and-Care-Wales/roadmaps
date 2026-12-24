@@ -1,10 +1,12 @@
+import { QueryObserver } from "@tanstack/react-query"
 import { act } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import type { Conflict } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
@@ -137,4 +139,67 @@ describe("useRoadmapWriteSettlement snapshot reconciliation (STY-188 S8, D14)", 
       queryClient.getQueryState(keysA.list("app", "all"))?.isInvalidated,
     ).toBe(false)
   })
+})
+
+describe("useRoadmapWriteSettlement's family and category lists (STY-271 S3)", () => {
+  const conflict = (field: "categoryId" | "title"): Conflict => ({
+    subject: "roadmap",
+    field,
+    base: "",
+    pending: "mine",
+    current: "theirs",
+  })
+
+  it.each([
+    [
+      "a choice no longer listed",
+      true,
+      { status: "not-listed", unlisted: { fields: [], items: [] } },
+    ],
+    [
+      "someone else's change of category",
+      true,
+      { status: "refused", conflicts: [conflict("categoryId")] },
+    ],
+    [
+      "someone else's change of title",
+      false,
+      { status: "refused", conflicts: [conflict("title")] },
+    ],
+    ["a save", false, { status: "published" }],
+  ])(
+    "after %s, are read again (%o) without holding up the write",
+    async (_name, readAgain, outcome) => {
+      const { result, queryClient } = renderHookWithProviders(
+        () => ({
+          startScope: useRoadmapWriteScope(),
+          settle: useRoadmapWriteSettlement("app"),
+        }),
+        { scope: () => "dhcw" },
+      )
+      const keys = roadmapKeysFor("dhcw")
+      const reads = [keys.families(), keys.categories()].map((queryKey) => {
+        const read = vi.fn(() => new Promise<never>(() => undefined))
+        queryClient.setQueryData(queryKey, [])
+        const observer = new QueryObserver(queryClient, {
+          queryKey,
+          queryFn: read,
+          staleTime: Infinity,
+        })
+        onTestFinished(observer.subscribe(() => undefined))
+        return read
+      })
+
+      await act(() =>
+        result.current.settle(outcome, null, {
+          scope: result.current.startScope(),
+          readBack: false,
+        }),
+      )
+
+      for (const read of reads) {
+        expect(read).toHaveBeenCalledTimes(readAgain ? 1 : 0)
+      }
+    },
+  )
 })

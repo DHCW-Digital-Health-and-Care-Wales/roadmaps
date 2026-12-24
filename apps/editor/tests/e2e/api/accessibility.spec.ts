@@ -17,6 +17,11 @@ import {
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
 } from "./fixtures/fake-api"
+import {
+  DHCW_ORGANISATIONS,
+  NHS_WALES_APP_ITEMS,
+  PUBLIC_HEALTH,
+} from "./fixtures/fake-api/seed"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
 // API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
@@ -732,6 +737,121 @@ for (const theme of THEMES) {
         ),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+    })
+
+    test("a roadmap and an item holding what is retired, edited, then a Save refused for a choice since retired, then for a co-lead's, on a desktop and a phone (STY-271)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      const roadmap = `**/api/v1/tenants/dhcw/roadmaps/${NHS_WALES_APP}`
+      const [allWales, betsiCadwaladr, , digitalHealth] = DHCW_ORGANISATIONS
+      const retiredAt = "2026-12-01T10:00:00Z"
+      await page.route("**/api/v1/tenants/dhcw/categories?*", (route) =>
+        route.fulfill({
+          json: { categories: [{ ...PUBLIC_HEALTH, retiredAt }] },
+        }),
+      )
+      await page.route("**/api/v1/tenants/dhcw/organisations?*", (route) =>
+        route.fulfill({
+          json: {
+            organisations: DHCW_ORGANISATIONS.map((each) =>
+              each === betsiCadwaladr ? { ...each, retiredAt } : each,
+            ),
+          },
+        }),
+      )
+      await page.route(`${roadmap}/scratch`, (route) =>
+        route.request().method() === "PUT"
+          ? route.fulfill({
+              json: {
+                version: "0190f1c2-0000-7000-8000-0000000000b1",
+                updatedAt: "2026-12-18T09:30:00Z",
+              },
+            })
+          : route.fallback(),
+      )
+      const booking = NHS_WALES_APP_ITEMS[1]?.id
+      const refusals = [
+        {
+          code: "roadmap.choice_not_listed",
+          params: {
+            fields: [],
+            items: [
+              {
+                itemId: booking,
+                tagIds: [],
+                organisationIds: [digitalHealth.id],
+              },
+            ],
+          },
+        },
+        {
+          code: "roadmap.conflict",
+          params: {
+            roadmapConflicts: [],
+            itemConflicts: [
+              {
+                itemId: booking,
+                field: "organisationIds",
+                current: [allWales.id, betsiCadwaladr.id],
+              },
+            ],
+            orderConflicts: [],
+            removalConflicts: [],
+            missingItemIds: [],
+          },
+        },
+      ]
+      await page.route(`${roadmap}/save`, (route) =>
+        route.fulfill({
+          status: 409,
+          json: { detail: "Refused", ...refusals.shift() },
+        }),
+      )
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
+      const dialog = page.getByRole("dialog")
+
+      await main.getByRole("button", { name: "More", exact: true }).click()
+      await page.getByRole("menuitem", { name: "Edit product details" }).click()
+      await expect(
+        dialog.getByRole("combobox", { name: "Category" }),
+      ).toHaveAccessibleDescription(/^This category is retired\./)
+      await expectAccessible(page, theme)
+      await dialog.getByRole("button", { name: "Cancel" }).click()
+
+      await main
+        .getByRole("button", { name: "Edit Book GP appointments" })
+        .click()
+      await dialog.getByRole("button", { name: "Change organisations" }).click()
+      await dialog.getByRole("checkbox", { name: /^Digital Health/ }).click()
+      await expect(
+        dialog.getByRole("checkbox", {
+          name: "Betsi Cadwaladr (BCUHB) Retired",
+        }),
+      ).toBeChecked()
+      await expectAccessible(page, theme)
+      await dialog.getByRole("button", { name: "Done" }).click()
+
+      const save = async () => {
+        await main.getByRole("button", { name: "Save to shared draft" }).click()
+        await dialog
+          .getByRole("button", { name: "Save to shared draft" })
+          .click()
+      }
+      await save()
+      await expect(
+        main.getByText(
+          "Organisation on “Book GP appointments”: Digital Health and Care Wales",
+        ),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+
+      await save()
+      await main.getByRole("button", { name: "Review the changes" }).click()
+      await expect(dialog.getByText("Retired")).toHaveCount(2)
+      await expectAccessible(page, theme)
     })
 
     test("exact-version PublishVersionDialog (rollback + private edits, zero-item + S8 check failure) and API-mode UnpublishRoadmapDialog (STY-218)", async ({

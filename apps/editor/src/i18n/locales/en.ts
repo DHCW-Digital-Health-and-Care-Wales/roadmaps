@@ -1800,6 +1800,26 @@ export const en = {
       noCategory: "No category",
       /** A family the roadmap's row names that the family list doesn't have. */
       familyNotListed: "{{name}} (not listed)",
+      /** A category or organisation kept where it is, but no longer offered (STY-271). */
+      retired: "Retired",
+      /** A retired category as a choice, whose option holds plain text alone. */
+      categoryRetired: "{{name}} (Retired)",
+      /** In place of a family, category or organisation no list names. */
+      nameUnavailable: "Name unavailable",
+      /** Under a retired choice's field, while it is chosen (STY-271 S2). */
+      retiredHint: {
+        /** One the shared draft holds. */
+        keepCategory:
+          "This category is retired. You can keep it, but once you save another choice you can't go back to it.",
+        /** One only this edit holds, which a save refuses. */
+        replaceCategory:
+          "This category is retired. Choose another category or “No category” before you save.",
+        unavailableCategory:
+          "This category isn't available. Choose another category or “No category” before you save.",
+        keepOrganisation:
+          "<name /> is retired. You can keep it, but once you save this item without it you can't add it back.",
+        removeOrganisation: "<name /> is retired. Untick it before you save.",
+      },
       /** In place of a choice, when its list can't be read (STY-028 S6). */
       choiceUnavailable: {
         familyId: "The family can't be changed right now.",
@@ -1951,16 +1971,16 @@ export const en = {
         keptDraft: "Your private edits are kept.",
         /**
          * A publish stopped by choices no longer listed (STY-149): a line per list naming
-         * them, as its form labels it, then what to do.
+         * them, as its form labels it, by item for an item's (STY-271), then what to do.
          */
         notListed: {
           title: "Some choices are no longer listed",
           family: "Family: <names />",
           category: "Category: <names />",
-          tags_one: "Tag: <names />",
-          tags_other: "Tags: <names />",
-          organisations_one: "Organisation: <names />",
-          organisations_other: "Organisations: <names />",
+          tags_one: "Tag on “<item />”: <names />",
+          tags_other: "Tags on “<item />”: <names />",
+          organisations_one: "Organisation on “<item />”: <names />",
+          organisations_other: "Organisations on “<item />”: <names />",
           change: {
             publish:
               "Nothing was published. Change these choices, then publish again.",
@@ -1971,14 +1991,14 @@ export const en = {
         },
         /**
          * An API-mode save stopped by new tags past the organisation's limit (CHO-082 S2):
-         * a line naming them, one naming any retired tags, then what to do.
+         * a line naming them, one per item naming any retired tags, then what to do.
          */
         tagLimit: {
           title: "Your organisation has reached its tag limit",
           notAdded_one: "New tag that couldn't be added: <names />",
           notAdded_other: "New tags that couldn't be added: <names />",
-          retired_one: "Tag no longer listed: <names />",
-          retired_other: "Tags no longer listed: <names />",
+          retired_one: "Tag no longer listed on “<item />”: <names />",
+          retired_other: "Tags no longer listed on “<item />”: <names />",
           change:
             "Nothing was saved to the shared draft. Remove the tags named here or use existing ones, then save again.",
           support:
@@ -2534,7 +2554,7 @@ export const en = {
         columns: { category: "Category" },
         add: "Add a category",
         submit: "Add category",
-        /** A retired category, which isn't listed, may have the name. */
+        /** A retired category, which the page doesn't show, may have the name. */
         taken: "This name is already in use. Choose another.",
         /** For a category only shared drafts use. */
         notPublic:
@@ -2591,7 +2611,7 @@ export const en = {
           /** A Welsh abbreviation was given alone. */
           "needs-english":
             "Enter an English abbreviation too, or clear the Welsh one",
-          /** A retired organisation, which isn't listed, may have either. */
+          /** A retired organisation, which the page doesn't show, may have either. */
           nameTaken: "This name is already in use. Choose another.",
           abbreviationTaken:
             "This abbreviation is already in use. Choose another.",

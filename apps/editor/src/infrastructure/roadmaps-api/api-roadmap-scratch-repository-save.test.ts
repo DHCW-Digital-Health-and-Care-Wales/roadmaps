@@ -378,8 +378,13 @@ describe("ApiRoadmapScratchRepository.saveAndPublish & saveDraft (STY-226 S1–S
       status: "not-listed",
       unlisted: {
         fields: [],
-        tags: [{ en: "Wheelchair users", cy: "" }],
-        organisationIds: [],
+        items: [
+          {
+            title: { en: " Book appointments ", cy: "Trefnu apwyntiadau" },
+            tags: [{ en: "Wheelchair users", cy: "" }],
+            organisationIds: [],
+          },
+        ],
       },
     })
   })

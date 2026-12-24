@@ -492,10 +492,25 @@ export type PublishOutcome =
 export interface UnlistedChoices {
   /** The roadmap's family or category, each with the ID chosen. */
   fields: { field: RoadmapChoiceField; id: string }[]
-  /** The tags given to items that are retired, by their names as the items hold them. */
+  /** Each item given a choice no longer listed, in the order refused (STY-271 S3). */
+  items: UnlistedItemChoices[]
+}
+
+/** The choices no longer listed that one item was given. */
+export interface UnlistedItemChoices {
+  /** The item's title, its pending edit applied, as its card shows it. */
+  title: LocalisedText
+  /** The tags that are retired, by their names as the item holds them. */
   tags: LocalisedText[]
-  /** The organisations given to items that the list no longer holds, by ID. */
+  /** The organisations that are retired or no longer listed, by ID. */
   organisationIds: string[]
+}
+
+/** The title of an edited or new item as its card shows it: its pending English. */
+export function pendingTitle(entry: ItemChanges | NewItem): LocalisedText {
+  if ("values" in entry) return { en: entry.values.title, cy: "" }
+  const { title } = entry.item
+  return { ...title, en: entry.fields.title?.value ?? title.en }
 }
 
 /**

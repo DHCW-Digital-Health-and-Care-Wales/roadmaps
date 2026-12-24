@@ -197,12 +197,12 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
         Icon: TriangleAlertIcon,
         title: t("roadmaps.publish.notice.notListed.title"),
         lines: [
-          ...notice.unlisted.map((unlisted) => ({
-            key: unlisted.list,
+          ...notice.unlisted.map((unlisted, index) => ({
+            key: `unlisted-${String(index)}`,
             content: (
               <NamedLine
                 i18nKey={`roadmaps.publish.notice.notListed.${unlisted.list}`}
-                names={unlisted.names}
+                {...unlisted}
               />
             ),
           })),
@@ -228,19 +228,15 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
               />
             ),
           },
-          ...(notice.retired.length > 0
-            ? [
-                {
-                  key: "retired",
-                  content: (
-                    <NamedLine
-                      i18nKey="roadmaps.publish.notice.tagLimit.retired"
-                      names={notice.retired}
-                    />
-                  ),
-                },
-              ]
-            : []),
+          ...notice.retired.map((retired, index) => ({
+            key: `retired-${String(index)}`,
+            content: (
+              <NamedLine
+                i18nKey="roadmaps.publish.notice.tagLimit.retired"
+                {...retired}
+              />
+            ),
+          })),
           textLine("change", t("roadmaps.publish.notice.tagLimit.change")),
           kept,
           textLine("support", t("roadmaps.publish.notice.tagLimit.support")),
@@ -267,8 +263,8 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
 /**
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
  * failure or a refusal interrupts and stays until dismissed or the next attempt, saying
- * the changes are kept. A refusal names each choice no longer listed (STY-149 S3), and each
- * new tag past the tenant's limit (CHO-082 S2). It shows at the foot, where Publish was
+ * the changes are kept. A refusal names each choice no longer listed, and the item it is on
+ * (STY-149 S3, STY-271 S3), and each new tag past the tenant's limit (CHO-082 S2). It shows at the foot, where Publish was
  * pressed (STY-052 D14), and focus comes here when the publish dialog closes.
  */
 export function PublishOutcomeNotice({
@@ -339,23 +335,29 @@ export function PublishOutcomeNotice({
 }
 
 interface NamedLineProps {
-  /** The line's words, holding `<names />`, in a form for each count of names. */
+  /**
+   * The line's words, holding `<names />`, and `<item />` where it is one item's, in a
+   * form for each count of names.
+   */
   readonly i18nKey:
     | `roadmaps.publish.notice.notListed.${UnlistedNames["list"]}`
     | `roadmaps.publish.notice.tagLimit.${"notAdded" | "retired"}`
   readonly names: readonly LocalisedText[]
+  /** The title of the item given them, where the line names one. */
+  readonly item?: LocalisedText
 }
 
 /**
  * Choices a save or publish was refused for, by name, such as one list's no longer
  * listed, separated as the item cards separate tags, in both languages.
  */
-function NamedLine({ i18nKey, names }: NamedLineProps) {
+function NamedLine({ i18nKey, names, item }: NamedLineProps) {
   return (
     <Trans
       i18nKey={i18nKey}
       count={names.length}
       components={{
+        ...(item && { item: <ContentText value={item} /> }),
         names: (
           <>
             {names.map((name, index) => (

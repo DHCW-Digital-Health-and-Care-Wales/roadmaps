@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
 
+import {
+  GP_AND_COMMUNITY_SERVICES,
+  RETIRED_CATEGORY,
+} from "@/domain/roadmap/testing/test-lists"
+import type { Category } from "@/domain/roadmap/category"
 import { orderedItem } from "@/domain/roadmap/placement-order"
 import {
   type FieldConflict,
@@ -13,7 +18,10 @@ import {
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
+import {
+  RETIRED_ORGANISATION,
+  TEST_ORGANISATIONS,
+} from "@/domain/roadmap/testing/test-organisations"
 
 import { unmarked } from "../shown-content"
 import { editItem } from "./pending-changes"
@@ -305,6 +313,33 @@ describe("withCurrentRoadmapText", () => {
   })
 })
 
+describe("withCurrentRoadmapText with a category (STY-271 S3)", () => {
+  const roadmap = createTestRoadmap("producta", "Product A", {
+    categoryId: GP_AND_COMMUNITY_SERVICES.id,
+    category: GP_AND_COMMUNITY_SERVICES.name,
+  })
+  const conflict: FieldConflict = {
+    subject: "roadmap",
+    field: "categoryId",
+    base: GP_AND_COMMUNITY_SERVICES.id,
+    pending: "",
+    current: RETIRED_CATEGORY.id,
+  }
+  const shownWith = (categories: readonly Category[]) =>
+    withCurrentRoadmapText(roadmap, [conflict], roadmap, {
+      families: [],
+      categories,
+    })
+
+  it("shows a co-lead's though it is retired, but none the list doesn't name", () => {
+    expect(shownWith([RETIRED_CATEGORY])).toMatchObject({
+      categoryId: RETIRED_CATEGORY.id,
+      category: RETIRED_CATEGORY.name,
+    })
+    expect(shownWith([])).toEqual(roadmap)
+  })
+})
+
 describe("withCurrentItemText", () => {
   it("shows each item's text a co-lead wrote, finding it as the publish sent it", () => {
     const items = [
@@ -491,21 +526,34 @@ describe("Welsh details written since an item was read (STY-039 S19)", () => {
   })
 })
 
-describe("describeOrganisations (STY-034 S7)", () => {
-  it("names a set by short name, as the card sorts them", () => {
+describe("describeOrganisations (STY-034 S7, STY-271 S3)", () => {
+  const active = (text: string) => ({ name: unmarked(text), retired: false })
+  const unnamed = { name: null, retired: false }
+
+  it("names a set by short name, as the card sorts them, saying which are retired", () => {
     expect(
-      describeOrganisations("national,sbuhb,cavuhb", TEST_ORGANISATIONS, "en"),
-    ).toEqual(["All Wales", "Cardiff and Vale", "Swansea Bay"].map(unmarked))
+      describeOrganisations(
+        "vunhst,national,sbuhb,cavuhb",
+        [...TEST_ORGANISATIONS, RETIRED_ORGANISATION],
+        "en",
+      ),
+    ).toEqual([
+      active("All Wales"),
+      active("Cardiff and Vale"),
+      active("Swansea Bay"),
+      { name: unmarked("Velindre"), retired: true },
+    ])
     expect(describeOrganisations("", TEST_ORGANISATIONS, "en")).toEqual([])
   })
 
-  it("names an organisation by its id while the list doesn't hold it, never leaving a set blank", () => {
+  it("leaves an organisation without a name while the list doesn't hold it, never leaving a set blank", () => {
     expect(
       describeOrganisations("cavuhb,pthb", TEST_ORGANISATIONS, "en"),
-    ).toEqual(["Cardiff and Vale", "pthb"].map(unmarked))
-    expect(describeOrganisations("cavuhb,sbuhb", undefined, "en")).toEqual(
-      ["cavuhb", "sbuhb"].map(unmarked),
-    )
+    ).toEqual([active("Cardiff and Vale"), unnamed])
+    expect(describeOrganisations("cavuhb,sbuhb", undefined, "en")).toEqual([
+      unnamed,
+      unnamed,
+    ])
   })
 
   it("names each in Welsh, marking alone the ones with no Welsh short name (STY-272)", () => {
@@ -518,9 +566,9 @@ describe("describeOrganisations (STY-034 S7)", () => {
     expect(
       describeOrganisations("national,sbuhb,cavuhb", organisations, "cy"),
     ).toEqual([
-      unmarked("Cymru gyfan"),
-      unmarked("Caerdydd a’r Fro"),
-      { text: "Swansea Bay", lang: "en" },
+      active("Cymru gyfan"),
+      active("Caerdydd a’r Fro"),
+      { name: { text: "Swansea Bay", lang: "en" }, retired: false },
     ])
   })
 })

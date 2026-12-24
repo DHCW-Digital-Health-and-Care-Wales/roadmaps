@@ -30,7 +30,7 @@ export interface OpeningFieldProps {
   /** Said in place of `summary` while the field holds nothing: "No organisations". */
   none: string
   /** Said of the field under its label, shut or open (STY-038 S5). */
-  hint?: string | undefined
+  hint?: ReactNode
   /**
    * What is wrong with what the field holds, as an instruction: said under its hint,
    * shut or open, and describing its button and its controls (STY-155 S2).
@@ -127,10 +127,13 @@ export function OpeningField({
           <span className="sr-only">{subject}</span>
         </CollapsibleTrigger>
       </div>
-      {hint && (
-        <p id={hintId} className="text-muted-foreground">
+      {hintId !== undefined && (
+        <div
+          id={hintId}
+          className="flex flex-col gap-1.5 text-muted-foreground"
+        >
           {hint}
-        </p>
+        </div>
       )}
       {error && errorId && <FieldError id={errorId}>{error}</FieldError>}
       {!open &&

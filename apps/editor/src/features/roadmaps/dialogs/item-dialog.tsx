@@ -36,7 +36,10 @@ interface AddingItems {
 }
 
 /** What the dialog is given to edit an item: the item, and what Done does. */
-type EditingItem = Pick<ItemFormProps, "opened" | "item" | "onDone">
+type EditingItem = Pick<
+  ItemFormProps,
+  "opened" | "item" | "heldOrganisationIds" | "onDone"
+>
 
 export type ItemDialogProps = (AddingItems | EditingItem) &
   Pick<ItemFormProps, "tagsInUse" | "organisations"> &
@@ -153,6 +156,7 @@ function AddItemForms({
         {...fields}
         opened={{ read: item, shown: item }}
         item={item}
+        heldOrganisationIds={[]}
         onDone={add("close")}
         adding={{
           action,

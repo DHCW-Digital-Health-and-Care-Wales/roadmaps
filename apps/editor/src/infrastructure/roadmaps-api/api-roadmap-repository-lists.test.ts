@@ -34,7 +34,7 @@ const CATEGORIES = [
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000022",
     name: { en: "GP & Community Services", cy: null },
-    retiredAt: null,
+    retiredAt: "2026-12-01T09:00:00Z",
   },
 ]
 const ORGANISATIONS = [
@@ -52,7 +52,7 @@ const ORGANISATIONS = [
     shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
     name: { en: "Cardiff and Vale University Health Board", cy: null },
     national: false,
-    retiredAt: null,
+    retiredAt: "2026-12-01T09:00:00Z",
   },
 ]
 
@@ -116,6 +116,9 @@ function changeOf(
   return { family, changes, members: ["producta"] }
 }
 
+const queriesOf = (requests: readonly Request[]) =>
+  requests.map(({ url }) => new URL(url).search)
+
 describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and listOrganisations (STY-133 S1)", () => {
   it("lists the tenant's families, mapped to the domain's, in the API's order", async () => {
     const requests = answerGet("/api/v1/tenants/dhcw/families", () =>
@@ -154,8 +157,8 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
     expect(families.map(({ id }) => id)).toEqual([FAMILIES[1]?.id])
   })
 
-  it("lists the tenant's categories, mapped to the domain's, in the API's order", async () => {
-    answerGet("/api/v1/tenants/dhcw/categories", () =>
+  it("lists the tenant's categories, retired ones too, mapped to the domain's, in the API's order (STY-271 S1)", async () => {
+    const requests = answerGet("/api/v1/tenants/dhcw/categories", () =>
       HttpResponse.json({ categories: CATEGORIES }),
     )
 
@@ -163,15 +166,18 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
       {
         id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
         name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+        retiredAt: null,
       },
       {
         id: "5b0f1c2a-1d2e-4f30-8a41-000000000022",
         name: { en: "GP & Community Services", cy: "" },
+        retiredAt: "2026-12-01T09:00:00Z",
       },
     ] satisfies Category[])
+    expect(queriesOf(requests)).toEqual(["?includeRetired=true"])
   })
 
-  it("lists the tenant's organisations, mapped to the domain's, in the API's order", async () => {
+  it("lists the tenant's organisations, retired ones too, mapped to the domain's, in the API's order (STY-271 S1)", async () => {
     const requests = answerGet("/api/v1/tenants/dhcw/organisations", () =>
       HttpResponse.json({ organisations: ORGANISATIONS }),
     )
@@ -183,6 +189,7 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
         shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru gyfan" },
         national: true,
+        retiredAt: null,
       },
       {
         id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
@@ -190,8 +197,10 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
         shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
         name: { en: "Cardiff and Vale University Health Board", cy: "" },
         national: false,
+        retiredAt: "2026-12-01T09:00:00Z",
       },
     ] satisfies Organisation[])
+    expect(queriesOf(requests)).toEqual(["?includeRetired=true"])
     expect(requests[0]?.headers.has("X-Roadmaps-Person-Id")).toBe(false)
   })
 

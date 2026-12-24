@@ -772,8 +772,13 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
         status: "not-listed",
         unlisted: {
           fields: [],
-          tags: [{ en: "Retired tag", cy: "" }],
-          organisationIds: [],
+          items: [
+            {
+              title: { en: "First item", cy: "" },
+              tags: [{ en: "Retired tag", cy: "" }],
+              organisationIds: [],
+            },
+          ],
         },
       })
     })

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 
+import { activeEntries } from "@/domain/roadmap/active-entries"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import { localise, type LocalisedText } from "@/domain/roadmap/localised-text"
@@ -13,17 +14,23 @@ import {
 import { useLanguage } from "@/i18n"
 
 import { useContent } from "../hooks/use-content"
-import { type RoadmapLists, useRoadmapLists } from "../hooks/use-roadmap-lists"
-import { type ShownContent, unmarked } from "../shown-content"
+import { useRoadmapLists } from "../hooks/use-roadmap-lists"
+import { type ShownChoice, type ShownContent, unmarked } from "../shown-content"
 import { sortCategories } from "../sort-categories"
 import type { ChoiceOption } from "./choice-field"
 import type { EditFormField } from "./edit-form"
+
+/** A roadmap being edited, as read and as shown with its pending edits (STY-271 S2). */
+interface EditedRoadmap {
+  read: Roadmap
+  shown: Roadmap
+}
 
 /**
  * A roadmap's family and category as chosen from the lists (STY-028): the lists, the
  * form fields choosing them, and the name a chosen value shows as. The lists are read
  * only once `needed`. The roadmap a form is for is `null` for one being added, which
- * has neither yet.
+ * has neither yet, so is offered no retired category (STY-271).
  */
 export function useRoadmapChoices(needed: boolean) {
   const { t } = useTranslation()
@@ -31,18 +38,21 @@ export function useRoadmapChoices(needed: boolean) {
   const content = useContent()
   const { lists, reading, refetch } = useRoadmapLists(needed)
 
-  /** The name `value`, a family's or category's ID, shows as; `""` is none. */
-  const describe = (field: RoadmapChoiceField, value: string): ShownContent => {
-    if (field === "familyId") {
-      if (value === "") return unmarked(t("roadmaps.edit.noFamily"))
-      if (value === UNLISTED_FAMILY) {
-        return unmarked(t("roadmaps.lists.familyNotListed"))
-      }
-    } else if (value === "") {
-      return unmarked(t("roadmaps.edit.noCategory"))
+  /** How `value`, a family's or category's ID, shows by name; `""` is none. */
+  const describe = (field: RoadmapChoiceField, value: string): ShownChoice => {
+    const plain = (text: string) => ({ name: unmarked(text), retired: false })
+    if (value === "") return plain(t(NONE[field]))
+    if (value === UNLISTED_FAMILY) {
+      return plain(t("roadmaps.lists.familyNotListed"))
     }
-    const name = listOf(lists, field)?.find(({ id }) => id === value)?.name
-    return name ? content(name) : unmarked(value)
+    const list: readonly (Family | Category)[] | null | undefined =
+      field === "familyId" ? lists.families : lists.categories
+    const entry = list?.find(({ id }) => id === value)
+    return {
+      name: entry ? content(entry.name) : null,
+      retired:
+        entry !== undefined && "retiredAt" in entry && entry.retiredAt !== null,
+    }
   }
 
   /** A list's name as an option's label, and its `lang` where it is English in Welsh. */
@@ -75,52 +85,123 @@ export function useRoadmapChoices(needed: boolean) {
     })),
   ]
 
-  /** "No category", then the list by name. */
-  const categoryOptions = (categories: readonly Category[]): ChoiceOption[] => [
-    { value: "", label: t("roadmaps.edit.noCategory") },
-    ...sortCategories(categories, language).map(({ id, name }) => ({
+  /**
+   * A retired category as an option: one the shared draft holds can be kept, or chosen
+   * again until another is saved; any other shows only while it is chosen, as a save
+   * would refuse it. An option holds plain text alone, so its name can't be marked.
+   */
+  const retiredOption = (
+    { id, name }: Category,
+    { read }: EditedRoadmap,
+  ): ChoiceOption => {
+    const held = id === read.categoryId
+    return {
       value: id,
-      ...labelOf(name),
-    })),
-  ]
-
-  /** What the form needs to show `field` of `shown`: its options once its list is read. */
-  const choiceOf = (shown: Roadmap | null, field: RoadmapChoiceField) =>
-    field === "familyId"
-      ? {
-          options: lists.families && familyOptions(shown, lists.families),
-          beingRead: reading.families,
-          name: shown?.family ?? null,
-          none: t("roadmaps.edit.noFamily"),
-          colour: { colour: shown?.colour ?? null },
-        }
-      : {
-          options: lists.categories && categoryOptions(lists.categories),
-          beingRead: reading.categories,
-          name: shown?.category ?? null,
-          none: t("roadmaps.edit.noCategory"),
-          colour: {},
-        }
+      label: t("roadmaps.edit.categoryRetired", {
+        name: localise(name, language),
+      }),
+      disabled: !held,
+      onlyWhileChosen: !held,
+      hint: t(
+        `roadmaps.edit.retiredHint.${held ? "keepCategory" : "replaceCategory"}`,
+      ),
+    }
+  }
 
   /**
-   * `field` of the form editing `shown`: chosen from its list, held at its value while
-   * the list is first read, or shown read-only while its list can't be read (S6).
+   * The category shown, when the list doesn't hold it: by its name as read, or, chosen
+   * since, by none, as the name shown is still the one before it.
+   */
+  const missingCategoryOptions = (
+    { read, shown }: EditedRoadmap,
+    categories: readonly Category[],
+  ): ChoiceOption[] => {
+    const id = shown.categoryId
+    if (id === null || categories.some((each) => each.id === id)) return []
+    if (id === read.categoryId && read.category) {
+      return [{ value: id, ...labelOf(read.category) }]
+    }
+    return [
+      {
+        value: id,
+        label: t("roadmaps.edit.nameUnavailable"),
+        disabled: true,
+        onlyWhileChosen: true,
+        hint: t("roadmaps.edit.retiredHint.unavailableCategory"),
+      },
+    ]
+  }
+
+  /** "No category", then one the list doesn't hold, then the list by name. */
+  const categoryOptions = (
+    edited: EditedRoadmap | null,
+    categories: readonly Category[],
+  ): ChoiceOption[] => [
+    { value: "", label: t("roadmaps.edit.noCategory") },
+    ...(edited ? missingCategoryOptions(edited, categories) : []),
+    ...sortCategories(
+      edited ? categories : activeEntries(categories),
+      language,
+    ).map((category) =>
+      edited && category.retiredAt !== null
+        ? retiredOption(category, edited)
+        : { value: category.id, ...labelOf(category.name) },
+    ),
+  ]
+
+  /** The options of `field`, once its list is read. */
+  const optionsOf = (
+    edited: EditedRoadmap | null,
+    field: RoadmapChoiceField,
+  ) =>
+    field === "familyId"
+      ? lists.families && familyOptions(edited?.shown ?? null, lists.families)
+      : lists.categories && categoryOptions(edited, lists.categories)
+
+  /**
+   * How `field` shows without its list: by the name read with the roadmap, or, chosen
+   * since, by none, as the name shown is still the one before it.
+   */
+  const withoutList = (
+    edited: EditedRoadmap | null,
+    field: RoadmapChoiceField,
+  ): ShownContent => {
+    const value = valueOf(edited?.shown ?? null, field)
+    if (value === "") return unmarked(t(NONE[field]))
+    const name =
+      edited && value === valueOf(edited.read, field)
+        ? edited.read[field === "familyId" ? "family" : "category"]
+        : null
+    return name ? content(name) : unmarked(t("roadmaps.edit.nameUnavailable"))
+  }
+
+  /**
+   * `field` of the form for `edited`: chosen from its list, held at its value while the
+   * list is first read, or shown read-only while its list can't be read (S6).
    */
   const fieldOf = (
-    shown: Roadmap | null,
+    edited: EditedRoadmap | null,
     field: RoadmapChoiceField,
   ): EditFormField<RoadmapChoiceField> => {
     const label = t(`roadmaps.edit.roadmapFields.${field}`)
-    const { options, beingRead, name, none, colour } = choiceOf(shown, field)
+    const options = optionsOf(edited, field)
     if (options) return { name: field, label, multiline: false, options }
-    const text = name ? content(name) : unmarked(none)
-    if (beingRead) {
-      const value = valueOf(shown, field)
+    const { text, lang } = withoutList(edited, field)
+    if (field === "familyId" ? reading.families : reading.categories) {
       return {
         name: field,
         label,
         multiline: false,
-        options: [{ value, label: text.text, lang: text.lang, ...colour }],
+        options: [
+          {
+            value: valueOf(edited?.shown ?? null, field),
+            label: text,
+            lang,
+            ...(field === "familyId" && {
+              colour: edited?.shown.colour ?? null,
+            }),
+          },
+        ],
         disabled: true,
       }
     }
@@ -129,28 +210,33 @@ export function useRoadmapChoices(needed: boolean) {
       label,
       multiline: false,
       fixed: {
-        text: <p lang={text.lang}>{text.text}</p>,
+        text: <p lang={lang}>{text}</p>,
         notice: t(`roadmaps.edit.choiceUnavailable.${field}`),
       },
     }
   }
 
-  /** The family and category fields of the form editing `shown`, and their values. */
-  const fields = (shown: Roadmap | null) => ({
-    fields: ROADMAP_CHOICE_FIELDS.map((field) => fieldOf(shown, field)),
+  /** The family and category fields of the form for `edited`, and their values. */
+  const fields = (edited: EditedRoadmap | null) => ({
+    fields: ROADMAP_CHOICE_FIELDS.map((field) => fieldOf(edited, field)),
     initial: Object.fromEntries(
-      ROADMAP_CHOICE_FIELDS.map((field) => [field, valueOf(shown, field)]),
+      ROADMAP_CHOICE_FIELDS.map((field) => [
+        field,
+        valueOf(edited?.shown ?? null, field),
+      ]),
     ) as Record<RoadmapChoiceField, string>,
   })
 
   return { lists, refetch, describe, fields }
 }
 
+/** What each field shows for none, by its message's key. */
+const NONE = {
+  familyId: "roadmaps.edit.noFamily",
+  categoryId: "roadmaps.edit.noCategory",
+} as const satisfies Record<RoadmapChoiceField, string>
+
 /** The ID `shown` has chosen for `field`; `""` for none, as a roadmap being added has. */
 function valueOf(shown: Roadmap | null, field: RoadmapChoiceField): string {
   return shown ? roadmapValue(shown, field) : ""
-}
-
-function listOf(lists: RoadmapLists, field: RoadmapChoiceField) {
-  return field === "familyId" ? lists.families : lists.categories
 }

@@ -25,6 +25,8 @@ export interface EditRoadmapFormProps {
   labelledBy: string
   /** The roadmap as the page showed it when the form opened, its pending edits applied. */
   roadmap: Roadmap
+  /** The roadmap as read then, whose retired category it may keep (STY-271 S2). */
+  read: Roadmap
   /** Done was chosen, with each value changed since the form opened. */
   onDone: (values: RoadmapValues) => void
 }
@@ -40,6 +42,7 @@ export interface EditRoadmapFormProps {
 export function EditRoadmapForm({
   labelledBy,
   roadmap,
+  read,
   onDone,
 }: EditRoadmapFormProps) {
   const { t } = useTranslation()
@@ -53,7 +56,7 @@ export function EditRoadmapForm({
       maxLength: ROADMAP_MAX_LENGTH,
     },
   )
-  const chosen = useRoadmapChoices(true).fields(roadmap)
+  const chosen = useRoadmapChoices(true).fields({ shown: roadmap, read })
   const lastUpdated = {
     name: "lastUpdated",
     label: t("roadmaps.edit.roadmapFields.lastUpdated"),

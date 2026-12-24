@@ -23,6 +23,7 @@ const organisation = (
     shortName: localised(shortName),
     name: localised(name),
     national,
+    retiredAt: null,
   },
 })
 

@@ -121,13 +121,13 @@ export type PublishNotice = { action: PublishAction } & (
   | { kind: "not-listed"; unlisted: readonly UnlistedNames[] }
   /**
    * API mode alone: nothing was saved, the tenant being at its limit of tags, which left
-   * the new tags `overLimit` out; `retired` names any retired ones too (CHO-082 S2). The
-   * changes stay pending, to be changed.
+   * the new tags `overLimit` out; `retired` names any retired ones too, by item (CHO-082
+   * S2, STY-271 S3). The changes stay pending, to be changed.
    */
   | {
       kind: "tag-limit-reached"
       overLimit: readonly LocalisedText[]
-      retired: readonly LocalisedText[]
+      retired: readonly UnlistedNames[]
     }
   /** Stored snapshot could not be read on atomic `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
   | { kind: "snapshot-unreadable" }

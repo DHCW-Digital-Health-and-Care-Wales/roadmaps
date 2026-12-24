@@ -14,6 +14,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
       cy: "Bwrdd Iechyd Prifysgol Bae Abertawe",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: "national",
@@ -21,6 +22,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
     shortName: { en: "All Wales", cy: "Cymru gyfan" },
     name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
     national: true,
+    retiredAt: null,
   },
   {
     id: "cavuhb",
@@ -31,6 +33,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
       cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: "bcuhb",
@@ -41,6 +44,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
       cy: "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: "hduhb",
@@ -51,6 +55,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
       cy: "Bwrdd Iechyd Prifysgol Hywel Dda",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: "phw",
@@ -58,6 +63,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
     shortName: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
     name: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
     national: false,
+    retiredAt: null,
   },
   {
     id: "heiw",
@@ -68,5 +74,19 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
       cy: "Addysg a Gwella Iechyd Cymru",
     },
     national: false,
+    retiredAt: null,
   },
 ]
+
+/** An organisation no longer offered, kept by the items that name it (STY-271). */
+export const RETIRED_ORGANISATION: Organisation = {
+  id: "vunhst",
+  abbreviation: { en: "VUNHST", cy: "" },
+  shortName: { en: "Velindre", cy: "Felindre" },
+  name: {
+    en: "Velindre University NHS Trust",
+    cy: "Ymddiriedolaeth GIG Prifysgol Felindre",
+  },
+  national: false,
+  retiredAt: "2026-12-01T09:00:00Z",
+}

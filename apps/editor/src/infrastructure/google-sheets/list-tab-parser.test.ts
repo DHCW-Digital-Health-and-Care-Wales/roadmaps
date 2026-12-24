@@ -157,6 +157,7 @@ describe("parseCategories", () => {
         {
           id: "khzpchkh",
           name: { en: "GP & Community Services", cy: "Meddygon Teulu" },
+          retiredAt: null,
         },
       ],
       problems: [],

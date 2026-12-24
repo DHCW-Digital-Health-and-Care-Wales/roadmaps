@@ -1649,6 +1649,21 @@ export const cy = {
       noFamily: "Dim teulu",
       noCategory: "Dim categori",
       familyNotListed: "{{name}} (heb ei restru)",
+      retired: "Wedi'i ymddeol",
+      categoryRetired: "{{name}} (Wedi'i ymddeol)",
+      nameUnavailable: "Dydy'r enw ddim ar gael",
+      retiredHint: {
+        keepCategory:
+          "Mae'r categori hwn wedi'i ymddeol. Gallwch ei gadw, ond ar ôl i chi gadw dewis arall, fyddwch chi ddim yn gallu mynd yn ôl ato.",
+        replaceCategory:
+          "Mae'r categori hwn wedi'i ymddeol. Dewiswch gategori arall neu “Dim categori” cyn i chi gadw.",
+        unavailableCategory:
+          "Dydy'r categori hwn ddim ar gael. Dewiswch gategori arall neu “Dim categori” cyn i chi gadw.",
+        keepOrganisation:
+          "Mae <name /> wedi'i ymddeol. Gallwch ei gadw, ond ar ôl i chi gadw'r eitem hon hebddo, fyddwch chi ddim yn gallu ei ychwanegu eto.",
+        removeOrganisation:
+          "Mae <name /> wedi'i ymddeol. Dad-diciwch ef cyn i chi gadw.",
+      },
       choiceUnavailable: {
         familyId: "Does dim modd newid y teulu ar hyn o bryd.",
         categoryId: "Does dim modd newid y categori ar hyn o bryd.",
@@ -1810,18 +1825,18 @@ export const cy = {
           title: "Dydy rhai dewisiadau ddim wedi'u rhestru mwyach",
           family: "Teulu: <names />",
           category: "Categori: <names />",
-          tags_zero: "Tagiau: <names />",
-          tags_one: "Tag: <names />",
-          tags_two: "Tagiau: <names />",
-          tags_few: "Tagiau: <names />",
-          tags_many: "Tagiau: <names />",
-          tags_other: "Tagiau: <names />",
-          organisations_zero: "Sefydliadau: <names />",
-          organisations_one: "Sefydliad: <names />",
-          organisations_two: "Sefydliadau: <names />",
-          organisations_few: "Sefydliadau: <names />",
-          organisations_many: "Sefydliadau: <names />",
-          organisations_other: "Sefydliadau: <names />",
+          tags_zero: "Tagiau ar “<item />”: <names />",
+          tags_one: "Tag ar “<item />”: <names />",
+          tags_two: "Tagiau ar “<item />”: <names />",
+          tags_few: "Tagiau ar “<item />”: <names />",
+          tags_many: "Tagiau ar “<item />”: <names />",
+          tags_other: "Tagiau ar “<item />”: <names />",
+          organisations_zero: "Sefydliadau ar “<item />”: <names />",
+          organisations_one: "Sefydliad ar “<item />”: <names />",
+          organisations_two: "Sefydliadau ar “<item />”: <names />",
+          organisations_few: "Sefydliadau ar “<item />”: <names />",
+          organisations_many: "Sefydliadau ar “<item />”: <names />",
+          organisations_other: "Sefydliadau ar “<item />”: <names />",
           change: {
             publish:
               "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
@@ -1839,12 +1854,18 @@ export const cy = {
           notAdded_many: "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
           notAdded_other:
             "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
-          retired_zero: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
-          retired_one: "Tag nad yw wedi'i restru mwyach: <names />",
-          retired_two: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
-          retired_few: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
-          retired_many: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
-          retired_other: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_zero:
+            "Tagiau ar “<item />” nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_one:
+            "Tag ar “<item />” nad yw wedi'i restru mwyach: <names />",
+          retired_two:
+            "Tagiau ar “<item />” nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_few:
+            "Tagiau ar “<item />” nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_many:
+            "Tagiau ar “<item />” nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_other:
+            "Tagiau ar “<item />” nad ydyn nhw wedi'u rhestru mwyach: <names />",
           change:
             "Chafodd dim byd ei gadw i'r drafft a rennir. Tynnwch y tagiau sydd wedi'u henwi yma neu defnyddiwch rai sy'n bodoli eisoes, yna cadwch eto.",
           support:

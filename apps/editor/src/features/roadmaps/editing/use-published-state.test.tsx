@@ -216,8 +216,7 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
             status: "not-listed",
             unlisted: {
               fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
-              tags: [],
-              organisationIds: [],
+              items: [],
             },
           }),
       ],
@@ -282,8 +281,7 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
             status: "not-listed",
             unlisted: {
               fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
-              tags: [],
-              organisationIds: [],
+              items: [],
             },
           }),
         CHANGES,

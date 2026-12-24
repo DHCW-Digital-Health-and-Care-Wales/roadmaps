@@ -144,8 +144,13 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
       status: "not-listed",
       unlisted: {
         fields: [],
-        tags: [{ en: "Existing Tag", cy: "" }],
-        organisationIds: [],
+        items: [
+          {
+            title: { en: "New card", cy: "" },
+            tags: [{ en: "Existing Tag", cy: "" }],
+            organisationIds: [],
+          },
+        ],
       },
     })
     expect(ctx.double.writes).toHaveLength(1)
@@ -209,6 +214,50 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
     expect(ctx.controller.getSnapshot().version).toBeNull()
   })
 
+  it("names only the items newly given a retired tag, not one that holds it already nor one removed (STY-271 S3)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    ctx.store.update(roadmap.id, (c) => {
+      // Holds Patients in the shared draft.
+      let next = editItem(c, undefined, item1, 0, { tags: "Patients, Online" })
+      next = editItem(next, undefined, item2, 1, { tags: "Patients" })
+      next = removeItem(next, item2, 1)
+      return addNewItem(
+        next,
+        { title: "New card", placement: "now", tags: "patients" },
+        items,
+        () => NEW_ITEM_ID,
+      )
+    })
+    await flushMicrotasks()
+    ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+
+    const saving = ctx.controller.saveDraft()
+    await flushMicrotasks()
+    const patients = { en: "patients", cy: "" }
+    ctx.double.tagResolutions[0]?.control.resolve({
+      status: "refused",
+      resolved: [],
+      retired: [patients],
+      overLimit: [],
+    })
+
+    await expect(saving).resolves.toEqual({
+      status: "not-listed",
+      unlisted: {
+        fields: [],
+        items: [
+          {
+            title: { en: "New card", cy: "" },
+            tags: [patients],
+            organisationIds: [],
+          },
+        ],
+      },
+    })
+  })
+
   it("refuses a Save whose new tags pass the tenant's limit, staying synced with every edit pending and writing back only the tag IDs resolved beside them (CHO-082 S2)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
@@ -252,7 +301,13 @@ describe("ScratchSyncController — private tag identity and Save resolution", (
     await expect(saving).resolves.toEqual({
       status: "tag-limit-reached",
       overLimit: [{ en: "Too many", cy: "" }],
-      retired: [{ en: "Retired", cy: "" }],
+      retired: [
+        {
+          title: { en: "New card", cy: "" },
+          tags: [{ en: "Retired", cy: "" }],
+          organisationIds: [],
+        },
+      ],
     })
     await flushMicrotasks()
     expect(ctx.double.draftSaves).toHaveLength(0)

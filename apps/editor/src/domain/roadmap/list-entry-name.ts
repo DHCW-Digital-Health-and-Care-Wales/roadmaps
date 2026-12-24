@@ -78,7 +78,7 @@ function textProblem(text: string, maxLength: number): NameTextProblem | null {
 /**
  * Whether an entry other than `ownId` has the English name `en`, as the API tells names
  * apart: by case alone, so "Môn" may stand beside "Mon". A first check over the entries
- * listed, which a retired one isn't; the API has the last word.
+ * as last read, retired ones too, as they keep their names; the API has the last word.
  */
 export function englishNameListed(
   en: string,

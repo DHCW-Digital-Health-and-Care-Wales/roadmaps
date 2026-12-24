@@ -24,14 +24,10 @@ import { localise, type LocalisedText } from "@/domain/roadmap/localised-text"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { formatCalendarDate, useLanguage } from "@/i18n"
 
-import {
-  ContentText,
-  ShownText,
-  ShownTexts,
-  WrittenText,
-} from "../components/content-text"
+import { ContentText, ShownText, WrittenText } from "../components/content-text"
 import { DetailList } from "../components/detail-list"
 import { FieldName } from "../components/field-name"
+import { ShownChoices } from "../components/shown-choices"
 import { useOrganisations } from "../hooks/use-organisations"
 import { showEnglishDetails } from "../localise-details"
 import { AS_PLAIN_WORDS } from "../plain-words"
@@ -364,7 +360,7 @@ function FieldConflictItem({
   const shown = (value: string): ReactNode => {
     if (conflict.subject === "item") return itemValue(conflict.field, value)
     if (isChoiceField(conflict.field)) {
-      return <ShownText content={describe(conflict.field, value)} />
+      return <ShownChoices choices={[describe(conflict.field, value)]} />
     }
     if (conflict.field === "lastUpdated") {
       return formatCalendarDate(value, t) ?? value
@@ -462,11 +458,14 @@ function useShownItemValue(): (
           ? t(`roadmaps.items.placements.${value}`)
           : t("roadmaps.items.unplaced.title")
       case "organisationIds": {
-        const named = [
+        const choices = [
           ...describeOrganisations(value, organisations, language),
-          ...unknown.map((entry) => showWritten(entry, "en", language)),
+          ...unknown.map((entry) => ({
+            name: showWritten(entry, "en", language),
+            retired: false,
+          })),
         ]
-        return named.length > 0 ? <ShownTexts contents={named} /> : ""
+        return choices.length > 0 ? <ShownChoices choices={choices} /> : ""
       }
       default:
         return english(value)

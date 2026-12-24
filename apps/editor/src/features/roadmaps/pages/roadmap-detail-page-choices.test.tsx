@@ -9,6 +9,7 @@ import { UNLISTED_FAMILY } from "@/domain/roadmap/roadmap-changes"
 import {
   GP_AND_COMMUNITY_SERVICES,
   MEDICINES_AND_DIAGNOSTICS,
+  RETIRED_CATEGORY,
   SINGLE_RECORD,
   TEST_CATEGORIES,
   TEST_FAMILIES,
@@ -20,7 +21,9 @@ import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { holdCall } from "../testing/held-call"
+import { readAgain } from "../testing/held-refresh"
 import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapRepository,
@@ -35,6 +38,7 @@ import {
   openConflictReview,
   openProductDetails,
   productDetailsField,
+  publish,
   refreshRoadmap,
 } from "../testing/roadmap-page"
 
@@ -63,14 +67,14 @@ function repositoryWith(lists: Lists = {}, listed: Roadmap[] = roadmaps) {
 
 async function renderPage(repository: InMemoryRoadmapRepository) {
   const user = userEvent.setup()
-  await renderWithProviders({
+  const { queryClient } = await renderWithProviders({
     path: "/roadmaps/producta",
     authState: connected,
     repository,
   })
   await main().findByRole("heading", { level: 3, name: "First item" })
   const form = await openEditRoadmapDialog(user)
-  return { user, form }
+  return { user, form, queryClient }
 }
 
 type Form = Awaited<ReturnType<typeof renderPage>>["form"]
@@ -386,5 +390,135 @@ describe("Choosing a roadmap's family and category (STY-028)", () => {
       "Tests, Scans & Results",
     )
     expect(main().queryByText(/unpublished change/)).toBeNull()
+  })
+})
+
+describe("A retired category on a roadmap (STY-271 S2)", () => {
+  const RETIRED = "Legacy Primary Care (Retired)"
+  const KEEP =
+    "This category is retired. You can keep it, but once you save another choice you can't go back to it."
+  const REPLACE =
+    "This category is retired. Choose another category or “No category” before you save."
+  const ALL_CATEGORIES = [...TEST_CATEGORIES, RETIRED_CATEGORY]
+  const legacy = createTestRoadmap("producta", "Product A roadmap", {
+    categoryId: RETIRED_CATEGORY.id,
+    category: RETIRED_CATEGORY.name,
+  })
+
+  it("shows in Product details as any other, and in the form as retired, to keep or choose again until a save", async () => {
+    const { user, form } = await renderPage(
+      repositoryWith({ categories: ALL_CATEGORIES }, [legacy]),
+    )
+    const category = await select(form, "Category")
+    expect(category).toHaveValue(RETIRED_CATEGORY.id)
+    expect(category).toHaveAccessibleDescription(KEEP)
+    expect(optionsOf(category)).toEqual([
+      "No category",
+      "GP & Community Services",
+      RETIRED,
+      "Tests, Scans & Results",
+    ])
+
+    await user.selectOptions(category, TESTS_SCANS_AND_RESULTS.id)
+    expect(category).not.toHaveAccessibleDescription()
+    await user.selectOptions(category, RETIRED)
+    expect(category).toHaveAccessibleDescription(KEEP)
+    await confirmRoadmapEdit(user)
+
+    expect(main().queryByText(/unpublished change/)).toBeNull()
+    const shown = productDetailsField(
+      await openProductDetails(user),
+      "Category",
+    )
+    expect(shown).toHaveTextContent(/^Legacy Primary Care$/)
+  })
+
+  it("offers none the roadmap doesn't have, but keeps one chosen as it is retired, disabled, saying to choose another", async () => {
+    const repository = repositoryWith({ categories: ALL_CATEGORIES })
+    const { user, form, queryClient } = await renderPage(repository)
+    const category = await select(form, "Category")
+    expect(optionsOf(category)).not.toContain(RETIRED)
+    await user.selectOptions(category, TESTS_SCANS_AND_RESULTS.id)
+
+    repository.retire(TESTS_SCANS_AND_RESULTS.id)
+    await readAgain(queryClient)
+
+    const chosen = await within(category).findByRole("option", {
+      name: "Tests, Scans & Results (Retired)",
+    })
+    expect(chosen).toBeDisabled()
+    expect(category).toHaveValue(TESTS_SCANS_AND_RESULTS.id)
+    expect(category).toHaveAccessibleDescription(REPLACE)
+
+    // As a private edit too.
+    await confirmRoadmapEdit(user)
+    const reopened = await select(await openEditRoadmapDialog(user), "Category")
+    expect(reopened).toHaveValue(TESTS_SCANS_AND_RESULTS.id)
+    expect(reopened).toHaveAccessibleDescription(REPLACE)
+    await user.selectOptions(reopened, GP_AND_COMMUNITY_SERVICES.id)
+    expect(optionsOf(reopened)).toEqual([
+      "No category",
+      "GP & Community Services",
+    ])
+  })
+
+  it("names one the list doesn't hold as the roadmap does, and one chosen since by neither its ID nor the old name", async () => {
+    const repository = repositoryWith({ categories: ALL_CATEGORIES }, [legacy])
+    const { user, form, queryClient } = await renderPage(repository)
+    const categories = roadmapKeysFor(null).categories()
+    const category = await select(form, "Category")
+
+    act(() => {
+      queryClient.setQueryData(categories, TEST_CATEGORIES)
+    })
+    await vi.waitFor(() => {
+      expect(category).toHaveDisplayValue("Legacy Primary Care")
+    })
+    expect(category).not.toHaveAccessibleDescription()
+
+    await user.selectOptions(category, TESTS_SCANS_AND_RESULTS.id)
+    await confirmRoadmapEdit(user)
+    act(() => {
+      queryClient.setQueryData(categories, [GP_AND_COMMUNITY_SERVICES])
+    })
+    const reopened = await openEditRoadmapDialog(user)
+    const unnamed = reopened.getByRole("combobox", { name: "Category" })
+
+    expect(unnamed).toHaveDisplayValue("Name unavailable")
+    expect(
+      within(unnamed).getByRole("option", { name: "Name unavailable" }),
+    ).toBeDisabled()
+    expect(unnamed).toHaveAccessibleDescription(
+      "This category isn't available. Choose another category or “No category” before you save.",
+    )
+  })
+
+  it("is told of after a publish refuses it, the form opening before the lists are read again (S3)", async () => {
+    const repository = repositoryWith()
+    const { user, form } = await renderPage(repository)
+    await user.selectOptions(
+      await select(form, "Category"),
+      TESTS_SCANS_AND_RESULTS.id,
+    )
+    await confirmRoadmapEdit(user)
+    repository.retire(TESTS_SCANS_AND_RESULTS.id)
+    const categories = holdCall(repository.listCategories.bind(repository))
+    vi.spyOn(repository, "listCategories").mockImplementation(categories.held)
+    const families = vi.spyOn(repository, "listFamilies")
+
+    await publish(user)
+    expect(await main().findByRole("alert")).toHaveTextContent(
+      "Category: Tests, Scans & Results",
+    )
+    const reopened = await openEditRoadmapDialog(user)
+    const category = reopened.getByRole("combobox", { name: "Category" })
+    expect(category).toBeEnabled()
+    expect(category).toHaveDisplayValue("Tests, Scans & Results")
+    expect(families).toHaveBeenCalled()
+
+    categories.release()
+    await vi.waitFor(() => {
+      expect(category).toHaveAccessibleDescription(REPLACE)
+    })
   })
 })

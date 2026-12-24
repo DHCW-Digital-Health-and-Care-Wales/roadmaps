@@ -162,8 +162,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * Adds the family, with a Welsh name if it has one (STY-132, STY-274), under an id and an idempotency key new
-   * to this call: the API checks the name as it writes, so nothing is read first.
+   * Adds the family, with a Welsh name if it has one (STY-132, STY-274), under an id and
+   * an idempotency key new to this call: the API checks the name as it writes, so nothing
+   * is read first.
    * `signal` cancels only until the write is sent. A write whose answer is lost is sent
    * once more under its key (`settleWrite`, CHO-143).
    */

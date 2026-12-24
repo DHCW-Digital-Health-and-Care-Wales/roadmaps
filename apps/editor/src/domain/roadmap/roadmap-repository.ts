@@ -90,8 +90,9 @@ export interface RoadmapRepository {
   /**
    * Adds a family to the end of the family list (ADR-013), from input `checkFamilyInput`
    * passed: a new ID, its names and its colour; Google Sheets mode leaves its Welsh name
-   * blank. Re-reads the list first: `name-taken` when another family now has the name; `limit-reached`, from
-   * the API alone, when the tenant is at its limit of families (CHO-082). Rejects with
+   * blank. Re-reads the list first: `name-taken` when another family now has the name;
+   * `limit-reached`, from the API alone, when the tenant is at its limit of families
+   * (CHO-082). Rejects with
    * `AppError('invalid-data')` when the data source has no usable family list. A write
    * whose answer is lost is settled as `addRoadmap`'s is; `signal` cancels only the reads.
    */

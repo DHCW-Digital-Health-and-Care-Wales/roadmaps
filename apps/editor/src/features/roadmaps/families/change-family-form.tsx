@@ -14,8 +14,10 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { AppError, toAppError } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
+import { familyListQueryOptions } from "../hooks/roadmap-queries"
 import { useChangeFamily } from "../hooks/use-family-changes"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
+import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys, useRoadmapScope } from "../roadmap-scope"
 import {
   affectsNothing,
@@ -100,14 +102,8 @@ export function ChangeFamilyForm({
   const change = useChangeFamily()
   const admin = useListsAdminRepository(useRoadmapScope())
   const keys = useRoadmapKeys()
-  const usage = useUsageImpact({
-    listKey: keys.families(),
-    readUsage: async (familyId, options) => {
-      if (admin === null) throw new AppError("unknown")
-      return admin.getFamilyUsage(familyId, options)
-    },
-    open,
-  })
+  const familyList = familyListQueryOptions(useRoadmapRepository(), keys)
+  const usage = useUsageImpact(open)
   const [base, setBase] = useState(family)
   const { problems, focusRequest, check, refuse } = useFamilyInputCheck(
     families,
@@ -218,15 +214,22 @@ export function ChangeFamilyForm({
       proceed({ impact: membersImpact(members), members })
       return
     }
-    void usage.read(family.id, {
-      onRead: (impact) => {
-        proceed({ impact, members: [] })
+    void usage.read(
+      {
+        entryId: family.id,
+        list: familyList,
+        readUsage: (options) => admin.getFamilyUsage(family.id, options),
       },
-      onGone: () => {
-        onDone({ kind: "gone" })
+      {
+        onRead: (impact) => {
+          proceed({ impact, members: [] })
+        },
+        onGone: () => {
+          onDone({ kind: "gone" })
+        },
+        onError: fail,
       },
-      onError: fail,
-    })
+    )
   }
 
   const decide = (conflict: FamilyConflict, keep: "pending" | "current") => {
@@ -272,6 +275,7 @@ export function ChangeFamilyForm({
       ) : confirming ? (
         <FamilyChangeConfirmation
           labelledBy={titleId}
+          bilingual={admin !== null}
           family={base}
           changes={confirming.changes}
           impact={confirming.impact}

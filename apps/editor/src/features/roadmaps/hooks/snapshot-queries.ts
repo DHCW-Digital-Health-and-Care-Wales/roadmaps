@@ -33,10 +33,7 @@ export function snapshotKeysFor(
   personId: string | null,
   tenantSlug: string | null,
 ) {
-  const prefix =
-    tenantSlug === null
-      ? ([...authScopedQueryKey, "snapshots", personId ?? ""] as const)
-      : ([...tenantQueryKey(tenantSlug), "snapshots", personId ?? ""] as const)
+  const prefix = [...snapshotsKey(tenantSlug), personId ?? ""] as const
   return {
     roadmap: (roadmapId: string) => [...prefix, roadmapId] as const,
     detail: (roadmapId: string, snapshotId: string) =>
@@ -45,6 +42,13 @@ export function snapshotKeysFor(
     list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
       [...prefix, roadmapId, "list", filter] as const,
   }
+}
+
+/** The root of every snapshot's key in a scope, whoever read it. */
+function snapshotsKey(tenantSlug: string | null) {
+  return tenantSlug === null
+    ? ([...authScopedQueryKey, "snapshots"] as const)
+    : ([...tenantQueryKey(tenantSlug), "snapshots"] as const)
 }
 
 export type SnapshotKeys = ReturnType<typeof snapshotKeysFor>
@@ -186,6 +190,6 @@ export function invalidateTenantSnapshots(
 ): Promise<void> {
   if (tenantSlug === null) return Promise.resolve()
   return queryClient.invalidateQueries({
-    queryKey: [...tenantQueryKey(tenantSlug), "snapshots"],
+    queryKey: snapshotsKey(tenantSlug),
   })
 }

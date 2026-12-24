@@ -7,7 +7,6 @@ import { server } from "@/test/msw-server"
 import { createApiHttpClient } from "./api-http-client"
 import { ApiTenantListsAdminRepository } from "./api-tenant-lists-admin-repository"
 import { answerGet, FAMILIES, PERSON_ID } from "./testing/api-roadmap-harness"
-import { errorEnvelope } from "./testing/error-envelope"
 
 const FAMILY_ID = FAMILIES[0]?.id ?? expect.fail("no family")
 const USAGE_PATH = `/api/v1/tenants/dhcw/families/${FAMILY_ID}/usage`
@@ -43,22 +42,6 @@ describe("ApiTenantListsAdminRepository.getFamilyUsage (STY-274 S3)", () => {
     await repositoryFor("a b").getFamilyUsage("c/d")
 
     expect(requests).toHaveLength(1)
-  })
-
-  it.each([
-    [
-      "forbidden",
-      403,
-      "once the role may not edit the lists",
-      "auth.permission_denied",
-    ],
-    ["not-found", 404, "once the family is not listed", "request.not_found"],
-  ] as const)("rejects with %s (%i) %s", async (kind, status, _when, code) => {
-    answerGet(USAGE_PATH, () => errorEnvelope(status, code))
-
-    await expect(
-      repositoryFor().getFamilyUsage(FAMILY_ID),
-    ).rejects.toMatchObject({ kind, status })
   })
 
   it("aborts its request with its signal", async () => {

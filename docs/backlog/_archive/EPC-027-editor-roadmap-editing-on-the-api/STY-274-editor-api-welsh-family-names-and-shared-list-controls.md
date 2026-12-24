@@ -103,9 +103,14 @@ roadmap republished. Google Sheets writes are unchanged (`ADR-013`), and so is t
   cut off by the input's `maxlength`, which counts UTF-16 units and not code points.
 - **`nameCy` in S2 is one paired `name`** (D3), so a conflict in either language shows one
   card with both. `Keep mine` keeps the caller's own changed languages over the current ones.
-- **The shared confirmation, conflict review and fieldset serve Google Sheets mode too**, where
-  the confirmation still counts from cached `roadmaps`, now under `Published roadmaps` and
-  `Not published`, and shows what changes.
+- **The shared confirmation and conflict review serve Google Sheets mode too**. There the
+  confirmation still counts from cached `roadmaps`, now under `Published roadmaps` and
+  `Not published`, and shows what changes. The bilingual fieldset is API mode's alone.
+- **A `404` closes the panel only once the families, read again, no longer list the family.**
+  If that read fails, or still lists it, the failure shows and what was typed stays.
+- **Some tests sit lower than _Tests_ says**: the usage read's mechanics in a hook test, not
+  the page's; the confirmation and conflict review through the family components that use
+  them; and the `403` and `404` mapping in `api-error.ts`'s own tests, not again for this read.
 - **The full-stack spec keeps to one family per test**, as `cwm-aur` is shared by specs
   running beside it. The usage confirmation and conflicts run in the API-mode axe journey and
   the page tests, with answers served by the test.
@@ -117,9 +122,10 @@ Paths are from `apps/editor/src/`.
 - **`TenantListsAdminRepository`** (`domain/roadmap/tenant-lists-admin-repository.ts`) comes
   from `useListsAdminRepository(tenantSlug)` and is `null` in Google Sheets mode. Tests get
   `null` too unless `renderWithProviders` is given `listsAdminRepositoryFor`.
-- **`useUsageImpact`** (`features/roadmaps/shared-lists/use-usage-impact.ts`) takes a list's
-  query key and its usage read. It gives up the read as the panel closes or its tenant's page
-  goes, reads the list again before `onGone`, and reads the roadmap list once more when it
+- **`useUsageImpact`** (`features/roadmaps/shared-lists/use-usage-impact.ts`) takes whether
+  the panel is open, and its `read` takes an entry's id, its list's query and its usage read.
+  It gives up as the panel closes or its tenant's page goes, calls `onGone` only when the
+  list, read again, no longer has the entry, and reads the roadmap list once more when it
   doesn't name every id. `affectsNothing(impact)` says to save without asking.
 - **`ListChangeConfirmation`**, **`ListConflictReview`**, **`BilingualFieldset`** and
   **`EntryNames`** (`features/roadmaps/shared-lists/`) take their list's own words as props;
@@ -134,7 +140,7 @@ Paths are from `apps/editor/`.
 
 | Scenario | Held by                                                                                                                                                                                                                                                                     |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 ✅    | `src/features/roadmaps/shared-lists/` and its tests; `src/features/roadmaps/families/family-conflict-review.test.tsx`                                                                                                                                                       |
+| S1 ✅    | `src/features/roadmaps/shared-lists/`; `src/features/roadmaps/families/family-change-confirmation.test.tsx` and `family-conflict-review.test.tsx`; `src/features/roadmaps/pages/families-page.test.tsx`                                                                     |
 | S2 ✅    | `src/domain/roadmap/family-changes.test.ts`; `src/infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `src/features/roadmaps/pages/families-page-usage.test.tsx`; for Google Sheets, `families-page.test.tsx` and `google-sheets-roadmap-repository.test.ts` |
-| S3 ✅    | `families-page-usage.test.tsx`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`                                                                                                                                                                 |
+| S3 ✅    | `src/features/roadmaps/shared-lists/use-usage-impact.test.ts`; `families-page-usage.test.tsx`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`                                                                                                  |
 | S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `src/styles/contrast.test.ts`; `tests/e2e/full-stack/families-admin.spec.ts`; `tests/e2e/families.spec.ts`; `ADR-008` _STY-274 amendments_; before/after screenshots in the PR                                                       |

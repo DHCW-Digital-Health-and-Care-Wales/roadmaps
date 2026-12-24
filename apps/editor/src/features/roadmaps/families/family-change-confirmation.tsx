@@ -19,6 +19,8 @@ import { FamiliesUnavailable } from "./families-unavailable"
 export interface FamilyChangeConfirmationProps {
   /** The id of the panel's title. */
   labelledBy: string
+  /** Whether names are in both languages, each tagged with its own (API mode). */
+  bilingual: boolean
   family: Family
   changes: Partial<FamilyInput>
   impact: ChangeImpact
@@ -34,6 +36,7 @@ export interface FamilyChangeConfirmationProps {
 /** The panel's step before a family change that affects roadmaps (S3). */
 export function FamilyChangeConfirmation({
   labelledBy,
+  bilingual,
   family,
   changes,
   impact,
@@ -47,7 +50,7 @@ export function FamilyChangeConfirmation({
   const timingKey = usePublishTimingKey()
   const published = countOf(impact.published)
   const total = published + countOf(impact.unpublished)
-  const changedFields = useChangedFields(family, changes, impact.usage !== null)
+  const changedFields = useChangedFields(family, changes, bilingual)
   const notPublicKey = impact.usage
     ? "roadmaps.families.confirm.notPublicApi"
     : "roadmaps.families.confirm.notPublic"

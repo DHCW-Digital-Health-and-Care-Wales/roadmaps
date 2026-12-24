@@ -48,7 +48,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
             <h3 className="text-heading-s wrap-break-word">
               <ContentText value={family.name} />
             </h3>
-            <p className="text-body-xs text-muted-foreground">
+            <p className="text-body-xs wrap-anywhere text-muted-foreground">
               {family.name.cy === "" ? (
                 t("roadmaps.families.noWelshName")
               ) : (

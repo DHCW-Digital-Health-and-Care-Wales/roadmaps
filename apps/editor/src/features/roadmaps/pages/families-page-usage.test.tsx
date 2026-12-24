@@ -20,6 +20,7 @@ import {
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import type { FakeAuthClient } from "@/features/auth/testing/fake-auth-client"
 import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -76,31 +77,12 @@ function dialog() {
   return within(screen.getByRole("dialog"))
 }
 
-const WORDS = {
-  en: {
-    change: "Change",
-    save: "Save changes",
-    confirm: "Change family",
-    english: "English",
-    welsh: "Welsh (optional)",
-  },
-  cy: {
-    change: "Newid",
-    save: "Cadw'r newidiadau",
-    confirm: "Newid y teulu",
-    english: "Saesneg",
-    welsh: "Cymraeg (dewisol)",
-  },
-} as const
-
 /** The families page for an Admin, whose repository's calls can be watched. */
 async function renderPage({
   readUsage = () => Promise.resolve(USAGE),
-  language = "en",
   overrides = {},
 }: {
   readUsage?: ReadUsage
-  language?: "en" | "cy"
   overrides?: Partial<RoadmapRepository>
 } = {}) {
   const user = userEvent.setup()
@@ -125,30 +107,29 @@ async function renderPage({
     path: "/dhcw/families",
     repository,
     listsAdminRepositoryFor: () => ({ getFamilyUsage: calls.getFamilyUsage }),
-    language,
   })
-  const words = WORDS[language]
 
   /** Opens the change to Single Record. */
   const openChange = async () => {
-    const name = `${words.change} ${SINGLE_RECORD.name[language]}`
-    await user.click(await main().findByRole("button", { name }))
-    await expectOpeningFocus(() => dialog().getByLabelText(words.english))
+    await user.click(
+      await main().findByRole("button", { name: "Change Single Record" }),
+    )
+    await expectOpeningFocus(() => dialog().getByLabelText("English"))
   }
   const retype = async (label: string, text: string) => {
     await user.clear(dialog().getByLabelText(label))
     if (text !== "") await user.type(dialog().getByLabelText(label), text)
   }
   const save = () =>
-    user.click(dialog().getByRole("button", { name: words.save }))
+    user.click(dialog().getByRole("button", { name: "Save changes" }))
   /** Saves a new English name, as far as the usage read. */
   const saveNewName = async (name = "Shared Care") => {
     await openChange()
-    await retype(words.english, name)
+    await retype("English", name)
     await save()
   }
   const confirm = async () =>
-    user.click(await screen.findByRole("button", { name: words.confirm }))
+    user.click(await screen.findByRole("button", { name: "Change family" }))
   const findNotice = async (role: "status" | "alert") =>
     within(await screen.findByRole("main")).findByRole(role)
 
@@ -176,16 +157,12 @@ afterEach(() => {
 })
 
 describe("A family's Welsh name in API mode (STY-274 S2)", () => {
-  it("is added beside its English, or left out", async () => {
+  it("is added beside its English", async () => {
     const { user, calls, retype, findNotice } = await renderPage()
     await user.click(
       await main().findByRole("button", { name: "Add a family" }),
     )
     await expectOpeningFocus(() => dialog().getByLabelText("English"))
-    // The control's own language is the reader's to choose (ADR-008).
-    expect(dialog().getByLabelText("Welsh (optional)")).not.toHaveAttribute(
-      "lang",
-    )
     await retype("English", "Dental")
     await retype("Welsh (optional)", "Deintyddol")
     await retype("Colour", "#00796b")
@@ -297,121 +274,35 @@ describe("A family's Welsh name in API mode (STY-274 S2)", () => {
 })
 
 describe("What a family change affects in API mode (STY-274, STY-248 D7, D12)", () => {
-  it.each([
-    [
-      "en",
-      ["Published versions: 2", "Shared drafts: 3"],
-      "Published roadmaps show the change on the public site after its next update.",
-      "Published roadmaps",
-      "In shared drafts only",
-      "(no longer in its shared draft)",
-      "The public site shows it after its next update.",
-    ],
-    [
-      "cy",
-      ["Fersiynau a gyhoeddwyd: 2", "Drafftiau a rennir: 3"],
-      "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
-      "Mapiau trywydd wedi'u cyhoeddi",
-      "Mewn drafftiau a rennir yn unig",
-      "(ddim yn ei ddrafft a rennir mwyach)",
-      "Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
-    ],
-  ] as const)(
-    "names each roadmap once, sorted, by whether a published version uses it, whatever the list says, in %s",
-    async (language, totals, timing, published, drafts, gone, notice) => {
-      const { calls, saveNewName, confirm, findNotice } = await renderPage({
-        language,
-      })
-      const readsBefore = calls.listRoadmaps.mock.calls.length
-      await saveNewName()
-
-      await screen.findByRole("region", { name: published })
-      for (const total of totals) {
-        expect(dialog().getByText(total)).toBeInTheDocument()
-      }
-      expect(dialog().getByText(timing)).toBeInTheDocument()
-      expect(listed(published)).toEqual([
-        `Bed Management ${gone}`,
-        "Winter Pressures",
-      ])
-      expect(listed(drafts)).toEqual(["Audit", "Patient Flow"])
-      expect(dialog().queryByRole("link")).not.toBeInTheDocument()
-      // The page's own list named them all.
-      expect(calls.listRoadmaps).toHaveBeenCalledTimes(readsBefore)
-
-      await confirm()
-      expect(await findNotice("status")).toHaveTextContent(notice)
-    },
-  )
-
-  it.each([
-    [
-      "en",
-      "No published version uses this family, so the public site won't change.",
-      "Published versions",
-      "Shared Care changed",
-    ],
-    [
-      "cy",
-      "Does dim fersiwn a gyhoeddwyd yn defnyddio'r teulu hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
-      "Fersiynau a gyhoeddwyd",
-      "Cofnod Sengl wedi'i newid",
-    ],
-  ] as const)(
-    "says the public site won't change when only shared drafts use it, in %s",
-    async (language, message, publishedTotal, notice) => {
-      const { saveNewName, confirm, findNotice } = await renderPage({
-        language,
-        readUsage: () =>
-          Promise.resolve({
-            draftRoadmapIds: ["uuid-of-audit"],
-            publishedRoadmapIds: [],
-          }),
-      })
-      await saveNewName()
-
-      expect(await screen.findByText(message)).toBeInTheDocument()
-      expect(
-        dialog().queryByText(new RegExp(publishedTotal)),
-      ).not.toBeInTheDocument()
-      await confirm()
-      expect((await findNotice("status")).textContent).toBe(notice)
-    },
-  )
-
-  it("reads the roadmaps again, once, for those the page doesn't list, and counts any still not named, which alone make a change public", async () => {
-    let added = false
-    const repository = createInMemoryRoadmapRepository(ROADMAPS)
-    const { calls, saveNewName, confirm, findNotice } = await renderPage({
-      readUsage: () => {
-        added = true
-        return Promise.resolve({
-          draftRoadmapIds: ["uuid-of-new", "uuid-unknown-1"],
-          publishedRoadmapIds: ["uuid-unknown-2", "uuid-unknown-3"],
-        })
-      },
-      overrides: {
-        listRoadmaps: async (options) => [
-          ...(await repository.listRoadmaps(options)),
-          ...(added ? [roadmap("new", "New Roadmap")] : []),
-        ],
-      },
-    })
-    await main().findByRole("tablist")
-    const readsBefore = calls.listRoadmaps.mock.calls.length
+  it("is confirmed by the usage alone, whatever the page's list says is published", async () => {
+    const { saveNewName, confirm, findNotice } = await renderPage()
     await saveNewName()
 
     await screen.findByRole("region", { name: "Published roadmaps" })
-    expect(listed("Published roadmaps")).toEqual(["+ 2 other roadmaps"])
-    expect(listed("In shared drafts only")).toEqual([
-      "New Roadmap",
-      "+ 1 other roadmap",
+    expect(listed("Published roadmaps")).toEqual([
+      "Bed Management (no longer in its shared draft)",
+      "Winter Pressures",
     ])
-    expect(calls.listRoadmaps).toHaveBeenCalledTimes(readsBefore + 1)
+    expect(listed("In shared drafts only")).toEqual(["Audit", "Patient Flow"])
+
     await confirm()
     expect(await findNotice("status")).toHaveTextContent(
-      "The public site shows it",
+      "The public site shows it after its next update.",
     )
+  })
+
+  it("isn't said to be public when only shared drafts use the family", async () => {
+    const { saveNewName, confirm, findNotice } = await renderPage({
+      readUsage: () =>
+        Promise.resolve({
+          draftRoadmapIds: ["uuid-of-audit"],
+          publishedRoadmapIds: [],
+        }),
+    })
+    await saveNewName()
+
+    await confirm()
+    expect((await findNotice("status")).textContent).toBe("Shared Care changed")
   })
 
   it("saves straight away when nothing uses the family", async () => {
@@ -451,11 +342,6 @@ describe("The usage read before a family change (STY-274 S3)", () => {
       "Cancel",
       (user: ReturnType<typeof userEvent.setup>) =>
         user.click(dialog().getByRole("button", { name: "Cancel" })),
-    ],
-    [
-      "×",
-      (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(dialog().getByRole("button", { name: "Close" })),
     ],
     [
       "Escape",
@@ -583,18 +469,34 @@ describe("The usage read before a family change (STY-274 S3)", () => {
     expect(await findNotice("status")).toHaveTextContent("Shared Care changed")
   })
 
-  it("lets the change be saved again when the session ends under it", async () => {
-    const { authClient, calls, answerLate } = await holdRead()
+  it.each([
+    [
+      "signs out",
+      (authClient: FakeAuthClient) => {
+        authClient.disconnect()
+      },
+    ],
+    [
+      "is found to be someone else, once signed in again",
+      (authClient: FakeAuthClient) => {
+        authClient.disconnect()
+        authClient.setState(
+          apiConnected({
+            ...SESSION,
+            personId: "a1b2c3d4-0000-4000-8000-000000000009",
+          }),
+        )
+      },
+    ],
+  ])("saves nothing when the person %s under it", async (_name, leave) => {
+    const { authClient, calls, signal, answerLate } = await holdRead()
 
     act(() => {
-      authClient.setState({ status: "expired", session: SESSION })
+      leave(authClient)
     })
-
-    await screen.findByRole("alert")
-    expect(
-      dialog().getByRole("button", { name: "Save changes" }),
-    ).toHaveAttribute("aria-disabled", "false")
+    expect(signal?.aborted).toBe(true)
     await answerLate()
+
     expect(calls.changeFamily).not.toHaveBeenCalled()
   })
 })

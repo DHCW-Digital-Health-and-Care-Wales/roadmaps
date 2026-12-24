@@ -7,6 +7,7 @@ import {
   withRoadmapIndex,
   type FakeTab,
 } from "./fixtures/fake-sheets"
+import { scrollsSideways } from "./fixtures/layout"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
@@ -144,7 +145,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   )
 })
 
-test("keeps a one-word family name inside the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
+test("keeps one-word family names inside the page and the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
   page,
   sheets,
 }) => {
@@ -162,16 +163,19 @@ test("keeps a one-word family name inside the panel on a phone, and a long confi
     ...EXAMPLE_LISTS,
   ]
   sheets.coLead("Families", "fc29g5b9", "Name", name)
+  sheets.coLead("Families", "fc29g5b9", "Name (cy)", name.repeat(2))
   const overflowsAcross = (box: Locator) =>
     box.evaluate((element) => element.scrollWidth > element.clientWidth)
 
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto("./#/families")
   await connect(page)
-  await page
+  const change = page
     .getByRole("main")
     .getByRole("button", { name: `Change ${name}` })
-    .click()
+  await expect(change).toBeVisible()
+  expect.soft(await scrollsSideways(page)).toBe(false)
+  await change.click()
   const dialog = page.getByRole("dialog")
   const form = page.getByRole("form", { name: `Change ${name}` })
   await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")

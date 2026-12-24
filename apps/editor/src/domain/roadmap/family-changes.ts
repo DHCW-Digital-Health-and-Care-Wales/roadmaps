@@ -39,7 +39,10 @@ export interface FamilyEdit {
   family: Family
   /** The fields changed, each as `checkFamilyInput` gives it. */
   changes: Partial<FamilyInput>
-  /** The ids of the roadmaps the confirmation named (STY-029 S8). */
+  /**
+   * Google Sheets mode's: the ids of the roadmaps confirmed, which must still be the
+   * family's as it is written (STY-029 S8). Empty in API mode, which doesn't check them.
+   */
   members: readonly string[]
 }
 
@@ -192,8 +195,9 @@ export function planNewFamily(
 /**
  * The family as a spreadsheet will hold it, and its roadmaps, from the lists as read now
  * (ADR-013): a field not changed keeps its current value, and so does the Welsh name,
- * whatever `edit` says of it. Settled, writing nothing, when the family is gone, a field changed is in
- * conflict, its roadmaps are not those confirmed, or another family has the new name.
+ * whatever `edit` says of it. Settled, writing nothing, when the family is gone, a field
+ * changed is in conflict, its roadmaps are not those confirmed, or another family has the
+ * new name.
  */
 export function planFamilyChange(
   edit: FamilyEdit,

@@ -94,7 +94,9 @@ export interface InMemoryRoadmapRepositoryOptions {
   newItemId?: (() => string) | undefined
   /**
    * Whether it writes families as the API does (STY-274): in both languages, and never
-   * `members-changed`. Defaults to Google Sheets mode's way.
+   * `members-changed`. Give it with `listsAdminRepositoryFor`, which puts the page in API
+   * mode. It finds conflicts by the English name alone, so script one over a Welsh name.
+   * Defaults to Google Sheets mode's way.
    */
   api?: boolean | undefined
 }

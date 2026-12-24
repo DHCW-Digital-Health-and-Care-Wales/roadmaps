@@ -14,7 +14,7 @@
   [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard), [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
   digest already holds all seven platform CLIs),
-  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard)
+  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -88,7 +88,7 @@ unpublished domains, project IDs, numbers, emails or rate-limit thresholds):
   restricted `europe-west2` log bucket and are confirmed absent from `_Default` (and
   checked against any inherited folder/organisation aggregated log sinks).
 
-### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8)
+### S4: Operator clean-up, full inventory diff and host-isolation compliance (STY-121 D2, D8, D15)
 
 **Given** S1–S3 complete
 **When** temporary operator roles are removed and before/after inventories are compared
@@ -120,11 +120,13 @@ lessons and verified threat-model rows are updated without touching §7.
   applied ahead of §7, while the first API deployment, `api:migrate` and OAuth client
   strictly wait on the owner's §7 Phase 1 sign-off entry (owner confirmed Phase 1 signed
   off on 2026-12-15 and nothing since reopens it).
-- **D2** (owner, 2026-12-17 & 2026-12-21, `STY-121` D2/D8, `STY-120` D11): full `STY-121`
-  D2 host isolation applies (no `STY-240` D5 exception); prove passwordless IAM
-  `bootstrap.sql` via Data API first, checking `cloudsqlsuperuser` attributes and
-  single-transaction execution before falling back to an ephemeral `postgres` password or
-  IAP private VM.
+- **D2** (owner, 2026-12-17 & 2026-12-21, `STY-121` D2/D8/D15, `STY-120` D11): full `STY-121`
+  D2 host isolation applies (no `STY-240` D5 or `STY-264` D11 exception); before starting
+  `STY-258`, confirm `STY-121` D15's operator re-qualification (no live `gcloud`, ADC or
+  browser credential on any agent host, and `STY-264`'s staged private evidence moved off
+  the host and deleted). Prove passwordless IAM `bootstrap.sql` via Data API first (done in
+  `STY-264`), checking `cloudsqlsuperuser` attributes and single-transaction execution
+  before falling back to an ephemeral `postgres` password or IAP private VM.
 - **D3** (owner, 2026-12-22, with Opus; refines D1): owner confirmed that `STY-104` and
   `STY-259`'s platform CLI additions (including platform-Admin member promotion in
   `redeem_invitation`, nullable `sessions.identity_id` and audited `lookup-person`) are
@@ -141,7 +143,7 @@ lessons and verified threat-model rows are updated without touching §7.
   reuses the same migrated image; move S3's deferred live `200` Cloud CDN cache-hit and
   `?x=1`/`?x=2` query-string normalisation proof from `STY-122` to `STY-261`.
 - **D5** (owner, 2026-12-23, refine-sizing 2a): move the live foundation to
-  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): S1
+  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): S1
   whole; S2's `bootstrap.sql`, caller-role grants, Data API shutdown and fallback; S4's
   `STY-240` runbook entry; and D4's single admin session, five grants and baseline backup,
   which no longer happen here. The hard dependency on `STY-264` satisfies S4's "S1".
@@ -166,9 +168,11 @@ lessons and verified threat-model rows are updated without touching §7.
   `default_uri_disabled` with no launch stage.
 - **D10** (agent, 2026-12-23, `STY-257` delivery): prove live what `STY-257` could not,
   since a mocked test cannot see Google refuse a configuration. Google takes one endpoint
-  group behind two backend services, Certificate Manager's global resources under
-  `gcp.resourceLocations`, and a list of log readers with nobody in it. The sink fills the
-  `request-logs` bucket with no grant of its own. `/health`, `/ready`, sign-in and invitation
+  group behind two backend services and Certificate Manager's global resources under
+  `gcp.resourceLocations`. `STY-264` already proved live on `audit-logs` that Google accepts
+  a log-view IAM binding with nobody in it (`audit_log_readers = []`) and that a project log
+  sink fills its own log bucket with no grant of its own; confirm the same for `request-logs`
+  when the edge applies. `/health`, `/ready`, sign-in and invitation
   lookup meet the same rules with `%0A` at the end of the path, and `//health`, `/./health`,
   `/%2e/health`, `/x/../health` and `//api/v1/auth/sign-in` reach no route. A client that names neither host in its TLS
   handshake is refused there, before any `404`. A plan that changes nothing runs with the

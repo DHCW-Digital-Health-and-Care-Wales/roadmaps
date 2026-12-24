@@ -102,7 +102,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   budget alert, and alerts on any change to project IAM, an approval setting or Cloud DNS.
 - **The same three controls in `prod`'s project**, because its DNS zone delegates
   `pre-prod`'s name: IAM and DNS change alerts, bounded re-applies of `infra/dns/`, and the
-  access review in `STY-121` D8 and D9, all before `pre-prod` holds real data.
+  access review in `STY-121` D8, D9 and D15 (covering `pre-prod`, `dev`, `prod` and
+  inherited scopes), all before `pre-prod` holds real data.
 - **Editor egress**: revisit pinned destinations (Cloud NGFW Standard FQDN rules and Cloud
   NAT, `STY-120` D13; adding a custom `0.0.0.0/0` route if Cloud NAT is introduced, since
   `STY-260` D4 sets `delete_default_routes_on_create = true`) before `pre-prod` holds real
@@ -111,7 +112,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 ## Decisions
 
 - **D1** (owner, 2026-12-23): deliver `pre-prod`'s part of `STY-121` here, ahead of `prod`,
-  and keep every gate. `STY-121` D1, D2 and D5–D10 bind this story. The owner confirmed the
+  and keep every gate. `STY-121` D1, D2, D5–D10 and D15 bind this story. The owner confirmed the
   split needs no new Phase 1 sign-off.
 - **D2** (owner, 2026-12-23): publishing a GitHub release picks the commit and a webhook
   starts the promotion; the checks run first; then Cloud Deploy waits for the owner's
@@ -125,6 +126,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and `roles/iam.serviceAccountUser` on the `platform` account; adding Cloud NAT for editor
   egress will add a custom `0.0.0.0/0` route since `google_compute_network.this` sets
   `delete_default_routes_on_create = true`.
+- **D4** (owner, 2026-12-24, `STY-121` D15 / `STY-264` D11): extends this story's
+  pre-real-data access review to include `STY-121` D15 (operator re-qualification under D2,
+  confirmation that `STY-264`'s staged private evidence was moved off the host and deleted,
+  post-`STY-264` lingering-grant check, and independent operator audit-log review across
+  `pre-prod`, `dev`, `prod` and inherited scopes for the `STY-264` session window).
 
 ## Out of scope
 

@@ -1,6 +1,6 @@
 """infra/scripts/sql_answer.py: which of the Data API's answers count as the SQL having
-run. Their shape is the API reference's; no answer has been seen from Google yet
-(STY-264)."""
+run. Their shape matches the API reference and the live `pre-prod` Data API responses
+observed in `STY-264` (`NOTICE`/`INFO` successes and a `status.code = 3` refusal)."""
 
 from __future__ import annotations
 

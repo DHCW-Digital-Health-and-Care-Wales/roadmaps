@@ -170,9 +170,10 @@ An operator runs [`infra/dns/`](../../infra/dns/) **from a clean checkout of `ma
 after review and merge, not from a PR or `infra-apply`. This enables Cloud DNS and
 creates public zones only: no API code, Cloud Run service, real data or live traffic.
 Use an operator account with no live `gcloud` or browser credential on any agent host
-(`STY-121` D2). The owner's one-time exception to host isolation (`STY-240` D5) ended on
-2026-12-17 with that initial empty-zone apply; `STY-121` D2 now applies in full to every
-bootstrap and any later re-apply.
+(`STY-121` D2). The owner's one-time empty-project exceptions to host isolation
+(`STY-240` D5 on 2026-12-17 and `STY-264` D11 on 2026-12-24; recorded in `STY-121` D8
+and D15) have both ended; `STY-121` D2 applies in full to `STY-258`, `prod` bootstrap
+and every later re-apply.
 
 1. **Take the baseline in both projects** before granting any apply role. Have the
    platform team use its existing access — or follow the read-only fallback under
@@ -250,8 +251,8 @@ bootstrap and any later re-apply.
    `NS` records at the `prod` apex pointing to its four assigned servers for the
    external parent delegation. No glue, `CAA` or `DS` at the parent. DNSSEC signing
    stays off until a parent chain of trust is available (`STY-240` D4). Record the
-   request privately; `STY-264` verifies public propagation with `dig +trace` once
-   the parent publishes.
+   request privately; `STY-264` verified `pre-prod`'s public propagation with `dig +trace`
+   on 2026-12-24, and `STY-121` verifies `prod`'s.
 
 ### Compare access before and after DNS
 
@@ -267,8 +268,9 @@ separate platform-team read access), use this ordered read-only fallback:
 
 1. Save `gcloud projects get-iam-policy "$PROJECT_ID" --format=json` first using existing
    access, before any temporary binding.
-2. Grant `roles/iam.securityReviewer` (and `roles/orgpolicy.policyViewer` for the baseline
-   organisation-policy check), each with a `request.time` expiry within two hours.
+2. Grant `roles/iam.securityReviewer` (plus `roles/orgpolicy.policyViewer` for the baseline
+   organisation-policy check and `roles/cloudsql.viewer` when reading Cloud SQL instance,
+   user and backup state after Stage 1), each with a `request.time` expiry within two hours.
 3. Run the enabled-services check and remaining inventories below.
 4. Explicitly remove each temporary read-only binding.
 5. Re-read `gcloud projects get-iam-policy "$PROJECT_ID" --format=json` and verify every
@@ -289,6 +291,10 @@ gcloud iam service-accounts list --project="$PROJECT_ID" --format=json
 gcloud iam service-accounts keys list --project="$PROJECT_ID" --iam-account="$SA" --managed-by=user --format=json
 gcloud storage buckets get-iam-policy "gs://$PROJECT_ID-bootstrap-state" --format=json
 gcloud dns managed-zones get-iam-policy "$ZONE" --project="$PROJECT_ID" --format=json
+# Once Cloud SQL exists (with temporary roles/cloudsql.viewer):
+gcloud sql instances describe roadmaps --project="$PROJECT_ID" --format=json
+gcloud sql users list --instance=roadmaps --project="$PROJECT_ID" --format=json
+gcloud sql backups list --instance=roadmaps --project="$PROJECT_ID" --format=json
 ```
 
 Diff the complete inventories and policies, reviewing each new resource's entire
@@ -840,10 +846,18 @@ this project's own repository, and any run while an organisation policy is not e
 ### Apply `infra/envs/pre-prod/`
 
 1. **Grant the operator, each expiring within two hours**:
-   `roles/orgpolicy.policyViewer`, `roles/storage.objectAdmin` on the
-   `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config` buckets,
-   `roles/compute.networkAdmin`, `roles/compute.securityAdmin`, `roles/cloudsql.admin`,
-   `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
+   `roles/orgpolicy.policyViewer`, `roles/serviceusage.serviceUsageConsumer` (needed when
+   application-default credentials carry `$PROJECT_ID` as their quota project after
+   `infra/bootstrap-env/`'s `roles/serviceusage.serviceUsageAdmin` is removed),
+   `roles/storage.objectAdmin` on the `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config`
+   buckets (an operator holding `roles/resourcemanager.projectIamAdmin` alone lacks
+   `storage.buckets.setIamPolicy`: either grant `roles/storage.admin` with the same expiry
+   and remove it immediately once the two bucket bindings are set or removed, as proven live
+   in `STY-264`, or grant project-level `roles/storage.objectAdmin` with one conditional
+   binding per bucket combining exact bucket/object matching and expiry in parentheses —
+   `(resource.name == "projects/_/buckets/$PROJECT_ID-<bucket>" || resource.name.startsWith("projects/_/buckets/$PROJECT_ID-<bucket>/objects/")) && request.time < timestamp("…")`
+   — not yet tried live; Cloud Storage IAM propagation can take one to two minutes), `roles/compute.networkAdmin`, `roles/compute.securityAdmin`,
+   `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
    `roles/resourcemanager.projectIamAdmin` and `roles/logging.admin`. A plan reads all that
    earlier stages made, so each stage's own roles are needed in every later apply too.
    Stage 3 adds `roles/run.admin`, `roles/artifactregistry.reader` on the `roadmaps`
@@ -1010,8 +1024,9 @@ the session ran from, and the output is kept privately.
    otherwise put right by hand each thing it names in capitals. Then judge the last
    answer: each `pre-prod-…` login holds exactly the one role the block granted it.
    `cloudsqlsuperuser` is held by the operator and by Cloud SQL's own logins, such as
-   `postgres`, and by nothing else; they show the caller roles too, since they
-   administer them.
+   `postgres`, and by nothing else; only `cloudsqladmin` shows the caller roles beside it
+   (`cloudsqlsuperuser` administers roles it creates without `pg_auth_members` rows,
+   `DEF-079`).
 
 3. **Confirm it is closed.** The first command prints `DISALLOW_DATA_API`, and the second
    lists the five service accounts and `postgres` alone:
@@ -1024,7 +1039,15 @@ the session ran from, and the output is kept privately.
 
 4. **Take the clean backup**, once step 3 is confirmed and before any migration
    (`STY-264` S3):
-   `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`.
+   `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`,
+   then confirm the new backup is `SUCCESSFUL` in `europe-west2` and record its identity,
+   timestamps and location privately:
+
+   ```sh
+   gcloud sql backups list --instance=roadmaps --project="$PROJECT_ID" \
+     --format='table(id,type,status,location,windowStartTime,endTime)'
+   ```
+
 5. **Read the session back** from the audit logs, which can take some minutes to arrive and
    are in two places. Every line names the operator. The first command has at least one line
    for each time the Data API was turned on or off, which step 3 has already shown to be off,
@@ -1039,12 +1062,16 @@ the session ran from, and the output is kept privately.
      'protoPayload.methodName=("cloudsql.instances.executeSql" OR "cloudsql.users.create" OR "cloudsql.users.update" OR "cloudsql.users.delete")'
    ```
 
-6. Remove every grant, and log the session under
-   [Changes made by hand](#changes-made-by-hand).
+6. Remove every grant. For the post-session read-only inventory after removing
+   `roles/cloudsql.admin`, follow the ordered read-only fallback under
+   [access comparison](#compare-access-before-and-after-dns) (including temporary
+   `roles/cloudsql.viewer` beside `roles/iam.securityReviewer`, then removing both and
+   re-verifying project IAM per its steps 4–5 before revoking credentials), and log the
+   session under [Changes made by hand](#changes-made-by-hand).
 
 Google documents the Data API's limits (0.5 MB and 30 seconds a request), which this
 session is far inside, but not whether `cloudsqlsuperuser` may create roles or give a
-database away. If the second request, the session, fails, nothing it did is kept. If only
+database away (both were observed to work on `pre-prod` on 2026-12-24, `STY-264`). If the second request, the session, fails, nothing it did is kept. If only
 the last one fails, the roles and grants are already in place: run the whole block again,
 which changes nothing it finds done. Otherwise read the error, then use the first of these
 that answers it.
@@ -2061,15 +2088,43 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-24, `pre-prod`**, the owner and an agent (`STY-264` D11):
+  - Granted temporary time-bound least-privilege roles to the operator account (never
+    `roles/owner`) for baseline reads (`roles/iam.securityReviewer`,
+    `roles/orgpolicy.policyViewer`), `infra/bootstrap-env/` (importing
+    `$PROJECT_ID-bootstrap-state` without touching prefix `dns` and transferring
+    `dns.tfvars.json` to the new config bucket), `infra/envs/pre-prod/` Stage 1 (with
+    `roles/serviceusage.serviceUsageConsumer` for the ADC quota project, and brief
+    `roles/storage.admin` to remove the two temporary bucket-level `objectAdmin` bindings),
+    Stage 2 database setup and final read-only inventory (`roles/iam.securityReviewer` and
+    `roles/cloudsql.viewer`).
+  - Opened passwordless Cloud SQL Data API with a temporary `cloud_iam_user` in
+    `cloudsqlsuperuser` (zero passwords set): one initial run at `main` `1586646e7` aborted
+    cleanly on the second `bootstrap.sql` pass (surfacing `DEF-079`), followed under
+    `DEF-079` D1 by one rolled-back `pg_auth_members` diagnostic (at `1586646e7`) and one
+    rolled-back dry-run of the unmerged `DEF-079` fix (exact SQL later merged as
+    `cd3c61964`, confirming `0` leftover `roadmaps_*` roles after rollback), then—after
+    `DEF-079` merged to `main` (`cd3c61964`)—the final committed double-run `bootstrap.sql`
+    and five caller-role grants session; closed Data API (`DISALLOW_DATA_API`) and deleted
+    the temporary admin login after every run, took one on-demand clean-empty backup in
+    `europe-west2`, and read back both Admin Activity and `audit-logs` Data Access logs.
+  - Explicitly removed every temporary project and bucket binding, compared full
+    before/after inventories privately (confirming zero temporary grants, zero user-managed
+    keys, zero Cloud Run services/jobs, zero Compute instances, zero `0.0.0.0/0` routes on
+    `roadmaps`, `DISALLOW_DATA_API`, and the six expected SQL users alone), deleted all
+    temporary work directories and plans, and revoked all `gcloud` and application-default
+    credentials on the host.
+
 - **2026-12-23, `dev`**, an agent, with the owner's permission (`STY-270`): gave the operator
   account time-bound `roles/logging.viewer` to read how a JSON line reaches Cloud Logging,
   then removed it and confirmed that the project's IAM bindings matched those before.
 
 - **2026-12-17, `pre-prod` and `prod`**, the owner and an agent (`STY-240` D5):
   - Created `$PROJECT_ID-bootstrap-state` in `europe-west2` (uniform bucket-level access,
-    public access prevention and versioning verified) in both `pre-prod` and `prod` for
-    `infra/dns/` state under prefix `dns`; strike once `infra/bootstrap-env/` imports each
-    bucket (`STY-264` for `pre-prod` and `STY-121` for `prod`).
+    public access prevention and versioning verified) in ~~`pre-prod`~~ (imported by
+    `infra/bootstrap-env/` in `STY-264`, 2026-12-24) and `prod` for `infra/dns/` state
+    under prefix `dns`; strike `prod` once `infra/bootstrap-env/` imports its bucket
+    (`STY-121`).
   - Granted temporary time-bound least-privilege roles to the operator account on each
     project in turn (never `roles/owner`): read-only `roles/iam.securityReviewer` and
     `roles/orgpolicy.policyViewer` for the before/after access comparisons, and

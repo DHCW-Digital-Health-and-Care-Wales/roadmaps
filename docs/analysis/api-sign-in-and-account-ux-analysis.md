@@ -313,9 +313,8 @@ journeys:
 
 - **Journey 1 — Design 1A (as recommended):** header `AccountMenu` (person display name,
   role + active organisation, Theme, Edit surface (removed by `STY-078`), Account, Sign
-  out) + quiet sidebar
-  organisation band (`Organisation: Digital Health and Care Wales`, folded to a `DHCW`
-  rail chip), compact icon-only 375px phone account button (#2a), and the future `Members`
+  out) + quiet sidebar organisation band (`Organisation: Digital Health and Care Wales`,
+  folded to a `DHCW` rail chip), compact icon-only 375px phone account button (#2a), and the future `Members`
   utility slot reserved directly beneath `Families, categories and organisations` for
   `STY-113` (omitted in `STY-109` per _Decisions needed_ #9(a) and `STY-109` Out of
   scope).

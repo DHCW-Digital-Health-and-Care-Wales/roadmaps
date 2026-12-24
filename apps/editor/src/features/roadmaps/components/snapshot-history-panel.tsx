@@ -55,8 +55,8 @@ export interface SnapshotHistoryPanelProps {
 }
 
 /**
- * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a right-hand
- * side panel on desktop and a bottom sheet on phones (`SidePanel`).
+ * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a `SidePanel` of the
+ * roadmap's saved versions.
  */
 export function SnapshotHistoryPanel({
   tenantSlug,

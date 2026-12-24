@@ -98,7 +98,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-074](defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md) | Self-unassignment freshness check drops a re-read that finishes within the same millisecond (EPC-027) | Needs triage |
 | [DEF-075](defects/DEF-075-item-and-removal-dialogs-collide-on-sibling-numeric-keys.md) | Item and removal dialogs collide on sibling numeric React keys (EPC-011) | Needs triage |
 | [DEF-076](defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) | Stale `/me` session check can resurrect a session already ended by a 401 | Needs triage |
-| [DEF-078](defects/DEF-078-the-api-scripts-port-test-fails-when-its-mock-stub-starts-slowly.md) | The API script's port test fails when its mock's stub starts slowly |
+| [DEF-078](defects/DEF-078-the-api-scripts-port-test-fails-when-its-mock-stub-starts-slowly.md) | The API script's port test fails when its mock's stub starts slowly | Needs triage |
 | [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Needs triage |
 
 A defect found during delivery is recorded in `defects/` with

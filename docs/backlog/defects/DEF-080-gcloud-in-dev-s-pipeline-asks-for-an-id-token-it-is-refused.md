@@ -21,62 +21,83 @@ no workaround but to ignore them.
 
 At commit `07891e17e` on the default branch:
 
-1. Let a push to `main` run `dev`'s pipeline.
-2. With `roles/logging.privateLogViewer` on `dev`, list the refusals since a time `$SINCE`
-   (UTC, such as `2026-12-24T12:00:00Z`):
+1. Let a push to `main` run `dev`'s pipeline until it deploys, and wait five minutes for the
+   logs to arrive.
+2. Set `$SINCE` and `$UNTIL` to UTC times such as `2026-12-24T12:00:00Z`, before the push
+   and after the last build. With `roles/logging.privateLogViewer` and
+   `roles/cloudbuild.builds.viewer` on `dev`, list the refusals and the builds between them:
 
    ```sh
    gcloud logging read "log_id(\"cloudaudit.googleapis.com/data_access\")
-     AND protoPayload.methodName=\"GenerateIdToken\"
-     AND protoPayload.status.code=7 AND timestamp>=\"$SINCE\"" \
-     --project="$PROJECT_ID" \
+     AND protoPayload.methodName=\"GenerateIdToken\" AND protoPayload.status.code=7
+     AND timestamp>=\"$SINCE\" AND timestamp<\"$UNTIL\"" --project="$PROJECT_ID" \
      --format='value(timestamp,protoPayload.authenticationInfo.principalEmail)'
+   gcloud builds list --project="$PROJECT_ID" --region="$REGION" \
+     --filter="createTime>=\"$SINCE\" AND createTime<\"$UNTIL\"" \
+     --format='value(createTime,substitutions.TRIGGER_NAME,status)'
    ```
 
-**Expected**: no entries.
-**Actual**: one entry for each `deploy-dev` build, as `dev-app-deployer`, and one for each
-`policy-check` build, as `dev-policy-checker`: `iam.serviceAccounts.getOpenIdToken` denied.
+**Expected**: builds, and no refusals.
+**Actual**: one refusal for each `deploy-dev` build, as `dev-app-deployer`, and one for each
+`policy-check` or `policy-check-schedule` build, as `dev-policy-checker`:
+`iam.serviceAccounts.getOpenIdToken` denied.
 
 ### Observations
 
-Add a row at each later check, so this shows whether it still happens.
+Add rows at each later check, so this shows whether it still happens. No refusals means
+nothing unless there were builds.
 
-| Window (UTC)              | `dev-app-deployer`       | `dev-policy-checker`     | `dev-infra-apply`     | Last seen             |
-| ------------------------- | ------------------------ | ------------------------ | --------------------- | --------------------- |
-| 2026-12-24 00:00 to 12:00 | 92 refusals in 92 builds | 25 refusals in 25 builds | 0 refusals, 23 builds | 2026-12-24 11:16:49 Z |
+| Window (UTC)              | Account              | Refusals | Builds                      | Last refusal (UTC)  |
+| ------------------------- | -------------------- | -------- | --------------------------- | ------------------- |
+| 2026-12-24 00:00 to 12:00 | `dev-app-deployer`   | 92       | 92                          | 2026-12-24 11:16:49 |
+| 2026-12-24 00:00 to 12:00 | `dev-policy-checker` | 25       | 25 (23 pushes, 2 scheduled) | 2026-12-24 11:12:51 |
+| 2026-12-24 00:00 to 12:00 | `dev-infra-apply`    | 0        | 23                          | None                |
 
 ## Cause
 
-- **Verified** from the audit logs: the refusals match the builds one for one, and the
-  three pipeline accounts whose builds do not use the `google-cloud-cli` image
-  (`dev-infra-apply`, `dev-prod-builder` and `dev-tools-builder`) have none.
+- **Verified** from the audit logs: the refusals above, and none for `dev-prod-builder` or
+  `dev-tools-builder`. Taken in order, each `dev-app-deployer` refusal falls 33 to 63 seconds
+  into its own build, and each `dev-policy-checker` one 29 to 50 seconds after its build began.
+- **Inferred**: which trigger each build came from, since the logs hold only trigger IDs. The
+  counts, the start times and the 23 pushes to `main` in the window fit `pipeline.json`. The
+  two failing accounts are the only ones whose builds use the `google-cloud-cli` image.
 - **Suspected**, from reading `gcloud`'s source at 595.0.0 (the pinned image is 596.0.0):
   on a machine whose account comes from the metadata server, each refresh of `gcloud`'s
   access token also asks for an ID token (`_RefreshGoogleAuthIdToken` in
-  `googlecloudsdk/core/credentials/store.py`), needed or not. Cloud Build answers that by
-  calling `GenerateIdToken` as the build's own account, which may not.
+  `googlecloudsdk/core/credentials/store.py`), needed or not. Cloud Build would answer that by
+  calling `GenerateIdToken` as the build's own account, which may not. Later calls in the
+  build reuse the cached access token, which would explain one refusal and not several.
 - `rg -n '"gcloud"|gcloud auth' infra/cloudbuild infra/bootstrap/policy-check`: four calls.
   `deploy_dev.py` and `policy_check.py` each run `gcloud auth print-access-token`, as does
   `policy-check/cloudbuild.yaml`, and `deploy_dev.py`'s `verify_images` runs
-  `gcloud artifacts docker images describe`, which would still refresh a token of its own
-  if only the first three changed.
+  `gcloud artifacts docker images describe`, which would refresh a token of its own if only
+  the first three changed.
 
 ## Acceptance criteria
 
-### S1: The pipeline is refused no ID token
+### S1: Neither build lets `gcloud` fetch its own token
 
-**Given** `deploy-dev` and `policy-check` run on the pinned step image
-**When** a push to `main` runs `dev`'s pipeline to the end
-**Then** the query above returns no entries for that run, and a row under _Observations_ says so
+**Given** the `deploy-dev` and `policy-check` builds
+**When** `pnpm repo:test` runs
+**Then** a test shows that each reads its access token from the metadata server, and that any
+`gcloud` call left is given that token
 **And** neither account has gained `iam.serviceAccounts.getOpenIdToken`, which `policy-check`
 watches for
 
+### S2: The live pipeline is refused no ID token
+
+**Given** S1 is on `main` and an operator has applied `infra/bootstrap/` for `policy-check`
+**When** a push to `main` deploys to `dev`, not merely finding nothing to deploy
+**Then** the queries above show builds and no refusal for either account, and rows under
+_Observations_ say so
+
 ## Open questions _(while Needs grilling)_
 
-- **Q1**: fix it, or accept the noise? (a) **Recommended**: fix it with the next change that
-  touches both builds, such as `DEF-064`, by reading the access token from the metadata
-  server, as `infra/scripts/google.sh` does, and giving it to the remaining `gcloud` call.
-  `policy-check`'s half takes effect only when an operator applies `infra/bootstrap/`.
-  (b) Won't fix, and leave these two accounts' refusals out of log reviews.
+- **Q1**: fix it, or accept the noise? (a) **Recommended**: fix it, at low priority. Read the
+  access token from the metadata server directly, since `infra/scripts/google.sh` does so only
+  where `gcloud` is absent. `DEF-064` could carry `policy-check`'s half, which takes effect
+  only when an operator applies `infra/bootstrap/`; `deploy-dev` needs a change of its own.
+  (b) Won't fix: log reviews then discount only this pattern, one refusal for each build of
+  these two accounts, and follow up anything else.
 
 ## Decisions

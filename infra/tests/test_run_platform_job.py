@@ -8,8 +8,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import signal
 import unittest
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,6 +40,7 @@ from run_platform_job import (
     leftover_warning,
     log_filter,
     logged_event,
+    main,
     parse,
     reported,
     verified_output,
@@ -77,10 +80,14 @@ class ParseTest(unittest.TestCase):
             ["--project", 'x" OR "a"="a', *job],
             ["--project", PROJECT, "--region", "europe-west2/x", *job],
             ["--project", PROJECT, "roadmaps-migrate", "--", "--x"],
+            ["--project", PROJECT, "a@example.com", "--", "--x"],
             ["--project", PROJECT],
             ["--project", PROJECT, INVITE],
-            ["--project", PROJECT, INVITE, "--tenant-slug", "demo"],
+            ["--project", PROJECT, INVITE, "--email", "a@example.com"],
             ["--project", PROJECT, INVITE, "--", "--help"],
+            # A job's parser reads both as -h.
+            ["--project", PROJECT, INVITE, "--", "-help"],
+            ["--project", PROJECT, INVITE, "--", "-hh"],
             ["--project", PROJECT, INVITE, "--", "--reason", "a\nb"],
             ["--project", PROJECT, INVITE, "--", "--reason", "a\x85b"],
             ["--project", PROJECT, INVITE, "--", "--reason", "\ud83d"],
@@ -210,6 +217,18 @@ class LoggedEventTest(unittest.TestCase):
             with self.subTest(event=event), self.assertRaises(UnverifiedError):
                 logged_event(entries(event), run)
 
+    def test_refuses_an_event_that_does_not_end_this_run(self) -> None:
+        run, lost = a_run(), a_run(succeeded=False)
+        for event, ended in (
+            (line("platform.failed", run), run),
+            (line("platform.person_looked_up", run, secret_version="7"), run),
+            (line("platform.invitation_issued", lost, secret_version="7"), lost),
+            (line("jo@example.com", lost), lost),
+        ):
+            with self.subTest(event=event), self.assertRaises(UnverifiedError) as refused:
+                logged_event(entries(event), ended)
+            self.assertNotIn("jo@example.com", str(refused.exception))
+
     def test_refuses_lines_that_contradict_each_other(self) -> None:
         run = a_run()
         for first, second in (
@@ -236,6 +255,8 @@ class DecideTest(unittest.TestCase):
             (won, line(issued, won, secret_version="7/../8"), None, unknown),
             (lost, None, None, unknown),
             (lost, line("platform.failed", lost), None, unknown),
+            # It may not have committed, so only the operator may have its output opened.
+            (lost, line("platform.failed", lost, secret_version="7"), None, unknown),
             (lost, line("platform.failed", lost), "7", (Outcome.OUTPUT, "7")),
             (lost, line("platform.refused", lost, code="tenant.not_found"), "7", None),
             (lost, {"message": "platform.invalid_arguments"}, None, None),
@@ -321,7 +342,9 @@ class VersionsTest(unittest.TestCase):
             Version(number, CREATED + timedelta(minutes=minutes))
             for number, minutes in (("6", -30), ("7", 1), ("8", 30))
         )
-        self.assertEqual(candidates([later, during, before], a_run()), [during])
+        for run in (a_run(), replace(a_run(), completed=None)):
+            with self.subTest(completed=run.completed):
+                self.assertEqual(candidates([later, during, before], run), [during])
 
     def test_warns_of_versions_by_number_alone(self) -> None:
         self.assertIsNone(leftover_warning([]))
@@ -434,6 +457,33 @@ class DriveTest(unittest.TestCase):
                 self.assertEqual((ended, json.loads(out), cloud.used), (code, own, used))
                 self.assertTrue(out.isascii() and out.replace("\n", "").isprintable())
                 self.assertEqual("gcloud secrets versions destroy" in err, not cloud.destroys)
+
+    def test_an_output_nobody_could_read_is_never_a_success(self) -> None:
+        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(), EXIT_NOT_STARTED)
+        run = a_run()
+        own = {"execution_id": run.name, "command": "invite-admin"}
+        cloud = WithSecrets(run, payload=own)
+        options, arguments = parse(["--project", PROJECT, "--resume", run.name, "--version", "7"])
+        reader, writer = os.pipe()
+        os.close(reader)
+        # Closing it writes again what could not be, as Python does when it exits.
+        with (
+            open(writer, "w") as out,
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(drive(cloud, options, arguments), EXIT_UNKNOWN)
+        self.assertEqual(cloud.used, ["access 7", "destroy 7", "list"])
+
+    def test_a_fault_of_its_own_is_neither_a_refusal_nor_quoted(self) -> None:
+        class Faulty(WithSecrets):
+            def completed_run(self, _: str) -> Run:
+                raise RuntimeError("jo@example.com")
+
+        code, out, err = self.driven(Faulty(a_run()))
+        self.assertEqual((code, out), (EXIT_UNKNOWN, ""))
+        self.assertNotIn("jo@example.com", err)
 
     def test_nothing_else_is_shown_or_destroyed(self) -> None:
         run, lost = a_run(), a_run(succeeded=False)

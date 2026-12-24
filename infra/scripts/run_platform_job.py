@@ -31,6 +31,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -141,6 +142,14 @@ class Run:
     def has_output(self) -> bool:
         return JOBS[self.job] is not None
 
+    @property
+    def endings(self) -> list[str]:
+        """The events that can say how it ended."""
+        event = JOBS[self.job]
+        if self.succeeded:
+            return [] if event is None else [event]
+        return [*REFUSALS, FAILED]
+
 
 @dataclass(frozen=True)
 class Version:
@@ -172,6 +181,12 @@ def matching(pattern: re.Pattern[str], what: str) -> Callable[[str], str]:
     return check
 
 
+def a_job(value: str) -> str:
+    if value not in JOBS:
+        raise argparse.ArgumentTypeError("not a platform operator job")
+    return value
+
+
 def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
     """This script's options, and the job's own arguments, which follow `--`."""
     split = argv.index("--") if "--" in argv else len(argv)
@@ -201,8 +216,11 @@ def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
         type=matching(VERSION, "a version's number"),
         help="with --resume, the version of the secret to check for its output",
     )
-    parser.add_argument("job", nargs="?", choices=JOBS, metavar="JOB", help=", ".join(JOBS))
-    options = parser.parse_args(argv[:split])
+    parser.add_argument("job", nargs="?", type=a_job, metavar="JOB", help=", ".join(JOBS))
+    options, unknown = parser.parse_known_args(argv[:split])
+    if unknown:
+        # Not by name, as argparse would: one may be a value whose `--` was left out.
+        parser.error("not an option here: the job's own arguments follow --")
     if options.resume is not None:
         if options.job or arguments or options.prompt_email:
             parser.error("--resume starts nothing, so it takes no job, arguments or --prompt-email")
@@ -225,9 +243,10 @@ def unusable(arguments: Sequence[str]) -> str | None:
 
     gcloud reads them as YAML, which changes some characters that do not print.
     """
-    if {"-h", "--help"} & set(arguments):
-        return "a job asked for --help would succeed having done nothing"
     for position, argument in enumerate(arguments, 1):
+        # A job's parser takes -help, or any other word that begins -h, as -h.
+        if argument == "--help" or argument.startswith("-h"):
+            return "a job asked for help would succeed having done nothing"
         if not argument.isprintable():
             return f"argument {position} after -- holds a character that does not print"
     return None
@@ -276,7 +295,6 @@ def log_filter(project: str, region: str, run: Run) -> str:
     name, which `logged_event` allows for. gcloud reads one day back unless it is given a
     timestamp.
     """
-    messages = [JOBS[run.job]] if run.succeeded else [*REFUSALS, FAILED]
     clauses = [
         'resource.type="cloud_run_job"',
         f'resource.labels.project_id="{project}"',
@@ -285,7 +303,7 @@ def log_filter(project: str, region: str, run: Run) -> str:
         f'labels."run.googleapis.com/execution_name"="{run.name}"',
         'log_id("run.googleapis.com/stdout")',
         f'timestamp>="{(run.created - CLOCK_MARGIN).isoformat()}"',
-        "jsonPayload.message=(" + " OR ".join(f'"{message}"' for message in messages) + ")",
+        "jsonPayload.message=(" + " OR ".join(f'"{message}"' for message in run.endings) + ")",
     ]
     if run.succeeded:
         clauses.append(f'jsonPayload.execution_id="{run.name}"')
@@ -331,11 +349,11 @@ def timestamp(value: str) -> datetime:
 def enabled_versions(answer: Iterable[Mapping[str, Any]]) -> list[Version]:
     versions = []
     for version in answer:
-        name = VERSION_NAME.fullmatch(version["name"])
-        if name is None:
+        named = VERSION_NAME.fullmatch(version["name"])
+        if named is None:
             raise UnverifiedError("The list of versions is of another secret.")
         if version["state"] == "ENABLED":
-            versions.append(Version(name[1], timestamp(version["createTime"])))
+            versions.append(Version(named[1], timestamp(version["createTime"])))
     return versions
 
 
@@ -345,6 +363,8 @@ def logged_event(entries: Iterable[Mapping[str, Any]], run: Run) -> dict[str, An
     for entry in entries:
         event = entry["jsonPayload"]
         message = event["message"]
+        if message not in run.endings:
+            raise UnverifiedError("A log line of this run is not one its job writes.")
         early = message in EARLY_REFUSALS and "execution_id" not in event
         if not early and event.get("execution_id") != run.name:
             raise UnverifiedError("A log line of this run names another execution.")
@@ -372,8 +392,11 @@ def decide(
     refused = not run.succeeded and event is not None and event["message"] in REFUSALS
     if refused and event.get("code") != ALREADY_APPLIED:
         return Outcome.REFUSED, None
-    version = (asked or logged_version(event)) if run.has_output else None
-    return (Outcome.UNKNOWN if version is None else Outcome.OUTPUT), version
+    # A failed run's output is read only when the operator names its version.
+    version = asked or (logged_version(event) if run.succeeded else None)
+    if version is None or not run.has_output:
+        return Outcome.UNKNOWN, None
+    return Outcome.OUTPUT, version
 
 
 def reported(event: Mapping[str, Any]) -> str:
@@ -420,7 +443,8 @@ def verified_output(payload: bytes, run: Run) -> dict[str, Any]:
 def candidates(versions: Iterable[Version], run: Run) -> list[Version]:
     """The versions added while the run was going, any of which may be its output."""
     first = run.created - CLOCK_MARGIN
-    last = (run.completed or datetime.now(UTC)) + CLOCK_MARGIN
+    # Cloud Run may leave out when it completed, but not run it for longer than this.
+    last = (run.completed or run.created + timedelta(seconds=COMPLETION_SECONDS)) + CLOCK_MARGIN
     return [version for version in versions if first <= version.created <= last]
 
 
@@ -618,8 +642,8 @@ def start(cloud: Cloud, job: str, arguments: Sequence[str]) -> str:
         raise StopError(
             f"{reason} The job may still have started, so do not run it again until you have"
             f" looked:\n  gcloud run jobs executions list --project={cloud.project}"
-            f" --region={cloud.region} --job={job}\nPick up a run you find there with"
-            " --resume and its name.",
+            f" --region={cloud.region} --job={job}\nPick up one that you started, and"
+            " nobody else's, with --resume and its name.",
             EXIT_UNKNOWN,
         ) from None
     return name
@@ -633,23 +657,23 @@ def hand_over(cloud: Cloud, run: Run, version: str) -> int:
         say(f"Version {version} {error}. It was not shown or destroyed.")
         return EXIT_UNKNOWN
     except GcloudError as error:
-        say(f"{error} Version {version} is untouched. Try again with:")
+        say(f"{error} If version {version} was destroyed, its output is lost. If not, try again:")
         say(f"  {cloud.resume_command(run.name, version)}")
         return EXIT_UNKNOWN
     if not run.succeeded and run.job in DELIVERS_BEFORE_COMMIT:
         say("The run failed, and hands its link over before it commits: it may open nothing.")
     code = 0 if run.succeeded else EXIT_UNKNOWN
+    # From here nothing but a kill cuts this short: an output that is shown is destroyed.
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
     try:
         print(json.dumps(output, ensure_ascii=True, indent=2), flush=True)
     except OSError:
-        say("The output could not be printed.")
+        say("The output could not be printed, and is lost.")
         code = EXIT_UNKNOWN
-    except KeyboardInterrupt:
-        code = EXIT_INTERRUPTED
+        # Or Python fails to write it again as it exits, with a code of its own.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     finally:
-        # Nothing but a kill cuts this short: the output may have been seen.
-        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(number, signal.SIG_IGN)
         destroyed = cloud.destroy(version)
     if destroyed:
         say(f"Destroyed version {version}.")
@@ -726,6 +750,11 @@ def drive(cloud: Cloud, options: argparse.Namespace, arguments: Sequence[str]) -
         say(f"{str(error) or 'Interrupted.'} Pick the run up again with:")
         say(f"  {cloud.resume_command(name)}")
         return EXIT_INTERRUPTED if isinstance(error, KeyboardInterrupt) else EXIT_UNKNOWN
+    except Exception as error:
+        # A fault here, which Python would exit 1 for, as a refusal does, and might quote.
+        say(f"This script failed: {type(error).__name__}. A job may still have started.")
+        say("Find out before you run it again, and pick up a run that you started with --resume.")
+        return EXIT_UNKNOWN
 
 
 def interrupt(*_: object) -> NoReturn:
@@ -733,7 +762,14 @@ def interrupt(*_: object) -> NoReturn:
 
 
 def main() -> int:
+    if sys.stdout is None or sys.stderr is None:
+        # An output printed to a closed stdout would be destroyed unseen, with no error.
+        say("stdout and stderr must both be open. Nothing was started.")
+        return EXIT_NOT_STARTED
     options, arguments = parse(sys.argv[1:])
+    if shutil.which("gcloud") is None:
+        say("gcloud is not installed, or not on the PATH. Nothing was started.")
+        return EXIT_NOT_STARTED
     # As Ctrl-C does, so that an output already shown is still destroyed.
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, interrupt)

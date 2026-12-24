@@ -262,6 +262,16 @@ Audited at `ce42f6f51`:
 - **A job's arguments follow `--`** (agent), and `--prompt-email` asks for `--email`.
 - **A few tests run the wrapper's steps against a stand-in session** (agent), given directly
   and patching nothing, since what S2 and S4 forbid is a call that is made or not made.
+- **`dev` was read, and one grant made there and removed** (owner, asked during delivery).
+  The story promised no live change. The owner allowed `gcloud` for research and a permission
+  if one was needed to learn, removed after. The reads were lists, descriptions and the
+  project's IAM policy. The one change gave the operator account a time-bound
+  `roles/logging.viewer`, since removed, with the IAM bindings confirmed as they were before
+  (the runbook's _Changes made by hand_). It showed that a container's JSON line keeps its
+  `message` and other fields in `jsonPayload`, where the wrapper looks. No job was run.
+- **A run is not checked to be the operator's own** (agent). `--resume` hands over and destroys
+  the output of any run its operator can read, so the runbook says to resume only a run you
+  started. `STY-261` can show whether an execution names who started it.
 
 ### Contract for dependents
 
@@ -284,10 +294,10 @@ The rehearsal ran the real `gcloud` 595.0.0 against a local stand-in for Google'
 a container with no network. It is not kept in the repository. No platform job has run on
 Cloud Run.
 
-| Scenario | Held by                                                                                                                                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 ✅    | `infra/tests/test_run_platform_job.py` (`ParseTest`, `GivenToGcloudTest`); the rehearsal, with a prompted email, commas and an emoji sent whole, and a hostile `gcloud` configuration        |
-| S2 ✅    | The same file (`LoggedEventTest`, `DecideTest`, `ShownTest`, `DriveTest.test_an_output_is_shown_once_then_destroyed`); the rehearsal, with `SIGTERM`, `SIGHUP`, Ctrl-C and a closed `stdout` |
-| S3 ✅    | The same file (`DescribedRunTest`, `VersionsTest`, `DriveTest.test_nothing_else_is_shown_or_destroyed`); the rehearsal of a lost log line and `--resume` with `--version`                    |
-| S4 ✅    | The same file (`DriveTest.test_a_job_without_output_never_uses_the_secret`, `ShownTest`); the rehearsal, which counted no Secret Manager call for `roadmaps-disable-person` in any outcome   |
-| S5 ✅    | The runbook's _Run a platform operator job_, whose raw commands ran in the rehearsal as written; `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`                                  |
+| Scenario | Held by                                                                                                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/tests/test_run_platform_job.py` (`ParseTest`, `GivenToGcloudTest`); the rehearsal, with a prompted email, commas and an emoji sent whole, and a hostile `gcloud` configuration                                                                         |
+| S2 ✅    | The same file (`LoggedEventTest`, `DecideTest`, `ShownTest`, `DriveTest.test_an_output_is_shown_once_then_destroyed`, `DriveTest.test_an_output_nobody_could_read_is_never_a_success`); the rehearsal, with `SIGTERM`, `SIGHUP`, Ctrl-C and a closed `stdout` |
+| S3 ✅    | The same file (`DescribedRunTest`, `VersionsTest`, `DriveTest.test_nothing_else_is_shown_or_destroyed`); the rehearsal of a lost log line and `--resume` with `--version`                                                                                     |
+| S4 ✅    | The same file (`DriveTest.test_a_job_without_output_never_uses_the_secret`, `ShownTest`); the rehearsal, which counted no Secret Manager call for `roadmaps-disable-person` in any outcome                                                                    |
+| S5 ✅    | The runbook's _Run a platform operator job_, whose raw commands ran in the rehearsal as written; `pnpm infra:verify`, `pnpm repo:test` and `pnpm test:docs`                                                                                                   |

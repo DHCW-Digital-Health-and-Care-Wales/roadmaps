@@ -1438,7 +1438,7 @@ operators_). Each does one thing, records it in the platform audit log and canno
 another command. They exist in `pre-prod` once `STY-260` is applied, and `STY-261` proves
 them there. Run one through
 [`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py), which needs
-Python 3.11 and a signed-in `gcloud`:
+Python 3.11 or later and a signed-in `gcloud`:
 
 | Job                          | Its arguments                                                               | Output                            |
 | ---------------------------- | --------------------------------------------------------------------------- | --------------------------------- |
@@ -1453,12 +1453,11 @@ Python 3.11 and a signed-in `gcloud`:
 Each also takes `--reason`, which is kept for good: give a ticket's reference, never personal
 data. The one provider to invite with is `google`.
 
-**What the operator needs**, expiring within two hours: `run.jobs.get`, `run.jobs.run`,
-`run.jobs.runWithOverrides`, `run.executions.get` and `run.executions.list`, and to read the
-project's logs. The
-three jobs with an output also need to list, read and destroy versions of
-`platform-operator-output`, and nothing else in Secret Manager. The other four need no right
-to any secret, so grant none.
+**What the operator needs**, granted by the owner to expire within two hours: `run.jobs.get`,
+`run.jobs.run`, `run.jobs.runWithOverrides`, `run.executions.get`, `run.executions.list`, and
+`logging.logEntries.list` to read the project's logs. The three jobs with an output also need
+to list, read and destroy versions of `platform-operator-output`, and nothing else in Secret
+Manager. The other four need no right to any secret, so grant none.
 
 ### Start a job
 
@@ -1469,15 +1468,16 @@ infra/scripts/run_platform_job.py --project "$PROJECT_ID" --prompt-email \
   roadmaps-invite-admin -- --tenant-slug demo --provider google
 ```
 
-`--prompt-email` asks for the job's `--email`, which keeps the address out of the shell's
-history and the list of running processes. It still reaches Cloud Run with the other
+`--prompt-email` asks for the job's `--email`, which keeps the email address out of the
+shell's history and the list of running processes. It still reaches Cloud Run with the other
 arguments. The region is `europe-west2` unless `--region` names another.
 
 The script prints the execution's name, waits up to 15 minutes for it to finish, and prints
 its output to the terminal once. It destroys the output's secret version straight after, so
 pass a link on privately, then clear the terminal, and never send the output to a file or a
-ticket. It warns before and after the run of any other version still enabled, by number alone:
-someone's run may be going, or their output may have been left behind.
+ticket. For the three jobs with an output, it also warns before and after the run of any other
+version still enabled, by number alone: someone's run may be going, or their output may have
+been left behind.
 
 | Exit code | What it means                                                                      |
 | --------- | ---------------------------------------------------------------------------------- |
@@ -1493,23 +1493,25 @@ someone's run may be going, or their output may have been left behind.
 The script shows a refusal's codes and names, and never a value. `gcloud`'s own errors can
 quote one, so it gives only their status, such as `PERMISSION_DENIED`.
 
-| Shown                                          | What to do                                                                 |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| `platform.invalid_arguments`                   | Correct the options it names                                               |
-| `settings.invalid`                             | The job's own set-up is wrong. Stop, and check the last apply              |
-| `tenant.not_found`, `person.not_found`         | Check the address, or the ID. A lookup that finds nobody is still recorded |
-| `tenant.slug_taken`                            | Choose another address, unless your own earlier run took it                |
-| `invitation.already_pending`                   | Revoke the open invitation first, unless your own earlier run made it      |
-| `invitation.none_open`, `identity.not_found`   | There is nothing to end, or your own earlier run ended it                  |
-| `person.ambiguous`, `identity.ambiguous`       | More than one matches. Look the person up, then use `--person-id`          |
-| `person.access_changed`                        | Their access changed meanwhile. Look them up, then try again               |
-| `identity.sole_remaining`                      | It is their only way in. Run the job that `instead` names                  |
-| `platform.failed`, `execution.already_applied` | The change may have been made: [recover the run](#recover-a-run)           |
+| Shown                                          | What to do                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `platform.invalid_arguments`                   | Correct the options it names                                                                         |
+| `settings.invalid`                             | The job's own set-up is wrong. Stop, and check the last apply                                        |
+| `tenant.not_found`, `person.not_found`         | Check the tenant's slug, and the email address or ID. A lookup that finds nobody is still recorded   |
+| `tenant.slug_taken`                            | Choose another slug, unless your own earlier run took it                                             |
+| `invitation.already_pending`                   | Revoke the open invitation first, unless your own earlier run made it                                |
+| `invitation.none_open`, `identity.not_found`   | There is nothing to end, or your own earlier run ended it                                            |
+| `person.ambiguous`                             | More than one person matches. Look them up, then use `--person-id`                                   |
+| `identity.ambiguous`                           | They have several identities from that provider, and no job can choose one. Stop, and tell the owner |
+| `person.access_changed`                        | Their access changed meanwhile. Look them up, then try again                                         |
+| `identity.sole_remaining`                      | It is their only way in. Run the job that `instead` names                                            |
+| `platform.failed`, `execution.already_applied` | The change may have been made: [recover the run](#recover-a-run)                                     |
+| `platform.failed` with `OutputTooLargeError`   | The lookup was recorded, but its output was too large. Look each person up by `--person-id`          |
 
 **A job can run twice when you asked once.** `gcloud` sends a request again if Google's
 answer is lost, and names only the last run. The second run cannot make the change again, but
 its refusal can hide that the first one worked. If a refusal surprises you, list the job's
-executions and resume the earlier one:
+executions and resume the earlier one, if you are the one it was run by:
 
 ```sh
 gcloud run jobs executions list --project="$PROJECT_ID" --region="$REGION" --job="$JOB"
@@ -1518,7 +1520,8 @@ gcloud run jobs executions list --project="$PROJECT_ID" --region="$REGION" --job
 ### Recover a run
 
 Never run a job again to find out what became of it. Pick the run up by its execution's name,
-which starts nothing:
+which starts nothing. Do so only for a run you started, since it shows and destroys the output
+that another operator is waiting for:
 
 ```sh
 infra/scripts/run_platform_job.py --project "$PROJECT_ID" --resume "$EXECUTION"
@@ -1532,17 +1535,26 @@ version named, and prints and destroys it only if it says that this run wrote it
 infra/scripts/run_platform_job.py --project "$PROJECT_ID" --resume "$EXECUTION" --version "$VERSION"
 ```
 
-A failed run still exits `3` after that. `roadmaps-create-tenant` and `roadmaps-invite-admin`
-hand their link over before they commit, so a link from a failed run may open nothing. Open
-it to see, before you pass it on or run the job again. The other jobs have no output to
-recover: look the person up, or ask a tenant's Admin which invitations are open.
+A failed run still exits `3` after that. What to do next depends on the job:
+
+- **`roadmaps-create-tenant` and `roadmaps-invite-admin`** hand their link over before they
+  commit, so a link from a failed run may open nothing. Open it to see, without signing in,
+  before you pass it on or run the job again. If it opens nothing, or the output is lost, run
+  `roadmaps-revoke-invitation` for that tenant and email address, which may answer
+  `invitation.none_open`, then `roadmaps-invite-admin`. If either answers `tenant.not_found`,
+  the tenant was never made, so create it again.
+- **`roadmaps-lookup-person`** changes nothing, so run it again.
+- **The four jobs with no output**: look the person up, or ask the tenant's Admin which
+  invitations are open.
 
 ### Without the script
 
-The same steps by hand, for when the script itself fails. Keep `gcloud` from writing what you
-type, or the output, to its log files:
+The same steps by hand, for when the script itself fails. Use a new shell and close it after.
+Keep the shell from saving what you type to its history, and `gcloud` from writing that or the
+output to its log files:
 
 ```sh
+unset HISTFILE
 export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_LOG_HTTP=false CLOUDSDK_CORE_VERBOSITY=error
 ```
 
@@ -1572,31 +1584,39 @@ export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_LOG_HTTP=false CLOUDSD
 
    ```sh
    gcloud run jobs executions describe "$EXECUTION" --project="$PROJECT_ID" \
-     --region="$REGION" --format='json(metadata.labels,status.conditions,status.completionTime)'
+     --region="$REGION" --format='json(metadata.labels,metadata.creationTimestamp,status.conditions,status.completionTime)'
    ```
 
-3. **Read how it ended.** The filter must give a time, or `gcloud` looks back one day only:
+3. **Read how it ended.** Give the filter the run's `creationTimestamp`, or `gcloud` looks
+   back one day only:
 
    ```sh
    gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$JOB\"
      AND resource.labels.location=\"$REGION\"
      AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION\"
-     AND log_id(\"run.googleapis.com/stdout\") AND timestamp>=\"<when it started>\"" \
+     AND log_id(\"run.googleapis.com/stdout\") AND timestamp>=\"<creationTimestamp>\"" \
      --project="$PROJECT_ID" --format='json(jsonPayload)'
    ```
 
 4. **Only for the three jobs with an output**, read the version its `secret_version` names,
-   never another. If the log names none, list the versions and compare when each was added:
+   never another. If the log names none, list the versions, and consider only one added between
+   the run's `creationTimestamp` and its `completionTime`:
 
    ```sh
    gcloud secrets versions list platform-operator-output --project="$PROJECT_ID" \
      --filter='state=ENABLED' --format='table(name.basename(),createTime)'
    gcloud secrets versions access --project="$PROJECT_ID" \
-     --secret=platform-operator-output -- "$VERSION"
+     --secret=platform-operator-output -- "$VERSION" |
+     python3 -c 'import json, sys
+   output = json.load(sys.stdin)
+   own = [output["execution_id"], output["command"]] == sys.argv[1:]
+   print(json.dumps(output, indent=2) if own else "Not from this run.")' \
+     "$EXECUTION" "${JOB#roadmaps-}"
    ```
 
-   `execution_id` must be this execution, and `command` the job's name without `roadmaps-`.
-   If either differs it is someone else's: do not use it or destroy it, and tell them.
+   That shows an output only if its `execution_id` is this execution and its `command` is the
+   job's name without `roadmaps-`. Otherwise it is someone else's: do not destroy it, and tell
+   them.
 
 5. **Destroy it**, which cannot be undone:
 
@@ -2035,9 +2055,9 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
-- **2026-12-23, `dev`**, an agent, for the owner (`STY-270`): gave the operator account
-  time-bound `roles/logging.viewer` to read how a JSON line reaches Cloud Logging, then
-  removed it and confirmed that the project's IAM bindings matched those before.
+- **2026-12-23, `dev`**, an agent, with the owner's permission (`STY-270`): gave the operator
+  account time-bound `roles/logging.viewer` to read how a JSON line reaches Cloud Logging,
+  then removed it and confirmed that the project's IAM bindings matched those before.
 
 - **2026-12-17, `pre-prod` and `prod`**, the owner and an agent (`STY-240` D5):
   - Created `$PROJECT_ID-bootstrap-state` in `europe-west2` (uniform bucket-level access,

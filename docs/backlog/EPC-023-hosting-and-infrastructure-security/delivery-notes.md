@@ -27,6 +27,10 @@ need beyond it.
 - **`gcloud` repeats a request whose answer is lost**, up to five times, a `POST` included,
   and has no setting to stop it (`STY-270`). Before a story runs one that must not happen
   twice, decide what a second one would do.
+- **`infra/scripts/run_platform_job.py` holds the platform jobs' contract**: their names,
+  success events, options, refusal events, output fields and the two that hand a link over
+  before they commit. A change to any of these in `apps/api/src/roadmaps_api/platform/` or in
+  Terraform changes its `JOBS`, `NAMED_SETTINGS`, `REFUSALS` or `DELIVERS_BEFORE_COMMIT` with it.
 - **Cloud Run checks a template without changing the service**: a v2 `services.patch`
   with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.
 - **Mocked Terraform tests pass with a dependency missing**: in `infra/envs/pre-prod/`,

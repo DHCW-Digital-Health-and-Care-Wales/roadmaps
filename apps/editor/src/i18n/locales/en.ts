@@ -1708,6 +1708,9 @@ export const en = {
       tooLong: "Use {{max, number}} characters or fewer",
       /** A tag added or renamed longer than a tag may hold (STY-155 S2). */
       tagTooLong: "Use {{max, number}} characters or fewer in each tag",
+      /** A tag added or renamed that holds a character no one can see (CHO-080). */
+      tagInvisibleCharacter:
+        "A tag you added or renamed has a hidden character. Remove that tag and type it again.",
       /** The choices that leave a roadmap in no family or category (STY-028). */
       noFamily: "No family",
       noCategory: "No category",
@@ -2396,6 +2399,9 @@ export const en = {
         save: "Save changes",
         errors: {
           blank: "Enter a name",
+          /** The name holds a character no one can see, often from pasted text (CHO-080). */
+          "invisible-character":
+            "This name has a hidden character. Clear the name and type it again.",
           taken: "Another family has this name",
           invalid: "Enter a colour like #00796b",
         },

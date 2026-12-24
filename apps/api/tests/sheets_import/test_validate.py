@@ -521,3 +521,59 @@ def test_the_example_spreadsheet_validates_clean() -> None:
         "Single Record",
         "Medicines & Diagnostics",
     ]
+
+
+# CHO-080 S3: a list's or a tag's name holding a character that cannot be seen.
+UNSEEN: Final = "text.invisible_character"
+
+
+def test_a_listed_family_s_name_that_cannot_be_seen_is_warned_of_and_still_planned() -> None:
+    validation = run(
+        [{"Sheet": "A", "Family ID": "f1", "Family": "Single\u202eRecord", "Colour": "#12a3c9"}],
+        families=[
+            {"ID": "f1", "Name": "Single\u202eRecord", "Name (cy)": "", "Colour": "#12a3c9"},
+            {"ID": "f2", "Name": "Seen", "Name (cy)": "\u200b", "Colour": "#12a3c9"},
+        ],
+    )
+
+    assert validation.quarantined == ()
+    assert warnings_of(validation) == [
+        ("Families", 2, "Name", UNSEEN),
+        ("Families", 3, "Name (cy)", UNSEEN),
+        ("Roadmaps", 2, "Family", UNSEEN),
+    ]
+    assert [f.context for f in validation.warnings if f.reason == UNSEEN] == [
+        "Single\u202eRecord",
+        "\u200b",
+        "Single\u202eRecord",
+    ]
+    assert only_roadmap(validation).family_key is not None
+
+
+def test_a_derived_family_s_and_a_tag_s_name_that_cannot_be_seen_are_warned_of() -> None:
+    validation = run(
+        [{"Sheet": "A", "Family": "Seen", "Family (cy)": "Gwel\u00adir", "Colour": "#12a3c9"}],
+        {
+            "A": [
+                {**ITEM, "Labels": "Can\u200bcer, Carers", "Labels (cy)": "Canser, Gofalwyr\u0001"}
+            ]
+        },
+    )
+
+    assert validation.quarantined == ()
+    assert warnings_of(validation) == [
+        ("Roadmaps", 2, "Family (cy)", UNSEEN),
+        ("A", 2, "Labels", UNSEEN),
+        ("A", 2, "Labels (cy)", UNSEEN),
+    ]
+    assert [tag.name.en for tag in validation.plan.tags] == ["Can\u200bcer", "Carers"]
+
+
+def test_white_space_an_edit_would_collapse_and_emoji_are_not_warned_of() -> None:
+    name = "Single\t \nRecord\ufeff\u00a0\U0001f469\u200d\u2695\ufe0f"
+    validation = run(
+        [{"Sheet": "A", "Family": name, "Colour": "#12a3c9"}],
+        {"A": [{**ITEM, "Labels": "Patient\t\ufeffFlow, &"}]},
+    )
+
+    assert (validation.quarantined, warnings_of(validation)) == ((), [])

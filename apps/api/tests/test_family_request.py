@@ -1,10 +1,12 @@
-"""CHO-077 S1: how `POST …/families` and `PATCH …/families/{familyId}` read a name.
+"""CHO-077 S1, CHO-080 S1: how `POST …/families` and `PATCH …/families/{familyId}` read a name.
 
 The models alone, with no app or database: a new name, English and Welsh, and a rename's
 new English name are trimmed with each inner run of white space one space, and bounded
-once collapsed; a rename's base stays trimmed only (D2); and each refusal of a new family's
-or a change's shape at its location. That the routes answer with what the models keep, and
-a refusal as a `422` that echoes nothing, is `tests/integration/test_family_writes.py`'s.
+once collapsed, and refused with a character that cannot be seen (`test_list_names.py` has
+the cases); a rename's base stays trimmed only (CHO-077 D2, CHO-080 D2); and each refusal of
+a new family's or a change's shape at its location. That the routes answer with what the
+models keep, and a refusal as a `422` that echoes nothing, is
+`tests/integration/test_family_writes.py`'s.
 """
 
 from collections.abc import Callable
@@ -43,8 +45,6 @@ COLLAPSED: Final = [
     # Line breaks, form feed and vertical tab collapse as the editor's `\s` does.
     pytest.param("Single\r\n\f\v\u2028Record", "Single Record", id="other white space"),
     pytest.param("\ufeffSingle\ufeff", "Single", id="byte order marks"),
-    # Not ECMAScript white space, so kept as sent, as the editor keeps it.
-    pytest.param("Single\u0085Record", "Single\u0085Record", id="next line"),
     # 301 code points as sent, 300 once its space run is collapsed.
     pytest.param("x" * 150 + "  " + "x" * 149, "x" * 150 + " " + "x" * 149, id="bounded"),
 ]
@@ -67,10 +67,10 @@ def test_a_rename_s_new_english_name_is_collapsed_as_a_new_name_is(sent: str, ke
 
 @pytest.mark.parametrize(
     "base",
-    ["Single  Record", "Single\t\tRecord", "Single\u00a0 Record"],
-    ids=["spaces", "tabs", "a no-break space"],
+    ["Single  Record", "Single\t\tRecord", "Single\u00a0 Record", "Single\u202e\u0085Record"],
+    ids=["spaces", "tabs", "a no-break space", "characters that cannot be seen"],
 )
-def test_a_rename_s_base_keeps_its_inner_white_space(base: str) -> None:
+def test_a_rename_s_base_is_kept_as_stored_but_for_its_outer_white_space(base: str) -> None:
     name_en = _rename(f"\u3000{base} ", "Single Record").name_en
 
     assert name_en is not None
@@ -88,6 +88,8 @@ def test_a_rename_s_base_keeps_its_inner_white_space(base: str) -> None:
         # Storability is checked before white space is collapsed.
         ({"en": "Single \u0000 \t Record"}, ("name", "en"), "text_not_storable"),
         ({"en": "Name", "cy": "Cofnod\ud800"}, ("name", "cy"), "text_not_storable"),
+        ({"en": "Single\u202eRecord"}, ("name", "en"), "text_invisible_character"),
+        ({"en": "Name", "cy": "\u200b"}, ("name", "cy"), "text_invisible_character"),
     ],
     ids=[
         "a name blank once collapsed",
@@ -97,6 +99,8 @@ def test_a_rename_s_base_keeps_its_inner_white_space(base: str) -> None:
         "a NUL",
         "a NUL among white space",
         "an unpaired surrogate",
+        "a character that cannot be seen",
+        "a Welsh name that cannot be seen",
     ],
 )
 def test_a_new_name_out_of_bounds_is_refused_at_its_location(
@@ -111,10 +115,22 @@ def test_a_new_name_out_of_bounds_is_refused_at_its_location(
         ("Single Record", " \t\u00a0 ", ("nameEn", "value"), "too_short"),
         ("Single Record", "v " * 150 + "v", ("nameEn", "value"), "too_long"),
         ("Single Record", "Single \u0000 Record", ("nameEn", "value"), "text_not_storable"),
+        (
+            "Single Record",
+            "Single\u200bRecord",
+            ("nameEn", "value"),
+            "text_invisible_character",
+        ),
         # The base is bounded trimmed, as it was sent: never collapsed under its bound.
         ("b  " * 100 + "b", "Single Record", ("nameEn", "base"), "too_long"),
     ],
-    ids=["a value blank", "a value too long", "a NUL in the value", "a base too long"],
+    ids=[
+        "a value blank",
+        "a value too long",
+        "a NUL in the value",
+        "a character that cannot be seen in the value",
+        "a base too long",
+    ],
 )
 def test_a_rename_out_of_bounds_is_refused_at_its_location(
     base: str, value: str, loc: tuple[str | int, ...], error_type: str

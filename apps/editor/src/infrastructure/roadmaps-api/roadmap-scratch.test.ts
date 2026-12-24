@@ -200,6 +200,38 @@ describe("privateScratchWrite (STY-225 S1, STY-186 D2, D9–D10)", () => {
     expect(written.resolvedTags).toEqual([resolved])
   })
 
+  it("refuses to name a new tag with a character that cannot be seen, but sends a listed one by its ID (CHO-080 D5)", () => {
+    const listed: ScratchTag = { id: PATIENTS, en: "Pati\u200bents", cy: "" }
+    const write = (value: string, pendingTags: readonly ScratchTag[] = []) =>
+      privateScratchWrite({
+        changes: {
+          ...NO_CHANGES,
+          items: [
+            {
+              item: PROXY,
+              position: 0,
+              fields: { tags: { base: "Carers", value } },
+            },
+          ],
+        },
+        baseRevision: 7,
+        expectedVersion: null,
+        pendingTags,
+        resolvedTags: [listed],
+      })
+
+    const { request } = write(listed.en)
+    expect(request.items?.[0]?.fields.tagIds?.value).toEqual([PATIENTS])
+    expect(request.newTags).toEqual([])
+
+    expect(() => write("Sta\u202eff")).toThrow(AppError)
+    expect(() =>
+      write("Staff", [
+        { id: scratchTestId("e7"), en: "Staff", cy: "Sta\u202eff" },
+      ]),
+    ).toThrow(AppError)
+  })
+
   it("refuses unsendable local state before any request is sent", () => {
     expect(() =>
       privateScratchWrite({

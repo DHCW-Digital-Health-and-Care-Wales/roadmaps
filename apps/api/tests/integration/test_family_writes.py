@@ -872,9 +872,14 @@ def test_two_families_with_one_name_race_and_the_second_answers_name_taken(
             ["body", "name", "en"],
             "text_not_storable",
         ),
+        (
+            {"name": {"en": f"{SUBMITTED}\u202eCare"}},
+            ["body", "name", "en"],
+            "text_invisible_character",
+        ),
         ({SUBMITTED: 1}, ["body"], "extra_forbidden"),
     ],
-    ids=["a NUL", "an unknown key"],
+    ids=["a NUL", "a character that cannot be seen", "an unknown key"],
 )
 def test_an_invalid_new_family_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     send: Send,

@@ -118,7 +118,10 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     })
   })
 
-  it("rejects a blank tag name before sending any POST /tags request", async () => {
+  it.each([
+    ["a blank tag name", "   "],
+    ["a tag name with a character that cannot be seen", "Val\u200bid"],
+  ])("rejects %s before sending any POST /tags request", async (_case, en) => {
     let calls = 0
     server.use(
       http.post(TAGS_PATH, () => {
@@ -134,7 +137,7 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     await expect(
       scratch.resolveTags([
         { id: scratchTestId("86"), en: "Valid" },
-        { id: scratchTestId("87"), en: "   " },
+        { id: scratchTestId("87"), en },
       ]),
     ).rejects.toThrow()
     expect(calls).toBe(0)

@@ -785,6 +785,59 @@ describe("What the Tags field keeps (STY-037, review round 1)", () => {
   })
 })
 
+describe("A tag with a character that cannot be seen (CHO-080 S2)", () => {
+  const HIDDEN = "Can\u200bcer"
+  const REFUSED =
+    "Error: A tag you added or renamed has a hidden character. Remove that tag and type it again."
+  const shown = [
+    createTestRoadmapItem("Screening", {
+      id: "item-1",
+      tags: tagged(HIDDEN, "Patients"),
+    }),
+    createTestRoadmapItem("New idea", { id: "item-2" }),
+  ]
+
+  it("lets the item keep it, but not have another renamed to one", async () => {
+    const { user } = await renderPage({ shown })
+    const { field } = await openTags(user, "Screening")
+    await addTag(user, field, "Carers")
+    await confirmItemEdit(user)
+    expect(tagsLineOf("Screening")).toBe(`${HIDDEN}, Patients, Carers`)
+
+    const again = await openTags(user, "Screening")
+    await user.click(
+      again.field.getByRole("button", { name: "Rename Patients" }),
+    )
+    const name = again.field.getByRole("textbox", { name: "Rename Patients" })
+    await expectOpeningFocus(() => name)
+    await user.type(name, "\u202e{Enter}")
+    await user.click(again.form.getByRole("button", { name: "Done" }))
+
+    const button = again.form.getByRole("button", { name: "Close tags" })
+    expect(button).toHaveAccessibleDescription(REFUSED)
+    expect(button).toHaveFocus()
+  })
+
+  it("refuses it on an item without it, though another item has it, naming length first", async () => {
+    const { user } = await renderPage({ shown })
+    const { form, field } = await openTags(user, "New idea")
+    await user.click(
+      field.getByRole("button", { name: `Add ${HIDDEN}, on 1 other item` }),
+    )
+    const done = form.getByRole("button", { name: "Done" })
+    await user.click(done)
+    const button = form.getByRole("button", { name: "Close tags" })
+    expect(button).toHaveAccessibleDescription(REFUSED)
+
+    await addTag(user, field, "a".repeat(101))
+    await user.click(done)
+    expect(button).toHaveAccessibleDescription(
+      "Error: Use 100 characters or fewer in each tag",
+    )
+    expect(screen.queryByText(/unpublished change/)).toBeNull()
+  })
+})
+
 describe("An item with Welsh tags (STY-037 S20, S22)", () => {
   const NOTICE =
     "These tags have Welsh versions, so they can't be changed here yet."

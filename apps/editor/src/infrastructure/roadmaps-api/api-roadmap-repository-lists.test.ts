@@ -397,6 +397,22 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     })
   })
 
+  it("sends a colour alone for a family whose stored name could not be given now (CHO-080 D5)", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      HttpResponse.json(FAMILIES[0]),
+    )
+    const stored = {
+      ...SINGLE_RECORD,
+      name: { en: "Single\u200bRecord", cy: "" },
+    }
+
+    await repositoryFor().changeFamily(changeOf({ colour: "#00796b" }, stored))
+
+    expect(sent[0]?.body).toEqual({
+      colour: { base: "#12a3c9", value: "#00796b" },
+    })
+  })
+
   it("names its family as one encoded path segment", async () => {
     const sent = answerFamilyWrite(
       "patch",

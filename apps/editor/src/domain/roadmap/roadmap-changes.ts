@@ -1,3 +1,5 @@
+import { collapseWhiteSpace } from "@/lib/text"
+
 import { detailsValue } from "./item-details"
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
@@ -198,17 +200,12 @@ export function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
   return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
-/** A tag name as the API stores it: inner runs of white space collapsed and trimmed. */
-export function collapseTagName(name: string): string {
-  return name.replace(/\s+/g, " ").trim()
-}
-
 /**
  * Case-folded, whitespace-collapsed key for deduplicating scratch tag identities
  * across syncs (STY-186 D9, D10; matches the API's `name.en.lower()` uniqueness check).
  */
 export function tagNameKey(name: string): string {
-  return collapseTagName(name).toLowerCase()
+  return collapseWhiteSpace(name).toLowerCase()
 }
 
 /**

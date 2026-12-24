@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { collapseWhiteSpace } from "@/lib/text"
 
 import { WrittenText } from "../components/content-text"
 import { useWritten } from "../hooks/use-content"
@@ -265,7 +266,7 @@ function TagsEditor({
     focusControl(rowsRef, "rename", index)
   }
 
-  const typed = draft.adding.replace(/\s+/g, " ").trim()
+  const typed = collapseWhiteSpace(draft.adding)
   const offered = offeredTags(inUse, tags, draft.adding)
   const anyOffered = offeredTags(inUse, tags, "").length > 0
   const message = said?.message

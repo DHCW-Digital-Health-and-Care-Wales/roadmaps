@@ -3,7 +3,10 @@
  * database holds its columns to, in code points as PostgreSQL's `char_length` counts
  * them, of the text trimmed as an edit keeps it. Checked by every form in both data
  * sources, ahead of the move to the API (EPC-028); the API's refusal stays the backstop.
+ * `tagNameProblem` judges a tag's name whole, by its length and then its characters.
  */
+
+import { collapseWhiteSpace, isVisibleText } from "@/lib/text"
 
 import {
   type EditableItemField,
@@ -61,6 +64,18 @@ export function tooLong(text: string, max: number): boolean {
 /** Whether any tag of `value`, a `tagsValue`, holds more than `TAG_MAX_LENGTH` code points. */
 export function tagsTooLong(value: string): boolean {
   return tagsOf(value).some((tag) => tooLong(tag, TAG_MAX_LENGTH))
+}
+
+/**
+ * Why `name`, not blank, can't be a new tag's or a tag's new name; `null` when it can. Its
+ * length is judged first, as the API does, but trimmed like every other field's, where the
+ * API collapses its inner white space before it counts (CHO-080).
+ */
+export function tagNameProblem(
+  name: string,
+): "too-long" | "invisible-character" | null {
+  if (tooLong(name, TAG_MAX_LENGTH)) return "too-long"
+  return isVisibleText(collapseWhiteSpace(name)) ? null : "invisible-character"
 }
 
 /**

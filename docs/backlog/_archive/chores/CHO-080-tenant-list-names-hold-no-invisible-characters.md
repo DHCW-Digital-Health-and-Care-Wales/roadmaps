@@ -1,10 +1,10 @@
 # CHO-080: A tenant list's name holds no character that cannot be seen
 
-- **Status**: Proposed — refuse `Cc`, non-emoji `Cf` (keeping `U+200D` ZWJ between non-`C`/`Z` characters and the three RGI UK subdivision flags) and names with no `L`/`N`/`P`/`S` character across all four tenant lists via shared `wire.VISIBLE_TEXT`, with editor checks and non-blocking Sheets-import warnings (D1–D7)
+- **Status**: Done
 - **Type**: Chore
 - **Area**: API + Domain + Features/UI + i18n (en + cy)
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [CHO-077](../_archive/chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md) (Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [CHO-077](CHO-077-collapse-internal-whitespace-on-family-and-list-names.md) (Done)
 - **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, ADR-017 §The contract with the editor
 - **Delivered**: _(PR link in merge history)_
 
@@ -85,7 +85,7 @@ At `f172066c` (the `CHO-077` head) and re-verified at `7fe800e6c`:
 - **D4** (owner, 2026-12-19, grilling R1 #2): Because the service is not yet live, pre-existing stored data and legacy compatibility (such as pre-existing stored scratches answering `409 scratch.unreadable` on an invalid `newTags` entry, or `POST /tags` refusing an invalid name before matching) are not blockers and no backfill is required. At production cut-over, any `VISIBLE_TEXT` warning reported by `roadmaps-import-sheets` (especially on an imported tag, since tags have no rename route yet and tags picked from `tagsInUse` travel by name through `newTags` / `POST /tags`) must be resolved in the spreadsheet before the live import.
 - **D5** (agent, 2026-12-19, grilling R1–R2, following `CHO-077` D2 and `STY-155` S2): Keep untouched stored family names unblocked on colour-only edits by sharing `changedFamilyFields`'s untouched-name check across `useFamilyInputCheck`/`ChangeFamilyForm` and `ApiRoadmapRepository.changeFamily`; place editor tag validation in `EditForm` (`fieldError`, after `tagTooLong`, exempting `kept` tags already on the item — not `tagsInUse`, which still travel by name through `newTags`/`POST /tags`) with programming-error guards in `roadmap-scratch.ts` and `api-roadmap-scratch-repository.ts`; keep bounded ASCII-escaped `context` on S3 importer warnings (`report.py` keeps it off stdout/stderr); hold API/editor parity with a shared cross-language vector fixture.
 - **D6** (owner, 2026-12-19, Round 1 review follow-up #1a, adopting Opus & Fable P2/P3): Refine D1's `VISIBLE_TEXT` rule to refuse all remaining `Cc`, all remaining `Cf` except `U+200D` (ZWJ) strictly between two non-`C`/non-`Z` code points and the three RGI UK subdivision flags (`🏴󠁧󠁢󠁷󠁬󠁳󠁿`, `🏴󠁧󠁢󠁳󠁣󠁴󠁿`, `🏴󠁧󠁢󠁥󠁮󠁧󠁿`), and any value lacking at least one `L`, `N`, `P` or `S` code point. Closes bidi overrides (`U+202A`–`U+202E`, `U+2066`–`U+2069`), `U+200B`/`U+00AD` look-alikes, hidden `U+E0020`–`U+E007E` tag payloads and `Mn`/`Cn`/`Co`-only blank names natively on Python 3.15 and ES2023 TypeScript while keeping every RGI emoji allowed.
-- **D7** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D1–D3): Updates D1–D2's forward reference to `STY-243`: [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) adds immutable ASCII `organisations.key` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, `<= 64`, replacing `organisationId()` for `?org=…`), and [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (split from it, 2026-12-24) renames `code` to optional bilingual `abbreviation` (`{ en, cy } | null`) and promotes `shortName` to bilingual (`{ en, cy }`), closing `STY-243` Q4 as moot. On `STY-243` writes, `wire.VISIBLE_TEXT` applies to `name.{en,cy}`, `shortName.{en,cy}` and `abbreviation.{en,cy}` (each `PATCH` `base` remains trimmed-only without `VISIBLE_TEXT`).
+- **D7** (owner, 2026-12-20 & 2026-12-21, `DEF-065` grilling D1–D3): Updates D1–D2's forward reference to `STY-243`: [DEF-065](../../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) adds immutable ASCII `organisations.key` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, `<= 64`, replacing `organisationId()` for `?org=…`), and [STY-272](../../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (split from it, 2026-12-24) renames `code` to optional bilingual `abbreviation` (`{ en, cy } | null`) and promotes `shortName` to bilingual (`{ en, cy }`), closing `STY-243` Q4 as moot. On `STY-243` writes, `wire.VISIBLE_TEXT` applies to `name.{en,cy}`, `shortName.{en,cy}` and `abbreviation.{en,cy}` (each `PATCH` `base` remains trimmed-only without `VISIBLE_TEXT`).
 - **D8** (owner, 2026-12-21, `STY-243` grilling R1 #2a & R2 #1a, with Opus): Refines S1 and D2's forward references to `STY-242` and `STY-243` — (1) `organisation.abbreviation.{en,cy}` on `POST` and changed `PATCH` `.value` halves runs `COLLAPSED_TEXT` (`STORED_TEXT` → `COLLAPSED_TEXT` → `Field(1..32)` → `VISIBLE_TEXT`), closing multi-space/NBSP visual-duplicate collisions and embedded `U+2028`/`U+2029` line breaks so every single-line field across all four tenant lists runs one uniform normalisation pipeline; (2) per `STY-242` D9 / `STY-243` D9–D10, S1's `"family nameCy"` and D2's `"nullable nameCy.base"` references read paired `name.{base,value}.{en,cy}` (and `shortName`/`abbreviation` on `PATCH /organisations`), with `PATCH` `.base` halves and any untouched `.value` half equal to `.base` (compared trimmed-only) staying free of `COLLAPSED_TEXT` and `VISIBLE_TEXT` so single-language edits never fail on legacy stored text in the other language (D5). Changes: S1, D2 (forward references to `STY-242`/`STY-243`).
 
 ## Out of scope
@@ -95,3 +95,44 @@ At `f172066c` (the `CHO-077` head) and re-verified at `7fe800e6c`:
 - Residual accepted edge cases under D6's stdlib-native rule: a bare `U+200D` (ZWJ) placed strictly between two non-`C`/non-`Z` characters (e.g. `"a\u200db"`), embedded invisible `Mn` (`U+034F` CGJ, variation selectors `U+FE00`–`U+FE0F` / `U+E0100`–`U+E01EF`, `U+180B`–`U+180F`, `U+17B4`–`U+17B5`), `Cn` (`U+2065`, `U+FFFF`) and `Co` (`U+E000`) characters inside a visible name (Python stdlib lacks `Default_Ignorable_Code_Point`), non-`Cc`/`Cf` blank lookalikes in `L`/`S` (`U+3164`/`U+115F` Hangul fillers, `U+2800` Braille Pattern Blank), and any future non-UK RGI subdivision flag if Unicode adds one — accepted to avoid a third-party Python `emoji` dependency and an ES2024 target bump.
 - NFC/NFD composed-vs-decomposed accent normalisation (would alter written bytes / public-site contract), and minor Unicode-table version lag in older user browsers (API stays authoritative).
 - Collapsing stored family names inside `roadmaps-import-sheets` (pre-existing gap predating this chore; `CHO-080` collapses only for its warning check).
+
+## Delivery
+
+### Departures
+
+- **S2, where the editor's rule lives** (agent): `isVisibleText` (`apps/editor/src/lib/text.ts`)
+  is the twin of `is_visible_text` (`apps/api/src/roadmaps_api/text.py`), which
+  `wire.VISIBLE_TEXT` and the importer share. `tagNameProblem` (`field-length.ts`) puts a
+  tag's length before it, so `EditForm` judges its tags there and a Tags field no longer takes
+  a `maxLength`.
+- **S2, an untouched family name** (agent): `checkFamilyInput` takes the family being changed,
+  as read, in place of its ID. A name typed as it holds it is never judged, though it is still
+  compared with other families' names.
+- **S2, length** (agent, as `CHO-077`): `checkFamilyInput` holds no length bound, since the
+  form's input caps a name, so the editor runs the vectors on a tag's name alone.
+- **S2, the tag error names no tag** (agent): it says a tag added or renamed is at fault,
+  not which, as `tagTooLong` does. Only a tag touched since the form opened can be.
+- **CI** (agent): `fixtures/list-names/` runs the editor's and the API's jobs (ADR-007's
+  CHO-080 amendment).
+- **S3, one finding per cell** (agent, `RowFindings`): a `Labels` cell with several such tags
+  is one warning, naming the first, so a cleaned sheet is validated again.
+
+### Contract for dependents
+
+- **A category or organisation write route** gets the rule with `wire.ListNameRequest` or
+  `wire.ListNameValue`; any other field of a list takes `VISIBLE_TEXT` last, after
+  `COLLAPSED_TEXT` and its `Field` bound. A `base` never takes it (D2).
+- **A list form in the editor** calls `isVisibleText` on the name as
+  `collapseWhiteSpace` gives it, only on a half that was changed (D5).
+- **What is written changes** (both modes): a new or changed family name, and an added or
+  renamed tag, that breaks the rule is refused, as the root `README.md`'s _What the editor
+  writes_ states. What the public site reads keeps its shape.
+- **The rule's cases** are `fixtures/list-names/vectors.json`, which both sides test.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `apps/api/tests/test_list_names.py` (every vector, on a list's name); `test_family_request.py`, `test_tag_request.py` and `test_scratch_payload.py` (each field, the check order and a base kept as stored); `tests/integration/test_family_writes.py` (a `422` that echoes nothing)                                                                                                            |
+| S2 ✅    | `apps/editor/src/domain/roadmap/list-names.test.ts` (every vector, on a tag's name); `family-changes.test.ts`, `families-page.test.tsx` and `api-roadmap-repository-lists.test.ts` (the error, and a colour-only change); `roadmap-detail-page-tags.test.tsx` (kept, added, renamed and offered tags); `roadmap-scratch.test.ts` and `api-roadmap-scratch-repository-save.test.ts` (the guards) |
+| S3 ✅    | `apps/api/tests/sheets_import/test_validate.py` (_CHO-080 S3_); `docs/operations/replacing-google-sheets.md` (step 7)                                                                                                                                                                                                                                                                           |

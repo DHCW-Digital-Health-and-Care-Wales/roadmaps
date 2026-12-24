@@ -119,6 +119,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-076](chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list (EPC-026) | Done |
 | [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md) | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026) | Done |
 | [CHO-079](chores/CHO-079-strip-faithful-fake-api-and-align-testing-rules.md) | Strip the faithful API fake and align repository and E2E testing rules with the real API | Done |
+| [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) | Refuse `Cc`, non-emoji `Cf` and non-`L`/`N`/`P`/`S` blank names across all four lists via `wire.VISIBLE_TEXT`, allowing RGI emojis (EPC-026) | Done |
 | [CHO-081](chores/CHO-081-non-product-skill-and-local-script-tests-earn-their-keep.md) | Non-product skill and local-script tests earn their keep | Done |
 | [CHO-083](chores/CHO-083-api-seeder-helper-self-tests-and-unit-suites-drop-bloat-and-cartesian-repeats.md) | API seeder, script fake, helper self-tests and unit suites drop bloat and Cartesian repeats | Done |
 | [CHO-084](chores/CHO-084-api-database-integration-suites-drop-raw-sql-checks-column-copies-and-grant-loops.md) | API database integration suites drop raw-SQL CHECKs, static column copies and redundant grant loops | Done |

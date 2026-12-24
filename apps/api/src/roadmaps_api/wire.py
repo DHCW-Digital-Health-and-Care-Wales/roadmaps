@@ -26,7 +26,7 @@ from roadmaps_api.models import (
     TAG_NAME_FORBIDDEN_PATTERN,
     TAG_NAME_MAX_LENGTH,
 )
-from roadmaps_api.text import collapse_white_space, is_storable, trim
+from roadmaps_api.text import collapse_white_space, is_storable, is_visible_text, trim
 
 # A 422 lists at most this many errors (`validation_error` in `errors.py`, ADR-020
 # _DEF-040 amendments_).
@@ -174,13 +174,23 @@ def collapsed_text(value: str) -> str:
     return trim(collapse_white_space(value))
 
 
+def visible_text(value: str) -> str:
+    """The text as collapsed, or `text_invisible_character` for any a reader cannot see."""
+    if not is_visible_text(value):
+        error_type = "text_invisible_character"
+        raise PydanticCustomError(error_type, "The text holds a character that cannot be seen.")
+    return value
+
+
 # A field placing a `Field` bound after any of these is bounded in code points, once
 # trimmed for `REQUEST_TEXT` or collapsed for `COLLAPSED_TEXT`, answering `too_short` or
 # `too_long`. `STORED_TEXT` keeps text as sent, for a value compared with one stored as it
-# was read.
+# was read. `VISIBLE_TEXT` comes last, after `COLLAPSED_TEXT` and the bound, so that text blank
+# or too long says so first (CHO-080).
 REQUEST_TEXT: Final = AfterValidator(request_text)
 STORED_TEXT: Final = AfterValidator(stored_text)
 COLLAPSED_TEXT: Final = AfterValidator(collapsed_text)
+VISIBLE_TEXT: Final = AfterValidator(visible_text)
 
 # A list's name and a roadmap's title, each as its column holds it.
 LOCALISED_TEXT_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
@@ -208,9 +218,14 @@ class LocalisedTextRequest(ApiRequestModel):
 
 
 # A tenant list's name: storable, then collapsed and bounded as its column holds it
-# (CHO-077), as a tag's is beside its own separator rule (`TagNameValue` below).
+# (CHO-077), with no character that cannot be seen (CHO-080), as a tag's is beside its own
+# separator rule (`TagNameValue` below).
 ListNameValue = Annotated[
-    str, STORED_TEXT, COLLAPSED_TEXT, Field(min_length=1, max_length=LIST_NAME_MAX_LENGTH)
+    str,
+    STORED_TEXT,
+    COLLAPSED_TEXT,
+    Field(min_length=1, max_length=LIST_NAME_MAX_LENGTH),
+    VISIBLE_TEXT,
 ]
 
 
@@ -218,7 +233,8 @@ class ListNameRequest(ApiRequestModel):
     """A tenant list's name: English always, Welsh optional (absent or `null`).
 
     Each trimmed with each inner run of white space one space, as the editor keeps a
-    name, non-blank and at most 300 code points once collapsed.
+    name, non-blank and at most 300 code points once collapsed, with no character that
+    cannot be seen but those an emoji is spelt with.
     """
 
     en: ListNameValue
@@ -239,14 +255,16 @@ def _without_tag_separators(value: str) -> str:
     return value
 
 
-# Storable, with no separator, then collapsed and bounded as `tags.name_*` holds it
-# (STY-144 D2, D4; shared with `scratch_payload.py` per STY-183 D6).
+# Storable, with no separator, then collapsed and bounded as `tags.name_*` holds it, with no
+# character that cannot be seen (STY-144 D2, D4, CHO-080; shared with `scratch_payload.py`
+# per STY-183 D6).
 TagNameValue = Annotated[
     str,
     STORED_TEXT,
     AfterValidator(_without_tag_separators),
     COLLAPSED_TEXT,
     Field(min_length=1, max_length=TAG_NAME_MAX_LENGTH),
+    VISIBLE_TEXT,
 ]
 
 

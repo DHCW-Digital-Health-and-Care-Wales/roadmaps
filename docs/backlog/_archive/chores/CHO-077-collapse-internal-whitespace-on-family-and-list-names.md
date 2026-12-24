@@ -104,7 +104,7 @@ At commit `1af5178b`:
   `"Single Record"` beside a stored `"Single  Record"` is not refused by the API (no
   backfill, out of scope); the editor's `nameKey` refuses it before sending.
 - Whether a list's name refuses control and format characters is
-  [CHO-080](../../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)'s
+  [CHO-080](CHO-080-tenant-list-names-hold-no-invisible-characters.md)'s
   question.
 - `FakeRoadmapsApi` reads a family body as the API does (`readNewFamily`,
   `readFamilyChange` in `tests/fixtures/roadmaps-api/scratch-request.ts`): storable, then

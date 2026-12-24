@@ -28,7 +28,7 @@
     (immutable `organisations.key`) and its split
     [STY-272](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
     (optional bilingual `abbreviation`, bilingual `shortName`),
-    [CHO-080](../backlog/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
+    [CHO-080](../backlog/_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
     and [CHO-082](../backlog/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
     (`200`-entry cap across active and retired entries).
   - Binding ADRs: `ADR-002`, `ADR-005`, `ADR-008`, `ADR-010`, `ADR-013`, `ADR-014`,

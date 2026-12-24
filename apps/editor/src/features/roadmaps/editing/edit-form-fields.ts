@@ -41,7 +41,9 @@ export interface EditFormField<F extends string> {
   /**
    * An item's tags (STY-037), edited in a `TagsField`, which opens on request: the
    * field's value holds them as `tagsValue` gives them, with whatever is half done in
-   * the field kept. `inUse` are the tags the roadmap's other items carry, to offer.
+   * the field kept. `inUse` are the tags the roadmap's other items carry, to offer. A
+   * tag the field did not open with is held to `tagNameProblem`: confirming one it
+   * refuses keeps the form open.
    */
   tags?: { inUse: readonly TagInUse[] }
   /**
@@ -52,10 +54,9 @@ export interface EditFormField<F extends string> {
    */
   details?: { asListed: readonly DetailLine[] }
   /**
-   * The most code points the field's value may hold, trimmed, or with `tags` each tag
-   * (STY-155 S2): confirming a value changed past it keeps the form open, with an error
-   * that names the bound. One left as it opened is no edit, so it never does, and
-   * neither does a tag the field opened with.
+   * The most code points the field's value may hold, trimmed (STY-155 S2): confirming a
+   * value changed past it keeps the form open, with an error that names the bound. One
+   * left as it opened is no edit, so it never does.
    */
   maxLength?: number
   /** Held at its value, as while its options are read. */
@@ -80,6 +81,7 @@ export type FieldError =
   | "placementRequired"
   | "dateInFuture"
   | "dateInvalid"
+  | "tagInvisibleCharacter"
   | { kind: "tooLong" | "tagTooLong"; max: number }
 
 /** Why a field that must hold a value keeps the form open while it holds none. */

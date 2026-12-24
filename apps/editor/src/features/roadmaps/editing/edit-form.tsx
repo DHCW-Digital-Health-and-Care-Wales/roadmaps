@@ -16,7 +16,11 @@ import {
   DialogForm,
 } from "@/components/ui/dialog"
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
-import { tooLong } from "@/domain/roadmap/field-length"
+import {
+  TAG_MAX_LENGTH,
+  tagNameProblem,
+  tooLong,
+} from "@/domain/roadmap/field-length"
 import { tagsOf } from "@/domain/roadmap/roadmap-changes"
 
 import { EditFormFieldRow } from "./edit-form-field-row"
@@ -75,12 +79,21 @@ function lengthError<F extends string>(
 ): FieldError | null {
   const max = field.maxLength
   if (max === undefined || value === opened) return null
-  if (!field.tags) return tooLong(value, max) ? { kind: "tooLong", max } : null
+  return tooLong(value, max) ? { kind: "tooLong", max } : null
+}
+
+/** What is wrong with the tags of `value` the field did not open with, length first. */
+function tagsError(value: string, opened: string): FieldError | null {
   const kept = new Set(tagsOf(opened))
-  const hasLongAddedTag = tagsOf(value).some(
-    (tag) => !kept.has(tag) && tooLong(tag, max),
-  )
-  return hasLongAddedTag ? { kind: "tagTooLong", max } : null
+  const problems = tagsOf(value)
+    .filter((tag) => !kept.has(tag))
+    .map(tagNameProblem)
+  if (problems.includes("too-long")) {
+    return { kind: "tagTooLong", max: TAG_MAX_LENGTH }
+  }
+  return problems.includes("invisible-character")
+    ? "tagInvisibleCharacter"
+    : null
 }
 
 function dateError(
@@ -99,12 +112,12 @@ function dateError(
 
 /**
  * What keeps `field` from being confirmed with `value`, trimmed: a required field with
- * nothing in it, text changed from `opened` to more than its `maxLength`, a tag more
- * than it that the field did not open with, a date the browser couldn't read (a
- * half-typed one reads as none), or a date changed from `opened` to one after today. A
- * value left as it opened is no edit, so one already too long, or a date already after
- * today, never holds up the other fields; a form that adds opens on nothing held, so
- * gives `opened` as `""`.
+ * nothing in it, text changed from `opened` to more than its `maxLength`, a tag the
+ * field did not open with that is too long or holds a character that cannot be seen
+ * (CHO-080), a date the browser couldn't read (a half-typed one reads as none), or a date
+ * changed from `opened` to one after today. A value left as it opened is no edit, so one
+ * already too long, or a date already after today, never holds up the other fields; a form
+ * that adds opens on nothing held, so gives `opened` as `""`.
  */
 function fieldError<F extends string>(
   field: EditFormField<F>,
@@ -115,6 +128,7 @@ function fieldError<F extends string>(
   }: { value: string; opened: string; badInput: boolean },
 ): FieldError | null {
   if (field.required && value === "") return field.required
+  if (field.tags) return tagsError(value, opened)
   const length = lengthError(field, value, opened)
   if (length) return length
   return field.date ? dateError(field.date, value, opened, badInput) : null
@@ -130,10 +144,10 @@ function fieldError<F extends string>(
  * this one too, over an item with nothing in it (STY-046): its buttons are named for
  * adding, and a note says when the item is published. Its first focus, Escape and
  * closing are the dialog's (`FormDialog`). A field that is `required` holds a value, as
- * a title does, a date is a real one and not after today, and text is no longer than its
- * field may hold (STY-155 S2): confirming otherwise keeps the form open with an error
- * linked to each field, focusing the first. Writes nothing; the caller keeps the values
- * pending.
+ * a title does, a date is a real one and not after today, text is no longer than its
+ * field may hold (STY-155 S2), and a tag added or renamed holds no character that cannot
+ * be seen (CHO-080): confirming otherwise keeps the form open with an error linked to each
+ * field, focusing the first. Writes nothing; the caller keeps the values pending.
  */
 export function EditForm<F extends string>({
   fields,

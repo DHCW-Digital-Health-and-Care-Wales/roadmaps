@@ -48,6 +48,7 @@ from review_operator_audit_logs import (
     run_status,
     summary,
     truncated,
+    warnings_of,
 )
 
 OPERATOR = "operator@example.com"
@@ -228,14 +229,19 @@ class DiscoveryTest(unittest.TestCase):
         for state, told in (
             ({}, []),
             ({"createTime": before, "updateTime": before, "lifecycleState": "ACTIVE"}, []),
-            ({"createTime": after, "updateTime": after}, ["created 2026-01-01T13:00:00Z"]),
-            ({"createTime": before, "updateTime": after}, ["last changed 2026-01-01T13:00:00Z"]),
+            (
+                {"createTime": "2026-01-01T10:00:00Z", "updateTime": after},
+                [
+                    "2026-01-01T10:00:00Z, after --start",
+                    "last changed 2026-01-01T13:00:00Z, after --end",
+                ],
+            ),
             ({"lifecycleState": "DELETE_REQUESTED"}, ["its state is DELETE_REQUESTED"]),
         ):
             with self.subTest(state=state):
                 (listed,) = self.listed("global/buckets/a")
                 (bucket,) = every_bucket(lambda _, page={"buckets": [listed | state]}: page)
-                said = cautions(bucket, START)
+                said = cautions(BucketReview(bucket), START, END)
                 self.assertEqual(len(said), len(told))
                 for caution, expected in zip(said, told, strict=True):
                     self.assertIn(expected, caution)
@@ -342,7 +348,9 @@ class DescribedTest(unittest.TestCase):
         during, later = a_call(**change), a_call(**change, time="2026-01-01T12:00:00Z")
         self.assertEqual((during.later, later.later), (False, True))
         self.assertIn("after --end", *later.highlights)
-        self.assertEqual(run_status([a_review(later)]), NO_PRINCIPAL_ENTRIES)
+        review = a_review(later)
+        self.assertEqual(run_status([review]), NO_PRINCIPAL_ENTRIES)
+        self.assertEqual((review.buckets[0].entries, review.buckets[0].later_changes), (0, 1))
 
 
 class CredentialsTest(unittest.TestCase):
@@ -370,16 +378,16 @@ class StatusTest(unittest.TestCase):
         self.assertIsNotNone(expired(DEFAULT, START, START + timedelta(days=30, seconds=1)))
 
     def test_one_entry_past_the_limit_is_cut_short(self) -> None:
-        times = ["2026-01-01T09:30:00Z", "2026-01-01T10:00:00.123456789Z"]
-        self.assertIsNone(truncated(times, 2, START, END))
-        # Two windows that meet, the first of which holds no more than the limit.
+        times = [f"2026-01-01T09:{minute}:00.123456789Z" for minute in (10, 20, 30, 40)]
+        self.assertIsNone(truncated(times, 4, START, END))
+        # Two windows that meet, with room in the first for Logging changes after it.
         self.assertIn(
-            "--start 2026-01-01T09:00:00Z --end 2026-01-01T10:00:00.123456Z, then"
-            " --start 2026-01-01T10:00:00.123456Z --end 2026-01-01T12:00:00Z",
-            truncated(times, 1, START, END) or "",
+            "--start 2026-01-01T09:00:00Z --end 2026-01-01T09:30:00.123456Z, then"
+            " --start 2026-01-01T09:30:00.123456Z --end 2026-01-01T12:00:00Z",
+            truncated(times, 3, START, END) or "",
         )
-        # All at one moment, or the last one after the window: no two windows would part them.
-        for together in (["2026-01-01T09:00:00Z"] * 2, [times[0], "2026-01-01T12:00:00Z"]):
+        # All at one moment, or most of them after the window: no two windows would part them.
+        for together in ([times[0]] * 2, [times[0], "2026-01-01T12:00:00Z"]):
             self.assertIn("raise --limit", truncated(together, 1, START, END) or "")
 
     def test_anything_unread_outranks_finding_nobody(self) -> None:
@@ -485,16 +493,40 @@ class WrittenTest(unittest.TestCase):
                 "status": EXPIRED,
                 "problems": {EXPIRED: "why"},
                 "entries": 1,
+                "later_logging_changes": 0,
                 "principal_entries": 1,
                 "file": "a-file.json",
             },
         )
+
+    def test_warns_of_what_could_make_a_whole_review_mislead(self) -> None:
+        delete = "google.logging.v2.LoggingServiceV2.DeleteLog"
+        later = a_call(method=delete, service="logging.googleapis.com", time="2026-01-01T13:00:00Z")
+        nobody = {"reviewing_account": COLLEAGUE, "impersonated_service_account": None}
+        for reviewer, calls, started, told in (
+            (nobody, [a_call()], NOW, []),
+            (nobody, [a_call()], END + timedelta(minutes=59), ["under an hour ago"]),
+            ({**nobody, "reviewing_account": OPERATOR.upper()}, [], NOW, ["the principal's own"]),
+            (
+                {**nobody, "impersonated_service_account": OPERATOR},
+                [],
+                NOW,
+                ["the principal's own"],
+            ),
+            (nobody, [later, later], NOW, [f"2 Logging changes after --end ({delete})"]),
+        ):
+            with self.subTest(told=told):
+                said = warnings_of(self.options, reviewer, [a_review(*calls)], started)
+                self.assertEqual(len(said), len(told))
+                for warning, expected in zip(said, told, strict=True):
+                    self.assertIn(expected, warning)
 
     def test_only_its_owner_can_read_the_bundle_and_nothing_is_overwritten(self) -> None:
         bundle = Bundle(self.out)
         digest = bundle.write("a.json", b"[]")
         self.assertEqual(digest, hashlib.sha256(b"[]").hexdigest())
         self.assertEqual(bundle.digests, {"a.json": digest})
+        self.assertEqual([path.name for path in self.out.iterdir()], ["a.json"])
         self.assertEqual(self.out.stat().st_mode & 0o777, 0o700)
         self.assertEqual((self.out / "a.json").stat().st_mode & 0o777, 0o600)
         with self.assertRaises(FileExistsError):

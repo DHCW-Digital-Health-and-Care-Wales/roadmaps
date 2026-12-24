@@ -1352,22 +1352,25 @@ after that.
    It finds the folders and organisation above each project and every log bucket in each, and
    collects all that the operator did, themselves or through a service account, with everyone
    else's changes and refusals, and every change to Logging since. Whoever can read only what
-   is above the projects names it instead, with `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION"`.
+   is above the projects names it instead, with `--folder "$FOLDER_ID"` or
+   `--organization "$ORGANIZATION"`. It reads only what is above a project today, so if one has
+   moved since the session, name the folder it was in too.
 
 3. **Act on how it ended:**
 
-   | Exit code | Status                 | What to do                                                                                                                                                                                                                                 |
-   | --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | `0`       | `COMPLETE`             | Every bucket was read whole. (Also `NO_PRINCIPAL_ENTRIES`, where you allowed it.) Read `summary.txt`: this says nothing about whether the entries are as they should be                                                                    |
-   | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives. `EXPIRED` entries are gone: record the gap. If there is no `manifest.json`, it stopped: delete the directory and collect again |
-   | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                                                                                                      |
-   | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries`                                                                           |
-   | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                                                                                                        |
+   | Exit code | Status                 | What to do                                                                                                                                                                                                                                                                   |
+   | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `0`       | `COMPLETE`             | Every bucket was read whole. (Also `NO_PRINCIPAL_ENTRIES`, where you allowed it.) Read `summary.txt`: this says nothing about whether the entries are as they should be                                                                                                      |
+   | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives, or raise `--limit` if it says so. `EXPIRED` entries are gone: record the gap. If there is no `manifest.json`, it stopped: delete the directory and collect again |
+   | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                                                                                                                                        |
+   | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries`                                                                                                             |
+   | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                                                                                                                                          |
 
 4. **Review `summary.txt`**. Follow up each warning, and each Logging change after the
-   session: either can mean that entries were destroyed before you collected them. The last
-   section lists what no such review can show.
-   The entries themselves are in one JSON file for each bucket.
+   session: either can mean that entries were destroyed before you collected them. A bucket
+   the session itself created has its `CreateBucket` among the session's entries, and one
+   made again has it among the later changes. The last section lists what no such review can
+   show. The entries themselves are in one JSON file for each bucket.
 5. **Move the directory to DHCW's private governance record** with the SHA-256 of
    `manifest.json` that the script printed, then delete it from the host. It holds
    colleagues' addresses. `manifest.json` holds the SHA-256 of every other file.

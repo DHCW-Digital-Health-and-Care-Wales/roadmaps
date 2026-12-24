@@ -196,10 +196,10 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
   delete a log or bucket, or shorten its retention, after `--end` and before anybody
   collects, and the rest would still read as `COMPLETE`. So the one filter also collects every
   Admin Activity entry of `logging.googleapis.com` from `--end` until the collection. They
-  have a highlight of their own and are in no other count. A bucket created or changed after
-  `--start`, or not `ACTIVE`, is a warning and not `INCOMPLETE`: `STY-264`'s own session made
-  `pre-prod`'s `audit-logs` bucket. A bucket with restricted fields is `FAILED`, since Google
-  leaves them out without saying so.
+  have a highlight and a count of their own, are in no other, and are a warning. A bucket
+  created or changed after `--start`, or not `ACTIVE`, is a warning and not `INCOMPLETE`:
+  `STY-264`'s own session made `pre-prod`'s `audit-logs` bucket. A bucket with restricted
+  fields is `FAILED`, since Google leaves them out without saying so.
 
 ## Out of scope
 

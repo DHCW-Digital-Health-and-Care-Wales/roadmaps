@@ -28,6 +28,7 @@ infra/tests/test_review_operator_audit_logs.py.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import http.client
 import json
@@ -86,6 +87,7 @@ HIGHLIGHTS = (IAM_CHANGES, KEYS_CREATED, AUDIT_CHANGES, REFUSALS, DELEGATED, LAT
 
 BLIND_SPOTS = """\
 What this review cannot show:
+- Anything before --start, or after --end but Logging changes that had arrived.
 - Successful Data Access under another principal, unless it names the principal as delegating.
 - Entries an exclusion dropped before storage, or a sink sent to a bucket not listed above.
 - Entries deleted since, with their log or bucket or under a shorter retention: only the
@@ -94,7 +96,7 @@ What this review cannot show:
 - Principals Google redacts: a refused read may name nobody, and be under Other principals.
 - Calls a Google service made for the principal that name them only as the original caller.
 - Google Workspace sign-ins and group membership changes, and billing accounts.
-- What was above a project before it was moved.
+- What was above a project or folder before it was moved.
 - What is above a folder named with --folder, unless a --project under it was named too.
 - Projects that were not named."""
 
@@ -154,6 +156,15 @@ class BucketReview:
     @property
     def status(self) -> str:
         return "+".join(self.problems) or "OK"
+
+    @property
+    def later_changes(self) -> int:
+        return sum(call.later for call in self.calls)
+
+    @property
+    def entries(self) -> int:
+        """Those of the session's window."""
+        return len(self.calls) - self.later_changes
 
     @property
     def principal_entries(self) -> int:
@@ -412,8 +423,9 @@ def truncated(times: Sequence[str], limit: int, start: datetime, end: datetime) 
     """Why the oldest entries, one more than --limit of them, are not all there are."""
     if len(times) <= limit:
         return None
-    split = timestamp(times[-1])
-    if not start < split < end:
+    # Half way, which leaves both windows room for the later Logging changes each collects.
+    split = timestamp(times[(limit + 1) // 2])
+    if not timestamp(times[0]) < split < end:
         return f"more than {limit} entries, which no two windows would part: raise --limit"
     return (
         f"more than {limit} entries: review --start {written(start)} --end {written(split)}, then"
@@ -421,19 +433,42 @@ def truncated(times: Sequence[str], limit: int, start: datetime, end: datetime) 
     )
 
 
-def cautions(bucket: Bucket, start: datetime) -> list[str]:
-    """What a reviewer should ask about a bucket that was read whole."""
+def cautions(found: BucketReview, start: datetime, end: datetime) -> list[str]:
+    """What a reviewer should ask about a bucket, however whole its entries look."""
+    bucket = found.bucket
     told = []
-    if bucket.created and bucket.created > start:
-        told.append(
-            f"created {written(bucket.created)}, after --start: one of its name may have been"
-            " deleted, with its entries"
-        )
-    elif bucket.updated and bucket.updated > start:
-        told.append(f"last changed {written(bucket.updated)}, after --start")
+    for moment, happened in (
+        (bucket.created, "created (was there one of its name before, with entries?)"),
+        (bucket.updated, "last changed"),
+    ):
+        if moment and moment > start:
+            after = "--end" if moment >= end else "--start"
+            told.append(f"{happened} {written(moment)}, after {after}")
     if bucket.lifecycle != "ACTIVE":
         told.append(f"its state is {bucket.lifecycle}")
+    if later := Counter(call.method for call in found.calls if call.later):
+        methods = ", ".join(sorted(later))
+        told.append(f"{later.total()} Logging changes after --end ({methods})")
     return told
+
+
+def warnings_of(
+    options: argparse.Namespace,
+    reviewer: Mapping[str, Any],
+    reviews: Iterable[ScopeReview],
+    started: datetime,
+) -> list[str]:
+    warnings = []
+    if options.end > started - INGESTION_LAG:
+        warnings.append("--end is under an hour ago: some entries may not have arrived yet")
+    accounts = (reviewer["reviewing_account"], reviewer["impersonated_service_account"])
+    if options.principal.casefold() in {account.casefold() for account in accounts if account}:
+        warnings.append("the reviewing account is the principal's own")
+    for review in reviews:
+        for found in review.buckets:
+            where = f"{review.scope.name} {found.bucket.location}/{found.bucket.id}"
+            warnings += [f"{where}: {told}" for told in cautions(found, options.start, options.end)]
+    return warnings
 
 
 def principal_entries(reviews: Iterable[ScopeReview]) -> int:
@@ -479,7 +514,8 @@ def summary(
         for found in review.buckets:
             lines.append(
                 f"    {found.bucket.location}/{found.bucket.id}: {found.status},"
-                f" {len(found.calls)} entries, {found.principal_entries} name the principal"
+                f" {found.entries} entries, {found.principal_entries} name the principal;"
+                f" {found.later_changes} later Logging changes"
             )
             lines += [f"      {name}: {why}" for name, why in found.problems.items()]
     for title, by_principal in (("The principal's entries", True), ("Other principals", False)):
@@ -565,7 +601,8 @@ def manifest(
                         "restricted_fields": list(found.bucket.restricted_fields),
                         "status": found.status,
                         "problems": found.problems,
-                        "entries": len(found.calls),
+                        "entries": found.entries,
+                        "later_logging_changes": found.later_changes,
                         "principal_entries": found.principal_entries,
                         "file": found.file,
                     }
@@ -590,10 +627,14 @@ class Bundle:
             raise RefusedError(f"--out-dir could not be made: {error.strerror}.") from None
 
     def write(self, name: str, content: bytes) -> str:
-        """Its SHA-256. Refuses to write over a file."""
-        descriptor = os.open(self.directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        """Its SHA-256. The file appears under its name only once whole, and over no other."""
+        path, part = self.directory / name, self.directory / f"{name}.part"
+        if os.path.lexists(path):
+            raise FileExistsError(errno.EEXIST, "two files would have one name")
+        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with open(descriptor, "wb") as file:
             file.write(content)
+        part.rename(path)
         self.digests[name] = hashlib.sha256(content).hexdigest()
         return self.digests[name]
 
@@ -739,20 +780,14 @@ def collect(
     options: argparse.Namespace, reviewer: Mapping[str, Any], bundle: Bundle, started: datetime
 ) -> str:
     """The run's status, once the whole bundle is written."""
-    warnings = []
-    if options.end > started - INGESTION_LAG:
-        warnings.append("--end is under an hour ago: some entries may not have arrived yet")
-    if reviewer["reviewing_account"].casefold() == options.principal.casefold():
-        warnings.append("the reviewing account is the principal's own")
     reviews = scopes_to_review(options)
     for review in reviews:
         say(printable(f"Reading {review.scope.name}"))
         find_buckets(review)
         for found in review.buckets:
             review_bucket(review.scope, found, options, bundle)
-            where = f"{review.scope.name} {found.bucket.location}/{found.bucket.id}"
-            warnings += [f"{where}: {told}" for told in cautions(found.bucket, options.start)]
     status = run_status(reviews)
+    warnings = warnings_of(options, reviewer, reviews, started)
     bundle.write("summary.txt", summary(status, options, reviews, warnings).encode())
     recorded = manifest(status, options, reviews, warnings, bundle.digests, reviewer)
     bundle.write("manifest.json", json.dumps(recorded, indent=2).encode() + b"\n")
@@ -775,6 +810,9 @@ def show(bundle: Bundle) -> None:
 
 
 def main() -> int:
+    if None in (sys.stdout, sys.stderr):
+        say("stdout and stderr must both be open. Nothing was written.")
+        return EXIT_REFUSED
     started = datetime.now(UTC)
     options = parse(sys.argv[1:], started)
     if shutil.which("gcloud") is None:

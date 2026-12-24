@@ -1248,7 +1248,7 @@ def test_a_refusal_s_line_holds_nothing_the_caller_sent_and_a_missing_resource_w
     authz_app: FastAPI, authz_data: AuthzFixture, lines: Lines
 ) -> None:
     families = "/api/v1/tenants/{tenantSlug}/families"
-    roadmap = "/api/v1/tenants/{}/roadmaps/{}"
+    items = "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"
     _set_principal(authz_app, authz_data.admin_a)
     with TestClient(authz_app) as client:
         # `Lines` fails on the planted value in any line: here a malformed slug, one in
@@ -1267,9 +1267,12 @@ def test_a_refusal_s_line_holds_nothing_the_caller_sent_and_a_missing_resource_w
         assert str(authz_data.tenant_b_id) not in str(logged)
 
         # A member's own tenant holds no such roadmap: a missing resource, no refusal.
-        response = client.get(roadmap.format(authz_data.tenant_a_slug, uuid.uuid4()))
+        response = client.get(
+            items.format(tenantSlug=authz_data.tenant_a_slug, roadmapId=uuid.uuid4())
+        )
         assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
-        assert security_events(lines.read(), "authz.refused") == []
+        # Its access line alone, naming the route: the service answered, not the router.
+        assert [(line["message"], line["route"]) for line in lines.read()] == [("request", items)]
 
 
 def test_every_non_get_route_refuses_missing_same_origin_proof(

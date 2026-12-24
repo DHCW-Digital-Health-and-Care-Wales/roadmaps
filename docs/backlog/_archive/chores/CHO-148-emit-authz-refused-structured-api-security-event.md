@@ -115,7 +115,8 @@ no raw slug, path or personal data reaches any emitted JSON line under non-local
 - **For `STY-268`**: a malformed slug, an unknown tenant and a tenant the person is not in
   all log `not_a_member`, with no `tenant_id`. `object_forbidden` also covers a caller whose
   role changed during their write, and a tenant Admin acting on a platform-issued
-  invitation. An unknown stored permission logs `authz.unknown_permission` alone.
+  invitation. An unknown stored permission logs `authz.unknown_permission` alone. A line's
+  `person_id` names whose session was used, not who meant the request (`STY-268` D11).
 - **Not logged**: a `404` a service answers after the policy admitted the caller, such as a
   retired roadmap, or a membership ended during the write.
 - `redeem_invitation` is recreated by `0029_redemption_new_person`, its body `0022`'s but
@@ -127,5 +128,5 @@ no raw slug, path or personal data reaches any emitted JSON line under non-local
 | Scenario | Held by |
 | --- | --- |
 | S1 ✅ | `test_authorisation.py`: the role-by-route matrix compares each call's exact `authz.refused` lines, over every route and principal; the person-assertion sweep does so for `409`; one test plants caller values and reads a missing roadmap |
-| S2 ✅ | `test_invitation_redemption.py`: a first redemption through the real callback logs `platform.person_created` once, and a promotion logs none; its SQL tests select the five original columns |
+| S2 ✅ | `test_invitation_redemption.py`: a first redemption through the real callback logs `platform.person_created` once, and a promotion logs none; its SQL tests select the five original columns; `test_auth.py`: an ordinary sign-in logs none |
 | S3 ✅ | The above, and `test_schema_and_privileges.py`, which checks every routine's owner, `search_path` and `EXECUTE` grants after the migrations |

@@ -313,6 +313,11 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   throwaway `dev` trial (S5; item 3 ahead of `STY-261`) to verify the seven unproven GCP
   behaviours before applying live; if Resource Manager tags cannot scope Cloud Run jobs,
   fall back to tier-scoped impersonated service accounts with expiring `serviceAccountTokenCreator`.
+- **D11** (agent, 2026-12-24, `CHO-148` delivery): `CHO-148` landed before `STY-267`, not
+  after it as S6 says, so `STY-267` can prove both API events reach `audit-logs`; S6's check
+  of the bucket stays as a confirmation. The `authz.refused` alert's runbook treats a
+  line's `person_id` as whose session was used, not who meant the request: a page on a
+  same-site host can make a signed-in person's browser send `GET`s that are refused.
 
 ## Starting point
 

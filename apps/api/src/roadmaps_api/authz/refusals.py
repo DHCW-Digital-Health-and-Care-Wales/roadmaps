@@ -1,9 +1,9 @@
 """The `authz.refused` security event: one line for each refusal of a person's access.
 
-`PolicyAPIRoute` passes every `ApiError` a route raises to `log_refusal`, which knows a
-policy's refusal by its `PolicyRefusedError` and a service's object check by its
-`authz.forbidden`, so a new check is logged with nothing to remember. Any other error, a
-missing resource's `404` among them, is no refusal of access and logs nothing here.
+`PolicyAPIRoute` passes every `ApiError` a route raises to `log_refusal`. A policy refuses
+with `PolicyRefusedError`, which names the reason. Any other `authz.forbidden` is a
+service's object check, so a new one there is logged with nothing to remember. Any other
+error, a missing resource's `404` among them, is no refusal of access and logs nothing here.
 
 A line holds IDs, the route's template, a code and a closed reason alone, never the slug,
 path, header or any other value the caller sent (ADR-018 _Records and retention_).

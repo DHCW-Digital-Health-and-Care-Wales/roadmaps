@@ -1,10 +1,10 @@
 # STY-273: Paired Welsh family names and family usage API
 
-- **Status**: Proposed — split from `STY-242` S5 and S6 (owner, 2026-12-24); `CHO-080` and `CHO-101` are done, so it can start
+- **Status**: Done
 - **Type**: Feature + Refactor
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` on `PATCH /families`), [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done — `wire.VISIBLE_TEXT` on changed name halves), [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done — both change `services/families.py` and the editor's `lists.ts`)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` on `PATCH /families`), [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done — `wire.VISIBLE_TEXT` on changed name halves), [STY-132](STY-132-tenant-family-create-and-update-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done — both change `services/families.py` and the editor's `lists.ts`)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §History, §STY-130 and STY-132 amendments, §STY-157 amendments; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-116 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -71,6 +71,65 @@ Audited at `d609287cf` (moved from `STY-242`):
 
 ## Out of scope
 
-- Category routes ([STY-242](STY-242-tenant-category-create-and-update-api.md)) and organisation routes ([STY-243](STY-243-tenant-organisation-create-and-update-api.md)).
-- The editor's Welsh family field and usage confirmation ([STY-274](../EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
+- Category routes ([STY-242](../../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)) and organisation routes ([STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)).
+- The editor's Welsh family field and usage confirmation ([STY-274](../../EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md)).
 - Retiring and reinstating families (`IDA-004`).
+
+## Delivery
+
+### Departures
+
+- **S5's `nameCy` is the paired `name`** (`STY-242` D9, D2 here). There is no English-only
+  `PATCH` body any more: a request with `nameEn` answers `422`. Nothing but the editor
+  called it.
+- **`ListNameBase` is `wire.LocalisedTextRequest`** (agent): that model already trims and
+  bounds each language and collapses neither.
+- **`_listed` is `list_changes.listed`** (agent), which `POST /tags` uses for a replay too.
+- **A name conflicts as a whole** (`STY-243` D9): Welsh changed by someone else since stops a
+  change to the English. The editor's form therefore takes both languages of the family's
+  current name into its base once a conflict is decided, or "Keep mine" would be refused
+  again. Until `STY-274` its conflict card still shows the English names alone, so a
+  conflict in the Welsh alone shows "Theirs" as the English name the form began with.
+
+### Shared contract changes
+
+`PATCH /families/{familyId}` can now change `families.name_cy`, in either direction and to
+none. The public site shows a family's current names, so it would show a changed Welsh name on
+its next read, with no roadmap published again. The editor offers no Welsh field until
+`STY-274`: it sends the Welsh name back as it read it, which the API leaves as stored. What the
+editor writes to a spreadsheet does not change (`README.md`, _What the editor writes_), and
+there is no migration.
+
+- `PATCH /families/{familyId}` takes `name: { base: { en, cy }, value: { en, cy } }` in place
+  of `nameEn`. `cy` absent or `null` is none, so a `value` without one clears it.
+- `409 family.conflict` names `name`, with `current: { en, cy }`, or `colour`, with a string.
+- `GET /families/{familyId}/usage` is new: `{ draftRoadmapIds, publishedRoadmapIds }`.
+
+### Contract for dependents
+
+- **`STY-242`, `STY-243`, changes**: take `wire.ListNameChange` for a name and build each
+  field's `ListFieldChange`; hash it with `canonical`, refuse with `refuse_conflicts` (by the
+  field's name on the wire), and write what `value_after` gives (`services/list_changes.py`).
+  Compare the changed entry with the current one for a change already made. The ORM leaves
+  an unchanged column out of the `UPDATE`, so a repository method takes the whole entry.
+- **`STY-243`**: `ListNameChange` reads a name of at most 300 code points that is always
+  there. `shortName` has another bound and `abbreviation` may be `null`, so each needs its own
+  model with the same rule for a language left alone.
+- **`STY-242`, usage**: add `of_category` to `repositories/list_usage.py` with
+  `Roadmap.category_id`, and answer with `routes/lists.py`'s `usage_response`.
+  **`STY-243`**: organisations hang off items, so `_of` does not fit them; the join from an
+  active publication to its snapshot does.
+- **`STY-274`**: `FamilyConflict` is a union by `field`, and a name's holds `currentCy`;
+  `rebasedOn` gives the base to decide against. The usage ids are roadmap UUIDs
+  (`Roadmap.itemsLocation`).
+
+### Scenario evidence
+
+| Scenario             | Held by                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S3 ✅, validation    | `test_family_request.py`; `test_family_writes.py` (nothing echoed or written)                                                                                                  |
+| S3 ✅, access races  | `test_access_change_races.py` (a change to a family, in both orders)                                                                                                           |
+| S3 ✅, authorisation | `test_authorisation.py` (both routes in `CALL_SPECS`; another tenant's family under the caller's own path)                                                                     |
+| S3 ✅, contract      | `pnpm api:contract:check`; `api-roadmap-repository-lists.test.ts`, `family-changes.test.ts`; `families-admin.spec.ts` (full stack)                                             |
+| S5 ✅                | `test_list_changes.py` (text, flags and pairs); `test_family_writes.py` (Welsh set, changed and cleared; the other language as stored, with no summary row; pairs in conflict) |
+| S6 ✅                | `test_family_usage.py`                                                                                                                                                         |

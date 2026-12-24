@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import Category, Family
+from roadmaps_api.models import Category, Family, Organisation
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, make_principal, make_settings
@@ -57,7 +57,7 @@ def lists_env(
                 name: seeding.category(session, alpha, name).id
                 for name in ("Mental Health", "acute care", "Aardvark retired")
             }
-            # Seeded out of order; keyed by code.
+            # Seeded out of order; keyed by abbreviation.
             organisations = {
                 code: seeding.organisation(
                     session, alpha, code, name_en=name_en, name_cy=name_cy, national=national
@@ -86,6 +86,10 @@ def lists_env(
             ):
                 entry = session.get_one(model, entry_id)
                 entry.retired_at = SEED_TIME
+            session.get_one(Organisation, organisations["AW"]).abbreviation_en = None
+            trust = session.get_one(Organisation, organisations["ALPHA"])
+            trust.abbreviation_cy = "YALPHA"
+            trust.short_name_cy = "ALPHA byr"
             session.flush()
         # Another tenant's entries, sorting first, must never leak.
         with seeding.lists_change_set(session, beta, "beta-lists"):
@@ -162,20 +166,30 @@ def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name
     assert not [name for name in response.headers if name.startswith("access-control-")]
     organisations = lists_env.organisations
 
-    def entry(code: str, name_en: str, name_cy: str | None, *, national: bool) -> dict[str, object]:
+    def entry(
+        code: str, name_en: str, name_cy: str | None, *, national: bool, **fields: object
+    ) -> dict[str, object]:
         return {
             "id": str(organisations[code]),
-            "code": code,
-            "shortName": f"{code} short",
+            "abbreviation": {"en": code, "cy": None},
+            "shortName": {"en": f"{code} short", "cy": None},
             "name": {"en": name_en, "cy": name_cy},
             "national": national,
+            **fields,
         }
 
     assert response.json() == {
         "organisations": [
-            entry("AW", "All Wales", "Cymru gyfan", national=True),
+            entry("AW", "All Wales", "Cymru gyfan", national=True, abbreviation=None),
             entry("NWSSP", "zeta national", None, national=True),
-            entry("ALPHA", "alpha Trust", "Ymddiriedolaeth alpha", national=False),
+            entry(
+                "ALPHA",
+                "alpha Trust",
+                "Ymddiriedolaeth alpha",
+                national=False,
+                abbreviation={"en": "ALPHA", "cy": "YALPHA"},
+                shortName={"en": "ALPHA short", "cy": "ALPHA byr"},
+            ),
             entry("BETA", "Beta Trust", None, national=False),
             entry("MID", " Mid Board", None, national=False),
             entry("ZETA", "Zeta Health Board", None, national=False),

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
 import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
+import { localise } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   ITEM_TEXT_FIELDS,
@@ -15,9 +16,9 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 import { useLanguage } from "@/i18n"
 
-import { WrittenText } from "../components/content-text"
+import { ShownTexts } from "../components/content-text"
 import { DetailList } from "../components/detail-list"
-import { useContent, useWritten } from "../hooks/use-content"
+import { useContent } from "../hooks/use-content"
 import { EditForm, type EditFormField } from "../editing/edit-form"
 import { editFormFields } from "../editing/edit-form-fields"
 import type { TagInUse } from "../editing/item-tags"
@@ -90,7 +91,6 @@ export function ItemForm({
   const { t } = useTranslation()
   const language = useLanguage()
   const content = useContent()
-  const written = useWritten()
   const text = editFormFields(
     ITEM_TEXT_FIELDS,
     (field) => itemValue(item, field),
@@ -156,21 +156,28 @@ export function ItemForm({
         tags: { inUse: tagsInUse },
       }
 
-  // Short names and codes stay English; the order is the card's (ADR-014).
-  const unknownCodes = opened.read.unknownOrganisationCodes
+  // In the card's order (ADR-014).
+  const unknown = opened.read.unknownOrganisations
   const organisationsField: EditFormField<"organisationIds"> = {
     name: "organisationIds",
     label: t("roadmaps.edit.itemFields.organisationIds"),
     multiline: false,
     options: sortOrganisations(
       organisations,
-      ({ shortName }) => shortName,
+      ({ shortName }) => localise(shortName, language),
       language,
-    ).map(({ id, code, shortName }) => {
-      const { text: label, lang } = written(
-        t("roadmaps.edit.organisationChoice", { shortName, code }),
-        "en",
-      )
+    ).map(({ id, abbreviation, shortName }) => {
+      // A label takes one `lang`, the short name's, whatever its abbreviation's
+      // (ADR-008, _STY-272 amendments_).
+      const { text, lang } = content(shortName)
+      const short = abbreviation && localise(abbreviation, language)
+      const label =
+        short && short !== text
+          ? t("roadmaps.edit.organisationChoice", {
+              shortName: text,
+              abbreviation: short,
+            })
+          : text
       return { value: id, label, lang }
     }),
     many: {
@@ -180,16 +187,16 @@ export function ItemForm({
       summary: (chosen) => {
         const names = shortNamesOf(organisations, chosen, language)
         return names.length > 0 ? (
-          <WrittenText written="en" text={names.join(", ")} />
+          <ShownTexts contents={names.map(content)} />
         ) : null
       },
       none: t("roadmaps.edit.organisations.none"),
       subject: t("roadmaps.edit.organisations.subject"),
     },
-    ...(unknownCodes.length > 0 && {
+    ...(unknown.length > 0 && {
       hint: t("roadmaps.edit.unknownOrganisations", {
-        count: unknownCodes.length,
-        codes: unknownCodes.join(", "),
+        count: unknown.length,
+        entries: unknown.join(", "),
       }),
     }),
   }

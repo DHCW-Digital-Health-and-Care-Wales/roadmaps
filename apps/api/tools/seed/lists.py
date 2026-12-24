@@ -2,15 +2,17 @@
 
 DHCW's categories are the public site's six (`apps/public-site/scripts/sheet-lists.ts`),
 each under its key, with its Welsh name and in its display order (`STY-157` S7), and its
-organisations are the editor's 14 built-in NHS Wales bodies. Cwm Aur extends DHCW's
-categories and a subset of NHS Wales bodies with its own local sites, families and tags;
-Glan Môr defines specialist oncology/genomics families, categories, organisations and tags.
+organisations are the 14 built-in NHS Wales bodies the Sheets import writes, so both name
+them alike (`STY-272` S4). Cwm Aur extends DHCW's categories and a subset of NHS Wales
+bodies with its own local sites, families and tags; Glan Môr defines specialist
+oncology/genomics families, categories, organisations and tags.
 Retired entries exercise historical snapshots and reserved-name checks across tenants.
 """
 
 from dataclasses import dataclass
 from typing import Final
 
+from roadmaps_api.sheets_import.lists import BUILT_IN_ORGANISATIONS
 from tools.seed.personas import CWM_AUR_SLUG, DHCW_SLUG, GLAN_MOR_SLUG
 
 
@@ -32,10 +34,12 @@ class CategorySpec:
 @dataclass(frozen=True)
 class OrganisationSpec:
     key: str
-    code: str
-    short_name: str
+    abbreviation_en: str | None
+    short_name_en: str
     name_en: str
     name_cy: str
+    abbreviation_cy: str | None = None
+    short_name_cy: str | None = None
     national: bool = False
 
 
@@ -73,98 +77,21 @@ PUBLIC_SITE_CATEGORIES: Final[tuple[CategorySpec, ...]] = (
     ),
 )
 
-NHS_WALES_ORGANISATIONS: Final[tuple[OrganisationSpec, ...]] = (
+NHS_WALES_ORGANISATIONS: Final[tuple[OrganisationSpec, ...]] = tuple(
     OrganisationSpec(
-        "national", "National", "All Wales", "All Wales", "Cymru gyfan", national=True
-    ),
-    OrganisationSpec(
-        "abuhb",
-        "ABUHB",
-        "Aneurin Bevan",
-        "Aneurin Bevan University Health Board",
-        "Bwrdd Iechyd Prifysgol Aneurin Bevan",
-    ),
-    OrganisationSpec(
-        "bcuhb",
-        "BCUHB",
-        "Betsi Cadwaladr",
-        "Betsi Cadwaladr University Health Board",
-        "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
-    ),
-    OrganisationSpec(
-        "cavuhb",
-        "CAVUHB",
-        "Cardiff and Vale",
-        "Cardiff and Vale University Health Board",
-        "Bwrdd Iechyd Prifysgol Caerdydd a\u2019r Fro",
-    ),
-    OrganisationSpec(
-        "ctmuhb",
-        "CTMUHB",
-        "Cwm Taf Morgannwg",
-        "Cwm Taf Morgannwg University Health Board",
-        "Bwrdd Iechyd Prifysgol Cwm Taf Morgannwg",
-    ),
-    OrganisationSpec(
-        "hduhb",
-        "HDUHB",
-        "Hywel Dda",
-        "Hywel Dda University Health Board",
-        "Bwrdd Iechyd Prifysgol Hywel Dda",
-    ),
-    OrganisationSpec(
-        "pthb", "PTHB", "Powys", "Powys Teaching Health Board", "Bwrdd Iechyd Addysgu Powys"
-    ),
-    OrganisationSpec(
-        "sbuhb",
-        "SBUHB",
-        "Swansea Bay",
-        "Swansea Bay University Health Board",
-        "Bwrdd Iechyd Prifysgol Bae Abertawe",
-    ),
-    OrganisationSpec(
-        "vunhst",
-        "VUNHST",
-        "Velindre",
-        "Velindre University NHS Trust",
-        "Ymddiriedolaeth GIG Prifysgol Felindre",
-    ),
-    OrganisationSpec(
-        "wast",
-        "WAST",
-        "Welsh Ambulance",
-        "Welsh Ambulance Services University NHS Trust",
-        "Ymddiriedolaeth GIG Prifysgol Gwasanaethau Ambiwlans Cymru",
-    ),
-    OrganisationSpec(
-        "phw", "PHW", "Public Health Wales", "Public Health Wales", "Iechyd Cyhoeddus Cymru"
-    ),
-    OrganisationSpec(
-        "heiw",
-        "HEIW",
-        "Health Education and Improvement Wales",
-        "Health Education and Improvement Wales",
-        "Addysg a Gwella Iechyd Cymru",
-    ),
-    OrganisationSpec(
-        "dhcw",
-        "DHCW",
-        "Digital Health and Care Wales",
-        "Digital Health and Care Wales",
-        "Iechyd a Gofal Digidol Cymru",
-    ),
-    OrganisationSpec(
-        "pi",
-        "P&I",
-        "Performance and Improvement",
-        "NHS Wales Performance and Improvement",
-        "Perfformiad a Gwella GIG Cymru",
-    ),
+        key=organisation.key,
+        abbreviation_en=organisation.abbreviation_en,
+        abbreviation_cy=organisation.abbreviation_cy,
+        short_name_en=organisation.short_name_en,
+        short_name_cy=organisation.short_name_cy,
+        name_en=organisation.name_en,
+        name_cy=organisation.name_cy,
+        national=organisation.national,
+    )
+    for organisation in BUILT_IN_ORGANISATIONS
 )
 
-_ORG_BY_CODE: Final[dict[str, OrganisationSpec]] = {
-    org.code: org for org in NHS_WALES_ORGANISATIONS
-}
+_ORG_BY_KEY: Final[dict[str, OrganisationSpec]] = {org.key: org for org in NHS_WALES_ORGANISATIONS}
 
 SEEDED_TAGS: Final[tuple[TagSpec, ...]] = (
     TagSpec("Accessibility", "Hygyrchedd"),
@@ -240,11 +167,11 @@ TENANT_LISTS: Final[dict[str, TenantListsSpec]] = {
             ),
         ),
         organisations=(
-            _ORG_BY_CODE["National"],
-            _ORG_BY_CODE["HDUHB"],
-            _ORG_BY_CODE["PTHB"],
-            _ORG_BY_CODE["SBUHB"],
-            _ORG_BY_CODE["WAST"],
+            _ORG_BY_KEY["national"],
+            _ORG_BY_KEY["hduhb"],
+            _ORG_BY_KEY["pthb"],
+            _ORG_BY_KEY["sbuhb"],
+            _ORG_BY_KEY["wast"],
             OrganisationSpec(
                 "ca-acute",
                 "CA-ACUTE",
@@ -312,11 +239,11 @@ TENANT_LISTS: Final[dict[str, TenantListsSpec]] = {
             ),
         ),
         organisations=(
-            _ORG_BY_CODE["National"],
-            _ORG_BY_CODE["VUNHST"],
-            _ORG_BY_CODE["CAVUHB"],
-            _ORG_BY_CODE["SBUHB"],
-            _ORG_BY_CODE["BCUHB"],
+            _ORG_BY_KEY["national"],
+            _ORG_BY_KEY["vunhst"],
+            _ORG_BY_KEY["cavuhb"],
+            _ORG_BY_KEY["sbuhb"],
+            _ORG_BY_KEY["bcuhb"],
             OrganisationSpec(
                 "gm-cancer",
                 "GM-CANCER",

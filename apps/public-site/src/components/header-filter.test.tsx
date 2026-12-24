@@ -5,10 +5,8 @@ import type { Organisation } from "../lib/types"
 import { FilterChip, FilterStrip } from "./header-filter"
 import { LanguageProvider } from "./language-provider"
 
-// As the public read API gives it: no Welsh short name (STY-158 D5).
 const englishOnly: Organisation = {
   key: "hb",
-  code: "HB",
   group: "other-nhs-wales-bodies",
   shortName: { en: "Board", cy: "" },
   name: { en: "Health Board", cy: "" },

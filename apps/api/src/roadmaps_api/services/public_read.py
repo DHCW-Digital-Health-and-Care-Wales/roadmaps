@@ -23,7 +23,7 @@ from roadmaps_api.authz import is_tenant_slug
 from roadmaps_api.database import Sessions, begin_one_snapshot, session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.item_placements import RoadmapItemPlacement
-from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.public_read import (
     PinnedSnapshot,
@@ -68,8 +68,8 @@ class PublicTag:
 @dataclass(frozen=True)
 class PublicOrganisation:
     key: str
-    code: str
-    short_name: str
+    abbreviation: LocalisedText | None
+    short_name: LocalisedText
     name: LocalisedText
     national: bool
 
@@ -140,8 +140,8 @@ def _public_tag(tag: Tag) -> PublicTag:
 def _public_organisation(entry: Organisation) -> PublicOrganisation:
     return PublicOrganisation(
         key=entry.key,
-        code=entry.code,
-        short_name=entry.short_name,
+        abbreviation=optional_text(entry.abbreviation_en, entry.abbreviation_cy),
+        short_name=LocalisedText(en=entry.short_name_en, cy=entry.short_name_cy),
         name=LocalisedText(en=entry.name_en, cy=entry.name_cy),
         national=entry.national,
     )

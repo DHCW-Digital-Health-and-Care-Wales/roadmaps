@@ -198,10 +198,14 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
         organisations = session.execute(
             select(
                 Organisation.key,
-                Organisation.code,
-                Organisation.short_name,
+                Organisation.abbreviation_en,
+                Organisation.abbreviation_cy,
+                Organisation.short_name_en,
+                Organisation.short_name_cy,
                 Organisation.name_cy,
-            ).where(Organisation.tenant_id == tenant)
+            )
+            .where(Organisation.tenant_id == tenant)
+            .order_by(Organisation.key)
         ).all()
         product_a = roadmaps["producta"]
         family_name = session.scalar(select(Family.name_en).where(Family.id == product_a.family_id))
@@ -254,14 +258,20 @@ def test_an_import_writes_one_batch_of_import_and_publish_change_sets(
         "tags": len(plan.tags),
         "roadmap_items": written.items,
         "item_tags": sum(len(i.tag_keys) for r in plan.roadmaps for i in r.items),
-        "item_organisations": sum(
-            len(i.organisation_codes) for r in plan.roadmaps for i in r.items
-        ),
+        "item_organisations": sum(len(i.organisation_keys) for r in plan.roadmaps for i in r.items),
     }
     assert categories == [(c.key, c.position, c.name_en, c.name_cy) for c in plan.categories]
-    assert sorted(organisations) == sorted(
-        (o.key, o.code, o.short_name_en, o.name_cy) for o in plan.organisations
-    )
+    assert organisations == [
+        (
+            o.key,
+            o.abbreviation_en,
+            o.abbreviation_cy,
+            o.short_name_en,
+            o.short_name_cy,
+            o.name_cy,
+        )
+        for o in sorted(plan.organisations, key=lambda o: o.key)
+    ]
     assert (family_name, category_key, product_a.last_updated, product_a.product_lead) == (
         "Single Record",
         "gp-community-services",
@@ -310,7 +320,7 @@ def raw_list_rows(tenant: UUID) -> dict[str, Base]:
         "families": Family(tenant_id=tenant, name_en="Raw", colour="#000000"),
         "categories": Category(tenant_id=tenant, name_en="Raw", key="raw", position=1),
         "organisations": Organisation(
-            tenant_id=tenant, name_en="Raw", key="raw", code="RAW", short_name="Raw"
+            tenant_id=tenant, name_en="Raw", key="raw", short_name_en="Raw"
         ),
         "tags": Tag(tenant_id=tenant, name_en="Raw"),
     }

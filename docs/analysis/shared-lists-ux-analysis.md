@@ -26,7 +26,7 @@
     [STY-244](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md),
     plus [DEF-065](../backlog/_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
     (immutable `organisations.key`) and its split
-    [STY-272](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
+    [STY-272](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
     (optional bilingual `abbreviation`, bilingual `shortName`),
     [CHO-080](../backlog/_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
     and [CHO-082](../backlog/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)

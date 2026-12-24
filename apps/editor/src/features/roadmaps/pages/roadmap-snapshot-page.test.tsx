@@ -113,8 +113,8 @@ function makeSnapshotDetail(
     organisations: [
       {
         id: "019b0000-0000-7000-8000-000000004099",
-        code: "OLDHB",
-        shortName: "Retired Board",
+        abbreviation: { en: "OLDHB", cy: "" },
+        shortName: { en: "Retired Board", cy: "" },
         name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
         national: false,
       },

@@ -35,7 +35,7 @@ def test_the_organisations_are_the_public_site_s_fourteen_in_its_order() -> None
     section = _section("export const SHEET_ORGANISATIONS", "\n]\n")
     pair = rf"\[{_SPACE}{_STRING},{_SPACE}{_STRING},?{_SPACE}\]"
     pattern = (
-        rf"organisation\({_SPACE}{_STRING},{_SPACE}{_STRING},"
+        rf"organisation\({_SPACE}{_STRING},{_SPACE}{_STRING},{_SPACE}(?:null|{pair}),"
         rf"{_SPACE}{pair},{_SPACE}{pair},?{_SPACE}(true)?"
     )
     entries = re.findall(pattern, section)
@@ -44,7 +44,9 @@ def test_the_organisations_are_the_public_site_s_fourteen_in_its_order() -> None
     assert entries == [
         (
             o.key,
-            o.code,
+            o.sheet_code,
+            o.abbreviation_en or "",
+            o.abbreviation_cy or "",
             o.short_name_en,
             o.short_name_cy,
             o.name_en,

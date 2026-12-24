@@ -1,29 +1,30 @@
 import { describe, expect, it } from "vitest"
 
+import { localise } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 
 import { shortNamesOf, sortOrganisations } from "./sort-organisations"
 
-const organisation = (id: string, shortName: string): Organisation => ({
+const organisation = (id: string, en: string, cy = ""): Organisation => ({
   id,
-  code: id.toUpperCase(),
-  shortName,
-  name: { en: shortName, cy: "" },
+  abbreviation: null,
+  shortName: { en, cy },
+  name: { en, cy },
   national: false,
 })
 
-const shortName = ({ shortName }: Organisation) => shortName
+const shortName = ({ shortName }: Organisation) => shortName.en
 
 describe("sortOrganisations", () => {
   it("puts the national organisation first, then sorts by the label shown", () => {
     const sorted = sortOrganisations(TEST_ORGANISATIONS, shortName, "en")
 
-    expect(sorted.map(({ shortName }) => shortName)).toEqual([
+    expect(sorted.map(shortName)).toEqual([
       "All Wales",
       "Betsi Cadwaladr",
       "Cardiff and Vale",
-      "Health Education and Improvement Wales",
+      "HEIW",
       "Hywel Dda",
       "Public Health Wales",
       "Swansea Bay",
@@ -58,9 +59,7 @@ describe("sortOrganisations", () => {
     ]
 
     const labels = (language: "en" | "cy") =>
-      sortOrganisations(organisations, shortName, language).map(
-        ({ shortName }) => shortName,
-      )
+      sortOrganisations(organisations, shortName, language).map(shortName)
 
     expect(labels("en")).toEqual(["Chwarae", "Cymru", "Dyfed"])
     expect(labels("cy")).toEqual(["Cymru", "Chwarae", "Dyfed"])
@@ -79,7 +78,25 @@ describe("shortNamesOf", () => {
   it("names the listed organisations among `ids` by short name, sorted, and leaves out the rest", () => {
     expect(
       shortNamesOf(TEST_ORGANISATIONS, ["sbuhb", "gone", "national"], "en"),
-    ).toEqual(["All Wales", "Swansea Bay"])
+    ).toEqual([
+      { en: "All Wales", cy: "Cymru gyfan" },
+      { en: "Swansea Bay", cy: "Bae Abertawe" },
+    ])
     expect(shortNamesOf(undefined, ["sbuhb"], "en")).toEqual([])
+  })
+
+  it("sorts by the short name shown: the Welsh one, or the English where there is none (STY-272)", () => {
+    const organisations = [
+      organisation("vale", "Cardiff and Vale", "Caerdydd a’r Fro"),
+      organisation("swansea", "Swansea Bay", "Bae Abertawe"),
+      organisation("board", "Board"),
+    ]
+    const names = (language: "en" | "cy") =>
+      shortNamesOf(organisations, ["vale", "swansea", "board"], language).map(
+        (name) => localise(name, language),
+      )
+
+    expect(names("en")).toEqual(["Board", "Cardiff and Vale", "Swansea Bay"])
+    expect(names("cy")).toEqual(["Bae Abertawe", "Board", "Caerdydd a’r Fro"])
   })
 })

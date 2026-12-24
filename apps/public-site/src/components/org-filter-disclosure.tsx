@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react"
 import { ChevronDown, ListFilter } from "lucide-react"
-import { resolve, useLanguage, useStrings } from "../i18n"
+import { localise, resolve, useLanguage, useStrings } from "../i18n"
 import { ContentText } from "./content-text"
 import { ORG_FILTER_ID, ORG_SELECT_ID } from "../lib/focus"
 import { findOrganisation, getOrganisations } from "../lib/roadmaps"
@@ -101,6 +101,8 @@ export function OrgFilterDisclosure({
             return inGroup.length > 0 ? (
               <optgroup key={group} label={strings.organisationGroups[group]}>
                 {inGroup.map((o) => {
+                  // An option's text takes one `lang`, its name's, whatever its
+                  // abbreviation's (ADR-008, _STY-272 amendments_).
                   const { text: name, lang: shown } = resolve(o.name, lang)
                   return (
                     <option
@@ -108,7 +110,12 @@ export function OrgFilterDisclosure({
                       value={o.key}
                       lang={shown === lang ? undefined : shown}
                     >
-                      {o.national ? name : `${name} (${o.code})`}
+                      {o.abbreviation
+                        ? strings.filter.nameWithAbbreviation({
+                            name,
+                            abbreviation: localise(o.abbreviation, lang),
+                          })
+                        : name}
                     </option>
                   )
                 })}

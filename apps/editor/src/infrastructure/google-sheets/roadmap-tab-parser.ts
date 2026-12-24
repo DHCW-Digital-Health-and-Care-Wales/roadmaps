@@ -41,7 +41,7 @@ type RoadmapTabProblemCode =
   | "missing-horizon"
   /** A `Horizon` that is not a placement; the item is kept unplaced. */
   | "unknown-horizon"
-  /** An organisation code not in the list; left out. */
+  /** An organisation not in the list; left out. */
   | "unknown-organisation"
   /**
    * Welsh tags or details whose count differs from the English; the Welsh is not shown
@@ -119,9 +119,12 @@ const PLACEMENTS_BY_KEY = new Map<string, RoadmapPlacement>(
   ]),
 )
 
-/** Organisation codes match like headers: `C.A.V.U.H.B` is the id `cavuhb`. */
+/** Organisations as a cell spells them match like headers: `C.A.V.U.H.B` is the id `cavuhb`. */
 const ORGANISATION_IDS_BY_KEY = new Map<string, string>(
-  BUILT_IN_ORGANISATIONS.map(({ id, code }) => [matchKey(code), id]),
+  BUILT_IN_ORGANISATIONS.map(({ sheetValue, organisation }) => [
+    matchKey(sheetValue),
+    organisation.id,
+  ]),
 )
 
 /**
@@ -340,13 +343,13 @@ function readTags(row: ItemRow): RoadmapTag[] {
 }
 
 /**
- * Comma or line separated codes. The ids of those the built-in list holds come in its
- * order, however the cell orders them; an unknown code is recorded and kept as written
+ * Comma or line separated organisations. The ids of those the built-in list holds come in its
+ * order, however the cell orders them; an unknown one is recorded and kept as written
  * (ADR-014).
  */
 function readOrganisations(
   row: ItemRow,
-): Pick<RoadmapItem, "organisationIds" | "unknownOrganisationCodes"> {
+): Pick<RoadmapItem, "organisationIds" | "unknownOrganisations"> {
   const found = new Set<string>()
   const unknown = new Set<string>()
   for (const value of splitEntries(row.read("Organisations"), LIST_SEPARATOR)) {
@@ -360,10 +363,10 @@ function readOrganisations(
     }
   }
   return {
-    organisationIds: BUILT_IN_ORGANISATIONS.filter(({ id }) =>
-      found.has(id),
-    ).map(({ id }) => id),
-    unknownOrganisationCodes: [...unknown],
+    organisationIds: BUILT_IN_ORGANISATIONS.map(
+      ({ organisation }) => organisation.id,
+    ).filter((id) => found.has(id)),
+    unknownOrganisations: [...unknown],
   }
 }
 

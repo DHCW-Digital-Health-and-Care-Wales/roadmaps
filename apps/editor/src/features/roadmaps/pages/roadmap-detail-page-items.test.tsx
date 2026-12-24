@@ -315,7 +315,7 @@ describe("RoadmapDetailPage items", () => {
     expect(field("Disgrifiad")).toHaveTextContent("Beth yw’r gwaith hwn.")
     expect(field("Tagiau")).toHaveTextContent("Gwasanaeth X, Gwasanaeth Y")
     expect(field("Sefydliadau")).toHaveTextContent(
-      /^Cardiff and Vale, Swansea Bay$/,
+      /^Bae Abertawe, Caerdydd a’r Fro$/,
     )
     expect(field("Manylion")).toHaveTextContent(
       /^Pwynt bwled cyntafWedi’i nythu unwaithWedi’i nythu ddwywaith$/,

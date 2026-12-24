@@ -28,7 +28,7 @@ immutable ASCII `key` (matching categories and roadmap slugs) that drives public
 filter URLs, built-in grouping and snapshot references, with Google Sheets mode working
 unchanged. That alone lets both organisations sync. Replacing `code` with an optional
 bilingual `abbreviation` and making short names bilingual follow in
-[STY-272](../../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md).
+[STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md).
 
 ## Reproduce
 
@@ -279,7 +279,7 @@ None.
   `REINDEX CONCURRENTLY` OID swap). Changes: S2, S3.
 - **D8** (owner, 2026-12-24, refine-sizing 1a): split by size, reversing D4's one
   three-commit PR. S3, S4 and S5's `ADR-008` and `replacing-google-sheets.md` updates move
-  verbatim to [STY-272](../../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md),
+  verbatim to [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md),
   which builds D2, D3, D7 (2) and D4's `ADR-017` waiver. S2 and the `key` parts of S5 stay
   and fix the defect alone. Both land ahead of `CHO-134`, so v4 is still frozen once.
 - **D9** (agent, 2026-12-24): until `STY-272` lands, `code` stays the label, the unique

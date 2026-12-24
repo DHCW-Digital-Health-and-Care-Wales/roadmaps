@@ -7,15 +7,15 @@ import { toLocalisedText } from "./to-localised-text"
 /** An organisation answered by the API (tenant list or saved snapshot item) as the domain's. */
 export function toOrganisation({
   id,
-  code,
+  abbreviation,
   shortName,
   name,
   national,
 }: RoadmapOrganisationResponse): Organisation {
   return {
     id,
-    code,
-    shortName,
+    abbreviation: abbreviation && toLocalisedText(abbreviation),
+    shortName: toLocalisedText(shortName),
     name: toLocalisedText(name),
     national,
   }

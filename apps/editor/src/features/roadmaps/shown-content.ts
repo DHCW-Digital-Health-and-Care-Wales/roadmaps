@@ -26,8 +26,8 @@ export function showContent(
 
 /**
  * Text shown in one language, `written`, whatever the interface's, as an element in a
- * `language` interface shows it: a family's English or Welsh name, an organisation's
- * short name, or the English being edited or reviewed.
+ * `language` interface shows it: a family's English or Welsh name, or the English being
+ * edited or reviewed.
  */
 export function showWritten(
   text: string,
@@ -36,6 +36,9 @@ export function showWritten(
 ): ShownContent {
   return { text, lang: written === language ? undefined : written }
 }
+
+/** Between the parts of a value shown as one text, as an item's tags. */
+export const PART_SEPARATOR = ", "
 
 /** Text with no `lang` of its own: interface copy, or a value in no language, as an ID. */
 export function unmarked(text: string): ShownContent {

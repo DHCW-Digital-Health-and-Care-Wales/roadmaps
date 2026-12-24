@@ -94,11 +94,11 @@ export const zPublicLicenceResponse = z.object({
  * PublicOrganisationResponse
  */
 export const zPublicOrganisationResponse = z.object({
-    code: z.string(),
+    abbreviation: z.nullable(zLocalisedTextResponse),
     key: z.string(),
     name: zLocalisedTextResponse,
     national: z.boolean(),
-    shortName: z.string()
+    shortName: zLocalisedTextResponse
 });
 
 /**

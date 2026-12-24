@@ -826,7 +826,7 @@ for (const theme of THEMES) {
 
       await notDoing.getByRole("button", { name: "Add organisations" }).click()
       await expect(
-        notDoing.getByRole("checkbox", { name: "All Wales (National)" }),
+        notDoing.getByRole("checkbox", { name: "All Wales" }),
       ).toBeFocused()
       await expectNoAxeViolations(page, theme)
       await notDoing.getByRole("button", { name: "Cancel" }).click()

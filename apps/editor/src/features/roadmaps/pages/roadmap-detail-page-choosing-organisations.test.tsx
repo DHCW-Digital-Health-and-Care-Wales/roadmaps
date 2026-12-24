@@ -39,7 +39,7 @@ const items: RoadmapItem[] = [
   createTestRoadmapItem("Typo", {
     id: "item-2",
     organisationIds: ["cavuhb"],
-    unknownOrganisationCodes: ["CAVHB"],
+    unknownOrganisations: ["CAVHB"],
   }),
   createTestRoadmapItem("Video clinics", {
     id: "item-3",
@@ -112,16 +112,13 @@ describe("Choosing an item's organisations (STY-034)", () => {
   it("accepts All Wales beside another, and none, no tick clearing another (S3)", async () => {
     const { user } = await renderPage()
 
-    await choose(user, "Online booking", [
-      "All Wales (National)",
-      "Hywel Dda (HDUHB)",
-    ])
+    await choose(user, "Online booking", ["All Wales", "Hywel Dda (HDUHB)"])
     expect(organisationsOf("Online booking")).toBe(
       "All Wales, Cardiff and Vale, Hywel Dda",
     )
 
     await choose(user, "Online booking", [
-      "All Wales (National)",
+      "All Wales",
       "Cardiff and Vale (CAVUHB)",
       "Hywel Dda (HDUHB)",
     ])
@@ -134,7 +131,7 @@ describe("Choosing an item's organisations (STY-034)", () => {
       repository: createInMemoryRoadmapRepository(roadmaps, {
         producta: [
           createTestRoadmapItem("Typo", {
-            unknownOrganisationCodes: ["CAVHB", "Mars", "SBHB"],
+            unknownOrganisations: ["CAVHB", "Mars", "SBHB"],
           }),
         ],
       }),
@@ -153,7 +150,7 @@ describe("Choosing an item's organisations (STY-034)", () => {
     const { user, repository } = await renderPage()
 
     await choose(user, "Typo", [
-      "All Wales (National)",
+      "All Wales",
       "Cardiff and Vale (CAVUHB)",
       "Swansea Bay (SBUHB)",
     ])
@@ -162,7 +159,7 @@ describe("Choosing an item's organisations (STY-034)", () => {
     expect(await main().findByText(/^Changes published\./)).toBeInTheDocument()
     const [booking, typo] = await repository.listRoadmapItems("producta")
     expect(typo?.organisationIds).toEqual(["national", "sbuhb"])
-    expect(typo?.unknownOrganisationCodes).toEqual([])
+    expect(typo?.unknownOrganisations).toEqual([])
     expect(booking?.organisationIds).toEqual(["cavuhb"])
     expect(organisationsOf("Typo")).toBe("All Wales, Swansea Bay")
     expect(within(card("Typo")).queryByText("Changed")).toBeNull()
@@ -226,19 +223,19 @@ describe("The Organisations field opens on request (STY-038)", () => {
     expect(form.queryByText(/isn't recognised/)).toBeNull()
   })
 
-  it("opens the checkboxes in place, one per organisation by short name and code, All Wales first, the item's ticked, focus on the first (S2, STY-034 S1)", async () => {
+  it("opens the checkboxes in place, one per organisation by short name and abbreviation, All Wales first, the item's ticked, focus on the first (S2, STY-034 S1)", async () => {
     const { user } = await renderPage()
     const form = await openEditItemDialog(user, "Video clinics")
 
     await user.click(form.getByRole("button", { name: "Change organisations" }))
 
     const group = within(form.getByRole("group", { name: "Organisations" }))
-    // One per organisation, by short name and code, All Wales first (STY-034 S1).
+    // One per organisation, by short name and abbreviation, All Wales first (STY-034 S1).
     const names = [
-      "All Wales (National)",
+      "All Wales",
       "Betsi Cadwaladr (BCUHB)",
       "Cardiff and Vale (CAVUHB)",
-      "Health Education and Improvement Wales (HEIW)",
+      "HEIW",
       "Hywel Dda (HDUHB)",
       "Public Health Wales (PHW)",
       "Swansea Bay (SBUHB)",
@@ -249,7 +246,7 @@ describe("The Organisations field opens on request (STY-038)", () => {
       expect(box).toHaveAccessibleName(names[index])
     })
     await expectOpeningFocus(() =>
-      group.getByRole("checkbox", { name: "All Wales (National)" }),
+      group.getByRole("checkbox", { name: "All Wales" }),
     )
     expect(
       group
@@ -328,9 +325,7 @@ describe("The Organisations field opens on request (STY-038)", () => {
     expect(form.queryAllByRole("checkbox")).toEqual([])
 
     await user.click(form.getByRole("button", { name: "Add organisations" }))
-    await user.click(
-      form.getByRole("checkbox", { name: "All Wales (National)" }),
-    )
+    await user.click(form.getByRole("checkbox", { name: "All Wales" }))
 
     await user.click(form.getByRole("button", { name: "Close organisations" }))
 
@@ -380,16 +375,30 @@ describe("The Organisations field opens on request (STY-038)", () => {
     ).not.toBeChecked()
   })
 
-  it("is Welsh on the Welsh interface, the short names staying English (S7)", async () => {
+  it("is Welsh on the Welsh interface, short names and abbreviations included, with no brackets around an abbreviation that repeats the name (S7, STY-272)", async () => {
     const { user } = await renderPage({ language: "cy" })
 
     const form = await openEditItemDialog(user, "Video clinics", "cy")
     expect(form.getByText("Sefydliadau")).toBeVisible()
-    expect(form.getByText("Cardiff and Vale, Swansea Bay")).toBeVisible()
+    expect(form.getByText("Bae Abertawe, Caerdydd a’r Fro")).toBeVisible()
     await user.click(form.getByRole("button", { name: "Newid sefydliadau" }))
     expect(form.getByRole("group", { name: "Sefydliadau" })).toBeVisible()
+    const names = [
+      "Cymru gyfan",
+      "AaGIC",
+      "Bae Abertawe (SBUHB)",
+      "Betsi Cadwaladr (BCUHB)",
+      "Caerdydd a’r Fro (CAVUHB)",
+      "Hywel Dda (HDUHB)",
+      "Iechyd Cyhoeddus Cymru (ICC)",
+    ]
+    const boxes = form.getAllByRole("checkbox")
+    expect(boxes).toHaveLength(names.length)
+    boxes.forEach((box, index) => {
+      expect(box).toHaveAccessibleName(names[index])
+    })
     expect(
-      form.getByRole("checkbox", { name: "Cardiff and Vale (CAVUHB)" }),
+      form.getByRole("checkbox", { name: "Caerdydd a’r Fro (CAVUHB)" }),
     ).toBeChecked()
     await user.click(form.getByRole("button", { name: "Cau sefydliadau" }))
     await user.click(form.getByRole("button", { name: "Canslo" }))

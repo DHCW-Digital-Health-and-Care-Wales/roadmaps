@@ -214,13 +214,14 @@ def _write_lists(session: Session, batch: _Batch, plan: ImportPlan) -> _ListIds:
             )
             for category in plan.categories
         }
-        # Welsh short names wait on STY-158 D5.
         organisations = {
-            organisation.code: Organisation(
+            organisation.key: Organisation(
                 tenant_id=tenant_id,
                 key=organisation.key,
-                code=organisation.code,
-                short_name=organisation.short_name_en,
+                abbreviation_en=organisation.abbreviation_en,
+                abbreviation_cy=organisation.abbreviation_cy,
+                short_name_en=organisation.short_name_en,
+                short_name_cy=organisation.short_name_cy,
                 name_en=organisation.name_en,
                 name_cy=organisation.name_cy,
                 national=organisation.national,
@@ -278,9 +279,9 @@ def _write_roadmap(
                     tenant_id=tenant_id,
                     roadmap_id=roadmap_id,
                     item_id=item.id,
-                    organisation_id=lists.organisations[code],
+                    organisation_id=lists.organisations[key],
                 )
-                for code in item.organisation_codes
+                for key in item.organisation_keys
             )
     if not roadmap.published:
         return

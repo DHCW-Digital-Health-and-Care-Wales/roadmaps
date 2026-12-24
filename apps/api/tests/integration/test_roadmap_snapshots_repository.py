@@ -585,12 +585,12 @@ def test_snapshot_lists_repository_resolves_active_and_retired_entries_in_public
         family_ids = {f.id for f in repo.families({fam_active_id, fam_retired_id, fam_b_id})}
         category_ids = {c.id for c in repo.categories({cat_active_id, cat_retired_id, cat_b_id})}
         tag_names = [t.name_en for t in repo.tags({*tag_ids_a.values(), tag_b_id})]
-        org_codes = [o.code for o in repo.organisations({*org_ids_a.values(), org_b_id})]
+        org_keys = [o.key for o in repo.organisations({*org_ids_a.values(), org_b_id})]
 
     assert family_ids == {fam_active_id, fam_retired_id}
     assert category_ids == {cat_active_id, cat_retired_id}
     assert tag_names == ["Alpha", "e-health", "Ehealth", "Legacy", "zeta", "Éclair"]
-    assert org_codes == ["z9", "a3", "B1", "b2", "old"]
+    assert org_keys == ["z9", "a3", "b1", "b2", "old"]
 
     # Unset `app.tenant_id` fails closed under forced RLS.
     with sessions(info=session_info(person_id=caller)) as session:

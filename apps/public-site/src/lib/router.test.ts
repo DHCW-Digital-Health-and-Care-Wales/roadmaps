@@ -81,14 +81,14 @@ describe("orgFilterFromSearch", () => {
   })
 })
 
-// DEF-065: codes that fold alike, `P&I` and `PI`, are told apart by key.
-it("filters by one of two organisations whose codes differ in punctuation alone", () => {
+// DEF-065: abbreviations that fold alike, `P&I` and `PI`, are told apart by key.
+it("filters by one of two organisations whose abbreviations differ in punctuation alone", () => {
   const initial = getRoadmaps()
   const [first] = initial
   if (!first) throw new Error("The example data has no roadmap")
   const organisations = [
-    { ...cardiff, key: "pi", code: "P&I" },
-    { ...cardiff, key: "pi-2", code: "PI" },
+    { ...cardiff, key: "pi", abbreviation: { en: "P&I", cy: "" } },
+    { ...cardiff, key: "pi-2", abbreviation: { en: "PI", cy: "" } },
   ]
   setRoadmaps([{ ...first, organisations }])
   try {
@@ -99,8 +99,8 @@ it("filters by one of two organisations whose codes differ in punctuation alone"
     }
     const matches = (search: string) =>
       itemMatches(item, orgFilterFromSearch(search))
-    expect(orgFilterFromSearch("?org=pi").org?.code).toBe("P&I")
-    expect(orgFilterFromSearch("?org=pi-2").org?.code).toBe("PI")
+    expect(orgFilterFromSearch("?org=pi").org?.key).toBe("pi")
+    expect(orgFilterFromSearch("?org=pi-2").org?.key).toBe("pi-2")
     expect([matches("?org=pi"), matches("?org=pi-2")]).toEqual([false, true])
   } finally {
     setRoadmaps(initial)

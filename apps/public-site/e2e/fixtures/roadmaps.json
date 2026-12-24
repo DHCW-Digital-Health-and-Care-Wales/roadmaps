@@ -38,7 +38,6 @@
     "organisations": [
       {
         "key": "national",
-        "code": "National",
         "shortName": {
           "en": "All Wales",
           "cy": "Cymru gyfan"
@@ -51,7 +50,10 @@
       },
       {
         "key": "bcuhb",
-        "code": "BCUHB",
+        "abbreviation": {
+          "en": "BCUHB",
+          "cy": ""
+        },
         "shortName": {
           "en": "Betsi Cadwaladr",
           "cy": "Betsi Cadwaladr"
@@ -64,7 +66,10 @@
       },
       {
         "key": "cavuhb",
-        "code": "CAVUHB",
+        "abbreviation": {
+          "en": "CAVUHB",
+          "cy": ""
+        },
         "shortName": {
           "en": "Cardiff and Vale",
           "cy": "Caerdydd a’r Fro"
@@ -77,7 +82,10 @@
       },
       {
         "key": "hduhb",
-        "code": "HDUHB",
+        "abbreviation": {
+          "en": "HDUHB",
+          "cy": ""
+        },
         "shortName": {
           "en": "Hywel Dda",
           "cy": "Hywel Dda"
@@ -90,7 +98,10 @@
       },
       {
         "key": "sbuhb",
-        "code": "SBUHB",
+        "abbreviation": {
+          "en": "SBUHB",
+          "cy": ""
+        },
         "shortName": {
           "en": "Swansea Bay",
           "cy": "Bae Abertawe"
@@ -359,7 +370,6 @@
     "organisations": [
       {
         "key": "national",
-        "code": "National",
         "shortName": {
           "en": "All Wales",
           "cy": "Cymru gyfan"
@@ -372,7 +382,10 @@
       },
       {
         "key": "bcuhb",
-        "code": "BCUHB",
+        "abbreviation": {
+          "en": "BCUHB",
+          "cy": ""
+        },
         "shortName": {
           "en": "Betsi Cadwaladr",
           "cy": "Betsi Cadwaladr"
@@ -385,7 +398,10 @@
       },
       {
         "key": "phw",
-        "code": "PHW",
+        "abbreviation": {
+          "en": "PHW",
+          "cy": "ICC"
+        },
         "shortName": {
           "en": "Public Health Wales",
           "cy": "Iechyd Cyhoeddus Cymru"

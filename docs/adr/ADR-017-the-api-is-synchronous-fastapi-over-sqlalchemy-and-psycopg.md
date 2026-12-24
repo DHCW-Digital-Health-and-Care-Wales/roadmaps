@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-24, DEF-065)
+- Date: 2026-11-21 (last amended 2026-12-24, STY-272)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -52,7 +52,7 @@ _Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments; sec
   closed `STY-120` D7), `404 request.not_found` on unknown/malformed slugs (malformed
   pre-DB), empty `200` `roadmaps: []`.
 - **Migrations and roles**: upgrade-only `0001_<slug>` Alembic runs as `roadmaps_owner`
-  before serving (backward-compatible, explicit grants, CI checks). `bootstrap.sql`
+  before serving (backward-compatible but for `0027`, pre-launch; explicit grants, CI checks). `bootstrap.sql`
   (pre-migration; re-run for `STY-166`) revokes `PUBLIC` `TEMPORARY`/routine `EXECUTE`;
   10 no-login roles (owner, 5 exclusive callers, 4 definers incl.
   `roadmaps_scratch_definer`). `/ready` checks revision, least-privilege role
@@ -648,6 +648,20 @@ stands.
 
 - **The public read identifies an organisation by `organisation.key`**, immutable as
   `category.key` is, in place of `organisation.code`, which stays in the answer as a label.
+
+### STY-272 amendments
+
+From `DEF-065` D2–D4, built in `STY-272`. Where these bullets refine the migration rule and
+_DEF-065 amendments_ above, they hold; the rest stands.
+
+- **One revision is not compatible with the version before it** (owner's waiver, `DEF-065`
+  D4): `0027_bilingual_organisations` drops `organisations.code` and renames `short_name` in
+  one step, not by expanding and later contracting. No production service or data exists yet,
+  and hosted `dev` holds fake data only. The version before it fails its organisation reads
+  once the revision commits, and a deploy cannot roll back past it. The waiver covers that
+  revision alone.
+- **An organisation's `abbreviation` and `shortName` are `{en, cy}`** in the tenant API and
+  the public read, `abbreviation` being `null` when there is none. `code` is gone from both.
 
 ## Consequences
 

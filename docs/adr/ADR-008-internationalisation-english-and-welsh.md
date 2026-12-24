@@ -1,7 +1,7 @@
 # ADR-008: Internationalisation — English and Welsh
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-08, DEF-041 / DEF-042)
+- Date: 2026-11-10 (last amended 2026-12-24, STY-272)
 
 ## Context
 
@@ -111,6 +111,20 @@ decision and the `STY-095` marking rule stand, with two accepted exceptions in t
   `dialogs/add-roadmap-form.tsx`, `families/family-form.tsx`): carry no control-level
   `lang="en"`, avoiding overriding Welsh `aria-label` names and inconsistent screen-reader
   behaviour on editable inputs.
+
+### STY-272 amendments
+
+From `DEF-065` D2–D3, built in `STY-272`; the rest stands, with one more accepted exception
+to the `STY-095` marking rule, in both apps:
+
+- **An option's label carries one `lang`, its name's**: the public site's `<option>` for an
+  organisation (`org-filter-disclosure.tsx`) and the editor's checkbox label
+  (`dialogs/item-form.tsx`) read "name (abbreviation)", and neither can mark a part of
+  itself. Either takes the language its name (or, in the editor, its short name) is shown
+  in, even when its abbreviation falls back to English. Everywhere else each part is
+  marked on its own.
+- **Welsh abbreviations are held only where the body uses one on its own Welsh-language
+  site**, and take the fluent Welsh speaker's review before launch, as all Welsh here does.
 
 ## Consequences
 

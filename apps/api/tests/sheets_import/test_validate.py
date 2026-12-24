@@ -419,7 +419,7 @@ def test_a_valid_item_is_planned_with_its_tags_organisations_and_details() -> No
     assert item.phase == LocalisedText(en="Beta", cy=None)
     assert (item.description, item.expected_outcome) == (None, None)
     assert item.tag_keys == ("service x", "service y")
-    assert item.organisation_codes == ("National", "SBUHB", "P&I")
+    assert item.organisation_keys == ("national", "sbuhb", "pi")
     assert item.details == LocalisedText(en="One\n- two", cy="Un\n- dau")
 
 

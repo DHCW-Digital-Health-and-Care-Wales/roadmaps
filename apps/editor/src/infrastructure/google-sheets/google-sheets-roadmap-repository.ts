@@ -237,7 +237,9 @@ export class GoogleSheetsRoadmapRepository implements RoadmapRepository {
   ): Promise<Organisation[]> {
     return Promise.resolve().then(() => {
       options.signal?.throwIfAborted()
-      return structuredClone([...BUILT_IN_ORGANISATIONS])
+      return structuredClone(
+        BUILT_IN_ORGANISATIONS.map(({ organisation }) => organisation),
+      )
     })
   }
 
@@ -1064,7 +1066,9 @@ function snapshotOf({
       ...(families === null ? (["familyId"] as const) : []),
       ...(categories === null ? (["categoryId"] as const) : []),
     ]),
-    organisationIds: new Set(BUILT_IN_ORGANISATIONS.map(({ id }) => id)),
+    organisationIds: new Set(
+      BUILT_IN_ORGANISATIONS.map(({ organisation }) => organisation.id),
+    ),
   }
 }
 
@@ -1134,9 +1138,9 @@ function batchRequests(
 /**
  * What an item's cell holds for `value`, an edit's or a new item's: a placement as its
  * `Horizon` value, tags in order separated by `, `, as the public site reads them
- * (STY-037 D5), organisations as their codes, national first, then by code, separated
- * by `, ` (ADR-014, STY-034 D7): known codes only, so an unknown one written there
- * goes; and details as `detailsValue` holds them, a line each (STY-039 S14).
+ * (STY-037 D5), organisations as the sheet spells them, national first, then by spelling,
+ * separated by `, ` (ADR-014, STY-034 D7): known ones only, so an unknown one written
+ * there goes; and details as `detailsValue` holds them, a line each (STY-039 S14).
  */
 function itemCell(field: EditableItemField, value: string): string {
   switch (field) {
@@ -1147,7 +1151,7 @@ function itemCell(field: EditableItemField, value: string): string {
     case "tags":
       return tagsOf(value).join(", ")
     case "organisationIds":
-      return organisationCodes(organisationIdsOf(value))
+      return organisationsCell(organisationIdsOf(value))
     case "details":
       return detailsValue(detailsOf(value))
     default:
@@ -1156,17 +1160,19 @@ function itemCell(field: EditableItemField, value: string): string {
 }
 
 /** The cell naming the organisations with `ids`, in the order the public site writes. */
-function organisationCodes(ids: readonly string[]): string {
-  const chosen = BUILT_IN_ORGANISATIONS.filter(({ id }) => ids.includes(id))
+function organisationsCell(ids: readonly string[]): string {
+  const chosen = BUILT_IN_ORGANISATIONS.filter(({ organisation }) =>
+    ids.includes(organisation.id),
+  )
   // The plan publishes organisations the list holds only.
   if (chosen.length !== ids.length) throw new AppError("unknown")
   return chosen
     .sort(
       (a, b) =>
-        Number(b.national) - Number(a.national) ||
-        a.code.localeCompare(b.code, "en"),
+        Number(b.organisation.national) - Number(a.organisation.national) ||
+        a.sheetValue.localeCompare(b.sheetValue, "en"),
     )
-    .map(({ code }) => code)
+    .map(({ sheetValue }) => sheetValue)
     .join(", ")
 }
 

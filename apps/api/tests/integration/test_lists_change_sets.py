@@ -1,7 +1,7 @@
 """STY-115 S1-S3, STY-130 S1-S3: the four tenant lists, their RLS and lists change sets.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
-that list names (and organisation codes) stay reserved within a tenant across retired
+that list names (and organisation abbreviations) stay reserved within a tenant across retired
 rows, tenants are isolated, and every list write needs an open, unsigned-off `'lists'`
 change set of its tenant that is signed off before commit, with allow-listed change
 summaries and idempotent replays. The app's grants are `test_schema_and_privileges.py`'s.
@@ -30,12 +30,14 @@ HASH_ONE = hashlib.sha256(b"lists-payload-1").digest()
 HASH_TWO = hashlib.sha256(b"lists-payload-2").digest()
 FAMILY_SUMMARY_FIELDS = {"name_en", "name_cy", "colour", "retired_at"}
 # A category added names its key and position too (STY-157 S7), an organisation its key
-# (DEF-065 S5).
+# (DEF-065 S5) and its bilingual abbreviation and short name (STY-272 S5).
 CATEGORY_SUMMARY_FIELDS = {"key", "position", "name_en", "name_cy", "retired_at"}
 ORGANISATION_SUMMARY_FIELDS = {
     "key",
-    "code",
-    "short_name",
+    "abbreviation_en",
+    "abbreviation_cy",
+    "short_name_en",
+    "short_name_cy",
     "name_en",
     "name_cy",
     "national",
@@ -118,8 +120,8 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
 ) -> None:
     # Raw SQL, in one transaction rolled back under a lists change set opened on it: each
     # table's seeded entry is retired, then an insert of its name (or an organisation's
-    # code) differing only in case and spaces, or of its key, is the write the unique
-    # index refuses.
+    # abbreviation) differing only in case and spaces, or of its key, is the write the
+    # unique index refuses.
     for table, insert, index in (
         (
             "families",
@@ -140,7 +142,8 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
         (
             "organisations",
             (
-                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                "INSERT INTO public.organisations"
+                " (tenant_id, key, abbreviation_en, short_name_en, name_en)"
                 " VALUES (%s, 'other', 'Other', 'Other', ' cavuhb ORGANISATION ')"
             ),
             "uq_organisations_tenant_id_name_en_key",
@@ -148,15 +151,28 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
         (
             "organisations",
             (
-                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                "INSERT INTO public.organisations"
+                " (tenant_id, key, abbreviation_en, short_name_en, name_en)"
                 " VALUES (%s, 'other', ' cavuhb ', 'CAVUHB short', 'Another name')"
             ),
-            "uq_organisations_tenant_id_code_key",
+            # Both indexes refuse it; English is named (DEF-065 D7).
+            "uq_organisations_tenant_id_abbreviation_en_key",
+        ),
+        (
+            "organisations",
+            # Welsh screens show the retired one's English abbreviation, as it has no Welsh.
+            (
+                "INSERT INTO public.organisations"
+                " (tenant_id, key, abbreviation_en, abbreviation_cy, short_name_en, name_en)"
+                " VALUES (%s, 'other', 'Other', ' cavuhb ', 'Other', 'Another name')"
+            ),
+            "uq_organisations_tenant_id_abbreviation_cy_key",
         ),
         (
             "organisations",
             (
-                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                "INSERT INTO public.organisations"
+                " (tenant_id, key, abbreviation_en, short_name_en, name_en)"
                 " VALUES (%s, 'cavuhb', 'Other', 'Other', 'Another name')"
             ),
             "uq_organisations_tenant_id_key",
@@ -210,8 +226,10 @@ def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summar
         added_organisation = Organisation(
             tenant_id=lists_env.tenant_a,
             key="phw",
-            code="PHW",
-            short_name="Public Health Wales",
+            abbreviation_en="PHW",
+            abbreviation_cy="ICC",
+            short_name_en="Public Health Wales",
+            short_name_cy="Iechyd Cyhoeddus Cymru",
             name_en="Public Health Wales",
             name_cy="Iechyd Cyhoeddus Cymru",
         )
@@ -275,8 +293,10 @@ def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summar
         )
         assert added_organisation_summary.new_value == {
             "key": "phw",
-            "code": "PHW",
-            "short_name": "Public Health Wales",
+            "abbreviation_en": "PHW",
+            "abbreviation_cy": "ICC",
+            "short_name_en": "Public Health Wales",
+            "short_name_cy": "Iechyd Cyhoeddus Cymru",
             "name_en": "Public Health Wales",
             "name_cy": "Iechyd Cyhoeddus Cymru",
             "national": False,
@@ -480,7 +500,8 @@ def test_rls_isolates_tenants_across_the_four_lists(
                 " VALUES (:t, 'elsewhere', 1, 'Elsewhere')"
             ),
             (
-                "INSERT INTO public.organisations (tenant_id, key, code, short_name, name_en)"
+                "INSERT INTO public.organisations"
+                " (tenant_id, key, abbreviation_en, short_name_en, name_en)"
                 " VALUES (:t, 'x', 'X', 'Elsewhere', 'Elsewhere')"
             ),
             "INSERT INTO public.tags (tenant_id, name_en) VALUES (:t, 'Elsewhere')",
@@ -656,8 +677,10 @@ def test_a_delete_in_a_lists_change_set_records_a_removed_summary(
             "removed",
             {
                 "key": "cavuhb",
-                "code": "CAVUHB",
-                "short_name": "CAVUHB short",
+                "abbreviation_en": "CAVUHB",
+                "abbreviation_cy": None,
+                "short_name_en": "CAVUHB short",
+                "short_name_cy": None,
                 "name_en": "CAVUHB organisation",
                 "name_cy": None,
                 "national": False,

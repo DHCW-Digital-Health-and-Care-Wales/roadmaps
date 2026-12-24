@@ -72,8 +72,8 @@ const twoTenants = apiConnected(
 
 const allWales = {
   id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
-  code: "National",
-  shortName: "All Wales",
+  abbreviation: null,
+  shortName: { en: "All Wales", cy: "Cymru gyfan" },
   name: { en: "All Wales", cy: "Cymru gyfan" },
   national: true,
 }
@@ -253,7 +253,7 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
       main().getByRole("link", { name: "Welsh Clinical Portal" }),
     ).toBeInTheDocument()
     expect(main().getByText("Public Health & Apps")).toBeInTheDocument()
-    expect(main().getByText(/^All Wales \(National\)$/)).toBeInTheDocument()
+    expect(main().getByText(/^All Wales$/)).toBeInTheDocument()
     expect(
       main().getByText("Only admins can add or change families."),
     ).toBeInTheDocument()

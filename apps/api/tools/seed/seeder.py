@@ -531,13 +531,15 @@ def _seed_tenant_lists(
                 ),
             ).id
         for index, organisation in enumerate(spec.organisations):
-            ids.organisations[organisation.code] = create_organisation(
+            ids.organisations[organisation.key] = create_organisation(
                 ctx.session,
                 OrganisationInput(
                     tenant_id=tenant.id,
                     key=organisation.key,
-                    code=organisation.code,
-                    short_name=organisation.short_name,
+                    abbreviation_en=organisation.abbreviation_en,
+                    abbreviation_cy=organisation.abbreviation_cy,
+                    short_name_en=organisation.short_name_en,
+                    short_name_cy=organisation.short_name_cy,
                     name_en=organisation.name_en,
                     name_cy=organisation.name_cy,
                     national=organisation.national,

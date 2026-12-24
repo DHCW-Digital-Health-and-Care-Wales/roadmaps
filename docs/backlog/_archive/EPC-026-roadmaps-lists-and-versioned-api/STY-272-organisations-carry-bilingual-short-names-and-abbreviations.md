@@ -1,11 +1,10 @@
 # STY-272: Organisations carry bilingual short names and optional bilingual abbreviations
 
-- **Status**: Proposed — split from `DEF-065` S3–S5 (owner, 2026-12-24); `DEF-065` is
-  done, so it can start; lands ahead of `CHO-134`
+- **Status**: Done
 - **Type**: Feature + Refactor + Copy + Docs
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
   (hard, Done — immutable `organisations.key` carries the public site's identity before
   `code` goes)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-014, ADR-015, ADR-017
@@ -193,8 +192,93 @@ production data
 ## Out of scope
 
 - Immutable `organisations.key` and the public site's identity on it
-  ([DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
+  ([DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
 - Adding or changing an organisation
-  ([STY-243](STY-243-tenant-organisation-create-and-update-api.md)).
+  ([STY-243](../../EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md)).
 - Welsh full-name uniqueness across the four lists
-  ([CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)).
+  ([CHO-141](../../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)).
+
+## Delivery
+
+### Departures
+
+- **S3, the two screens that already branched on nothing** (agent): `OrganisationsSection`
+  and `ItemForm` never read `national` to decide on brackets, so only
+  `org-filter-disclosure.tsx` stops doing so. All three now ask for the abbreviation.
+- **S3 and S4, the seeder** (agent): `tools/seed/lists.py` holds no list of its own. It reads
+  the 14 organisations from `sheets_import/lists.py`, now that the names agree, so the
+  built-in list is written out three times, not four.
+- **S4, organisations that aren't built in** (agent): in a group of the public site's filter
+  they sort by English full name, where they sorted by `code`, which one may no longer have.
+- **S5, an unlisted organisation's ID in the conflict review** (agent): it was marked as
+  English in Welsh. It is in no language, so it now takes no `lang`.
+
+### Shared contract changes
+
+What the public site reads changes in four places. The editor writes to a spreadsheet exactly
+what it wrote before, and no spreadsheet changes.
+
+- **Public read API** (`PublicOrganisationResponse`, in `openapi-public.json` and
+  `@roadmaps/api-types/public`): `code` is gone, `abbreviation` is `{ en, cy }` or `null`, and
+  `shortName` is `{ en, cy }` where it was English text. `cy` may be `null`.
+- **Tenant API** (`RoadmapOrganisationResponse`, in `openapi.json` and
+  `@roadmaps/api-types`): the same three changes, in the organisations list and in a
+  snapshot's preview.
+- **`<slug>/roadmap.json`** and the site's snapshot: each entry in `organisations` loses
+  `code` and gains `abbreviation` (`{ "en", "cy" }`, left out when there is none). A missing
+  Welsh short name or abbreviation is `""`. All Wales has no abbreviation.
+- **`'lists'` snapshots and change summaries**: an organisation holds `abbreviation_en`,
+  `abbreviation_cy`, `short_name_en` and `short_name_cy` in place of `code` and `short_name`,
+  still at `schema_version = 3`. Those already stored are not rewritten.
+
+Three built-in names also change where people see them: All Wales reads "All Wales" with no
+"(National)" beside it, and its full name in the editor is "All Wales (national)"; the
+ambulance trust's short name is "Welsh Ambulance Services" throughout; and Health Education and
+Improvement Wales's is "HEIW" ("AaGIC" in Welsh) in the editor too.
+
+### Welsh abbreviations
+
+Each value here is used by the body on its own Welsh-language site, and **awaits `ADR-008`'s
+review by a fluent Welsh speaker before launch**.
+
+| Body                | Welsh   | Source                                                                                                                                                                                                                            |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HEIW                | `AaGIC` | [aagic.gig.cymru](https://aagic.gig.cymru/) ("Croeso i AaGIC")                                                                                                                                                                    |
+| DHCW                | `IGDC`  | [Welsh language annual report 2023–2024](https://igdc.gig.cymru/amdanom-ni/dogfennau-allweddol/adroddiadau-blynyddol-a-chyfrifon/files/adroddiad-blynyddol-iaith-gymraeg-2023-2024/) ("Iechyd a Gofal Digidol Cymru (IGDC)")      |
+| Public Health Wales | `ICC`   | [icc.gig.cymru](https://icc.gig.cymru/) ("Darganfyddwch fwy o wasanaethau ICC"): used, but not spelled out beside the name                                                                                                        |
+| Powys               | `BIAP`  | [biap.gig.cymru](https://biap.gig.cymru/newyddion/newyddion-y-bwrdd-iechyd/dathlu-wythnos-y-lluoedd-arfog-ym-mwrdd-iechyd-addysgu-powys/) ("Mae BIAP yn teimlo fel tîm a theulu iawn"): used, but not spelled out beside the name |
+
+The other bodies show their English abbreviation in Welsh. No Welsh one was found for Aneurin
+Bevan, Cardiff and Vale, Hywel Dda, Velindre, or Performance and Improvement; Cwm Taf Morgannwg
+and Swansea Bay each use more than one; the ambulance trust's Welsh site uses "WAST"; and Betsi
+Cadwaladr's Welsh site could not be reached.
+
+Two Welsh full names, not changed here, are also for that review: Performance and
+Improvement's own site has "Perfformiad a Gwelliant GIG Cymru" for our "Perfformiad a Gwella
+GIG Cymru", and the ambulance trust's appears to order its name differently.
+
+### Contract for dependents
+
+- **Deploy order**: migrate and deploy the API before building or syncing the public site with
+  `ROADMAPS_SOURCE=api`. Against an API from before this, the sync refuses the answer and keeps
+  the last snapshot. A deploy cannot roll back past `0027_bilingual_organisations`.
+- **`CHO-134`** replaces the two lists routines from `0027_bilingual_organisations.sql`. A
+  version 4 organisation holds `id`, `key`, `abbreviation_en`, `abbreviation_cy`,
+  `short_name_en`, `short_name_cy`, `name_en`, `name_cy`, `national` and `retired_at`.
+- **An organisation write route** (`STY-243`) meets
+  `uq_organisations_tenant_id_abbreviation_en_key` before the `cy` one when a row collides on
+  both. Welsh alone, for an abbreviation, fails a CHECK. The bounds are
+  `models.ORGANISATION_ABBREVIATION_MAX_LENGTH` and `ORGANISATION_SHORT_NAME_MAX_LENGTH`.
+- **A row seeded or backfilled before this** has no Welsh abbreviation or short name until the
+  seeder or import writes one. Only local and `dev` databases hold such rows.
+
+### Scenario evidence
+
+| Scenario            | Held by                                                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S2 ✅               | `parse-roadmap.test.ts` (cells matched and quoted as spelled); `roadmap-tab-parser.test.ts` and `google-sheets-roadmap-repository.test.ts` (`National, SBUHB` still written); `tests/sheets_import/`; `scripts/ci/deploy-install-check.sh` |
+| S3 ✅, database     | `test_bilingual_organisations.py` (the backfill, CHECKs and index order); `test_lists_change_sets.py` (both indexes, retired rows included); `test_schema_and_privileges.py` (grants)                                                      |
+| S3 ✅, API and site | `test_public_read.py`, `test_tenant_lists_read.py`; `api-roadmaps.test.ts`, `roadmap-schema.test.ts`, `org-filter-disclosure.test.tsx` (both labels, one `lang`)                                                                           |
+| S3 ✅, editor       | `families-page.test.tsx`, `roadmap-detail-page-choosing-organisations.test.tsx`, `roadmap-detail-page-one-language.test.tsx`                                                                                                               |
+| S4 ✅               | `test_sheets_import.py`; `sort-organisations.test.ts`, `conflicts.test.ts`, `unlisted-names.test.ts`; `tests/sheets_import/test_lists.py` (the import's names are the site's)                                                              |
+| S5 ✅               | `test_snapshots.py`, `test_lists_change_sets.py`, `test_plpgsql_check.py`, `test_migrations.py`; `pnpm api:contract:check`                                                                                                                 |

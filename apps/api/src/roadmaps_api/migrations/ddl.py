@@ -41,6 +41,25 @@ def force_row_level_security(*tables: str) -> None:
         )
 
 
+@contextmanager
+def lists_backfill(table: str) -> Generator[None]:
+    """Lets the block rewrite every tenant's rows of a lists table, as no lists write.
+
+    The table's lists triggers are off, so the backfill opens no change set and records no
+    summary, and its row-level security is unforced, so the owner reads every tenant's
+    rows. Both come back on when the block ends; one that raises leaves them to the
+    migration's one transaction, which rolls back (`0015` and `0026` spell this out).
+    """
+    triggers = (f"trg_{table}_01_lists_guard", f"trg_{table}_02_lists_summary")
+    op.execute(f"ALTER TABLE public.{table} NO FORCE ROW LEVEL SECURITY")
+    for trigger in triggers:
+        op.execute(f"ALTER TABLE public.{table} DISABLE TRIGGER {trigger}")
+    yield
+    for trigger in triggers:
+        op.execute(f"ALTER TABLE public.{table} ENABLE TRIGGER {trigger}")
+    force_row_level_security(table)
+
+
 def create_tenant_policy(*tables: str) -> None:
     """Gives each tenant-owned table in `public` the `tenant` policy for every command."""
     for table in tables:

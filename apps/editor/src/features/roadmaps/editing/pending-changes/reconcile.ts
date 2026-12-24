@@ -209,7 +209,7 @@ function heldValue(
 /**
  * `item` with `from`'s `field`: English and Welsh, a placement with its horizon, tags
  * with whether they have Welsh, details with that and any Welsh as written, or
- * organisations with their unknown codes.
+ * organisations with the unknown ones.
  */
 function withFieldOf(
   item: RoadmapItem,
@@ -229,7 +229,7 @@ function withFieldOf(
       return {
         ...item,
         organisationIds: from.organisationIds,
-        unknownOrganisationCodes: from.unknownOrganisationCodes,
+        unknownOrganisations: from.unknownOrganisations,
       }
     case "details":
       return {

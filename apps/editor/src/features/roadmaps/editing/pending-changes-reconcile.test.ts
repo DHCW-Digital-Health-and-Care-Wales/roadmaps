@@ -45,9 +45,9 @@ describe("matchItemChanges", () => {
   >([
     [
       "choice",
-      { organisationIds: ["cavuhb"], unknownOrganisationCodes: ["CAVHB"] },
+      { organisationIds: ["cavuhb"], unknownOrganisations: ["CAVHB"] },
       { organisationIds: "national" },
-      { organisationIds: ["national"], unknownOrganisationCodes: [] },
+      { organisationIds: ["national"], unknownOrganisations: [] },
     ],
     [
       "tags",

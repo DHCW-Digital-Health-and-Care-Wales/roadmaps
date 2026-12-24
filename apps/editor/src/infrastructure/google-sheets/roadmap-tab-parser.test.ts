@@ -107,7 +107,7 @@ describe("parseRoadmapTab", () => {
         ],
         hasWelshTags: true,
         organisationIds: ["cavuhb", "sbuhb"],
-        unknownOrganisationCodes: [],
+        unknownOrganisations: [],
         details: {
           en: [
             { text: "First bullet point", level: 0 },
@@ -512,7 +512,7 @@ describe("parseRoadmapTab", () => {
         "cavuhb",
         "sbuhb",
       ])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual(["Mars"])
+      expect(tab.items[0]?.unknownOrganisations).toEqual(["Mars"])
       expect(tab.problems).toEqual([
         problem("unknown-organisation", {
           row: 2,
@@ -534,7 +534,7 @@ describe("parseRoadmapTab", () => {
         "dhcw",
         "pi",
       ])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual([])
+      expect(tab.items[0]?.unknownOrganisations).toEqual([])
       expect(tab.problems).toEqual([])
     })
 
@@ -545,7 +545,7 @@ describe("parseRoadmapTab", () => {
         Organisations: "c.a.v.u.h.b, CAVHB",
       })
       expect(tab.items[0]?.organisationIds).toEqual(["cavuhb"])
-      expect(tab.items[0]?.unknownOrganisationCodes).toEqual(["CAVHB"])
+      expect(tab.items[0]?.unknownOrganisations).toEqual(["CAVHB"])
       expect(tab.problems).toEqual([
         problem("unknown-organisation", {
           row: 2,

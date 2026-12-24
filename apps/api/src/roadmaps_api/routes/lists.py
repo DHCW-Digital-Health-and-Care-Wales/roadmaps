@@ -16,7 +16,12 @@ from roadmaps_api.services.lists import (
     RoadmapOrganisation,
     RoadmapTag,
 )
-from roadmaps_api.wire import ApiResponseModel, LocalisedTextResponse, localised
+from roadmaps_api.wire import (
+    ApiResponseModel,
+    LocalisedTextResponse,
+    localised,
+    optional_localised,
+)
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -39,8 +44,8 @@ class RoadmapTagResponse(ApiResponseModel):
 
 class RoadmapOrganisationResponse(ApiResponseModel):
     id: UUID
-    code: str
-    short_name: str
+    abbreviation: LocalisedTextResponse | None
+    short_name: LocalisedTextResponse
     name: LocalisedTextResponse
     national: bool
 
@@ -72,8 +77,8 @@ def tag_response(tag: RoadmapTag) -> RoadmapTagResponse:
 def organisation_response(organisation: RoadmapOrganisation) -> RoadmapOrganisationResponse:
     return RoadmapOrganisationResponse(
         id=organisation.id,
-        code=organisation.code,
-        short_name=organisation.short_name,
+        abbreviation=optional_localised(organisation.abbreviation),
+        short_name=localised(organisation.short_name),
         name=localised(organisation.name),
         national=organisation.national,
     )

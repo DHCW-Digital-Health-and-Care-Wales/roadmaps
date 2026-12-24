@@ -53,7 +53,7 @@ const category = z.strictObject({
 
 const organisation = z.strictObject({
   key: z.string().max(MAX_KEY_LENGTH).regex(SLUG, "Invalid organisation key"),
-  code: z.string(),
+  abbreviation: nonEmpty.optional(),
   shortName: nonEmpty,
   name: nonEmpty,
   national: z.boolean(),

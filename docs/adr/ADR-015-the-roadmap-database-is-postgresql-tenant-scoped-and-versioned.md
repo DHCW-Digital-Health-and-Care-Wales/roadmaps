@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, DEF-065)
+- Date: 2026-11-20 (last amended 2026-12-24, STY-272)
 
 ## Binding rules
 
-_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF-065 amendments; sections below are authoritative on conflict._
+_Synced through: STY-185 amendments, STY-259 amendments, CHO-101 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -970,7 +970,7 @@ shows the names of its recorded list revision") above, it holds; the rest stands
   _Publication_; `STY-184` D6, D7, D12): `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}`
   is a publication-preview read, so it joins the tenant's **current** list rows (active
   and retired, ordering tags by `lower(name_en) COLLATE "C", name_en COLLATE "C", id`
-  and organisations by `national DESC, code COLLATE "C", id`) in one
+  and organisations by `national DESC, key COLLATE "C", id`) in one
   `REPEATABLE READ READ ONLY` transaction via the shared v2 roadmap snapshot parser
   (`apps/api/src/roadmaps_api/roadmap_snapshot.py`, requiring `short_name` and
   `items[].id`, omitting `retired_at`) and shared list-entries-by-ID repository
@@ -1140,6 +1140,26 @@ key COLLATE "C", id`, in place of by `code`.
   snapshots are never rewritten, so a version 3 one from before this holds no organisation
   `key`. That is accepted only before launch, while no production data exists; `CHO-134`
   defines version 4.
+
+### STY-272 amendments
+
+From `DEF-065` D2–D4 and D7, built in `STY-272`. Where these bullets refine _Schema_, _STY-130
+and STY-132_ and _DEF-065 amendments_ above, they hold; the rest stands.
+
+- **`organisations.code` gives way to an optional bilingual abbreviation**:
+  `abbreviation_en` and `abbreviation_cy`, at most 32 characters each, Welsh only beside
+  English. All Wales has none.
+- **No two organisations in a tenant show the same abbreviation in either language**, active
+  or retired (Option 31). Two partial unique indexes hold what each language's screens show:
+  `lower(btrim(abbreviation_en))`, and the same of `coalesce(abbreviation_cy,
+abbreviation_en)`. One organisation may use the same abbreviation in both. The English index
+  is created first, so it is the one PostgreSQL names when a row meets both.
+- **`short_name` becomes `short_name_en` and an optional `short_name_cy`**, at most 100
+  characters each.
+- **New `'lists'` snapshots and summaries hold the new columns at `schema_version = 3`**, in
+  place of `code` and `short_name`. A version 3 snapshot from before this keeps those: stored
+  snapshots are never rewritten. As for `key`, that is accepted only before launch, and a
+  reader may assume this shape from version 4 (`CHO-134`) alone.
 
 ## Consequences
 

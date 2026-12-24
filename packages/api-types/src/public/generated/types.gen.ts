@@ -85,10 +85,7 @@ export type PublicLicenceResponse = {
  * PublicOrganisationResponse
  */
 export type PublicOrganisationResponse = {
-    /**
-     * Code
-     */
-    code: string;
+    abbreviation: LocalisedTextResponse | null;
     /**
      * Key
      */
@@ -98,10 +95,7 @@ export type PublicOrganisationResponse = {
      * National
      */
     national: boolean;
-    /**
-     * Shortname
-     */
-    shortName: string;
+    shortName: LocalisedTextResponse;
 };
 
 /**

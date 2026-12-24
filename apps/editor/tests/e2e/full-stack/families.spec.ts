@@ -102,7 +102,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
     "Urgent & Emergency Care",
   ])
   await expect(section("Organisations").getByRole("listitem")).toHaveText([
-    "All Wales (National)",
+    "All Wales (national)",
     "Aneurin Bevan University Health Board (ABUHB)",
     "Betsi Cadwaladr University Health Board (BCUHB)",
     "Cardiff and Vale University Health Board (CAVUHB)",

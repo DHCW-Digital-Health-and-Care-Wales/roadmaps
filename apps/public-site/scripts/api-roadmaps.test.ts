@@ -15,8 +15,8 @@ import {
 
 const cardiff = {
   key: "cavuhb",
-  code: "CAVUHB",
-  shortName: "Cardiff and Vale",
+  abbreviation: text("CAVUHB", "BIPCAF"),
+  shortName: text("Cardiff and Vale", "Caerdydd a’r Fro"),
   name: text(
     "Cardiff and Vale University Health Board",
     "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
@@ -25,8 +25,8 @@ const cardiff = {
 }
 const national = {
   key: "national",
-  code: "National",
-  shortName: "All Wales",
+  abbreviation: null,
+  shortName: text("All Wales"),
   name: text("All Wales (national)", "Cymru gyfan (cenedlaethol)"),
   national: true,
 }
@@ -142,7 +142,7 @@ describe("toSnapshot", () => {
     ])
   })
 
-  it("lists each organisation its items name once, its short name English alone", () => {
+  it("lists each organisation its items name once, its short name and abbreviation in both languages", () => {
     const [mapped] = toSnapshot(
       answer([
         roadmap("a", {
@@ -157,8 +157,8 @@ describe("toSnapshot", () => {
     expect(mapped?.organisations).toEqual([
       {
         key: "cavuhb",
-        code: "CAVUHB",
-        shortName: { en: "Cardiff and Vale", cy: "" },
+        abbreviation: { en: "CAVUHB", cy: "BIPCAF" },
+        shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
         name: {
           en: "Cardiff and Vale University Health Board",
           cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
@@ -167,7 +167,6 @@ describe("toSnapshot", () => {
       },
       {
         key: "national",
-        code: "National",
         shortName: { en: "All Wales", cy: "" },
         name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
         national: true,

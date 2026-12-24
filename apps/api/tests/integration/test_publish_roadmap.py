@@ -621,7 +621,7 @@ def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_ent
     assert served["family"]["name"]["en"] == "Legacy Family"
     assert served["category"]["name"]["en"] == "Legacy Category"
     assert [t["name"]["en"] for t in served["items"][0]["tags"]] == ["Legacy Tag"]
-    assert [o["code"] for o in served["items"][0]["organisations"]] == ["LEG"]
+    assert [o["key"] for o in served["items"][0]["organisations"]] == ["leg"]
 
 
 # S2: unpublishing ends the active publication and stores optional note.

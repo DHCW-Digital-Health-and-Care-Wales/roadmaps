@@ -93,8 +93,8 @@ export interface OrganisationRef {
    * One key names one organisation across the snapshot.
    */
   key: string
-  /** The label shown beside its name, such as "CAVUHB" or "P&I". */
-  code: string
+  /** Shown beside its name, such as "CAVUHB" or "HEIW" ("AaGIC"), when it has one. */
+  abbreviation?: Localised | undefined
   shortName: Localised
   name: Localised
   /** Work for every organisation in Wales. */

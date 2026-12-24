@@ -22,7 +22,7 @@ const NONE: UnlistedChoices = { fields: [], tags: [], organisationIds: [] }
 const CARERS = { en: "Carers", cy: "Gofalwyr" }
 
 describe("unlistedNames (STY-149 S3)", () => {
-  it("names each list's choices, in the order the notice says them, organisations by their short names in English", () => {
+  it("names each list's choices, in the order the notice says them, organisations by their short names", () => {
     expect(
       unlistedNames(
         {
@@ -42,8 +42,8 @@ describe("unlistedNames (STY-149 S3)", () => {
       {
         list: "organisations",
         names: [
-          { en: "Swansea Bay", cy: "" },
-          { en: "Cardiff and Vale", cy: "" },
+          { en: "Swansea Bay", cy: "Bae Abertawe" },
+          { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
         ],
       },
     ])

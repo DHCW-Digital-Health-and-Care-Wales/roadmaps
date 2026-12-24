@@ -48,10 +48,10 @@ describe("RoadmapDetailPage organisations (STY-032)", () => {
           ...items.producta,
           createTestRoadmapItem("Typo", {
             organisationIds: ["cavuhb", "gone"],
-            unknownOrganisationCodes: ["CAVHB"],
+            unknownOrganisations: ["CAVHB"],
           }),
           createTestRoadmapItem("Only a typo", {
-            unknownOrganisationCodes: ["CAVHB"],
+            unknownOrganisations: ["CAVHB"],
           }),
         ],
       }),

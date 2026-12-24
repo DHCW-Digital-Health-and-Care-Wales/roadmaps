@@ -147,9 +147,15 @@
       },
       "PublicOrganisationResponse": {
         "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
+          "abbreviation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "key": {
             "title": "Key",
@@ -163,13 +169,12 @@
             "type": "boolean"
           },
           "shortName": {
-            "title": "Shortname",
-            "type": "string"
+            "$ref": "#/components/schemas/LocalisedTextResponse"
           }
         },
         "required": [
           "key",
-          "code",
+          "abbreviation",
           "shortName",
           "name",
           "national"

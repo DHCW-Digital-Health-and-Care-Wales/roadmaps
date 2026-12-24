@@ -293,7 +293,7 @@ function tabRowsFor(items: readonly RoadmapItem[]): string[][] {
       item.placement ?? item.writtenHorizon ?? "",
       [
         ...item.organisationIds.map((id) => id.toUpperCase()),
-        ...item.unknownOrganisationCodes,
+        ...item.unknownOrganisations,
       ].join(", "),
     ]),
   ]
@@ -727,36 +727,61 @@ describe("GoogleSheetsRoadmapRepository", () => {
       ])
     })
 
-    it("serves the built-in organisations, by short name, without a request (S2)", async () => {
+    it("serves the built-in organisations, by abbreviation and short name, without a request (S2)", async () => {
       const requests = serveLists()
 
       const organisations = await httpRepository().listOrganisations()
 
       expect(requests).toEqual([])
       expect(
-        organisations.map(({ id, code, shortName }) => [id, code, shortName]),
+        organisations.map(({ id, abbreviation, shortName }) => [
+          id,
+          abbreviation && [abbreviation.en, abbreviation.cy],
+          shortName.en,
+          shortName.cy,
+        ]),
       ).toEqual([
-        ["national", "National", "All Wales"],
-        ["abuhb", "ABUHB", "Aneurin Bevan"],
-        ["bcuhb", "BCUHB", "Betsi Cadwaladr"],
-        ["cavuhb", "CAVUHB", "Cardiff and Vale"],
-        ["ctmuhb", "CTMUHB", "Cwm Taf Morgannwg"],
-        ["hduhb", "HDUHB", "Hywel Dda"],
-        ["pthb", "PTHB", "Powys"],
-        ["sbuhb", "SBUHB", "Swansea Bay"],
-        ["vunhst", "VUNHST", "Velindre"],
-        ["wast", "WAST", "Welsh Ambulance"],
-        ["phw", "PHW", "Public Health Wales"],
-        ["heiw", "HEIW", "Health Education and Improvement Wales"],
-        ["dhcw", "DHCW", "Digital Health and Care Wales"],
-        ["pi", "P&I", "Performance and Improvement"],
+        ["national", null, "All Wales", "Cymru gyfan"],
+        ["abuhb", ["ABUHB", ""], "Aneurin Bevan", "Aneurin Bevan"],
+        ["bcuhb", ["BCUHB", ""], "Betsi Cadwaladr", "Betsi Cadwaladr"],
+        ["cavuhb", ["CAVUHB", ""], "Cardiff and Vale", "Caerdydd a’r Fro"],
+        ["ctmuhb", ["CTMUHB", ""], "Cwm Taf Morgannwg", "Cwm Taf Morgannwg"],
+        ["hduhb", ["HDUHB", ""], "Hywel Dda", "Hywel Dda"],
+        ["pthb", ["PTHB", "BIAP"], "Powys", "Powys"],
+        ["sbuhb", ["SBUHB", ""], "Swansea Bay", "Bae Abertawe"],
+        ["vunhst", ["VUNHST", ""], "Velindre", "Felindre"],
+        [
+          "wast",
+          ["WAST", ""],
+          "Welsh Ambulance Services",
+          "Gwasanaethau Ambiwlans Cymru",
+        ],
+        [
+          "phw",
+          ["PHW", "ICC"],
+          "Public Health Wales",
+          "Iechyd Cyhoeddus Cymru",
+        ],
+        ["heiw", ["HEIW", "AaGIC"], "HEIW", "AaGIC"],
+        [
+          "dhcw",
+          ["DHCW", "IGDC"],
+          "Digital Health and Care Wales",
+          "Iechyd a Gofal Digidol Cymru",
+        ],
+        [
+          "pi",
+          ["P&I", ""],
+          "Performance and Improvement",
+          "Perfformiad a Gwella",
+        ],
       ])
       expect(
         organisations.filter(({ national }) => national).map(({ id }) => id),
       ).toEqual(["national"])
       expect(organisations[0]?.name).toEqual({
-        en: "All Wales",
-        cy: "Cymru gyfan",
+        en: "All Wales (national)",
+        cy: "Cymru gyfan (cenedlaethol)",
       })
       expect(organisations[3]?.name).toEqual({
         en: "Cardiff and Vale University Health Board",

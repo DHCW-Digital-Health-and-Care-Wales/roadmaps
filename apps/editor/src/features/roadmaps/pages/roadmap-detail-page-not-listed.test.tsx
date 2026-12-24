@@ -116,11 +116,11 @@ describe("A publish refused for choices no longer listed (STY-149 S3)", () => {
       lines: [
         "Teulu: Medicines & Diagnostics",
         "Tagiau: Wheelchair users, Gofalwyr",
-        "Sefydliad: Swansea Bay",
+        "Sefydliad: Bae Abertawe",
         "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
         "Mae eich newidiadau wedi'u cadw yn y tab hwn.",
       ],
-      english: ["Medicines & Diagnostics", "Wheelchair users", "Swansea Bay"],
+      english: ["Medicines & Diagnostics", "Wheelchair users"],
     },
   ] as const)(
     "names each list's choices, as the lists were read, in $language, keeping the changes",

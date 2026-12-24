@@ -440,7 +440,7 @@ export interface RemovalConflict {
    * Each field the co-lead changed, in the form's order, with its value (`itemValue`)
    * as loaded beside as read. A field whose two values are the same changed in what
    * only `current` shows: its Welsh, an unplaced item's horizon as written, or an
-   * organisation code the list doesn't know.
+   * organisation the list doesn't know.
    */
   fields: { field: EditableItemField; base: string; current: string }[]
 }

@@ -311,7 +311,7 @@ export function createInMemoryRoadmapRepository(
     if (firstItem.field === "organisationIds") {
       // As the Google adapter reads a cell a co-lead typed over: a code it doesn't know.
       item.organisationIds = []
-      item.unknownOrganisationCodes = [CO_LEAD_VALUE]
+      item.unknownOrganisations = [CO_LEAD_VALUE]
     } else {
       setItemValue(item, firstItem.field, CO_LEAD_VALUE)
     }
@@ -635,7 +635,7 @@ function setRoadmapText(
  * Sets an item's English, placement, tags, organisations or details as a later read
  * gives it: blank optional text is none, a value no placement has leaves the item
  * unplaced with it as its horizon, written tags are English alone, written details
- * keep the Welsh outline, and written organisations hold known codes only.
+ * keep the Welsh outline, and written organisations hold known ones only.
  */
 function setItemValue(
   item: RoadmapItem,
@@ -651,7 +651,7 @@ function setItemValue(
     item.tags = tagsOf(value).map((en) => ({ id: null, en, cy: "" }))
   } else if (field === "organisationIds") {
     item.organisationIds = organisationIdsOf(value)
-    item.unknownOrganisationCodes = []
+    item.unknownOrganisations = []
   } else if (field === "details") {
     // The English outline alone: the Welsh is its own (STY-151 S1).
     item.details = { en: detailsOf(value), cy: item.details.cy }

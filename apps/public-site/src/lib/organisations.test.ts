@@ -5,12 +5,11 @@ import type { OrganisationRef, Roadmap } from "./types"
 
 const ref = (
   key: string,
-  { national = false, code = key.toUpperCase() } = {},
+  { national = false, name = `${key} name` } = {},
 ): OrganisationRef => ({
   key,
-  code,
   shortName: { en: `${key} short`, cy: "" },
-  name: { en: `${key} name`, cy: "" },
+  name: { en: name, cy: "" },
   national,
 })
 
@@ -26,7 +25,9 @@ const listed = (...roadmaps: OrganisationRef[][]) =>
 describe("organisationDirectory", () => {
   // Every live filter URL holds one of these keys, so none may change.
   it("keeps each built-in organisation's key, group and order", () => {
-    expect(listed([...SHEET_ORGANISATIONS].reverse())).toEqual([
+    expect(
+      listed(SHEET_ORGANISATIONS.map((o) => o.organisation).reverse()),
+    ).toEqual([
       ["national", "all-wales"],
       ["abuhb", "health-boards"],
       ["bcuhb", "health-boards"],
@@ -44,14 +45,14 @@ describe("organisationDirectory", () => {
     ])
   })
 
-  it("lists each organisation once, built-in ones first in their group and the rest by code", () => {
+  it("lists each organisation once, built-in ones first in their group and the rest by name", () => {
     expect(
       listed(
-        [ref("pi"), ref("zzz", { code: "ALPHA" }), ref("cavuhb")],
+        [ref("pi"), ref("zzz", { name: "Alpha" }), ref("cavuhb")],
         [
           ref("cavuhb"),
           ref("islands", { national: true }),
-          ref("aaa", { code: "ZULU" }),
+          ref("aaa", { name: "zulu" }),
         ],
         [ref("national", { national: true }), ref("cavuhb-2")],
       ),

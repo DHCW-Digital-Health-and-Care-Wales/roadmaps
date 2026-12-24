@@ -341,12 +341,13 @@ describe("Organisations", () => {
     })
   const cards = (...values: string[]) =>
     roadmapOf(...values).items.now.map((item) => item.organisations)
-  const codes = SHEET_ORGANISATIONS.map((organisation) => organisation.code)
-  const keys = SHEET_ORGANISATIONS.map((organisation) => organisation.key)
+  const sheetValues = SHEET_ORGANISATIONS.map(({ sheetValue }) => sheetValue)
+  const refs = SHEET_ORGANISATIONS.map(({ organisation }) => organisation)
+  const keys = refs.map((organisation) => organisation.key)
   const rowWarnings = () => takeWarnings().filter((w) => w.row !== undefined)
 
   it("reads every dropdown value as its key, ignoring case and spaces", () => {
-    expect(cards(codes.join(", "), " cavuhb ,NATIONAL")).toEqual([
+    expect(cards(sheetValues.join(", "), " cavuhb ,NATIONAL")).toEqual([
       keys,
       ["national", "cavuhb"],
     ])
@@ -363,13 +364,13 @@ describe("Organisations", () => {
 
   it("lists the roadmap's organisations its cards are for, in list order", () => {
     expect(roadmapOf("WAST, p&i", "national").organisations).toEqual(
-      SHEET_ORGANISATIONS.filter((organisation) =>
+      refs.filter((organisation) =>
         ["national", "wast", "pi"].includes(organisation.key),
       ),
     )
   })
 
-  it("warns about an unknown code and leaves it out", () => {
+  it("warns about an unknown value and leaves it out", () => {
     expect(cards("CAVUHB, Cardiff", "Dentistry")).toEqual([
       ["cavuhb"],
       undefined,

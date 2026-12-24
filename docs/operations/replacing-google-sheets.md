@@ -34,11 +34,11 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
        says the same of its details (STY-039), which are written as `detailsValue`
        holds them, a line each at the level it shows at;
      - `listOrganisations` returns the organisations table as `Organisation`s (`id`,
-       `code`, `shortName`, `name` in English and Welsh, and a `national` column, true
-       for All Wales only), in any order: the screens sort them. Items link to it by
+       `abbreviation` or `null`, `shortName` and `name`, each in English and Welsh, and a
+       `national` column, true for All Wales only), in any order: the screens sort them. Items link to it by
        `organisationIds` through a join table (ADR-014). Every id an item holds is in
-       the list, so a code the list doesn't hold never reaches `organisationIds`; the
-       Sheets adapter keeps such codes as `unknownOrganisationCodes`, which the API can
+       the list, so one the list doesn't hold never reaches `organisationIds`; the
+       Sheets adapter keeps those a cell names as `unknownOrganisations`, which the API can
        leave empty. A list that can't be read rejects with an `AppError`, which a
        roadmap's page shows as its load failure;
      - `listFamilies` and `listCategories` return the family and category tables, in

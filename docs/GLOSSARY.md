@@ -146,11 +146,13 @@ _Avoid_: Stage, status
 **Organisation**:
 One of the NHS Wales bodies a roadmap item's work is for, such as Cardiff and Vale
 University Health Board, or **All Wales** for national work; shared with the public
-site, which filters by it (ADR-011). Each has a code (`CAVUHB`), a short name (`Cardiff
-and Vale`), a full name and a **key** (`cavuhb`) that never changes, which the public site
-uses in its filter addresses. The repository serves the list; in Sheets it is the built-in
-list (ADR-014).
-_Avoid_: Health board (only some are), customer
+site, which filters by it (ADR-011). Each has a full name, a short name (`Cardiff and
+Vale`) and, unless it is All Wales, usually an abbreviation (`CAVUHB`), all in English and
+optionally Welsh, and a **key** (`cavuhb`) that never changes, which the public site uses in
+its filter addresses. The repository serves the list; in Sheets it is the built-in list
+(ADR-014).
+_Avoid_: Health board (only some are), customer; code, for the abbreviation (ODS codes are
+something else)
 
 **Pending edit**:
 An unshared change to a roadmap or item, a new item, a placement's order, or an item

@@ -91,8 +91,8 @@ const CATEGORIES = new Map<string, CategoryRef>(
 // Values accepted in a card's "Organisations" column, so " cavuhb" matches
 // "CAVUHB".
 const ORGANISATIONS = new Map<string, OrganisationRef>(
-  SHEET_ORGANISATIONS.map((organisation) => [
-    key(organisation.code),
+  SHEET_ORGANISATIONS.map(({ sheetValue, organisation }) => [
+    key(sheetValue),
     organisation,
   ]),
 )
@@ -407,8 +407,8 @@ function parseTags(ctx: RowContext): Localised[] | undefined {
 }
 
 /**
- * Reads the comma-separated organisation codes, giving each one's key in
- * SHEET_ORGANISATIONS' order. Codes that aren't dropdown options are left out with a
+ * Reads the comma-separated organisations, giving each one's key in
+ * SHEET_ORGANISATIONS' order. Values that aren't dropdown options are left out with a
  * warning.
  */
 function parseOrganisations(ctx: RowContext): string[] | undefined {
@@ -421,16 +421,18 @@ function parseOrganisations(ctx: RowContext): string[] | undefined {
       found.add(organisation)
       continue
     }
-    const allowed = SHEET_ORGANISATIONS.map((org) => `"${org.code}"`)
+    const allowed = SHEET_ORGANISATIONS.map(
+      ({ sheetValue }) => `"${sheetValue}"`,
+    )
     warn(
       ctx.sheet,
       `Organisation "${value}" for "${ctx.label}" is not one of ${allowed.join(", ")}; left out`,
       ctx.line,
     )
   }
-  const keys = SHEET_ORGANISATIONS.filter((org) => found.has(org)).map(
-    (org) => org.key,
-  )
+  const keys = SHEET_ORGANISATIONS.filter(({ organisation }) =>
+    found.has(organisation),
+  ).map(({ organisation }) => organisation.key)
   return keys.length > 0 ? keys : undefined
 }
 
@@ -561,7 +563,9 @@ export function parseRoadmap(listing: Listing, sheet: Worksheet): Roadmap {
     slug,
     sheetName: listing.sheet,
     meta: listing.meta,
-    organisations: SHEET_ORGANISATIONS.filter((org) => used.has(org.key)),
+    organisations: SHEET_ORGANISATIONS.map(
+      ({ organisation }) => organisation,
+    ).filter((org) => used.has(org.key)),
     items,
   }
 }

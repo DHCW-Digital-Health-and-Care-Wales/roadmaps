@@ -1449,24 +1449,25 @@ export const en = {
         /** Not English text, so its Welsh label says nothing of English. */
         placement: "Horizon or section",
         tags: "Tags",
-        /** Not English text either: short names and codes stay English. */
+        /** Not English text either: chosen from a list named in both languages. */
         organisationIds: "Organisations",
         details: "Details",
       } satisfies Record<EditableItemField, string>,
       /**
-       * One checkbox of the form's organisations: "Cardiff and Vale (CAVUHB)" (STY-034).
-       * The whole label is marked English, both being English in both languages
-       * (ADR-014), so neither catalogue adds a word to the placeholders and punctuation.
+       * One checkbox of the form's organisations: "Cardiff and Vale (CAVUHB)" (STY-034),
+       * or its short name alone when it has no abbreviation or the two are the same
+       * (STY-272). The whole label is marked in the short name's language (ADR-008), so
+       * neither catalogue adds a word to the placeholders and punctuation.
        */
-      organisationChoice: "{{shortName}} ({{code}})",
+      organisationChoice: "{{shortName}} ({{abbreviation}})",
       /**
-       * Codes the item names that the organisation list doesn't hold, comma separated
+       * Organisations the item names that the list doesn't hold, comma separated
        * ("CAVHB, Mars"): publishing a changed choice drops them (STY-034 S4).
        */
       unknownOrganisations_one:
-        "{{codes}} isn't recognised. Changing the organisations will remove it.",
+        "{{entries}} isn't recognised. Changing the organisations will remove it.",
       unknownOrganisations_other:
-        "{{codes}} aren't recognised. Changing the organisations will remove them.",
+        "{{entries}} aren't recognised. Changing the organisations will remove them.",
       /** What a form's Organisations field adds to `openingField` (STY-038). */
       organisations: {
         /** Follows the field's button, for assistive technology: "Change organisations". */
@@ -2450,11 +2451,11 @@ export const en = {
         description: "Categories can't be changed here yet.",
         none: "No categories are listed.",
       },
-      /** The organisations, read-only (STY-033); each entry reads "Full name (CODE)". */
+      /** The organisations, read-only (STY-033); each entry with an abbreviation reads "Full name (ABBR)". */
       organisations: {
         heading: "Organisations",
         description: "Organisations can't be changed here yet.",
-        entry: "<name /> ({{code}})",
+        entry: "<name /> (<abbreviation />)",
         none: "No organisations are listed.",
       },
     },

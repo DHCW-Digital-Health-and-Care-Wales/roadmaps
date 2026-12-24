@@ -286,7 +286,7 @@ test.describe("editing a roadmap (STY-025)", () => {
       .getByRole("button", { name: "Change organisations" })
       .click()
     await expect(
-      itemDialog.getByRole("checkbox", { name: "All Wales (National)" }),
+      itemDialog.getByRole("checkbox", { name: "All Wales" }),
     ).toBeFocused()
     await expectStructure(itemDialog, "edit-item-dialog-organisations.aria.yml")
     await itemDialog.getByRole("button", { name: "Cancel" }).click()

@@ -69,6 +69,6 @@ _Scenarios replace the open questions once Q1–Q2 are grilled._
 
 ## Out of scope
 
-- Organisation abbreviation uniqueness ([STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)).
+- Organisation abbreviation uniqueness ([STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)).
 - NFC/NFD composed-vs-decomposed accent normalisation and collation-independent `lower()`
   on non-ASCII names (separate repo-wide text-normalisation concern).

@@ -496,11 +496,11 @@ export const zRoadmapItemPlacement = z.enum([
  * RoadmapOrganisationResponse
  */
 export const zRoadmapOrganisationResponse = z.object({
-    code: z.string(),
+    abbreviation: z.nullable(zLocalisedTextResponse),
     id: z.uuid(),
     name: zLocalisedTextResponse,
     national: z.boolean(),
-    shortName: z.string()
+    shortName: zLocalisedTextResponse
 });
 
 /**

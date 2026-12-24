@@ -27,13 +27,13 @@ and Add family with English and Welsh support-recourse copy, a short `ADR-015` a
 
 ## Measurement
 
-Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`; `DEF-065` updated the first
-bullet's file and organisation `key` on 2026-12-24:
+Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`; `DEF-065` and `STY-272` updated the first
+bullet's file and organisation columns on 2026-12-24:
 
 - `sign_off_lists_change_set_internal`
-  (`apps/api/src/roadmaps_api/migrations/versions/0026_organisation_keys.sql`) builds
+  (`apps/api/src/roadmaps_api/migrations/versions/0027_bilingual_organisations.sql`) builds
   a `schema_version = 3` `'lists'` snapshot holding every row of `families`, `categories`
-  (with `key` and `position`), `organisations` (with `key`) and `tags` for the tenant, retired rows
+  (with `key` and `position`), `organisations` (with `key`, abbreviation and short name) and `tags` for the tenant, retired rows
   included. `CHO-134` moves `tags` off `'lists'` snapshots (`schema_version = 4`) ahead
   of this chore so only families, categories and organisations enter snapshots.
 - Since `STY-186` / `STY-220` / `STY-221`, `ApiRoadmapRepository.publishRoadmapChanges`

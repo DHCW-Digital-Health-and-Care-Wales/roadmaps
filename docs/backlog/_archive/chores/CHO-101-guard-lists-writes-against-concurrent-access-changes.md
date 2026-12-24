@@ -62,13 +62,14 @@ entry or `'lists'` change set
 
 | Scenario | Held by                                                                                                                                                                        |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `apps/api/tests/integration/test_access_change_races.py`, _CHO-101_: each write queued behind a membership end or role change, and the membership end queued behind each write |
-| D3 ✅    | The same section: each write, first and replayed, whose caller is disabled while it waits for the tenant's lists                                                               |
+| S1 ✅    | `apps/api/tests/integration/test_access_change_races.py`, _CHO-101_: each write queued behind a membership end or role change, and a membership end queued behind a new family |
+| D3 ✅    | The same section: each write, retried, whose caller is disabled while it waits for the tenant's lists                                                                          |
 
 ### Contract for dependents
 
 - **A further `'lists'` write** calls `hold_caller_membership(session, tenant)` right after
   `ListsChangeSetRepository.open`, before it answers a replay or reads a list entry, and
   joins `list_writes` in `test_access_change_races.py`.
-- **A replay is refused too**: a retry with the same key answers `404` or `403` once its
-  caller is removed, disabled or moved to another role, though its first write stands.
+- **A replay is refused too**: a retry whose caller is removed, disabled or moved to another
+  role between its authorisation and the hold answers `404` or `403`, though its first write
+  stands.

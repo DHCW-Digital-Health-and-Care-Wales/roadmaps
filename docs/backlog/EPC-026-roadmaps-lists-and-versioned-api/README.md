@@ -5,7 +5,7 @@
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076`, `CHO-077` and `CHO-101` done;
   `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-272`, `STY-273`, `CHO-080`, `CHO-082`, `CHO-111`
   and `CHO-134` Proposed; `CHO-074` Placeholder.
-- **Progress**: 33 of 41 terminal. `CHO-080` is selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-273` waits on `CHO-080`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+- **Progress**: 32 of 41 terminal. `CHO-080` is selectable (`STY-272` waits on standalone `DEF-065`, `CHO-134` waits on `STY-272`, `CHO-082` waits on `CHO-134`, `STY-273` waits on `CHO-080`, `STY-242` waits on `STY-273`/`CHO-134`/`CHO-082`, `STY-243` waits on `STY-272`/`CHO-134`/`CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
   Drafting API stories are done; `STY-242`–`STY-244`, `STY-252`, `STY-272` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (`DEF-065` is `Proposed`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 

@@ -3,8 +3,7 @@
 Adds a family, or renames or recolours one, in one transaction that opens and signs off a
 `'lists'` change set, which stores the tenant's lists snapshot (ADR-015 _History_). The
 tenant's lists share one change-set slot, so a request's hash names its operation and,
-for a change, its family: a key replays only the request that used it (D3). The caller's
-membership is held from the open, before a replay is answered (CHO-101).
+for a change, its family: a key replays only the request that used it (D3).
 """
 
 from collections.abc import Iterator
@@ -143,8 +142,9 @@ class FamiliesService:
     ) -> RoadmapFamily:
         """Adds an active family, or replays the request that did (STY-132 S1).
 
-        No id or name is checked before the insert, so an id in use answers alike whatever
-        tenant holds it and whatever name the request gives.
+        A caller removed, disabled or moved to another role meanwhile is refused, a replay
+        included (CHO-101). No id or name is checked before the insert, so an id in use
+        answers alike whatever tenant holds it and whatever name the request gives.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
             change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
@@ -165,7 +165,8 @@ class FamiliesService:
     ) -> RoadmapFamily:
         """Renames or recolours a listed family from the bases given (STY-132 S2).
 
-        In order: an exact replay answers the family as it is now; a family not listed
+        In order: a caller removed, disabled or moved to another role meanwhile is refused
+        (CHO-101); an exact replay answers the family as it is now; a family not listed
         answers not found; a field changed by someone else since its base answers a
         conflict naming its current value; a change already made writes nothing; any other
         writes the fields it changes. Each refusal, and a change already made, ends with

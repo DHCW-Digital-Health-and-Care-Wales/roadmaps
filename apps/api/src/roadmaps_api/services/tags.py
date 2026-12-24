@@ -6,8 +6,7 @@ is, with nothing written (D4); a retired one is refused, since only reinstating 
 list it again. Otherwise the tag is added under the editor's id, in one transaction that
 opens and signs off a `'lists'` change set, which stores the tenant's lists snapshot
 (ADR-015 _History_). The tenant's lists share one change-set slot, so a request's hash
-names its operation: a key replays only the request that used it (D3). The caller's
-membership is held from the open, before a replay is answered (CHO-101).
+names its operation: a key replays only the request that used it (D3).
 """
 
 from dataclasses import dataclass
@@ -81,7 +80,8 @@ class TagsService:
     ) -> ListedTag:
         """Answers the tag of the request's name, adding it if none has it (STY-144 S1).
 
-        In order: an exact replay answers the tag it added as it is now, or not found once
+        In order: a caller removed, disabled or moved to another role meanwhile is refused
+        (CHO-101); an exact replay answers the tag it added as it is now, or not found once
         retired; an active tag of the name answers as it is, with no change set kept; a
         retired one answers `tag.retired`, with none kept; otherwise the tag is added.
         Nothing about the id is checked before the insert, so an id in use answers alike

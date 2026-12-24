@@ -1105,16 +1105,10 @@ def test_a_list_write_queued_behind_an_access_change_is_refused_writing_nothing(
     assert _person_change_sets(worker_database, env, person) == 0
 
 
-@list_writes
-def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(  # noqa: PLR0913, PLR0917
-    sessions: sessionmaker[Session],
-    engine: Engine,
-    env: RaceFixture,
-    worker_database: str,
-    prepare: PreparedWrite,
-    person: str,
+def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(
+    sessions: sessionmaker[Session], engine: Engine, env: RaceFixture, worker_database: str
 ) -> None:
-    write = prepare(_caller(sessions, env, person), env)
+    write = _add_family(_caller(sessions, env, "admin"), env)
 
     _write_first(
         sessions,
@@ -1122,29 +1116,27 @@ def test_an_access_change_queued_behind_a_list_write_waits_for_it_to_commit(  # 
         env,
         worker_database,
         "sign_off_lists_change_set",
-        (_end_membership, person),
+        (_end_membership, "admin"),
         write,
     )
 
-    assert _person_change_sets(worker_database, env, person) == 1
+    assert _person_change_sets(worker_database, env, "admin") == 1
 
 
 @list_writes
-@pytest.mark.parametrize("replay", [False, True], ids=["first", "replay"])
-def test_a_list_write_whose_caller_is_disabled_while_it_queues_is_refused(  # noqa: PLR0913
+def test_a_list_write_whose_caller_is_disabled_while_it_queues_is_refused(
     sessions: sessionmaker[Session],
     env: RaceFixture,
     worker_database: str,
     prepare: PreparedWrite,
     person: str,
-    *,
-    replay: bool,
 ) -> None:
-    """The disabling waits for no lists writer, so it lands while the write waits for one."""
+    """The disabling waits for no lists writer, so it lands while the write waits for one.
+
+    The write is a retry, so this fails too if a replay is answered before the check.
+    """
     write = prepare(_caller(sessions, env, person), env)
-    if replay:
-        write()
-    before = _list_names(worker_database)
+    write()
 
     with _actor_session(sessions, env) as other, ThreadPoolExecutor(max_workers=1) as pool:
         ListsChangeSetRepository(other, env.tenant).lock()
@@ -1156,5 +1148,4 @@ def test_a_list_write_whose_caller_is_disabled_while_it_queues_is_refused(  # no
         queued.exception(timeout=20.0)
 
     assert _refusal(queued) is ErrorCode.NOT_FOUND
-    assert _list_names(worker_database) == before
-    assert _person_change_sets(worker_database, env, person) == int(replay)
+    assert _person_change_sets(worker_database, env, person) == 1

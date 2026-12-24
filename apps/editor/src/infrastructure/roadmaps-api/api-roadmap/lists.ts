@@ -1,6 +1,7 @@
 import {
   zCategoriesResponse,
   zFamiliesResponse,
+  zListTagsApiV1TenantsTenantSlugTagsGetResponse,
   zLocalisedTextResponse,
   zOrganisationsResponse,
   zRoadmapFamilyResponse,
@@ -22,6 +23,7 @@ import {
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
 import type { Organisation } from "@/domain/roadmap/organisation"
+import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import { AppError } from "@/lib/errors"
 
@@ -31,6 +33,7 @@ import type { TenantApiContext } from "../tenant-api-context"
 import { toCategory } from "../to-category"
 import { toLocalisedText, toLocalisedTextRequest } from "../to-localised-text"
 import { toOrganisation } from "../to-organisation"
+import { toRoadmapTag } from "../to-roadmap-item"
 import { createUuid7 } from "../uuid7"
 
 /** A family as the API lists it or answers a write with, as the domain's. */
@@ -158,6 +161,18 @@ export async function listOrganisations(
     { signal, query: WITH_RETIRED },
   )
   return organisations.map(toOrganisation)
+}
+
+export async function listTags(
+  { http, tenantPath }: TenantApiContext,
+  { signal }: RepositoryReadOptions = {},
+): Promise<RoadmapTag[]> {
+  const { tags } = await http.get(
+    `${tenantPath}/tags`,
+    zListTagsApiV1TenantsTenantSlugTagsGetResponse,
+    { signal },
+  )
+  return tags.map(toRoadmapTag)
 }
 
 /**

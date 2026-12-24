@@ -728,6 +728,14 @@ describe("GoogleSheetsRoadmapRepository", () => {
       ])
     })
 
+    it("has no list of tags, and asks for none (STY-253 S2)", async () => {
+      const requests = serveLists()
+
+      await expect(httpRepository().listTags()).resolves.toBeNull()
+
+      expect(requests).toEqual([])
+    })
+
     it("serves the built-in organisations without a request, their cells' spelling left out (S2)", async () => {
       const requests = serveLists()
 

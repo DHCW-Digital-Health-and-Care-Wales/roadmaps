@@ -29,7 +29,7 @@ from roadmaps_api.sheets_import.fields import read_text, warn_unseen
 from roadmaps_api.sheets_import.findings import RowFindings
 from roadmaps_api.sheets_import.lists import BUILT_IN_ORGANISATIONS
 from roadmaps_api.sheets_import.worksheet import Columns, Row, match_key
-from roadmaps_api.text import is_storable
+from roadmaps_api.text import collapse_white_space, is_storable, trim
 
 ITEM_COLUMNS: Final = Columns(
     required=("Title", "Horizon"),
@@ -137,8 +137,9 @@ def _warn_welsh_details(welsh: Outline, findings: RowFindings) -> None:
 def _tags(row: Row, findings: RowFindings) -> list[LocalisedText]:
     """The item's tags, paired English to Welsh by position, each English name once.
 
-    A name repeated in the cell keeps the first non-blank Welsh name; another is a
-    conflict, as it is between items.
+    Each name's inner runs of white space are one space, as the API and the editor keep it
+    (`STY-253` D5), so names that differ only in spacing are one tag. A name repeated in the
+    cell keeps the first non-blank Welsh name; another is a conflict, as it is between items.
     """
     english = split_entries(row.read("Labels"))
     welsh = [or_blank(entry) for entry in split_entries(row.read_welsh("Labels"))]
@@ -147,14 +148,14 @@ def _tags(row: Row, findings: RowFindings) -> list[LocalisedText]:
         findings.quarantine(reason, "Labels (cy)", row.read_welsh("Labels"))
         welsh = []
     tags: dict[str, LocalisedText] = {}
-    for index, en in enumerate(english):
-        cy = welsh[index] if index < len(welsh) else ""
-        if en == "":
-            if cy:
-                findings.quarantine("tag.welsh_without_english", "Labels (cy)", cy)
+    for index, written in enumerate(english):
+        written_cy = welsh[index] if index < len(welsh) else ""
+        if written == "":
+            if written_cy:
+                findings.quarantine("tag.welsh_without_english", "Labels (cy)", written_cy)
             continue
-        _check_tag_name(en, "Labels", findings)
-        _check_tag_name(cy, "Labels (cy)", findings)
+        en = _tag_name(written, "Labels", findings)
+        cy = _tag_name(written_cy, "Labels (cy)", findings)
         key = tag_key(en)
         known = tags.get(key)
         if known is None:
@@ -166,12 +167,19 @@ def _tags(row: Row, findings: RowFindings) -> list[LocalisedText]:
     return list(tags.values())
 
 
-def _check_tag_name(name: str, column: str, findings: RowFindings) -> None:
+def _tag_name(written: str, column: str, findings: RowFindings) -> str:
+    """A tag's name with its white space collapsed, its findings recorded.
+
+    The name is checked for what the API refuses as it was written: a carriage return is
+    white space, so collapsing first would pass it as a space.
+    """
+    if _TAG_FORBIDDEN.search(written) or not is_storable(written):
+        findings.quarantine("tag.invalid_character", column)
+    name = trim(collapse_white_space(written))
     if len(name) > TAG_NAME_MAX_LENGTH:
         findings.quarantine("tag.too_long", column, name)
-    if _TAG_FORBIDDEN.search(name) or not is_storable(name):
-        findings.quarantine("tag.invalid_character", column)
     warn_unseen(name, column, findings)
+    return name
 
 
 def _organisations(row: Row, findings: RowFindings) -> tuple[str, ...]:

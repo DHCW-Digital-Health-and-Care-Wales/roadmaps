@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import {
   addTags,
+  indexTenantTags,
   offeredTags,
+  OTHER_TAGS_SHOWN,
   renameTag,
   settleTags,
+  type TagChoices,
+  tagOffers,
   tagsInUse,
+  tenantTagChoices,
 } from "./item-tags"
 
 /** The other items' tags of STY-037 S3: Patients on three, two on two, one on one. */
@@ -17,6 +22,9 @@ const OTHERS = [
   [],
 ]
 const inUse = tagsInUse(OTHERS)
+/** Google Sheets mode's: that roadmap's tags alone, and none. */
+const choices: TagChoices = { scope: "roadmap", inUse }
+const UNUSED: TagChoices = { scope: "roadmap", inUse: [] }
 
 describe("tagsInUse", () => {
   it("counts the items carrying each tag, most used first, then alphabetical (S3)", () => {
@@ -77,7 +85,7 @@ describe("offeredTags", () => {
 
 describe("addTags", () => {
   it("adds a tag at the end (S2)", () => {
-    expect(addTags(["Patients"], "Carers", inUse)).toEqual({
+    expect(addTags(["Patients"], "Carers", choices)).toEqual({
       tags: ["Patients", "Carers"],
       added: ["Carers"],
       notes: [],
@@ -86,24 +94,24 @@ describe("addTags", () => {
 
   it("ends a tag at each comma or line break, trimming each and dropping blanks (S7)", () => {
     expect(
-      addTags([], " Carers ,, Clinic  staff\nWaiting lists\r\n", []).tags,
+      addTags([], " Carers ,, Clinic  staff\nWaiting lists\r\n", UNUSED).tags,
     ).toEqual(["Carers", "Clinic staff", "Waiting lists"])
   })
 
   it("adds no tag the item has, whatever its capitals, and says which it has (S4)", () => {
-    expect(addTags(["Patients"], "patients", [])).toEqual({
+    expect(addTags(["Patients"], "patients", UNUSED)).toEqual({
       tags: ["Patients"],
       added: [],
       notes: [{ kind: "repeat", typed: "patients", tag: "Patients" }],
     })
-    expect(addTags(["Patients"], "Carers, carers", []).tags).toEqual([
+    expect(addTags(["Patients"], "Carers, carers", UNUSED).tags).toEqual([
       "Patients",
       "Carers",
     ])
   })
 
   it("adds a typed tag in the spelling the roadmap's other items use, and says so (S21)", () => {
-    expect(addTags(["Patients"], "clinic staff", inUse)).toEqual({
+    expect(addTags(["Patients"], "clinic staff", choices)).toEqual({
       tags: ["Patients", "Clinic staff"],
       added: ["Clinic staff"],
       notes: [{ kind: "respelt", typed: "clinic staff", tag: "Clinic staff" }],
@@ -111,7 +119,7 @@ describe("addTags", () => {
   })
 
   it("says what was added and what was refused of one list (S11)", () => {
-    expect(addTags(["Patients"], "Carers, patients", [])).toEqual({
+    expect(addTags(["Patients"], "Carers, patients", UNUSED)).toEqual({
       tags: ["Patients", "Carers"],
       added: ["Carers"],
       notes: [{ kind: "repeat", typed: "patients", tag: "Patients" }],
@@ -119,7 +127,7 @@ describe("addTags", () => {
   })
 
   it("adds nothing for blank text", () => {
-    expect(addTags(["Patients"], " , ", inUse)).toEqual({
+    expect(addTags(["Patients"], " , ", choices)).toEqual({
       tags: ["Patients"],
       added: [],
       notes: [],
@@ -131,14 +139,14 @@ describe("renameTag", () => {
   const tags = ["Patients", "Video consultations"]
 
   it("renames a tag in its place (S6)", () => {
-    expect(renameTag(tags, 1, " Video appointments ", inUse)).toEqual({
+    expect(renameTag(tags, 1, " Video appointments ", choices)).toEqual({
       tags: ["Patients", "Video appointments"],
       notes: [],
     })
   })
 
   it("drops a tag renamed to one the item has, leaving that one once (S6)", () => {
-    expect(renameTag(tags, 1, "patients", inUse)).toEqual({
+    expect(renameTag(tags, 1, "patients", choices)).toEqual({
       tags: ["Patients"],
       notes: [
         { kind: "merged", typed: "Video consultations", tag: "Patients" },
@@ -147,8 +155,8 @@ describe("renameTag", () => {
   })
 
   it("keeps the old name for a blank or unchanged one", () => {
-    expect(renameTag(tags, 1, "  ", inUse)).toEqual({ tags, notes: [] })
-    expect(renameTag(tags, 1, "Video consultations", inUse)).toEqual({
+    expect(renameTag(tags, 1, "  ", choices)).toEqual({ tags, notes: [] })
+    expect(renameTag(tags, 1, "Video consultations", choices)).toEqual({
       tags,
       notes: [],
     })
@@ -157,21 +165,21 @@ describe("renameTag", () => {
   it("keeps a name left as it was read, white space and all", () => {
     const spaced = ["Clinic  staff"]
 
-    expect(renameTag(spaced, 0, "Clinic  staff", inUse)).toEqual({
+    expect(renameTag(spaced, 0, "Clinic  staff", choices)).toEqual({
       tags: spaced,
       notes: [],
     })
   })
 
   it("takes a comma or a line break as a space, so the name stays one tag (S7)", () => {
-    expect(renameTag(tags, 1, "Video,calls\nat home", inUse).tags).toEqual([
+    expect(renameTag(tags, 1, "Video,calls\nat home", choices).tags).toEqual([
       "Patients",
       "Video calls at home",
     ])
   })
 
   it("renames to the roadmap's spelling, and says so (S21)", () => {
-    expect(renameTag(tags, 1, "clinic staff", inUse)).toEqual({
+    expect(renameTag(tags, 1, "clinic staff", choices)).toEqual({
       tags: ["Patients", "Clinic staff"],
       notes: [
         { kind: "respeltRename", typed: "clinic staff", tag: "Clinic staff" },
@@ -189,7 +197,7 @@ describe("settleTags", () => {
           adding: "Carers",
           renaming: { index: 1, name: "Video appointments" },
         },
-        inUse,
+        choices,
       ),
     ).toEqual({ tags: ["Patients", "Video appointments", "Carers"], notes: [] })
   })
@@ -199,7 +207,7 @@ describe("settleTags", () => {
       settleTags(
         ["Patients", "Video consultations"],
         { adding: "patients, clinic staff", renaming: null },
-        inUse,
+        choices,
       ),
     ).toEqual({
       tags: ["Patients", "Video consultations", "Clinic staff"],
@@ -213,9 +221,146 @@ describe("settleTags", () => {
   it("is the tags themselves with nothing half done", () => {
     const tags = ["Patients"]
 
-    expect(settleTags(tags, { adding: " ", renaming: null }, inUse)).toEqual({
+    expect(settleTags(tags, { adding: " ", renaming: null }, choices)).toEqual({
       tags,
       notes: [],
     })
+  })
+})
+
+describe("a tenant's tags (STY-253)", () => {
+  const tenantOf = (...names: string[]) =>
+    indexTenantTags(
+      names.map((en, at) => ({ id: `tag-${String(at)}`, en, cy: "" })),
+    )
+  /** API mode's, over the roadmap's own tags as other items spell them. */
+  const withTenant = (
+    tenant: string[],
+    itemTags: string[][] = [],
+    settled = true,
+  ) => tenantTagChoices(tagsInUse(itemTags), tenantOf(...tenant), settled)
+  const NOTHING = { elsewhere: [], others: [], moreOthers: 0 }
+
+  it("offers the roadmap's tags, then the tenant's others in its order, none twice nor on the item (S1)", () => {
+    const offers = tagOffers(
+      withTenant(
+        ["Waiting lists", "patients", "Carers", "Appointments"],
+        [["Appointments", "Clinic staff"], ["Clinic staff"]],
+      ),
+      ["Patients"],
+      "",
+    )
+
+    expect(offers).toMatchObject({
+      elsewhere: [
+        { tag: "Clinic staff", count: 2 },
+        { tag: "Appointments", count: 1 },
+      ],
+      others: ["Waiting lists", "Carers"],
+      moreOthers: 0,
+      noMatch: false,
+    })
+  })
+
+  it("puts names that start with the text before those that hold it, whatever the accents or capitals (D4)", () => {
+    const choices = withTenant(
+      ["Dental care", "Gofal Iechyd", "Cârers", "carbon"],
+      [["Self-care"]],
+    )
+
+    expect(tagOffers(choices, [], " CAR ")).toMatchObject({
+      elsewhere: [{ tag: "Self-care", count: 1 }],
+      others: ["Cârers", "carbon", "Dental care"],
+    })
+  })
+
+  it("holds the text to capitals alone in Google Sheets mode, as before (S2)", () => {
+    const accented: TagChoices = {
+      scope: "roadmap",
+      inUse: tagsInUse([["Cârers"]]),
+    }
+
+    expect(tagOffers(accented, [], "car")).toEqual({
+      ...NOTHING,
+      noMatch: true,
+    })
+    expect(tagOffers(accented, [], "CÂR").elsewhere).toHaveLength(1)
+  })
+
+  it("offers ten of the tenant's others, counting the rest, and all of the roadmap's (D4)", () => {
+    const names = (word: string) =>
+      Array.from({ length: 13 }, (_, at) => `${word} ${String(at)}`)
+    const offers = tagOffers(
+      withTenant(names("Shared"), [names("Local")]),
+      [],
+      "",
+    )
+
+    expect(offers.elsewhere).toHaveLength(13)
+    expect(offers.others).toEqual(names("Shared").slice(0, OTHER_TAGS_SHOWN))
+    expect(offers.moreOthers).toBe(3)
+  })
+
+  it.each([
+    ["the text matches none", ["Carers"], [], "zzz", true, true],
+    ["some may still be read", ["Carers"], [], "zzz", false, false],
+    ["the item has every tag", ["Carers"], ["carers"], "zzz", true, false],
+    ["the tenant has none", [], [], "zzz", true, false],
+  ])(
+    "says whether none matches when %s (D4)",
+    (_, tenant, tags, text, settled, noMatch) => {
+      expect(tagOffers(withTenant(tenant, [], settled), tags, text)).toEqual({
+        ...NOTHING,
+        noMatch,
+      })
+    },
+  )
+
+  it("shows and adds the tenant's spelling over another item's unsaved one (D3)", () => {
+    const choices = withTenant(["Clinic staff"], [["clinic STAFF"]])
+
+    expect(tagOffers(choices, [], "").elsewhere).toMatchObject([
+      { tag: "Clinic staff", count: 1 },
+    ])
+    expect(addTags([], "clinic STAFF", choices).tags).toEqual(["Clinic staff"])
+  })
+
+  it("adds, renames and settles to the spelling of a tag past the ten offered (D3)", () => {
+    const choices = withTenant([
+      ...Array.from(
+        { length: OTHER_TAGS_SHOWN },
+        (_, at) => `Tag ${String(at)}`,
+      ),
+      "Carers",
+    ])
+    expect(tagOffers(choices, [], "").others).not.toContain("Carers")
+
+    expect(addTags([], "carers", choices)).toEqual({
+      tags: ["Carers"],
+      added: ["Carers"],
+      notes: [{ kind: "respelt", typed: "carers", tag: "Carers" }],
+    })
+    const renamed = {
+      tags: ["Carers"],
+      notes: [{ kind: "respeltRename", typed: "carers", tag: "Carers" }],
+    }
+    expect(renameTag(["Patients"], 0, "carers", choices)).toEqual(renamed)
+    expect(
+      settleTags(
+        ["Patients"],
+        { adding: "", renaming: { index: 0, name: "carers" } },
+        choices,
+      ),
+    ).toEqual(renamed)
+  })
+
+  it("says that new capitals alone leave a tag as it is spelt, in API mode only (D6)", () => {
+    const tags = ["Patients"]
+
+    expect(renameTag(tags, 0, "patients", withTenant(["Patients"]))).toEqual({
+      tags,
+      notes: [{ kind: "respeltRename", typed: "patients", tag: "Patients" }],
+    })
+    expect(renameTag(tags, 0, "patients", choices)).toEqual({ tags, notes: [] })
   })
 })

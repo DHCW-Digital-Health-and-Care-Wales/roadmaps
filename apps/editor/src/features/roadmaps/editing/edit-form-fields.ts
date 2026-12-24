@@ -7,7 +7,7 @@ import type { ReactNode } from "react"
 import type { DetailLine } from "@/domain/roadmap/item-details"
 
 import type { ChoiceOption } from "./choice-field"
-import type { TagInUse } from "./item-tags"
+import type { TagChoices } from "./item-tags"
 
 /** One field of an edit form, in the order the form shows it. */
 export interface EditFormField<F extends string> {
@@ -41,11 +41,10 @@ export interface EditFormField<F extends string> {
   /**
    * An item's tags (STY-037), edited in a `TagsField`, which opens on request: the
    * field's value holds them as `tagsValue` gives them, with whatever is half done in
-   * the field kept. `inUse` are the tags the roadmap's other items carry, to offer. A
-   * tag the field did not open with is held to `tagNameProblem`: confirming one it
-   * refuses keeps the form open.
+   * the field kept. `choices` are the tags it offers. A tag the field did not open with is
+   * held to `tagNameProblem`: confirming one it refuses keeps the form open.
    */
-  tags?: { inUse: readonly TagInUse[] }
+  tags?: { choices: TagChoices }
   /**
    * An item's details (STY-039), edited in a `DetailsField`, which opens on request:
    * the field's value holds them as `detailsValue` gives them, with a detail still

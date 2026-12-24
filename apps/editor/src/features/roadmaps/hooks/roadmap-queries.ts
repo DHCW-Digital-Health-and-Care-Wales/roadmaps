@@ -34,6 +34,7 @@ export function roadmapKeysFor(tenantSlug: string | null) {
     families: () => [...all, "families"] as const,
     categories: () => [...all, "categories"] as const,
     organisations: () => [...all, "organisations"] as const,
+    tags: () => [...all, "tags"] as const,
   }
 }
 
@@ -142,6 +143,35 @@ export function organisationListQueryOptions(
     queryFn: ({ signal }) =>
       repositoryInScope(repository).listOrganisations({ signal }),
   })
+}
+
+/**
+ * The tenant's tags to suggest, in the order to offer them; `null` without a list of
+ * them (STY-253). Defaults as for the list.
+ */
+export function tagListQueryOptions(
+  repository: RoadmapRepository | null,
+  keys: RoadmapKeys,
+) {
+  return queryOptions({
+    queryKey: keys.tags(),
+    queryFn: ({ signal }) => repositoryInScope(repository).listTags({ signal }),
+  })
+}
+
+/**
+ * Marks the tenant's tags out of date once a write may have changed them (STY-253 D6),
+ * reading them again at once only while a dialog offers them. A read already under way
+ * is let go first: begun before the write, it would settle after this and pass the older
+ * tags off as fresh.
+ */
+export function invalidateTags(
+  queryClient: QueryClient,
+  keys: RoadmapKeys,
+): void {
+  const tags = { queryKey: keys.tags(), exact: true }
+  void queryClient.cancelQueries(tags, { silent: true, revert: true })
+  void queryClient.invalidateQueries(tags)
 }
 
 /**

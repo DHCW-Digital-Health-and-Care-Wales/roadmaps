@@ -5,6 +5,7 @@ import type {
 } from "@roadmaps/api-types"
 
 import { expectNoAxeViolations } from "../fixtures/axe"
+import { openEditItemDialog } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
 import {
@@ -1111,6 +1112,36 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
+
+    test("an item's tags, the roadmap's own offered and then the organisation's, by keyboard (STY-253)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const dialog = await openEditItemDialog(page, "Proxy access for carers")
+      await dialog.getByRole("button", { name: "Change tags" }).click()
+      const field = dialog.getByRole("group", { name: "Tags" })
+      const own = field
+        .getByRole("list", { name: "Used elsewhere in this roadmap" })
+        .getByRole("button")
+      const others = field
+        .getByRole("list", { name: "Other tags in use" })
+        .getByRole("button")
+      await expect(others).toHaveCount(10)
+      await expect(
+        field.getByText("2 more. Type to narrow the list."),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+
+      // The last of the roadmap's own hands focus on to the first of the others.
+      await own.last().focus()
+      await page.keyboard.press("Tab")
+      await expect(others.first()).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Enter")
+      await expect(others.first()).toBeFocused()
+    })
   })
 }
 
@@ -1183,4 +1214,39 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
     expect(await scrollsSideways(page)).toBe(false)
     await expectNoAxeViolations(page, "light")
   }
+})
+
+test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const dialog = await openEditItemDialog(
+    page,
+    "Mynediad dirprwy i ofalwyr",
+    "cy",
+  )
+  await dialog.getByRole("button", { name: "Newid tagiau" }).click()
+  const others = dialog.getByRole("list", {
+    name: "Tagiau eraill sy'n cael eu defnyddio",
+  })
+  await expect(others.getByRole("button")).toHaveCount(10)
+  await expectNoAxeViolations(page, "light")
+  expect(await scrollsSideways(page)).toBe(false)
+
+  const add = dialog.getByRole("textbox", { name: "Ychwanegu tag" })
+  await add.fill("vacc")
+  const offer = others.getByRole("button", { name: "Ychwanegu Vaccinations" })
+  await expect(others.getByRole("button")).toHaveCount(1)
+  // Past the field's own Add, to the offer.
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Tab")
+  await expect(offer).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(add).toBeFocused()
+  await expect(add).toHaveValue("")
 })

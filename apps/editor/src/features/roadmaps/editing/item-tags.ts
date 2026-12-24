@@ -1,11 +1,15 @@
 /**
  * The rules of editing an item's tags (STY-037): what adding and renaming keep, and
- * which of the roadmap's other tags are offered. Tags are free text in English; pure
- * functions over their names, which the form's Tags field applies.
+ * which other tags are offered, the roadmap's own and, in API mode, the tenant's
+ * (STY-253). Tags are free text in English; pure functions over their names, which the
+ * form's Tags field applies.
  */
 
 import { TAG_SEPARATOR } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { collapseWhiteSpace } from "@/lib/text"
+
+import { searchKey } from "../navigation/narrow-roadmaps"
 
 /** A tag the roadmap's other items carry, and how many of them carry it. */
 export interface TagInUse {
@@ -14,12 +18,53 @@ export interface TagInUse {
   readonly count: number
 }
 
+/** A tag with its name as a search compares it, worked out once for a list, not per key. */
+interface SearchedTag {
+  readonly tag: string
+  readonly search: string
+}
+
+/** The tenant's tags by `keyOf`, each in its own spelling, in the order to offer them. */
+export type TenantTags = ReadonlyMap<string, SearchedTag>
+
+/** The tags a Tags field offers, and takes its spellings from. */
+export type TagChoices =
+  | {
+      /** Google Sheets mode: the roadmap's other items' tags alone. */
+      readonly scope: "roadmap"
+      readonly inUse: readonly TagInUse[]
+    }
+  | {
+      /** API mode (STY-253): those, in the tenant's spelling, and the tenant's own. */
+      readonly scope: "tenant"
+      readonly inUse: readonly (TagInUse & SearchedTag)[]
+      /** Empty until read, or when they can't be. */
+      readonly tenant: TenantTags
+      /** Whether the tenant's tags are not being read, so there are no more to come. */
+      readonly settled: boolean
+    }
+
+/** What a Tags field offers for the text typed in it. */
+export interface TagOffers {
+  /** Those the roadmap's other items carry. */
+  readonly elsewhere: readonly TagInUse[]
+  /** The tenant's others, at most `OTHER_TAGS_SHOWN`. */
+  readonly others: readonly string[]
+  /** How many more of the tenant's others match. */
+  readonly moreOthers: number
+  /** Whether to say that none matches: there are some to offer, and none is left. */
+  readonly noMatch: boolean
+}
+
+/** How many of the tenant's other tags are offered at once (STY-253 D4). */
+export const OTHER_TAGS_SHOWN = 10
+
 /** What the field says after a change that did not go as typed. */
 export interface TagNote {
   /**
    * `repeat`: `typed` was not added, as the item has `tag` (S4). `respelt` and
-   * `respeltRename`: `typed` was added, or a tag renamed to it, as `tag`, the roadmap's
-   * spelling (S21). `merged`: the tag `typed` was renamed to `tag`, which the item has,
+   * `respeltRename`: `typed` was added, or a tag renamed to it, as `tag`, the spelling
+   * already in use (S21). `merged`: the tag `typed` was renamed to `tag`, which the item has,
    * so it went (S6).
    */
   readonly kind: "repeat" | "respelt" | "respeltRename" | "merged"
@@ -115,27 +160,113 @@ export function offeredTags(
   )
 }
 
-/** `typed` in the spelling `inUse` has for it (S21), or as it is. */
-function spelt(typed: string, inUse: readonly TagInUse[]): string {
-  return inUse.find(({ tag }) => keyOf(tag) === keyOf(typed))?.tag ?? typed
+/** The tenant's tags as read (`null`: none kept), ready to offer and to spell by. */
+export function indexTenantTags(
+  tags: readonly RoadmapTag[] | null,
+): TenantTags {
+  const index = new Map<string, SearchedTag>()
+  for (const { en } of tags ?? []) {
+    const key = keyOf(en)
+    if (!index.has(key)) index.set(key, { tag: en, search: searchKey(en) })
+  }
+  return index
+}
+
+const NOT_READ: TenantTags = new Map()
+
+/**
+ * API mode's choices: `inUse`, each in the tenant's spelling where it has the tag, as a
+ * save would keep it, whatever another item's unsaved edit wrote (STY-253 D3).
+ */
+export function tenantTagChoices(
+  inUse: readonly TagInUse[],
+  tenant: TenantTags = NOT_READ,
+  settled: boolean,
+): TagChoices {
+  return {
+    scope: "tenant",
+    inUse: inUse.map(({ tag, count }) => {
+      const listed = tenant.get(keyOf(tag))
+      return { count, ...(listed ?? { tag, search: searchKey(tag) }) }
+    }),
+    tenant,
+    settled,
+  }
+}
+
+/**
+ * What of `choices` to offer an item with `tags` for the text typed. From the tenant's,
+ * leaving out those `choices.inUse` holds, the names that start with the text come before
+ * those that hold it further in, whatever the capitals or accents (STY-253 D4).
+ */
+export function tagOffers(
+  choices: TagChoices,
+  tags: readonly string[],
+  text: string,
+): TagOffers {
+  if (choices.scope === "roadmap") {
+    const elsewhere = offeredTags(choices.inUse, tags, text)
+    return {
+      elsewhere,
+      others: [],
+      moreOthers: 0,
+      noMatch:
+        elsewhere.length === 0 &&
+        offeredTags(choices.inUse, tags, "").length > 0,
+    }
+  }
+  const query = searchKey(text)
+  const passed = new Set(tags.map(keyOf))
+  const free = choices.inUse.filter(({ tag }) => !passed.has(keyOf(tag)))
+  for (const { tag } of free) passed.add(keyOf(tag))
+  const elsewhere = free.filter(({ search }) => search.includes(query))
+  const starting: string[] = []
+  const holding: string[] = []
+  let anyOther = false
+  for (const [key, { tag, search }] of choices.tenant) {
+    if (passed.has(key)) continue
+    anyOther = true
+    if (search.startsWith(query)) starting.push(tag)
+    else if (search.includes(query)) holding.push(tag)
+  }
+  const others = [...starting, ...holding]
+  return {
+    elsewhere,
+    others: others.slice(0, OTHER_TAGS_SHOWN),
+    moreOthers: Math.max(0, others.length - OTHER_TAGS_SHOWN),
+    noMatch:
+      choices.settled &&
+      elsewhere.length + others.length === 0 &&
+      (free.length > 0 || anyOther),
+  }
+}
+
+/** `typed` in the spelling `choices` have for it (S21), the tenant's first, or as it is. */
+function spelt(typed: string, choices: TagChoices): string {
+  const key = keyOf(typed)
+  const listed =
+    choices.scope === "tenant" ? choices.tenant.get(key)?.tag : undefined
+  return (
+    listed ?? choices.inUse.find(({ tag }) => keyOf(tag) === key)?.tag ?? typed
+  )
 }
 
 /**
  * `tags` with each tag of `text` added at the end: a comma or a line break ends a tag
  * (S7), a tag the item has, whatever its capitals, is not added again (S4), and a typed
- * tag takes the spelling `inUse` has for it (S21).
+ * tag takes the spelling `choices` have for it (S21).
  */
 export function addTags(
   tags: readonly string[],
   text: string,
-  inUse: readonly TagInUse[],
+  choices: TagChoices,
 ): { tags: string[]; added: string[]; notes: TagNote[] } {
   const next = [...tags]
   const added: string[] = []
   const notes: TagNote[] = []
   for (const typed of text.split(TAG_SEPARATOR).map(collapseWhiteSpace)) {
     if (typed === "") continue
-    const tag = spelt(typed, inUse)
+    const tag = spelt(typed, choices)
     const existing = next.find((other) => keyOf(other) === keyOf(tag))
     if (existing !== undefined) {
       notes.push({ kind: "repeat", typed, tag: existing })
@@ -152,13 +283,14 @@ export function addTags(
  * `tags` with the one at `index` renamed to `text` in its place (S6): a comma or a line
  * break in it reads as a space, and a blank or unchanged name keeps the old one. A name
  * the item has, whatever its capitals, drops the renamed tag, leaving that one once; any
- * other takes the spelling `inUse` has for it (S21).
+ * other takes the spelling `choices` have for it (S21), which, for new capitals alone, may
+ * be the old one: in API mode that is said too (STY-253 D6).
  */
 export function renameTag(
   tags: readonly string[],
   index: number,
   text: string,
-  inUse: readonly TagInUse[],
+  choices: TagChoices,
 ): { tags: readonly string[]; notes: TagNote[] } {
   const old = tags[index]
   const typed = collapseWhiteSpace(asOneName(text))
@@ -166,8 +298,12 @@ export function renameTag(
   if (old === undefined || typed === "" || text.trim() === old) {
     return { tags, notes: [] }
   }
-  const tag = spelt(typed, inUse)
-  if (tag === old) return { tags, notes: [] }
+  const tag = spelt(typed, choices)
+  const respelt: TagNote[] =
+    tag === typed ? [] : [{ kind: "respeltRename", typed, tag }]
+  if (tag === old) {
+    return { tags, notes: choices.scope === "tenant" ? respelt : [] }
+  }
   const existing = tags.find(
     (other, at) => at !== index && keyOf(other) === keyOf(tag),
   )
@@ -179,7 +315,7 @@ export function renameTag(
   }
   return {
     tags: tags.map((other, at) => (at === index ? tag : other)),
-    notes: tag === typed ? [] : [{ kind: "respeltRename", typed, tag }],
+    notes: respelt,
   }
 }
 
@@ -191,12 +327,12 @@ export function renameTag(
 export function settleTags(
   tags: readonly string[],
   { adding, renaming }: TagsDraft,
-  inUse: readonly TagInUse[],
+  choices: TagChoices,
 ): { tags: readonly string[]; notes: TagNote[] } {
   const renamed = renaming
-    ? renameTag(tags, renaming.index, renaming.name, inUse)
+    ? renameTag(tags, renaming.index, renaming.name, choices)
     : { tags, notes: [] }
   if (collapseWhiteSpace(adding) === "") return renamed
-  const added = addTags(renamed.tags, adding, inUse)
+  const added = addTags(renamed.tags, adding, choices)
   return { tags: added.tags, notes: [...renamed.notes, ...added.notes] }
 }

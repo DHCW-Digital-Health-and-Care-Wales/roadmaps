@@ -243,6 +243,11 @@ export class GoogleSheetsRoadmapRepository implements RoadmapRepository {
     })
   }
 
+  /** None, asking nothing: a spreadsheet's tags are text on each item, with no list. */
+  listTags(): Promise<null> {
+    return Promise.resolve(null)
+  }
+
   /**
    * Re-reads the tab list and the index on every call, so a renamed tab is found at once
    * (ADR-011 Option 3), then reads the roadmap's tab, published or not. Its problems are

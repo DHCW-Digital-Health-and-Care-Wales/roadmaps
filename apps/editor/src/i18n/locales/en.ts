@@ -1605,6 +1605,16 @@ export const en = {
         /** One of them, for assistive technology; `count` is how many items carry it. */
         offer_one: "Add {{tag}}, on {{count, number}} other item",
         offer_other: "Add {{tag}}, on {{count, number}} other items",
+        /**
+         * API mode: heads the other tags the organisation uses, each a button that adds
+         * it (STY-253).
+         */
+        others: "Other tags in use",
+        /** One of them, for assistive technology. */
+        offerOfTenant: "Add {{tag}}",
+        /** Under them, when more match than are shown. */
+        moreOthers_one: "{{count, number}} more. Type to narrow the list.",
+        moreOthers_other: "{{count, number}} more. Type to narrow the list.",
         /** In their place, when none holds what is typed in "Add a tag". */
         noMatch: "No other tag matches “{{typed}}”.",
         /** Announced; `tags` are comma separated. */
@@ -1622,6 +1632,10 @@ export const en = {
           /** A typed tag takes the roadmap's spelling (STY-037 S21). */
           respelt: "Added as “{{tag}}”, as other items spell it.",
           respeltRename: "Renamed to “{{tag}}”, as other items spell it.",
+          /** API mode: the spelling may come from another roadmap (STY-253 D3). */
+          respeltInUse: "Added as “{{tag}}”, the spelling already in use.",
+          /** Also when new capitals alone leave the name as it was (STY-253 D6). */
+          respeltRenameInUse: "Set to “{{tag}}”, the spelling already in use.",
           /** The tag `typed` was renamed to `tag`, which the item has (STY-037 S6). */
           merged:
             "“{{tag}}” is already on this item, so “{{typed}}” was removed.",

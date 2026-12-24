@@ -7,6 +7,7 @@ import type { ItemValues, NewItem } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
+import { useAuth } from "@/features/auth/use-auth"
 import { firstMounted } from "@/lib/first-mounted"
 
 import type {
@@ -15,8 +16,9 @@ import type {
   ItemDialogProps,
 } from "../dialogs/item-dialog"
 import type { OpenedItem } from "../dialogs/item-form"
+import { useTenantTags } from "../hooks/use-tenant-tags"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { tagsInUse } from "./item-tags"
+import { tagsInUse, tenantTagChoices } from "./item-tags"
 import type { MarkMoved } from "./moved-mark"
 import { editPageItem, newItemCardKey, type PageItem } from "./page-items"
 import { usePendingChangesStore } from "./pending-changes-context"
@@ -139,7 +141,9 @@ export function useItemDialog({
 }: ItemDialogOptions): PageItemDialog {
   const store = usePendingChangesStore()
   const repository = useRoadmapRepository()
+  const { mode } = useAuth()
   const [opening, setOpening] = useState<Opening | null>(null)
+  const tenantTags = useTenantTags(opening?.open === true && roadmap.canEdit)
   const cardOpenerRef = useRef<HTMLButtonElement>(null)
   const cardKey =
     opening?.form === "edit" ? opening.key : (opening?.addedKey ?? null)
@@ -208,16 +212,25 @@ export function useItemDialog({
       : cardOpenerRef
   const dialogProps = () => {
     if (!opening || !organisations) return null
+    const inUse = tagsInUse(
+      pageItems
+        .filter(
+          ({ removal }, position) =>
+            position !== cardAt &&
+            // In API mode a removed item's tags are no longer the roadmap's (STY-253 D6).
+            (mode !== "api" || removal === undefined),
+        )
+        // Tags stay English.
+        .map(({ shown }) => shown.tags.map(({ en }) => en)),
+    )
     const shared = {
       open: opening.open,
       onClose: close,
       organisations,
-      tagsInUse: tagsInUse(
-        pageItems
-          .filter((_, position) => position !== cardAt)
-          // Tags stay English.
-          .map(({ shown }) => shown.tags.map(({ en }) => en)),
-      ),
+      tagChoices:
+        mode === "api"
+          ? tenantTagChoices(inUse, tenantTags.data, !tenantTags.isFetching)
+          : { scope: "roadmap" as const, inUse },
     }
     if (opening.form === "add") {
       return { ...shared, action, start: opening.expanded?.start, onAdd: added }

@@ -10,7 +10,7 @@ import type {
 } from "./published-state"
 import type { Roadmap } from "./roadmap"
 import type { PublishOutcome, RoadmapChanges } from "./roadmap-changes"
-import type { RoadmapItem } from "./roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 
 export interface RepositoryReadOptions {
   /** Cancels the underlying requests; the promise then rejects with the abort reason. */
@@ -43,6 +43,12 @@ export interface RoadmapRepository {
    * `AppError` when the list can't be read.
    */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]>
+  /**
+   * Lists the tags to suggest from beyond one roadmap (STY-253), most widely used first:
+   * the order to offer them in. `null` when the data source keeps no list of tags, as a
+   * spreadsheet's are text on each item.
+   */
+  listTags(options?: RepositoryReadOptions): Promise<RoadmapTag[] | null>
   /**
    * Lists one roadmap's items, published or not, in its own order (ADR-011). Rejects
    * with `AppError('not-found')` when no roadmap has the id, and with

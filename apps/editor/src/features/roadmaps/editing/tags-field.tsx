@@ -1,10 +1,4 @@
-import {
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-  XIcon,
-} from "lucide-react"
+import { CheckIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react"
 import type { TFunction } from "i18next"
 import {
   useEffect,
@@ -14,6 +8,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
   type Ref,
 } from "react"
 import { useTranslation } from "react-i18next"
@@ -24,22 +19,21 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { collapseWhiteSpace } from "@/lib/text"
 
-import { WrittenText } from "../components/content-text"
 import { useWritten } from "../hooks/use-content"
 import {
   addTags,
   asOneName,
   endsATag,
   NO_DRAFT,
-  offeredTags,
   renameTag,
   settleTags,
-  type TagInUse,
+  type TagChoices,
   type TagNote,
   type TagsDraft,
 } from "./item-tags"
 import { OpeningField, OpeningFieldStatus } from "./opening-field"
 import { TagList } from "./tag-list"
+import { TagOffers } from "./tag-offers"
 import { RowButton, RowProbe } from "./tag-row-buttons"
 import { useRowIcons } from "./use-row-icons"
 
@@ -47,8 +41,8 @@ export interface TagsFieldProps {
   label: ReactNode
   /** The item's tags as the form opened, in order. */
   initial: readonly string[]
-  /** The tags the roadmap's other items carry, to offer (S3). */
-  inUse: readonly TagInUse[]
+  /** The tags to offer, and to take spellings from (S3, STY-253 S1). */
+  choices: TagChoices
   /**
    * Called with the tags confirming the form would keep, whenever they change: those
    * shown, with a name still being changed and the text typed but not yet added
@@ -64,13 +58,13 @@ export interface TagsFieldProps {
 /**
  * An item's tags in its edit form (STY-037): shut, they show on one line beside "Change
  * tags", or "Add tags" for none (S19); open, each is a row with Rename and Remove, over
- * a field for a new tag and the roadmap's other tags as buttons (design B, D11).
+ * a field for a new tag and other tags in use as buttons (design B, D11).
  * Shutting keeps what is half done, as confirming the form does.
  */
 export function TagsField({
   label,
   initial,
-  inUse,
+  choices,
   onChange,
   error,
   ref,
@@ -86,16 +80,17 @@ export function TagsField({
     setTags(nextTags)
     setDraft(nextDraft)
     setShutNotes([])
-    onChange(settleTags(nextTags, nextDraft, inUse).tags)
+    onChange(settleTags(nextTags, nextDraft, choices).tags)
   }
-  // What is half done is kept in the roadmap's spelling (S21), which another item's
-  // tags, confirmed meanwhile, may have changed: the form is told what it now keeps.
+  // What is half done is kept in the spelling in use (S21), which another item's tags,
+  // confirmed meanwhile, or the tenant's, read since, may have changed: the form is told
+  // what it now keeps.
   const keepInStep = useEffectEvent(() => {
-    if (draft !== NO_DRAFT) onChange(settleTags(tags, draft, inUse).tags)
+    if (draft !== NO_DRAFT) onChange(settleTags(tags, draft, choices).tags)
   })
   useEffect(() => {
     keepInStep()
-  }, [inUse])
+  }, [choices])
 
   return (
     <OpeningField
@@ -113,10 +108,14 @@ export function TagsField({
       none={t("roadmaps.edit.tags.none")}
       // Describes the button, which takes focus as the field shuts, so it is announced
       // (S11): the editor's own status line goes with the editor.
-      hint={shutNotes.length > 0 ? notesText(shutNotes, t) : undefined}
+      hint={
+        shutNotes.length > 0
+          ? notesText(shutNotes, choices.scope, t)
+          : undefined
+      }
       onShut={() => {
         // What confirming the form would keep, now shown as the field's tags.
-        const settled = settleTags(tags, draft, inUse)
+        const settled = settleTags(tags, draft, choices)
         setTags(settled.tags)
         setDraft(NO_DRAFT)
         setShutNotes(settled.notes)
@@ -127,7 +126,7 @@ export function TagsField({
         <TagsEditor
           tags={tags}
           draft={draft}
-          inUse={inUse}
+          choices={choices}
           focusOnOpen={focusOnOpen}
           onApply={apply}
         />
@@ -151,7 +150,7 @@ type Message =
 interface TagsEditorProps {
   tags: readonly string[]
   draft: TagsDraft
-  inUse: readonly TagInUse[]
+  choices: TagChoices
   /** The `ref` of "Add a tag", which takes focus as the field opens. */
   focusOnOpen: (control: HTMLElement | null) => void
   onApply: (tags: readonly string[], draft: TagsDraft) => void
@@ -165,7 +164,7 @@ interface TagsEditorProps {
 function TagsEditor({
   tags,
   draft,
-  inUse,
+  choices,
   focusOnOpen,
   onApply,
 }: TagsEditorProps) {
@@ -173,7 +172,6 @@ function TagsEditor({
   const written = useWritten()
   const id = useId()
   const addId = `${id}-add`
-  const elsewhereId = `${id}-elsewhere`
   // Numbered, so a message said twice running is still a new one.
   const [said, setSaid] = useState<{
     serial: number
@@ -183,7 +181,7 @@ function TagsEditor({
     setSaid((last) => message && { serial: (last?.serial ?? 0) + 1, message })
   }
   const rowsRef = useRef<HTMLUListElement>(null)
-  const offersRef = useRef<HTMLUListElement>(null)
+  const offersRef = useRef<HTMLDivElement>(null)
   const renameFieldRef = useRef<HTMLInputElement>(null)
   const icons = useRowIcons(rowsRef, tags)
 
@@ -195,7 +193,7 @@ function TagsEditor({
   })
   const addField = () => document.getElementById(addId)
   const focusControl = (
-    list: typeof rowsRef,
+    list: RefObject<HTMLElement | null>,
     control: "rename" | "remove" | "offer",
     index: number,
   ) => {
@@ -211,7 +209,7 @@ function TagsEditor({
   /** The tags with a name still being changed kept, as every control first does. */
   const renamed = () =>
     draft.renaming
-      ? renameTag(tags, draft.renaming.index, draft.renaming.name, inUse).tags
+      ? renameTag(tags, draft.renaming.index, draft.renaming.name, choices).tags
       : tags
   const sayChange = (
     notes: readonly TagNote[],
@@ -222,7 +220,7 @@ function TagsEditor({
   }
 
   const add = (text: string) => {
-    const result = addTags(renamed(), text, inUse)
+    const result = addTags(renamed(), text, choices)
     onApply(result.tags, NO_DRAFT)
     sayChange(result.notes, result.added)
   }
@@ -259,7 +257,7 @@ function TagsEditor({
     if (!draft.renaming) return
     const { index, name } = draft.renaming
     const result = keep
-      ? renameTag(tags, index, name, inUse)
+      ? renameTag(tags, index, name, choices)
       : { tags, notes: [] }
     onApply(result.tags, { ...draft, renaming: null })
     sayChange(result.notes)
@@ -267,10 +265,19 @@ function TagsEditor({
   }
 
   const typed = collapseWhiteSpace(draft.adding)
-  const offered = offeredTags(inUse, tags, draft.adding)
-  const anyOffered = offeredTags(inUse, tags, "").length > 0
+  /** Adds an offered tag, `index` among all those shown, in either group. */
+  const choose = (tag: string, index: number) => {
+    add(tag)
+    if (choices.scope === "tenant" && typed !== "") {
+      // Adding it cleared the text that narrowed the offers, so others take its place:
+      // back to typing the next one (STY-253 D6).
+      focusNextRef.current = () => addField()?.focus()
+    } else {
+      focusControl(offersRef, "offer", index)
+    }
+  }
   const message = said?.message
-  const text = message ? messageText(message, t) : ""
+  const text = message ? messageText(message, choices.scope, t) : ""
   const quiet = message?.kind === "added" || message?.kind === "putBack"
 
   return (
@@ -461,45 +468,13 @@ function TagsEditor({
           </Button>
         )}
       </OpeningFieldStatus>
-      {anyOffered && (
-        <div className="flex flex-col gap-1.5">
-          <p id={elsewhereId} className="text-body-xs font-bold">
-            {t("roadmaps.edit.tags.elsewhere")}
-          </p>
-          {offered.length > 0 ? (
-            <ul
-              ref={offersRef}
-              aria-labelledby={elsewhereId}
-              className="flex flex-wrap gap-2"
-            >
-              {offered.map(({ tag, count }, index) => (
-                <li key={tag} className="flex max-w-full">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    wrap
-                    aria-label={t("roadmaps.edit.tags.offer", { tag, count })}
-                    data-tag-control="offer"
-                    className="max-w-full text-left wrap-anywhere"
-                    onClick={() => {
-                      add(tag)
-                      focusControl(offersRef, "offer", index)
-                    }}
-                  >
-                    <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                    <WrittenText written="en" text={tag} />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-body-xs text-muted-foreground">
-              {t("roadmaps.edit.tags.noMatch", { typed })}
-            </p>
-          )}
-        </div>
-      )}
+      <TagOffers
+        ref={offersRef}
+        choices={choices}
+        tags={tags}
+        typed={typed}
+        onChoose={choose}
+      />
     </>
   )
 }
@@ -511,24 +486,48 @@ function withPasted(input: HTMLInputElement, pasted: string): string {
   return value.slice(0, start) + pasted + value.slice(selectionEnd ?? start)
 }
 
+/** The copy for each note where a spelling can only be another item's on the roadmap. */
+const ROADMAP_NOTES = {
+  repeat: "repeat",
+  respelt: "respelt",
+  respeltRename: "respeltRename",
+  merged: "merged",
+} as const satisfies Record<TagNote["kind"], string>
+
+/** And where it may be the tenant's, on no other item here (STY-253 D3). */
+const TENANT_NOTES = {
+  ...ROADMAP_NOTES,
+  respelt: "respeltInUse",
+  respeltRename: "respeltRenameInUse",
+} as const satisfies Record<TagNote["kind"], string>
+
 /** What the field says of tags not kept as typed. */
-function notesText(notes: readonly TagNote[], t: TFunction): string {
+function notesText(
+  notes: readonly TagNote[],
+  scope: TagChoices["scope"],
+  t: TFunction,
+): string {
+  const copy = scope === "tenant" ? TENANT_NOTES : ROADMAP_NOTES
   return notes
     .map(({ kind, typed, tag }) =>
-      t(`roadmaps.edit.tags.notes.${kind}`, { typed, tag }),
+      t(`roadmaps.edit.tags.notes.${copy[kind]}`, { typed, tag }),
     )
     .join(" ")
 }
 
 /** What the status line says for `message`. */
-function messageText(message: Message, t: TFunction): string {
+function messageText(
+  message: Message,
+  scope: TagChoices["scope"],
+  t: TFunction,
+): string {
   switch (message.kind) {
     case "notes":
       return [
         ...(message.added.length > 0
           ? [t("roadmaps.edit.tags.added", { tags: message.added.join(", ") })]
           : []),
-        notesText(message.notes, t),
+        notesText(message.notes, scope, t),
       ].join(" ")
     case "added":
       return t("roadmaps.edit.tags.added", { tags: message.tags.join(", ") })

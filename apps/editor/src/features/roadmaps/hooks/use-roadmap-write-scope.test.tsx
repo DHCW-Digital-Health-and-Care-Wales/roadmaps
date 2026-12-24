@@ -203,3 +203,35 @@ describe("useRoadmapWriteSettlement's family and category lists (STY-271 S3)", (
     },
   )
 })
+
+describe("useRoadmapWriteSettlement's tags (STY-253 D6)", () => {
+  it.each([
+    ["a write that landed", null, false, true],
+    ["a write that failed", new AppError("network"), false, false],
+    ["a write its scope let go of", null, true, false],
+  ])("after %s", async (_name, error, letGo, readAgain) => {
+    const { result, queryClient } = renderHookWithProviders(
+      () => ({
+        startScope: useRoadmapWriteScope(),
+        settle: useRoadmapWriteSettlement("app"),
+      }),
+      { scope: () => "dhcw" },
+    )
+    const isStale = (tenantSlug: string) =>
+      queryClient.getQueryState(roadmapKeysFor(tenantSlug).tags())
+        ?.isInvalidated
+    for (const tenantSlug of ["dhcw", "cwm-aur"]) {
+      queryClient.setQueryData(roadmapKeysFor(tenantSlug).tags(), [])
+    }
+
+    await act(() =>
+      result.current.settle({ status: "published" }, error, {
+        scope: { ...result.current.startScope(), letGo: () => letGo },
+        readBack: false,
+      }),
+    )
+
+    expect(isStale("dhcw")).toBe(readAgain)
+    expect(isStale("cwm-aur")).toBe(false)
+  })
+})

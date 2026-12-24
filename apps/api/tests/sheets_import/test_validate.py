@@ -354,8 +354,14 @@ def item_findings(*items: Cells) -> list[tuple[int | None, str | None, str]]:
         ({**ITEM, "Labels": "t" * 101}, "Labels", "tag.too_long"),
         ({**ITEM, "Labels": "A", "Labels (cy)": "t" * 101}, "Labels (cy)", "tag.too_long"),
         ({**ITEM, "Labels": "A\rB"}, "Labels", "tag.invalid_character"),
+        ({**ITEM, "Labels": "A", "Labels (cy)": "A\rB"}, "Labels (cy)", "tag.invalid_character"),
         (
             {**ITEM, "Labels": "Service X, service x", "Labels (cy)": "Un, Dau"},
+            "Labels (cy)",
+            "tag.welsh_conflict",
+        ),
+        (
+            {**ITEM, "Labels": "Service X, Service  X", "Labels (cy)": "Un, Dau"},
             "Labels (cy)",
             "tag.welsh_conflict",
         ),
@@ -473,6 +479,29 @@ def test_a_later_item_giving_a_tag_another_welsh_name_is_quarantined_the_first_k
         ("plain", LocalisedText(en="Plain", cy="Plaen")),
     ]
     assert validation.counts.items_in_quarantined_roadmaps == 1
+
+
+def test_a_tag_s_white_space_is_collapsed_so_spacing_makes_no_second_tag() -> None:
+    padded = "t" * 60 + " " * 60 + "t" * 39
+    validation = run(
+        [{"Sheet": "A"}],
+        {
+            "A": [
+                {
+                    **ITEM,
+                    "Labels": "Clinical  Safety, Clinical\u00a0Safety",
+                    "Labels (cy)": "Diogelwch \t Clinigol, Diogelwch Clinigol",
+                },
+                {**ITEM, "Labels": f"clinical safety, {padded}"},
+            ]
+        },
+    )
+
+    assert validation.quarantined == ()
+    assert [tag.name for tag in validation.plan.tags] == [
+        LocalisedText(en="Clinical Safety", cy="Diogelwch Clinigol"),
+        LocalisedText(en="t" * 60 + " " + "t" * 39, cy=None),
+    ]
 
 
 def test_items_take_uuidv7_keys_for_the_run_and_positions_per_placement() -> None:

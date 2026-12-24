@@ -126,11 +126,16 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and `roles/iam.serviceAccountUser` on the `platform` account; adding Cloud NAT for editor
   egress will add a custom `0.0.0.0/0` route since `google_compute_network.this` sets
   `delete_default_routes_on_create = true`.
-- **D4** (owner, 2026-12-24, `STY-121` D15 / `STY-264` D11): extends this story's
-  pre-real-data access review to include `STY-121` D15 (operator re-qualification under D2,
-  confirmation that `STY-264`'s staged private evidence was moved off the host and deleted,
-  post-`STY-264` lingering-grant check, and independent operator audit-log review across
-  `pre-prod`, `dev`, `prod` and inherited scopes for the `STY-264` session window).
+- **D4** (owner, 2026-12-24, `STY-121` D15 / `STY-264` D11; deadline added 2026-12-24 via
+  `CHO-147` D1): extends this story's pre-real-data access review to include `STY-121` D15
+  (operator re-qualification under D2, confirmation that `STY-264`'s staged private
+  evidence was moved off the host and deleted, post-`STY-264` lingering-grant check, and
+  independent operator audit-log review across `pre-prod`, `dev`, `prod` and inherited
+  scopes for the `STY-264` session window). An operator on a clean host captures the
+  `STY-264` (2026-12-24) audit-log window by `2027-01-22` (with `CHO-147` if ready, or by
+  hand if not), before 30-day Data Access and Policy Denied retention in `pre-prod`'s
+  `audit-logs` and `_Default` (including `dev`, `prod` and ancestor `_Default` buckets)
+  begins expiring on `2027-01-23`.
 
 ## Out of scope
 

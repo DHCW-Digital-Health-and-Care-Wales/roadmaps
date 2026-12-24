@@ -172,4 +172,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   and deleted (and decide whether host session transcripts are deleted or recorded as
   accepted residue), verify the post-`STY-264` full inventory diff recorded no lingering
   grants, and independently review operator audit logs across `pre-prod`, `dev`, `prod` and
-  inherited scopes for the `STY-264` session window.
+  inherited scopes for the `STY-264` session window (an operator on a clean host captures
+  that window by `2027-01-22` — with `CHO-147` if ready, or by hand if not — before 30-day
+  Data Access and Policy Denied retention begins expiring on `2027-01-23`, `CHO-147` D1).

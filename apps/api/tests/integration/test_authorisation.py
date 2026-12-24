@@ -624,6 +624,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families/{FAMILY_A_ID}/usage",
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/tags"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/tags",
+    ),
     ("POST", "/api/v1/tenants/{tenantSlug}/tags"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/tags",

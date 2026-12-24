@@ -1,10 +1,10 @@
 # STY-253: Suggest organisation-wide tags when editing an item in API mode
 
-- **Status**: Proposed — two-group suggestions ("Used elsewhere in this roadmap" uncapped + "Other tags in use" capped at 10, prefix-first via `searchKey`, tenant spelling wins; D3–D4), importer tag whitespace collapsing (D5), and repository/invalidation/focus/exclusion pins (D6) settled; starts once `STY-252` lands
+- **Status**: Proposed — two-group suggestions ("Used elsewhere in this roadmap" uncapped + "Other tags in use" capped at 10, prefix-first via `searchKey`, tenant spelling wins; D3–D4), importer tag whitespace collapsing (D5), and repository/invalidation/focus/exclusion pins (D6) settled; everything it depends on is done, so it can start
 - **Type**: Feature + Copy
 - **Area**: API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done)
+- **Depends on**: [STY-252](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017 §The contract with the editor, ADR-019
 - **Delivered**: _(PR link in merge history)_
 

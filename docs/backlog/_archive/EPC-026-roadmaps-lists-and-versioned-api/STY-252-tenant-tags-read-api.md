@@ -1,10 +1,10 @@
 # STY-252: Tenant tags read API
 
-- **Status**: Proposed — active non-retired draft-referenced visibility (Q4(a) narrowed to drafts only, D2), `{ id, name }` ordered by distinct roadmap count descending then name (Q1(c) / Q2(a), D3–D4), active-only reads (Q3(a), D5) and S1–S2 SQL/test pins (D6) settled; ready to start
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-144](STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -35,7 +35,7 @@ Alembic migration), regenerated OpenAPI (`apps/api/openapi.json`) and
 response-body isolation and `test_authorisation.py` matrix tests. Strictly read-only:
 writes nothing to the shared data source and leaves `PublicReadService` and the public
 site unchanged (`README.md`). No editor UI wiring
-([STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+([STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
 
 ## Acceptance criteria
 
@@ -172,6 +172,58 @@ Audited at `26cd610bf`:
 
 ## Out of scope
 
-- Editor tenant-wide tag suggestion wiring ([STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
-- Tag rename, retire and reinstate ([IDA-005](../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)).
-- Searching or filtering roadmaps and items by tag across the tenant ([IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
+- Editor tenant-wide tag suggestion wiring ([STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+- Tag rename, retire and reinstate ([IDA-005](../../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)).
+- Searching or filtering roadmaps and items by tag across the tenant ([IDA-010](../../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
+
+## Delivery
+
+### Departures
+
+None.
+
+### Shared contract changes
+
+- `GET /api/v1/tenants/{tenantSlug}/tags` answers `{ "tags": [{ id, name }, …] }`. OpenAPI and
+  `@roadmaps/api-types` gain the route and `TagsResponse`; `RoadmapTagResponse` and the public
+  API's document (`openapi-public.json`) are unchanged. No client calls it until `STY-253`.
+- The route only reads. It writes nothing to the shared data source, and `PublicReadService`,
+  the public site and what the editor writes to a spreadsheet are unchanged (`README.md`,
+  _What the editor writes_). There is no migration, index, `ErrorCode` or change to ADR-015.
+
+### `EXPLAIN` check (D6)
+
+The query was run with `EXPLAIN (ANALYZE)` on 2026-12-24, on local PostgreSQL 18 as the
+application's login under tenant row-level security. Every row but the first was generated in a
+throwaway copy of the seeded database.
+
+| Active tags, roadmaps not retired, `item_tags` rows | Beside it in the table        | Execution | How `item_tags` is read                             |
+| --------------------------------------------------- | ----------------------------- | --------- | --------------------------------------------------- |
+| 10, 15, 162 (`dhcw` as seeded)                      | The other seeded tenants      | 0.5 ms    | Sequential scan                                     |
+| 10, 15, 162                                         | A tenant of 2.5 million rows  | 1 ms      | Index scan of the tenant's rows                     |
+| 800, 100, 15,162                                    | A tenant of the same size     | 29 ms     | Sequential scan                                     |
+| 800, 100, 15,162                                    | A tenant of 2.5 million rows  | 29 ms     | Index scan of the tenant's rows                     |
+| 9,999, 500, 250,162                                 | A tenant of the same size     | 0.27 s    | Parallel sequential scan, its sort spilling to disk |
+| 9,996, 493, 2.5 million                             | The seeded tenants, all small | 2.7 s     | The same, its sort spilling about 140 MB to disk    |
+
+So the time follows the tenant's own `item_tags` rows, as D6 accepts: the planner leaves another
+tenant's rows unread, through the index of `uq_item_tags_tenant_id_id`, once they are most of
+the table. It is about a second for each million rows, which the `10,000`-tag cap does not bound,
+so the 10 s `statement_timeout` would be met near nine million. No index was added.
+
+### Contract for dependents
+
+- **`STY-253`**: the order is the API's, so keep it rather than sorting again. A tag taken off
+  its last item leaves the list when the Save commits, and one newly made by `POST /tags` joins
+  it only when a Save puts it on an item. `name.cy` is `null` where the tag has no Welsh name:
+  the editor sends none, but `POST /tags`, an import or the seeder may set one. The answer holds
+  no count and nothing about retired tags.
+
+### Scenario evidence
+
+| Scenario             | Held by                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅                | `test_tenant_tags_read.py` (order and one row a tag; drafts only, the same for a Viewer, an unassigned and an assigned Product Lead and an Admin; an empty tenant and one using no active tag; headers; `?includeRetired=true`) |
+| S2 ✅, authorisation | `test_authorisation.py` (the route in `CALL_SPECS`)                                                                                                                                                                             |
+| S2 ✅, isolation     | `test_tenant_tags_read.py` (a member of two tenants; an unknown tenant; the query's own tenant filters, apart from row-level security)                                                                                          |
+| S2 ✅, contract      | `pnpm api:contract:check`                                                                                                                                                                                                       |

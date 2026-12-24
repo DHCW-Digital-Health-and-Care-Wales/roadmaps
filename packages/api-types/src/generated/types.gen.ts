@@ -2248,6 +2248,16 @@ export type TagNameRequest = {
 };
 
 /**
+ * TagsResponse
+ */
+export type TagsResponse = {
+    /**
+     * Tags
+     */
+    tags: Array<RoadmapTagResponse>;
+};
+
+/**
  * UnpublishRoadmapRequest
  *
  * Optional note when ending the roadmap's active publication (STY-185 D4).
@@ -3700,6 +3710,24 @@ export type ListRolesApiV1TenantsTenantSlugRolesGetResponses = {
 };
 
 export type ListRolesApiV1TenantsTenantSlugRolesGetResponse = ListRolesApiV1TenantsTenantSlugRolesGetResponses[keyof ListRolesApiV1TenantsTenantSlugRolesGetResponses];
+
+export type ListTagsApiV1TenantsTenantSlugTagsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/tags';
+};
+
+export type ListTagsApiV1TenantsTenantSlugTagsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TagsResponse;
+};
+
+export type ListTagsApiV1TenantsTenantSlugTagsGetResponse = ListTagsApiV1TenantsTenantSlugTagsGetResponses[keyof ListTagsApiV1TenantsTenantSlugTagsGetResponses];
 
 export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostData = {
     body: MatchOrAddTagRequest;

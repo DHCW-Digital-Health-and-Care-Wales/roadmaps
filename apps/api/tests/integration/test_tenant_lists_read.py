@@ -58,10 +58,12 @@ def lists_env(
             families = {
                 name: seeding.family(session, alpha, name, name_cy=name_cy).id
                 for name, name_cy in (
-                    ("Zeta care", None),
+                    ("onsite", None),
                     ("alpha Services", "Gwasanaethau alpha"),
-                    (" Mid", None),
-                    ("Beta", None),
+                    # Each pair swaps if the case, or the outer space, is not ignored.
+                    (" email", None),
+                    ("On site", None),
+                    ("e mail", None),
                     ("Aardvark retired", None),
                 )
             }
@@ -152,13 +154,10 @@ def test_a_member_lists_the_tenant_s_active_families_by_name(
                 "name": {"en": "alpha Services", "cy": "Gwasanaethau alpha"},
                 "colour": "#12a3c9",
             },
-            {"id": str(families["Beta"]), "name": {"en": "Beta", "cy": None}, "colour": "#12a3c9"},
-            {"id": str(families[" Mid"]), "name": {"en": " Mid", "cy": None}, "colour": "#12a3c9"},
-            {
-                "id": str(families["Zeta care"]),
-                "name": {"en": "Zeta care", "cy": None},
-                "colour": "#12a3c9",
-            },
+            *(
+                {"id": str(families[name]), "name": {"en": name, "cy": None}, "colour": "#12a3c9"}
+                for name in ("e mail", " email", "On site", "onsite")
+            ),
         ]
     }
 

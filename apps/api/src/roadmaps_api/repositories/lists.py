@@ -13,7 +13,7 @@ from sqlalchemy import ColumnElement, func, insert, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Category, Family, Organisation, Tag
+from roadmaps_api.models import Category, Family, ItemTag, Organisation, Roadmap, Tag
 
 
 class TenantListsRepository:
@@ -213,6 +213,37 @@ class TenantListsRepository:
             select(Tag)
             .where(Tag.tenant_id == self._tenant_id, Tag.id.in_(tag_ids))
             .order_by(func.lower(func.btrim(Tag.name_en)), Tag.id)
+        )
+        return self._session.scalars(statement).all()
+
+    def tags_on_shared_drafts(self) -> Sequence[Tag]:
+        """The active tags on an item of a roadmap not retired, in its shared draft.
+
+        A tag missing here may still be public, in the snapshot a publication pins. Those on
+        the most roadmaps come first, however many items hold them, then by English name,
+        ignoring case and outer spaces.
+        """
+        statement = (
+            select(Tag)
+            .join(ItemTag, (ItemTag.tenant_id == Tag.tenant_id) & (ItemTag.tag_id == Tag.id))
+            .join(
+                Roadmap,
+                (Roadmap.tenant_id == ItemTag.tenant_id) & (Roadmap.id == ItemTag.roadmap_id),
+            )
+            .where(
+                Tag.tenant_id == self._tenant_id,
+                ItemTag.tenant_id == self._tenant_id,
+                Roadmap.tenant_id == self._tenant_id,
+                Tag.retired_at.is_(None),
+                Roadmap.retired_at.is_(None),
+            )
+            .group_by(Tag.id)
+            # The folded name is unique in a tenant, so `id` only makes the order total.
+            .order_by(
+                func.count(ItemTag.roadmap_id.distinct()).desc(),
+                func.lower(func.btrim(Tag.name_en)),
+                Tag.id,
+            )
         )
         return self._session.scalars(statement).all()
 

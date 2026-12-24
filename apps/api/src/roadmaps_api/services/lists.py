@@ -1,10 +1,11 @@
-"""Service for `GET …/families`, `…/categories` (STY-128 S1) and `…/organisations` (STY-131).
+"""Service for `GET …/families`, `…/categories`, `…/organisations` and `…/tags`.
 
-Reads the tenant's active families, categories or organisations in one read-only
-transaction, by English name (organisations national first), for the choices a roadmap
-is grouped by (ADR-013) and the organisations an item is for (ADR-014); on request, retired
-categories and organisations too (STY-244 D7). The services that write to a list share its
-entries' shapes and `refuse_past_cap`.
+Reads the tenant's active families, categories (STY-128 S1) or organisations (STY-131) in
+one read-only transaction, by English name (organisations national first), for the choices
+a roadmap is grouped by (ADR-013) and the organisations an item is for (ADR-014); on
+request, retired categories and organisations too (STY-244 D7). Of its tags, the active ones
+on its shared drafts (STY-252). The services that write to a list share its entries' shapes
+and `refuse_past_cap`.
 """
 
 from dataclasses import dataclass
@@ -121,6 +122,11 @@ class ListsService:
             lists = TenantListsRepository(session, tenant.tenant_id)
             organisations = lists.organisations(include_retired=include_retired)
             return tuple(organisation_entry(organisation) for organisation in organisations)
+
+    def list_tags(self, tenant: TenantContext) -> tuple[RoadmapTag, ...]:
+        with tenant.open_session() as session:
+            tags = TenantListsRepository(session, tenant.tenant_id).tags_on_shared_drafts()
+            return tuple(tag_entry(tag) for tag in tags)
 
 
 def get_lists_service() -> ListsService:

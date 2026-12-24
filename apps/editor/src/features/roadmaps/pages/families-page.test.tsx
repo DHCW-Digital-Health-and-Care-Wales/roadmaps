@@ -1012,77 +1012,16 @@ describe("FamiliesPage's outcome notice (STY-248)", () => {
 })
 
 describe("FamiliesPage organisations (STY-033)", () => {
-  async function organisationsSection({
-    language,
-    repository = repositoryWith(),
-  }: { language?: "en" | "cy"; repository?: RoadmapRepository } = {}) {
-    const { user } = await renderPage(repository, connected, language)
-    await openTab(user, language === "cy" ? "Sefydliadau" : "Organisations")
-    const heading = await main().findByRole("heading", {
-      level: 2,
-      name: language === "cy" ? "Sefydliadau" : "Organisations",
-    })
-    const section = heading.closest("section")
-    if (section === null) throw new Error("No organisations section")
-    return within(section)
-  }
-
-  it("lists each by full name and abbreviation, or its name alone without one, All Wales first, then by name, read-only (S2)", async () => {
-    const section = await organisationsSection()
-
-    expect(
-      section.getAllByRole("listitem").map((item) => item.textContent),
-    ).toEqual([
-      "All Wales (national)",
-      "Betsi Cadwaladr University Health Board (BCUHB)",
-      "Cardiff and Vale University Health Board (CAVUHB)",
-      "Health Education and Improvement Wales (HEIW)",
-      "Hywel Dda University Health Board (HDUHB)",
-      "Public Health Wales (PHW)",
-      "Swansea Bay University Health Board (SBUHB)",
-    ])
-    expect(section.getByText(/can't be changed here/)).toBeInTheDocument()
-    expect(section.queryByRole("button")).not.toBeInTheDocument()
-    expect(section.queryByRole("textbox")).not.toBeInTheDocument()
-    expect(section.queryByRole("checkbox")).not.toBeInTheDocument()
-  })
-
+  // The list itself, and what it offers, are `families-page-organisations.test.tsx`'s.
   it("draws the building icon before its heading, hidden from assistive technology (STY-079 S8)", async () => {
-    await organisationsSection()
+    const { user } = await renderPage()
+    await openTab(user, "Organisations")
 
     const icon = main()
       .getByRole("heading", { level: 2, name: "Organisations" })
       .querySelector("svg")
     expect(icon).toHaveClass("lucide-building-complex")
     expect(icon).toHaveAttribute("aria-hidden", "true")
-  })
-
-  it("shows the Welsh full names and abbreviations, sorted as Welsh, an English abbreviation marked (S3)", async () => {
-    const section = await organisationsSection({ language: "cy" })
-
-    expect(
-      section.getAllByRole("listitem").map((item) => item.textContent),
-    ).toEqual([
-      "Cymru gyfan (cenedlaethol)",
-      "Addysg a Gwella Iechyd Cymru (AaGIC)",
-      "Bwrdd Iechyd Prifysgol Bae Abertawe (SBUHB)",
-      "Bwrdd Iechyd Prifysgol Betsi Cadwaladr (BCUHB)",
-      "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro (CAVUHB)",
-      "Bwrdd Iechyd Prifysgol Hywel Dda (HDUHB)",
-      "Iechyd Cyhoeddus Cymru (ICC)",
-    ])
-    expect(section.getByText("BCUHB")).toHaveAttribute("lang", "en")
-    expect(section.getByText(/ICC/)).not.toHaveAttribute("lang")
-  })
-
-  it("says none are listed when the list is empty (S4)", async () => {
-    const section = await organisationsSection({
-      repository: repositoryWith({}, {}, []),
-    })
-    expect(
-      section.getByText("No organisations are listed."),
-    ).toBeInTheDocument()
-    expect(section.queryByRole("listitem")).not.toBeInTheDocument()
   })
 
   it("shows the page's loading state until the organisations are read (S5)", async () => {

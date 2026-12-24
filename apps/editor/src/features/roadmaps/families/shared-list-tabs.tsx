@@ -7,8 +7,8 @@ import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { CategoriesSection } from "../categories/categories-section"
+import { OrganisationsSection } from "../organisations/organisations-section"
 import { FamiliesSection } from "./families-section"
-import { OrganisationsSection } from "./organisations-section"
 
 export interface SharedListTabsProps {
   /** The id of the page's heading, which names the tabs. */

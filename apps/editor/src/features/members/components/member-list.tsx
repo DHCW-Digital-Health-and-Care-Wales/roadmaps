@@ -2,6 +2,11 @@ import type { TFunction } from "i18next"
 import { useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import {
+  ListCell,
+  ListRowHeader,
+  ListTable,
+} from "@/components/layout/list-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Member, MemberManagement } from "@/domain/members/member"
@@ -159,9 +164,6 @@ function MemberSummary({
   )
 }
 
-const headerCellClasses = "border-b px-4 py-3 text-start font-bold"
-const cellClasses = "border-b px-4 py-3 align-top"
-
 function MemberTable({
   members,
   manages,
@@ -173,74 +175,46 @@ function MemberTable({
 }: MemberRowsProps) {
   const { t } = useTranslation()
   return (
-    <table
-      aria-labelledby={labelledBy}
-      className="w-full border-collapse border bg-card text-card-foreground"
+    <ListTable
+      labelledBy={labelledBy}
+      columns={[
+        t("members.columns.member"),
+        t("members.columns.role"),
+        ...(roadmaps ? [t("members.columns.assignedRoadmaps")] : []),
+        ...(manages ? [t("members.columns.lastSignIn")] : []),
+        ...(onManage ? [t("members.columns.actions")] : []),
+      ]}
     >
-      <thead>
-        <tr>
-          <th scope="col" className={headerCellClasses}>
-            {t("members.columns.member")}
-          </th>
-          <th scope="col" className={headerCellClasses}>
-            {t("members.columns.role")}
-          </th>
+      {members.map((member) => (
+        <tr key={member.personId}>
+          <ListRowHeader className={cn(roadmaps?.cue(member) && cueClasses)}>
+            <MemberName member={member} you={member.personId === personId} />
+            {member.management && (
+              <MemberEmails management={member.management} />
+            )}
+          </ListRowHeader>
+          <ListCell>
+            <RoleBadge role={member.role} />
+          </ListCell>
           {roadmaps && (
-            <th scope="col" className={headerCellClasses}>
-              {t("members.columns.assignedRoadmaps")}
-            </th>
+            <ListCell>
+              <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+            </ListCell>
           )}
           {manages && (
-            <th scope="col" className={headerCellClasses}>
-              {t("members.columns.lastSignIn")}
-            </th>
+            <ListCell className="whitespace-nowrap">
+              {member.management &&
+                lastSignInText(member.management, t, "column")}
+            </ListCell>
           )}
           {onManage && (
-            <th scope="col" className={headerCellClasses}>
-              {t("members.columns.actions")}
-            </th>
+            <ListCell>
+              <ManageButton member={member} busy={busy} onManage={onManage} />
+            </ListCell>
           )}
         </tr>
-      </thead>
-      <tbody>
-        {members.map((member) => (
-          <tr key={member.personId}>
-            <th
-              scope="row"
-              className={cn(
-                cellClasses,
-                "text-start font-normal",
-                roadmaps?.cue(member) && cueClasses,
-              )}
-            >
-              <MemberName member={member} you={member.personId === personId} />
-              {member.management && (
-                <MemberEmails management={member.management} />
-              )}
-            </th>
-            <td className={cellClasses}>
-              <RoleBadge role={member.role} />
-            </td>
-            {roadmaps && (
-              <td className={cellClasses}>
-                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
-              </td>
-            )}
-            {manages && (
-              <td className={cn(cellClasses, "whitespace-nowrap")}>
-                {member.management &&
-                  lastSignInText(member.management, t, "column")}
-              </td>
-            )}
-            {onManage && (
-              <td className={cellClasses}>
-                <ManageButton member={member} busy={busy} onManage={onManage} />
-              </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      ))}
+    </ListTable>
   )
 }
 

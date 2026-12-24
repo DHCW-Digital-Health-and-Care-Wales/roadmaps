@@ -1,5 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import {
+  ListCell,
+  ListRowHeader,
+  ListTable,
+} from "@/components/layout/list-table"
 import { Button } from "@/components/ui/button"
 import type { Category } from "@/domain/roadmap/category"
 import { localise } from "@/domain/roadmap/localised-text"
@@ -22,9 +27,6 @@ export interface CategoriesTableProps {
   } | null
 }
 
-const headerCellClasses = "border-b px-4 py-3 text-start font-bold"
-const cellClasses = "border-b px-4 py-3 align-top"
-
 /**
  * The categories by name (`sortCategories`), each in the interface's language with the
  * other under it (STY-248 D12), and an Actions column only where they may be changed.
@@ -37,52 +39,41 @@ export function CategoriesTable({
   const { t } = useTranslation()
   const language = useLanguage()
   return (
-    <table
-      aria-labelledby={labelledBy}
-      className="w-full border-collapse border bg-card text-card-foreground"
+    <ListTable
+      labelledBy={labelledBy}
+      columns={[
+        t("roadmaps.families.categories.columns.category"),
+        ...(change ? [t("roadmaps.families.categories.columns.actions")] : []),
+      ]}
     >
-      <thead>
-        <tr>
-          <th scope="col" className={headerCellClasses}>
-            {t("roadmaps.families.categories.columns.category")}
-          </th>
+      {sortCategories(categories, language).map((category) => (
+        <tr key={category.id}>
+          <ListRowHeader>
+            <p className="font-bold wrap-anywhere">
+              <ContentText value={category.name} />
+            </p>
+            <OtherEntryName name={category.name} />
+          </ListRowHeader>
           {change && (
-            <th scope="col" className={headerCellClasses}>
-              {t("roadmaps.families.categories.columns.actions")}
-            </th>
+            <ListCell>
+              <Button
+                id={change.idOf(category)}
+                variant="secondary"
+                size="sm"
+                disabled={change.disabled}
+                onClick={() => {
+                  change.onChange(category)
+                }}
+              >
+                {t("roadmaps.sharedLists.change")}{" "}
+                <span className="sr-only">
+                  {localise(category.name, language)}
+                </span>
+              </Button>
+            </ListCell>
           )}
         </tr>
-      </thead>
-      <tbody>
-        {sortCategories(categories, language).map((category) => (
-          <tr key={category.id}>
-            <th scope="row" className={`${cellClasses} text-start font-normal`}>
-              <p className="font-bold wrap-anywhere">
-                <ContentText value={category.name} />
-              </p>
-              <OtherEntryName name={category.name} />
-            </th>
-            {change && (
-              <td className={cellClasses}>
-                <Button
-                  id={change.idOf(category)}
-                  variant="secondary"
-                  size="sm"
-                  disabled={change.disabled}
-                  onClick={() => {
-                    change.onChange(category)
-                  }}
-                >
-                  {t("roadmaps.sharedLists.change")}{" "}
-                  <span className="sr-only">
-                    {localise(category.name, language)}
-                  </span>
-                </Button>
-              </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      ))}
+    </ListTable>
   )
 }

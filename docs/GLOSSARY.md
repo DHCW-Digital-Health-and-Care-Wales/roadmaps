@@ -149,8 +149,8 @@ University Health Board, or **All Wales** for national work; shared with the pub
 site, which filters by it (ADR-011). Each has a full name, a short name (`Cardiff and
 Vale`) and, unless it is All Wales, usually an abbreviation (`CAVUHB`), all in English and
 optionally Welsh, and a **key** (`cavuhb`) that never changes, which the public site uses in
-its filter addresses. The repository serves the list; in Sheets it is the built-in list
-(ADR-014).
+its filter addresses. In API mode each tenant has its own list, which its admins add to
+(STY-246). In Google Sheets mode it is the built-in list, and can't be changed (ADR-014).
 _Avoid_: Health board (only some are), customer; code, for the abbreviation (ODS codes are
 something else)
 

@@ -102,7 +102,10 @@ export function ChangeCategoryForm({
               })
               return
             case "category-not-found":
-              onDone({ kind: "gone" })
+              onDone({
+                kind: "gone",
+                messageKey: "roadmaps.families.categories.gone",
+              })
               return
             case "name-taken":
               backToFix()
@@ -143,7 +146,10 @@ export function ChangeCategoryForm({
           proceed({ name: checked, impact }, write)
         },
         onGone: () => {
-          onDone({ kind: "gone" })
+          onDone({
+            kind: "gone",
+            messageKey: "roadmaps.families.categories.gone",
+          })
         },
         onError: fail,
       },

@@ -5,7 +5,10 @@ import type {
   NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
+import type { NewOrganisationOutcome } from "@/domain/roadmap/organisation-changes"
+import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
 
+import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { useRoadmapScope } from "../roadmap-scope"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useWriteStamp } from "../write-hold/write-hold-context"
@@ -13,11 +16,14 @@ import type { HoldRead, WriteStamp } from "../write-hold/write-hold-store"
 import { invalidateTenantSnapshots } from "./snapshot-queries"
 
 /** A shared list whose entries are written, by what a hold calls one. */
-type ListEntryKind = "family" | "category"
+type ListEntryKind = "family" | "category" | "organisation"
 
 /** What a write to a shared list comes to, `saved` once it has landed. */
 type ListWriteOutcome =
-  FamilyOutcome | NewCategoryOutcome | CategoryChangeOutcome
+  | FamilyOutcome
+  | NewCategoryOutcome
+  | CategoryChangeOutcome
+  | NewOrganisationOutcome
 
 /**
  * A list write's mutation key in the tab's scope, so the page can tell one is under way
@@ -39,10 +45,10 @@ export interface ListWrite {
   /** What shows the write, read again once it settles. */
   reads: readonly HoldRead[]
   /**
-   * Whether it changes an entry, whose name a tenant's saved snapshots show as the list
-   * does now: any cached are read again when next shown.
+   * Whether the tenant's saved snapshots, which show each entry as the list does now, are
+   * read again when next shown.
    */
-  changesEntry: boolean
+  marksSnapshots: boolean
 }
 
 /**
@@ -54,7 +60,11 @@ export interface ListWrite {
  * session or tenant was let go of (STY-134 S3). A write is never retried here: the
  * repository settles a lost answer.
  */
-export function useListWriteOptions({ kind, reads, changesEntry }: ListWrite) {
+export function useListWriteOptions({
+  kind,
+  reads,
+  marksSnapshots,
+}: ListWrite) {
   const mutationKey = useListWriteKey(kind)
   const queryClient = useQueryClient()
   const tenantSlug = useRoadmapScope()
@@ -73,7 +83,7 @@ export function useListWriteOptions({ kind, reads, changesEntry }: ListWrite) {
       _variables: unknown,
       scope: ListWriteScope | undefined,
     ) => {
-      if (changesEntry) {
+      if (marksSnapshots) {
         void invalidateTenantSnapshots(queryClient, scope?.tenantSlug ?? null)
       }
       return (scope?.readBackOrHold ?? readBackOrHold)(
@@ -87,4 +97,15 @@ export function useListWriteOptions({ kind, reads, changesEntry }: ListWrite) {
 /** Whether a write to the list is under way in the tab's scope. */
 export function useListWriting(kind: ListEntryKind): boolean {
   return useIsMutating({ mutationKey: useListWriteKey(kind) }) > 0
+}
+
+/** The tenant's lists admin repository, for a write no list offers without one. */
+export function useListsAdmin(): () => TenantListsAdminRepository {
+  const admin = useListsAdminRepository(useRoadmapScope())
+  return () => {
+    if (admin === null) {
+      throw new Error("No lists admin repository is in the tab's scope")
+    }
+    return admin
+  }
 }

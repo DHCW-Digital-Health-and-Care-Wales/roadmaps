@@ -1,8 +1,9 @@
+import type { Page } from "@playwright/test"
 import type { ListEntryUsageResponse } from "@roadmaps/api-types"
 
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { scrollsSideways } from "../fixtures/layout"
-import { THEMES, useLanguage, useTheme } from "../fixtures/look"
+import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
 import {
   BETHAN,
   CARYS,
@@ -19,6 +20,19 @@ import { accountTrigger, expect, test } from "./fixtures/test"
 // settled colours. Their structure and copy are held by the page tests.
 
 test.use({ reducedMotion: "reduce" })
+
+/** Axe on the page as it is, then on a phone, which mustn't scroll sideways. */
+async function expectAccessible(page: Page, theme: Theme) {
+  await expectNoAxeViolations(page, theme)
+  // A phone's layout and reflow differ by no theme, so one run holds them.
+  if (theme !== "light") return
+  const desktop = page.viewportSize()
+  if (!desktop) throw new Error("No viewport")
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expectNoAxeViolations(page, theme)
+  expect(await scrollsSideways(page)).toBe(false)
+  await page.setViewportSize(desktop)
+}
 
 for (const theme of THEMES) {
   test.describe(`${theme} theme`, () => {
@@ -130,17 +144,6 @@ for (const theme of THEMES) {
         page,
         api,
       }) => {
-        const expectAccessible = async () => {
-          await expectNoAxeViolations(page, theme)
-          // A phone's layout and reflow differ by no theme, so one run holds them.
-          if (theme !== "light") return
-          const desktop = page.viewportSize()
-          if (!desktop) throw new Error("No viewport")
-          await page.setViewportSize({ width: 375, height: 812 })
-          await expectNoAxeViolations(page, theme)
-          expect(await scrollsSideways(page)).toBe(false)
-          await page.setViewportSize(desktop)
-        }
         api.signIn(BETHAN)
         const usage: ListEntryUsageResponse = {
           draftRoadmapIds: ["c0ffee00-0000-4000-8000-000000000099"],
@@ -175,7 +178,7 @@ for (const theme of THEMES) {
         await main.getByRole("tab", { name: tab }).click()
         const change = main.getByRole("button", { name: /^Change/ }).first()
         await expect(change).toBeVisible()
-        await expectAccessible()
+        await expectAccessible(page, theme)
         await change.click()
         const form = page.getByRole("form")
         const english = form.getByRole("textbox", { name: "English" })
@@ -187,7 +190,7 @@ for (const theme of THEMES) {
         await expect(
           form.getByText("Use 300 characters or fewer"),
         ).toBeVisible()
-        await expectAccessible()
+        await expectAccessible(page, theme)
 
         await english.fill("Services for the public")
         await welsh.fill("Gwasanaethau")
@@ -197,13 +200,70 @@ for (const theme of THEMES) {
         await expect(
           page.getByText("no longer in its shared draft"),
         ).toBeVisible()
-        await expectAccessible()
+        await expectAccessible(page, theme)
 
         await confirm.click()
         await page.getByRole("button", { name: "Keep mine Name" }).focus()
-        await expectAccessible()
+        await expectAccessible(page, theme)
       })
     }
+
+    test("the organisations, then one being added, wrong, then with a shared short name and its preview, then refused, on a desktop and a phone (STY-246)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn(BETHAN)
+      await page.goto("./#/dhcw/families")
+      const main = page.getByRole("main")
+      await main.getByRole("tab", { name: /^Organisations/ }).click()
+      await expect(main.getByRole("columnheader")).toHaveText([
+        "Full name",
+        "Short name",
+        "Abbreviation",
+      ])
+      await expectAccessible(page, theme)
+
+      await main.getByRole("button", { name: "Add an organisation" }).click()
+      const form = page.getByRole("form", { name: "Add an organisation" })
+      const field = (pair: string, name: string) =>
+        form.getByRole("group", { name: pair }).getByRole("textbox", { name })
+      await expect(field("Full name", "English")).toBeFocused()
+      await field("Abbreviation", "Welsh (optional)").fill("GLC")
+      await form.getByRole("button", { name: "Add organisation" }).click()
+      await expect(form.getByText("Enter a full name")).toBeVisible()
+      await expectAccessible(page, theme)
+
+      await field("Short name", "English").fill("Cardiff and Vale")
+      await field("Abbreviation", "English").fill("W".repeat(32))
+      await expect(
+        form.getByText(/^Another organisation uses this short name/),
+      ).toBeVisible()
+      await expect(form.getByText(/^Uses English/)).toBeVisible()
+      await expectAccessible(page, theme)
+
+      // Refused from the foot of a long form on a phone, it says why where it can be seen,
+      // and takes focus there.
+      await page.route("**/api/v1/tenants/dhcw/organisations", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              status: 409,
+              json: {
+                code: "organisation.limit_reached",
+                detail: "Full",
+                params: {},
+              },
+            })
+          : route.fallback(),
+      )
+      await field("Full name", "English").fill("Eye Care Wales")
+      await page.setViewportSize({ width: 375, height: 667 })
+      await form.getByText("Display preview").scrollIntoViewIfNeeded()
+      await expect(field("Full name", "English")).not.toBeInViewport()
+      await form.getByRole("button", { name: "Add organisation" }).click()
+      await expect(form.getByRole("alert")).toBeFocused()
+      await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 })
+      await expectNoAxeViolations(page, theme)
+    })
 
     test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({
       page,

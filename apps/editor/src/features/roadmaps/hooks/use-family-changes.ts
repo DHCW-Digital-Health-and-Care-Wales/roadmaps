@@ -15,7 +15,7 @@ const FAMILY_WRITE = {
 export function useAddFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
-    ...useListWriteOptions({ ...FAMILY_WRITE, changesEntry: false }),
+    ...useListWriteOptions({ ...FAMILY_WRITE, marksSnapshots: false }),
     mutationFn: (input: FamilyInput) =>
       repositoryInScope(repository).addFamily(input),
   })
@@ -25,7 +25,7 @@ export function useAddFamily() {
 export function useChangeFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
-    ...useListWriteOptions({ ...FAMILY_WRITE, changesEntry: true }),
+    ...useListWriteOptions({ ...FAMILY_WRITE, marksSnapshots: true }),
     mutationFn: (edit: FamilyEdit) =>
       repositoryInScope(repository).changeFamily(edit),
   })

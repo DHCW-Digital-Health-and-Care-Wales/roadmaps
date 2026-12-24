@@ -110,20 +110,38 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
   ])
   await expect(section("Categories").getByRole("button")).toHaveCount(0)
   await main.getByRole("tab", { name: "Organisations (14)" }).click()
-  await expect(section("Organisations").getByRole("listitem")).toHaveText([
-    "All Wales (national)",
-    "Aneurin Bevan University Health Board (ABUHB)",
-    "Betsi Cadwaladr University Health Board (BCUHB)",
-    "Cardiff and Vale University Health Board (CAVUHB)",
-    "Cwm Taf Morgannwg University Health Board (CTMUHB)",
-    "Digital Health and Care Wales (DHCW)",
-    "Health Education and Improvement Wales (HEIW)",
-    "Hywel Dda University Health Board (HDUHB)",
-    "NHS Wales Performance and Improvement (P&I)",
-    "Powys Teaching Health Board (PTHB)",
-    "Public Health Wales (PHW)",
-    "Swansea Bay University Health Board (SBUHB)",
-    "Velindre University NHS Trust (VUNHST)",
-    "Welsh Ambulance Services University NHS Trust (WAST)",
+  await expect(
+    main.getByText("Only admins can add or change organisations."),
+  ).toBeVisible()
+  const organisations = section("Organisations")
+  await expect(organisations.getByRole("columnheader")).toHaveText([
+    "Full name",
+    "Short name",
+    "Abbreviation",
   ])
+  await expect(organisations.getByRole("rowheader")).toContainText([
+    "All Wales (national) National",
+    "Aneurin Bevan University Health Board",
+    "Betsi Cadwaladr University Health Board",
+    "Cardiff and Vale University Health Board",
+    "Cwm Taf Morgannwg University Health Board",
+    "Digital Health and Care Wales",
+    "Health Education and Improvement Wales",
+    "Hywel Dda University Health Board",
+    "NHS Wales Performance and Improvement",
+    "Powys Teaching Health Board",
+    "Public Health Wales",
+    "Swansea Bay University Health Board",
+    "Velindre University NHS Trust",
+    "Welsh Ambulance Services University NHS Trust",
+  ])
+  await expect(
+    organisations
+      .getByRole("row", { name: /^Public Health Wales/ })
+      .getByRole("cell"),
+  ).toHaveText([
+    "Public Health WalesWelsh: Iechyd Cyhoeddus Cymru",
+    "PHWWelsh: ICC",
+  ])
+  await expect(organisations.getByRole("button")).toHaveCount(0)
 })

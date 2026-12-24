@@ -1,9 +1,7 @@
-import { PlusIcon } from "lucide-react"
 import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
-import { Button } from "@/components/ui/button"
 import { familyMembers } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -13,6 +11,7 @@ import { useListWriting } from "../hooks/use-list-write"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { ListOutcomeNotice } from "../shared-lists/list-notices"
+import { ListSectionHeader } from "../shared-lists/list-section-header"
 import { useListPanel } from "../shared-lists/use-list-panel"
 import { AddFamilyForm } from "./add-family-form"
 import { ChangeFamilyForm } from "./change-family-form"
@@ -93,36 +92,24 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
   }
   return (
     <section aria-labelledby="families-heading" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <h2
-            id="families-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-heading-l outline-none focus-visible:focus-ring"
-          >
-            {t("roadmaps.families.heading")}
-          </h2>
-          {!mayEdit && (
-            <p className="text-muted-foreground">
-              {t("roadmaps.families.readOnly")}
-            </p>
-          )}
-        </div>
-        {mayEdit && families !== null && (
-          <Button
-            id={ADD_ID}
-            variant="secondary"
-            disabled={writing}
-            onClick={() => {
-              start({ kind: "add", families })
-            }}
-          >
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            {t("roadmaps.families.add")}
-          </Button>
-        )}
-      </div>
+      <ListSectionHeader
+        headingId="families-heading"
+        headingRef={headingRef}
+        heading={t("roadmaps.families.heading")}
+        note={mayEdit ? null : t("roadmaps.families.readOnly")}
+        add={
+          mayEdit && families !== null
+            ? {
+                id: ADD_ID,
+                label: t("roadmaps.families.add"),
+                disabled: writing,
+                onClick: () => {
+                  start({ kind: "add", families })
+                },
+              }
+            : null
+        }
+      />
       {families === null ? (
         <FamiliesUnavailable role="note" />
       ) : (
@@ -156,7 +143,6 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
         <ListOutcomeNotice
           ref={noticeRef}
           notice={notice}
-          gone={t("roadmaps.families.notice.gone")}
           onDismiss={dismissNotice}
         />
       )}

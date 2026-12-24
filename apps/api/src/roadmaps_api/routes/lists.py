@@ -1,8 +1,9 @@
-"""The tenant's families, categories and organisations: the choices any member reads.
+"""The tenant's families, categories, organisations and tags: the choices any member reads.
 
-Families and categories are STY-128 S1's; organisations STY-131 S1's. The categories and
-organisations can be read with the retired ones, which carry a `retiredAt` (STY-244 S3). A
-tag's answer is shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
+Families and categories are STY-128 S1's; organisations STY-131 S1's; tags STY-252 S1's. The
+categories and organisations can be read with the retired ones, which carry a `retiredAt`
+(STY-244 S3). A tag's answer is shared by an item's tags (STY-137) and `POST …/tags`
+(STY-144).
 """
 
 from datetime import datetime
@@ -84,6 +85,10 @@ class CategoriesResponse(ApiResponseModel):
 
 class OrganisationsResponse(ApiResponseModel):
     organisations: list[RoadmapOrganisationResponse]
+
+
+class TagsResponse(ApiResponseModel):
+    tags: list[RoadmapTagResponse]
 
 
 class ListEntriesQuery(ApiRequestModel):
@@ -169,3 +174,12 @@ def list_organisations(
     return OrganisationsResponse(
         organisations=[organisation_response(organisation) for organisation in organisations]
     )
+
+
+@router.get("/tags", dependencies=[tenant_member()])
+def list_tags(tenant: CurrentTenant, lists: ListsSvc) -> TagsResponse:
+    """Returns the active tags on the shared drafts of the tenant's roadmaps not retired.
+
+    Those on the most roadmaps first, then by English name.
+    """
+    return TagsResponse(tags=[tag_response(tag) for tag in lists.list_tags(tenant)])

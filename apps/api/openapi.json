@@ -4510,6 +4510,22 @@
         "title": "TagNameRequest",
         "type": "object"
       },
+      "TagsResponse": {
+        "properties": {
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapTagResponse"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tags"
+        ],
+        "title": "TagsResponse",
+        "type": "object"
+      },
       "UnpublishRoadmapRequest": {
         "additionalProperties": false,
         "description": "Optional note when ending the roadmap's active publication (STY-185 D4).\n\nRequires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change\nset when it commits, or dropped when the roadmap is already unpublished.",
@@ -6964,6 +6980,33 @@
       }
     },
     "/api/v1/tenants/{tenantSlug}/tags": {
+      "get": {
+        "description": "Returns the active tags on the shared drafts of the tenant's roadmaps not retired.\n\nThose on the most roadmaps first, then by English name.",
+        "operationId": "list_tags_api_v1_tenants__tenantSlug__tags_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tags"
+      },
       "post": {
         "description": "Answers the tenant's active tag of the name (`200`), or adds it (`201`) (STY-144).\n\nThe name matches ignoring case and outer white space; a retired tag of the name answers\n`tag.retired`, and a new name in a tenant at its limit of tags `tag.limit_reached`\n(CHO-082). An exact retry of an addition answers the tag as it is now, with `201`\nagain and no `Location`.",
         "operationId": "match_or_add_tag_api_v1_tenants__tenantSlug__tags_post",

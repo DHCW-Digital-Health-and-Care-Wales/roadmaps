@@ -1504,6 +1504,13 @@ export const zPutRoadmapScratchRequest = z.object({
 });
 
 /**
+ * TagsResponse
+ */
+export const zTagsResponse = z.object({
+    tags: z.array(zRoadmapTagResponse)
+});
+
+/**
  * UnpublishRoadmapRequest
  *
  * Optional note when ending the roadmap's active publication (STY-185 D4).
@@ -2077,6 +2084,15 @@ export const zListRolesApiV1TenantsTenantSlugRolesGetPath = z.object({
  * Successful Response
  */
 export const zListRolesApiV1TenantsTenantSlugRolesGetResponse = zRolesResponse;
+
+export const zListTagsApiV1TenantsTenantSlugTagsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListTagsApiV1TenantsTenantSlugTagsGetResponse = zTagsResponse;
 
 export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostBody = zMatchOrAddTagRequest;
 

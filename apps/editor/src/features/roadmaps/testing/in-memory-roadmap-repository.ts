@@ -63,7 +63,7 @@ import {
   type RoadmapChoiceField,
   tagsOf,
 } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import type {
@@ -118,6 +118,8 @@ export interface InMemoryRoadmapRepositoryOptions {
    * reading the list fail with it.
    */
   organisations?: readonly Organisation[] | AppError | undefined
+  /** The tenant's tags, served in the order given. Defaults to `null`: no list of tags. */
+  tags?: readonly RoadmapTag[] | null | undefined
   /**
    * What would fail the public site's sync were a roadmap published, by roadmap id
    * (STY-035 S4); a roadmap whose items are an `AppError` has no tab. Without a title
@@ -181,6 +183,7 @@ export function createInMemoryRoadmapRepository(
     families = source instanceof AppError ? [] : familiesOf(source),
     categories = source instanceof AppError ? [] : categoriesOf(source),
     organisations = TEST_ORGANISATIONS,
+    tags = null,
     syncFaults = {},
     noStartingPoint = false,
     otherNames = [],
@@ -658,6 +661,7 @@ export function createInMemoryRoadmapRepository(
       respond(signal, () => cloneList(lists.categories)),
     listOrganisations: ({ signal } = {}) =>
       respond(signal, () => structuredClone(organisationList())),
+    listTags: ({ signal } = {}) => respond(signal, () => cloneList(tags)),
     newItemId,
     listRoadmapItems: (roadmapId, { signal } = {}) =>
       respond(signal, (list) => {

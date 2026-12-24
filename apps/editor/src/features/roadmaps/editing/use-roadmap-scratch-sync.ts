@@ -6,7 +6,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { AuthContext } from "@/features/auth/auth-context"
 import { useAuth } from "@/features/auth/use-auth"
 
-import { JOIN_READ } from "../hooks/roadmap-queries"
+import { invalidateTags, JOIN_READ } from "../hooks/roadmap-queries"
 import { recheckRoadmapAccess } from "../hooks/use-roadmap-write-scope"
 import { useRoadmapKeys, useRoadmapScope } from "../roadmap-scope"
 import { type EditingHold, NO_EDITING_HOLD } from "./editing-hold-context"
@@ -336,6 +336,15 @@ export function useRoadmapScratchSync({
     void refetchList(JOIN_READ)
     void refetchItems(JOIN_READ)
   }, [controller, staleCacheAfterUnconfirmedSave, refetchList, refetchItems])
+
+  // An earlier Save found to have landed may have changed the tenant's tags (STY-253 D6).
+  const consumedUncertainSaves = snapshot?.consumedUncertainSaves ?? 0
+  const prevConsumedRef = useRef(consumedUncertainSaves)
+  useEffect(() => {
+    const before = prevConsumedRef.current
+    prevConsumedRef.current = consumedUncertainSaves
+    if (consumedUncertainSaves > before) invalidateTags(queryClient, keys)
+  }, [consumedUncertainSaves, queryClient, keys])
 
   const loadLatest = async () => {
     if (controller === null || loadingLatest) return

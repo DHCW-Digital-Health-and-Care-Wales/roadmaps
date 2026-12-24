@@ -24,7 +24,7 @@ import { DetailList } from "../components/detail-list"
 import { useContent } from "../hooks/use-content"
 import { EditForm, type EditFormField } from "../editing/edit-form"
 import { editFormFields } from "../editing/edit-form-fields"
-import type { TagInUse } from "../editing/item-tags"
+import type { TagChoices } from "../editing/item-tags"
 import type { PublishAction } from "../editing/pending-changes-store"
 import { TagList } from "../editing/tag-list"
 import { localiseDetails } from "../localise-details"
@@ -64,8 +64,8 @@ export interface ItemFormProps {
   opened: OpenedItem
   /** The item as the page shows it now, its pending edits applied. */
   item: RoadmapItem
-  /** The tags the roadmap's other items carry, which the form offers (STY-037 S3). */
-  tagsInUse: readonly TagInUse[]
+  /** The tags the form offers, beyond the item's own (STY-037 S3, STY-253 S1). */
+  tagChoices: TagChoices
   /** The organisation list the item's organisations are named from (ADR-014). */
   organisations: readonly Organisation[]
   /**
@@ -93,7 +93,7 @@ export function ItemForm({
   labelledBy,
   opened,
   item,
-  tagsInUse,
+  tagChoices,
   organisations,
   heldOrganisationIds,
   onDone,
@@ -164,7 +164,7 @@ export function ItemForm({
         name: "tags",
         label: t("roadmaps.edit.itemFields.tags"),
         multiline: false,
-        tags: { inUse: tagsInUse },
+        tags: { choices: tagChoices },
       }
 
   const unknown = opened.read.unknownOrganisations

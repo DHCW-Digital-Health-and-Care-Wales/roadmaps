@@ -236,3 +236,8 @@ What agents delivering or reviewing this epic's stories need, beside
   it with `useListSinceWrite`, never `getQueryData`, which gives an older list once that read
   has failed, and never read the list again. See archived `STY-276` _Contract for
   dependents_.
+- **Whatever may change which tags are in use calls `invalidateTags` once it lands
+  (`STY-253`)**, never `invalidateQueries` alone: a read begun before a Save carries on after
+  its dialog closes, and would pass for fresh. Gate what the Tags field shows on the sign-in
+  mode, never on whether the tags have been read. See archived `STY-253` _Contract for
+  dependents_.

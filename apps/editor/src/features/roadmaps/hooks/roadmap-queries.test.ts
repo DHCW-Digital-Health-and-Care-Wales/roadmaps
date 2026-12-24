@@ -71,6 +71,7 @@ describe("roadmapKeysFor", () => {
       "the organisations",
       (keys: ReturnType<typeof roadmapKeysFor>) => keys.organisations(),
     ],
+    ["the tags", (keys: ReturnType<typeof roadmapKeysFor>) => keys.tags()],
   ])("puts %s under the tenant's root", (_name, keyOf) => {
     const root = tenantQueryKey("dhcw")
 

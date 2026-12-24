@@ -47,7 +47,11 @@ import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
+import {
+  invalidateTags,
+  JOIN_READ,
+  type RefetchRoadmap,
+} from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
@@ -61,7 +65,7 @@ import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
 import { RoadmapItemsArea } from "./roadmap-detail/roadmap-items-area"
 import { useRoadmapPublicationControls } from "./roadmap-detail/use-roadmap-publication-controls"
 
@@ -214,6 +218,7 @@ function RoadmapView({
   refetchList,
 }: RoadmapViewProps) {
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const { state: authState } = useAuth()
   const personId = heldApiSessionOf(authState)?.personId ?? null
   const tenantSlug = use(RoadmapScopeContext)
@@ -265,6 +270,8 @@ function RoadmapView({
       tenantSlug,
       roadmap.id,
     )
+    // Read again when a dialog next offers them (STY-253 D6).
+    invalidateTags(queryClient, keys)
     leads.refetch(JOIN_READ)
   }
 

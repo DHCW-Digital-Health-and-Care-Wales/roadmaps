@@ -6,6 +6,7 @@ import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type { FamilyEdit } from "@/domain/roadmap/family-changes"
 import type { Organisation } from "@/domain/roadmap/organisation"
+import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -119,7 +120,7 @@ function changeOf(
 const queriesOf = (requests: readonly Request[]) =>
   requests.map(({ url }) => new URL(url).search)
 
-describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and listOrganisations (STY-133 S1)", () => {
+describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1), listOrganisations (STY-133 S1) and listTags (STY-253 S1)", () => {
   it("lists the tenant's families, mapped to the domain's, in the API's order", async () => {
     const requests = answerGet("/api/v1/tenants/dhcw/families", () =>
       HttpResponse.json({ families: FAMILIES }),
@@ -204,6 +205,36 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
     expect(requests[0]?.headers.has("X-Roadmaps-Person-Id")).toBe(false)
   })
 
+  it("lists the tenant's tags, mapped to the domain's, in the API's order (STY-253 S1)", async () => {
+    answerGet("/api/v1/tenants/dhcw/tags", () =>
+      HttpResponse.json({
+        tags: [
+          {
+            id: "5b0f1c2a-1d2e-4f30-8a41-000000000042",
+            name: { en: "Patient safety", cy: "Diogelwch cleifion" },
+          },
+          {
+            id: "5b0f1c2a-1d2e-4f30-8a41-000000000041",
+            name: { en: "Accessibility", cy: null },
+          },
+        ],
+      }),
+    )
+
+    await expect(repositoryFor().listTags()).resolves.toEqual([
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000042",
+        en: "Patient safety",
+        cy: "Diogelwch cleifion",
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000041",
+        en: "Accessibility",
+        cy: "",
+      },
+    ] satisfies RoadmapTag[])
+  })
+
   it("lists none when the tenant has none", async () => {
     answerGet("/api/v1/tenants/dhcw/families", () =>
       HttpResponse.json({ families: [] }),
@@ -233,6 +264,10 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
       "organisations",
       (r: RoadmapRepository, o?: RepositoryReadOptions) =>
         r.listOrganisations(o),
+    ],
+    [
+      "tags",
+      (r: RoadmapRepository, o?: RepositoryReadOptions) => r.listTags(o),
     ],
   ] as const
 

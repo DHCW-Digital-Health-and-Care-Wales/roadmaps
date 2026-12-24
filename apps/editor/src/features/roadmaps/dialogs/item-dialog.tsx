@@ -42,7 +42,7 @@ type EditingItem = Pick<
 >
 
 export type ItemDialogProps = (AddingItems | EditingItem) &
-  Pick<ItemFormProps, "tagsInUse" | "organisations"> &
+  Pick<ItemFormProps, "tagChoices" | "organisations"> &
   Pick<SidePanelProps, "open" | "onClose" | "finalFocus">
 
 /**
@@ -54,13 +54,13 @@ export function ItemDialog({
   open,
   onClose,
   finalFocus,
-  tagsInUse,
+  tagChoices,
   organisations,
   ...form
 }: ItemDialogProps) {
   const { t } = useTranslation()
   const titleId = useId()
-  const fields = { labelledBy: titleId, tagsInUse, organisations }
+  const fields = { labelledBy: titleId, tagChoices, organisations }
   const editing = "item" in form
   return (
     <SidePanel open={open} onClose={onClose} finalFocus={finalFocus}>
@@ -101,7 +101,7 @@ function AddItemForms({
   onAdd,
   ...fields
 }: AddingItems &
-  Pick<ItemFormProps, "labelledBy" | "tagsInUse" | "organisations">) {
+  Pick<ItemFormProps, "labelledBy" | "tagChoices" | "organisations">) {
   const [last, setLast] = useState<LastAdded | null>(null)
   // No horizon is chosen to start with, unless quick add chose one; the next form keeps
   // the last one's (D4, D5).

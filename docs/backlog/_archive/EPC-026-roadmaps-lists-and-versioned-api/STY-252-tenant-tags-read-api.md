@@ -35,7 +35,7 @@ Alembic migration), regenerated OpenAPI (`apps/api/openapi.json`) and
 response-body isolation and `test_authorisation.py` matrix tests. Strictly read-only:
 writes nothing to the shared data source and leaves `PublicReadService` and the public
 site unchanged (`README.md`). No editor UI wiring
-([STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+([STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
 
 ## Acceptance criteria
 
@@ -172,7 +172,7 @@ Audited at `26cd610bf`:
 
 ## Out of scope
 
-- Editor tenant-wide tag suggestion wiring ([STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+- Editor tenant-wide tag suggestion wiring ([STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
 - Tag rename, retire and reinstate ([IDA-005](../../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)).
 - Searching or filtering roadmaps and items by tag across the tenant ([IDA-010](../../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
 

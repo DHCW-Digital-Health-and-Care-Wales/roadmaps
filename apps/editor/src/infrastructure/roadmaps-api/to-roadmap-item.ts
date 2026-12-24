@@ -1,14 +1,20 @@
 import type {
   RoadmapItemResponse,
+  RoadmapTagResponse,
   SnapshotRoadmapItemResponse,
 } from "@roadmaps/api-types"
 
 import { detailsOf } from "@/domain/roadmap/item-details"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { AppError } from "@/lib/errors"
 
 import { toLocalisedText, toOptionalText } from "./to-localised-text"
+
+/** A tag as the API lists it or holds it on an item, as the domain's. */
+export function toRoadmapTag({ id, name }: RoadmapTagResponse): RoadmapTag {
+  return { id, ...toLocalisedText(name) }
+}
 
 /**
  * An item as the API lists it, holds it in a save conflict, or returns it inside a
@@ -40,7 +46,7 @@ export function toRoadmapItem(
     description: toOptionalText(item.description),
     expectedOutcome: toOptionalText(item.expectedOutcome),
     phase: toOptionalText(item.phase),
-    tags: item.tags.map(({ id, name }) => ({ id, ...toLocalisedText(name) })),
+    tags: item.tags.map(toRoadmapTag),
     hasWelshTags: false,
     organisationIds,
     unknownOrganisations: [],

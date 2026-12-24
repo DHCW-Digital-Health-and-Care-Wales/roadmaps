@@ -1,10 +1,10 @@
 # STY-253: Suggest organisation-wide tags when editing an item in API mode
 
-- **Status**: Proposed — two-group suggestions ("Used elsewhere in this roadmap" uncapped + "Other tags in use" capped at 10, prefix-first via `searchKey`, tenant spelling wins; D3–D4), importer tag whitespace collapsing (D5), and repository/invalidation/focus/exclusion pins (D6) settled; everything it depends on is done, so it can start
+- **Status**: Done — two-group suggestions ("Used elsewhere in this roadmap" uncapped + "Other tags in use" capped at 10, prefix-first via `searchKey`, tenant spelling wins; D3–D4), importer tag whitespace collapsing (D5), and repository/invalidation/focus/exclusion pins (D6) as settled
 - **Type**: Feature + Copy
 - **Area**: API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-252](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017 §The contract with the editor, ADR-019
 - **Delivered**: _(PR link in merge history)_
 
@@ -226,6 +226,63 @@ tag"` when picking a _filtered_ suggestion (keeping next-offer focus across one
 
 ## Out of scope
 
-- Tag rename, retire and reinstate UI ([IDA-005](../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)).
-- Searching or filtering roadmaps and items by tag across the organisation ([IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
-- Unified one-click removal of refused tags on Save ([IDA-009](../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).
+- Tag rename, retire and reinstate UI ([IDA-005](../../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)).
+- Searching or filtering roadmaps and items by tag across the organisation ([IDA-010](../../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
+- Unified one-click removal of refused tags on Save ([IDA-009](../../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).
+
+## Delivery
+
+**What the editor writes** (`README.md`, _What the editor writes_): nothing changes in what
+the editor writes to the shared data source, in API mode or in Google Sheets mode. A
+suggested tag is added to an item by its name, as a typed one is, and goes through the same
+`POST /tags` and Save. The editor makes one new read, `GET /tags`, which writes nothing.
+There is no migration and no change to an API route, its schemas or the public site.
+
+**What an import writes** changes slightly (D5): `roadmaps-import-sheets` now collapses a run
+of white space inside an English or Welsh tag name to one space, as the API does for a typed
+tag, so `Clinical  Safety` and `Clinical Safety` import as one tag. A tag with a character it
+may not hold is still quarantined, checked before anything is collapsed.
+
+### Departures
+
+- **A rename that takes the spelling in use says "Set to", not "Renamed to"**, since the note
+  is also for new capitals alone, which leave the tag's name as it was (D6).
+- **"No other tag matches" waits for any read of the tags to finish**, a background one with
+  an older list in hand included, not for the first alone: a tag just saved on another
+  roadmap may be in the answer on its way.
+- **The query runs whenever the dialog is open to an editor, in Google Sheets mode too**,
+  where `listTags` answers `null` with no request (D6). What the field shows is gated on the
+  sign-in mode alone.
+- **`resolveTags` never marks the cached tags stale itself; the Save's settlement does**,
+  after any answer that isn't an error (`error === null`, D6). So a Save refused for a tag,
+  or for a co-lead's change, has the list read again too, which is harmless and may show why.
+  A Save that failed leaves it alone (`use-roadmap-write-scope.test.tsx`).
+- **An unconfirmed Save found to have landed while another roadmap's page is open doesn't
+  refresh the tags**, as D6's trigger is on the roadmap's own page. The unconfirmed answer has
+  already done so once, and at worst a new tag goes unsuggested until the list is a minute
+  old; typed, it is still matched on Save.
+- **The page's cases are in a suite of their own**, `roadmap-detail-page-tenant-tags.test.tsx`,
+  and what the field alone shows is in `tags-field.test.tsx`.
+  `roadmap-detail-page-tags.test.tsx`, which holds Google Sheets mode, is unchanged and passes.
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/features/roadmaps/`.
+
+- **`invalidateTags`** (`hooks/roadmap-queries.ts`) is how the cached tags are marked stale:
+  it cancels a read on its way first, which could otherwise land after the change and pass
+  for fresh. A tag rename, retirement or reinstatement (`IDA-005`) calls it when it lands.
+- **The cached tags are for suggesting and spelling, never for identity.** An item's pending
+  tags are names until a Save resolves them, so `IDA-005` settles how an unsaved edit follows
+  a renamed tag before it ships one.
+- **`TagChoices`** (`editing/item-tags.ts`) says which mode's rules a field follows, by its
+  `scope`. `tagOffers`, `addTags`, `renameTag` and `settleTags` all take it.
+
+### Scenario evidence
+
+Paths are from `apps/editor/`, but for the importer's.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `src/features/roadmaps/editing/item-tags.test.ts` and `tags-field.test.tsx`; `src/features/roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx`; `src/features/roadmaps/hooks/use-roadmap-write-scope.test.tsx`; `src/infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `apps/api/tests/sheets_import/test_validate.py`; before/after screenshots in the PR |
+| S2 ✅    | `tests/e2e/full-stack/tag-suggestions.spec.ts`; `tests/e2e/api/accessibility.spec.ts`; the isolation and Google Sheets cases of `roadmap-detail-page-tenant-tags.test.tsx`; the Welsh case of `tags-field.test.tsx`; `src/features/roadmaps/pages/roadmap-detail-page-tags.test.tsx`; `src/infrastructure/google-sheets/google-sheets-roadmap-repository.test.ts`                |

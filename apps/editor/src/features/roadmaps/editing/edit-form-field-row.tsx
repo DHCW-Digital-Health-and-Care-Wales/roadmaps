@@ -66,7 +66,7 @@ export function EditFormFieldRow<F extends string>({
         error={errorMessage}
         // What the form holds, so a field drawn again shows what Done keeps.
         initial={tagsOf(value)}
-        inUse={field.tags.inUse}
+        choices={field.tags.choices}
         onChange={(tags) => {
           onChange(tagsValue(tags))
         }}

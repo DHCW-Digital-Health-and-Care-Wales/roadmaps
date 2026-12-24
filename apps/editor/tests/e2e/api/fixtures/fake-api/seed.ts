@@ -4,6 +4,7 @@ import type {
   MeResponse,
   RoadmapItemResponse,
   RoadmapResponse,
+  RoadmapTagResponse,
 } from "@roadmaps/api-types"
 
 /** Who signs in: a person, and their tenants. */
@@ -381,6 +382,34 @@ const PATIENT_SAFETY = {
   id: "c0ffee00-0000-4000-8000-000000000044",
   name: { en: "Patient safety", cy: "Diogelwch cleifion" },
 }
+
+/**
+ * Every tag DHCW's roadmaps use, as `GET /tags` lists them: the NHS Wales App's, and more
+ * from its other roadmaps than the item dialog offers at once (STY-253 D4).
+ */
+export const DHCW_TAGS: readonly RoadmapTagResponse[] = [
+  ...[
+    "Appointments",
+    "Bilingual services",
+    "Cancer care",
+    "Community nursing and care closer to home",
+    "Diagnostics",
+    "Electronic prescribing",
+    "Maternity",
+    "Mental health",
+    "Primary care",
+    "Referrals",
+    "Vaccinations",
+    "Waiting lists",
+  ].map((en, index) => ({
+    id: `c0ffee00-0000-4000-8000-0000000004${String(index + 10)}`,
+    name: { en, cy: null },
+  })),
+  ACCESSIBILITY,
+  CYBER_SECURITY,
+  DATA_SHARING,
+  PATIENT_SAFETY,
+].toSorted((a, b) => a.name.en.localeCompare(b.name.en))
 
 /**
  * The NHS Wales App's items, a shortened subset of the API's seeded ones

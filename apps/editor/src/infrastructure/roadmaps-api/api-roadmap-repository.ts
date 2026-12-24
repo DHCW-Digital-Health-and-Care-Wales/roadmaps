@@ -19,7 +19,7 @@ import type {
 } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { PublishOutcome } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -33,6 +33,7 @@ import {
   listCategories,
   listFamilies,
   listOrganisations,
+  listTags,
 } from "./api-roadmap/lists"
 import {
   createRoadmapsResource,
@@ -100,6 +101,14 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   /** The tenant's organisations, retired ones too, in the API's order (STY-133, STY-271). */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]> {
     return listOrganisations(this.#context, options)
+  }
+
+  /**
+   * The tags the tenant's shared drafts use, on the most roadmaps first, in the API's
+   * order (STY-252): never retired ones, nor one only a private edit has.
+   */
+  listTags(options?: RepositoryReadOptions): Promise<RoadmapTag[]> {
+    return listTags(this.#context, options)
   }
 
   /**

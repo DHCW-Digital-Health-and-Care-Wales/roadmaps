@@ -1511,6 +1511,17 @@ export const cy = {
         offer_few: "Ychwanegu {{tag}}, ar {{count, number}} eitem arall",
         offer_many: "Ychwanegu {{tag}}, ar {{count, number}} eitem arall",
         offer_other: "Ychwanegu {{tag}}, ar {{count, number}} eitem arall",
+        others: "Tagiau eraill sy'n cael eu defnyddio",
+        offerOfTenant: "Ychwanegu {{tag}}",
+        moreOthers_zero:
+          "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
+        moreOthers_one: "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
+        moreOthers_two: "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
+        moreOthers_few: "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
+        moreOthers_many:
+          "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
+        moreOthers_other:
+          "{{count, number}} arall. Teipiwch i gyfyngu'r rhestr.",
         noMatch: "Does dim tag arall yn cyfateb i “{{typed}}”.",
         added: "Ychwanegwyd {{tags}}.",
         removed: "Tynnwyd “{{tag}}”.",
@@ -1523,6 +1534,10 @@ export const cy = {
             "Ychwanegwyd fel “{{tag}}”, fel mae eitemau eraill yn ei sillafu.",
           respeltRename:
             "Ailenwyd yn “{{tag}}”, fel mae eitemau eraill yn ei sillafu.",
+          respeltInUse:
+            "Ychwanegwyd fel “{{tag}}”, y sillafiad sydd eisoes yn cael ei ddefnyddio.",
+          respeltRenameInUse:
+            "Gosodwyd fel “{{tag}}”, y sillafiad sydd eisoes yn cael ei ddefnyddio.",
           merged:
             "Mae “{{tag}}” eisoes ar yr eitem hon, felly tynnwyd “{{typed}}”.",
         },

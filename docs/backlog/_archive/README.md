@@ -47,6 +47,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [Public site on the API and `dev` public hosting](slices/public-site-on-api-and-dev-hosting.md) | EPC-028, EPC-023 | Done |
 | [Tenant user management: invitations, members and Product Lead assignments](slices/tenant-user-management.md) | EPC-025, EPC-026, EPC-027 | Done |
 | [Roadmap drafting and publishing: private scratch, shared draft and snapshots](slices/roadmap-drafting-and-publishing.md) | EPC-026, EPC-027 | Done |
+| [Tenant Admin category and organisation management](slices/tenant-admin-categories-and-organisations.md) | EPC-019, EPC-026, EPC-027 | Done |
 
 ## Chores
 

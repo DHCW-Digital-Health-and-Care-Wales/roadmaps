@@ -127,7 +127,8 @@ _Avoid_: Deliverable, benefit, KPI
 A short label on a roadmap item for grouping and filtering, such as a theme or an
 audience. In Sheets mode it is free text, and the Product Lead is offered the tags the
 roadmap's other items carry; in API mode each tenant keeps one list of tags, which an
-item's tags name, matched by name or added to it. A comma or a line break ends a tag, so
+item's tags name, matched by name or added to it, and the Product Lead is also offered
+the tags the tenant's other roadmaps use. A comma or a line break ends a tag, so
 a tag holds neither.
 _Avoid_: Label, category, keyword
 

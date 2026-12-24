@@ -20,7 +20,7 @@ import {
   useWriteStart,
   type WriteStart,
 } from "../write-hold/write-hold-context"
-import type { RoadmapKeys } from "./roadmap-queries"
+import { invalidateTags, type RoadmapKeys } from "./roadmap-queries"
 import { invalidateRoadmapSnapshots } from "./snapshot-queries"
 
 /** The tab may be showing another tenant by the time the write answers. */
@@ -128,6 +128,7 @@ export function useRoadmapWriteSettlement(roadmapId: string) {
         scope.tenantSlug,
         roadmapId,
       )
+      invalidateTags(queryClient, scope.keys)
     }
     if (mayHaveStaleLists(outcome)) {
       for (const queryKey of [scope.keys.families(), scope.keys.categories()]) {

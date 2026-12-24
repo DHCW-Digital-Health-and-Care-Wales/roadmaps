@@ -15,6 +15,7 @@ import {
   zRolesResponse,
   zSignInStartRequest,
   zSignInStartResponse,
+  zTagsResponse,
   type InvitationLookupResponse,
   type ListedInvitationResponse,
   type MeResponse,
@@ -38,6 +39,7 @@ import {
   DHCW_ORGANISATIONS,
   DHCW_ROADMAPS,
   DHCW_ROLES,
+  DHCW_TAGS,
   GARETH,
   listed,
   NHS_WALES_APP,
@@ -187,6 +189,7 @@ export class FakeApi {
       "organisations",
       () => zOrganisationsResponse.parse({ organisations: DHCW_ORGANISATIONS }),
     ],
+    ["tags", () => zTagsResponse.parse({ tags: DHCW_TAGS })],
   ])
 
   private readonly appUrl: string

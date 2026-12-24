@@ -255,7 +255,7 @@ production data ahead of go-live
 - Tenant list entry caps ([CHO-082](CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md), depends on this chore).
 - Historical `lists_revision` comparison UI and read endpoints ([STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`, reserved in `EPC-026`).
-- Tenant-wide tag read API and editor suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
+- Tenant-wide tag read API and editor suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)).
 
 ## Delivery
 

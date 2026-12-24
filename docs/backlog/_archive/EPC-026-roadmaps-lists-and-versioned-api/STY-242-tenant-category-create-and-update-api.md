@@ -14,7 +14,7 @@ Lets a Tenant Admin add new categories, update their English and optional Welsh 
 
 ## Scope
 
-API routes (`POST /categories`, `PATCH /categories/{categoryId}`, `GET /categories/{categoryId}/usage`, with paired bilingual `name: { base: { en, cy }, value: { en, cy } }` per D9), neutral shared slug helper (`text.slug`, D7), `STY-273`'s shared `ListFieldChange[T]` / conflict / `listed` and usage helpers, service and repository methods inheriting `CHO-080`'s settled invisible-character rule, `CHO-082`'s `200`-entry active-plus-retired category cap via `refuse_past_cap` and `CHO-101`'s `hold_caller_membership`, new `409` `ErrorCode`s (`category.name_taken`, `category.conflict`, `category.limit_reached`), regenerated OpenAPI and `@roadmaps/api-types`, exhaustive `BY_CODE` mappings in the editor's infrastructure error table, and real-PostgreSQL integration, concurrency and authorisation-matrix tests. State in the PR what category writes persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
+API routes (`POST /categories`, `PATCH /categories/{categoryId}`, `GET /categories/{categoryId}/usage`, with paired bilingual `name: { base: { en, cy }, value: { en, cy } }` per D9), neutral shared slug helper (`text.slug`, D7), `STY-273`'s shared `ListFieldChange[T]` / conflict / `listed` and usage helpers, service and repository methods inheriting `CHO-080`'s settled invisible-character rule, `CHO-082`'s `200`-entry active-plus-retired category cap via `refuse_past_cap` and `CHO-101`'s `hold_caller_membership`, new `409` `ErrorCode`s (`category.name_taken`, `category.conflict`, `category.limit_reached`), regenerated OpenAPI and `@roadmaps/api-types`, exhaustive `BY_CODE` mappings in the editor's infrastructure error table, and real-PostgreSQL integration, concurrency and authorisation-matrix tests. State in the PR what category writes persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
 
 ## Acceptance criteria
 
@@ -105,7 +105,7 @@ Audited at `d609287cf`:
 - The shared list-change and usage helpers, `PATCH /families` Welsh names and family usage ([STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md)).
 - Category reordering (`IDA-002`) and custom category icons, colours or descriptions (`IDA-003`).
 - Retiring and reinstating categories ([STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
-- Editor repository wiring and Admin Categories UI ([STY-245](../../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
+- Editor repository wiring and Admin Categories UI ([STY-245](../EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md)).
 
 ## Delivery
 

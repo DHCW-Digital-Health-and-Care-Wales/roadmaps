@@ -4,7 +4,7 @@ import type { AuthMode } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
 
 /**
- * The eleven publish, unpublish, family-change and list-match keys whose timing phrase
+ * The eleven publish, unpublish, list-change and list-match keys whose timing phrase
  * differs by data source: Google Sheets promises its nightly update; API mode stays
  * neutral because the public site's deploy owns its rebuild schedule (DEF-058 D1).
  */
@@ -26,9 +26,10 @@ export const PUBLISH_TIMING_KEYS = {
   "roadmaps.publish.dialog.note.publish":
     "roadmaps.publish.dialog.note.publishApi",
   "roadmaps.publish.notice.published": "roadmaps.publish.notice.publishedApi",
-  "roadmaps.families.confirm.public": "roadmaps.families.confirm.publicApi",
-  "roadmaps.families.notice.changedPublic":
-    "roadmaps.families.notice.changedPublicApi",
+  "roadmaps.sharedLists.confirm.public":
+    "roadmaps.sharedLists.confirm.publicApi",
+  "roadmaps.sharedLists.notice.changedPublic":
+    "roadmaps.sharedLists.notice.changedPublicApi",
 } as const satisfies Partial<Record<ParseKeys, ParseKeys>>
 
 export type PublishTimingKey = keyof typeof PUBLISH_TIMING_KEYS

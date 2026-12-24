@@ -926,7 +926,22 @@ export const cy = {
       name: "Enw",
       welshOptional: "Cymraeg (dewisol)",
       noWelsh: "Dim",
+      otherName: "Saesneg: <name />",
+      noWelshName: "Dim enw Cymraeg",
+      change: "Newid",
+      changeTitle: "Newid <name />",
+      save: "Cadw'r newidiadau",
+      errors: {
+        blank: "Rhowch enw",
+        "invisible-character":
+          "Mae nod cudd yn yr enw hwn. Cliriwch yr enw a'i deipio eto.",
+      },
       confirm: {
+        title: "Newid <name /> ar ei fapiau trywydd?",
+        public:
+          "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
+        publicApi:
+          "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         changesTo: "yn newid i",
         publishedVersions: "Fersiynau a gyhoeddwyd: {{total, number}}",
         sharedDrafts: "Drafftiau a rennir: {{total, number}}",
@@ -943,6 +958,14 @@ export const cy = {
         others_many: "+ {{count, number}} map trywydd arall",
         others_other: "+ {{count, number}} o fapiau trywydd eraill",
         back: "Yn ôl i olygu",
+      },
+      notice: {
+        added: "<name /> wedi'i ychwanegu",
+        changed: "<name /> wedi'i newid",
+        changedPublic:
+          "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
+        changedPublicApi:
+          "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
       },
       refused: {
         description:
@@ -2319,6 +2342,7 @@ export const cy = {
         lists: "newid mapiau trywydd",
         publish: "newid y map trywydd hwn",
         families: "newid teuluoedd",
+        categories: "newid categorïau",
         add: "ychwanegu mapiau trywydd",
         leads: "newid arweinwyr y map trywydd hwn",
       },
@@ -2378,10 +2402,7 @@ export const cy = {
         "Doedd dim modd adnewyddu'r teuluoedd, y categorïau a'r sefydliadau",
       heading: "Teuluoedd",
       readOnly: "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
-      otherName: "Saesneg: <name />",
-      noWelshName: "Dim enw Cymraeg",
       noRoadmaps: "Dim mapiau trywydd",
-      change: "Newid",
       add: "Ychwanegu teulu",
       tab: "{{name}} ({{total, number}})",
       unavailable: {
@@ -2390,22 +2411,16 @@ export const cy = {
           "Mae tab Families y daenlen ar goll neu ddim yn y fformat disgwyliedig. Gofynnwch i berchennog y daenlen ei wirio.",
       },
       form: {
-        changeTitle: "Newid <name />",
         name: "Enw (Saesneg)",
         colour: "Lliw",
         colourHint: "Lliw hecs, fel #00796b.",
         add: "Ychwanegu'r teulu",
-        save: "Cadw'r newidiadau",
         errors: {
-          blank: "Rhowch enw",
-          "invisible-character":
-            "Mae nod cudd yn yr enw hwn. Cliriwch yr enw a'i deipio eto.",
           taken: "Mae gan deulu arall yr enw hwn",
           invalid: "Rhowch liw fel #00796b",
         },
       },
       confirm: {
-        title: "Newid <name /> ar ei fapiau trywydd?",
         roadmaps_zero: "Does ganddo ddim mapiau trywydd nawr.",
         roadmaps_one: "Mae hyn yn newid {{count, number}} map trywydd.",
         roadmaps_two: "Mae hyn yn newid y ddau fap trywydd.",
@@ -2413,10 +2428,6 @@ export const cy = {
         roadmaps_many: "Mae hyn yn newid y {{count, number}} map trywydd.",
         roadmaps_other:
           "Mae hyn yn newid pob un o'r {{count, number}} map trywydd.",
-        public:
-          "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
-        publicApi:
-          "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         notPublic:
           "Does dim un ohonyn nhw wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
         notPublicApi:
@@ -2427,12 +2438,6 @@ export const cy = {
       },
       refused: { title: "Mae rhywun arall wedi newid y teulu hwn" },
       notice: {
-        added: "<name /> wedi'i ychwanegu",
-        changed: "<name /> wedi'i newid",
-        changedPublic:
-          "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
-        changedPublicApi:
-          "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
         gone: "Dydy'r teulu hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
         failed: {
           add: "Doedd dim modd ychwanegu'r teulu",
@@ -2448,7 +2453,27 @@ export const cy = {
       categories: {
         heading: "Categorïau",
         description: "Does dim modd newid categorïau yma eto.",
+        readOnly:
+          "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid categorïau.",
         none: "Does dim categorïau wedi'u rhestru.",
+        columns: { category: "Categori", actions: "Camau gweithredu" },
+        add: "Ychwanegu categori",
+        submit: "Ychwanegu'r categori",
+        taken: "Mae'r enw hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
+        notPublic:
+          "Does dim fersiwn a gyhoeddwyd yn defnyddio'r categori hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
+        confirm: "Newid y categori",
+        refused: "Mae rhywun arall wedi newid y categori hwn",
+        gone: "Dydy'r categori hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
+        failed: {
+          add: "Doedd dim modd ychwanegu'r categori",
+          change: "Doedd dim modd newid y categori",
+        },
+        limitReached: {
+          title: "Mae eich sefydliad wedi cyrraedd ei derfyn categorïau",
+          description:
+            "Chafodd y categori mo'i ychwanegu. Os oes angen rhagor o gategorïau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+        },
       },
       organisations: {
         heading: "Sefydliadau",
@@ -2467,6 +2492,7 @@ export const cy = {
           unpublished: "Cafodd y map trywydd hwn ei ddad-gyhoeddi",
           added: "Cafodd y map trywydd ei ychwanegu",
           family: "Cafodd y teulu ei gadw",
+          category: "Cafodd y categori ei gadw",
           matched:
             "Mae'r map trywydd bellach yn cyfateb i'w deulu a'i gategori",
         },
@@ -2478,6 +2504,7 @@ export const cy = {
           unpublished: "Efallai bod y map trywydd hwn wedi'i ddad-gyhoeddi",
           added: "Efallai bod y map trywydd wedi'i ychwanegu",
           family: "Efallai bod y teulu wedi'i gadw",
+          category: "Efallai bod y categori wedi'i gadw",
           matched:
             "Efallai bod y map trywydd bellach yn cyfateb i'w deulu a'i gategori",
         },

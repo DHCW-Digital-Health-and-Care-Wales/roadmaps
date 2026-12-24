@@ -1,5 +1,5 @@
 import { PlusIcon } from "lucide-react"
-import { use, useRef, useState } from "react"
+import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
@@ -9,15 +9,18 @@ import type { Family } from "@/domain/roadmap/family"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
-import { useFocusNoticeOnClose } from "../editing/use-focus-notice-on-close"
-import { useFamilyWriting } from "../hooks/use-family-changes"
+import { useListWriting } from "../hooks/use-list-write"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
+import {
+  ListOutcomeNotice,
+  type ListNotice,
+} from "../shared-lists/list-notices"
+import { useListPanel } from "../shared-lists/use-list-panel"
 import { AddFamilyForm } from "./add-family-form"
 import { ChangeFamilyForm } from "./change-family-form"
 import { FamiliesUnavailable } from "./families-unavailable"
 import { FamilyEntry } from "./family-entry"
-import { FamilyOutcomeNotice, type FamilyNotice } from "./family-outcome-notice"
 
 const ADD_ID = "families-add"
 
@@ -34,9 +37,6 @@ export interface FamiliesSectionProps {
 type Editing =
   | { kind: "add"; families: readonly Family[] }
   | { kind: "change"; family: Family; families: readonly Family[] }
-
-/** One opening of the panel: each starts a form of its own. */
-type Opening = Editing & { count: number }
 
 function changeId(family: Family): string {
   return `family-change-${family.id}`
@@ -61,42 +61,21 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
   const tenantSlug = use(RoadmapScopeContext)
   const mayEdit = useTenantPermission(tenantSlug, "lists:edit")
   const bilingual = useListsAdminRepository(tenantSlug) !== null
-  // Kept once the panel closes, which it shows until it has slid away.
-  const [editing, setEditing] = useState<Opening | null>(null)
-  const [open, setOpen] = useState(false)
-  const [notice, setNotice] = useState<FamilyNotice | null>(null)
-  const noticeRef = useRef<HTMLDivElement>(null)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  const outcome = useFocusNoticeOnClose(open, () => noticeRef.current)
-  const writing = useFamilyWriting()
-  // As it slides away too, so a second press can't write again.
-  const busy = writing || !open
+  const writing = useListWriting("family")
+  const {
+    editing,
+    open,
+    busy,
+    notice,
+    noticeRef,
+    headingRef,
+    start,
+    close,
+    dismissNotice,
+    panel,
+  } = useListPanel<Editing, ListNotice>({ writing, openerId })
 
-  const start = (next: Editing) => {
-    // A write begun before the tab left this tenant and came back is still under way.
-    if (writing) return
-    setNotice(null)
-    setEditing((last) => ({ ...next, count: (last?.count ?? 0) + 1 }))
-    setOpen(true)
-  }
-  const close = (done: FamilyNotice | null) => {
-    if (done) outcome.confirmed()
-    setNotice(done)
-    setOpen(false)
-  }
-  /** The control that opened the panel; the heading, once that has gone. */
-  const returnTarget = () =>
-    (editing && document.getElementById(openerId(editing))) ??
-    headingRef.current
-  const dismissNotice = () => {
-    // The dwell clears it too, but never with focus inside, so it never moves focus.
-    if (noticeRef.current?.contains(document.activeElement)) {
-      returnTarget()?.focus({ preventScroll: true })
-    }
-    setNotice(null)
-  }
-
-  const panelForm = (opening: Opening) => {
+  const panelForm = (opening: NonNullable<typeof editing>) => {
     const form = {
       families: families ?? opening.families,
       available: families !== null,
@@ -175,21 +154,12 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
           ))}
         </ul>
       )}
-      <SidePanel
-        open={open}
-        busy={busy}
-        onClose={() => {
-          close(null)
-        }}
-        finalFocus={() => outcome.finalFocus(returnTarget())}
-        onOpenChangeComplete={outcome.onOpenChangeComplete}
-      >
-        {editing && panelForm(editing)}
-      </SidePanel>
+      <SidePanel {...panel}>{editing && panelForm(editing)}</SidePanel>
       {notice && (
-        <FamilyOutcomeNotice
+        <ListOutcomeNotice
           ref={noticeRef}
           notice={notice}
+          gone={t("roadmaps.families.notice.gone")}
           onDismiss={dismissNotice}
         />
       )}

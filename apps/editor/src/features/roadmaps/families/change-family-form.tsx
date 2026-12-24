@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -20,17 +20,16 @@ import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys, useRoadmapScope } from "../roadmap-scope"
 import {
-  affectsNothing,
   countOf,
   membersImpact,
   type ChangeImpact,
 } from "../shared-lists/change-impact"
+import { ListWriteFailed, type ListNotice } from "../shared-lists/list-notices"
+import { useChangeSteps } from "../shared-lists/use-change-steps"
 import { useUsageImpact } from "../shared-lists/use-usage-impact"
 import { FamilyChangeConfirmation } from "./family-change-confirmation"
 import { FamilyConflictReview } from "./family-conflict-review"
 import { FamilyForm } from "./family-form"
-import type { FamilyNotice } from "./family-outcome-notice"
-import { FamilyWriteFailed } from "./family-write-failed"
 import { useFamilyInputCheck } from "./use-family-input-check"
 
 export interface ChangeFamilyFormProps {
@@ -47,18 +46,15 @@ export interface ChangeFamilyFormProps {
   /** A write is under way, or the panel is sliding away. */
   busy: boolean
   /** Closes the panel, with what the write did, if anything. */
-  onDone: (notice: FamilyNotice | null) => void
+  onDone: (notice: ListNotice | null) => void
 }
 
-/** What a change is confirmed against. */
-interface Affected {
+/** A change, and what it is confirmed against. */
+interface Asked {
+  changes: Partial<FamilyInput>
   impact: ChangeImpact
   /** The roadmaps Google Sheets mode rewrites with it; none in API mode, which never asks. */
   members: readonly Roadmap[]
-}
-
-interface Confirming extends Affected {
-  changes: Partial<FamilyInput>
   /** Whether a write found these roadmaps, not those confirmed (S8). */
   membersChanged: boolean
 }
@@ -68,7 +64,7 @@ function inputOf(family: Family): FamilyInput {
 }
 
 /** `values` with a field in conflict as it was decided. */
-function decided(
+function withDecided(
   values: FamilyInput,
   conflict: FamilyConflict,
   keep: "pending" | "current",
@@ -79,11 +75,9 @@ function decided(
 }
 
 /**
- * The side panel that renames or recolours a family (S3–S9), a step at a time (STY-248
- * D5): the form; for a family roadmaps use, a confirmation naming them, asked again if
- * they changed (S8); and, after a refusal, each conflict to decide (S5), then the form
- * again. Focus goes to a new step's title, and back to Save changes from the
- * confirmation. Nothing changed closes the panel.
+ * The side panel that renames or recolours a family (S3–S9), a step at a time
+ * (`useChangeSteps`): its confirmation is asked again if the family's roadmaps changed
+ * (S8). Nothing changed closes the panel.
  *
  * API mode takes a Welsh name too, and reads what uses the family before it saves (STY-274);
  * Google Sheets mode names the roadmaps as cached (STY-248 D7).
@@ -111,33 +105,20 @@ export function ChangeFamilyForm({
     base,
   )
   const [values, setValues] = useState(() => inputOf(family))
-  const [conflicts, setConflicts] = useState<readonly FamilyConflict[]>([])
-  const [confirming, setConfirming] = useState<Confirming | null>(null)
-  const [error, setError] = useState<AppError | null>(null)
-  // Where focus goes as a step is shown: each new request moves it once.
-  const [stepFocus, setStepFocus] = useState<{ on: "title" | "save" } | null>(
-    null,
-  )
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const saveRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (stepFocus === null) return
-    const ref = stepFocus.on === "title" ? titleRef : saveRef
-    ref.current?.focus()
-  }, [stepFocus])
-
-  const confirm = (next: Confirming) => {
-    setConfirming(next)
-    setStepFocus({ on: "title" })
-  }
-
-  const fail = (cause: AppError) => {
-    setError(cause)
-    if (confirming === null) return
-    setConfirming(null)
-    setStepFocus({ on: "title" })
-  }
+  const {
+    step,
+    error,
+    setError,
+    titleRef,
+    saveRef,
+    confirm,
+    proceed,
+    backToEdit,
+    backToFix,
+    fail,
+    review,
+    decided,
+  } = useChangeSteps<Asked, FamilyConflict>()
 
   /** The checked input's fields that differ from the base, or `null` when it has a problem. */
   const checkedChanges = (): Partial<FamilyInput> | null => {
@@ -145,10 +126,7 @@ export function ChangeFamilyForm({
     return input === null ? null : changedFamilyFields(base, input)
   }
 
-  const write = (
-    changes: Partial<FamilyInput>,
-    { impact, members }: Affected,
-  ) => {
+  const write = ({ changes, impact, members }: Asked) => {
     change.mutate(
       { family: base, changes, members: members.map(({ id }) => id) },
       {
@@ -173,13 +151,11 @@ export function ChangeFamilyForm({
               })
               return
             case "name-taken":
-              setConfirming(null)
+              backToFix()
               refuse({ nameEn: "taken" })
               return
             case "refused":
-              setConfirming(null)
-              setConflicts(outcome.conflicts)
-              setStepFocus({ on: "title" })
+              review(outcome.conflicts)
               return
             case "unconfirmed":
               // The app is held, saying the family may have been saved (DEF-015).
@@ -206,13 +182,17 @@ export function ChangeFamilyForm({
       return
     }
     setError(null)
-    const proceed = (affected: Affected) => {
-      if (affectsNothing(affected.impact)) write(changes, affected)
-      else confirm({ ...affected, changes, membersChanged: false })
-    }
     if (admin === null) {
       const members = familyMembers(roadmaps, family.id)
-      proceed({ impact: membersImpact(members), members })
+      proceed(
+        {
+          changes,
+          impact: membersImpact(members),
+          members,
+          membersChanged: false,
+        },
+        write,
+      )
       return
     }
     void usage.read(
@@ -223,7 +203,10 @@ export function ChangeFamilyForm({
       },
       {
         onRead: (impact) => {
-          proceed({ impact, members: [] })
+          proceed(
+            { changes, impact, members: [], membersChanged: false },
+            write,
+          )
         },
         onGone: () => {
           onDone({ kind: "gone" })
@@ -235,12 +218,8 @@ export function ChangeFamilyForm({
 
   const decide = (conflict: FamilyConflict, keep: "pending" | "current") => {
     setBase((current) => rebasedOn(current, conflict))
-    setValues((current) => decided(current, conflict, keep))
-    setConflicts((current) =>
-      current.filter(({ field }) => field !== conflict.field),
-    )
-    // The button pressed goes with its conflict.
-    setStepFocus({ on: "title" })
+    setValues((current) => withDecided(current, conflict, keep))
+    decided(conflict)
   }
 
   return (
@@ -254,17 +233,17 @@ export function ChangeFamilyForm({
         >
           <Trans
             i18nKey={
-              confirming
-                ? "roadmaps.families.confirm.title"
-                : "roadmaps.families.form.changeTitle"
+              step.at === "confirm"
+                ? "roadmaps.sharedLists.confirm.title"
+                : "roadmaps.sharedLists.changeTitle"
             }
             components={{ name: <ContentText value={family.name} /> }}
           />
         </DialogTitle>
       </DialogHeader>
-      {conflicts.length > 0 ? (
+      {step.at === "review" ? (
         <FamilyConflictReview
-          conflicts={conflicts}
+          conflicts={step.conflicts}
           bilingual={bilingual}
           onKeepMine={(conflict) => {
             decide(conflict, "pending")
@@ -273,23 +252,20 @@ export function ChangeFamilyForm({
             decide(conflict, "current")
           }}
         />
-      ) : confirming ? (
+      ) : step.at === "confirm" ? (
         <FamilyChangeConfirmation
           labelledBy={titleId}
           bilingual={bilingual}
           family={base}
-          changes={confirming.changes}
-          impact={confirming.impact}
-          membersChanged={confirming.membersChanged}
+          changes={step.asked.changes}
+          impact={step.asked.impact}
+          membersChanged={step.asked.membersChanged}
           busy={busy}
           available={available}
           onConfirm={() => {
-            write(confirming.changes, confirming)
+            write(step.asked)
           }}
-          onBack={() => {
-            setConfirming(null)
-            setStepFocus({ on: "save" })
-          }}
+          onBack={backToEdit}
         />
       ) : (
         <FamilyForm
@@ -298,15 +274,16 @@ export function ChangeFamilyForm({
           values={values}
           problems={problems}
           focusRequest={focusRequest}
-          submitLabel={t("roadmaps.families.form.save")}
+          submitLabel={t("roadmaps.sharedLists.save")}
           submitRef={saveRef}
           busy={busy}
           reading={usage.reading}
           available={available}
           notice={
             error && (
-              <FamilyWriteFailed
-                action="change"
+              <ListWriteFailed
+                title={t("roadmaps.families.notice.failed.change")}
+                subject="families"
                 error={error}
                 onDismiss={() => {
                   setError(null)

@@ -246,9 +246,10 @@ is refused while the public site's nightly update would fail on it (STY-035).
 _Avoid_: Enabled, live, public roadmap
 
 **Category**:
-One of six fixed areas of care a roadmap belongs to, such as "GP & Community Services",
-shared with the public site and defined once in the category list; a roadmap may have
-none.
+An area of care a roadmap belongs to, such as "GP & Community Services", defined once in
+the category list; a roadmap may have none, and the public site groups roadmaps by it. In
+API mode each organisation has its own list, which its admins add to and rename
+(STY-245). In Google Sheets mode the list is the public site's six, and can't be changed.
 _Avoid_: Group, section, tag
 
 **Product family**:

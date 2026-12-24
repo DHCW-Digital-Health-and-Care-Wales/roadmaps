@@ -31,8 +31,8 @@ own cells, which the editor keeps in step.
    | `jr5rdpmv` | Hospital & Specialist Care | Gofal Ysbyty ac Arbenigol               |
    | `k6dtpc4p` | National Systems & Data    | Systemau a Data Cenedlaethol            |
 
-   Keep the rows in this order: it is the public site's order, and the editor offers
-   categories in tab order.
+   Keep the rows in this order: it is the public site's order. The editor lists
+   categories by name, in the reader's language.
 
 3. **Leave the roadmap index as it is.** Each row is linked to its family and category
    by name. A row whose family is spelt differently, or whose colour differs, shows as

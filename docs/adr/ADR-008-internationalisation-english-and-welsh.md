@@ -132,7 +132,7 @@ From the owner's `shared-lists-ux-analysis` decisions (2026-12-21), built first 
 `STY-274`; the rest stands:
 
 - **A reference-list entry's names are a pair, English with optional Welsh, edited together in
-  API mode**: families now, categories and organisations as their forms arrive. They are short
+  API mode**: families, and categories since `STY-245`, with organisations to follow. They are short
   official names, so they don't wait for the later pass that lets people write roadmap prose
   (titles, visions, outcomes) in Welsh. Google Sheets mode keeps the
   Welsh ones read-only (ADR-013).

@@ -1,10 +1,10 @@
 # STY-245: Add and change categories in API mode as a Tenant Admin
 
-- **Status**: Proposed — grilled with the owner on 2026-12-23; settled unified single-replay lost-answer recovery (`CHO-143`), locale-aware alphabetical category sorting across API and Sheets modes, and `TenantListsAdminRepository` / table / write-hold / copy contracts
+- **Status**: Done — delivered in the PR below; grilled with the owner on 2026-12-23
 - **Type**: Feature + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified replay-allowlist `settleWrite` helper and global mutation `networkMode: "always"`), [STY-242](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard, Done), [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — with `STY-248`, the settled side panel, shared bilingual, confirmation and conflict controls and the API-only list administration port), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified replay-allowlist `settleWrite` helper and global mutation `networkMode: "always"`), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard, Done), [STY-274](STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) (hard — with `STY-248`, the settled side panel, shared bilingual, confirmation and conflict controls and the API-only list administration port), [STY-134](STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -31,7 +31,7 @@ Extending `STY-274`'s API-only `TenantListsAdminRepository` port with `getCatego
 **When** they open Change on a category in the side panel, edit its English and/or optional Welsh name (clearing Welsh maps `""` → `null`) and save
 **Then**:
 
-- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage`; if any active draft or pinned active publication uses that category, confirmation names those roadmaps (resolved from `useRoadmaps()`), marks published ones, states that published roadmaps reflect the change on the public site after its next update ([Tenant Admin persona](../personas/tenant-admin.md) T4) and notes that unsaved private edits aren't counted; cancelling writes nothing
+- Opening confirmation fetches `GET /api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage`; if any active draft or pinned active publication uses that category, confirmation names those roadmaps (resolved from `useRoadmaps()`), marks published ones, states that published roadmaps reflect the change on the public site after its next update ([Tenant Admin persona](../../personas/tenant-admin.md) T4) and notes that unsaved private edits aren't counted; cancelling writes nothing
 - Confirming calls `PATCH /api/v1/tenants/{tenantSlug}/categories/{categoryId}` with per-field bases (`nameEn`, `nameCy`) and refreshes both categories and roadmaps caches, announcing the outcome accessibly
 - A `409 category.conflict` refusal shows per-field Keep mine / Use theirs conflict review before retrying; a `404 request.not_found` refusal announces the category is no longer listed; a `409 category.name_taken` refusal flags the English name field
 - A lost network answer settles per Q4 and enters a tenant-scoped write hold if unconfirmed, never writing to or holding another tenant
@@ -54,7 +54,7 @@ Extending `STY-274`'s API-only `TenantListsAdminRepository` port with `getCatego
 **Then**:
 
 - Keyboard focus returns to the trigger button, outcome notice or section heading cleanly with zero axe violations across active, side-panel, confirmation and conflict states
-- Every new English and Welsh string follows the `copywriter` skill with `<ContentText>` / `<WrittenText>` language marking (`ADR-008`), and [GLOSSARY.md](../../GLOSSARY.md)'s **Category** entry reflects tenant-managed categories in API mode while noting Sheets stays fixed
+- Every new English and Welsh string follows the `copywriter` skill with `<ContentText>` / `<WrittenText>` language marking (`ADR-008`), and [GLOSSARY.md](../../../GLOSSARY.md)'s **Category** entry reflects tenant-managed categories in API mode while noting Sheets stays fixed
 - A parallel-safe, retry-safe full-stack Playwright spec in `cwm-aur` (signed in as `Iwan Roberts`) adds a retry-unique category with a Welsh name, verifies persistence across reload and availability in roadmap editing, updates and clears the Welsh name on **that newly created category** (never mutating seeded categories used by parallel specs), verifies persistence, confirms a duplicate-name refusal, and captures before/after UI screenshots
 
 ## Tests
@@ -74,14 +74,14 @@ Follow `apps/editor/AGENTS.md` seams:
 - **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /categories/{categoryId}/usage` (`STY-242` S4) so both active drafts and pinned active publications are reported, noting that unsaved private edits aren't counted.
 - **D4** (agent, 2026-12-18, Opus review): Gate all Categories write controls on `adminPort !== null && mayEdit` and hold that gate with a standing Sheets-mode page test, because `useTenantPermission` returns `true` for every permission in Sheets mode.
 - **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 category.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add category form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
-- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (keep rename confirmation focused on affected roadmaps and public-site update timing without routine built-in icon/description copy). Adopts the settled page layout (top tabs, 2-column Categories table, right-aligned `+ Add a category`), client locale-aware alphabetical sorting in English and Welsh, and `GET …/usage` cache-miss refetch + plain-count fallback (`"+ 1 other roadmap"`, never a raw UUID).
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (keep rename confirmation focused on affected roadmaps and public-site update timing without routine built-in icon/description copy). Adopts the settled page layout (top tabs, 2-column Categories table, right-aligned `+ Add a category`), client locale-aware alphabetical sorting in English and Welsh, and `GET …/usage` cache-miss refetch + plain-count fallback (`"+ 1 other roadmap"`, never a raw UUID).
 - **D7** (owner, 2026-12-21, `STY-243` grilling R2 #1a, with Opus): Adopts `STY-242` D9 — `PATCH /categories/{categoryId}` sends paired `name: { base: { en, cy }, value: { en, cy } }` rather than split `nameEn`/`nameCy`, and `409 category.conflict` reports `{ field: "name", current: { en, cy } }` (one paired Name card in the dedicated conflict review step). Changes: S2.
 - **D8** (owner, 2026-12-22, `STY-248` D8 & D10): Extends the API-only `TenantListsAdminRepository` port introduced by `STY-274` (rather than introducing a new port here) and renders `CategoriesSection` outcome notices in `PinnedFoot` focused via `useFocusNoticeOnClose` following `STY-248` D8. Changes: Scope, S4.
-- **D9** (owner, 2026-12-23, grilling R1 #1a & R2 #1a, with Opus): Resolves Q4(a) — settle lost category write answers through [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)'s unified single-replay allowlist helper (`settleWrite` over `sendReplayingOnce`), falling back to a tenant-scoped `WriteHold` (`write: "category"`, `reads: ["categories"]` on Add and `["categories", "roadmaps"]` on Change). On replay (`replayed: true`), `201`/`200` settles as `saved` using the returned row (building the `PinnedFoot` notice from the returned name in case another Admin renamed it), typed `409`s checked after exact replay (`category.name_taken`, `category.limit_reached`, `category.conflict`) map as on a first send, `unauthenticated` rethrows (accepting the residual that a `POST` retry after reconnecting uses a fresh UUID/key and may hit `name_taken` against its own landed row), and **everything else** — including coded or codeless `404` on both `POST` and `PATCH` (protecting against concurrent retirement after send 1 landed, `STY-242` S1 / `STY-244` D8, and preventing `gone` from falsely claiming _"your change wasn't saved"_), `403`, `422`, `429`, `request.idempotency_conflict`, `5xx`, second network drop and second `invalid-response` — settles as `{ status: "unconfirmed" }`. Shared with `STY-246` and `STY-247`. Changes: S2.
+- **D9** (owner, 2026-12-23, grilling R1 #1a & R2 #1a, with Opus): Resolves Q4(a) — settle lost category write answers through [CHO-143](../chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)'s unified single-replay allowlist helper (`settleWrite` over `sendReplayingOnce`), falling back to a tenant-scoped `WriteHold` (`write: "category"`, `reads: ["categories"]` on Add and `["categories", "roadmaps"]` on Change). On replay (`replayed: true`), `201`/`200` settles as `saved` using the returned row (building the `PinnedFoot` notice from the returned name in case another Admin renamed it), typed `409`s checked after exact replay (`category.name_taken`, `category.limit_reached`, `category.conflict`) map as on a first send, `unauthenticated` rethrows (accepting the residual that a `POST` retry after reconnecting uses a fresh UUID/key and may hit `name_taken` against its own landed row), and **everything else** — including coded or codeless `404` on both `POST` and `PATCH` (protecting against concurrent retirement after send 1 landed, `STY-242` S1 / `STY-244` D8, and preventing `gone` from falsely claiming _"your change wasn't saved"_), `403`, `422`, `429`, `request.idempotency_conflict`, `5xx`, second network drop and second `invalid-response` — settles as `{ status: "unconfirmed" }`. Shared with `STY-246` and `STY-247`. Changes: S2.
 - **D10** (owner, 2026-12-23, grilling R1 #2b & R2 #2a, with Opus): Apply client locale-aware alphabetical category sorting (`textOrder(language)` from `features/roadmaps/title-order.ts`, with `id` tiebreak) in `CategoriesSection` and roadmap Add/Edit category dropdowns (`useRoadmapChoices`) across **both** API and Google Sheets modes (leaving repository reads in source order so `describeRoadmapRepositoryContract` stays intact). Update `docs/operations/families-and-categories-tabs.md` in the same PR to drop `"the editor offers categories in tab order"` while keeping its note that tab order sets the public site's order. Changes: Scope, S1.
 - **D11** (agent, 2026-12-23, grilling R1–R2 audit with Opus & review): Pins validation, copy, table and infrastructure details — (1) introduce a small pure shared English duplicate pre-check helper over `readonly { id: string; name: LocalisedText }[]` (optional `ownId`, shared with `STY-246` and extracted by whichever lands first; `family-changes.ts`'s private `apiNameTaken` is deleted by `CHO-143` S2) performing a best-effort pre-check that collapses whitespace in typed `name.en`, trims stored `name.en`, case-folds and is skipped when English is unchanged (allowing `"Môn"` beside `"Mon"` and `"A & B"` beside `"A - B"`, leaving Welsh duplicate checks to `CHO-141`); (2) use one neutral, always-true field error on `409 category.name_taken` (e.g. _"This name is already in use. Choose another."_ / Welsh, reviewed via `copywriter-slim`) until `STY-276` adds retired-match guidance; (3) render the bordered Categories table across all views (2 columns `Category | Actions` when `adminPort !== null && mayEdit`; 1 column `Category` for API Leads/Viewers with `"Only admins can add or change categories."` and Sheets with `"Categories can't be changed here yet."` + `categories === null` preserved), displaying `<ContentText value={category.name} />` as the primary line (`5W1D`, matching Welsh alphabetical order), the other language on the subline (`Welsh: <WrittenText written="cy" … />` in `en`, `Saesneg: <WrittenText written="en" … />` in `cy`, or `No Welsh name` / `Dim enw Cymraeg`), and `localise(category.name, language)` in `Change`'s accessible name; (4) extend `TenantListsAdminRepository` with `getCategoryUsage`, `addCategory` and `changeCategory` (sharing backing state between the in-memory admin double and `InMemoryRoadmapRepository` so added/changed categories appear on `listCategories` refetch), run `getCategoryUsage` via `queryClient.query` with `staleTime: 0`, `networkMode: "always"` and `retry: false` (so an offline `Change` fails immediately keeping inputs and never queues an automatic zero-usage `PATCH` for reconnect), add `"categories"` to `WriteSubject` (`failure-messages.ts`, so `403` names `"change categories"`), add `"category"` to `HeldWrite` and `"categories"` to `HoldRead` / `read-back.ts`, and render `PinnedFoot` outcome notices with `LocalisedText` + `<ContentText>` via `useFocusNoticeOnClose`. Changes: Scope, S1–S4.
 - **D12** (owner, 2026-12-23, `STY-246` grilling R1 #1c, with Opus): Adopts `STY-246` D11 / `STY-248` D12 — `ListChangeConfirmation` partitions roadmaps by consequence (changed-fields old → new summary, short non-zero `Published versions` / `Shared drafts` totals and timing/private-edits copy above the lists, then each roadmap once under `Published roadmaps` — marking published-only entries `"no longer in its shared draft"` — and `In shared drafts only`, replacing per-row `"Published"` badges and matching usage UUIDs against `Roadmap.itemsLocation` rather than slug `Roadmap.id`), and `useChangeCategory` marks the tenant's inactive `"snapshots"` prefix stale in `onSettled` (zero requests on `/families`, not a `HoldRead`) so cached `RoadmapSnapshotDetail` category labels stay fresh. Changes: S2.
-- **D13** (owner, 2026-12-24, refine-sizing 4a): keep this story whole. If delivery outgrows one reviewable diff, land the table, sorting and Add (S1) first, then Change (S2), with S3 and S4 split by flow as `STY-246` and `STY-275` are. `STY-248`'s size split moves the shared controls and the port to [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md); its decision numbers cited here stay valid.
+- **D13** (owner, 2026-12-24, refine-sizing 4a): keep this story whole. If delivery outgrows one reviewable diff, land the table, sorting and Add (S1) first, then Change (S2), with S3 and S4 split by flow as `STY-246` and `STY-275` are. `STY-248`'s size split moves the shared controls and the port to [STY-274](STY-274-editor-api-welsh-family-names-and-shared-list-controls.md); its decision numbers cited here stay valid.
 
 ## Starting point
 
@@ -98,5 +98,62 @@ Audited at `fd50a82f8`:
 ## Out of scope
 
 - Google Sheets category editing (`ADR-013`).
-- Retiring and reinstating categories ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Retiring and reinstating categories ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Category reordering (`IDA-002`) and custom category descriptions, colours or icons (`IDA-003`).
+
+## Delivery
+
+**What the editor writes** (`README.md`, _What the editor writes_): API mode now creates and
+renames a tenant's `categories` rows (`name_en`, `name_cy`) in PostgreSQL through `POST` and
+`PATCH /categories`. The shared data format is unchanged. The public site shows a renamed
+category on its next read, with no roadmap republished. Google Sheets writes are unchanged
+(`ADR-013`), and so are the API and its migrations.
+
+### Departures
+
+- **S2's `nameEn` and `nameCy` are one paired `name`** (D7), so a conflict in either language
+  shows one card with both.
+- **A `404` on the usage read closes the panel only once the categories, read again, no longer
+  list the category**, as `STY-274` settled for families.
+- **A row's second line is `OtherEntryName`, not `EntryNames`**: `EntryNames` labels both
+  languages, for the confirmation, while a row shows the name in the reader's language and
+  only the other language labelled. Both are in `entry-name.tsx`.
+- **`category.limit_reached` is mapped on Add alone**: a rename adds nothing, so the API never
+  refuses one for it.
+- **The family forms, notices and write hooks moved onto the shared pieces too**, so there is
+  one of each. What they show and write is unchanged.
+- **Categories have a page suite of their own** (`families-page-categories.test.tsx`), and
+  one hook suite covers what every family and category write shares.
+- **The full-stack spec keeps to the category it adds.** The usage confirmation and conflicts
+  run in the API-mode axe journey and the page tests, with answers served by the test.
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/`.
+
+- **`list-entry-name.ts`** (`domain/roadmap/`) holds the rules every list's bilingual name
+  shares: `checkListName`, the English duplicate check `englishNameListed`, and `nameOver`
+  for `Keep mine`.
+- **`features/roadmaps/shared-lists/`** has what a section is built from: `useListPanel` (the
+  panel, its notice and where focus goes), `useChangeSteps` (form, confirmation, conflicts),
+  `useInputCheck`, `ListEntryForm`, and `list-notices.tsx` for the outcomes. A list gives its
+  own words; words common to every list are under `roadmaps.sharedLists`.
+- **`useListWriteOptions`** (`features/roadmaps/hooks/use-list-write.ts`) gives a write its
+  tenant-bound read-back, hold and stale snapshots. A new list adds its kind there, to
+  `HeldWrite` and `HoldRead`, and to `WriteSubject`.
+- **`InMemoryRoadmapRepository.listsAdmin`** is the admin port over the same categories the
+  repository lists. Give it to `renderWithProviders` as `listsAdminRepositoryFor`.
+- **`sortCategories`** (`features/roadmaps/sort-categories.ts`) orders categories to show;
+  `listCategories` keeps the source's order.
+- **A name a retired category holds is refused in neutral words** until `STY-276` says more.
+
+### Scenario evidence
+
+Paths are from `apps/editor/`.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅    | `src/domain/roadmap/category-changes.test.ts`; `src/infrastructure/roadmaps-api/category-writes.test.ts`; `src/features/roadmaps/pages/families-page-categories.test.tsx`; `tests/e2e/full-stack/categories-admin.spec.ts`                                                           |
+| S2 ✅    | `category-changes.test.ts`; `category-writes.test.ts`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`; `families-page-categories.test.tsx`; `src/features/roadmaps/hooks/use-list-write.test.tsx`; `src/features/roadmaps/write-hold/read-back.test.ts` |
+| S3 ✅    | `families-page-categories.test.tsx`, Google Sheets mode included; `src/features/roadmaps/failure-messages.test.ts`; `tests/e2e/full-stack/families.spec.ts`                                                                                                                          |
+| S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `src/features/roadmaps/sort-categories.test.ts`; `src/features/roadmaps/editing/use-roadmap-choices.test.tsx`; `categories-admin.spec.ts`; `docs/GLOSSARY.md` _Category_; before/after screenshots in the PR                                  |

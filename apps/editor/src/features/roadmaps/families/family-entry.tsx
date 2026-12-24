@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { Trans, useTranslation } from "react-i18next"
+import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Button } from "@/components/ui/button"
@@ -8,10 +8,11 @@ import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useLanguage } from "@/i18n"
 
-import { ContentText, WrittenText } from "../components/content-text"
+import { ContentText } from "../components/content-text"
 import { NotPublishedBadge } from "../components/not-published-badge"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { OtherEntryName } from "../shared-lists/entry-name"
 
 /** A family's Change button. */
 interface FamilyChange {
@@ -37,7 +38,6 @@ export interface FamilyEntryProps {
 export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
   const { t } = useTranslation()
   const language = useLanguage()
-  const other = language === "cy" ? "en" : "cy"
   const links = useWorkspaceLinks()
   return (
     <div className="flex items-stretch gap-3.5">
@@ -48,20 +48,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
             <h3 className="text-heading-s wrap-break-word">
               <ContentText value={family.name} />
             </h3>
-            <p className="text-body-xs wrap-anywhere text-muted-foreground">
-              {family.name.cy === "" ? (
-                t("roadmaps.families.noWelshName")
-              ) : (
-                <Trans
-                  i18nKey="roadmaps.families.otherName"
-                  components={{
-                    name: (
-                      <WrittenText written={other} text={family.name[other]} />
-                    ),
-                  }}
-                />
-              )}
-            </p>
+            <OtherEntryName name={family.name} />
             <p className="text-body-xs text-muted-foreground">
               {family.colour}
             </p>
@@ -74,7 +61,7 @@ export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
               disabled={change.disabled}
               onClick={change.onClick}
             >
-              {t("roadmaps.families.change")}{" "}
+              {t("roadmaps.sharedLists.change")}{" "}
               <span className="sr-only">{localise(family.name, language)}</span>
             </Button>
           )}

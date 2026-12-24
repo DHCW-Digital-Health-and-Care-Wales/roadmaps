@@ -130,10 +130,8 @@ function openApiChange(user: User, family = "Single Record") {
 }
 
 /** API mode's lists admin repository, by which no roadmap uses any family. */
-const listsAdminRepositoryFor = () => ({
-  getFamilyUsage: () =>
-    Promise.resolve({ draftRoadmapIds: [], publishedRoadmapIds: [] }),
-})
+const listsAdminRepositoryFor = () =>
+  createInMemoryRoadmapRepository().listsAdmin
 
 /** The panel's confirmation of a change to Single Record. */
 function findConfirmation() {
@@ -234,12 +232,7 @@ describe("FamiliesPage (STY-029)", () => {
       .getByRole("heading", { level: 2, name: "Categories" })
       .closest("section")
     if (list === null) throw new Error("No categories section")
-    expect(
-      within(list)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["GP & Community Services", "Tests, Scans & Results"])
-    expect(within(list).queryByRole("button")).not.toBeInTheDocument()
+    expect(within(list).getAllByRole("rowheader")).toHaveLength(2)
   })
 
   it("adds a family, and shows it without a reload (S2)", async () => {
@@ -1210,7 +1203,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       ).toBeInTheDocument()
 
       await openTab(user, "Categories")
-      expect(main().getAllByRole("listitem")).toHaveLength(2)
+      expect(main().getAllByRole("rowheader")).toHaveLength(2)
       await openTab(user, "Organisations")
       expect(main().getAllByRole("listitem")).toHaveLength(7)
     },

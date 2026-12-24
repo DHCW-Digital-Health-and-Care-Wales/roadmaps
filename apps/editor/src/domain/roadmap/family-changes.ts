@@ -1,14 +1,16 @@
-import { collapseWhiteSpace, isVisibleText, nameKey } from "@/lib/text"
+import { nameKey } from "@/lib/text"
 
 import { isHexColour } from "./colour"
 import type { Family } from "./family"
-import { tooLong } from "./field-length"
 import { createItemId, createUnusedId } from "./item-id"
+import {
+  checkListName,
+  nameOver,
+  sameName,
+  type ListNameProblems,
+} from "./list-entry-name"
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
-
-/** The most code points a family's name may hold in either language, as the API bounds it. */
-export const FAMILY_NAME_MAX_LENGTH = 300
 
 /** What a person types to add or change a family (ADR-013). */
 export interface FamilyInput {
@@ -20,12 +22,9 @@ export interface FamilyInput {
 
 /** Why a family's names or colour can't be saved (STY-029 S6), by the control at fault. */
 export interface FamilyInputProblems {
-  /**
-   * Blank, over `FAMILY_NAME_MAX_LENGTH`, holding a character that cannot be seen
-   * (CHO-080), or another family's name, folded as names match.
-   */
-  nameEn?: "blank" | "too-long" | "invisible-character" | "taken"
-  nameCy?: "too-long" | "invisible-character"
+  /** `taken` is another family's name, folded as names match. */
+  nameEn?: ListNameProblems["en"]
+  nameCy?: ListNameProblems["cy"]
   /** Not `#rrggbb`. */
   colour?: "invalid"
 }
@@ -103,50 +102,17 @@ export function checkFamilyInput(
   families: readonly Family[],
   own?: Family,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
-  const en = checkedName(name.en, own?.name.en)
-  const cy = checkedName(name.cy, own?.name.cy)
-  const input = {
-    name: { en: en.text, cy: cy.text },
-    colour: colour.trim().toLowerCase(),
+  const checked = checkListName(name, own?.name, (en) =>
+    nameTaken(en, families, own?.id),
+  )
+  const input = { name: checked.name, colour: colour.trim().toLowerCase() }
+  const { en, cy } = checked.problems
+  const problems: FamilyInputProblems = {
+    ...(en && { nameEn: en }),
+    ...(cy && { nameCy: cy }),
+    ...(isHexColour(input.colour) ? {} : { colour: "invalid" }),
   }
-  const problems: FamilyInputProblems = {}
-  if (en.changed) {
-    const problem =
-      input.name.en === ""
-        ? "blank"
-        : (textProblem(input.name.en) ??
-          (nameTaken(input.name.en, families, own?.id) ? "taken" : null))
-    if (problem) problems.nameEn = problem
-  }
-  if (cy.changed && input.name.cy !== "") {
-    const problem = textProblem(input.name.cy)
-    if (problem) problems.nameCy = problem
-  }
-  if (!isHexColour(input.colour)) problems.colour = "invalid"
   return { input, problems }
-}
-
-/**
- * A name in one language as it would be saved, and whether that changes `stored`. One
- * typed as it is stored, outer spaces aside, does not, though checking collapses its inner
- * white space: a name stored before names were collapsed stays as it is until it is
- * renamed (CHO-077).
- */
-function checkedName(
-  typed: string,
-  stored: string | undefined,
-): { text: string; changed: boolean } {
-  const text = collapseWhiteSpace(typed)
-  if (stored !== undefined && [text, typed.trim()].includes(stored.trim())) {
-    return { text: stored, changed: false }
-  }
-  return { text, changed: true }
-}
-
-/** What is wrong with a name that isn't blank, whichever its language. */
-function textProblem(name: string): "too-long" | "invisible-character" | null {
-  if (tooLong(name, FAMILY_NAME_MAX_LENGTH)) return "too-long"
-  return isVisibleText(name) ? null : "invisible-character"
 }
 
 /** The fields of `input`, as `checkFamilyInput` gave it, that change `base`. */
@@ -155,7 +121,7 @@ export function changedFamilyFields(
   { name, colour }: FamilyInput,
 ): Partial<FamilyInput> {
   return {
-    ...(sameText(name, base.name) ? {} : { name }),
+    ...(sameName(name, base.name) ? {} : { name }),
     ...(colour === base.colour ? {} : { colour }),
   }
 }
@@ -272,10 +238,7 @@ export function fieldChange(
     return {
       field: "name",
       base,
-      pending: {
-        en: sent.en === base.en ? current.en : sent.en,
-        cy: sent.cy === base.cy ? current.cy : sent.cy,
-      },
+      pending: nameOver(current, { base, sent }),
       current,
     }
   }
@@ -325,10 +288,6 @@ function inConflict(conflict: FamilyConflict): boolean {
         }
       : conflict
   return current !== base && current !== pending
-}
-
-function sameText(a: LocalisedText, b: LocalisedText): boolean {
-  return a.en === b.en && a.cy === b.cy
 }
 
 function nameTaken(

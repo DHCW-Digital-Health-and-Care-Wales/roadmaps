@@ -6,6 +6,7 @@ import {
   zRoadmapFamilyResponse,
   type ChangeFamilyRequest,
   type CreateFamilyRequest,
+  type RoadmapCategoryResponse,
   type RoadmapFamilyResponse,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
@@ -21,7 +22,6 @@ import {
   type FamilyInput,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
-import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import { AppError } from "@/lib/errors"
@@ -29,13 +29,21 @@ import { AppError } from "@/lib/errors"
 import type { ApiError } from "../api-error"
 import { settleWrite } from "../settle-write"
 import type { TenantApiContext } from "../tenant-api-context"
-import { toLocalisedText } from "../to-localised-text"
+import { toLocalisedText, toLocalisedTextRequest } from "../to-localised-text"
 import { toOrganisation } from "../to-organisation"
 import { createUuid7 } from "../uuid7"
 
 /** A family as the API lists it or answers a write with, as the domain's. */
 function toFamily({ id, name, colour }: RoadmapFamilyResponse): Family {
   return { id, name: toLocalisedText(name), colour }
+}
+
+/** A category as the API lists it or answers a write with, as the domain's. */
+export function toCategory({
+  id,
+  name,
+}: Pick<RoadmapCategoryResponse, "id" | "name">): Category {
+  return { id, name: toLocalisedText(name) }
 }
 
 /**
@@ -67,11 +75,6 @@ const zFamilyConflictParams = z.object({
     )
     .check(z.minLength(1), z.maxLength(2)),
 })
-
-/** A name as the API takes it: `null` for no Welsh. */
-function toNameRequest({ en, cy }: LocalisedText) {
-  return { en, cy: cy || null }
-}
 
 /**
  * What a refused family addition came to: its name in use, or the tenant at its limit of
@@ -144,10 +147,7 @@ export async function listCategories(
     zCategoriesResponse,
     { signal },
   )
-  return categories.map(({ id, name }): Category => ({
-    id,
-    name: toLocalisedText(name),
-  }))
+  return categories.map(toCategory)
 }
 
 export async function listOrganisations(
@@ -199,7 +199,7 @@ export async function addFamily(
 
   const body: CreateFamilyRequest = {
     id: createUuid7(),
-    name: toNameRequest(input.name),
+    name: toLocalisedTextRequest(input.name),
     colour: input.colour,
   }
   return settleFamilyWrite(
@@ -240,8 +240,8 @@ export async function changeFamily(
   const body: ChangeFamilyRequest = {}
   if (changes.name !== undefined) {
     body.name = {
-      base: toNameRequest(family.name),
-      value: toNameRequest(changes.name),
+      base: toLocalisedTextRequest(family.name),
+      value: toLocalisedTextRequest(changes.name),
     }
   }
   if (changes.colour !== undefined) {

@@ -29,6 +29,7 @@ const WRITE_SUBJECTS = Object.keys({
   lists: true,
   publish: true,
   families: true,
+  categories: true,
   add: true,
   leads: true,
 } satisfies Record<WriteSubject, true>) as WriteSubject[]

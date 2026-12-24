@@ -31,13 +31,13 @@ export interface ListChangeConfirmationProps {
   /** The roadmaps the change affects: a new one is a new question, shown from its top. */
   impact: ChangeImpact
   /** Anything to know before the question, such as that the roadmaps have changed. */
-  notice: ReactNode
+  notice?: ReactNode
   /** What the change does and when the public site shows it, in its list's own words. */
   children: ReactNode
   confirmLabel: string
   busy: boolean
   /** Whether saving is available. */
-  available: boolean
+  available?: boolean
   onConfirm: () => void
   onBack: () => void
 }
@@ -57,7 +57,7 @@ export function ListChangeConfirmation({
   children,
   confirmLabel,
   busy,
-  available,
+  available = true,
   onConfirm,
   onBack,
 }: ListChangeConfirmationProps) {

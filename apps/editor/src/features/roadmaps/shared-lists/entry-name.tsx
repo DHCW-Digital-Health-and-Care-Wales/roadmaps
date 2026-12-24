@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { LanguageTag } from "@/components/layout/language-tag"
 import {
@@ -6,6 +6,7 @@ import {
   type ContentLanguage,
   type LocalisedText,
 } from "@/domain/roadmap/localised-text"
+import { useLanguage } from "@/i18n"
 
 import { WrittenText } from "../components/content-text"
 
@@ -38,5 +39,38 @@ export function EntryNames({ name }: { name: LocalisedText }) {
         </span>
       ))}
     </span>
+  )
+}
+
+/**
+ * Under a list entry's name in the interface's language, its name in the other one,
+ * saying which that is, or that it has no Welsh (STY-248 D12).
+ */
+export function OtherEntryName({ name }: { name: LocalisedText }) {
+  const { t } = useTranslation()
+  const other = useLanguage() === "cy" ? "en" : "cy"
+  return (
+    <p className="text-body-xs wrap-anywhere text-muted-foreground">
+      {name.cy === "" ? (
+        t("roadmaps.sharedLists.noWelshName")
+      ) : (
+        <Trans
+          i18nKey="roadmaps.sharedLists.otherName"
+          components={{
+            name: <WrittenText written={other} text={name[other]} />,
+          }}
+        />
+      )}
+    </p>
+  )
+}
+
+/** "Name", tagged with a language: what labels a list entry's name in it. */
+export function EntryNameLabel({ language }: { language: ContentLanguage }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {t("roadmaps.sharedLists.name")} <LanguageTag language={language} named />
+    </>
   )
 }

@@ -893,8 +893,26 @@ export const en = {
       welshOptional: "Welsh (optional)",
       /** In place of an entry's Welsh, when it has none. */
       noWelsh: "None",
+      /** Under an entry's name in the interface's language: its name in the other one. */
+      otherName: "Welsh: <name />",
+      noWelshName: "No Welsh name",
+      /** Followed by the entry's name, for assistive technology. */
+      change: "Change",
+      changeTitle: "Change <name />",
+      save: "Save changes",
+      errors: {
+        blank: "Enter a name",
+        /** The name holds a character no one can see, often from pasted text (CHO-080). */
+        "invisible-character":
+          "This name has a hidden character. Clear the name and type it again.",
+      },
       /** Asked before a change that affects roadmaps. */
       confirm: {
+        title: "Change <name /> on its roadmaps?",
+        public:
+          "Published roadmaps show the change on the public site after its next nightly update.",
+        publicApi:
+          "Published roadmaps show the change on the public site after its next update.",
         /** Between a field's old and new value, where a sighted reader sees an arrow. */
         changesTo: "changes to",
         /** How many use the entry, each said only when any does (API mode). */
@@ -914,6 +932,15 @@ export const en = {
         others_other: "+ {{count, number}} other roadmaps",
         /** Returns to the form, with what was typed. */
         back: "Back to edit",
+      },
+      /** What a write did, at the foot of the page. */
+      notice: {
+        added: "<name /> added",
+        changed: "<name /> changed",
+        changedPublic:
+          "<name /> changed. The public site shows it after its next nightly update.",
+        changedPublicApi:
+          "<name /> changed. The public site shows it after its next update.",
       },
       /** A change stopped by someone else's. */
       refused: {
@@ -2365,6 +2392,7 @@ export const en = {
         lists: "change roadmaps",
         publish: "change this roadmap",
         families: "change families",
+        categories: "change categories",
         add: "add roadmaps",
         leads: "change this roadmap's leads",
       },
@@ -2432,12 +2460,7 @@ export const en = {
       heading: "Families",
       /** Under the heading, to a member whose role may not change the families (STY-133). */
       readOnly: "Only admins can add or change families.",
-      /** Under a family's name in the interface's language: its name in the other one. */
-      otherName: "Welsh: <name />",
-      noWelshName: "No Welsh name",
       noRoadmaps: "No roadmaps",
-      /** Followed by the family's name, for assistive technology. */
-      change: "Change",
       add: "Add a family",
       /** A section's tab, with how many entries it lists; its heading alone without a list. */
       tab: "{{name}} ({{total, number}})",
@@ -2448,31 +2471,20 @@ export const en = {
           "The spreadsheet's Families tab is missing or isn't in the expected format. Ask the spreadsheet owner to check it.",
       },
       form: {
-        changeTitle: "Change <name />",
         name: "Name",
         colour: "Colour",
         colourHint: "A hex colour, like #00796b.",
         add: "Add family",
-        save: "Save changes",
         errors: {
-          blank: "Enter a name",
-          /** The name holds a character no one can see, often from pasted text (CHO-080). */
-          "invisible-character":
-            "This name has a hidden character. Clear the name and type it again.",
           taken: "Another family has this name",
           invalid: "Enter a colour like #00796b",
         },
       },
       /** Asked before a change that rewrites roadmaps (S3). */
       confirm: {
-        title: "Change <name /> on its roadmaps?",
         roadmaps_zero: "It has no roadmaps now.",
         roadmaps_one: "This changes {{count, number}} roadmap.",
         roadmaps_other: "This changes all {{count, number}} roadmaps.",
-        public:
-          "Published roadmaps show the change on the public site after its next nightly update.",
-        publicApi:
-          "Published roadmaps show the change on the public site after its next update.",
         notPublic: "None of them is published, so nothing will be public.",
         /** API mode, for a family only shared drafts use (STY-274). */
         notPublicApi:
@@ -2485,12 +2497,6 @@ export const en = {
       /** A change stopped by someone else's (S5). */
       refused: { title: "Someone else has changed this family" },
       notice: {
-        added: "<name /> added",
-        changed: "<name /> changed",
-        changedPublic:
-          "<name /> changed. The public site shows it after its next nightly update.",
-        changedPublicApi:
-          "<name /> changed. The public site shows it after its next update.",
         gone: "This family is no longer listed, so your change wasn't saved.",
         failed: {
           add: "Couldn't add the family",
@@ -2503,10 +2509,35 @@ export const en = {
             "The family wasn't added. If your organisation needs more product families, contact Digital Health and Care Wales support.",
         },
       },
+      /** The categories: a table, which an admin changes in API mode (STY-245). */
       categories: {
         heading: "Categories",
+        /** Google Sheets mode. */
         description: "Categories can't be changed here yet.",
+        /** API mode, to a member whose role may not change them. */
+        readOnly: "Only admins can add or change categories.",
         none: "No categories are listed.",
+        columns: { category: "Category", actions: "Actions" },
+        add: "Add a category",
+        submit: "Add category",
+        /** A retired category, which isn't listed, may have the name. */
+        taken: "This name is already in use. Choose another.",
+        /** For a category only shared drafts use. */
+        notPublic:
+          "No published version uses this category, so the public site won't change.",
+        confirm: "Change category",
+        refused: "Someone else has changed this category",
+        gone: "This category is no longer listed, so your change wasn't saved.",
+        failed: {
+          add: "Couldn't add the category",
+          change: "Couldn't change the category",
+        },
+        /** In the Add form, which keeps what was typed (CHO-082 D6). */
+        limitReached: {
+          title: "Your organisation has reached its category limit",
+          description:
+            "The category wasn't added. If your organisation needs more categories, contact Digital Health and Care Wales support.",
+        },
       },
       /** The organisations, read-only (STY-033); each entry with an abbreviation reads "Full name (ABBR)". */
       organisations: {
@@ -2530,6 +2561,7 @@ export const en = {
           unpublished: "This roadmap was unpublished",
           added: "The roadmap was added",
           family: "The family was saved",
+          category: "The category was saved",
           matched: "The roadmap now matches its family and category",
         },
         lost: {
@@ -2540,6 +2572,7 @@ export const en = {
           unpublished: "This roadmap may have been unpublished",
           added: "The roadmap may have been added",
           family: "The family may have been saved",
+          category: "The category may have been saved",
           matched: "The roadmap may now match its family and category",
         },
       },

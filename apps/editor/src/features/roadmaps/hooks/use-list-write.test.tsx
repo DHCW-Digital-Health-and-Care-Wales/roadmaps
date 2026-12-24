@@ -6,14 +6,17 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
-import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
-import { MEDICINES_AND_DIAGNOSTICS } from "@/domain/roadmap/testing/test-lists"
+import {
+  MEDICINES_AND_DIAGNOSTICS,
+  TESTS_SCANS_AND_RESULTS,
+} from "@/domain/roadmap/testing/test-lists"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { LET_GO } from "../testing/let-go"
 import { snapshotKeysFor } from "./snapshot-queries"
+import { useAddCategory, useChangeCategory } from "./use-category-changes"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
 
 const [dhcw] = createTestApiSession().memberships
@@ -22,10 +25,10 @@ const both = createTestApiSession({
   memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
 })
 
-/** Each family write, its repository call, and a hook that starts it. */
+/** Each list write, its repository call, a hook that starts it, and what a hold reads. */
 const WRITES = [
   [
-    "an addition",
+    "a family's addition",
     "addFamily",
     () => {
       const { mutate } = useAddFamily()
@@ -33,9 +36,10 @@ const WRITES = [
         mutate({ name: { en: "Dental", cy: "" }, colour: "#00796b" })
       }
     },
+    { write: "family", reads: ["families", "roadmaps"] },
   ],
   [
-    "a change",
+    "a family's change",
     "changeFamily",
     () => {
       const { mutate } = useChangeFamily()
@@ -47,6 +51,32 @@ const WRITES = [
         })
       }
     },
+    { write: "family", reads: ["families", "roadmaps"] },
+  ],
+  [
+    "a category's addition",
+    "addCategory",
+    () => {
+      const { mutate } = useAddCategory()
+      return () => {
+        mutate({ en: "Dental", cy: "" })
+      }
+    },
+    { write: "category", reads: ["categories"] },
+  ],
+  [
+    "a category's change",
+    "changeCategory",
+    () => {
+      const { mutate } = useChangeCategory()
+      return () => {
+        mutate({
+          category: TESTS_SCANS_AND_RESULTS,
+          name: { en: "Tests", cy: "" },
+        })
+      }
+    },
+    { write: "category", reads: ["categories", "roadmaps"] },
   ],
 ] as const
 
@@ -61,15 +91,16 @@ function renderHeldWrite(
   const { held, release, released } = holdCall(() =>
     Promise.resolve({ status: "unconfirmed" as const }),
   )
-  const repository: RoadmapRepository = {
-    ...createInMemoryRoadmapRepository(),
-    [call]: held,
-  }
+  // The call is on whichever of the two its list is written through.
+  const base = createInMemoryRoadmapRepository()
+  const repository = { ...base, [call]: held }
+  const listsAdmin = { ...base.listsAdmin, [call]: held }
   const scope = { current: "dhcw" }
   const rendered = renderHookWithProviders(useWrite, {
     authMode: "api",
     authState: apiConnected(both),
     repository,
+    listsAdminRepositoryFor: () => listsAdmin,
     scope: () => scope.current,
   })
   /** Starts the write, and waits for it to be sent. */
@@ -98,10 +129,10 @@ function renderHeldWrite(
   return { ...rendered, write, moveTo, answer }
 }
 
-describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
+describe("a write to a shared list (STY-134 S3, STY-245 S3)", () => {
   it.each(WRITES)(
     "holds %s's lost answer for the tenant it was made in, though the hook has moved to another since",
-    async (_name, call, useWrite) => {
+    async (_name, call, useWrite, held) => {
       const { heldState, write, moveTo, answer } = renderHeldWrite(
         call,
         useWrite,
@@ -111,7 +142,10 @@ describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
       moveTo("cwm-aur")
       await answer()
 
-      expect(heldState.writeHold.getSnapshot()?.request.tenantSlug).toBe("dhcw")
+      expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
+        ...held,
+        tenantSlug: "dhcw",
+      })
     },
   )
 
@@ -150,28 +184,31 @@ describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
   })
 })
 
-describe("useChangeFamily's snapshots (STY-274)", () => {
-  it("marks those cached for the tenant it was made in stale, whoever read them, asking for none", async () => {
-    const { queryClient, write, moveTo, answer } = renderHeldWrite(
-      "changeFamily",
-      WRITES[1][2],
-    )
-    const detail = (tenantSlug: string) =>
-      snapshotKeysFor("a-person", tenantSlug).detail("producta", "a-snapshot")
-    for (const slug of ["dhcw", "cwm-aur"]) {
-      queryClient.setQueryData(detail(slug), { status: "not-found" })
-    }
+describe("a change's snapshots (STY-274, STY-245 D12)", () => {
+  it.each([WRITES[1], WRITES[3]])(
+    "are marked stale by %s, those cached for the tenant it was made in, whoever read them, asking for none",
+    async (_name, call, useWrite) => {
+      const { queryClient, write, moveTo, answer } = renderHeldWrite(
+        call,
+        useWrite,
+      )
+      const detail = (tenantSlug: string) =>
+        snapshotKeysFor("a-person", tenantSlug).detail("producta", "a-snapshot")
+      for (const slug of ["dhcw", "cwm-aur"]) {
+        queryClient.setQueryData(detail(slug), { status: "not-found" })
+      }
 
-    await write()
-    moveTo("cwm-aur")
-    await answer()
+      await write()
+      moveTo("cwm-aur")
+      await answer()
 
-    expect(queryClient.getQueryState(detail("dhcw"))).toMatchObject({
-      isInvalidated: true,
-      fetchStatus: "idle",
-    })
-    expect(queryClient.getQueryState(detail("cwm-aur"))?.isInvalidated).toBe(
-      false,
-    )
-  })
+      expect(queryClient.getQueryState(detail("dhcw"))).toMatchObject({
+        isInvalidated: true,
+        fetchStatus: "idle",
+      })
+      expect(queryClient.getQueryState(detail("cwm-aur"))?.isInvalidated).toBe(
+        false,
+      )
+    },
+  )
 })

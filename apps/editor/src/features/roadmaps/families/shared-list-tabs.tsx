@@ -6,7 +6,7 @@ import type { Family } from "@/domain/roadmap/family"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
-import { CategoriesSection } from "./categories-section"
+import { CategoriesSection } from "../categories/categories-section"
 import { FamiliesSection } from "./families-section"
 import { OrganisationsSection } from "./organisations-section"
 

@@ -16,3 +16,11 @@ export function toOptionalText(
 ): LocalisedText | null {
   return text === null ? null : toLocalisedText(text)
 }
+
+/** Bilingual text as the API takes it: `null` for no Welsh. */
+export function toLocalisedTextRequest({ en, cy }: LocalisedText): {
+  en: string
+  cy: string | null
+} {
+  return { en, cy: cy || null }
+}

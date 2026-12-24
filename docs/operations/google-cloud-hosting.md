@@ -1472,7 +1472,7 @@ infra/scripts/run_platform_job.py --project "$PROJECT_ID" --prompt-email \
 shell's history and the list of running processes. It still reaches Cloud Run with the other
 arguments. The region is `europe-west2` unless `--region` names another.
 
-The script prints the execution's name, waits up to 15 minutes for it to finish, and prints
+The script prints the execution's name, waits about 15 minutes for it to finish, and prints
 its output to the terminal once. It destroys the output's secret version straight after, so
 pass a link on privately, then close the terminal window, and never send the output to a file
 or a ticket. For the three jobs with an output, it also warns before and after the run of any

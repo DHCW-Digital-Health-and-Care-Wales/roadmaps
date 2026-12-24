@@ -262,7 +262,7 @@ Audited at `ce42f6f51`:
 - **A job's arguments follow `--`** (agent), and `--prompt-email` asks for `--email`.
 - **A few tests run the wrapper's steps against a stand-in session** (agent), given directly
   and patching nothing, since what S2 and S4 forbid is a call that is made or not made.
-- **`dev` was read, and one grant made there and removed** (owner, asked during delivery).
+- **`dev` was read, and one grant made there and removed** (owner, during delivery).
   The story promised no live change. The owner allowed `gcloud` for research and a permission
   if one was needed to learn, removed after. The reads were lists, descriptions and the
   project's IAM policy. The one change gave the operator account a time-bound

@@ -10,9 +10,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { RefreshButton } from "../components/refresh-button"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { StatusPanel } from "../components/status-panel"
-import { CategoriesSection } from "../families/categories-section"
-import { FamiliesSection } from "../families/families-section"
-import { OrganisationsSection } from "../families/organisations-section"
+import { SharedListTabs } from "../families/shared-list-tabs"
 import { useEnabledWhileConnected } from "../hooks/enabled-while-connected"
 import {
   categoryListQueryOptions,
@@ -30,8 +28,8 @@ const TITLE_ID = "families-title"
 /**
  * `/families`: each family with its colour, names and roadmaps, which anyone connected
  * whose role may edit the lists can add to, rename or recolour (STY-133), and the
- * categories and organisations, read-only (STY-029, STY-033). Handles not connected,
- * loading and failure, as the roadmap list does. Refresh is offered once something has
+ * categories and organisations, read-only (STY-029, STY-033), a tab each (STY-248).
+ * Handles not connected, loading and failure, as the roadmap list does. Refresh is offered once something has
  * been read: a page asking to connect has nothing to refresh.
  */
 export function FamiliesPage() {
@@ -79,14 +77,16 @@ export function FamiliesPage() {
               retrying={fetching}
             />
           )}
-          {/* A form or notice belongs to its tenant: none follows the tab to another. */}
-          <FamiliesSection
+          {/* The open tab, a form or a notice belongs to its tenant: none follows the
+              browser's tab to another. */}
+          <SharedListTabs
             key={tenantSlug}
+            labelledBy={TITLE_ID}
             families={families.data}
+            categories={categories.data}
+            organisations={organisations.data}
             roadmaps={roadmaps.data}
           />
-          <CategoriesSection categories={categories.data} />
-          <OrganisationsSection organisations={organisations.data} />
         </>
       )
     }

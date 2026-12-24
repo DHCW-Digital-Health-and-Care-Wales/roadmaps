@@ -27,7 +27,6 @@ export function FamilyWriteFailed({
       Icon={CircleAlertIcon}
       title={t(`roadmaps.families.notice.failed.${action}`)}
       onDismiss={onDismiss}
-      className="max-w-2xl"
     >
       <p>{failures.write("families", error.kind)}</p>
     </DismissibleNotice>

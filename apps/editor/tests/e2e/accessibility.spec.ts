@@ -846,32 +846,67 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("families, a family's form, then its confirmation (STY-029)", async ({
+    test("families and the other lists' tabs, a family's form, its confirmation, a conflict, then its outcome, on a desktop and a phone (STY-029, STY-248)", async ({
       page,
       sheets,
     }) => {
       sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
+      const expectAccessible = async () => {
+        await expectNoAxeViolations(page, theme)
+        const desktop = page.viewportSize()
+        if (!desktop) throw new Error("No viewport")
+        await page.setViewportSize({ width: 375, height: 812 })
+        await expectNoAxeViolations(page, theme)
+        expect(await scrollsSideways(page)).toBe(false)
+        await page.setViewportSize(desktop)
+      }
       await page.goto("./#/families")
       await connect(page)
       const main = page.getByRole("main")
       const change = main.getByRole("button", { name: "Change Single Record" })
       await expect(change).toBeVisible()
-      await expectNoAxeViolations(page, theme)
+      await expectAccessible()
+      for (const name of ["Categories", "Organisations", "Families"]) {
+        await main.getByRole("tab", { name }).click()
+        await expect(
+          main.getByRole("heading", { level: 2, name }),
+        ).toBeVisible()
+        if (name !== "Families") await expectAccessible()
+      }
+
+      await main.getByRole("button", { name: "Add a family" }).click()
+      await expect(
+        page.getByRole("form", { name: "Add a family" }).getByLabel("Name"),
+      ).toBeFocused()
+      await expectAccessible()
+      await escapeFrom(page.getByRole("dialog"))
 
       await change.click()
-      const form = main.getByRole("form", { name: "Change Single Record" })
+      const form = page.getByRole("form", { name: "Change Single Record" })
       await form.getByRole("textbox", { name: "Name" }).fill("")
       await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
       await form.getByRole("button", { name: "Save changes" }).click()
       await expect(form.getByText("Enter a name")).toBeVisible()
-      await expectNoAxeViolations(page, theme)
+      await expectAccessible()
 
       await form
         .getByRole("textbox", { name: "Name" })
         .fill("Shared Care Record")
       await form.getByRole("button", { name: "Save changes" }).click()
-      await expect(page.getByRole("alertdialog")).toBeVisible()
-      await expectNoAxeViolations(page, theme)
+      const confirm = page.getByRole("button", { name: "Change family" })
+      await expect(confirm).toBeVisible()
+      await expectAccessible()
+
+      sheets.coLead("Families", "fc29g5b9", "Colour", "#7b2d8e")
+      await confirm.click()
+      await page.getByRole("button", { name: "Keep mine Colour" }).focus()
+      await expectAccessible()
+
+      await page.getByRole("button", { name: "Keep mine Colour" }).click()
+      await form.getByRole("button", { name: "Save changes" }).click()
+      await confirm.click()
+      await expect(main.getByRole("status")).toBeFocused()
+      await expectAccessible()
     })
 
     test("adding a roadmap: the dialog open, refused, failed and expired, then the new roadmap's notice (STY-041)", async ({

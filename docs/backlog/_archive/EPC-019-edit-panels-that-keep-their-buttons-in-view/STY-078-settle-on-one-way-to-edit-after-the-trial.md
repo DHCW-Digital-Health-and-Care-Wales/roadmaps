@@ -100,7 +100,7 @@ Audited at `2b6c72903` (verified unchanged at `69124e8ab`):
 
 - Changing centred dialogs (`ConflictReviewDialog`, `RemovalDialog`, `SaveDraftDialog`, `PublishVersionDialog`, `UnpublishRoadmapDialog` and `AlertDialog`s).
 - Renaming `RoadmapDialog`, `ItemDialog` or `InvitationDialog` (D3).
-- Moving inline Product Family forms onto `SidePanel` ([STY-248](../../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
+- Moving inline Product Family forms onto `SidePanel` ([STY-248](../EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
 
 ## Delivery
 

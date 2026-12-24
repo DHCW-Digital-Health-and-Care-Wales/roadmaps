@@ -2352,6 +2352,7 @@ export const cy = {
       published: "Wedi'i gyhoeddi",
       change: "Newid",
       add: "Ychwanegu teulu",
+      tab: "{{name}} ({{total, number}})",
       unavailable: {
         title: "Does dim modd newid teuluoedd ar hyn o bryd",
         description:
@@ -2390,6 +2391,7 @@ export const cy = {
         membersChanged:
           "Mae'r mapiau trywydd yn y teulu hwn wedi newid. Gwiriwch nhw eto.",
         action: "Newid y teulu",
+        back: "Yn ôl i olygu",
       },
       refused: {
         title: "Mae rhywun arall wedi newid y teulu hwn",

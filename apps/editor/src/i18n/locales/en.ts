@@ -2400,6 +2400,8 @@ export const en = {
       /** Followed by the family's name, for assistive technology. */
       change: "Change",
       add: "Add a family",
+      /** A section's tab, with how many entries it lists; its heading alone without a list. */
+      tab: "{{name}} ({{total, number}})",
       /** In place of the families and Add, without a usable list (S7). */
       unavailable: {
         title: "Families can't be changed right now",
@@ -2437,6 +2439,8 @@ export const en = {
         membersChanged:
           "The roadmaps in this family have changed. Check them again.",
         action: "Change family",
+        /** Returns to the form, with what was typed. */
+        back: "Back to edit",
       },
       /** A change stopped by someone else's (S5). */
       refused: {

@@ -11,8 +11,8 @@ export type PinnedFootTone = "info" | "warning" | "destructive"
 export interface PinnedFootProps {
   /** Notices, stacked above the bar: past the room they have, they scroll. */
   notices: ReactNode
-  /** What stays in view whatever the notices above it. */
-  bar: ReactNode
+  /** What stays in view whatever the notices above it; none on a page with no actions. */
+  bar?: ReactNode
   /** Top edge accent tone; defaults to `"info"`. */
   tone?: PinnedFootTone | undefined
 }
@@ -36,6 +36,9 @@ const inFlowClasses = "max-w-none px-0 md:px-0"
  * focus scroll) keeps a focused notice's 3px `focus-ring` outline unclipped without
  * adding extra space (DEF-070). Where the viewport is too short (`usePinning`) it stays
  * where it is in the page's flow. With nothing in it, it shows nothing.
+ *
+ * Mount one at a time, as its height is the document's (`usePinnedInset`), and outside
+ * any transformed or `@container` wrapper, which would hold it in place of the screen.
  */
 export function PinnedFoot({ notices, bar, tone = "info" }: PinnedFootProps) {
   const pinning = usePinning()

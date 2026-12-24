@@ -12,7 +12,7 @@
   organisations on existing roadmaps and items?
 - **Scope**:
   - Editor stories in [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md):
-    [STY-248](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md),
+    [STY-248](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md),
     [STY-245](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md),
     [STY-246](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)
     and

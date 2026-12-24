@@ -32,16 +32,9 @@ export function useFamilyInputCheck(families: readonly Family[], own?: Family) {
       return null
     }
     setProblems({})
+    setFocusRequest(null)
     return input
   }
 
-  return {
-    problems,
-    focusRequest,
-    check,
-    refuse,
-    clearFocusRequest: () => {
-      setFocusRequest(null)
-    },
-  }
+  return { problems, focusRequest, check, refuse }
 }

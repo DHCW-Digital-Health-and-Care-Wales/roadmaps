@@ -4,7 +4,7 @@
 - **Type**: Feature + Refactor + Copy + Docs
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — side-panel add, change, confirm and conflict steps, section tabs and `PinnedFoot` notices), [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — paired `name` on `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Depends on**: [STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard, Done — side-panel add, change, confirm and conflict steps, section tabs and `PinnedFoot` notices), [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) (hard, Done — paired `name` on `PATCH /families/{familyId}` and `GET /families/{familyId}/usage`), [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) (hard, Done — unified `settleWrite` helper and global mutation `networkMode: "always"`); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -82,10 +82,10 @@ Audited at `a7f20924e` (moved from `STY-248`, whose decisions the labels below c
   - Update the stale `changeFamily` docstring in `domain/roadmap/roadmap-repository.ts:102-103` ("the Welsh name is never changed"), keep `CHO-080` untouched-half exemption on both `en` and `cy` (separate `en`/`cy` problem and focus keys), preserve `CHO-082`'s `{ status: "limit-reached" }` exhaustive handling, and leave Welsh duplicate checks to `CHO-141`.
 - `@roadmaps/design-tokens/tokens.css` already provides `--dhcw-nhsw-colour-tag-pink-background` (`#efd3e3`) and `--dhcw-nhsw-colour-tag-pink-text` (`#57133a`), but `apps/editor/src/styles/globals.css` has no semantic token for them yet; add `--language-cy-{bg,fg,border}` (inverted in `.dark`) and its `TEXT_PAIRS` entry in `contrast.test.ts`.
 - `ADR-008` (_DEF-041/DEF-042 amendments_) requires **no control-level `lang` attribute** on editable `<input>` controls; mark displayed Welsh names with `<WrittenText written="cy">` / `<ContentText>`.
-- Confirmation in both modes reads cached `roadmaps` through `familyMembers(roadmaps, family.id)` (`change-family-form.tsx:147`); this story replaces that with the usage read in API mode alone.
+- Confirmation in both modes reads cached `roadmaps` through `familyMembers(roadmaps, family.id)` (`change-family-form.tsx`); this story replaces that with the usage read in API mode alone.
 
 ## Out of scope
 
-- Moving family forms onto the side panel, section tabs and `PinnedFoot` notices ([STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
+- Moving family forms onto the side panel, section tabs and `PinnedFoot` notices ([STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md)).
 - Editing Categories ([STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md)) and Organisations ([STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
 - Google Sheets Welsh family name editing (`ADR-013`), and retiring families (`IDA-004`).

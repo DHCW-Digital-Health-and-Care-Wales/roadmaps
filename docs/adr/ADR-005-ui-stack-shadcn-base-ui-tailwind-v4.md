@@ -1,7 +1,7 @@
 # ADR-005: UI stack — shadcn/ui on Base UI with Tailwind CSS v4
 
 - Status: Accepted; _Visual direction_ superseded by ADR-010, the rest stands
-- Date: 2026-11-10 (last amended 2026-12-03, STY-118)
+- Date: 2026-11-10 (last amended 2026-12-24, STY-248)
 
 ## Decision
 
@@ -10,8 +10,10 @@
 - shadcn/ui initialised with the **Base UI** primitive library (`@base-ui/react`), not
   Radix. Components are added via the shadcn CLI into `apps/editor/src/components/ui/`.
 - Icons: `lucide-react`. No toasts (amended in STY-017): the app announces outcomes with
-  a callout at the top of the page (the `Alert` component), as DHCW's notification
-  banner does, and `sonner` was removed with its last toast. A failure stays until the
+  a callout (the `Alert` component), as DHCW's notification banner does, and `sonner` was
+  removed with its last toast. It is at the top of the page, or, on a roadmap's page and
+  the shared lists page (amended in STY-248), at the foot of the screen (`PinnedFoot`), in
+  view however far down the change was made. A failure stays until the
   next attempt or a dismissal; a confirmation clears itself after a short dwell, paused
   while it is hovered or focused. The rule for copy is the copywriter skill's "Page
   notice" pattern.

@@ -8,6 +8,7 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -25,10 +26,12 @@ import {
   findReconnectDialog,
   reconnectFromDialog,
 } from "@/features/auth/testing/reconnect-dialog"
+import { CONFIRMATION_DWELL_MS } from "@/features/auth/use-notice-dwell"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { expectOpeningFocus } from "../testing/opening-focus"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { marked } from "../testing/marked"
@@ -51,7 +54,7 @@ const roadmaps: Roadmap[] = [
 
 function repositoryWith(
   overrides: Partial<RoadmapRepository> = {},
-  lists: { families?: Family[] | null } = {},
+  lists: { families?: Family[] | null; categories?: Category[] | null } = {},
   organisations: readonly Organisation[] = TEST_ORGANISATIONS,
 ) {
   return {
@@ -79,23 +82,55 @@ async function renderPage(
   language: "en" | "cy" = "en",
 ) {
   const user = userEvent.setup()
-  const { authClient } = await renderWithProviders({
+  const { authClient, queryClient } = await renderWithProviders({
     path: "/families",
     authState,
     repository,
     language,
   })
-  return { user, authClient }
+  return { user, authClient, queryClient }
 }
 
-async function openChange(
-  user: ReturnType<typeof userEvent.setup>,
-  family = "Single Record",
-) {
+type User = ReturnType<typeof userEvent.setup>
+
+/** The page's own status or alert, once the panel, which hides the page, has closed. */
+async function findNotice(role: "status" | "alert") {
+  return within(await screen.findByRole("main")).findByRole(role)
+}
+
+/** The side panel's form: another step replaces it, so find it again after one. */
+function panelForm(name: string) {
+  return within(screen.getByRole("form", { name }))
+}
+
+/** The side panel's form, once it has opened from the button it is named as. */
+async function openForm(user: User, name: string) {
+  await user.click(await main().findByRole("button", { name }))
+  const form = panelForm(name)
+  await expectOpeningFocus(() => form.getByLabelText("Name"))
+  return form
+}
+
+function openAdd(user: User) {
+  return openForm(user, "Add a family")
+}
+
+function openChange(user: User, family = "Single Record") {
+  return openForm(user, `Change ${family}`)
+}
+
+/** The panel's confirmation of a change to Single Record. */
+function findConfirmation() {
+  return screen.findByRole("dialog", {
+    name: "Change Single Record on its roadmaps?",
+  })
+}
+
+/** Opens the tab whose name starts with `name`. */
+async function openTab(user: User, name: string) {
   await user.click(
-    await main().findByRole("button", { name: `Change ${family}` }),
+    await main().findByRole("tab", { name: new RegExp(`^${name}`) }),
   )
-  return within(main().getByRole("form", { name: `Change ${family}` }))
 }
 
 const [membership] = createTestApiSession().memberships
@@ -131,8 +166,8 @@ describe("A family's names, each in one language (DEF-033 S1)", () => {
 })
 
 describe("FamiliesPage (STY-029)", () => {
-  it("lists each family with its names and roadmaps, and the categories (S1)", async () => {
-    await renderPage()
+  it("lists each family with its names and roadmaps, and the categories in their tab (S1)", async () => {
+    const { user } = await renderPage()
 
     const family = (
       await main().findByRole("heading", { level: 3, name: "Single Record" })
@@ -150,6 +185,7 @@ describe("FamiliesPage (STY-029)", () => {
     expect(main().getByText("No Welsh name")).toBeInTheDocument()
     expect(main().getByText("No roadmaps")).toBeInTheDocument()
 
+    await openTab(user, "Categories")
     const list = main()
       .getByRole("heading", { level: 2, name: "Categories" })
       .closest("section")
@@ -165,16 +201,16 @@ describe("FamiliesPage (STY-029)", () => {
   it("adds a family, and shows it without a reload (S2)", async () => {
     const { user } = await renderPage()
 
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796B")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
-    expect(await main().findByRole("status")).toHaveTextContent("Dental added")
-    expect(main().getByRole("status")).toHaveFocus()
+    const notice = await findNotice("status")
+    expect(notice).toHaveTextContent("Dental added")
+    await waitFor(() => {
+      expect(notice).toHaveFocus()
+    })
     expect(
       await main().findByRole("heading", { level: 3, name: "Dental" }),
     ).toBeInTheDocument()
@@ -186,15 +222,12 @@ describe("FamiliesPage (STY-029)", () => {
       .fn<RoadmapRepository["addFamily"]>()
       .mockResolvedValue({ status: "limit-reached" })
     const { user } = await renderPage(repositoryWith({ addFamily }))
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796B")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
-    const notice = await main().findByRole("alert")
+    const notice = await screen.findByRole("alert")
     expect(notice).toHaveTextContent(
       "Your organisation has reached its product family limit",
     )
@@ -209,10 +242,7 @@ describe("FamiliesPage (STY-029)", () => {
   it("holds the app once a family added isn't read back, until a Refresh reads it (DEF-015 S1, S3)", async () => {
     const repository = repositoryWith()
     const { user } = await renderPage(repository)
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796B")
     const reads = vi
@@ -235,10 +265,7 @@ describe("FamiliesPage (STY-029)", () => {
       .fn<RoadmapRepository["addFamily"]>()
       .mockResolvedValue({ status: "unconfirmed" })
     const { user } = await renderPage(repositoryWith({ addFamily }))
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796B")
 
@@ -246,7 +273,7 @@ describe("FamiliesPage (STY-029)", () => {
 
     const hold = await expectWriteHold("The family may have been saved")
     await refreshHold(user, hold)
-    expect(main().queryByRole("form", { name: "Add a family" })).toBeNull()
+    expect(screen.queryByRole("form", { name: "Add a family" })).toBeNull()
     expect(main().queryByRole("status")).toBeNull()
   })
 
@@ -254,10 +281,7 @@ describe("FamiliesPage (STY-029)", () => {
     const addFamily = vi.fn<RoadmapRepository["addFamily"]>()
     const { user } = await renderPage(repositoryWith({ addFamily }))
 
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Colour"), "teal")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
@@ -296,9 +320,7 @@ describe("FamiliesPage (STY-029)", () => {
     await user.type(form.getByLabelText("Name"), "Shared Care Record")
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
-    const dialog = await screen.findByRole("alertdialog", {
-      name: "Change Single Record on its roadmaps?",
-    })
+    const dialog = await findConfirmation()
     expect(dialog).toHaveTextContent("This changes all 2 roadmaps:")
     const items = within(dialog).getAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual([
@@ -308,7 +330,13 @@ describe("FamiliesPage (STY-029)", () => {
     expect(dialog).toHaveTextContent("after its next nightly update")
     expect(dialog).not.toHaveTextContent(/Welsh/)
 
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    // Back in the form, with what was typed, on the button that asked.
+    await user.click(
+      within(dialog).getByRole("button", { name: "Back to edit" }),
+    )
+    const again = panelForm("Change Single Record")
+    expect(again.getByLabelText("Name")).toHaveValue("Shared Care Record")
+    expect(again.getByRole("button", { name: "Save changes" })).toHaveFocus()
     expect(changeFamily).not.toHaveBeenCalled()
   })
 
@@ -317,10 +345,7 @@ describe("FamiliesPage (STY-029)", () => {
     const repository = repositoryWith()
     addFamily.mockImplementation(repository.addFamily.bind(repository))
     const { user, authClient } = await renderPage({ ...repository, addFamily })
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796B")
     act(() => {
@@ -334,7 +359,7 @@ describe("FamiliesPage (STY-029)", () => {
     expect(addFamily).not.toHaveBeenCalled()
     await reconnectFromDialog(user)
 
-    expect(await main().findByRole("status")).toHaveTextContent("Dental added")
+    expect(await findNotice("status")).toHaveTextContent("Dental added")
     expect(addFamily).toHaveBeenCalledOnce()
   })
 
@@ -354,7 +379,7 @@ describe("FamiliesPage (STY-029)", () => {
     await user.click(confirm)
     await reconnectFromDialog(user)
 
-    expect(await main().findByRole("status")).toHaveTextContent(
+    expect(await findNotice("status")).toHaveTextContent(
       "Shared Care Record changed.",
     )
   })
@@ -372,7 +397,7 @@ describe("FamiliesPage (STY-029)", () => {
       await screen.findByRole("button", { name: "Change family" }),
     )
 
-    expect(await main().findByRole("status")).toHaveTextContent(
+    expect(await findNotice("status")).toHaveTextContent(
       "Shared Care Record changed. The public site shows it after its next nightly update.",
     )
     const entry = (
@@ -393,9 +418,11 @@ describe("FamiliesPage (STY-029)", () => {
     const form = await openChange(user)
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
-    expect(
-      main().getByRole("button", { name: "Change Single Record" }),
-    ).toHaveFocus()
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Change Single Record" }),
+      ).toHaveFocus()
+    })
     expect(changeFamily).not.toHaveBeenCalled()
   })
 
@@ -458,26 +485,29 @@ describe("FamiliesPage (STY-029)", () => {
       await screen.findByRole("button", { name: "Change family" }),
     )
 
-    const review = await main().findByRole("alert")
+    const review = await screen.findByRole("alert")
     expect(review).toHaveTextContent("Someone else has changed this family")
-    await waitFor(() => {
-      expect(review).toHaveFocus()
-    })
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Change Single Record" }),
+    ).toHaveFocus()
+    // Only the conflict is asked about: the form comes back once it is decided.
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(within(review).getByText("#00796b")).toBeInTheDocument()
     expect(within(review).getByText("#ff0000")).toBeInTheDocument()
     await user.click(
       within(review).getByRole("button", { name: "Use theirs Colour" }),
     )
-    expect(form.getByLabelText("Colour")).toHaveValue("#ff0000")
+    const again = panelForm("Change Single Record")
+    expect(again.getByLabelText("Colour")).toHaveValue("#ff0000")
 
-    await user.clear(form.getByLabelText("Name"))
-    await user.type(form.getByLabelText("Name"), "Records")
-    await user.click(form.getByRole("button", { name: "Save changes" }))
+    await user.clear(again.getByLabelText("Name"))
+    await user.type(again.getByLabelText("Name"), "Records")
+    await user.click(again.getByRole("button", { name: "Save changes" }))
     await user.click(
       await screen.findByRole("button", { name: "Change family" }),
     )
 
-    await main().findByRole("status")
+    await findNotice("status")
     expect(changeFamily).toHaveBeenLastCalledWith({
       family: { ...SINGLE_RECORD, colour: "#ff0000" },
       changes: { name: "Records" },
@@ -503,16 +533,17 @@ describe("FamiliesPage (STY-029)", () => {
       await screen.findByRole("button", { name: "Change family" }),
     )
 
-    const dialog = await screen.findByRole("alertdialog")
+    const dialog = await findConfirmation()
     await within(dialog).findByText(
       "The roadmaps in this family have changed. Check them again.",
     )
     expect(dialog).toHaveTextContent("This changes 1 roadmap:")
+    expect(within(dialog).getByRole("heading", { level: 2 })).toHaveFocus()
     await user.click(
       within(dialog).getByRole("button", { name: "Change family" }),
     )
 
-    await main().findByRole("status")
+    await findNotice("status")
     expect(changeFamily).toHaveBeenLastCalledWith(
       expect.objectContaining({ members: ["producta"] }),
     )
@@ -524,15 +555,12 @@ describe("FamiliesPage (STY-029)", () => {
     )
     const { user } = await renderPage(repositoryWith({ addFamily }))
 
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796b")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
-    expect(await main().findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't add the family",
     )
     expect(form.getByLabelText("Name")).toHaveValue("Dental")
@@ -558,14 +586,7 @@ describe("FamiliesPage (STY-029)", () => {
     })
     const { user } = await renderPage(repository)
 
-    await user.click(
-      await main().findByRole("button", {
-        name: "Change Medicines & Diagnostics",
-      }),
-    )
-    const form = within(
-      main().getByRole("form", { name: "Change Medicines & Diagnostics" }),
-    )
+    const form = await openChange(user, "Medicines & Diagnostics")
     await user.clear(form.getByLabelText("Colour"))
     await user.type(form.getByLabelText("Colour"), "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
@@ -576,15 +597,27 @@ describe("FamiliesPage (STY-029)", () => {
     expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
     roadmapsReread.release()
 
-    expect(await main().findByRole("alert")).toHaveTextContent(
+    const notice = await findNotice("alert")
+    expect(notice).toHaveTextContent(
       "This family is no longer listed, so your change wasn't saved.",
     )
+    await waitFor(() => {
+      expect(notice).toHaveFocus()
+    })
     expect(
       main().queryByRole("button", { name: "Change Medicines & Diagnostics" }),
     ).not.toBeInTheDocument()
+
+    // Its Change button has gone, so focus goes to the heading.
+    await user.click(
+      within(notice).getByRole("button", { name: "Dismiss message" }),
+    )
+    expect(
+      main().getByRole("heading", { level: 2, name: "Families" }),
+    ).toHaveFocus()
   })
 
-  it("offers no other form while a family write is under way", async () => {
+  it("stays open, as sent, while its write is under way", async () => {
     const write: { resolve?: (outcome: FamilyOutcome) => void } = {}
     const changeFamily = vi.fn<RoadmapRepository["changeFamily"]>(
       () =>
@@ -594,39 +627,30 @@ describe("FamiliesPage (STY-029)", () => {
     )
     const { user } = await renderPage(repositoryWith({ changeFamily }))
 
-    await user.click(
-      await main().findByRole("button", {
-        name: "Change Medicines & Diagnostics",
-      }),
-    )
-    const form = within(
-      main().getByRole("form", { name: "Change Medicines & Diagnostics" }),
-    )
+    const form = await openChange(user, "Medicines & Diagnostics")
     await user.clear(form.getByLabelText("Colour"))
     await user.type(form.getByLabelText("Colour"), "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => {
-      expect(
-        main().getByRole("button", { name: "Add a family" }),
-      ).toBeDisabled()
+      expect(screen.getByRole("button", { name: "Close" })).toBeDisabled()
     })
-    expect(
-      main().getByRole("button", { name: "Change Single Record" }),
-    ).toBeDisabled()
+    expect(form.getByRole("button", { name: "Cancel" })).toBeDisabled()
     await user.type(form.getByLabelText("Colour"), "ff")
+    await user.keyboard("{Escape}")
     expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
     write.resolve?.({ status: "saved", family: MEDICINES_AND_DIAGNOSTICS })
-    expect(await main().findByRole("status")).toHaveTextContent(
+    expect(await findNotice("status")).toHaveTextContent(
       "Medicines & Diagnostics changed",
     )
+    expect(changeFamily).toHaveBeenCalledOnce()
     expect(main().getByRole("button", { name: "Add a family" })).toBeEnabled()
   })
 
-  it("keeps an open form but offers no other when the family list goes (S7)", async () => {
+  it("keeps an open form, saying why it can't be saved, when the family list goes (S7)", async () => {
     const base = repositoryWith()
     let listGone = false
-    const { user } = await renderPage(
+    const { user, queryClient } = await renderPage(
       repositoryWith({
         listFamilies: (options) =>
           listGone ? Promise.resolve(null) : base.listFamilies(options),
@@ -637,20 +661,23 @@ describe("FamiliesPage (STY-029)", () => {
     await user.clear(form.getByLabelText("Colour"))
     await user.type(form.getByLabelText("Colour"), "#00796b")
     listGone = true
-    await user.click(main().getByRole("button", { name: "Refresh" }))
+    await act(() => queryClient.refetchQueries())
 
-    expect(
-      await main().findByText("Families can't be changed right now"),
-    ).toBeInTheDocument()
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "Families can't be changed right now",
+    )
     expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
     expect(form.getByRole("button", { name: "Save changes" })).toHaveAttribute(
       "aria-disabled",
       "true",
     )
-    expect(
-      main().getByRole("button", { name: "Change Medicines & Diagnostics" }),
-    ).toBeDisabled()
-    expect(main().getByRole("button", { name: "Add a family" })).toBeDisabled()
+    await user.click(form.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => {
+      expect(
+        main().getByRole("heading", { level: 2, name: "Families" }),
+      ).toHaveFocus()
+    })
+    expect(writeButtons()).toEqual([])
   })
 
   it("offers nothing to change without a family list (S7)", async () => {
@@ -703,12 +730,239 @@ describe("FamiliesPage (STY-029)", () => {
   })
 })
 
+describe("FamiliesPage's tabs (STY-248)", () => {
+  const tabs = () =>
+    main()
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent)
+
+  it("names each list with how many it holds, the families open first, and shows one at a time", async () => {
+    const { user } = await renderPage()
+
+    expect(
+      await main().findByRole("tablist", {
+        name: "Families, categories and organisations",
+      }),
+    ).toBeInTheDocument()
+    expect(tabs()).toEqual([
+      "Families (2)",
+      "Categories (2)",
+      "Organisations (7)",
+    ])
+    const headings = () =>
+      main()
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent)
+    expect(headings()).toEqual(["Families"])
+    await openTab(user, "Categories")
+    expect(headings()).toEqual(["Categories"])
+    await openTab(user, "Organisations")
+    expect(headings()).toEqual(["Organisations"])
+  })
+
+  it("gives no count for a list the spreadsheet doesn't have", async () => {
+    await renderPage(repositoryWith({}, { families: null, categories: null }))
+
+    await main().findByRole("tablist")
+    expect(tabs()).toEqual(["Families", "Categories", "Organisations (7)"])
+  })
+})
+
+describe("FamiliesPage's side panel (STY-248)", () => {
+  const CONFLICT: FamilyOutcome = {
+    status: "refused",
+    conflicts: [
+      {
+        field: "name",
+        base: SINGLE_RECORD.name.en,
+        pending: "Shared Care Record",
+        current: "One Record",
+        currentCy: "Un Cofnod",
+      },
+      {
+        field: "colour",
+        base: SINGLE_RECORD.colour,
+        pending: "#00796b",
+        current: "#ff0000",
+      },
+    ],
+  }
+
+  /** A change to Single Record, on its confirmation; `answer` settles its write. */
+  async function reachConfirmation(
+    answer: () => Promise<FamilyOutcome> = () => Promise.resolve(CONFLICT),
+  ) {
+    const changeFamily = vi.fn<RoadmapRepository["changeFamily"]>(answer)
+    const { user } = await renderPage(repositoryWith({ changeFamily }))
+    const form = await openChange(user)
+    await user.clear(form.getByLabelText("Name"))
+    await user.type(form.getByLabelText("Name"), "Shared Care Record")
+    await user.clear(form.getByLabelText("Colour"))
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await user.click(form.getByRole("button", { name: "Save changes" }))
+    const confirmation = await findConfirmation()
+    const confirm = () =>
+      user.click(
+        within(confirmation).getByRole("button", { name: "Change family" }),
+      )
+    return { user, confirmation, confirm, changeFamily }
+  }
+
+  async function expectClosedTo(opener: string) {
+    await waitFor(() => {
+      expect(main().getByRole("button", { name: opener })).toHaveFocus()
+    })
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  }
+
+  it("closes from the confirmation on Escape, writing nothing", async () => {
+    const { user, confirmation, changeFamily } = await reachConfirmation()
+    expect(
+      within(confirmation).getByRole("heading", { level: 2 }),
+    ).toHaveFocus()
+
+    await user.keyboard("{Escape}")
+
+    await expectClosedTo("Change Single Record")
+    expect(changeFamily).not.toHaveBeenCalled()
+  })
+
+  it("asks about each conflict in turn, then shows the form with what was decided", async () => {
+    const { user, confirm } = await reachConfirmation()
+    await confirm()
+
+    await user.click(
+      await screen.findByRole("button", { name: "Use theirs Name" }),
+    )
+    expect(
+      screen.queryByRole("button", { name: "Use theirs Name" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Change Single Record" }),
+    ).toHaveFocus()
+    await user.click(screen.getByRole("button", { name: "Keep mine Colour" }))
+
+    const form = panelForm("Change Single Record")
+    expect(form.getByLabelText("Name")).toHaveValue("One Record")
+    expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+  })
+
+  it("closes from the conflicts by its close button", async () => {
+    const { user, confirm } = await reachConfirmation()
+    await confirm()
+    await screen.findByText("Someone else has changed this family")
+
+    await user.click(screen.getByRole("button", { name: "Close" }))
+
+    await expectClosedTo("Change Single Record")
+  })
+
+  it("returns to the form when a confirmed change is refused its name or fails, saying why", async () => {
+    const answers: (() => Promise<FamilyOutcome>)[] = [
+      () => Promise.resolve({ status: "name-taken" }),
+      () => Promise.reject(new AppError("forbidden")),
+    ]
+    const { user, confirm } = await reachConfirmation(
+      () => answers.shift()?.() ?? Promise.resolve(CONFLICT),
+    )
+    await confirm()
+
+    const name = await screen.findByLabelText("Name")
+    expect(name).toHaveAccessibleDescription(
+      "Error: Another family has this name",
+    )
+    expect(name).toHaveFocus()
+
+    await user.type(name, "s")
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Change family" }),
+    )
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't change the family",
+    )
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Change Single Record" }),
+    ).toHaveFocus()
+    expect(screen.getByLabelText("Name")).toHaveValue("Shared Care Records")
+  })
+
+  it("closes, holding the app, when a change's answer is lost (DEF-015 S2)", async () => {
+    const { user, confirm } = await reachConfirmation(() =>
+      Promise.resolve({ status: "unconfirmed" }),
+    )
+    await confirm()
+
+    const hold = await expectWriteHold("The family may have been saved")
+    await refreshHold(user, hold)
+    expect(screen.queryByRole("form")).not.toBeInTheDocument()
+    expect(main().queryByRole("status")).not.toBeInTheDocument()
+  })
+})
+
+describe("FamiliesPage's outcome notice (STY-248)", () => {
+  async function addDental() {
+    const { user } = await renderPage()
+    const form = await openAdd(user)
+    await user.type(form.getByLabelText("Name"), "Dental")
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await user.click(form.getByRole("button", { name: "Add family" }))
+    const notice = await findNotice("status")
+    await waitFor(() => {
+      expect(notice).toHaveFocus()
+    })
+    return { user, notice }
+  }
+
+  it("returns focus to the button that opened the panel when dismissed, without scrolling to it", async () => {
+    const { user, notice } = await addDental()
+    const add = main().getByRole("button", { name: "Add a family" })
+    const focus = vi.spyOn(add, "focus")
+
+    await user.click(
+      within(notice).getByRole("button", { name: "Dismiss message" }),
+    )
+
+    expect(add).toHaveFocus()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(notice).not.toBeInTheDocument()
+  })
+
+  it("clears itself after its dwell, leaving focus where it has moved to", async () => {
+    const { notice } = await addDental()
+    const refresh = main().getByRole("button", { name: "Refresh" })
+    // Real timers are restored by `setup.ts` after draining jsdom's RenderingScheduler.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    // The dwell starts once focus leaves the notice.
+    act(() => {
+      refresh.focus()
+    })
+
+    act(() => {
+      vi.advanceTimersByTime(CONFIRMATION_DWELL_MS)
+    })
+
+    expect(notice).not.toBeInTheDocument()
+    expect(refresh).toHaveFocus()
+  })
+
+  it("goes as another tab opens", async () => {
+    const { user } = await addDental()
+
+    await openTab(user, "Categories")
+    await openTab(user, "Families")
+
+    expect(main().queryByRole("status")).not.toBeInTheDocument()
+  })
+})
+
 describe("FamiliesPage organisations (STY-033)", () => {
   async function organisationsSection({
     language,
     repository = repositoryWith(),
   }: { language?: "en" | "cy"; repository?: RoadmapRepository } = {}) {
-    await renderPage(repository, connected, language)
+    const { user } = await renderPage(repository, connected, language)
+    await openTab(user, language === "cy" ? "Sefydliadau" : "Organisations")
     const heading = await main().findByRole("heading", {
       level: 2,
       name: language === "cy" ? "Sefydliadau" : "Organisations",
@@ -736,29 +990,16 @@ describe("FamiliesPage organisations (STY-033)", () => {
     expect(section.queryByRole("button")).not.toBeInTheDocument()
     expect(section.queryByRole("textbox")).not.toBeInTheDocument()
     expect(section.queryByRole("checkbox")).not.toBeInTheDocument()
-    const headings = main()
-      .getAllByRole("heading", { level: 2 })
-      .map((heading) => heading.textContent)
-    expect(headings).toEqual(["Families", "Categories", "Organisations"])
   })
 
-  it("draws the building icon before its heading, hidden from assistive technology, and no other heading an icon (STY-079 S8, S9)", async () => {
+  it("draws the building icon before its heading, hidden from assistive technology (STY-079 S8)", async () => {
     await organisationsSection()
 
-    const headings = main().getAllByRole("heading", { level: 2 })
-    expect(
-      headings.map((heading) => [
-        heading.textContent,
-        Array.from(heading.querySelectorAll("svg")).map((icon) => [
-          icon.getAttribute("aria-hidden"),
-          icon.classList.contains("lucide-building-complex"),
-        ]),
-      ]),
-    ).toEqual([
-      ["Families", []],
-      ["Categories", []],
-      ["Organisations", [["true", true]]],
-    ])
+    const icon = main()
+      .getByRole("heading", { level: 2, name: "Organisations" })
+      .querySelector("svg")
+    expect(icon).toHaveClass("lucide-building-complex")
+    expect(icon).toHaveAttribute("aria-hidden", "true")
   })
 
   it("shows the Welsh full names and abbreviations, sorted as Welsh, an English abbreviation marked (S3)", async () => {
@@ -794,7 +1035,7 @@ describe("FamiliesPage organisations (STY-033)", () => {
     const read = holdCall(base.listOrganisations.bind(base))
     await renderPage(repositoryWith({ listOrganisations: read.held }))
 
-    expect(await main().findByRole("status")).toHaveTextContent(
+    expect(await findNotice("status")).toHaveTextContent(
       "Loading families, categories and organisations…",
     )
     expect(
@@ -805,7 +1046,7 @@ describe("FamiliesPage organisations (STY-033)", () => {
     })
     read.release()
     expect(
-      await main().findByRole("heading", { level: 2, name: "Organisations" }),
+      await main().findByRole("tab", { name: "Organisations (7)" }),
     ).toBeInTheDocument()
   })
 
@@ -827,7 +1068,7 @@ describe("FamiliesPage organisations (STY-033)", () => {
     failing = false
     await user.click(main().getByRole("button", { name: "Refresh" }))
     expect(
-      await main().findByRole("heading", { level: 2, name: "Organisations" }),
+      await main().findByRole("tab", { name: "Organisations (7)" }),
     ).toBeInTheDocument()
   })
 })
@@ -867,9 +1108,9 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
     await renderTenantPage(admin)
 
     expect(writeButtons().map((button) => button.textContent)).toEqual([
+      "Add a family",
       "Change Single Record",
       "Change Medicines & Diagnostics",
-      "Add a family",
     ])
     expect(main().queryByText(READ_ONLY)).not.toBeInTheDocument()
   })
@@ -891,7 +1132,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
   ])(
     "shows %s the families read-only, saying only Admins can change them",
     async (_name, session) => {
-      await renderTenantPage(session)
+      const { user } = await renderTenantPage(session)
 
       expect(writeButtons()).toEqual([])
       const families = main()
@@ -902,6 +1143,11 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       expect(
         within(families).getByRole("link", { name: "Product A roadmap" }),
       ).toBeInTheDocument()
+
+      await openTab(user, "Categories")
+      expect(main().getAllByRole("listitem")).toHaveLength(2)
+      await openTab(user, "Organisations")
+      expect(main().getAllByRole("listitem")).toHaveLength(7)
     },
   )
 
@@ -954,24 +1200,27 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       }),
     )
 
-    expect(await main().findByText(READ_ONLY)).toBeInTheDocument()
-    expect(main().queryByRole("form")).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(main().getByText(READ_ONLY)).toBeInTheDocument()
+    })
+    expect(screen.queryByRole("form")).not.toBeInTheDocument()
     expect(writeButtons()).toEqual([])
   })
 
   it("returns focus to the Families heading when a form closes once its button has gone with the role", async () => {
     const { user, authClient } = await renderTenantPage(admin)
-    await user.click(main().getByRole("button", { name: "Add a family" }))
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
 
     act(() => {
       authClient.setState(apiConnected(viewer))
     })
     await user.click(form.getByRole("button", { name: "Cancel" }))
 
-    expect(
-      main().getByRole("heading", { level: 2, name: "Families" }),
-    ).toHaveFocus()
+    await waitFor(() => {
+      expect(
+        main().getByRole("heading", { level: 2, name: "Families" }),
+      ).toHaveFocus()
+    })
   })
 })
 
@@ -986,14 +1235,9 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   const admin = createTestApiSession({ memberships: [dhcwAdmin] })
   const both = createTestApiSession({ memberships: [dhcwAdmin, cwmAurAdmin] })
 
-  type User = ReturnType<typeof userEvent.setup>
-
   /** An Admin's addition, started from the page. */
   async function startAddition(user: User) {
-    await user.click(
-      await main().findByRole("button", { name: "Add a family" }),
-    )
-    const form = within(main().getByRole("form", { name: "Add a family" }))
+    const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
     await user.type(form.getByLabelText("Colour"), "#00796b")
     return {
@@ -1005,14 +1249,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
 
   /** An Admin's change, started from the page. */
   async function startChange(user: User) {
-    await user.click(
-      await main().findByRole("button", {
-        name: "Change Medicines & Diagnostics",
-      }),
-    )
-    const form = within(
-      main().getByRole("form", { name: "Change Medicines & Diagnostics" }),
-    )
+    const form = await openChange(user, "Medicines & Diagnostics")
     await user.clear(form.getByLabelText("Colour"))
     await user.type(form.getByLabelText("Colour"), "#00796b")
     return {
@@ -1082,7 +1319,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
     ["an addition", "addFamily", startAddition],
     ["a change", "changeFamily", startChange],
   ] as const)(
-    "keeps %s's open form, with what was typed, once a session check finds the role lost lists:edit, shows the families read-only, and says so once the write is refused (STY-133 S2, S3)",
+    "keeps %s's open form, with what was typed, once a session check finds the role lost lists:edit, and says so there once the write is refused (STY-133 S2, S3)",
     async (_name, call, start) => {
       const write = vi.fn().mockRejectedValue(new AppError("forbidden"))
       const user = userEvent.setup()
@@ -1104,12 +1341,11 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
         )
       })
       expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
-      expect(main().getByText(READ_ONLY)).toBeInTheDocument()
-      expect(writeButtons()).toEqual([])
+      expect(screen.getByText(READ_ONLY)).toBeInTheDocument()
       await submit()
 
       expect(
-        within(await main().findByRole("alert")).getByText(
+        within(await screen.findByRole("alert")).getByText(
           "Your role doesn't let you change families. Ask an admin for access.",
         ),
       ).toBeInTheDocument()
@@ -1137,9 +1373,7 @@ describe("family change timing copy in API mode (DEF-058 S1)", () => {
     await user.type(form.getByLabelText("Name"), "Shared Care Record")
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
-    const dialog = await screen.findByRole("alertdialog", {
-      name: "Change Single Record on its roadmaps?",
-    })
+    const dialog = await findConfirmation()
     expect(dialog).toHaveTextContent(
       "Published roadmaps show the change on the public site after its next update.",
     )
@@ -1147,7 +1381,7 @@ describe("family change timing copy in API mode (DEF-058 S1)", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Change family" }),
     )
-    expect(await main().findByRole("status")).toHaveTextContent(
+    expect(await findNotice("status")).toHaveTextContent(
       "Shared Care Record changed. The public site shows it after its next update.",
     )
   })

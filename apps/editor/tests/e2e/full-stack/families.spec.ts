@@ -93,6 +93,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
     main.getByRole("button", { name: /^(Add a family|Change)/ }),
   ).toHaveCount(0)
 
+  await main.getByRole("tab", { name: "Categories (6)" }).click()
   await expect(section("Categories").getByRole("listitem")).toHaveText([
     "GP & Community Services",
     "Hospital & Specialist Care",
@@ -101,6 +102,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
     "Tests, Scans & Results",
     "Urgent & Emergency Care",
   ])
+  await main.getByRole("tab", { name: "Organisations (14)" }).click()
   await expect(section("Organisations").getByRole("listitem")).toHaveText([
     "All Wales (national)",
     "Aneurin Bevan University Health Board (ABUHB)",

@@ -72,7 +72,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
 
   // Adding: one write, a new Families row, no roadmap changed.
   await main.getByRole("button", { name: "Add a family" }).click()
-  const add = main.getByRole("form", { name: "Add a family" })
+  const add = page.getByRole("form", { name: "Add a family" })
   await add.getByRole("textbox", { name: "Name" }).fill("Screening")
   await add.getByRole("textbox", { name: "Colour" }).fill("#00796B")
   await add.getByRole("button", { name: "Add family" }).click()
@@ -94,12 +94,13 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
 
   // Changing: confirmed first, naming each roadmap, then one write for the family and them.
   await main.getByRole("button", { name: "Change Single Record" }).click()
-  const form = main.getByRole("form", { name: "Change Single Record" })
+  const form = page.getByRole("form", { name: "Change Single Record" })
   await form.getByRole("textbox", { name: "Name" }).fill("Shared Care Record")
   await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
   await form.getByRole("button", { name: "Save changes" }).click()
 
-  const dialog = page.getByRole("alertdialog", {
+  // The panel asks in place of the form, which "Back to edit" shows again.
+  const dialog = page.getByRole("dialog", {
     name: "Change Single Record on its roadmaps?",
   })
   await expect(dialog.getByRole("listitem")).toHaveText([
@@ -108,7 +109,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   ])
   await expect(dialog).toContainText("after its next nightly update")
   await expect(dialog).not.toContainText("Welsh")
-  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await dialog.getByRole("button", { name: "Back to edit" }).click()
   expect(sheets.writes).toHaveLength(1)
 
   await form.getByRole("button", { name: "Save changes" }).click()

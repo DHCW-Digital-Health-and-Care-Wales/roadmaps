@@ -68,7 +68,8 @@ describe("SidePanel (STY-078 S4)", () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it("returns focus to the control it is given, though the click that opened it left that unfocused (DEF-008)", async () => {
+  it("returns focus to the control it is given, though the click that opened it left that unfocused (DEF-008), and says once it has closed", async () => {
+    const onOpenChangeComplete = vi.fn()
     function Page() {
       const [open, setOpen] = useState(false)
       const openerRef = useRef<HTMLButtonElement>(null)
@@ -87,6 +88,7 @@ describe("SidePanel (STY-078 S4)", () => {
             onClose={() => {
               setOpen(false)
             }}
+            onOpenChangeComplete={onOpenChangeComplete}
             finalFocus={openerRef}
           >
             <DialogTitle>A panel</DialogTitle>
@@ -103,5 +105,6 @@ describe("SidePanel (STY-078 S4)", () => {
     await userEvent.keyboard("{Escape}")
 
     await expectFocusOn("button", "Open")
+    expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false)
   })
 })

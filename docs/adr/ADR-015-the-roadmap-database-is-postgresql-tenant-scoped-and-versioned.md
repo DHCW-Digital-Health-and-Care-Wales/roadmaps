@@ -60,7 +60,7 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
   (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
-  rewrite, `request_hash` handled alongside other hashed inputs); `note` never enters logs
+  rewrite, `request_hash` alongside other hashed inputs); `note` never enters logs
   or error `params`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
   `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read the
@@ -70,12 +70,12 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else `409 roadmap.publication_conflict`),
-  and every publish path validates via the shared v2 parser and list
+  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
+  on mismatch), and every publish path validates via the shared v2 parser and list
   resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
   scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
-  `GET …/snapshots/{snapshotId}` previews with current tenant lists (active and retired)
+  `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included)
   through that parser and resolver (`PublicReadService` omits internal IDs
   and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner

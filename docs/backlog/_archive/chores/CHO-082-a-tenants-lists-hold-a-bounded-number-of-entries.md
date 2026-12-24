@@ -235,6 +235,9 @@ and `PATCH` updates.
   (`tag-limit-reached`) covers any refusal naming a tag over the limit, with retired tags on
   their own line. With none over it, the notice about tags no longer in use already says
   what to do, and one about a limit would be wrong.
+- **Add family's notice is a warning, not a danger alert** (agent):
+  `docs/analysis/shared-lists-ux-analysis.md` has danger for `409 *.limit_reached` in the
+  list panel that `STY-248` brings. The form of today matches the Save notice.
 - **No Playwright spec** (agent): the refusals add no browser behaviour that jsdom cannot
   hold.
 

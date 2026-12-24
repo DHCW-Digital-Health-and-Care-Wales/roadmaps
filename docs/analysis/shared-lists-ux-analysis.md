@@ -16,7 +16,8 @@
     [STY-245](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md),
     [STY-246](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)
     and
-    [STY-247](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)
+    [STY-247](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md),
+    with their later splits (`STY-271`, `STY-274`–`STY-276`)
     (building on [STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)).
   - API-visible open questions in [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md):
     [STY-242](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md),
@@ -24,7 +25,9 @@
     and
     [STY-244](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md),
     plus [DEF-065](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-    (immutable `organisations.key`, optional bilingual `abbreviation`, bilingual `shortName`),
+    (immutable `organisations.key`) and its split
+    [STY-272](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
+    (optional bilingual `abbreviation`, bilingual `shortName`),
     [CHO-080](../backlog/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
     and [CHO-082](../backlog/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
     (`200`-entry cap across active and retired entries).
@@ -66,7 +69,7 @@
 ## Settled design
 
 Owner decisions settled 21 December 2026 (recorded in `STY-242`–`STY-248` Decisions,
-with an `ADR-008` amendment on `STY-248`):
+with an `ADR-008` amendment on `STY-274`):
 
 - **Page layout & organisation rows (`STY-245`, `STY-246` D1)**: Top section tabs
   (`Families (N) | Categories (N) | Organisations (N)`, `1B`). Families keep
@@ -92,7 +95,7 @@ with an `ADR-008` amendment on `STY-248`):
 - **Confirmation & conflicts (`STY-248` Q1–Q2, `STY-245` Q3, `STY-242`)**: Confirming
   a `Change` edit (`usage > 0`) transitions the open side panel (`3A`), keeping
   category rename copy focused on roadmaps and public-site timing. Add
-  `GET /families/{id}/usage` in `STY-242` for draft + pinned-publication impact.
+  `GET /families/{id}/usage` in `STY-273` for draft + pinned-publication impact.
   `409 *.conflict` opens a dedicated conflict-only panel step (`3B`,
   `FamilyConflictReview` pattern with `EN`/`CY` tags).
 - **Retired references & contract (`STY-271`, `STY-247`, `STY-242`–`STY-246`)**: Calm cards
@@ -214,7 +217,7 @@ Addresses `STY-247` Q2 and S3. Tested with `Community Pharmacy Portal` holding r
 ## Verification against scenarios, reads, writes and binding ADRs
 
 - **`ADR-002` & Sheets-mode guard (`STY-245`–`STY-247` S3)**: `FamiliesSection` uses `RoadmapRepository` in both modes (hiding Welsh inputs in Sheets mode per `ADR-013`). `CategoriesSection` and `OrganisationsSection` use a separate API-only tenant list administration port (proposed, `null` in Sheets mode) and gate every write control on `adminPort !== null && mayEdit` (`1A3D`), because `useTenantPermission` returns `true` for every permission in Sheets mode.
-- **`ADR-008` (English & Welsh)**: Editable `<input>` controls carry no control-level `lang` attribute; displayed names use `<ContentText>` / `<WrittenText>`; `<option>` elements in `EditRoadmapForm` carry a single `lang` attribute (`DEF-065` S3); `STY-248` records the `ADR-008` amendment clarifying that reference-list bilingual pairs are edited now, distinct from deferred Welsh roadmap-prose editing.
+- **`ADR-008` (English & Welsh)**: Editable `<input>` controls carry no control-level `lang` attribute; displayed names use `<ContentText>` / `<WrittenText>`; `<option>` elements in `EditRoadmapForm` carry a single `lang` attribute (`STY-272` S3); `STY-274` records the `ADR-008` amendment clarifying that reference-list bilingual pairs are edited now, distinct from deferred Welsh roadmap-prose editing.
 - **`ADR-014` & `DEF-065` (Organisations)**: National organisations sort first, then locale-aware by full name on `/families` (`5W1D` sorts Welsh `Addysg…`, `Bwrdd…`, `Iechyd…`, `Perfformiad…`, `Ymddiriedolaeth…`) and by short name on item cards/forms. `All Wales (national)` renders without parentheses (`abbreviation: null`), and `ItemForm` suppresses duplicate parenthesised abbreviations (`HEIW`, `AaGIC`, `DHCW`, `IGDC`).
 - **`ADR-015`, `ADR-017` & `ADR-019` (Permissions, conflicts & retirement)**: Every write route requires `lists:edit`; non-Admins see calm read-only views (`1A2D`). Per-field conflicts (`409 *.conflict`) echo only stored server values, never submitted input. Retired names, keys and displayed EN/CY abbreviations remain reserved across active and retired rows.
 
@@ -222,10 +225,10 @@ Addresses `STY-247` Q2 and S3. Tested with `Community Pharmacy Portal` holding r
 
 Testing the prototypes against every scenario exposed five concrete API/editor contract details, all adopted by the owner on 21 December 2026:
 
-1. **Missing `GET /families/{id}/usage` API read (`STY-242` D6 → `STY-248`)**: Existing `ChangeFamilyForm` filters current draft membership and marks members that have a publication; if a roadmap's shared draft moved to another family while its pinned publication still references this family, confirmation misses that public impact. **Adopted**: add `GET /families/{id}/usage` in `STY-242` returning separate shared-draft and pinned-publication roadmap IDs under the same scope and counting rules as `GET /categories/{id}/usage`.
-2. **Unresolved roadmap IDs in `GET …/usage` (`STY-242` S4 / `STY-243` S3 → `STY-245`/`STY-246`)**: Confirmation resolves `draftRoadmapIds` and `publishedRoadmapIds` against cached `useRoadmaps()`. If a colleague created a new roadmap between the page load and opening confirmation, `useRoadmaps()` may lack that ID. **Adopted**: refetch roadmaps when an ID is missing from cache, and fall back to a plain count (`"+ 1 other roadmap"`) rather than ever showing a raw UUID.
-3. **Targeted language parameter on `409 organisation.abbreviation_taken` (`STY-243` D7 → `STY-246`)**: Because `2A` renders separate `English` and `Welsh (optional)` abbreviation inputs backed by two partial unique indexes (`en` and `coalesce(cy, en)`), returning `params: { language: "en" | "cy" }` on `409 organisation.abbreviation_taken` (`DEF-065` D2) lets the form highlight and focus the exact offending input cleanly. **Adopted**.
-4. **Concurrent retired-name collision detection (`STY-247` D4)**: When another Admin retired an entry concurrently before submit, plain `409 *.name_taken` / `organisation.abbreviation_taken` cannot distinguish an active collision from a retired one on its own. **Adopted**: refresh `?includeRetired=true` on `409` to guide Admins to the `Retired` view when a retired match is confirmed, falling back to neutral inclusive copy (_"Another active or retired entry uses this name…"_ ) if ambiguous.
+1. **Missing `GET /families/{id}/usage` API read (`STY-242` D6 → `STY-273`, `STY-274`)**: Existing `ChangeFamilyForm` filters current draft membership and marks members that have a publication; if a roadmap's shared draft moved to another family while its pinned publication still references this family, confirmation misses that public impact. **Adopted**: add `GET /families/{id}/usage` in `STY-273` returning separate shared-draft and pinned-publication roadmap IDs under the same scope and counting rules as `GET /categories/{id}/usage`.
+2. **Unresolved roadmap IDs in `GET …/usage` (`STY-242` S4 / `STY-243` S3 → `STY-274`, `STY-245`, `STY-275`)**: Confirmation resolves `draftRoadmapIds` and `publishedRoadmapIds` against cached `useRoadmaps()`. If a colleague created a new roadmap between the page load and opening confirmation, `useRoadmaps()` may lack that ID. **Adopted**: refetch roadmaps when an ID is missing from cache, and fall back to a plain count (`"+ 1 other roadmap"`) rather than ever showing a raw UUID.
+3. **Targeted language parameter on `409 organisation.abbreviation_taken` (`STY-243` D7 → `STY-246`, `STY-275`)**: Because `2A` renders separate `English` and `Welsh (optional)` abbreviation inputs backed by two partial unique indexes (`en` and `coalesce(cy, en)`), returning `params: { language: "en" | "cy" }` on `409 organisation.abbreviation_taken` (`DEF-065` D2) lets the form highlight and focus the exact offending input cleanly. **Adopted**.
+4. **Concurrent retired-name collision detection (`STY-247` D4 → `STY-276`)**: When another Admin retired an entry concurrently before submit, plain `409 *.name_taken` / `organisation.abbreviation_taken` cannot distinguish an active collision from a retired one on its own. **Adopted**: refresh `?includeRetired=true` on `409` to guide Admins to the `Retired` view when a retired match is confirmed, falling back to neutral inclusive copy (_"Another active or retired entry uses this name…"_ ) if ambiguous.
 5. **Locale-aware category sorting on Welsh screens (`STY-242` D6 → `STY-245`)**: `GET /categories` sorts by `lower(btrim(name_en)), id`. Once categories carry editable Welsh names, `CategoriesSection` and roadmap category dropdowns sort client-side by `localise(category.name, language)` (matching `ADR-014`'s organisation sorting rule, verified in `5W1D`). **Adopted**.
 
 ## Decisions needed
@@ -274,12 +277,12 @@ This analysis decides nothing on its own; each choice below goes to its owning s
 
 ## Outcome
 
-Owner decisions recorded on **21 December 2026** and distilled into the Decisions sections of `STY-242`–`STY-248` (`ADR-008` amendment lands with `STY-248`):
+Owner decisions recorded on **21 December 2026** and distilled into the Decisions sections of `STY-242`–`STY-248` (`ADR-008` amendment lands with `STY-274`). On 24 December 2026 the owner split five of the owning records by size, into `STY-272`–`STY-276`; the Decisions cited below stay in their original records:
 
 1. **Page layout & toolbar (`STY-245` D6, `STY-246` D7, `STY-248` D3)**: Blended **`1B` top section tabs** (`Families (N) | Categories (N) | Organisations (N)`) with **`1A`'s tables** (colour-swatch cards for Families; 2-column table for Categories; 4-column desktop table collapsing to stacked cards on phones for Organisations) and **`1C`'s left-aligned `Active (N) | Retired (N)` segmented filter** sharing one toolbar row with the **right-aligned outline `+ Add …` button**. Hide both filter buttons completely when a section has 0 retired entries (and omit on Families).
 2. **Retired entries & standalone confirmations (`STY-247` D4, `STY-244` D6)**: No inline `"Show retired"` checkbox or duplicate bottom disclosure. Clicking `Retire` or `Reinstate` from a table row opens a **centred `AlertDialog`** confirmation (focusing `Cancel` first), matching the editor's existing standalone action confirmation pattern (`member-change-dialogs.tsx`, `invitation-dialogs.tsx`). Require reinstatement before editing (`STY-244` Q4(a)).
 3. **Bilingual side-panel editing (`STY-248` D3, `STY-245` D6, `STY-246` D7, `ADR-008`)**: Chose **`2A`** stacked concept `<fieldset>` pairs (`English` above `Welsh (optional)`) with visual **`EN` (DHCW Blue `--status-info-*`)** and **`CY` (DHCW Plum `--dhcw-nhsw-colour-tag-pink-*`)** tags (inverted in dark theme). Include the Organisation preview titled **`Display preview`** with `EN` and `CY` on separate lines, and include the qualified **`National organisation`** hint (`STY-246` Q3(a), noting built-in organisations keep their fixed public groups).
-4. **Blast-radius confirmation & family usage (`STY-248` D3, `STY-245` D6, `STY-242` D6)**: Chose **`3A`** in-panel confirmation step when the `Change` side panel is open (`usage > 0`), focused on affected roadmaps and public-site update timing (`STY-245` Q3(a)). Agreed to add **`GET /families/{id}/usage`** in `STY-242` so Families report accurate shared-draft and pinned-publication impact alongside Categories and Organisations.
+4. **Blast-radius confirmation & family usage (`STY-248` D3, `STY-245` D6, `STY-242` D6)**: Chose **`3A`** in-panel confirmation step when the `Change` side panel is open (`usage > 0`), focused on affected roadmaps and public-site update timing (`STY-245` Q3(a)). Agreed to add **`GET /families/{id}/usage`** (now in `STY-273`) so Families report accurate shared-draft and pinned-publication impact alongside Categories and Organisations.
 5. **Per-field conflict review (`STY-248` D3)**: Chose the **dedicated conflict-only step inside the side panel** (`3B` / `STY-248` Q2(b), matching `FamilyConflictReview`'s `DismissibleNotice variant="warning"` + `Yours`/`Theirs` cards with `EN`/`CY` tags) rather than inline cards under each form input, preserving unaffected edits, re-validating combined pairs and re-running `GET …/usage` before saving.
 6. **Retired references on roadmaps & items (`STY-247` D4, D9 → `STY-271`)**: Chose **`4A`** — keep read-only item cards, compact rows and Product details calm; show `"Retired"` cues only inside `Edit product details`, `Edit this item`, `ConflictReviewDialog` and refusal notices (delivered first in prerequisite `STY-271`, with `Active | Retired` visible read-only to all API members when `> 0` in `STY-247` D10).
 7. **API-visible & contract details (`STY-242` D6, `STY-243` D7, `STY-244` D6, `STY-245` D6/D9–D10, `STY-246` D7/D10, `STY-247` D4/D7, `CHO-143` D1)**: Approved editable organisation `abbreviation` (`STY-243` Q1(a)), retiring while referenced with confirmation (`STY-244` Q3(a)), client locale-sorted alphabetical categories across API and Sheets UI with hidden internal `key` (`STY-242` Q4(a), `STY-245` D10), `params: { language: "en" | "cy" }` on `409 organisation.abbreviation_taken`, refreshing `?includeRetired=true` on `409` duplicate collisions (with neutral inclusive fallback if ambiguous), refetch + plain-count fallback on `GET …/usage` cache miss, and inline `409 *.limit_reached` alerts with `+ Add …` kept enabled. Backend choice #13 (`STY-242` Q1 / `STY-243` Q2 key derivation) was settled on 21 December 2026 in `STY-242` D7 / `STY-243` D8, #14 (`STY-244` Q1 retired-entry read contract) on 21 December 2026 in `STY-244` D7, and #15 (`STY-245` Q4 lost-answer settlement) on 23 December 2026 in `STY-245` D9 and `CHO-143` D1.
@@ -287,7 +290,7 @@ Owner decisions recorded on **21 December 2026** and distilled into the Decision
 ## Related
 
 - [EPC-019: Edit panels that keep their buttons in view](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md) ([STY-078](../backlog/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md))
-- [EPC-026: Roadmaps, lists and versioned API](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md) (`STY-242`–`STY-244`)
-- [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md) (`STY-245`–`STY-248`)
+- [EPC-026: Roadmaps, lists and versioned API](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md) (`STY-242`–`STY-244`, `STY-272`, `STY-273`)
+- [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md) (`STY-245`–`STY-248`, `STY-271`, `STY-274`–`STY-276`)
 - [DEF-065: Organisation identity and bilingual fields](../backlog/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
 - [ADR-008](../adr/ADR-008-internationalisation-english-and-welsh.md), [ADR-013](../adr/ADR-013-families-and-categories-defined-once.md), [ADR-014](../adr/ADR-014-item-placement-and-organisations-are-edited.md), [ADR-015](../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md)

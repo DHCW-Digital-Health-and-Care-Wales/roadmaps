@@ -140,6 +140,19 @@ class Lines:
         return [line for line in parsed if line["logger"] != "httpx2"]
 
 
+# What the formatter writes on a request's every line, beside its level and own fields.
+_EVERY_LINE: Final = frozenset({"time", "logger", "message", "request_id", "trace_id", "span_id"})
+
+
+def security_events(logged: list[dict[str, Any]], message: str) -> list[dict[str, Any]]:
+    """The level and own fields of each line logged under `message`, whatever they are."""
+    return [
+        {key: value for key, value in line.items() if key not in _EVERY_LINE}
+        for line in logged
+        if line.get("message") == message
+    ]
+
+
 def assert_unreadable_snapshot_logged(
     lines: Lines,
     *,

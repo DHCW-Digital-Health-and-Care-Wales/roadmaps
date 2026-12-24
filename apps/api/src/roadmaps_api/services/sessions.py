@@ -20,6 +20,7 @@ from roadmaps_api.repositories.sessions import (
     CreatedSession,
     ExtendedSession,
     NewSession,
+    RedeemedInvitation,
     SessionRepository,
 )
 
@@ -87,24 +88,39 @@ class SessionService:
                 )
             )
 
-        return self._issue(provider, create)
+        raw_token, created = self._issue(create)
+        self._log_signed_in(created, provider)
+        return raw_token, created
 
     def redeem_invitation(
         self, transaction_id: UUID, verified: VerifiedIdentity
     ) -> tuple[str, CreatedSession]:
         """Redeem as the verified identity, independently of any existing session."""
 
-        def redeem(repo: SessionRepository, token_hash: bytes) -> CreatedSession:
+        def redeem(repo: SessionRepository, token_hash: bytes) -> RedeemedInvitation:
             return repo.redeem(
                 transaction_id=transaction_id, verified=verified, token_hash=token_hash
             )
 
-        return self._issue(verified.provider.value, redeem)
+        raw_token, redeemed = self._issue(redeem)
+        created = redeemed.session
+        provider = verified.provider.value
+        if redeemed.new_person:
+            # Mirrors the `person.created` row the redemption wrote to `platform_audit_log`.
+            logger.info(
+                "platform.person_created",
+                extra={
+                    "person_id": str(created.person_id),
+                    "tenant_id": str(redeemed.tenant_id),
+                    "invitation_id": str(redeemed.invitation_id),
+                    "provider": provider,
+                },
+            )
+        self._log_signed_in(created, provider)
+        return raw_token, created
 
-    def _issue(
-        self, provider: str, create: Callable[[SessionRepository, bytes], CreatedSession]
-    ) -> tuple[str, CreatedSession]:
-        """Commit once, including redemption if requested, before logging or returning the token."""
+    def _issue[T](self, create: Callable[[SessionRepository, bytes], T]) -> tuple[str, T]:
+        """Commit once, including redemption if requested, before returning the token."""
         raw_token = secrets.token_urlsafe(32)
         with self._sessions() as session:
             try:
@@ -119,6 +135,10 @@ class SessionService:
                     raise SessionRefusedError(reason) from None
                 raise
             session.commit()
+        return raw_token, created
+
+    @staticmethod
+    def _log_signed_in(created: CreatedSession, provider: str) -> None:
         logger.info(
             "auth.signed_in",
             extra={
@@ -127,7 +147,6 @@ class SessionService:
                 "provider": provider,
             },
         )
-        return raw_token, created
 
     def authenticate(
         self, *, raw_token: str, allow_activity_update: bool

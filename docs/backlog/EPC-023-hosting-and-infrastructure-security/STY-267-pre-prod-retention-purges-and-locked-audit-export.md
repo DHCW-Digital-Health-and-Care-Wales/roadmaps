@@ -190,6 +190,9 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   audit configs and the clean-up/scheduler SAs + clean-up custom role into
   `infra/bootstrap-env/` via state moves before locking so `envs/pre-prod` drops
   `roles/logging.admin` (and needs `iam.serviceAccountUser` on the new SAs).
+- **D9** (agent, 2026-12-24, `CHO-148` delivery): `CHO-148` landed first, so the API already
+  writes `authz.refused` and `platform.person_created`, and this story proves the sink copies
+  both. `platform.person_created` needs its own branch: neither `auth.*` nor `authz.*` matches it.
 
 ## Starting point
 

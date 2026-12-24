@@ -497,11 +497,11 @@ def test_disabling_refuses_when_someone_redeems_an_invitation_while_it_waits(
             session.commit()
         assert job.result(timeout=20) == 1
 
-    assert joined.person_id == people.gwen
+    assert joined.session.person_id == people.gwen
     assert _codes(lines) == ["person.access_changed"]
     assert people.audits() == []
     assert people.read(Person, people.gwen).disabled_at is None
-    assert people.read(AuthSession, joined.session_id).revoked_at is None
+    assert people.read(AuthSession, joined.session.session_id).revoked_at is None
     assert hosted.run(disable_person, _by_id(people.gwen)) == 0
 
 

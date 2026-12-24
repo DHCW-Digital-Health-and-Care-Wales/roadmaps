@@ -62,6 +62,7 @@ from tests.support import (
     free_port,
     make_principal,
     make_settings,
+    security_events,
 )
 from tools.seed.factories import (
     MembershipInput,
@@ -460,6 +461,7 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
     assert len(signed_in_events) == 2
     assert signed_in_events[0]["person_id"] == str(world.admin_id)
     assert signed_in_events[0]["provider"] == "local_mock"
+    assert security_events(all_lines, "platform.person_created") == []
 
 
 def test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_port(

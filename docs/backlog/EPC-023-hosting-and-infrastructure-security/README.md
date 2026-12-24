@@ -737,9 +737,9 @@ flowchart LR
     write-only `platform-operator-output` Secret Manager secret) and adds the dedicated
     restricted `audit-logs` bucket (`run.googleapis.com` `DATA_WRITE` + all Data Access
     logs) with zero live GCP apply.
-  - **`STY-270`** (Done, after `STY-104`, `STY-263` and `STY-259`) adds the executable stdlib-only Python operator wrapper
-    (`infra/scripts/run_platform_job.py`), direct-data unit tests, and operator invocation,
-    recovery and raw `gcloud` runbook sections.
+  - **`STY-270`** (✅ Done, after `STY-104`, `STY-263` and `STY-259`) adds the executable
+    stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`), direct-data unit
+    tests, and operator invocation, recovery and raw `gcloud` runbook sections.
   - **`STY-261`** (`Placeholder`, depends on `STY-258`, `STY-260` and `STY-270`) proves the
     hosted platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary
     on a disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and

@@ -61,9 +61,8 @@ organisation policies per environment and image registry, `STY-256` (Done) `pre-
 foundation Terraform, `STY-257` (Done) its edge, `STY-260` (Done) its platform operator
 jobs and `STY-270` (Done) the Python operator wrapper. Next comes its first live session
 (`STY-264`, granting all five caller roles and taking the `europe-west2` clean-empty baseline
-backup). `STY-258` joins both tracks, deploying and
-migrating the application and proving the edge live, before the live zero-real-data CLI +
-CDN `200` + clean-reset proof (`STY-261`).
+backup). `STY-258` joins both tracks, deploying and migrating the application and proving the
+edge live, before the live zero-real-data CLI + CDN `200` + clean-reset proof (`STY-261`).
 
 [`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
 parallel and shares every record below. Any real sign-in, in any tenant, waits for

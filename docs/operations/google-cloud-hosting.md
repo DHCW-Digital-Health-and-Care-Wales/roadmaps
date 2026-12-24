@@ -1195,7 +1195,8 @@ gcloud logging read --project="$PROJECT_ID" --freshness=30d \
 
 [`infra/modules/platform-operator/`](../../infra/modules/platform-operator/) makes the seven
 jobs that create a tenant, invite its first Admin and act on a person (ADR-019), each running
-one command. `STY-261` runs them live for the first time, and `STY-270` adds how to start one.
+one command. `STY-261` runs them live for the first time, and
+[_Run a platform operator job_](#run-a-platform-operator-job) says how to start one.
 
 1. **Before the apply**, check that `api-migrate` has succeeded from a `migration_image` that
    holds every database revision `platform_image` needs. The simplest way is to give both the
@@ -1435,8 +1436,8 @@ its evidence.
 
 Seven Cloud Run Jobs act across tenants, for what no screen offers (ADR-019 _Platform
 operators_). Each does one thing, records it in the platform audit log and cannot be given
-another command. They exist in `pre-prod` once `STY-260` is applied, and `STY-261` proves
-them there. Run one through
+another command. They exist in `pre-prod` once an operator
+[applies them](#apply-the-platform-operator-jobs), and `STY-261` proves them there. Run one through
 [`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py), which needs
 Python 3.11 or later and a signed-in `gcloud`:
 
@@ -1453,11 +1454,15 @@ Python 3.11 or later and a signed-in `gcloud`:
 Each also takes `--reason`, which is kept for good: give a ticket's reference, never personal
 data. The one provider to invite with is `google`.
 
-**What the operator needs**, granted by the owner to expire within two hours: `run.jobs.get`,
-`run.jobs.run`, `run.jobs.runWithOverrides`, `run.executions.get`, `run.executions.list`, and
-`logging.logEntries.list` to read the project's logs. The three jobs with an output also need
-to list, read and destroy versions of `platform-operator-output`, and nothing else in Secret
-Manager. The other four need no right to any secret, so grant none.
+**What the operator needs**, granted by the owner to expire within two hours:
+
+- `run.jobs.get`, `run.jobs.run` and `run.jobs.runWithOverrides` on the one job, never on the
+  project, where they would reach `api-migrate` too;
+- `run.executions.get` and `run.executions.list`, and `logging.logEntries.list` to read the
+  project's logs;
+- for the three jobs with an output alone, `roadmapsPlatformOutputReader` on
+  `platform-operator-output`, which lists, reads and destroys its versions and can add none.
+  The other four need no right to any secret, so grant none.
 
 ### Start a job
 
@@ -1470,7 +1475,8 @@ infra/scripts/run_platform_job.py --project "$PROJECT_ID" --prompt-email \
 
 `--prompt-email` asks for the job's `--email`, which keeps the email address out of the
 shell's history and the list of running processes. It still reaches Cloud Run with the other
-arguments. The region is `europe-west2` unless `--region` names another.
+arguments, and [the audit logs](#read-the-audit-logs) may keep it for 30 days. The region is
+`europe-west2` unless `--region` names another.
 
 The script prints the execution's name, waits about 15 minutes for it to finish, and prints
 its output to the terminal once. It destroys the output's secret version straight after, so

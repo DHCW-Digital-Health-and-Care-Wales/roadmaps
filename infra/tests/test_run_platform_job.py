@@ -13,7 +13,7 @@ import signal
 import unittest
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, TextIO
 
 import support  # noqa: F401 # puts the scripts on the path
 
@@ -84,6 +84,7 @@ class ParseTest(unittest.TestCase):
             ["--project", PROJECT],
             ["--project", PROJECT, INVITE],
             ["--project", PROJECT, INVITE, "--email", "a@example.com"],
+            ["--project", PROJECT, "--prompt-email=a@example.com", *job],
             ["--project", PROJECT, INVITE, "--", "--help"],
             # A job's parser reads both as -h.
             ["--project", PROJECT, INVITE, "--", "-help"],
@@ -401,21 +402,30 @@ class WithSecrets(WithoutSecrets):
         return self.destroys
 
 
+def a_broken_pipe() -> TextIO:
+    """Closing it writes again what could not be, as Python does when it exits."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    return open(writer, "w")
+
+
 class DriveTest(unittest.TestCase):
     def setUp(self) -> None:
         # An output shown is destroyed with these ignored.
         for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             self.addCleanup(signal.signal, number, signal.getsignal(number))
 
-    def driven(self, cloud: WithoutSecrets, *resume: str) -> tuple[int, str, str]:
+    def driven(
+        self, cloud: WithoutSecrets, *resume: str, stdout: TextIO | None = None
+    ) -> tuple[int, str, str]:
         own = ["--resume", cloud.run.name, *resume] if resume else [cloud.run.job, "--", "--x"]
         options, arguments = parse(["--project", PROJECT, *own])
         with (
-            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stdout(stdout or io.StringIO()) as out,
             contextlib.redirect_stderr(io.StringIO()) as err,
         ):
             code = drive(cloud, options, arguments)
-        return code, out.getvalue(), err.getvalue()
+        return code, "" if stdout else out.getvalue(), err.getvalue()
 
     def test_a_job_without_output_never_uses_the_secret(self) -> None:
         for job in (job for job, event in JOBS.items() if event is None):
@@ -463,18 +473,19 @@ class DriveTest(unittest.TestCase):
             self.assertEqual(main(), EXIT_NOT_STARTED)
         run = a_run()
         own = {"execution_id": run.name, "command": "invite-admin"}
-        cloud = WithSecrets(run, payload=own)
-        options, arguments = parse(["--project", PROJECT, "--resume", run.name, "--version", "7"])
-        reader, writer = os.pipe()
-        os.close(reader)
-        # Closing it writes again what could not be, as Python does when it exits.
-        with (
-            open(writer, "w") as out,
-            contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
-            self.assertEqual(drive(cloud, options, arguments), EXIT_UNKNOWN)
-        self.assertEqual(cloud.used, ["access 7", "destroy 7", "list"])
+        for destroys, code in ((True, EXIT_UNKNOWN), (False, EXIT_NOT_DESTROYED)):
+            cloud = WithSecrets(run, payload=own, destroys=destroys)
+            with self.subTest(code=code), a_broken_pipe() as out:
+                ended, _, err = self.driven(cloud, "--version", "7", stdout=out)
+                self.assertEqual((ended, cloud.used), (code, ["access 7", "destroy 7", "list"]))
+                self.assertEqual("its output is lost" in err, destroys)
+                self.assertEqual("--version 7" in err, not destroys)
+
+    def test_ends_as_it_should_with_nobody_reading_what_it_says(self) -> None:
+        cloud = WithSecrets(a_run(succeeded=False), {"message": "settings.invalid"})
+        options, arguments = parse(["--project", PROJECT, INVITE, "--", "--x"])
+        with a_broken_pipe() as err, contextlib.redirect_stderr(err):
+            self.assertEqual(drive(cloud, options, arguments), EXIT_REFUSED)
 
     def test_a_fault_of_its_own_is_neither_a_refusal_nor_quoted(self) -> None:
         class Faulty(WithSecrets):

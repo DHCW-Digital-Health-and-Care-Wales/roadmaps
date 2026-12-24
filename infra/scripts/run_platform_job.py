@@ -17,8 +17,8 @@ It exits 0 when the job did its work, and otherwise:
     1    the job refused, and this run changed nothing
     2    nothing was started
     3    the outcome is not known, or the output was not read: follow what stderr says
-    4    the output was printed, but its version still has to be destroyed by hand
-    130  interrupted
+    4    the output's version still has to be destroyed: run the command on stderr
+    130  interrupted, which does not stop a job already started
 
 Standard library only, for Python 3.11 or later; its unit tests are
 infra/tests/test_run_platform_job.py.
@@ -40,7 +40,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
-from typing import Any, NoReturn
+from typing import Any, NoReturn, TextIO
 
 # Each job, and the event it logs once its output is in the secret: None for a job that
 # has no output, whose operator holds no right to the secret, so none is ever used.
@@ -172,19 +172,13 @@ class Outcome(Enum):
 # What is typed
 
 
-def matching(pattern: re.Pattern[str], what: str) -> Callable[[str], str]:
+def matching(pattern: re.Pattern[str]) -> Callable[[str], str]:
     def check(value: str) -> str:
         if pattern.fullmatch(value) is None:
-            raise argparse.ArgumentTypeError(f"not {what}")
+            raise ValueError
         return value
 
     return check
-
-
-def a_job(value: str) -> str:
-    if value not in JOBS:
-        raise argparse.ArgumentTypeError("not a platform operator job")
-    return value
 
 
 def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
@@ -196,9 +190,10 @@ def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
         usage="%(prog)s --project ID [--region REGION] [--prompt-email] JOB -- ARGUMENT...\n"
         "       %(prog)s --project ID [--region REGION] --resume EXECUTION [--version NUMBER]",
         allow_abbrev=False,
+        exit_on_error=False,
     )
-    parser.add_argument("--project", required=True, type=matching(PROJECT, "a project ID"))
-    parser.add_argument("--region", default="europe-west2", type=matching(REGION, "a region"))
+    parser.add_argument("--project", required=True, type=matching(PROJECT))
+    parser.add_argument("--region", default="europe-west2", type=matching(REGION))
     parser.add_argument(
         "--prompt-email",
         action="store_true",
@@ -207,19 +202,22 @@ def parse(argv: Sequence[str]) -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument(
         "--resume",
         metavar="EXECUTION",
-        type=matching(EXECUTION, "an execution's name"),
+        type=matching(EXECUTION),
         help="watch a run already started, and never start one",
     )
     parser.add_argument(
         "--version",
         metavar="NUMBER",
-        type=matching(VERSION, "a version's number"),
+        type=matching(VERSION),
         help="with --resume, the version of the secret to check for its output",
     )
-    parser.add_argument("job", nargs="?", type=a_job, metavar="JOB", help=", ".join(JOBS))
-    options, unknown = parser.parse_known_args(argv[:split])
+    parser.add_argument("job", nargs="?", choices=JOBS, metavar="JOB", help=", ".join(JOBS))
+    # Its own errors would quote what was typed, which may be a value whose `--` was left out.
+    try:
+        options, unknown = parser.parse_known_args(argv[:split])
+    except argparse.ArgumentError as error:
+        parser.error(f"{error.argument_name} is not given as it should be: see --help")
     if unknown:
-        # Not by name, as argparse would: one may be a value whose `--` was left out.
         parser.error("not an option here: the job's own arguments follow --")
     if options.resume is not None:
         if options.job or arguments or options.prompt_email:
@@ -254,7 +252,9 @@ def unusable(arguments: Sequence[str]) -> str | None:
 
 def prompted_email() -> list[str]:
     print("Email: ", end="", file=sys.stderr, flush=True)
-    email = sys.stdin.readline().strip()
+    email = ""
+    with contextlib.suppress(UnicodeDecodeError):
+        email = sys.stdin.readline().strip()
     if not email or not email.isprintable():
         raise StopError("That is not an email address. Nothing was started.", EXIT_NOT_STARTED)
     return ["--email", email]
@@ -613,8 +613,18 @@ class Cloud:
 
 def say(text: str) -> None:
     """To stderr, if anyone is still there to read it."""
-    with contextlib.suppress(OSError):
+    try:
         print(text, file=sys.stderr, flush=True)
+    except OSError:
+        discard(sys.stderr)
+
+
+def discard(stream: TextIO) -> None:
+    """Drops what a stream could not write.
+
+    Python would try it again as it exits, and fail with a code of its own.
+    """
+    os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
 
 
 def warn_of_leftovers(versions: Sequence[Version]) -> None:
@@ -662,24 +672,26 @@ def hand_over(cloud: Cloud, run: Run, version: str) -> int:
         return EXIT_UNKNOWN
     if not run.succeeded and run.job in DELIVERS_BEFORE_COMMIT:
         say("The run failed, and hands its link over before it commits: it may open nothing.")
-    code = 0 if run.succeeded else EXIT_UNKNOWN
     # From here nothing but a kill cuts this short: an output that is shown is destroyed.
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, signal.SIG_IGN)
+    printed = False
     try:
         print(json.dumps(output, ensure_ascii=True, indent=2), flush=True)
+        printed = True
     except OSError:
-        say("The output could not be printed, and is lost.")
-        code = EXIT_UNKNOWN
-        # Or Python fails to write it again as it exits, with a code of its own.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        say("The output could not be printed.")
+        discard(sys.stdout)
     finally:
         destroyed = cloud.destroy(version)
     if destroyed:
-        say(f"Destroyed version {version}.")
-        return code
+        say(f"Destroyed version {version}{'' if printed else ', so its output is lost'}.")
+        return 0 if run.succeeded and printed else EXIT_UNKNOWN
     say(f"Version {version} could not be destroyed. Destroy it now with:")
     say(f"  {cloud.destroy_command(version)}")
+    if not printed:
+        say("Or read it, which tries to destroy it again, with:")
+        say(f"  {cloud.resume_command(run.name, version)}")
     return EXIT_NOT_DESTROYED
 
 
@@ -762,15 +774,15 @@ def interrupt(*_: object) -> NoReturn:
 
 
 def main() -> int:
-    if sys.stdout is None or sys.stderr is None:
+    if None in (sys.stdin, sys.stdout, sys.stderr):
         # An output printed to a closed stdout would be destroyed unseen, with no error.
-        say("stdout and stderr must both be open. Nothing was started.")
+        say("stdin, stdout and stderr must all be open. Nothing was started.")
         return EXIT_NOT_STARTED
     options, arguments = parse(sys.argv[1:])
     if shutil.which("gcloud") is None:
         say("gcloud is not installed, or not on the PATH. Nothing was started.")
         return EXIT_NOT_STARTED
-    # As Ctrl-C does, so that an output already shown is still destroyed.
+    # As Ctrl-C does, so that a run cut short still says how to pick it up.
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, interrupt)
     return drive(Cloud(options.project, options.region), options, arguments)

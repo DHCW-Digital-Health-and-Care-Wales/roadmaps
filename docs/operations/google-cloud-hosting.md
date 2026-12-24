@@ -1479,39 +1479,39 @@ ticket. For the three jobs with an output, it also warns before and after the ru
 version still enabled, by number alone: someone's run may be going, or their output may have
 been left behind.
 
-| Exit code | What it means                                                                      |
-| --------- | ---------------------------------------------------------------------------------- |
-| `0`       | The job did its work, and any output was printed and destroyed                     |
-| `1`       | The job refused, and that run changed nothing                                      |
-| `2`       | Nothing was started                                                                |
-| `3`       | The outcome is not known, or the output was not read: [recover it](#recover-a-run) |
-| `4`       | The output was printed, but you must destroy its version with the command shown    |
-| `130`     | Interrupted                                                                        |
+| Exit code | What it means                                                                        |
+| --------- | ------------------------------------------------------------------------------------ |
+| `0`       | The job did its work, and any output was printed and destroyed                       |
+| `1`       | The job refused, and that run changed nothing                                        |
+| `2`       | Nothing was started                                                                  |
+| `3`       | The outcome is not known, or the output was not read: [recover it](#recover-a-run)   |
+| `4`       | The output's version still has to be destroyed: run the command shown                |
+| `130`     | Interrupted, which does not stop a job already started: [pick it up](#recover-a-run) |
 
 ### Read a refusal
 
 The script shows a refusal's codes and names, and never a value. `gcloud`'s own errors can
 quote one, so it gives only their status, such as `PERMISSION_DENIED`.
 
-| Shown                                          | What to do                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `platform.invalid_arguments`                   | Correct the options it names                                                                         |
-| `settings.invalid`                             | The job's own set-up is wrong. Stop, and check the last apply                                        |
-| `tenant.not_found`, `person.not_found`         | Check the tenant's slug, and the email address or ID. A lookup that finds nobody is still recorded   |
-| `tenant.slug_taken`                            | Choose another slug, unless your own earlier run took it                                             |
-| `invitation.already_pending`                   | Revoke the open invitation first, unless your own earlier run made it                                |
-| `invitation.none_open`, `identity.not_found`   | There is nothing to end, or your own earlier run ended it                                            |
-| `person.ambiguous`                             | More than one person matches. Look them up, then use `--person-id`                                   |
-| `identity.ambiguous`                           | They have several identities from that provider, and no job can choose one. Stop, and tell the owner |
-| `person.access_changed`                        | Their access changed meanwhile. Look them up, then try again                                         |
-| `identity.sole_remaining`                      | It is their only way in. Run the job that `instead` names                                            |
-| `platform.failed`, `execution.already_applied` | The change may have been made: [recover the run](#recover-a-run)                                     |
-| `platform.failed` with `OutputTooLargeError`   | The lookup was recorded, but its output was too large. Look each person up by `--person-id`          |
+| Shown                                          | What to do                                                                                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform.invalid_arguments`                   | Correct the options it names                                                                                                                       |
+| `settings.invalid`                             | The job's own set-up is wrong. Stop, and check the last apply                                                                                      |
+| `tenant.not_found`, `person.not_found`         | Check the tenant's slug, and the email address or ID. A lookup that finds nobody is still recorded                                                 |
+| `tenant.slug_taken`                            | Choose another slug, unless your own earlier run took it                                                                                           |
+| `invitation.already_pending`                   | Revoke the open invitation first, unless your own earlier run made it                                                                              |
+| `invitation.none_open`, `identity.not_found`   | There is nothing to end, or your own earlier run ended it                                                                                          |
+| `person.ambiguous`                             | More than one person matches. Look them up, then use `--person-id`                                                                                 |
+| `identity.ambiguous`                           | They have several identities from that provider, and no job can choose one. Stop, and tell the owner                                               |
+| `person.access_changed`                        | Their access changed meanwhile. Look them up, then try again                                                                                       |
+| `identity.sole_remaining`                      | It is their only way in. Run the job that `instead` names                                                                                          |
+| `platform.failed`, `execution.already_applied` | The change may have been made: [recover the run](#recover-a-run)                                                                                   |
+| `platform.failed` with `OutputTooLargeError`   | The lookup was recorded, but its output was too large. Ask the owner for the IDs in its platform audit log row, then look each up by `--person-id` |
 
 **A job can run twice when you asked once.** `gcloud` sends a request again if Google's
 answer is lost, and names only the last run. The second run cannot make the change again, but
 its refusal can hide that the first one worked. If a refusal surprises you, list the job's
-executions and resume the earlier one, if you are the one it was run by:
+executions and resume the earlier one, if you started it:
 
 ```sh
 gcloud run jobs executions list --project="$PROJECT_ID" --region="$REGION" --job="$JOB"

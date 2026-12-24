@@ -3,9 +3,12 @@ import { SHEET_ORGANISATIONS } from "../../scripts/sheet-lists"
 import { organisationDirectory } from "./organisations"
 import type { OrganisationRef, Roadmap } from "./types"
 
-const ref = (key: string, national = false): OrganisationRef => ({
+const ref = (
+  key: string,
+  { national = false, code = key.toUpperCase() } = {},
+): OrganisationRef => ({
   key,
-  code: key.toUpperCase(),
+  code,
   shortName: { en: `${key} short`, cy: "" },
   name: { en: `${key} name`, cy: "" },
   national,
@@ -44,18 +47,22 @@ describe("organisationDirectory", () => {
   it("lists each organisation once, built-in ones first in their group and the rest by code", () => {
     expect(
       listed(
-        [ref("pi"), ref("zzz"), ref("cavuhb")],
-        [ref("cavuhb"), ref("islands", true), ref("aaa")],
-        [ref("national", true), ref("cavuhb-2")],
+        [ref("pi"), ref("zzz", { code: "ALPHA" }), ref("cavuhb")],
+        [
+          ref("cavuhb"),
+          ref("islands", { national: true }),
+          ref("aaa", { code: "ZULU" }),
+        ],
+        [ref("national", { national: true }), ref("cavuhb-2")],
       ),
     ).toEqual([
       ["national", "all-wales"],
       ["islands", "all-wales"],
       ["cavuhb", "health-boards"],
       ["pi", "other-nhs-wales-bodies"],
-      ["aaa", "other-nhs-wales-bodies"],
-      ["cavuhb-2", "other-nhs-wales-bodies"],
       ["zzz", "other-nhs-wales-bodies"],
+      ["cavuhb-2", "other-nhs-wales-bodies"],
+      ["aaa", "other-nhs-wales-bodies"],
     ])
   })
 })

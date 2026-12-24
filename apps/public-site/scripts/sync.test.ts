@@ -15,6 +15,7 @@ import { organisationDirectory } from "../src/lib/organisations.ts"
 import { syncRoadmaps } from "./sync.ts"
 import {
   answer,
+  item,
   json,
   type LocalApi,
   roadmap,
@@ -62,18 +63,11 @@ describe("syncRoadmaps", () => {
     const naming = (slug: string, key: string, code: string) =>
       roadmap(slug, {
         items: [
-          {
-            title: text("Card"),
-            description: null,
-            expectedOutcome: null,
-            phase: null,
-            details: null,
-            placement: "now",
-            tags: [],
+          item("Card", {
             organisations: [
               { key, code, shortName: code, name: text(code), national: false },
             ],
-          },
+          }),
         ],
       })
     const improvement = naming("improvement", "pi", "P&I")

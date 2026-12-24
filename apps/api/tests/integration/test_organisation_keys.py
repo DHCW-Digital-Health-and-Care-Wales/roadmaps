@@ -14,7 +14,6 @@ from roadmaps_api.database_url import DatabaseMode
 from roadmaps_api.migrate import upgrade
 from roadmaps_api.models import ChangeSummary, Organisation
 from tests import harness
-from tools.seed.lists import NHS_WALES_ORGANISATIONS
 
 BEFORE: str = "0025_platform_person_control"
 TARGET: str = "0026_organisation_keys"
@@ -33,7 +32,22 @@ def before_keys() -> Iterator[str]:
 # Each tenant's codes, in `id` order, and the key each takes. Alpha's are the built-in ones,
 # whose keys are the ids the public site's filter already gives them.
 CODES = {
-    "alpha": tuple((built_in.code, built_in.key) for built_in in NHS_WALES_ORGANISATIONS),
+    "alpha": (
+        ("National", "national"),
+        ("ABUHB", "abuhb"),
+        ("BCUHB", "bcuhb"),
+        ("CAVUHB", "cavuhb"),
+        ("CTMUHB", "ctmuhb"),
+        ("HDUHB", "hduhb"),
+        ("PTHB", "pthb"),
+        ("SBUHB", "sbuhb"),
+        ("VUNHST", "vunhst"),
+        ("WAST", "wast"),
+        ("PHW", "phw"),
+        ("HEIW", "heiw"),
+        ("DHCW", "dhcw"),
+        ("P&I", "pi"),
+    ),
     "beta": (
         ("P&I", "pi"),
         ("PI", "pi-2"),
@@ -75,7 +89,7 @@ def test_the_migration_keys_each_tenant_s_organisations_by_their_code(before_key
     with harness.admin_session(before_keys) as session:
         assert dict(session.execute(select(Organisation.id, Organisation.key)).all()) == expected
         # The backfill is no lists write, and the table's guards are back on after it.
-        assert session.scalars(select(ChangeSummary)).all() == []
+        assert session.scalars(select(ChangeSummary.id)).all() == []
     with harness.admin(before_keys) as connection:
         [(forced, triggers_off)] = connection.execute(
             "SELECT c.relrowsecurity AND c.relforcerowsecurity,"

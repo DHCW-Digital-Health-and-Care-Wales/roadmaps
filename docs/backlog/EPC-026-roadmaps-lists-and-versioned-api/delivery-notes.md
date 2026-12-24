@@ -94,9 +94,10 @@ What agents delivering or reviewing this epic's stories need, beside
   either updates the vectors. The database does not hold it, so an import, a seed or a test
   can store such a name: a change form judges only a name that was changed, and a rename's
   `base` never takes the rule.
-- **A category or organisation is known outside the database by its `key`** (`DEF-065`):
-  its row is inserted with one, `roadmaps_app` can never update it, and the public site's
-  schema refuses a snapshot whose roadmaps give one key different content. A revision that
+- **The public read and the public site know a category or organisation by its `key`**
+  (`DEF-065`); the tenant API and the editor use its `id` and never see the key. A row is
+  inserted with one, `roadmaps_app` can never update it, and the site's schema refuses a
+  snapshot whose roadmaps give one key different content. A revision that
   replaces the lists sign-off or summary routine starts from
   `0026_organisation_keys.sql`, the latest copy of both.
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`

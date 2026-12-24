@@ -246,6 +246,9 @@ production data ahead of go-live
   delivers the `abbreviation` and `short_name` columns after `DEF-065`'s `key`. This chore
   now follows both: read D6's and S1's "after `DEF-065`" as after `STY-272`, and take the
   next free migration number then (`0025` is already used, so not `0023`).
+- **D8** (agent, 2026-12-24, `DEF-065`): replace the sign-off routine from its latest copy
+  (`0026_organisation_keys.sql`, or `STY-272`'s after it), not the `0015` copy _Measurement_
+  names, which holds no organisation `key`.
 
 ## Out of scope
 

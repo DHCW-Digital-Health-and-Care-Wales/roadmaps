@@ -1,11 +1,11 @@
 import type { RequestListener } from "node:http"
-import type { PublicRoadmapItemResponse } from "@roadmaps/api-types/public"
 import { afterEach, describe, expect, it } from "vitest"
 import { DEFAULT_COLOUR } from "../src/lib/types.ts"
 import { fetchApiRoadmaps, toSnapshot } from "./api-roadmaps.ts"
 import { validateSnapshot } from "./roadmap-schema.ts"
 import {
   answer,
+  item,
   json,
   type LocalApi,
   roadmap,
@@ -30,21 +30,6 @@ const national = {
   name: text("All Wales (national)", "Cymru gyfan (cenedlaethol)"),
   national: true,
 }
-
-const item = (
-  title: string,
-  extra: Partial<PublicRoadmapItemResponse> = {},
-): PublicRoadmapItemResponse => ({
-  title: text(title),
-  description: null,
-  expectedOutcome: null,
-  phase: null,
-  details: null,
-  placement: "now",
-  tags: [],
-  organisations: [],
-  ...extra,
-})
 
 describe("toSnapshot", () => {
   it("maps a roadmap's meta, with its family's colour", () => {

@@ -303,7 +303,9 @@ None.
 - **S2, a seeded organisation that isn't built in** (agent): the seeder gives Cwm Aur's and
   Glan Môr's own ones keyed words (`ca-acute`), where the migration's backfill of the same
   code gives `caacute`. Only a local or `dev` database seeded earlier holds the second.
-- **S5** is delivered for `key` alone, as D8 and D9 say.
+- **S5** is delivered for `key` alone, as D8 and D9 say. `ADR-017` takes its own
+  `DEF-065 amendments` section, as the ADR format asks, rather than an edit to _STY-157
+  amendments_.
 
 ### Shared contract changes
 

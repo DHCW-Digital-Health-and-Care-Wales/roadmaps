@@ -7,6 +7,7 @@ import { createServer, type RequestListener } from "node:http"
 import type { AddressInfo } from "node:net"
 import type {
   LocalisedTextResponse,
+  PublicRoadmapItemResponse,
   PublicRoadmapResponse,
   PublicRoadmapsResponse,
 } from "@roadmaps/api-types/public"
@@ -15,6 +16,22 @@ export const text = (
   en: string,
   cy: string | null = null,
 ): LocalisedTextResponse => ({ en, cy })
+
+/** A card under Now with no optional field set, `extra` laid over it. */
+export const item = (
+  title: string,
+  extra: Partial<PublicRoadmapItemResponse> = {},
+): PublicRoadmapItemResponse => ({
+  title: text(title),
+  description: null,
+  expectedOutcome: null,
+  phase: null,
+  details: null,
+  placement: "now",
+  tags: [],
+  organisations: [],
+  ...extra,
+})
 
 /** A published roadmap with no optional field set, `extra` laid over it. */
 export const roadmap = (

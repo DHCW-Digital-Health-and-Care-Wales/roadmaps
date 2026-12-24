@@ -616,6 +616,11 @@ def test_an_invalid_request_is_refused_without_echoing_it(
         ),
         (send(rename, category_id=SUBMITTED), ["path", "categoryId"], "uuid_parsing"),
         (
+            client.post(CATEGORIES, headers=no_key, json=_new_category()),
+            ["header", "Idempotency-Key"],
+            "missing",
+        ),
+        (
             client.patch(f"{CATEGORIES}/{env.category}", headers=no_key, json=rename),
             ["header", "Idempotency-Key"],
             "missing",

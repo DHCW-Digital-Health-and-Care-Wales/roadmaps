@@ -1134,6 +1134,9 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectAccessible(page, theme)
 
+      // Where focus goes differs by no theme.
+      if (theme !== "light") return
+
       // The last of the roadmap's own hands focus on to the first of the others.
       await own.last().focus()
       await page.keyboard.press("Tab")

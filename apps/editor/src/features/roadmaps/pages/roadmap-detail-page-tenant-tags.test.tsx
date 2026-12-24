@@ -17,7 +17,6 @@ import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { type Deferred, deferred } from "@/test/deferred"
@@ -70,9 +69,6 @@ const ITEMS: RoadmapItem[] = [
 
 interface PageOptions {
   tags?: RoadmapTag[]
-  items?: RoadmapItem[]
-  canEdit?: boolean
-  language?: Language
   /** In place of reading `tags`. */
   listTags?: RoadmapRepository["listTags"]
 }
@@ -80,17 +76,13 @@ interface PageOptions {
 /** The roadmap's page in API mode, with no private edits. */
 async function renderPage({
   tags = tagsOf("Patients", "Waiting lists", "Appointments", "Carers"),
-  items = ITEMS,
-  canEdit = true,
-  language = "en",
   listTags,
 }: PageOptions = {}) {
   const user = userEvent.setup()
   const scratch = createControlledScratchRepository()
-  const roadmap = { ...ROADMAP, canEdit, canPublish: canEdit }
   const repository = createInMemoryRoadmapRepository(
-    [roadmap],
-    { [roadmap.id]: items },
+    [ROADMAP],
+    { [ROADMAP.id]: ITEMS },
     { tags },
   )
   const reads = vi.spyOn(repository, "listTags")
@@ -101,19 +93,16 @@ async function renderPage({
     authState: apiConnected(createTestApiSession()),
     repository,
     scratchRepositoryFor: () => scratch.repository,
-    language,
   })
   await main().findByRole("heading", { level: 3, name: "Book appointments" })
-  if (canEdit) {
-    await waitFor(() => {
-      expect(scratch.reads).toHaveLength(1)
-    })
-    await act(async () => {
-      scratch.reads[0]?.control.resolve({ status: "absent" })
-      await Promise.resolve()
-    })
-  }
-  return { ...rendered, user, scratch, roadmap, repository, reads }
+  await waitFor(() => {
+    expect(scratch.reads).toHaveLength(1)
+  })
+  await act(async () => {
+    scratch.reads[0]?.control.resolve({ status: "absent" })
+    await Promise.resolve()
+  })
+  return { ...rendered, user, scratch, reads }
 }
 
 /** Opens the item dialog and its Tags field: the dialog, and the field's group. */
@@ -185,7 +174,7 @@ async function saveAnEdit(
 }
 
 describe("Suggesting the organisation's tags in API mode (STY-253 S1)", () => {
-  it("offers the roadmap's tags, then the organisation's others, adding one as it is spelt", async () => {
+  it("offers the roadmap's tags, then the organisation's others, each in the spelling in use", async () => {
     const { user } = await renderPage()
     const { field } = await openTags(user)
 
@@ -208,58 +197,15 @@ describe("Suggesting the organisation's tags in API mode (STY-253 S1)", () => {
     expect(
       field.getByRole("button", { name: "Rename Waiting lists" }),
     ).toBeVisible()
-  })
 
-  it("says that new capitals alone keep the spelling in use (D6)", async () => {
-    const { user } = await renderPage()
-    const { field } = await openTags(user)
-    await field.findByRole("list", { name: OTHERS })
-
+    // New capitals alone keep the spelling in use, which is said too (D6).
     await user.click(field.getByRole("button", { name: "Rename Patients" }))
     const name = field.getByRole("textbox", { name: "Rename Patients" })
     await user.clear(name)
     await user.type(name, "PATIENTS{Enter}")
-
     expect(field.getByRole("status")).toHaveTextContent(
       "Set to “Patients”, the spelling already in use.",
     )
-  })
-
-  it("shows ten others and how many more there are (D4)", async () => {
-    const { user } = await renderPage({
-      tags: tagsOf(
-        ...Array.from({ length: 12 }, (_, at) => `Shared ${String(at)}`),
-      ),
-    })
-    const { field } = await openTags(user)
-
-    expect(
-      await field.findByText("2 more. Type to narrow the list."),
-    ).toBeVisible()
-    expect(offeredUnder(field, OTHERS)).toHaveLength(10)
-    await user.type(addField(field), "shared 1")
-    expect(offeredUnder(field, OTHERS)).toEqual([
-      "Add Shared 1",
-      "Add Shared 10",
-      "Add Shared 11",
-    ])
-    expect(field.queryByText(/more\. Type/)).toBeNull()
-  })
-
-  it("offers nothing, and says nothing, where no tag is in use", async () => {
-    const { user, reads } = await renderPage({
-      tags: [],
-      items: [itemWith("Book appointments", "0190f1c2-0000-7000-8000-0a1")],
-    })
-    const { field } = await openTags(user)
-    await waitFor(() => {
-      expect(reads).toHaveBeenCalledOnce()
-    })
-    await user.type(addField(field), "zzz")
-
-    expect(field.queryByText(ELSEWHERE)).toBeNull()
-    expect(field.queryByText(OTHERS)).toBeNull()
-    expect(field.queryByText(/No other tag matches/)).toBeNull()
   })
 
   it("offers the roadmap's tags while the others are read, and says none matches only then (D4)", async () => {
@@ -295,47 +241,6 @@ describe("Suggesting the organisation's tags in API mode (STY-253 S1)", () => {
     await waitFor(() => {
       expect(main().getByText("1 private edit")).toBeVisible()
     })
-  })
-
-  it("moves focus to the next offer across both groups, but back to Add a tag from narrowed ones (D6)", async () => {
-    const { user } = await renderPage()
-    const { field } = await openTags(user)
-    await field.findByRole("list", { name: OTHERS })
-
-    await user.click(
-      field.getByRole("button", { name: "Add Clinic staff, on 1 other item" }),
-    )
-    expect(
-      field.getByRole("button", { name: "Add Waiting lists" }),
-    ).toHaveFocus()
-
-    await user.type(addField(field), "car")
-    await user.click(field.getByRole("button", { name: "Add Carers" }))
-    expect(addField(field)).toHaveFocus()
-    expect(addField(field)).toHaveValue("")
-  })
-
-  it("is Welsh on the Welsh interface, marking the tags alone as English (S2)", async () => {
-    const { user } = await renderPage({
-      language: "cy",
-      tags: tagsOf(
-        ...Array.from({ length: 11 }, (_, at) => `Shared ${String(at)}`),
-      ),
-    })
-    const form = await openEditItemDialog(user, "Book appointments", "cy")
-    await user.click(form.getByRole("button", { name: "Newid tagiau" }))
-
-    const list = await form.findByRole("list", {
-      name: "Tagiau eraill sy'n cael eu defnyddio",
-    })
-    const offer = within(list).getByRole("button", {
-      name: "Ychwanegu Shared 0",
-    })
-    expect(offer).not.toHaveAttribute("lang")
-    expect(within(offer).getByText("Shared 0")).toHaveAttribute("lang", "en")
-    expect(
-      form.getByText("1 arall. Teipiwch i gyfyngu'r rhestr."),
-    ).toBeVisible()
   })
 })
 
@@ -384,19 +289,12 @@ describe("When the organisation's tags are read (STY-253 D6)", () => {
     expect(reads).toHaveBeenCalledOnce()
   })
 
-  it("never reads them for a member who may not edit the roadmap", async () => {
-    const { reads } = await renderPage({ canEdit: false })
-
-    expect(main().queryByRole("button", { name: /^Edit / })).toBeNull()
-    expect(reads).not.toHaveBeenCalled()
-  })
-
   it("reads them again after a Save, dropping a read that began before it", async () => {
     const { held, listTags } = heldReads()
     const page = await renderPage({ listTags })
 
     // The dialog that starts the read closes, and the Save commits, before it answers.
-    await saveAnEdit(page, saved(page.roadmap))
+    await saveAnEdit(page, saved(ROADMAP))
     await main().findByText("Saved to shared draft")
     expect(held).toHaveLength(1)
     await act(async () => {

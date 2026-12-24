@@ -1,7 +1,7 @@
 import {
   zCategoriesResponse,
   zFamiliesResponse,
-  zListTagsApiV1TenantsTenantSlugTagsGetResponse,
+  zTagsResponse,
   zLocalisedTextResponse,
   zOrganisationsResponse,
   zRoadmapFamilyResponse,
@@ -167,11 +167,9 @@ export async function listTags(
   { http, tenantPath }: TenantApiContext,
   { signal }: RepositoryReadOptions = {},
 ): Promise<RoadmapTag[]> {
-  const { tags } = await http.get(
-    `${tenantPath}/tags`,
-    zListTagsApiV1TenantsTenantSlugTagsGetResponse,
-    { signal },
-  )
+  const { tags } = await http.get(`${tenantPath}/tags`, zTagsResponse, {
+    signal,
+  })
   return tags.map(toRoadmapTag)
 }
 

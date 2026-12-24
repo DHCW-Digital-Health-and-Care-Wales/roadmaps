@@ -732,6 +732,10 @@ describe("GoogleSheetsRoadmapRepository", () => {
       const requests = serveLists()
 
       await expect(httpRepository().listTags()).resolves.toBeNull()
+      const reason = new Error("Left the page")
+      await expect(
+        httpRepository().listTags({ signal: AbortSignal.abort(reason) }),
+      ).rejects.toBe(reason)
 
       expect(requests).toEqual([])
     })

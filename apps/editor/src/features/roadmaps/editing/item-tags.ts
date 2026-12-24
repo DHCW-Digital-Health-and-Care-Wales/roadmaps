@@ -13,7 +13,7 @@ import { searchKey } from "../navigation/narrow-roadmaps"
 
 /** A tag the roadmap's other items carry, and how many of them carry it. */
 export interface TagInUse {
-  /** In the spelling most of them use. */
+  /** In the spelling most of them use, or the tenant's (`tenantTagChoices`). */
   readonly tag: string
   readonly count: number
 }
@@ -27,6 +27,14 @@ interface SearchedTag {
 /** The tenant's tags by `keyOf`, each in its own spelling, in the order to offer them. */
 export type TenantTags = ReadonlyMap<string, SearchedTag>
 
+/** What is known of the tenant's tags. */
+export interface TenantTagsRead {
+  /** Empty until read, or when they can't be. */
+  readonly tenant: TenantTags
+  /** Whether they are not being read, so there are no more to come. */
+  readonly settled: boolean
+}
+
 /** The tags a Tags field offers, and takes its spellings from. */
 export type TagChoices =
   | {
@@ -34,18 +42,14 @@ export type TagChoices =
       readonly scope: "roadmap"
       readonly inUse: readonly TagInUse[]
     }
-  | {
+  | ({
       /** API mode (STY-253): those, in the tenant's spelling, and the tenant's own. */
       readonly scope: "tenant"
       readonly inUse: readonly (TagInUse & SearchedTag)[]
-      /** Empty until read, or when they can't be. */
-      readonly tenant: TenantTags
-      /** Whether the tenant's tags are not being read, so there are no more to come. */
-      readonly settled: boolean
-    }
+    } & TenantTagsRead)
 
 /** What a Tags field offers for the text typed in it. */
-export interface TagOffers {
+export interface OfferedTags {
   /** Those the roadmap's other items carry. */
   readonly elsewhere: readonly TagInUse[]
   /** The tenant's others, at most `OTHER_TAGS_SHOWN`. */
@@ -172,16 +176,13 @@ export function indexTenantTags(
   return index
 }
 
-const NOT_READ: TenantTags = new Map()
-
 /**
  * API mode's choices: `inUse`, each in the tenant's spelling where it has the tag, as a
  * save would keep it, whatever another item's unsaved edit wrote (STY-253 D3).
  */
 export function tenantTagChoices(
   inUse: readonly TagInUse[],
-  tenant: TenantTags = NOT_READ,
-  settled: boolean,
+  { tenant, settled }: TenantTagsRead,
 ): TagChoices {
   return {
     scope: "tenant",
@@ -203,7 +204,7 @@ export function tagOffers(
   choices: TagChoices,
   tags: readonly string[],
   text: string,
-): TagOffers {
+): OfferedTags {
   if (choices.scope === "roadmap") {
     const elsewhere = offeredTags(choices.inUse, tags, text)
     return {

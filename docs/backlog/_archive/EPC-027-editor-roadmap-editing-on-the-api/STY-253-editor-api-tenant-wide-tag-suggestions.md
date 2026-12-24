@@ -253,10 +253,16 @@ may not hold is still quarantined, checked before anything is collapsed.
 - **The query runs whenever the dialog is open to an editor, in Google Sheets mode too**,
   where `listTags` answers `null` with no request (D6). What the field shows is gated on the
   sign-in mode alone.
-- **That `resolveTags` leaves the cached tags alone is held by a failed write's case** in
-  `use-roadmap-write-scope.test.tsx`: tags are resolved before a Save commits, and only a
-  write that landed marks the list stale.
-- **The page's cases are in a suite of their own**, `roadmap-detail-page-tenant-tags.test.tsx`.
+- **`resolveTags` never marks the cached tags stale itself; the Save's settlement does**,
+  after any answer that isn't an error (`error === null`, D6). So a Save refused for a tag,
+  or for a co-lead's change, has the list read again too, which is harmless and may show why.
+  A Save that failed leaves it alone (`use-roadmap-write-scope.test.tsx`).
+- **An unconfirmed Save found to have landed while another roadmap's page is open doesn't
+  refresh the tags**, as D6's trigger is on the roadmap's own page. The unconfirmed answer has
+  already done so once, and at worst a new tag goes unsuggested until the list is a minute
+  old; typed, it is still matched on Save.
+- **The page's cases are in a suite of their own**, `roadmap-detail-page-tenant-tags.test.tsx`,
+  and what the field alone shows is in `tags-field.test.tsx`.
   `roadmap-detail-page-tags.test.tsx`, which holds Google Sheets mode, is unchanged and passes.
 
 ### Contract for dependents
@@ -276,7 +282,7 @@ Paths are from `apps/editor/src/features/roadmaps/`.
 
 Paths are from `apps/editor/`, but for the importer's.
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `src/features/roadmaps/editing/item-tags.test.ts`; `src/features/roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx`; `src/features/roadmaps/hooks/use-roadmap-write-scope.test.tsx`; `src/infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `apps/api/tests/sheets_import/test_validate.py`; before/after screenshots in the PR |
-| S2 ✅    | `tests/e2e/full-stack/tag-suggestions.spec.ts`; `tests/e2e/api/accessibility.spec.ts`; the isolation, Google Sheets and Welsh cases of `roadmap-detail-page-tenant-tags.test.tsx`; `src/features/roadmaps/pages/roadmap-detail-page-tags.test.tsx`; `src/infrastructure/google-sheets/google-sheets-roadmap-repository.test.ts`                        |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `src/features/roadmaps/editing/item-tags.test.ts` and `tags-field.test.tsx`; `src/features/roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx`; `src/features/roadmaps/hooks/use-roadmap-write-scope.test.tsx`; `src/infrastructure/roadmaps-api/api-roadmap-repository-lists.test.ts`; `apps/api/tests/sheets_import/test_validate.py`; before/after screenshots in the PR |
+| S2 ✅    | `tests/e2e/full-stack/tag-suggestions.spec.ts`; `tests/e2e/api/accessibility.spec.ts`; the isolation and Google Sheets cases of `roadmap-detail-page-tenant-tags.test.tsx`; the Welsh case of `tags-field.test.tsx`; `src/features/roadmaps/pages/roadmap-detail-page-tags.test.tsx`; `src/infrastructure/google-sheets/google-sheets-roadmap-repository.test.ts`                |

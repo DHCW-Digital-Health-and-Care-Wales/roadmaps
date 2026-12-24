@@ -229,7 +229,7 @@ export function useItemDialog({
       organisations,
       tagChoices:
         mode === "api"
-          ? tenantTagChoices(inUse, tenantTags.data, !tenantTags.isFetching)
+          ? tenantTagChoices(inUse, tenantTags)
           : { scope: "roadmap" as const, inUse },
     }
     if (opening.form === "add") {

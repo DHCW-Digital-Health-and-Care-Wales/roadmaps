@@ -244,8 +244,11 @@ export class GoogleSheetsRoadmapRepository implements RoadmapRepository {
   }
 
   /** None, asking nothing: a spreadsheet's tags are text on each item, with no list. */
-  listTags(): Promise<null> {
-    return Promise.resolve(null)
+  listTags(options: RepositoryReadOptions = {}): Promise<null> {
+    return Promise.resolve().then(() => {
+      options.signal?.throwIfAborted()
+      return null
+    })
   }
 
   /**

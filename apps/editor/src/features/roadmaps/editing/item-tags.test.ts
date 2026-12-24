@@ -238,7 +238,11 @@ describe("a tenant's tags (STY-253)", () => {
     tenant: string[],
     itemTags: string[][] = [],
     settled = true,
-  ) => tenantTagChoices(tagsInUse(itemTags), tenantOf(...tenant), settled)
+  ) =>
+    tenantTagChoices(tagsInUse(itemTags), {
+      tenant: tenantOf(...tenant),
+      settled,
+    })
   const NOTHING = { elsewhere: [], others: [], moreOthers: 0 }
 
   it("offers the roadmap's tags, then the tenant's others in its order, none twice nor on the item (S1)", () => {

@@ -1012,6 +1012,10 @@ export type RoadmapCategoryResponse = {
      */
     id: string;
     name: LocalisedTextResponse;
+    /**
+     * Retiredat
+     */
+    retiredAt: string | null;
 };
 
 /**
@@ -1097,6 +1101,10 @@ export type RoadmapOrganisationResponse = {
      * National
      */
     national: boolean;
+    /**
+     * Retiredat
+     */
+    retiredAt: string | null;
     shortName: LocalisedTextResponse;
 };
 
@@ -2423,9 +2431,23 @@ export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetData = {
     path: {
         tenantSlug: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Includeretired
+         */
+        includeRetired?: boolean;
+    };
     url: '/api/v1/tenants/{tenantSlug}/categories';
 };
+
+export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetError = ListCategoriesApiV1TenantsTenantSlugCategoriesGetErrors[keyof ListCategoriesApiV1TenantsTenantSlugCategoriesGetErrors];
 
 export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses = {
     /**
@@ -2505,6 +2527,80 @@ export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchRespons
 };
 
 export type ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse = ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses[keyof ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses];
+
+export type ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Categoryid
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories/{categoryId}/reinstate';
+};
+
+export type ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostError = ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostErrors[keyof ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostErrors];
+
+export type ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapCategoryResponse;
+};
+
+export type ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponse = ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponses[keyof ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponses];
+
+export type RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Categoryid
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories/{categoryId}/retire';
+};
+
+export type RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostError = RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostErrors[keyof RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostErrors];
+
+export type RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapCategoryResponse;
+};
+
+export type RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponse = RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponses[keyof RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponses];
 
 export type GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetData = {
     body?: never;
@@ -2878,9 +2974,23 @@ export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
     path: {
         tenantSlug: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Includeretired
+         */
+        includeRetired?: boolean;
+    };
     url: '/api/v1/tenants/{tenantSlug}/organisations';
 };
+
+export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetError = ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetErrors[keyof ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetErrors];
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses = {
     /**
@@ -2960,6 +3070,80 @@ export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdP
 };
 
 export type ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse = ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses[keyof ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses];
+
+export type ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Organisationid
+         */
+        organisationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/reinstate';
+};
+
+export type ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostError = ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostErrors[keyof ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostErrors];
+
+export type ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapOrganisationResponse;
+};
+
+export type ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponse = ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponses[keyof ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponses];
+
+export type RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Organisationid
+         */
+        organisationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/retire';
+};
+
+export type RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostError = RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostErrors[keyof RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostErrors];
+
+export type RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapOrganisationResponse;
+};
+
+export type RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponse = RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponses[keyof RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponses];
 
 export type GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetData = {
     body?: never;

@@ -1,13 +1,15 @@
 """The tenant's families, categories and organisations: the choices any member reads.
 
-Families and categories are STY-128 S1's; organisations STY-131 S1's. A tag's answer is
-shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
+Families and categories are STY-128 S1's; organisations STY-131 S1's. The categories and
+organisations can be read with the retired ones, which carry a `retiredAt` (STY-244 S3). A
+tag's answer is shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
 """
 
-from typing import Self
+from datetime import datetime
+from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import model_validator
 from pydantic_core import PydanticCustomError
 
@@ -44,6 +46,7 @@ class RoadmapFamilyResponse(ApiResponseModel):
 class RoadmapCategoryResponse(ApiResponseModel):
     id: UUID
     name: LocalisedTextResponse
+    retired_at: datetime | None
 
 
 class RoadmapTagResponse(ApiResponseModel):
@@ -57,6 +60,7 @@ class RoadmapOrganisationResponse(ApiResponseModel):
     short_name: LocalisedTextResponse
     name: LocalisedTextResponse
     national: bool
+    retired_at: datetime | None
 
 
 class ListEntryUsageResponse(ApiResponseModel):
@@ -80,6 +84,12 @@ class CategoriesResponse(ApiResponseModel):
 
 class OrganisationsResponse(ApiResponseModel):
     organisations: list[RoadmapOrganisationResponse]
+
+
+class ListEntriesQuery(ApiRequestModel):
+    """Which entries to list: the active ones, unless the retired are asked for too."""
+
+    include_retired: bool = False
 
 
 class ListEntryChangeRequest(ApiRequestModel):
@@ -110,7 +120,9 @@ def name_change(change: ListNameChange) -> ListFieldChange[LocalisedText]:
 
 
 def category_response(category: RoadmapCategory) -> RoadmapCategoryResponse:
-    return RoadmapCategoryResponse(id=category.id, name=localised(category.name))
+    return RoadmapCategoryResponse(
+        id=category.id, name=localised(category.name), retired_at=category.retired_at
+    )
 
 
 def tag_response(tag: RoadmapTag) -> RoadmapTagResponse:
@@ -124,6 +136,7 @@ def organisation_response(organisation: RoadmapOrganisation) -> RoadmapOrganisat
         short_name=localised(organisation.short_name),
         name=localised(organisation.name),
         national=organisation.national,
+        retired_at=organisation.retired_at,
     )
 
 
@@ -136,18 +149,23 @@ def list_families(tenant: CurrentTenant, lists: ListsSvc) -> FamiliesResponse:
 
 
 @router.get("/categories", dependencies=[tenant_member()])
-def list_categories(tenant: CurrentTenant, lists: ListsSvc) -> CategoriesResponse:
-    """Returns the tenant's active categories, by English name."""
-    return CategoriesResponse(
-        categories=[category_response(category) for category in lists.list_categories(tenant)]
-    )
+def list_categories(
+    tenant: CurrentTenant, lists: ListsSvc, query: Annotated[ListEntriesQuery, Query()]
+) -> CategoriesResponse:
+    """Returns the tenant's active categories, or its retired ones too, by English name."""
+    categories = lists.list_categories(tenant, include_retired=query.include_retired)
+    return CategoriesResponse(categories=[category_response(category) for category in categories])
 
 
 @router.get("/organisations", dependencies=[tenant_member()])
-def list_organisations(tenant: CurrentTenant, lists: ListsSvc) -> OrganisationsResponse:
-    """Returns the tenant's active organisations, national first, then by English name."""
+def list_organisations(
+    tenant: CurrentTenant, lists: ListsSvc, query: Annotated[ListEntriesQuery, Query()]
+) -> OrganisationsResponse:
+    """Returns the tenant's active organisations, or its retired ones too.
+
+    National first, then by English name.
+    """
+    organisations = lists.list_organisations(tenant, include_retired=query.include_retired)
     return OrganisationsResponse(
-        organisations=[
-            organisation_response(organisation) for organisation in lists.list_organisations(tenant)
-        ]
+        organisations=[organisation_response(organisation) for organisation in organisations]
     )

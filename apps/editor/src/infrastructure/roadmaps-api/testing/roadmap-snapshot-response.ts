@@ -26,6 +26,7 @@ export function createTestSnapshotRoadmapResponse(
     category: {
       id: "019b0000-0000-7000-8000-000000000201",
       name: { en: "Public facing", cy: "Ar gyfer y cyhoedd" },
+      retiredAt: null,
     },
     ...overrides,
   }
@@ -64,6 +65,7 @@ export function createTestSnapshotItemResponse(
         shortName: { en: "All Wales", cy: "Cymru gyfan" },
         name: { en: "All Wales", cy: "Cymru Gyfan" },
         national: true,
+        retiredAt: null,
       },
     ],
     details: null,

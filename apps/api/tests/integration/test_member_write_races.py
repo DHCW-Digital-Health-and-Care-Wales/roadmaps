@@ -10,12 +10,11 @@ committed and at least one enabled Admin survives: going themselves, the second 
 
 import uuid
 from collections.abc import Callable, Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Final
 
 import pytest
-from sqlalchemy import Connection, Engine, create_engine, select
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey, TenantContext
@@ -24,7 +23,7 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import ChangeSet, Membership, Person, Role
 from roadmaps_api.services.members import MembersService
 from tests import harness, seeding
-from tests.support import before_first, resolved_as, until_a_lock_waits
+from tests.support import queue_behind, resolved_as
 
 type Write = Callable[[MembersService, TenantContext, uuid.UUID, uuid.UUID], object]
 
@@ -192,26 +191,17 @@ def test_two_admins_racing_leave_one_enabled_admin(  # noqa: PLR0913, PLR0917
     first_target, second_target = (
         (env.first, env.second) if targets == "themselves" else (env.second, env.first)
     )
-    queued: list[Future[object]] = []
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    _, queued = queue_behind(
+        engine,
+        worker_database,
+        "sign_off_access_change_set",
+        lambda: writes[first_write](service, first_caller, uuid.uuid4(), first_target),
+        lambda: writes[second_write](service, second_caller, uuid.uuid4(), second_target),
+    )
 
-        def start_second(_connection: Connection) -> None:
-            future = pool.submit(
-                writes[second_write], service, second_caller, uuid.uuid4(), second_target
-            )
-            queued.append(future)
-            until_a_lock_waits(
-                worker_database,
-                future,
-                failure="the second write never waited for the access lock",
-            )
-
-        with before_first(engine, "sign_off_access_change_set", start_second) as triggered:
-            writes[first_write](service, first_caller, uuid.uuid4(), first_target)
-        assert triggered
-        with pytest.raises(ApiError) as refused:
-            queued[0].result(timeout=20.0)
+    with pytest.raises(ApiError) as refused:
+        queued.result()
 
     # Going themselves, the second's own write decides; after each other, the first's.
     decided_by = second_write if targets == "themselves" else first_write

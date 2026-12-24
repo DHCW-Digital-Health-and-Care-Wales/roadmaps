@@ -2,8 +2,8 @@
 
 Families and categories group a roadmap; organisations are those an item is for, and tags
 mark it. Read, and written (families STY-132, categories STY-242, organisations STY-243,
-tags STY-144), under tenant-scoped row-level security. Never ends a transaction (ADR-017
-_Layering_).
+their retirement STY-244, tags STY-144), under tenant-scoped row-level security. Never
+ends a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Collection, Sequence
@@ -25,18 +25,20 @@ class TenantListsRepository:
 
     def active_families(self) -> Sequence[Family]:
         """The families not retired, by English name, ignoring case and outer spaces."""
-        return self._active(Family)
+        return self._by_name(Family, include_retired=False)
 
-    def active_categories(self) -> Sequence[Category]:
-        """The categories not retired, by English name, ignoring case and outer spaces."""
-        return self._active(Category)
+    def categories(self, *, include_retired: bool) -> Sequence[Category]:
+        """The categories, by English name, ignoring case and outer spaces."""
+        return self._by_name(Category, include_retired=include_retired)
 
-    def active_organisations(self) -> Sequence[Organisation]:
-        """The organisations not retired, national first, then by English name.
+    def organisations(self, *, include_retired: bool) -> Sequence[Organisation]:
+        """The organisations, national first, then by English name.
 
         The name is compared ignoring case and outer spaces, as a family's is.
         """
-        return self._active(Organisation, Organisation.national.desc())
+        return self._by_name(
+            Organisation, Organisation.national.desc(), include_retired=include_retired
+        )
 
     def count(self, model: type[Family | Category | Organisation | Tag]) -> int:
         """How many entries the tenant's list of `model` holds, active and retired."""
@@ -256,15 +258,30 @@ class TenantListsRepository:
         """Locks those of the organisations that are active until the transaction ends."""
         return self._lock_all_active(Organisation, organisation_ids)
 
-    def _active[Entry: (Family, Category, Organisation)](
-        self, model: type[Entry], *leading_order: ColumnElement[bool]
+    def set_retired(self, entry: Category | Organisation, *, retired: bool) -> None:
+        """Retires the entry now, or reinstates it, in the transaction's open lists change set.
+
+        `retired_at` is read back, so the entry holds the time its history does.
+        """
+        entry.retired_at = func.now() if retired else None
+        entry.updated_at = func.now()
+        self._session.flush()
+        self._session.refresh(entry, ["retired_at"])
+
+    def _by_name[Entry: (Family, Category, Organisation)](
+        self,
+        model: type[Entry],
+        *leading_order: ColumnElement[bool],
+        include_retired: bool,
     ) -> Sequence[Entry]:
         # The folded name is unique in a tenant, so `id` only makes the order total.
         statement = (
             select(model)
-            .where(model.tenant_id == self._tenant_id, model.retired_at.is_(None))
+            .where(model.tenant_id == self._tenant_id)
             .order_by(*leading_order, func.lower(func.btrim(model.name_en)), model.id)
         )
+        if not include_retired:
+            statement = statement.where(model.retired_at.is_(None))
         return self._session.scalars(statement).all()
 
     def _lock_active(self, model: type[Family | Category], entry_id: UUID) -> bool:

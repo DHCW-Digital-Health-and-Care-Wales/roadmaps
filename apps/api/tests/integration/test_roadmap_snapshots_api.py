@@ -715,6 +715,7 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
             "category": {
                 "id": str(community_id),
                 "name": {"en": "Community care", "cy": None},
+                "retiredAt": iso_utc(SEED_TIME),
             },
             "statusLabel": {"en": "Live", "cy": "Byw"},
             "productLead": "A Product Lead",
@@ -755,6 +756,7 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                         "shortName": {"en": "z9 short", "cy": None},
                         "name": {"en": "All Wales renamed", "cy": None},
                         "national": True,
+                        "retiredAt": None,
                     },
                     {
                         "id": str(retired_org_id),
@@ -762,6 +764,7 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                         "shortName": {"en": "old short", "cy": None},
                         "name": {"en": "old organisation", "cy": None},
                         "national": False,
+                        "retiredAt": iso_utc(SEED_TIME),
                     },
                 ],
             },
@@ -815,7 +818,6 @@ def test_every_member_reads_single_snapshot_with_resolved_current_lists_and_orde
             assert email not in res.text
         assert JOB_ACTOR_REF not in res.text
         assert "personId" not in res.text
-        assert "retired" not in res.text.lower()
         assert not [stmt for stmt in statements if "identities" in stmt]
         assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
 

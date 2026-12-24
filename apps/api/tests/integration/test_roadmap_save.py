@@ -10,10 +10,11 @@ route answers. The route, its wire contract and the role matrix are `STY-154`'s.
 
 import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from typing import Any
 
 import psycopg
@@ -52,7 +53,9 @@ from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ITEMS,
     SCRATCH_MAX_LINKS,
 )
+from roadmaps_api.services.categories import CategoriesService
 from roadmaps_api.services.lists import RoadmapTag
+from roadmaps_api.services.organisations import OrganisationsService
 from roadmaps_api.services.roadmap_save import (
     PublishMode,
     RoadmapSaveConflictError,
@@ -65,6 +68,7 @@ from roadmaps_api.services.roadmap_save import (
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import (
     ChoicesNotListedError,
+    NewRoadmap,
     RoadmapItemEntry,
     RoadmapsService,
     RoadmapSummary,
@@ -89,7 +93,13 @@ from tests.roadmap_saves import (
     seed_save_fixture,
 )
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
-from tests.support import Lines, after_first, before_first, until_a_lock_waits
+from tests.support import (
+    Lines,
+    after_first,
+    before_first,
+    queue_behind,
+    until_a_lock_waits,
+)
 
 
 @pytest.fixture
@@ -1094,7 +1104,7 @@ def test_a_newly_chosen_entry_not_listed_refuses_the_whole_save(
     assert _scratch_version(worker_database, env, "lead") == version
 
 
-def test_entries_retired_since_they_were_chosen_are_kept_by_a_save(
+def test_entries_retired_since_they_were_chosen_are_kept_until_a_save_lets_them_go(
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
@@ -1131,13 +1141,210 @@ def test_entries_retired_since_they_were_chosen_are_kept_by_a_save(
 
     saved = _save(lead, env.roadmap, version)
 
-    assert (saved.family and saved.family.id, saved.category and saved.category.id) == (
-        env.entry("family"),
-        env.entry("category"),
-    )
+    assert saved.family
+    assert saved.family.id == env.entry("family")
+    assert saved.category
+    assert (saved.category.id, saved.category.retired_at) == (env.entry("category"), SEED_TIME)
     first = _entries(sessions, env)[env.item("first")]
     assert [tag.id for tag in first.tags] == [env.entry("tag"), env.entry("new_tag")]
     assert first.organisation_ids == (env.entry("organisation"),)
+
+    def choosing(category: tuple[Any, Any], organisations: tuple[Any, Any]) -> uuid.UUID:
+        fields = {"organisationIds": edit(*organisations)}
+        edits = {
+            "roadmap": {"categoryId": edit(*category)},
+            "items": [{"itemId": str(env.item("first")), "fields": fields}],
+        }
+        return put_scratch(lead, env.roadmap, edits)
+
+    # Let go of, neither is a choice any longer (STY-244 S2).
+    category_id, organisation_ids = str(env.entry("category")), ids(env.entry("organisation"))
+    let_go = _save(lead, env.roadmap, choosing((category_id, None), (organisation_ids, [])))
+
+    assert let_go.category is None
+    assert _entries(sessions, env)[env.item("first")].organisation_ids == ()
+    with pytest.raises(ChoicesNotListedError) as refused:
+        _save(lead, env.roadmap, choosing((None, category_id), ([], organisation_ids)))
+    assert refused.value.unlisted == UnlistedChoices(
+        fields=("categoryId",),
+        items=(
+            UnlistedItemChoices(
+                env.item("first"), tag_ids=(), organisation_ids=(env.entry("organisation"),)
+            ),
+        ),
+    )
+
+
+# STY-244 S2: a category or organisation retired while a roadmap write newly chooses it.
+
+type PreparedWrite = Callable[[TenantContext, SaveFixture], Callable[[], RoadmapSummary]]
+
+
+def _creating(lead: TenantContext, env: SaveFixture) -> Callable[[], RoadmapSummary]:
+    roadmap = NewRoadmap(
+        id=uuid.uuid7(),
+        short_name="Raced",
+        title=LocalisedText(en="Raced", cy=None),
+        family_id=None,
+        category_id=env.entry("new_category"),
+        product_lead=None,
+    )
+    return lambda: RoadmapsService().create_roadmap(
+        lead, idempotency_key=uuid.uuid4(), roadmap=roadmap
+    )
+
+
+def _saving(
+    lead: TenantContext, env: SaveFixture, publish: PublishMode = PublishMode.NONE
+) -> Callable[[], RoadmapSummary]:
+    organisation, new_organisation = env.entry("organisation"), env.entry("new_organisation")
+    edits = {
+        "roadmap": {"categoryId": edit(str(env.entry("category")), str(env.entry("new_category")))},
+        "items": [
+            {
+                "itemId": str(env.item("first")),
+                "fields": {
+                    "organisationIds": edit(ids(organisation), ids(organisation, new_organisation))
+                },
+            }
+        ],
+    }
+    version = put_scratch(lead, env.roadmap, edits)
+    return lambda: _save(lead, env.roadmap, version, publish=publish)
+
+
+# Each write, and the entry it newly chooses that is retired meanwhile.
+retirement_races = pytest.mark.parametrize(
+    ("prepare", "model"),
+    [
+        (_creating, Category),
+        (_saving, Category),
+        (partial(_saving, publish=PublishMode.ALWAYS), Organisation),
+    ],
+    ids=[
+        "create, category",
+        "save, category",
+        "save and publish, organisation",
+    ],
+)
+
+
+class _RetirementFailedError(Exception):
+    """Ends a retirement's transaction before it commits."""
+
+
+@dataclass(frozen=True)
+class RetirementRace:
+    """A retirement of the new category or organisation, and a write that chooses it."""
+
+    engine: Engine
+    database: str
+    env: SaveFixture
+    admin: TenantContext
+    model: type[Category | Organisation]
+
+    @property
+    def entry(self) -> uuid.UUID:
+        name = "new_category" if self.model is Category else "new_organisation"
+        return self.env.entry(name)
+
+    def retire(self) -> None:
+        key = uuid.uuid4()
+        if self.model is Category:
+            CategoriesService().set_category_retired(
+                self.admin, idempotency_key=key, category_id=self.entry, retired=True
+            )
+        else:
+            OrganisationsService().set_organisation_retired(
+                self.admin, idempotency_key=key, organisation_id=self.entry, retired=True
+            )
+
+    def queue(
+        self, holding: str, first: Callable[[], object], second: Callable[[], object]
+    ) -> Future[object]:
+        return queue_behind(self.engine, self.database, holding, first, second)[1]
+
+    def retire_rolling_back(self) -> None:
+        def fail(_connection: Connection) -> None:
+            raise _RetirementFailedError
+
+        with (
+            before_first(self.engine, "sign_off_lists_change_set", fail),
+            pytest.raises(_RetirementFailedError),
+        ):
+            self.retire()
+
+    def outcome(self) -> tuple[bool, int]:
+        """Whether the entry is retired, and how many roadmaps or items have it."""
+        with harness.admin_session(self.database) as session:
+            retired = session.get_one(self.model, self.entry).retired_at is not None
+        if self.model is Category:
+            return retired, harness.count_rows(
+                self.database, Roadmap, Roadmap.category_id == self.entry
+            )
+        return retired, harness.count_rows(
+            self.database, ItemOrganisation, ItemOrganisation.organisation_id == self.entry
+        )
+
+
+@pytest.fixture
+def retirement_race(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    save_env: SaveFixture,
+    worker_database: str,
+    model: type[Category | Organisation],
+) -> RetirementRace:
+    admin = as_caller(sessions, save_env, "admin", ADMIN)
+    return RetirementRace(engine, worker_database, save_env, admin, model)
+
+
+@retirement_races
+def test_a_write_queued_behind_the_retirement_of_what_it_chooses_is_refused(
+    sessions: sessionmaker[Session], retirement_race: RetirementRace, prepare: PreparedWrite
+) -> None:
+    race, env = retirement_race, retirement_race.env
+    write = prepare(as_caller(sessions, env, "lead"), env)
+
+    written = race.queue("sign_off_lists_change_set", race.retire, write)
+
+    refused = written.exception()
+    assert isinstance(refused, ChoicesNotListedError)
+    unlisted_item = UnlistedItemChoices(
+        env.item("first"), tag_ids=(), organisation_ids=(race.entry,)
+    )
+    assert refused.unlisted == (
+        UnlistedChoices(fields=("categoryId",), items=())
+        if race.model is Category
+        else UnlistedChoices(fields=(), items=(unlisted_item,))
+    )
+    assert race.outcome() == (True, 0)
+
+
+@retirement_races
+def test_a_write_queued_behind_a_retirement_that_rolls_back_is_made(
+    sessions: sessionmaker[Session], retirement_race: RetirementRace, prepare: PreparedWrite
+) -> None:
+    race = retirement_race
+    write = prepare(as_caller(sessions, race.env, "lead"), race.env)
+
+    written = race.queue("sign_off_lists_change_set", race.retire_rolling_back, write)
+
+    written.result()
+    assert race.outcome() == (False, 1)
+
+
+@retirement_races
+def test_a_retirement_queued_behind_a_write_that_chose_the_entry_leaves_it_there(
+    sessions: sessionmaker[Session], retirement_race: RetirementRace, prepare: PreparedWrite
+) -> None:
+    race = retirement_race
+    write = prepare(as_caller(sessions, race.env, "lead"), race.env)
+
+    retired = race.queue("sign_off_roadmap_change_set", write, race.retire)
+
+    retired.result()
+    assert race.outcome() == (True, 1)
 
 
 # S2: a new item's id held elsewhere (TM-40).

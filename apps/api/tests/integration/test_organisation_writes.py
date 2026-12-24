@@ -260,7 +260,7 @@ def test_an_admin_adds_an_organisation_in_a_signed_off_lists_change_set(
         "name": pair("NHS Wales Partnerships", "Partneriaethau"),
         "national": True,
     }
-    assert answer(response) == (201, {"id": organisation_id, **kept})
+    assert answer(response) == (201, {"id": organisation_id, **kept, "retiredAt": None})
     assert "location" not in response.headers
     organisation = _organisation(worker_database, organisation_id)
     assert (organisation.tenant_id, organisation.key, organisation.retired_at) == (
@@ -382,7 +382,7 @@ def test_a_tenant_adds_organisations_to_its_limit_retired_ones_counted_and_no_fu
     replay = send(last, key=key)
 
     assert answer(refused) == LIMIT_REACHED
-    assert answer(replay) == (201, last)
+    assert answer(replay) == (201, last | {"retiredAt": None})
     assert written(worker_database, env.alpha, Organisation) == before
     # Past its limit, as an import may leave it, an organisation is still changed.
     monkeypatch.setattr(organisations_service, "MAX_ORGANISATIONS", 2)
@@ -414,7 +414,7 @@ def test_an_admin_changes_every_field_and_the_key_is_kept(
 
     response = send(_edit(**changed), change=env.heiw)
 
-    assert answer(response) == (200, {"id": str(env.heiw), **changed})
+    assert answer(response) == (200, {"id": str(env.heiw), **changed, "retiredAt": None})
     organisation = _organisation(worker_database, env.heiw)
     assert organisation.key == "heiw"
     assert organisation.updated_at > SEED_TIME
@@ -448,7 +448,10 @@ def test_an_abbreviation_is_cleared_and_given_again(
     ):
         response = send({"abbreviation": {"base": base, "value": value}}, change=env.heiw)
 
-        assert answer(response) == (200, {"id": str(env.heiw), **HEIW, "abbreviation": value})
+        assert answer(response) == (
+            200,
+            {"id": str(env.heiw), **HEIW, "abbreviation": value, "retiredAt": None},
+        )
         change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
         # A field not given is hashed as none, unlike one cleared.
         assert change_set.request_hash == canonical_hash(
@@ -514,7 +517,7 @@ def test_a_replay_answers_the_organisation_as_it_is_now_until_it_is_retired(
             answer(send(change, change=organisation_id, key=change_key)),
         )
 
-    now = body | {"name": pair("Changed since")}
+    now = body | {"name": pair("Changed since"), "retiredAt": None}
     assert replays() == ((201, now), (200, now))
     assert written(worker_database, env.alpha, Organisation) == before
     # The key replays only on the organisation it changed.
@@ -530,7 +533,7 @@ def test_a_change_refused_or_already_made_keeps_nothing(
 ) -> None:
     plain = _stored(worker_database, env.alpha, "plain")
     before = written(worker_database, env.alpha, Organisation)
-    unchanged = (200, {"id": str(env.heiw), **HEIW})
+    unchanged = (200, {"id": str(env.heiw), **HEIW, "retiredAt": None})
     stale = {
         "abbreviation": {"base": None, "value": pair("NEW")},
         "shortName": {"base": pair("Stale short"), "value": pair("New short")},

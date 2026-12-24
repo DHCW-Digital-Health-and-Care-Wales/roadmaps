@@ -36,6 +36,7 @@ export function createTestRoadmapResponse(
     category: {
       id: "5b0f1c2a-1d2e-4f30-8a41-000000000002",
       name: { en: "Public Health & Apps", cy: null },
+      retiredAt: null,
     },
     statusLabel: { en: "Live", cy: "Byw" },
     productLead: "Ffion Morgan",

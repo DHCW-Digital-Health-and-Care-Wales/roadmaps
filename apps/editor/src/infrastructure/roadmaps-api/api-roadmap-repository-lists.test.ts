@@ -29,10 +29,12 @@ const CATEGORIES = [
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
     name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+    retiredAt: null,
   },
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000022",
     name: { en: "GP & Community Services", cy: null },
+    retiredAt: null,
   },
 ]
 const ORGANISATIONS = [
@@ -42,6 +44,7 @@ const ORGANISATIONS = [
     shortName: { en: "All Wales", cy: "Cymru gyfan" },
     name: { en: "All Wales", cy: "Cymru gyfan" },
     national: true,
+    retiredAt: null,
   },
   {
     id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
@@ -49,6 +52,7 @@ const ORGANISATIONS = [
     shortName: { en: "Cardiff and Vale", cy: "Caerdydd a’r Fro" },
     name: { en: "Cardiff and Vale University Health Board", cy: null },
     national: false,
+    retiredAt: null,
   },
 ]
 

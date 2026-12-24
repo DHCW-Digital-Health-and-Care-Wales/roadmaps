@@ -209,6 +209,7 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "category": {
                     "id": str(list_env.category_a),
                     "name": {"en": "GP & Community Services", "cy": None},
+                    "retiredAt": None,
                 },
                 "statusLabel": {"en": "Live", "cy": "Byw"},
                 "productLead": "Rhian Jones",

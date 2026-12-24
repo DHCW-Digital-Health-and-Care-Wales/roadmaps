@@ -1,11 +1,12 @@
 """Service for `POST …/categories`, `PATCH …/categories/{categoryId}` and its usage (STY-242).
 
-Adds a category, or renames one, in one transaction that opens and signs off a `'lists'`
-change set, as `services/families.py` does a family. A category also has a key and a
-position, given it once here and never sent: the public site knows and orders it by them.
+Adds a category, renames one, or retires or reinstates one (STY-244), in one transaction
+that opens and signs off a `'lists'` change set, as `services/families.py` does a family. A
+category also has a key and a position, given it once here and never sent: the public site
+knows and orders it by them.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Final
 from uuid import UUID
 
@@ -28,6 +29,7 @@ from roadmaps_api.services.list_changes import (
     on_the_wire,
     open_lists_change,
     refuse_conflicts,
+    set_retired,
 )
 from roadmaps_api.services.lists import RoadmapCategory, category_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
@@ -84,7 +86,7 @@ CATEGORY_CONFLICTS: Final[ConflictCodes] = {
 
 
 class CategoriesService:
-    """Adds and changes a tenant's categories, for holders of `lists:edit` (ADR-019)."""
+    """Adds, changes and retires a tenant's categories, for holders of `lists:edit` (ADR-019)."""
 
     def add_category(
         self, tenant: TenantContext, *, idempotency_key: UUID, category: NewCategory
@@ -112,7 +114,7 @@ class CategoriesService:
             lists.add_category(category.id, key=key, name=category.name)
             change_sets.sign_off(opened.change_set_id)
             session.commit()
-            return RoadmapCategory(id=category.id, name=category.name)
+            return RoadmapCategory(id=category.id, name=category.name, retired_at=None)
 
     def change_category(
         self, tenant: TenantContext, *, idempotency_key: UUID, change: CategoryChange
@@ -134,7 +136,7 @@ class CategoriesService:
             if opened.is_replay:
                 return current
             refuse_conflicts(ErrorCode.CATEGORY_CONFLICT, {"name": (change.name, current.name)})
-            changed = RoadmapCategory(id=current.id, name=change.name.value)
+            changed = replace(current, name=change.name.value)
             if changed == current:
                 session.rollback()
                 return current
@@ -142,6 +144,20 @@ class CategoriesService:
             change_sets.sign_off(opened.change_set_id)
             session.commit()
             return changed
+
+    def set_category_retired(
+        self, tenant: TenantContext, *, idempotency_key: UUID, category_id: UUID, retired: bool
+    ) -> RoadmapCategory:
+        """Retires a category, or reinstates it in its place, its name and key kept (S1)."""
+        return set_retired(
+            tenant,
+            idempotency_key=idempotency_key,
+            kind="category",
+            entry_id=category_id,
+            find=TenantListsRepository.category,
+            entry=category_entry,
+            retired=retired,
+        )
 
     def category_usage(self, tenant: TenantContext, category_id: UUID) -> ListEntryUsage:
         """The roadmaps that use the tenant's category, active or retired (S4).

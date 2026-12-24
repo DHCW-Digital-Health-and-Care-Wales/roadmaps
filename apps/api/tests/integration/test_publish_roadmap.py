@@ -619,9 +619,53 @@ def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_ent
     assert pub.status_code == 200, pub.text
     served = next(r for r in pub.json()["roadmaps"] if r["slug"] == "retired-lists-rm")
     assert served["family"]["name"]["en"] == "Legacy Family"
-    assert served["category"]["name"]["en"] == "Legacy Category"
+    # Shown as an active one is: the public read says nothing of retirement.
+    assert served["category"] == {
+        "key": "legacy-category",
+        "name": {"en": "Legacy Category", "cy": None},
+        "position": 1,
+    }
     assert [t["name"]["en"] for t in served["items"][0]["tags"]] == ["Legacy Tag"]
-    assert [o["key"] for o in served["items"][0]["organisations"]] == ["leg"]
+    assert served["items"][0]["organisations"] == [
+        {
+            "key": "leg",
+            "abbreviation": {"en": "LEG", "cy": None},
+            "shortName": {"en": "LEG short", "cy": None},
+            "name": {"en": "LEG organisation", "cy": None},
+            "national": False,
+        }
+    ]
+
+
+def test_a_list_entry_is_retired_without_waiting_for_a_publish_in_progress(
+    app: FastAPI, client: TestClient, post: Post, env: PublishFixture, worker_database: str
+) -> None:
+    """STY-244 S2: a publish chooses no list entry, so it holds none against a retirement."""
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.alpha, "lists"):
+            category_id = seeding.category(session, env.alpha, "Nursing").id
+        roadmap_id = seeding.roadmap(session, env.alpha, "nursing", category_id=category_id).id
+        snapshot_id = seeding.snapshot_at(session, roadmap_id, 1)
+        session.commit()
+    retired: list[httpx2.Response] = []
+
+    def retire(_connection: Connection) -> None:
+        headers = _as(app, env.admin, json_headers=False)
+        retired.append(
+            client.post(
+                f"/api/v1/tenants/alpha/categories/{category_id}/retire",
+                headers=headers | {"Idempotency-Key": str(uuid.uuid4())},
+            )
+        )
+
+    with before_first(app.state.engine, "sign_off_roadmap_change_set", retire):
+        published = post(
+            "publish", roadmap_id, snapshot_id=snapshot_id, expected_published_snapshot_id=None
+        )
+
+    assert [answer.status_code for answer in retired] == [200]
+    assert retired[0].json()["retiredAt"] is not None
+    assert published.status_code == 200, published.text
 
 
 # S2: unpublishing ends the active publication and stores optional note.

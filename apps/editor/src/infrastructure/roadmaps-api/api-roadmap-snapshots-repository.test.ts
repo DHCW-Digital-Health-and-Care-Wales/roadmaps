@@ -39,6 +39,7 @@ describe("ApiRoadmapSnapshotsRepository", () => {
       shortName: { en: "Retired Board", cy: null },
       name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
       national: false,
+      retiredAt: "2026-12-01T10:00:00Z",
     }
     const allWales = {
       id: "019b0000-0000-7000-8000-000000004001",
@@ -46,6 +47,7 @@ describe("ApiRoadmapSnapshotsRepository", () => {
       shortName: { en: "All Wales", cy: "Cymru gyfan" },
       name: { en: "All Wales", cy: "Cymru Gyfan" },
       national: true,
+      retiredAt: null,
     }
     const payload = createTestSnapshotDetailResponse({
       id: SNAPSHOT_UUID,
@@ -66,6 +68,7 @@ describe("ApiRoadmapSnapshotsRepository", () => {
         category: {
           id: "019b0000-0000-7000-8000-000000000299",
           name: { en: "Retired Category", cy: "Categori wedi ymddeol" },
+          retiredAt: "2026-12-01T10:00:00Z",
         },
       }),
       items: [

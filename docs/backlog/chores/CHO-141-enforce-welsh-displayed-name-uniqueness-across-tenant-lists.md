@@ -50,7 +50,7 @@ _Scenarios replace the open questions once Q1–Q2 are grilled._
   - (a) All four tenant lists (`families`, `categories`, `organisations`, `tags`) via
     `_tenant_list_table_args` (recommended) — one uniform rule across every tenant list,
     preventing ambiguous Welsh dropdowns, filters and tag chips once Welsh names can be
-    edited (`STY-242`, `STY-243`, `STY-248`, `IDA-005`).
+    edited (`STY-242`, `STY-243`, `STY-274`, `IDA-005`).
   - (b) Only the three Admin-curated reference lists (`families`, `categories`,
     `organisations`), leaving `tags` English-matched only — avoids touching `POST /tags`
     while tags are English-only, at the cost of a split rule if Welsh tags are added later.
@@ -69,6 +69,6 @@ _Scenarios replace the open questions once Q1–Q2 are grilled._
 
 ## Out of scope
 
-- Organisation abbreviation uniqueness ([DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)).
+- Organisation abbreviation uniqueness ([STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)).
 - NFC/NFD composed-vs-decomposed accent normalisation and collation-independent `lower()`
   on non-ASCII names (separate repo-wide text-normalisation concern).

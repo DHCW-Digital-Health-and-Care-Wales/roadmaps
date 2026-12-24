@@ -1,10 +1,10 @@
 # CHO-134: Keep tag history in change summaries rather than `'lists'` snapshots
 
-- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`, freezing `DEF-065`'s final organisation shape once), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment after `DEF-065` and ahead of `CHO-082` (D1–D6)
+- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`, freezing `STY-272`'s final organisation shape once), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment after `STY-272` and ahead of `CHO-082` (D1–D7)
 - **Type**: Chore + Docs
 - **Area**: API + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard — delivers `organisations.key`, `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
+- **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done), [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard — delivers `organisations.key`), [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard — delivers `abbreviation_{en,cy}` and `short_name_{en,cy}` ahead of `schema_version = 4` so v4 freezes the final shape once with no v5 bump)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
@@ -241,6 +241,11 @@ production data ahead of go-live
   bilingual `short_name_{en,cy}`, and `CHO-134` then takes the next upgrade-only
   migration revision after `DEF-065` (e.g. `0023_<slug>`) to define `schema_version = 4`
   once with those final organisation columns and zero throwaway v5 bump.
+- **D7** (owner, 2026-12-24, refine-sizing 1a): `DEF-065` is split by size, so
+  [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
+  delivers the `abbreviation` and `short_name` columns after `DEF-065`'s `key`. This chore
+  now follows both: read D6's and S1's "after `DEF-065`" as after `STY-272`, and take the
+  next free migration number then (`0025` is already used, so not `0023`).
 
 ## Out of scope
 

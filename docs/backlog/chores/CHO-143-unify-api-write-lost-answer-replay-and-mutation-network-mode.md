@@ -89,6 +89,7 @@ Audited at `fd50a82f8`:
 ## Decisions
 
 - **D1** (owner, 2026-12-23, `STY-245` grilling R1 #1a & R2 #1a, with Opus): Unify every idempotent change-set API write in `apps/editor/` onto one replay-allowlist `settleWrite` helper (over `sendReplayingOnce`) and set `defaultOptions.mutations = { networkMode: "always" }` once in `createQueryClient()`, delivered as a dedicated prerequisite chore ahead of `STY-248` (with zero API dependency, so it can also land ahead of `CHO-082` and `STY-242` before they touch `lists.ts`). Supersedes `STY-134` D4 and `STY-129`'s re-read rule, amends `STY-168` D6 for truncated-2xx single replay, accepts the offline `WriteHold` outcome on API-mode `addFamily`/`addRoadmap` over silent delayed sends, and documents the two justified tenant-write exceptions (`PUT`/`DELETE …/scratch` and `POST /tags`).
+- **D2** (owner, 2026-12-24, refine-sizing 4a): keep this chore whole. If delivery outgrows one reviewable diff, land S1, S3 and S2's lists, members and assignments first, then move roadmap saves and publication (`ApiRoadmapScratchRepository`, `publish-snapshot.ts`) onto the helper in a second PR.
 
 ## Out of scope
 

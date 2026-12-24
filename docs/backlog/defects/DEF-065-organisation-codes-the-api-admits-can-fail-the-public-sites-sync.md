@@ -1,18 +1,16 @@
 # DEF-065: Organisation codes the API admits can fail the public site's sync
 
-- **Status**: Proposed — add immutable `organisations.key`, rename `code` to optional
-  bilingual `abbreviation` (with per-language displayed `en`/`cy` uniqueness), promote
-  `short_name` to bilingual and refactor `apps/public-site` to `org.key` ahead of
-  `CHO-134` (D1–D5)
+- **Status**: Proposed — add immutable `organisations.key` and key `apps/public-site` on
+  it; abbreviations and short names split to `STY-272` (owner, 2026-12-24, D8)
 - **Severity**: Low today, higher once organisations can be written — two organisations
   the API holds as different, such as `P&I` and `PI`, fail every API sync of the tenant,
   take-downs included; no route writes an organisation yet, so only a seed or the database
-  can make them. Hard prerequisite of `STY-243`, sequenced ahead of `CHO-134` so v4
+  can make them. Hard prerequisite of `STY-272`, and both land ahead of `CHO-134` so v4
   `'lists'` snapshots freeze the final organisation shape once
-- **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
+- **Area**: API + Infrastructure + Features/UI + E2E + Docs
 - **Epic**: standalone
 - **Depends on**: none
-- **Binding ADRs**: ADR-002, ADR-008, ADR-014, ADR-015, ADR-017
+- **Binding ADRs**: ADR-002, ADR-014, ADR-015, ADR-017
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -28,11 +26,10 @@ included, until one code changes.
 Because there is no production data yet, done refactors organisation identity cleanly
 rather than adding cross-runtime Unicode folding indexes: every organisation gains an
 immutable ASCII `key` (matching categories and roadmap slugs) that drives public-site
-filter URLs, built-in grouping and snapshot references; `code` is replaced everywhere by
-an optional bilingual `abbreviation` (free to hold Welsh characters, with equal English
-and Welsh displayed uniqueness, and `null` for All Wales); and `shortName` is promoted to
-bilingual English and Welsh in the same pass, aligning the 14 built-in NHS Wales
-organisations and keeping Google Sheets mode working with zero spreadsheet changes.
+filter URLs, built-in grouping and snapshot references, with Google Sheets mode working
+unchanged. That alone lets both organisations sync. Replacing `code` with an optional
+bilingual `abbreviation` and making short names bilingual follow in
+[STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md).
 
 ## Reproduce
 
@@ -142,93 +139,9 @@ into `apps/public-site` (in API or Google Sheets mode)
   then by `sheetValue`); `apps/public-site/e2e/fixtures/roadmaps.json` and tests are
   updated so `scripts/ci/deploy-install-check.sh` passes
 
-### S3: `organisations.code` becomes optional bilingual `abbreviation` with equal English and Welsh displayed uniqueness
-
-**Given** the same upgrade-only migration, API responses, `apps/public-site` and
-`apps/editor`
-**When** organisations are stored, read and displayed in English and Welsh
-**Then**:
-
-- `public.organisations` drops `code` (`uq_organisations_tenant_id_code_key`,
-  `code_non_blank`, `code_max_length`) and adds nullable `abbreviation_en` and
-  `abbreviation_cy` (`text NULL`), reusing `_optional_bilingual_checks({"abbreviation": 32})`
-  in `models.py` (`abbreviation_en IS NULL OR btrim(abbreviation_en) <> ''`,
-  `abbreviation_cy IS NULL OR (abbreviation_en IS NOT NULL AND btrim(abbreviation_cy) <> '')`,
-  each `<= 32` code points, full Unicode including Welsh diacritics)
-- Existing local/dev rows backfill `abbreviation_en = NULL` where
-  `lower(btrim(code)) = 'national'`, else `btrim(code)`, and `abbreviation_cy = NULL`
-  before `code` is dropped
-- Two partial unique indexes reserve displayed abbreviations across active and retired
-  rows (`ADR-015` Option 31), treating Welsh equally with English (a single organisation
-  may hold identical English and Welsh abbreviations or omit Welsh, while no two
-  organisations in a tenant can display the same abbreviation on English or Welsh screens):
-  - `uq_organisations_tenant_id_abbreviation_en_key`:
-    `UNIQUE (tenant_id, lower(btrim(abbreviation_en))) WHERE abbreviation_en IS NOT NULL`
-  - `uq_organisations_tenant_id_abbreviation_cy_key`:
-    `UNIQUE (tenant_id, lower(btrim(coalesce(abbreviation_cy, abbreviation_en)))) WHERE abbreviation_en IS NOT NULL`
-- `roadmaps_app` holds column-scoped `UPDATE` on `abbreviation_en` and `abbreviation_cy`
-  (replacing `code`), and `roadmaps_history_definer` holds `SELECT (abbreviation_en, abbreviation_cy)`
-- Wire and domain models: `RoadmapOrganisationResponse` and `PublicOrganisationResponse`
-  expose `abbreviation: LocalisedTextResponse | None` (`{ en, cy } | null`, replacing
-  `code`); `apps/public-site`'s `OrganisationRef` uses `abbreviation: nonEmpty.optional()`
-  (`cy: ""` when absent, matching `outcome` and `phase` in `roadmap-schema.ts`);
-  `apps/editor`'s `Organisation` uses `abbreviation: LocalisedText | null`
-- All Wales (`key: "national"`) carries `abbreviation: null` everywhere (removing the
-  Sheets-only `"National"` token from the domain); `org-filter-disclosure.tsx`,
-  `OrganisationsSection` and `ItemForm` branch on whether an abbreviation is present
-  (never on `o.national`) using `copywriter`-reviewed English and Welsh labels with and
-  without parentheses
-- Built-in Welsh abbreviations (`abbreviation_cy`) are populated in `tools/seed/lists.py`,
-  `sheets_import/lists.py`, `sheet-lists.ts` and `built-in-organisations.ts` **only**
-  where the PR cites an official Welsh-language NHS Wales source (e.g. `AaGIC` for HEIW
-  and `IGDC` for DHCW once cited; `null` for All Wales and any body without an official
-  citation), with every populated Welsh value flagged for `ADR-008`'s pre-launch fluent
-  Welsh speaker review
-- Sheets-only `RoadmapItem.unknownOrganisationCodes` and its `{{codes}}` i18n placeholder
-  are renamed to `unknownOrganisations` / `{{entries}}`
-- `ADR-008` `<option>` exception is honoured and recorded: HTML `<option>` elements
-  (`org-filter-disclosure.tsx`) and editor option labels carry one `lang` attribute
-  following the name/short name, while everywhere else in the editor uses `<ContentText>` /
-  `content()` so English fallbacks on Welsh screens carry `lang="en"`
-
-### S4: `organisations.short_name` becomes bilingual (`short_name_en`, `short_name_cy`) and unifies built-in NHS Wales names
-
-**Given** the same upgrade-only migration, `sheets_import`, `apps/public-site` and
-`apps/editor`
-**When** organisation short names are stored, imported, read and rendered in English and
-Welsh
-**Then**:
-
-- `public.organisations` replaces `short_name` with `short_name_en text NOT NULL`
-  (`btrim(short_name_en) <> ''`, `char_length(short_name_en) <= 100`) and
-  `short_name_cy text NULL` (`short_name_cy IS NULL OR btrim(short_name_cy) <> ''`,
-  `char_length(short_name_cy) <= 100`), updating `roadmaps_app` `UPDATE` and
-  `roadmaps_history_definer` `SELECT` column grants
-- `RoadmapOrganisationResponse` and `PublicOrganisationResponse` expose
-  `shortName: LocalisedTextResponse` (`{ en, cy }`), `sheets_import/writer.py` writes
-  `short_name_cy` from `sheets_import/lists.py`, and
-  `apps/public-site/scripts/api-roadmaps.ts` maps `localised(organisation.shortName)`
-  instead of dropping Welsh to `""` (closing `EPC-028` / `STY-158` D5)
-- `apps/editor` moves `Organisation.shortName` to `LocalisedText` and updates
-  `to-organisation.ts`, `built-in-organisations.ts`, `sort-organisations.ts`
-  (`shortNamesOf` returning language-aware entries sorted in the active interface
-  language), `item-fields.tsx` (`content(shortName)`), `item-form.tsx` (per-name
-  language-marked summary and bilingual labels), `conflicts.ts` /
-  `conflict-review-dialog.tsx` (language-marked organisation descriptions),
-  `unlisted-names.ts` (removing its `{ en: shortName, cy: "" }` shim) and tests
-- The three built-in discrepancies across `tools/seed/lists.py`, `sheets_import/lists.py`,
-  `sheet-lists.ts` and `built-in-organisations.ts` are unified:
-  1. All Wales full name: `"All Wales (national)"` / `"Cymru gyfan (cenedlaethol)"`
-     (removing `built-in-organisations.ts`'s obsolete comment and fixing Welsh editor
-     screens showing English `"(National)"`).
-  2. WAST short name: `"Welsh Ambulance Services"` / `"Gwasanaethau Ambiwlans Cymru"`.
-  3. HEIW short name: `"HEIW"` / `"AaGIC"`, with `ItemForm` checkboxes omitting the
-     parenthesised abbreviation whenever the displayed abbreviation matches the displayed
-     short name (so English renders `"HEIW"` rather than `"HEIW (HEIW)"`, and Welsh
-     renders `"AaGIC"` when `"AaGIC"` is cited as `abbreviation_cy`, or `"AaGIC (HEIW)"`
-     if `abbreviation_cy` remains `NULL` and falls back to `"HEIW"`).
-
 ### S5: Pre-launch `'lists'` snapshot routine update ahead of `CHO-134`, contracts, ADRs, glossary and PR delivery stay in step
+
+_(Split by D8 and D9: this record builds the `key` parts; `STY-272` S5 builds the rest.)_
 
 **Given** `DEF-065` landing ahead of `CHO-134` with zero production data
 **When** `DEF-065` is delivered
@@ -252,8 +165,6 @@ Welsh
 - `pnpm api:contract` regenerates `openapi.json`, `openapi-public.json` and
   `@roadmaps/api-types` with zero drift
 - Delivery updates:
-  - `ADR-008` (record the single-`lang` `<option>` exception for `org-filter-disclosure.tsx`
-    and editor option labels);
   - `ADR-014` (replace `code` and English-only `shortName` with immutable `key`, optional
     bilingual `abbreviation`, bilingual `shortName` and interface-language sorting);
   - `ADR-015` (immutable `organisations.key` beside `categories.key`, optional bilingual
@@ -265,8 +176,6 @@ Welsh
     revision is unavailable);
   - `docs/GLOSSARY.md` (**Organisation**: full name, short name, optional abbreviation,
     immutable `key`; _Avoid_: `code`, since ODS codes are distinct);
-  - `docs/operations/replacing-google-sheets.md` (`listOrganisations` fields and
-    `unknownOrganisationCodes` → `unknownOrganisations`);
   - `apps/public-site/README.md` (document `<slug>/roadmap.json`'s `key` and
     `abbreviation` contract and remove the Welsh short-name limitation note).
 - The PR states all shared data-source contract changes (`PublicOrganisationResponse`,
@@ -369,3 +278,13 @@ None.
   reports `en` first on dual-index collisions such as `{ en: "HEIW", cy: null }` against
   `{ en: "HEIW", cy: null }` (`STY-246` D8 keeps UI focus resilient to any future
   `REINDEX CONCURRENTLY` OID swap). Changes: S2, S3.
+- **D8** (owner, 2026-12-24, refine-sizing 1a): split by size, reversing D4's one
+  three-commit PR. S3, S4 and S5's `ADR-008` and `replacing-google-sheets.md` updates move
+  verbatim to [STY-272](../EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md),
+  which builds D2, D3, D7 (2) and D4's `ADR-017` waiver. S2 and the `key` parts of S5 stay
+  and fix the defect alone. Both land ahead of `CHO-134`, so v4 is still frozen once.
+- **D9** (agent, 2026-12-24): until `STY-272` lands, `code` stays the label, the unique
+  column and the Sheets cell spelling, so read S2's `sheetValue` / `sheet_code` and
+  "abbreviations" as `code`. S5's three commits, screenshots, abbreviation and short-name
+  columns and `ADR-017` waiver go with `STY-272`: this migration only adds a column, and no
+  route writes an organisation. S5's deploy order still applies here.

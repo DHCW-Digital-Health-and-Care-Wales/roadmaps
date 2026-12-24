@@ -435,18 +435,21 @@ it.each(["forbidden", "not-found"] as const)(
   },
 )
 
-it("says the member has gone when an assignment's replay found nothing and the members no longer list them (CHO-143 S1, STY-169 D7)", async () => {
-  let listed = [me, nia, huw]
-  const { submit, result } = setup(stoppedAtNotes("not-found"), {
-    listMembers: () => Promise.resolve(listed),
-  })
-  listed = [me, huw]
+it.each(["forbidden", "not-found"] as const)(
+  "says the member has gone when an assignment's replay was refused as %s and the members no longer list them (CHO-143 S1, STY-169 D7)",
+  async (replayRefused) => {
+    let listed = [me, nia, huw]
+    const { submit, result } = setup(stoppedAtNotes(replayRefused), {
+      listMembers: () => Promise.resolve(listed),
+    })
+    listed = [me, huw]
 
-  await submit(save(nia, { assign: [APP, NOTES] }))
+    await submit(save(nia, { assign: [APP, NOTES] }))
 
-  expect(result.current.problem).toBeUndefined()
-  expect(result.current.notice).toEqual({ kind: "memberGone", name: "Nia" })
-})
+    expect(result.current.problem).toBeUndefined()
+    expect(result.current.notice).toEqual({ kind: "memberGone", name: "Nia" })
+  },
+)
 
 it("says nothing when an assignment's replay was refused and the session shows the person's own membership ended (CHO-143 S1)", async () => {
   const { submit, result, authClient } = setup(stoppedAtNotes("not-found"))

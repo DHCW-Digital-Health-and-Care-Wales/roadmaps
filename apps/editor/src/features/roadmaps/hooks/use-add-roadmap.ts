@@ -20,17 +20,17 @@ import { patchQueryData } from "./use-publish-roadmap-changes"
 const ADD_ROADMAP_KEY = ["add-roadmap"] as const
 
 /**
- * Adds a roadmap (STY-041), written at once and never retried. A roadmap added joins the
- * cached list at once, keeping the list's age, so its page opens without waiting for a
- * read; items read earlier under its address were a removed roadmap's, and are
- * forgotten. Whatever the write came to, the list is then read again; so are the family
- * and category lists once a choice was no longer listed. Once a roadmap added isn't read
- * back, or the answer was lost, the app is held until a Refresh reads it (DEF-015).
- * What its answer patches, reads and holds is the scope it was made in, though the tab
- * may have moved to another tenant by the time it answers; and it holds nothing once
- * that session or tenant was let go of (STY-129 S3). On the API, which assigns a member
- * who may lead roadmaps to the one they add, the tenant's assignments are read again
- * (STY-168 D7).
+ * Adds a roadmap (STY-041), written at once and never retried here: the repository
+ * settles a lost answer. A roadmap added joins the cached list at once, keeping the
+ * list's age, so its page opens without waiting for a read; items read earlier under its
+ * address were a removed roadmap's, and are forgotten. Whatever the write came to, the
+ * list is then read again; so are the family and category lists once a choice was no
+ * longer listed. Once a roadmap added isn't read back, or the answer was lost, the app is
+ * held until a Refresh reads it (DEF-015). What its answer patches, reads and holds is
+ * the scope it was made in, though the tab may have moved to another tenant by the time
+ * it answers; and it holds nothing once that session or tenant was let go of (STY-129
+ * S3). On the API, which assigns a member who may lead roadmaps to the one they add, the
+ * tenant's assignments are read again (STY-168 D7).
  */
 export function useAddRoadmap() {
   const repository = useRoadmapRepository()

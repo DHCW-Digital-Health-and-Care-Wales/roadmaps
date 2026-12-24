@@ -34,7 +34,7 @@ interface FamilyWriteScope {
  * until a Refresh reads it (DEF-015). What it reads and holds is the scope it was made in,
  * though the tab may have moved to another tenant by the time it answers; and it holds
  * nothing once that session or tenant was let go of (STY-134 S3). A write is never
- * retried.
+ * retried here: the repository settles a lost answer.
  */
 function useFamilyWriteOptions() {
   const mutationKey = useFamilyWriteKey()

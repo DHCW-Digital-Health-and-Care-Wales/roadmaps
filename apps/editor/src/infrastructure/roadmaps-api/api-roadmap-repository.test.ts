@@ -35,9 +35,10 @@ const CATEGORY_ID = response.category?.id ?? null
 // them: a refusal's, a lost request's and a cancelled call's error and the path guard on
 // `createApiHttpClient` (`api-http-client.test.ts`), each code's kind on `toApiError`
 // (`api-error.test.ts`), the replay on `sendReplayingOnce` (`send-replaying-once.test.ts`),
-// and the settling of a lost write and the input checks in `new-roadmap.test.ts` and
-// `family-changes.test.ts`. A method keeps one test of each it is wired to: an answer
-// outside its own contract, its cancellation, and a write's failure, sent once.
+// which refusals settle a write on `settleWrite` (`settle-write.test.ts`), and the input
+// checks in `new-roadmap.test.ts` and `family-changes.test.ts`. A method keeps one test of
+// each it is wired to: a read's answer outside its own contract, its cancellation, and a
+// write's failure, sent once.
 describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
   it("lists the tenant's roadmaps, mapped to the domain's", async () => {
     answerRoadmaps(() =>

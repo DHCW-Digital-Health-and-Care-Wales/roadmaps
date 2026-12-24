@@ -424,7 +424,7 @@ async function settleAssignmentsWritten(
   if (refused) {
     if (!(await checkOwnMembership(deps, bound)) || bound.scope.letGo())
       return {}
-    if (refused === "not-found" && !(await stillListed(deps, bound, member)))
+    if (!(await stillListed(deps, bound, member)))
       return { notice: { kind: "memberGone", name: member.displayName } }
   }
   return {

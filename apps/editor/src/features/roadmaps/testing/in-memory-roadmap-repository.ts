@@ -25,8 +25,12 @@ import {
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   abbreviationListedIn,
+  changedTexts,
+  organisationConflict,
+  organisationInputOf,
   organisationOf,
   type NewOrganisationOutcome,
+  type OrganisationChangeOutcome,
 } from "@/domain/roadmap/organisation-changes"
 import {
   heldWrites,
@@ -468,6 +472,64 @@ export function createInMemoryRoadmapRepository(
         const organisation = organisationOf(createItemId(), input)
         listed.push(structuredClone(organisation))
         return { status: "saved", organisation }
+      }),
+    getOrganisationUsage: (id) =>
+      respond(undefined, (list): ListEntryUsage => {
+        const using = list.flatMap((roadmap) => {
+          const count = storedItems(roadmap.id).filter(({ organisationIds }) =>
+            organisationIds.includes(id),
+          ).length
+          return count > 0 ? [{ roadmap, count }] : []
+        })
+        const published = using.filter(({ roadmap }) => roadmap.published)
+        const idsOf = (found: typeof using) =>
+          found.map(({ roadmap }) => roadmap.itemsLocation)
+        const itemsOf = (found: typeof using) =>
+          found.reduce((total, { count }) => total + count, 0)
+        return {
+          draftRoadmapIds: idsOf(using),
+          publishedRoadmapIds: idsOf(published),
+          itemCounts: { drafts: itemsOf(using), published: itemsOf(published) },
+        }
+      }),
+    changeOrganisation: (edit) =>
+      respond(undefined, (): OrganisationChangeOutcome => {
+        const { organisation: base, input } = edit
+        const listed = organisationList()
+        const organisation = listed.find(({ id }) => id === base.id)
+        if (!organisation) return { status: "organisation-not-found" }
+        const others = listed.filter((each) => each !== organisation)
+        const read = organisationInputOf(base)
+        const held = organisationInputOf(organisation)
+        const texts = changedTexts(edit)
+        const conflicts = texts
+          .filter(
+            (text) =>
+              !sameName(held[text], read[text]) &&
+              !sameName(held[text], input[text]),
+          )
+          .map((text) => organisationConflict(edit, text, { ...held[text] }))
+        if (conflicts.length > 0) return { status: "refused", conflicts }
+        if (
+          texts.includes("name") &&
+          englishNameListed(input.name.en, others)
+        ) {
+          return { status: "name-taken" }
+        }
+        const [language] = texts.includes("abbreviation")
+          ? abbreviationListedIn(input.abbreviation, others)
+          : []
+        if (language) return { status: "abbreviation-taken", language }
+        const changed = Object.fromEntries(
+          texts.map((text) => [text, { ...input[text] }]),
+        )
+        const national =
+          base.national === input.national ? held.national : input.national
+        Object.assign(
+          organisation,
+          organisationOf(base.id, { ...held, ...changed, national }),
+        )
+        return { status: "saved", organisation: structuredClone(organisation) }
       }),
   }
 

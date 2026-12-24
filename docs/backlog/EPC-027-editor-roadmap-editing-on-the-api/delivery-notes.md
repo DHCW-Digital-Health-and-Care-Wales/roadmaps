@@ -225,4 +225,5 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A shared list's section is built from `features/roadmaps/shared-lists/` (`STY-245`)**:
   follow `features/roadmaps/categories/`, the smallest with both Add and Change. Gate every
   write control on the admin repository not being `null` as well as on `mayEdit`, which is
-  always true in Google Sheets mode. See archived `STY-245` and `STY-246` _Contract for dependents_.
+  always true in Google Sheets mode. See archived `STY-245`, `STY-246` and
+  `STY-275` _Contract for dependents_.

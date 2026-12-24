@@ -10,7 +10,10 @@ import { useLanguage } from "@/i18n"
 
 import { WrittenText } from "../components/content-text"
 
-/** A list entry's name in one language, or that it has none, which only its Welsh may. */
+/**
+ * A list entry's name, or another text of its, in one language, or that it has none there:
+ * its Welsh, or the English too of a text it can do without.
+ */
 export function EntryNameIn({
   name,
   language,
@@ -65,12 +68,19 @@ export function OtherEntryName({ name }: { name: LocalisedText }) {
   )
 }
 
-/** "Name", tagged with a language: what labels a list entry's name in it. */
-export function EntryNameLabel({ language }: { language: ContentLanguage }) {
+/** What labels a list entry's text in a language: `label`, by default "Name", and its tag. */
+export function EntryNameLabel({
+  language,
+  label,
+}: {
+  language: ContentLanguage
+  label?: string
+}) {
   const { t } = useTranslation()
   return (
     <>
-      {t("roadmaps.sharedLists.name")} <LanguageTag language={language} named />
+      {label ?? t("roadmaps.sharedLists.name")}{" "}
+      <LanguageTag language={language} named />
     </>
   )
 }

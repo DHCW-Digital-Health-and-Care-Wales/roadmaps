@@ -4,6 +4,7 @@ import {
   useId,
   useState,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from "react"
 import { useTranslation } from "react-i18next"
@@ -33,8 +34,11 @@ export interface OrganisationFormProps {
   /** Another organisation shows the same short name, which saving allows. */
   shortNameShared: boolean
   submitLabel: string
+  submitRef?: Ref<HTMLButtonElement>
   /** A write is under way, or the panel is sliding away. */
   busy: boolean
+  /** Saving waits on a read, which Cancel still gives up. */
+  reading?: boolean
   /** Why the last attempt failed, above the fields. */
   notice: ReactNode
   onChange: (values: OrganisationInput) => void
@@ -66,6 +70,7 @@ export function OrganisationForm({
   focusRequest,
   shortNameShared,
   busy,
+  reading = false,
   notice,
   onChange,
   ...form
@@ -114,7 +119,7 @@ export function OrganisationForm({
         cy: refs[ORGANISATION_FIELDS[text].cy],
       }}
       // What is being saved stays what the form shows.
-      readOnly={busy}
+      readOnly={busy || reading}
       hint={hint}
       onChange={(value) => {
         onChange({ ...values, [text]: value })
@@ -123,7 +128,7 @@ export function OrganisationForm({
   )
 
   return (
-    <ListEntryForm busy={busy} {...form}>
+    <ListEntryForm busy={busy} reading={reading} {...form}>
       {notice}
       {fieldset("name", t("roadmaps.families.organisations.columns.name"))}
       {fieldset(
@@ -142,7 +147,7 @@ export function OrganisationForm({
           <Checkbox
             size="sm"
             checked={values.national}
-            readOnly={busy}
+            readOnly={busy || reading}
             aria-describedby={`${id}-national-hint`}
             onCheckedChange={(national) => {
               onChange({ ...values, national })

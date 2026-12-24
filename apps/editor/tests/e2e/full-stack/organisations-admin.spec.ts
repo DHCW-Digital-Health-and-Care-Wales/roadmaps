@@ -4,12 +4,12 @@ import { openAddItemDialog } from "../fixtures/form-dialogs"
 import { addRoadmapAs } from "./fixtures/roadmaps"
 import { IWAN, expect, test } from "./fixtures/test"
 
-// An Admin adds an organisation through the real API (STY-246 S4), in Cwm Aur, under
-// names new to each attempt, so parallel specs and CI's retries never meet them; the
-// seed's organisations are never changed. The form's rules are held by
-// `families-page-organisations.test.tsx`.
+// An Admin adds an organisation through the real API (STY-246 S4) and changes it (STY-275
+// S4), in Cwm Aur, under names new to each attempt, so parallel specs and CI's retries
+// never meet them; the seed's organisations are never changed. The forms' rules, and a
+// change's confirmation and conflicts, are held by `families-page-organisations.test.tsx`.
 
-test("an Admin adds an organisation, offered to a roadmap's items, and can't take a name or an abbreviation in use", async ({
+test("an Admin adds an organisation, offered to a roadmap's items, then changes it, and can't give either a name or an abbreviation in use", async ({
   page,
   context,
 }) => {
@@ -40,6 +40,7 @@ test("an Admin adds an organisation, offered to a roadmap's items, and can't tak
       `Eye Care ${suffix} Welsh: Gofal Llygaid ${suffix}`,
       `Eyes ${suffix}Welsh: Llygaid ${suffix}`,
       `EC${suffix}Welsh: GL${suffix}`,
+      `Change Eye Care ${suffix}`,
     ].join(""),
   )
 
@@ -91,6 +92,59 @@ test("an Admin adds an organisation, offered to a roadmap's items, and can't tak
     add.getByText("This name is already in use. Choose another."),
   ).toBeVisible()
   await expect(field(add, "Full name", "English")).toBeFocused()
+  await add.getByRole("button", { name: "Cancel" }).click()
+
+  // The first organisation, which no item is for, changed without being asked about.
+  const change = await openChange(page, `Eye Care ${suffix}`)
+  await fill(change, {
+    "Full name": [`Optometry ${suffix}`],
+    "Abbreviation (optional)": [`OPT${suffix}`, ""],
+  })
+  await change.getByRole("checkbox", { name: "National organisation" }).click()
+  await save(change)
+  await expect(main.getByRole("status")).toHaveText(
+    `Optometry ${suffix} changed`,
+  )
+  await expect(main.getByRole("status")).toBeFocused()
+
+  await page.reload()
+  await openOrganisations(page)
+  await expect(
+    main.getByRole("row").filter({ hasText: `Optometry ${suffix}` }),
+  ).toHaveText(
+    [
+      `Optometry ${suffix} National`,
+      `Welsh: Gofal Llygaid ${suffix}`,
+      `Eyes ${suffix}Welsh: Llygaid ${suffix}`,
+      `OPT${suffix}`,
+      `Change Optometry ${suffix}`,
+    ].join(""),
+  )
+
+  // The other tab hasn't read that change, so the API refuses its organisation the new
+  // abbreviation; the list is then read again, so the form refuses it the name.
+  const otherChange = await openChange(other, `Clinics ${suffix}`)
+  await fill(otherChange, { "Abbreviation (optional)": [`opt${suffix}`] })
+  const refusedChange = other.waitForResponse(
+    (response) => response.request().method() === "PATCH",
+  )
+  await save(otherChange)
+  expect((await refusedChange).status()).toBe(409)
+  await expect(
+    otherChange.getByText(
+      "This abbreviation is already in use. Choose another.",
+    ),
+  ).toBeVisible()
+  await expect(
+    field(otherChange, "Abbreviation (optional)", "English"),
+  ).toBeFocused()
+
+  await field(otherChange, "Full name", "English").fill(`optometry ${suffix}`)
+  await save(otherChange)
+  await expect(
+    otherChange.getByText("This name is already in use. Choose another."),
+  ).toBeVisible()
+  await expect(field(otherChange, "Full name", "English")).toBeFocused()
 })
 
 /** Opens Cwm Aur's organisations, as someone signed in. */
@@ -108,6 +162,12 @@ async function openAdd(page: Page) {
   return page.getByRole("form", { name })
 }
 
+async function openChange(page: Page, organisation: string) {
+  const name = `Change ${organisation}`
+  await page.getByRole("main").getByRole("button", { name }).click()
+  return page.getByRole("form", { name })
+}
+
 function field(form: Locator, pair: string, language: string) {
   return form
     .getByRole("group", { name: pair })
@@ -121,10 +181,14 @@ async function fill(
 ) {
   for (const [pair, [en, cy]] of Object.entries(texts)) {
     await field(form, pair, "English").fill(en)
-    if (cy) await field(form, pair, "Welsh (optional)").fill(cy)
+    if (cy !== undefined) await field(form, pair, "Welsh (optional)").fill(cy)
   }
 }
 
 function submit(form: Locator) {
   return form.getByRole("button", { name: "Add organisation" }).click()
+}
+
+function save(form: Locator) {
+  return form.getByRole("button", { name: "Save changes" }).click()
 }

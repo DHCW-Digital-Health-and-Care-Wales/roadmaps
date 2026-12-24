@@ -2,6 +2,8 @@ import {
   checkListName,
   englishNameListed,
   LIST_NAME_MAX_LENGTH,
+  nameOver,
+  sameName,
   type ListNameProblems,
 } from "./list-entry-name"
 import {
@@ -21,6 +23,14 @@ export const ORGANISATION_FIELDS = {
 } as const
 
 export type OrganisationText = keyof typeof ORGANISATION_FIELDS
+
+/** The texts, in the order a form asks for them. */
+const ORGANISATION_TEXTS = [
+  "name",
+  "shortName",
+  "abbreviation",
+] as const satisfies readonly OrganisationText[]
+
 export type OrganisationField =
   (typeof ORGANISATION_FIELDS)[OrganisationText][ContentLanguage]
 
@@ -44,41 +54,79 @@ export type OrganisationInputProblems = Partial<
   Record<OrganisationField, OrganisationProblem>
 >
 
+/** An organisation's change, as confirmed: the organisation as read, and what it becomes. */
+export interface OrganisationEdit {
+  /** The organisation as the page read it: what it holds is the change's base. */
+  organisation: Organisation
+  /** All it is to hold, as `checkOrganisationInput` gives it. */
+  input: OrganisationInput
+}
+
 /**
- * What adding an organisation came to. Only `saved` and, perhaps, `unconfirmed` wrote
- * anything.
+ * A text of an organisation's changed by someone else since the page read it, in either
+ * language: the API compares the two as one pair (STY-243 D9). `pending` is what keeping
+ * this change comes to, and either is blank for no abbreviation.
  */
-export type NewOrganisationOutcome =
+export interface OrganisationConflict {
+  field: OrganisationText
+  pending: LocalisedText
+  current: LocalisedText
+}
+
+/**
+ * What an organisation's write can come to either way. Only `saved` and, perhaps,
+ * `unconfirmed` wrote anything.
+ */
+type OrganisationWriteOutcome =
   /** The organisation, as the data source now holds it. */
   | { status: "saved"; organisation: Organisation }
   /** Another has the English full name, perhaps a retired one, which isn't listed. */
   | { status: "name-taken" }
   /** Another shows the same abbreviation in `language`, perhaps a retired one. */
   | { status: "abbreviation-taken"; language: ContentLanguage }
-  /** The tenant is at its limit of organisations (CHO-082). */
-  | { status: "limit-reached" }
   /** Its answer was lost and nothing settled it: it may have been saved. */
   | { status: "unconfirmed" }
+
+/** What adding an organisation came to. */
+export type NewOrganisationOutcome =
+  | OrganisationWriteOutcome
+  /** The tenant is at its limit of organisations (CHO-082), so nothing was written. */
+  | { status: "limit-reached" }
+
+/** What changing an organisation came to. */
+export type OrganisationChangeOutcome =
+  | OrganisationWriteOutcome
+  /** Someone else changed texts this changes, so nothing was written. */
+  | { status: "refused"; conflicts: readonly OrganisationConflict[] }
+  /** The organisation is no longer listed, so nothing was written. */
+  | { status: "organisation-not-found" }
 
 /**
  * An organisation as it would be saved, its texts as `checkListName` keeps them, and what
  * is wrong with each among `organisations`. A first check over those listed, which a
- * retired one isn't; the API has the last word.
+ * retired one isn't; the API has the last word. `own` is the organisation being changed,
+ * as read: what is left as it was is not checked.
  */
 export function checkOrganisationInput(
   typed: OrganisationInput,
   organisations: readonly Organisation[],
+  own?: Organisation,
 ): { input: OrganisationInput; problems: OrganisationInputProblems } {
-  const name = checkListName(typed.name, undefined, (en) =>
-    englishNameListed(en, organisations),
+  const stored = own && organisationInputOf(own)
+  const name = checkListName(typed.name, stored?.name, (en) =>
+    englishNameListed(en, organisations, own?.id),
   )
   const shortName = checkListName(
     typed.shortName,
-    undefined,
+    stored?.shortName,
     () => false,
     ORGANISATION_MAX_LENGTH.shortName,
   )
-  const abbreviation = checkAbbreviation(typed.abbreviation, organisations)
+  const abbreviation = checkAbbreviation(
+    typed.abbreviation,
+    organisations.filter(({ id }) => id !== own?.id),
+    stored?.abbreviation,
+  )
   return {
     input: {
       name: name.name,
@@ -104,21 +152,29 @@ function byField(
   }
 }
 
-/** An abbreviation may be left out, but not given in Welsh alone (DEF-065 D3). */
+/**
+ * An abbreviation may be left out, but not given in Welsh alone (DEF-065 D3). One shown as
+ * `stored` was in a language is not compared in it: clearing the Welsh, or changing the
+ * English a blank Welsh one shows, changes what Welsh screens show.
+ */
 function checkAbbreviation(
   typed: LocalisedText,
-  organisations: readonly Organisation[],
+  others: readonly Organisation[],
+  stored: LocalisedText | undefined,
 ): { text: LocalisedText; problems: OrganisationInputProblems } {
   const { name: text, problems: found } = checkListName(
     typed,
-    undefined,
+    stored,
     () => false,
     ORGANISATION_MAX_LENGTH.abbreviation,
   )
   if (text.en === "" && text.cy === "") return { text, problems: {} }
   const problems = byField("abbreviation", found)
   if (text.en === "") problems.abbreviationEn = "needs-english"
-  for (const language of abbreviationListedIn(text, organisations)) {
+  for (const language of abbreviationListedIn(text, others)) {
+    if (stored && localise(stored, language) === localise(text, language)) {
+      continue
+    }
     problems[abbreviationField(language, text)] ??= "taken"
   }
   return { text, problems }
@@ -149,15 +205,19 @@ export function abbreviationField(
 
 /**
  * Whether another organisation listed shows the same short name in either language, which
- * is allowed but makes the two look alike on an item's card (STY-246 D13). One with the
- * same English full name is this one, listed once it is saved.
+ * is allowed but makes the two look alike on an item's card (STY-246 D13). `ownId` is the
+ * organisation being changed; without it, one with the same English full name is the one
+ * being added, listed once it is saved.
  */
 export function shortNameListed(
   { name, shortName }: Pick<OrganisationInput, "name" | "shortName">,
   organisations: readonly Organisation[],
+  ownId?: string,
 ): boolean {
-  const others = organisations.filter(
-    (listed) => !sharedIn(name, [listed.name]).includes("en"),
+  const others = organisations.filter((listed) =>
+    ownId === undefined
+      ? !sharedIn(name, [listed.name]).includes("en")
+      : listed.id !== ownId,
   )
   return (
     sharedIn(
@@ -201,4 +261,71 @@ export function organisationOf(
     name,
     national,
   }
+}
+
+/** What `organisation` holds, as a form does: no abbreviation is a blank one. */
+export function organisationInputOf({
+  name,
+  shortName,
+  abbreviation,
+  national,
+}: Organisation): OrganisationInput {
+  return {
+    name,
+    shortName,
+    abbreviation: abbreviation ?? { en: "", cy: "" },
+    national,
+  }
+}
+
+/** The texts `edit` changes, in either language, in the order a form asks for them. */
+export function changedTexts({
+  organisation,
+  input,
+}: OrganisationEdit): OrganisationText[] {
+  const base = organisationInputOf(organisation)
+  return ORGANISATION_TEXTS.filter((text) => !sameName(base[text], input[text]))
+}
+
+/** Whether `edit` changes anything the organisation holds. */
+export function changesOrganisation(edit: OrganisationEdit): boolean {
+  return (
+    changedTexts(edit).length > 0 ||
+    edit.organisation.national !== edit.input.national
+  )
+}
+
+/**
+ * The conflict `edit` meets in a text that is now `current`. Keeping the change keeps only
+ * the languages it changes, but the whole of an abbreviation given where there was none,
+ * cleared, or changed where theirs was cleared: half of it over theirs could leave a Welsh
+ * one alone, or one neither person wrote.
+ */
+export function organisationConflict(
+  { organisation, input }: OrganisationEdit,
+  field: OrganisationText,
+  current: LocalisedText,
+): OrganisationConflict {
+  const base = organisationInputOf(organisation)[field]
+  const sent = input[field]
+  const whole = [base, sent, current].some(({ en }) => en === "")
+  return {
+    field,
+    pending: whole ? sent : nameOver(current, { base, sent }),
+    current,
+  }
+}
+
+/**
+ * The base a text in conflict is decided against, once seen: `organisation` with that text
+ * as it is held now, or the API would refuse the change again.
+ */
+export function organisationRebasedOn(
+  organisation: Organisation,
+  { field, current }: OrganisationConflict,
+): Organisation {
+  return organisationOf(organisation.id, {
+    ...organisationInputOf(organisation),
+    [field]: current,
+  })
 }

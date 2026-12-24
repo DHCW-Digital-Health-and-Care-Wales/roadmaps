@@ -17,11 +17,15 @@ const FIELDS: readonly OrganisationField[] = [
   "abbreviationCy",
 ]
 
-/** An organisation form's input check, for `OrganisationForm`. */
+/**
+ * An organisation form's input check, for `OrganisationForm`. `own` is the organisation
+ * being changed, as `checkOrganisationInput` takes it.
+ */
 export function useOrganisationInputCheck(
   organisations: readonly Organisation[],
+  own?: Organisation,
 ) {
   return useInputCheck(FIELDS, (typed: OrganisationInput) =>
-    checkOrganisationInput(typed, organisations),
+    checkOrganisationInput(typed, organisations, own),
   )
 }

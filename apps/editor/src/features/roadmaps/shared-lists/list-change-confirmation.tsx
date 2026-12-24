@@ -96,16 +96,26 @@ export function ListChangeConfirmation({
           <div className="flex flex-wrap gap-x-6 gap-y-1 font-bold">
             {countOf(published) > 0 && (
               <p>
-                {t("roadmaps.sharedLists.confirm.publishedVersions", {
-                  total: countOf(published),
-                })}
+                {usage.items
+                  ? t("roadmaps.sharedLists.confirm.publishedVersionItems", {
+                      items: usage.items.published,
+                      roadmaps: countOf(published),
+                    })
+                  : t("roadmaps.sharedLists.confirm.publishedVersions", {
+                      total: countOf(published),
+                    })}
               </p>
             )}
             {usage.drafts > 0 && (
               <p>
-                {t("roadmaps.sharedLists.confirm.sharedDrafts", {
-                  total: usage.drafts,
-                })}
+                {usage.items
+                  ? t("roadmaps.sharedLists.confirm.sharedDraftItems", {
+                      items: usage.items.drafts,
+                      roadmaps: usage.drafts,
+                    })
+                  : t("roadmaps.sharedLists.confirm.sharedDrafts", {
+                      total: usage.drafts,
+                    })}
               </p>
             )}
           </div>

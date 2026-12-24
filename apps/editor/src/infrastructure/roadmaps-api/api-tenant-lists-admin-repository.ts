@@ -1,4 +1,8 @@
-import { zListEntryUsageResponse } from "@roadmaps/api-types"
+import {
+  zListEntryUsageResponse,
+  zOrganisationUsageResponse,
+} from "@roadmaps/api-types"
+import type { ZodMiniType } from "zod/mini"
 
 import type {
   CategoryChangeOutcome,
@@ -8,6 +12,8 @@ import type {
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type {
   NewOrganisationOutcome,
+  OrganisationChangeOutcome,
+  OrganisationEdit,
   OrganisationInput,
 } from "@/domain/roadmap/organisation-changes"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
@@ -18,7 +24,7 @@ import type {
 
 import type { ApiHttpClient } from "./api-http-client"
 import { addCategory, changeCategory } from "./category-writes"
-import { addOrganisation } from "./organisation-writes"
+import { addOrganisation, changeOrganisation } from "./organisation-writes"
 import {
   createTenantApiContext,
   type TenantApiContext,
@@ -42,14 +48,24 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
     familyId: string,
     options?: RepositoryReadOptions,
   ): Promise<ListEntryUsage> {
-    return this.#getUsage("families", familyId, options)
+    return this.#getUsage(
+      "families",
+      familyId,
+      zListEntryUsageResponse,
+      options,
+    )
   }
 
   getCategoryUsage(
     categoryId: string,
     options?: RepositoryReadOptions,
   ): Promise<ListEntryUsage> {
-    return this.#getUsage("categories", categoryId, options)
+    return this.#getUsage(
+      "categories",
+      categoryId,
+      zListEntryUsageResponse,
+      options,
+    )
   }
 
   addCategory(name: LocalisedText): Promise<NewCategoryOutcome> {
@@ -64,15 +80,39 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
     return addOrganisation(this.#context, input)
   }
 
-  #getUsage(
-    list: "families" | "categories",
-    id: string,
-    { signal }: RepositoryReadOptions = {},
+  async getOrganisationUsage(
+    organisationId: string,
+    options?: RepositoryReadOptions,
   ): Promise<ListEntryUsage> {
+    const { draftItemCount, publishedItemCount, ...roadmaps } =
+      await this.#getUsage(
+        "organisations",
+        organisationId,
+        zOrganisationUsageResponse,
+        options,
+      )
+    return {
+      ...roadmaps,
+      itemCounts: { drafts: draftItemCount, published: publishedItemCount },
+    }
+  }
+
+  changeOrganisation(
+    edit: OrganisationEdit,
+  ): Promise<OrganisationChangeOutcome> {
+    return changeOrganisation(this.#context, edit)
+  }
+
+  #getUsage<Usage>(
+    list: "families" | "categories" | "organisations",
+    id: string,
+    schema: ZodMiniType<Usage>,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<Usage> {
     const { http, tenantPath } = this.#context
     return http.get(
       `${tenantPath}/${list}/${encodeURIComponent(id)}/usage`,
-      zListEntryUsageResponse,
+      schema,
       { signal },
     )
   }

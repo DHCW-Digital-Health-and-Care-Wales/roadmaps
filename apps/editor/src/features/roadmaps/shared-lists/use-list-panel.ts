@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 
 import { useFocusNoticeOnClose } from "../editing/use-focus-notice-on-close"
-import type { ListNotice } from "./list-notices"
+import type { ListNotice, ListOutcomeNoticeProps } from "./list-notices"
 
 export interface ListPanelOptions<Editing> {
   /** Whether a write to the list is under way in the tab's scope. */
@@ -48,7 +48,7 @@ export function useListPanel<Editing extends object>({
   const returnTarget = () =>
     (editing && document.getElementById(openerId(editing))) ??
     headingRef.current
-  const dismissNotice = () => {
+  const onDismiss = () => {
     // The dwell clears it too, but never with focus inside, so it never moves focus.
     if (noticeRef.current?.contains(document.activeElement)) {
       returnTarget()?.focus({ preventScroll: true })
@@ -60,12 +60,15 @@ export function useListPanel<Editing extends object>({
     editing,
     open,
     busy,
-    notice,
-    noticeRef,
     headingRef,
     start,
     close,
-    dismissNotice,
+    /** The `ListOutcomeNotice`'s, while there is one to show. */
+    outcomeNotice: (notice && {
+      ref: noticeRef,
+      notice,
+      onDismiss,
+    }) satisfies ListOutcomeNoticeProps | null,
     /** The `SidePanel`'s. */
     panel: {
       open,

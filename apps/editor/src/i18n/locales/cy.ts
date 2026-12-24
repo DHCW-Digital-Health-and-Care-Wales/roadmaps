@@ -928,6 +928,7 @@ export const cy = {
       noWelsh: "Dim",
       otherName: "Saesneg: <name />",
       noWelshName: "Dim enw Cymraeg",
+      actions: "Camau gweithredu",
       change: "Newid",
       changeTitle: "Newid <name />",
       save: "Cadw'r newidiadau",
@@ -945,6 +946,16 @@ export const cy = {
         changesTo: "yn newid i",
         publishedVersions: "Fersiynau a gyhoeddwyd: {{total, number}}",
         sharedDrafts: "Drafftiau a rennir: {{total, number}}",
+        publishedVersionItems:
+          'Fersiynau a gyhoeddwyd: $t(roadmaps.sharedLists.confirm.items, {"count": {{items}} }) ar $t(roadmaps.count, {"count": {{roadmaps}} })',
+        sharedDraftItems:
+          'Drafftiau a rennir: $t(roadmaps.sharedLists.confirm.items, {"count": {{items}} }) ar $t(roadmaps.count, {"count": {{roadmaps}} })',
+        items_zero: "{{count, number}} eitem",
+        items_one: "{{count, number}} eitem",
+        items_two: "{{count, number}} eitem",
+        items_few: "{{count, number}} eitem",
+        items_many: "{{count, number}} eitem",
+        items_other: "{{count, number}} o eitemau",
         privateEdits:
           "Dydy hyn ddim yn cyfrif golygiadau preifat sydd heb eu cadw i ddrafft a rennir.",
         published: "Mapiau trywydd wedi'u cyhoeddi",
@@ -2457,7 +2468,7 @@ export const cy = {
         readOnly:
           "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid categorïau.",
         none: "Does dim categorïau wedi'u rhestru.",
-        columns: { category: "Categori", actions: "Camau gweithredu" },
+        columns: { category: "Categori" },
         add: "Ychwanegu categori",
         submit: "Ychwanegu'r categori",
         taken: "Mae'r enw hwn eisoes yn cael ei ddefnyddio. Dewiswch un arall.",
@@ -2517,7 +2528,17 @@ export const cy = {
           fallback: "Yn defnyddio'r Saesneg lle nad oes Cymraeg",
           note: "Fel hyn y bydd yn ymddangos wrth ddewis sefydliadau eitem. Dim ond yr enw byr sydd ar gardiau eitemau.",
         },
-        failed: { add: "Doedd dim modd ychwanegu'r sefydliad" },
+        nationalYes: "Ydy",
+        nationalNo: "Nac ydy",
+        notPublic:
+          "Does dim fersiwn a gyhoeddwyd yn defnyddio'r sefydliad hwn, felly fydd y wefan gyhoeddus ddim yn newid.",
+        confirm: "Newid y sefydliad",
+        refused: "Mae rhywun arall wedi newid y sefydliad hwn",
+        gone: "Dydy'r sefydliad hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
+        failed: {
+          add: "Doedd dim modd ychwanegu'r sefydliad",
+          change: "Doedd dim modd newid y sefydliad",
+        },
         limitReached: {
           title: "Mae'r rhestr sefydliadau yn llawn",
           description:

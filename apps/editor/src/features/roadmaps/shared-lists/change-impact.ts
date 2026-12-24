@@ -19,6 +19,8 @@ export interface ChangeImpact {
     readonly drafts: number
     /** Of `published`, those whose shared draft no longer uses the entry. */
     readonly notInDraft: ReadonlySet<Roadmap>
+    /** For an organisation: how many items use it, in shared drafts and published versions. */
+    readonly items?: ListEntryUsage["itemCounts"]
   } | null
 }
 
@@ -63,7 +65,7 @@ export function namesEvery(
  * says is, never `Roadmap.published` (STY-248 D7, D12).
  */
 export function usageImpact(
-  { draftRoadmapIds, publishedRoadmapIds }: ListEntryUsage,
+  { draftRoadmapIds, publishedRoadmapIds, itemCounts }: ListEntryUsage,
   roadmaps: readonly Roadmap[],
 ): ChangeImpact {
   const drafts = new Set(draftRoadmapIds)
@@ -85,6 +87,7 @@ export function usageImpact(
           ({ itemsLocation }) => !drafts.has(itemsLocation),
         ),
       ),
+      ...(itemCounts && { items: itemCounts }),
     },
   }
 }

@@ -62,12 +62,10 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
     editing,
     open,
     busy,
-    notice,
-    noticeRef,
     headingRef,
     start,
     close,
-    dismissNotice,
+    outcomeNotice,
     panel,
   } = useListPanel<Editing>({ writing, openerId })
 
@@ -125,9 +123,9 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
                 change={
                   mayEdit
                     ? {
-                        id: changeId(family),
+                        idOf: changeId,
                         disabled: writing,
-                        onClick: () => {
+                        onChange: (family) => {
                           start({ kind: "change", family, families })
                         },
                       }
@@ -139,13 +137,7 @@ export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
         </ul>
       )}
       <SidePanel {...panel}>{editing && panelForm(editing)}</SidePanel>
-      {notice && (
-        <ListOutcomeNotice
-          ref={noticeRef}
-          notice={notice}
-          onDismiss={dismissNotice}
-        />
-      )}
+      {outcomeNotice && <ListOutcomeNotice {...outcomeNotice} />}
     </section>
   )
 }

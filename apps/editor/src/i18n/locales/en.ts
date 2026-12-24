@@ -896,6 +896,8 @@ export const en = {
       /** Under an entry's name in the interface's language: its name in the other one. */
       otherName: "Welsh: <name />",
       noWelshName: "No Welsh name",
+      /** Heads the column of each entry's Change button. */
+      actions: "Actions",
       /** Followed by the entry's name, for assistive technology. */
       change: "Change",
       changeTitle: "Change <name />",
@@ -918,6 +920,16 @@ export const en = {
         /** How many use the entry, each said only when any does (API mode). */
         publishedVersions: "Published versions: {{total, number}}",
         sharedDrafts: "Shared drafts: {{total, number}}",
+        /**
+         * For an organisation, which items use: "Published versions: 3 items on 2 roadmaps",
+         * the nested keys keeping each part's plural forms. An item in both is in each count.
+         */
+        publishedVersionItems:
+          'Published versions: $t(roadmaps.sharedLists.confirm.items, {"count": {{items}} }) on $t(roadmaps.count, {"count": {{roadmaps}} })',
+        sharedDraftItems:
+          'Shared drafts: $t(roadmaps.sharedLists.confirm.items, {"count": {{items}} }) on $t(roadmaps.count, {"count": {{roadmaps}} })',
+        items_one: "{{count, number}} item",
+        items_other: "{{count, number}} items",
         privateEdits:
           "This doesn't count private edits that haven't been saved to a shared draft.",
         /** Over the roadmaps the change affects, each once. */
@@ -2519,7 +2531,7 @@ export const en = {
         /** API mode, to a member whose role may not change them. */
         readOnly: "Only admins can add or change categories.",
         none: "No categories are listed.",
-        columns: { category: "Category", actions: "Actions" },
+        columns: { category: "Category" },
         add: "Add a category",
         submit: "Add category",
         /** A retired category, which isn't listed, may have the name. */
@@ -2541,7 +2553,7 @@ export const en = {
             "The category wasn't added. If your organisation needs more categories, contact Digital Health and Care Wales support.",
         },
       },
-      /** The organisations an item can be for: a table, which an admin adds to in API mode (STY-246). */
+      /** The organisations an item can be for: a table, which an admin changes in API mode (STY-246). */
       organisations: {
         heading: "Organisations",
         /** Google Sheets mode. */
@@ -2557,7 +2569,7 @@ export const en = {
         },
         /** Tags an organisation that stands for work across Wales. */
         national: "National",
-        /** To assistive technology, in place of an abbreviation. */
+        /** In place of an abbreviation, seen only by assistive technology in the table. */
         noAbbreviation: "None",
         add: "Add an organisation",
         submit: "Add organisation",
@@ -2593,7 +2605,19 @@ export const en = {
           fallback: "Uses English where there's no Welsh",
           note: "This is how it shows when choosing an item's organisations. Item cards show only the short name.",
         },
-        failed: { add: "Couldn't add the organisation" },
+        /** In the confirmation, whether the organisation is national before and after. */
+        nationalYes: "Yes",
+        nationalNo: "No",
+        /** For an organisation only shared drafts use. */
+        notPublic:
+          "No published version uses this organisation, so the public site won't change.",
+        confirm: "Change organisation",
+        refused: "Someone else has changed this organisation",
+        gone: "This organisation is no longer listed, so your change wasn't saved.",
+        failed: {
+          add: "Couldn't add the organisation",
+          change: "Couldn't change the organisation",
+        },
         /** In the Add form, which keeps what was typed (CHO-082 D6). */
         limitReached: {
           title: "The list of organisations is full",

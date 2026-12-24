@@ -5,26 +5,22 @@ import {
   ListRowHeader,
   ListTable,
 } from "@/components/layout/list-table"
-import { Button } from "@/components/ui/button"
 import type { Category } from "@/domain/roadmap/category"
-import { localise } from "@/domain/roadmap/localised-text"
 import { useLanguage } from "@/i18n"
 
 import { ContentText } from "../components/content-text"
 import { OtherEntryName } from "../shared-lists/entry-name"
+import {
+  ListChangeButton,
+  type ListChange,
+} from "../shared-lists/list-change-button"
 import { sortCategories } from "../sort-categories"
 
 export interface CategoriesTableProps {
   labelledBy: string
   categories: readonly Category[]
   /** Each category's Change button; `null` where none may be changed. */
-  change: {
-    /** The button's id, so focus can return to it. */
-    idOf: (category: Category) => string
-    /** While another category write is under way. */
-    disabled: boolean
-    onChange: (category: Category) => void
-  } | null
+  change: ListChange<Category> | null
 }
 
 /**
@@ -43,7 +39,7 @@ export function CategoriesTable({
       labelledBy={labelledBy}
       columns={[
         t("roadmaps.families.categories.columns.category"),
-        ...(change ? [t("roadmaps.families.categories.columns.actions")] : []),
+        ...(change ? [t("roadmaps.sharedLists.actions")] : []),
       ]}
     >
       {sortCategories(categories, language).map((category) => (
@@ -56,20 +52,7 @@ export function CategoriesTable({
           </ListRowHeader>
           {change && (
             <ListCell>
-              <Button
-                id={change.idOf(category)}
-                variant="secondary"
-                size="sm"
-                disabled={change.disabled}
-                onClick={() => {
-                  change.onChange(category)
-                }}
-              >
-                {t("roadmaps.sharedLists.change")}{" "}
-                <span className="sr-only">
-                  {localise(category.name, language)}
-                </span>
-              </Button>
+              <ListChangeButton entry={category} change={change} />
             </ListCell>
           )}
         </tr>

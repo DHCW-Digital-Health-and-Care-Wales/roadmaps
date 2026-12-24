@@ -13,14 +13,23 @@ import { ListOutcomeNotice } from "../shared-lists/list-notices"
 import { ListSectionHeader } from "../shared-lists/list-section-header"
 import { useListPanel } from "../shared-lists/use-list-panel"
 import { AddOrganisationForm } from "./add-organisation-form"
+import { ChangeOrganisationForm } from "./change-organisation-form"
 import { OrganisationList } from "./organisation-list"
 
 const HEADING_ID = "organisations-heading"
 const ADD_ID = "organisations-add"
 
+/** What the side panel adds or changes. */
+type Editing = { kind: "add" } | { kind: "change"; organisation: Organisation }
+
+function changeId(organisation: Organisation): string {
+  return `organisation-change-${organisation.id}`
+}
+
 /**
  * The organisations an item can be for, in full, and, for a member who may edit the lists
- * in API mode, Add above them, which opens the side panel (STY-246). Anyone else sees them
+ * in API mode, Change by each and Add above them, either opening the side panel (STY-246,
+ * STY-275). Anyone else sees them
  * read-only, with a note of who can change them; Google Sheets mode changes them for no one
  * (ADR-014). The API's repository decides that, as the permission is always given in Google
  * Sheets mode. A panel already open when a session check finds the role lost stays open,
@@ -38,15 +47,18 @@ export function OrganisationsSection({
   const writing = useListWriting("organisation")
   const {
     editing,
+    open,
     busy,
-    notice,
-    noticeRef,
     headingRef,
     start,
     close,
-    dismissNotice,
+    outcomeNotice,
     panel,
-  } = useListPanel({ writing, openerId: () => ADD_ID })
+  } = useListPanel<Editing>({
+    writing,
+    openerId: (editing) =>
+      editing.kind === "add" ? ADD_ID : changeId(editing.organisation),
+  })
   const editable = admin !== null && mayEdit
   const readOnlyNote =
     admin === null
@@ -71,7 +83,7 @@ export function OrganisationsSection({
                 label: t("roadmaps.families.organisations.add"),
                 disabled: writing,
                 onClick: () => {
-                  start({})
+                  start({ kind: "add" })
                 },
               }
             : null
@@ -81,13 +93,24 @@ export function OrganisationsSection({
         <OrganisationList
           labelledBy={HEADING_ID}
           organisations={organisations}
+          change={
+            editable
+              ? {
+                  idOf: changeId,
+                  disabled: writing,
+                  onChange: (organisation) => {
+                    start({ kind: "change", organisation })
+                  },
+                }
+              : null
+          }
         />
       ) : (
         <p>{t("roadmaps.families.organisations.none")}</p>
       )}
       {admin && (
         <SidePanel {...panel}>
-          {editing && (
+          {editing?.kind === "add" && (
             <AddOrganisationForm
               key={editing.count}
               organisations={organisations}
@@ -95,15 +118,20 @@ export function OrganisationsSection({
               onDone={close}
             />
           )}
+          {editing?.kind === "change" && (
+            <ChangeOrganisationForm
+              key={editing.count}
+              organisation={editing.organisation}
+              organisations={organisations}
+              admin={admin}
+              open={open}
+              busy={busy}
+              onDone={close}
+            />
+          )}
         </SidePanel>
       )}
-      {notice && (
-        <ListOutcomeNotice
-          ref={noticeRef}
-          notice={notice}
-          onDismiss={dismissNotice}
-        />
-      )}
+      {outcomeNotice && <ListOutcomeNotice {...outcomeNotice} />}
     </section>
   )
 }

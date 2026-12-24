@@ -243,9 +243,9 @@ serviceName, methodName, outcome, acting_principal)` with neutral high-risk high
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/tests/test_review_operator_audit_logs.py` (`FilterTest`, `DiscoveryTest`, `DescribedTest`, `CredentialsTest`); `test_gcloud_session.py`; observed run with a stand-in `gcloud`: its calls, and the token in none |
-| S2       | `ParseTest`, `StatusTest`, `WrittenTest` (`test_a_bucket_is_whole_only_if_all_of_it_was_read`); observed run: a denied folder left the other scopes collected, exit `1`                                                 |
-| S3       | `ParseTest`, `WrittenTest`; observed run: modes `0700` and `0600`, and the printed digest matched; `build/public-identifiers.test.ts`                                                                                   |
-| S4       | `infra/ci/verify.sh`, `pnpm repo:python:lint`, `pnpm repo:test`, `pnpm test:docs`                                                                                                                                       |
+| Scenario | Held by                                                                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_review_operator_audit_logs.py` (`FilterTest`, `DiscoveryTest`, `DescribedTest`, `ReviewedByTest`); `test_gcloud_session.py`; observed run with a stand-in `gcloud`: its calls, and the token in none |
+| S2       | `ParseTest`, `StatusTest`, `WrittenTest` (`test_a_bucket_is_whole_only_if_all_of_it_was_read`); observed run: a denied folder left the other scopes collected, exit `1`                                                |
+| S3       | `ParseTest`, `WrittenTest`; observed run: modes `0700` and `0600`, and the printed digest matched; `build/public-identifiers.test.ts`                                                                                  |
+| S4       | `infra/ci/verify.sh`, `pnpm repo:python:lint`, `pnpm repo:test`, `pnpm test:docs`                                                                                                                                      |

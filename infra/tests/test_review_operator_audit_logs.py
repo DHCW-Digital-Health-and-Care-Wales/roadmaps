@@ -36,7 +36,6 @@ from review_operator_audit_logs import (
     ancestors,
     audit_filter,
     cautions,
-    credentials,
     described,
     every_bucket,
     exit_code,
@@ -45,6 +44,7 @@ from review_operator_audit_logs import (
     missing_buckets,
     parse,
     review_bucket,
+    reviewed_by,
     run_status,
     summary,
     truncated,
@@ -288,6 +288,19 @@ class DescribedTest(unittest.TestCase):
                 {**other, "serviceAccountDelegationInfo": [{"principalSubject": OPERATOR}]},
                 True,
             ),
+            # Both names of one delegate, of which only the second is the principal's.
+            (
+                {
+                    **other,
+                    "serviceAccountDelegationInfo": [
+                        {
+                            "firstPartyPrincipal": {"principalEmail": COLLEAGUE},
+                            "principalSubject": f"user:{OPERATOR}",
+                        }
+                    ],
+                },
+                True,
+            ),
             (other, False),
             ({"principalEmail": f"not-{OPERATOR}"}, False),
             ({}, False),
@@ -353,22 +366,33 @@ class DescribedTest(unittest.TestCase):
         self.assertEqual((review.buckets[0].entries, review.buckets[0].later_changes), (0, 1))
 
 
-class CredentialsTest(unittest.TestCase):
-    def test_names_whose_access_the_review_has_or_refuses(self) -> None:
+class ReviewedByTest(unittest.TestCase):
+    def test_names_who_reviews_and_with_what_or_refuses(self) -> None:
         core = {"core": {"account": COLLEAGUE}}
+        sdk = {"Google Cloud SDK": "1.2.3"}
         auth = {"impersonate_service_account": RUNTIME, "client_secret": "a-secret"}
         self.assertEqual(
-            credentials({**core, "auth": auth}, {}),
-            {"reviewing_account": COLLEAGUE, "impersonated_service_account": RUNTIME},
+            reviewed_by({**core, "auth": auth}, sdk, {}),
+            {
+                "reviewing_account": COLLEAGUE,
+                "impersonated_service_account": RUNTIME,
+                "gcloud_version": "1.2.3",
+            },
         )
-        for config, environ in (
-            ({}, {}),
-            (core, {"CLOUDSDK_AUTH_ACCESS_TOKEN": "a-token"}),
-            ({**core, "auth": {"access_token_file": "a-file"}}, {}),
-            ({**core, "auth": {"credential_file_override": "a-file"}}, {}),
+        for config, versions, environ in (
+            ({}, sdk, {}),
+            ([], sdk, {}),
+            (core, {}, {}),
+            (core, [], {}),
+            (core, sdk, {"CLOUDSDK_AUTH_ACCESS_TOKEN": "a-token"}),
+            ({**core, "auth": {"access_token_file": "a-file"}}, sdk, {}),
+            ({**core, "auth": {"credential_file_override": "a-file"}}, sdk, {}),
         ):
-            with self.subTest(config=config), self.assertRaises(RefusedError) as refused:
-                credentials(config, environ)
+            with (
+                self.subTest(config=config, versions=versions),
+                self.assertRaises(RefusedError) as refused,
+            ):
+                reviewed_by(config, versions, environ)
             self.assertNotIn("a-token", str(refused.exception))
 
 
@@ -447,10 +471,15 @@ class WrittenTest(unittest.TestCase):
             self.assertIn(said, own)
 
     def test_highlights_give_the_first_time_whatever_its_precision(self) -> None:
-        first, second = "2026-01-01T10:00:00Z", "2026-01-01T10:00:00.5Z"
-        calls = [a_call(method="SetIamPolicy", time=time) for time in (second, first)]
-        text = summary(COMPLETE, self.options, [a_review(*calls)], [])
-        self.assertIn(f"     2  {first} | SetIamPolicy", text)
+        for first, second in (
+            ("2026-01-01T10:00:00Z", "2026-01-01T10:00:00.5Z"),
+            # Less than a microsecond apart.
+            ("2026-01-01T10:00:00.123456001Z", "2026-01-01T10:00:00.123456008Z"),
+        ):
+            with self.subTest(first=first):
+                calls = [a_call(method="SetIamPolicy", time=time) for time in (second, first)]
+                text = summary(COMPLETE, self.options, [a_review(*calls)], [])
+                self.assertIn(f"     2  {first} | SetIamPolicy", text)
 
     def test_summary_holds_nothing_a_terminal_acts_on(self) -> None:
         call = a_call(method="SetIamPolicy", resource="\x1b[2Ja\nStatus: COMPLETE\x9b\u202e")
@@ -509,6 +538,12 @@ class WrittenTest(unittest.TestCase):
             ({**nobody, "reviewing_account": OPERATOR.upper()}, [], NOW, ["the principal's own"]),
             (
                 {**nobody, "impersonated_service_account": OPERATOR},
+                [],
+                NOW,
+                ["the principal's own"],
+            ),
+            (
+                {**nobody, "impersonated_service_account": f"{RUNTIME}, {OPERATOR}"},
                 [],
                 NOW,
                 ["the principal's own"],

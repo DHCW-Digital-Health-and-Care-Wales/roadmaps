@@ -374,12 +374,13 @@ def described(entry: Mapping[str, Any], principal: str, end: datetime) -> Call:
     method = payload.get("methodName", "")
     who = payload.get("authenticationInfo", {})
     actor = who.get("principalEmail") or who.get("principalSubject") or "(not named)"
-    delegates = [
-        delegate.get("firstPartyPrincipal", {}).get("principalEmail")
-        or delegate.get("principalSubject")
-        or "(not named)"
-        for delegate in who.get("serviceAccountDelegationInfo", [])
-    ]
+    delegates: list[str] = []
+    for delegate in who.get("serviceAccountDelegationInfo", []):
+        names = (
+            delegate.get("firstPartyPrincipal", {}).get("principalEmail"),
+            delegate.get("principalSubject"),
+        )
+        delegates += [name for name in names if name] or ["(not named)"]
     code = payload.get("status", {}).get("code", 0)
     outcome = {0: "ok", PERMISSION_DENIED: "denied (7)"}.get(code, f"error ({code})")
     named = {actor, who.get("principalSubject", ""), *delegates}
@@ -407,6 +408,12 @@ def described(entry: Mapping[str, Any], principal: str, end: datetime) -> Call:
         later=later,
         highlights=(LATER_CHANGES,) if later else tuple(name for name in applies if applies[name]),
     )
+
+
+def instant(time: str) -> tuple[str, str]:
+    """Sorts Google's times, which have up to nine decimal places and Python keeps six of."""
+    seconds, _, fraction = time.removesuffix("Z").partition(".")
+    return seconds, fraction.ljust(9, "0")
 
 
 def expired(bucket: Bucket, start: datetime, now: datetime) -> str | None:
@@ -461,8 +468,10 @@ def warnings_of(
     warnings = []
     if options.end > started - INGESTION_LAG:
         warnings.append("--end is under an hour ago: some entries may not have arrived yet")
-    accounts = (reviewer["reviewing_account"], reviewer["impersonated_service_account"])
-    if options.principal.casefold() in {account.casefold() for account in accounts if account}:
+    # Impersonation may go through several accounts, separated by commas.
+    impersonated = (reviewer["impersonated_service_account"] or "").split(",")
+    accounts = {name.strip().casefold() for name in (reviewer["reviewing_account"], *impersonated)}
+    if options.principal.casefold() in accounts:
         warnings.append("the reviewing account is the principal's own")
     for review in reviews:
         for found in review.buckets:
@@ -549,7 +558,7 @@ def grouped(reviews: Iterable[ScopeReview], *, by_principal: bool) -> Iterator[s
 def highlighted(reviews: Sequence[ScopeReview]) -> Iterator[str]:
     calls = sorted(
         (call for review in reviews for found in review.buckets for call in found.calls),
-        key=lambda call: timestamp(call.time),
+        key=lambda call: instant(call.time),
     )
     for highlight in HIGHLIGHTS:
         first: dict[tuple[str, ...], str] = {}
@@ -649,11 +658,12 @@ def gcloud_json(doing: str, *arguments: str) -> Any:
         raise GcloudError(f"gcloud's answer {doing} is not JSON.") from None
 
 
-def credentials(config: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, Any]:
-    """Whose access the review has, from gcloud's own configuration."""
-    account = config.get("core", {}).get("account")
-    if not account:
+def reviewed_by(config: Any, versions: Any, environ: Mapping[str, str]) -> dict[str, Any]:
+    """Whose access the review has and with which gcloud, as gcloud itself gives them."""
+    if not isinstance(config, dict) or not config.get("core", {}).get("account"):
         raise RefusedError("gcloud has no active account: run gcloud auth login.")
+    if not isinstance(versions, dict) or not versions.get("Google Cloud SDK"):
+        raise RefusedError("gcloud does not give its version.")
     settings = config.get("auth", {})
     # Each of these is used in place of the active account, and need not be its own.
     if (
@@ -663,8 +673,9 @@ def credentials(config: Mapping[str, Any], environ: Mapping[str, str]) -> dict[s
     ):
         raise RefusedError("gcloud is given a credential that names nobody: use gcloud auth login.")
     return {
-        "reviewing_account": account,
+        "reviewing_account": config["core"]["account"],
         "impersonated_service_account": settings.get("impersonate_service_account"),
+        "gcloud_version": versions["Google Cloud SDK"],
     }
 
 
@@ -820,8 +831,11 @@ def main() -> int:
         return EXIT_REFUSED
     try:
         reviewer = {
-            **credentials(gcloud_json("reading its configuration", "config", "list"), os.environ),
-            "gcloud_version": gcloud_json("reading its version", "version").get("Google Cloud SDK"),
+            **reviewed_by(
+                gcloud_json("reading its configuration", "config", "list"),
+                gcloud_json("reading its version", "version"),
+                os.environ,
+            ),
             "started": written(started),
         }
         bundle = Bundle(options.out_dir)

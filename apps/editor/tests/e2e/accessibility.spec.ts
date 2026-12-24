@@ -680,7 +680,7 @@ for (const theme of THEMES) {
       await connect(page)
       const main = page.getByRole("main")
 
-      // Organisations: the field starts shut, the unknown code named (STY-038 S5, S7).
+      // Organisations: the field starts shut, the unknown one named (STY-038 S5, S7).
       const organisations = await openEditItemDialog(page, "Minimal card")
       await expect(
         organisations.getByText(/CAVHB isn't recognised/),

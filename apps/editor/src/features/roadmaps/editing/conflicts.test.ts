@@ -726,7 +726,7 @@ describe("a removal's conflict (STY-070 S4)", () => {
     expect(withCurrentItemText([newer], [conflict], items)[0]).toBe(newer)
   })
 
-  it("notes what a field's English may not show: its Welsh, a horizon as written, unknown codes (STY-049 S6)", () => {
+  it("notes what a field's English may not show: its Welsh, a horizon as written, unknown organisations (STY-049 S6)", () => {
     const loaded = createTestRoadmapItem("Fourth", {
       id: "fourth",
       placement: null,

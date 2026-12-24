@@ -9,8 +9,9 @@
 _Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
 
 - **Placement**: a pending edit to any of the six placements, from the card's Move menu or
-  the form; an item is never unplaced. A moved item goes last in its new placement: in
-  Sheets, publishing writes `Horizon` and moves the row. Undoing or moving back is no change.
+  the form; a placed item can't be made unplaced, and an unplaced one can be placed. A
+  moved item goes last in its new placement: in Sheets, publishing writes `Horizon` and
+  moves the row. Undoing or moving back is no change.
 - **Organisations are served, never a constant**: `listOrganisations()` returns `id`,
   `abbreviation` (English and optional Welsh, or `null`), `shortName` and `name` (English and
   optional Welsh) and `national`, in no promised order; items hold `organisationIds`.
@@ -146,7 +147,7 @@ rest stands.
 
 ### STY-272 amendments
 
-From `DEF-065` D2, D3 and D5, built in `STY-272`. Where these bullets refine _Organisations_
+From `DEF-065` D2 and D3, built in `STY-272`. Where these bullets refine _Organisations_
 and _DEF-065 amendments_ above, they hold; the rest stands.
 
 - **An optional abbreviation replaces `code`**: `listOrganisations()` returns `abbreviation`

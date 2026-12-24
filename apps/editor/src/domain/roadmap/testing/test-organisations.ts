@@ -19,7 +19,7 @@ export const TEST_ORGANISATIONS: readonly Organisation[] = [
     id: "national",
     abbreviation: null,
     shortName: { en: "All Wales", cy: "Cymru gyfan" },
-    name: { en: "All Wales", cy: "Cymru gyfan" },
+    name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
     national: true,
   },
   {

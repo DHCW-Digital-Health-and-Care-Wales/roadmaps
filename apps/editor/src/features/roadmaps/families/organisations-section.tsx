@@ -9,9 +9,9 @@ import { FieldName } from "../components/field-name"
 import { sortOrganisations } from "../sort-organisations"
 
 /**
- * The organisations an item can be for, each by full name and abbreviation, read-only (STY-033):
- * they can't be changed here. All Wales first, then by the full name in the interface's
- * language (ADR-014).
+ * The organisations an item can be for, each by full name and abbreviation, read-only
+ * (STY-033): they can't be changed here. All Wales first, then by the full name in the
+ * interface's language (ADR-014).
  */
 export function OrganisationsSection({
   organisations,

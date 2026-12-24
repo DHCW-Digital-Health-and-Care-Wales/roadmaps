@@ -169,16 +169,16 @@ export function ItemForm({
     ).map(({ id, abbreviation, shortName }) => {
       // A label takes one `lang`, the short name's, whatever its abbreviation's
       // (ADR-008, _STY-272 amendments_).
-      const { text, lang } = content(shortName)
+      const shown = content(shortName)
       const short = abbreviation && localise(abbreviation, language)
       const label =
-        short && short !== text
+        short && short !== shown.text
           ? t("roadmaps.edit.organisationChoice", {
-              shortName: text,
+              shortName: shown.text,
               abbreviation: short,
             })
-          : text
-      return { value: id, label, lang }
+          : shown.text
+      return { value: id, label, lang: shown.lang }
     }),
     many: {
       ofValue: organisationIdsOf,

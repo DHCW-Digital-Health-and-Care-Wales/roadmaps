@@ -20,7 +20,7 @@ describe("a choice of organisations (STY-034)", () => {
     unknownOrganisations: ["CAVHB"],
   })
 
-  it("shows the chosen set, whose unknown codes go once published (S2, S4)", () => {
+  it("shows the chosen set, whose unknown organisations go once published (S2, S4)", () => {
     const chosen = editItem(NO_CHANGES, undefined, forCardiff, 0, {
       organisationIds: "cavuhb,sbuhb",
     })

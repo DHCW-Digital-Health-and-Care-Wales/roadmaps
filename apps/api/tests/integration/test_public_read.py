@@ -202,12 +202,12 @@ def text(en: str, cy: str | None = None) -> dict[str, str | None]:
     return {"en": en, "cy": cy}
 
 
-def organisation(code: str, **fields: Any) -> dict[str, Any]:  # noqa: ANN401
+def organisation(abbreviation_en: str, **fields: Any) -> dict[str, Any]:  # noqa: ANN401
     return {
-        "key": code.lower(),
-        "abbreviation": text(code),
-        "shortName": text(f"{code} short"),
-        "name": text(f"{code} organisation"),
+        "key": abbreviation_en.lower(),
+        "abbreviation": text(abbreviation_en),
+        "shortName": text(f"{abbreviation_en} short"),
+        "name": text(f"{abbreviation_en} organisation"),
         "national": False,
         **fields,
     }

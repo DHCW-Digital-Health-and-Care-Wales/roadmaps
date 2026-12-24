@@ -41,7 +41,7 @@ const items = {
 }
 
 describe("RoadmapDetailPage organisations (STY-032)", () => {
-  it("shows the item's listed organisations by short name, the national one first then alphabetical, and no id the list doesn't hold nor an unknown code (S1)", async () => {
+  it("shows the item's listed organisations by short name, the national one first then alphabetical, and no id the list doesn't hold nor an unknown one (S1)", async () => {
     await render(
       createInMemoryRoadmapRepository(roadmaps, {
         producta: [

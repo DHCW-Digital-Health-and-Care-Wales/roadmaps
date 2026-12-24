@@ -501,7 +501,7 @@ describe("parseRoadmapTab", () => {
       expect(tab.problems).toEqual([])
     })
 
-    it("names known organisations by id in the built-in order, recording an unknown code and keeping it as written (S3)", () => {
+    it("names known organisations by id in the built-in order, recording an unknown one and keeping it as written (S3)", () => {
       const tab = parseRows({
         Title: "An item",
         Horizon: "Now",
@@ -538,7 +538,7 @@ describe("parseRoadmapTab", () => {
       expect(tab.problems).toEqual([])
     })
 
-    it("holds `c.a.v.u.h.b` as cavuhb and `CAVHB` as an unknown code, kept as written (S3)", () => {
+    it("holds `c.a.v.u.h.b` as cavuhb and `CAVHB` as an unknown organisation, kept as written (S3)", () => {
       const tab = parseRows({
         Title: "An item",
         Horizon: "Now",

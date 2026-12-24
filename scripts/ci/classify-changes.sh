@@ -13,10 +13,11 @@
 # findings, Dependabot's configuration, the duplicate-code config and baseline
 # (.jscpd.json, .jscpd-baseline.json),
 # a shared fixture whose readers it names, the public site's category IDs (which
-# the API's tests read too), one app's directory or the API's generated package, which
-# every app reads (STY-158 S4), runs every app's jobs, the root's configuration, the
-# lockfile, the workflows and a directory under apps/ that is no app included (STY-087 S5,
-# STY-088 S4, STY-090 S10, STY-092 S8, STY-157 S7, CHO-062, CHO-072, CHO-104, CHO-135).
+# the API's tests read too), its built-in lists (which the editor's and the API's read),
+# one app's directory or the API's generated package, which every app reads
+# (STY-158 S4), runs every app's jobs, the root's configuration, the lockfile, the
+# workflows and a directory under apps/ that is no app included (STY-087 S5, STY-088 S4,
+# STY-090 S10, STY-092 S8, STY-157 S7, CHO-062, CHO-072, CHO-104, CHO-135).
 # `image-deps` fails closed too: it is false for the documentation, agents'
 # configuration and scripts, root tests, accepted findings, Dependabot's configuration,
 # duplicate-code files and shared fixtures above, and
@@ -103,6 +104,13 @@ while IFS= read -r path || [ -n "$path" ]; do
     # The public site's category IDs, which the API's seed test holds its keys to
     # (STY-157 S7).
     apps/public-site/src/lib/types.ts)
+      site=true
+      api=true
+      ;;
+    # The public site's built-in organisations and categories, which the editor's and the
+    # API's tests hold their own copies to (STY-272).
+    apps/public-site/scripts/sheet-lists.ts)
+      editor=true
       site=true
       api=true
       ;;

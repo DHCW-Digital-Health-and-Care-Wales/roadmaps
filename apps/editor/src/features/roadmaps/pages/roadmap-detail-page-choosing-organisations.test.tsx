@@ -126,7 +126,7 @@ describe("Choosing an item's organisations (STY-034)", () => {
     expect(within(card("Online booking")).getByText("Changed")).toBeVisible()
   })
 
-  it("names every unknown code, as a list (S4)", async () => {
+  it("names every unknown organisation, as a list (S4)", async () => {
     const { user } = await renderPage({
       repository: createInMemoryRoadmapRepository(roadmaps, {
         producta: [
@@ -146,7 +146,7 @@ describe("Choosing an item's organisations (STY-034)", () => {
     ).toBeVisible()
   })
 
-  it("publishes the chosen set, dropping an unknown code, and leaves it on other edits (S4, S5)", async () => {
+  it("publishes the chosen set, dropping an unknown organisation, and leaves it on other edits (S4, S5)", async () => {
     const { user, repository } = await renderPage()
 
     await choose(user, "Typo", [
@@ -336,7 +336,7 @@ describe("The Organisations field opens on request (STY-038)", () => {
     expect(form.queryByText("No organisations")).toBeNull()
   })
 
-  it("names an unknown code while the field is shut, and open too (S5)", async () => {
+  it("names an unknown organisation while the field is shut, and open too (S5)", async () => {
     const { user } = await renderPage()
 
     const form = await openEditItemDialog(user, "Typo")

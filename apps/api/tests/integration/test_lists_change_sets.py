@@ -199,6 +199,27 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
         assert exc_info.value.diag.constraint_name == index
 
 
+def test_a_welsh_abbreviation_needs_an_english_one_and_some_text(
+    lists_env: ListsFixture, worker_admin: psycopg.Connection
+) -> None:
+    # Raw SQL, rolled back, as no model writes these: the CHECK has a branch for each, and a
+    # NULL that slipped through either would pass it.
+    for english, welsh in ((None, "BIPCF"), ("CVUHB", " ")):
+        with worker_admin.transaction(force_rollback=True):
+            worker_admin.execute(
+                OPEN_LISTS_INTERNAL.encode(),
+                (lists_env.tenant_a, "list_change", "welsh-abbreviation", HASH_ONE),
+            )
+            with pytest.raises(psycopg.errors.CheckViolation) as exc_info:
+                worker_admin.execute(
+                    "INSERT INTO public.organisations"
+                    " (tenant_id, key, abbreviation_en, abbreviation_cy, short_name_en, name_en)"
+                    " VALUES (%s, 'other', %s, %s, 'Other', 'Another name')",
+                    (lists_env.tenant_a, english, welsh),
+                )
+        assert exc_info.value.diag.constraint_name == "ck_organisations_abbreviation_cy_needs_en"
+
+
 def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summaries(
     sessions: sessionmaker[Session], lists_env: ListsFixture
 ) -> None:

@@ -153,6 +153,12 @@ describe("classify-changes.sh", () => {
     },
   )
 
+  it("runs every app's jobs for the public site's built-in lists, which the editor and API mirror (STY-272)", () => {
+    expect(classify("apps/public-site/scripts/sheet-lists.ts")).toBe(
+      outputs(true, true, true, true),
+    )
+  })
+
   it("runs the public site's and the API's jobs and the full-stack E2E for the public site's category IDs", () => {
     expect(classify("apps/public-site/src/lib/types.ts")).toBe(
       outputs(false, true, true, true),

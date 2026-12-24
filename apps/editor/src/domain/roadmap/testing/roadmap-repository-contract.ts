@@ -935,7 +935,7 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
           unknown: item.unknownOrganisations,
         }))
 
-      it("writes a chosen set, known codes only, so an unknown code goes (S4, S5)", async () => {
+      it("writes a chosen set, known organisations only, so an unknown one goes (S4, S5)", async () => {
         const repository = setup.withRoadmaps(fixtures, {
           producta: [forCardiff],
         })
@@ -972,7 +972,7 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         ])
       })
 
-      it("keeps an unknown code when the item's other fields are published (S4)", async () => {
+      it("keeps an unknown organisation when the item's other fields are published (S4)", async () => {
         const repository = setup.withRoadmaps(fixtures, {
           producta: [forCardiff],
         })

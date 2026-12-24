@@ -2029,7 +2029,7 @@ describe("a removed item (STY-070)", () => {
         "placement",
       ],
       [
-        "a code the organisation list doesn't know",
+        "an organisation the list doesn't know",
         { unknownOrganisations: [] },
         { unknownOrganisations: ["XYZ"] },
         "organisationIds",

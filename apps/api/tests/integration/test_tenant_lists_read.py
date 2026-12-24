@@ -59,10 +59,15 @@ def lists_env(
             }
             # Seeded out of order; keyed by abbreviation.
             organisations = {
-                code: seeding.organisation(
-                    session, alpha, code, name_en=name_en, name_cy=name_cy, national=national
+                abbreviation: seeding.organisation(
+                    session,
+                    alpha,
+                    abbreviation,
+                    name_en=name_en,
+                    name_cy=name_cy,
+                    national=national,
                 ).id
-                for code, name_en, name_cy, national in (
+                for abbreviation, name_en, name_cy, national in (
                     ("ZETA", "Zeta Health Board", None, False),
                     ("NWSSP", "zeta national", None, True),
                     ("ALPHA", "alpha Trust", "Ymddiriedolaeth alpha", False),
@@ -167,12 +172,17 @@ def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name
     organisations = lists_env.organisations
 
     def entry(
-        code: str, name_en: str, name_cy: str | None, *, national: bool, **fields: object
+        abbreviation_en: str,
+        name_en: str,
+        name_cy: str | None,
+        *,
+        national: bool,
+        **fields: object,
     ) -> dict[str, object]:
         return {
-            "id": str(organisations[code]),
-            "abbreviation": {"en": code, "cy": None},
-            "shortName": {"en": f"{code} short", "cy": None},
+            "id": str(organisations[abbreviation_en]),
+            "abbreviation": {"en": abbreviation_en, "cy": None},
+            "shortName": {"en": f"{abbreviation_en} short", "cy": None},
             "name": {"en": name_en, "cy": name_cy},
             "national": national,
             **fields,

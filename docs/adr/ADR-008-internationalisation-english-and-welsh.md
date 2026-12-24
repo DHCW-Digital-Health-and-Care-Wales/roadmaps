@@ -119,10 +119,10 @@ to the `STY-095` marking rule, in both apps:
 
 - **An option's label carries one `lang`, its name's**: the public site's `<option>` for an
   organisation (`org-filter-disclosure.tsx`) and the editor's checkbox label
-  (`dialogs/item-form.tsx`) read "name (abbreviation)", and neither can mark a part of
-  itself. Either takes the language its name (or, in the editor, its short name) is shown
-  in, even when its abbreviation falls back to English. Everywhere else each part is
-  marked on its own.
+  (`dialogs/item-form.tsx`) read "name (abbreviation)". An `<option>` can't mark a part of
+  itself, and the form holds a choice's label as one string. Either takes the language its
+  name (or, in the editor, its short name) is shown in, even when its abbreviation falls
+  back to English. Everywhere else each part is marked on its own.
 - **Welsh abbreviations are held only where the body uses one on its own Welsh-language
   site**, and take the fluent Welsh speaker's review before launch, as all Welsh here does.
 

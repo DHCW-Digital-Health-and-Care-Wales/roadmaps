@@ -699,7 +699,7 @@ describe("FamiliesPage organisations (STY-033)", () => {
     expect(
       section.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual([
-      "All Wales",
+      "All Wales (national)",
       "Betsi Cadwaladr University Health Board (BCUHB)",
       "Cardiff and Vale University Health Board (CAVUHB)",
       "Health Education and Improvement Wales (HEIW)",
@@ -742,7 +742,7 @@ describe("FamiliesPage organisations (STY-033)", () => {
     expect(
       section.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual([
-      "Cymru gyfan",
+      "Cymru gyfan (cenedlaethol)",
       "Addysg a Gwella Iechyd Cymru (AaGIC)",
       "Bwrdd Iechyd Prifysgol Bae Abertawe (SBUHB)",
       "Bwrdd Iechyd Prifysgol Betsi Cadwaladr (BCUHB)",

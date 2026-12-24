@@ -37,9 +37,10 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle, in this order:_
 
-1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod`, `STY-267`'s export
-   bucket is locked, and the data protection assessment covers `lookup-person` output and
-   the first Admin's email address (`STY-267`).
+1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
+   D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
+   review), `STY-267`'s export bucket is locked, and the data protection assessment covers
+   `lookup-person` output and the first Admin's email address (`STY-267`).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
    then check who and what has access. The clean backup is the one `STY-264` recorded, and
    nobody holds `cloudsql.instances.restoreBackup`, inherited grants included. Settle what

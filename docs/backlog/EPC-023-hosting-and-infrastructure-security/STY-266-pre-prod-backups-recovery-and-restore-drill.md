@@ -1,13 +1,13 @@
 # STY-266: `pre-prod` backups, point-in-time recovery and restore drill
 
-- **Status**: Placeholder — split from `STY-121` (2026-12-23); promotes to `Needs grilling`
-  once `STY-264` is delivered
+- **Status**: Needs grilling — split from `STY-121` (2026-12-23); promoted on `STY-264`
+  delivery (2026-12-24)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-256](../_archive/EPC-023-hosting-and-infrastructure-security/STY-256-pre-prod-foundation-terraform-vpc-cloud-sql-cloud-run-migrate-and-oauth.md) (hard),
-  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard),
+  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard),
   [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
   live half)
 - **Binding ADRs**: ADR-015, ADR-021
@@ -19,9 +19,7 @@ off, and proves with a recorded restore drill that a lost or damaged database ca
 recovered. The drill runs on synthetic history before `pre-prod` holds real data. `pre-prod`
 gets no standby database. `prod`'s recovery stays in `STY-121`.
 
-## Why this is a placeholder
-
-Promotes to `Needs grilling` once `STY-264` is delivered, to settle:
+## Open questions
 
 1. **How long backups and recovery logs are kept**. They hold copies of rows the retention
    purges have since deleted, so the data protection assessment should cover the period.

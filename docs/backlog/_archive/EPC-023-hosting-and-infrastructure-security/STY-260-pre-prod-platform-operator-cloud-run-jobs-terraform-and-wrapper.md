@@ -291,7 +291,7 @@ Audited at `ce42f6f51`:
 
 ### Contract for dependents
 
-- [STY-264](../../EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): its
+- [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md): its
   first stage is the first to send Google a role binding with no members, on the
   `audit-logs` view. The provider sends one as it is, and Google does not say whether it takes
   it. Stage 5's three on `platform-operator-output` and the edge's one rest on the same answer.

@@ -11,7 +11,7 @@
   (hard),
   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–[STY-258](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and
-  [STY-264](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`),
+  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard),
   [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) (hard)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
@@ -150,7 +150,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `prod`).
 - **D12** (owner, 2026-12-23): split `pre-prod`'s part of this story into `STY-265` (change
   control and promotion) and `STY-266` (backups, recovery and restore drill), delivered ahead
-  of `prod` with every gate kept. D1, D2 and D5–D10 bind both. `STY-265` D2 settles `pre-prod`'s
+  of `prod` with every gate kept. D1, D2, D5–D10 and D15 bind both. `STY-265` D2 settles `pre-prod`'s
   release flow only.
 - **D13** (owner, 2026-12-23): `pre-prod` has no regional high availability; `prod` keeps it
   (`STY-266` D2).
@@ -160,3 +160,16 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   creates `dhcw`. The testers' sign-ins and operator audit rows leave the database;
   `STY-267`'s locked export keeps the record of them. The rest of D11 stands, with `STY-266`
   holding `pre-prod`'s restore drill and `STY-268` its `restoreBackup` alert.
+- **D15** (owner, 2026-12-24, from `STY-264` D11): second one-time empty-project exception
+  to D2 strictly for `STY-264`'s `pre-prod` foundation, passwordless `bootstrap.sql` and
+  clean-empty baseline backup session (zero real data, zero users, zero invitations); the
+  exception ended on 2026-12-24 when `STY-264` closed (`STY-258`, `STY-121` and all
+  subsequent sessions follow D2 in full). Extends D8's checks to cover the post-`STY-264`
+  state (gated on `STY-258` starting for re-qualification, and on `STY-265` before any real
+  data enters `pre-prod`): confirm the operator/approver account holds no live `gcloud`,
+  ADC or browser credential on any agent host (re-qualifying under D2), confirm the staged
+  `STY-264` private evidence was moved off the host into DHCW's private governance record
+  and deleted (and decide whether host session transcripts are deleted or recorded as
+  accepted residue), verify the post-`STY-264` full inventory diff recorded no lingering
+  grants, and independently review operator audit logs across `pre-prod`, `dev`, `prod` and
+  inherited scopes for the `STY-264` session window.

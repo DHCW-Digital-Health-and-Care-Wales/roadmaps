@@ -1023,9 +1023,9 @@ the session ran from, and the output is kept privately.
    (`STY-264` S3):
    `gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"`.
 5. **Read the session back** from the audit logs, which can take some minutes to arrive and
-   are in two places. Every line names the operator. The first command shows the Data API
-   turned on and then off, and the second at least one line for each request and for each
-   change to a login:
+   are in two places. Every line names the operator. The first command has at least one line
+   for each time the Data API was turned on or off, which step 3 has already shown to be off,
+   and the second at least one for each request and for each change to a login:
 
    ```sh
    columns='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName)'
@@ -1235,16 +1235,21 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    `roles/run.jobsExecutor`. Terraform makes no grant on a job and removes none:
 
    ```sh
-   for job in create-tenant invite-admin revoke-invitation lookup-person disable-person \
-     enable-person remove-identity; do
-     echo "roadmaps-$job"
-     gcloud run jobs get-iam-policy "roadmaps-$job" --project="$PROJECT_ID" \
-       --region="$REGION" --format=json
-   done
+   (
+     set -eu
+     for job in create-tenant invite-admin revoke-invitation lookup-person disable-person \
+       enable-person remove-identity; do
+       echo "roadmaps-$job"
+       gcloud run jobs get-iam-policy "roadmaps-$job" --project="$PROJECT_ID" \
+         --region="$REGION" --format=json
+     done
+     echo 'ALL SEVEN JOBS READ'
+   )
    ```
 
-   Report any other standing holder of any of these rights to the owner privately, and start
-   no job until the owner has had it removed or accepted it.
+   It stops at the first job it cannot read, so go on only if it ends with
+   `ALL SEVEN JOBS READ`. Report any other standing holder of any of these rights to the
+   owner privately, and start no job until the owner has had it removed or accepted it.
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing.

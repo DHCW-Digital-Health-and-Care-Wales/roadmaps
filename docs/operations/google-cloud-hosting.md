@@ -1228,11 +1228,23 @@ one command. `STY-261` runs them live for the first time, and `STY-270` adds how
    and `roles/writer` can add. Terraform removes only some of these, only on the secret
    itself, and only a grant with no condition.
 
-   Look too, in the answers for the project and above it, for who could already start or
-   change the jobs: any role for which `gcloud iam roles describe` lists `run.jobs.run` or
-   `run.jobs.update`, such as `roles/run.admin`, `roles/run.developer`, `roles/run.invoker`
-   and `roles/run.jobsExecutor`. Report any other standing holder of any of these rights to
-   the owner privately, and start no job until the owner has had it removed or accepted it.
+   Look too, in the answers for the project and above it and on each job, for who could
+   already start or change one: any role for which `gcloud iam roles describe` lists
+   `run.jobs.run`, `run.jobs.runWithOverrides` or `run.jobs.update`, such as
+   `roles/run.admin`, `roles/run.developer`, `roles/run.invoker` and
+   `roles/run.jobsExecutor`. Terraform makes no grant on a job and removes none:
+
+   ```sh
+   for job in create-tenant invite-admin revoke-invitation lookup-person disable-person \
+     enable-person remove-identity; do
+     echo "roadmaps-$job"
+     gcloud run jobs get-iam-policy "roadmaps-$job" --project="$PROJECT_ID" \
+       --region="$REGION" --format=json
+   done
+   ```
+
+   Report any other standing holder of any of these rights to the owner privately, and start
+   no job until the owner has had it removed or accepted it.
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing.
@@ -1242,8 +1254,9 @@ plan replaces `platform-config`'s version, making the new one before it destroys
 updates all seven jobs to name it. This is the one replacement to accept, and only when the
 `platform_config` output shows the change you meant.
 
-**To turn the jobs off**, take away every right to start them that step 3 finds. Setting
-`platform_image` back to null fails, since the jobs are protected from deletion.
+**To turn the jobs off**, take away every right to start them that step 3 finds, on the jobs
+themselves, the project and above it. Setting `platform_image` back to null fails, since the
+jobs are protected from deletion.
 
 ### Read the audit logs
 

@@ -33,6 +33,8 @@ resource "google_secret_manager_secret_iam_binding" "readers" {
   secret_id = google_secret_manager_secret.this[each.key].id
   role      = "roles/secretmanager.secretAccessor"
   members   = [for name in each.value : "serviceAccount:${local.service_accounts[name]}"]
+
+  depends_on = [google_service_account.operations]
 }
 
 # The certificate authority of this one database server, which is public, unlike the

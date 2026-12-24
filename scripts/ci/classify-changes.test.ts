@@ -80,6 +80,7 @@ describe("classify-changes.sh", () => {
       ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
     ],
     ["the dependency audit's accepted findings", ["osv-scanner.toml"]],
+    ["Dependabot's configuration", [".github/dependabot.yml"]],
     [
       "the duplicate-code config and baseline",
       [".jscpd.json", ".jscpd-baseline.json"],
@@ -169,6 +170,10 @@ describe("classify-changes.sh", () => {
       ["package.json", "pnpm-workspace.yaml", ".nvmrc"],
     ],
     ["a workflow", [".github/workflows/ci.yml"]],
+    [
+      "a file whose name starts as dependabot.yml",
+      [".github/dependabot.yml.bak"],
+    ],
     ["the CI scripts", ["scripts/ci/classify-changes.sh"]],
     ["the worktree scripts the apps read", ["scripts/worktree/dev-ports.ts"]],
     ["the container scripts", ["scripts/container/verify-image.sh"]],

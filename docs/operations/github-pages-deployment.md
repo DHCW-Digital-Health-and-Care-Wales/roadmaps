@@ -28,7 +28,7 @@ changes ──┤                            │
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
   app's jobs skip only when every changed file is Markdown, `osv-scanner.toml`,
-  `.jscpd.json`, `.jscpd-baseline.json`, a file
+  `.github/dependabot.yml`, `.jscpd.json`, `.jscpd-baseline.json`, a file
   under `docs/`, `.agents/`, `.claude/`, `build/` or `scripts/agent/`, in another app's
   directory, or a shared fixture that app does not read; any other file, a push to `main`
   or a manual run runs them.

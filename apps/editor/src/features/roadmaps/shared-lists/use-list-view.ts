@@ -29,11 +29,14 @@ export function useListView<
     setView,
     shown: view === "retired" ? retired : active,
     offered: OFFERED[view],
-    /** The `ListSectionHeader`'s. */
-    filter: {
-      view,
-      onChoose: setView,
-      counts: { active: active.length, retired: retired.length },
-    },
+    /** The `ListSectionHeader`'s, or `null` with none retired to choose. */
+    filter:
+      retired.length > 0
+        ? {
+            view,
+            onChoose: setView,
+            counts: { active: active.length, retired: retired.length },
+          }
+        : null,
   }
 }

@@ -43,7 +43,7 @@ export interface ListOutcomeNoticeProps {
  * A list write's outcome as a page notice at the foot of the screen, in view however far
  * down the list the change was made (STY-248 D8): a confirmation that clears itself after
  * a dwell, or, when the entry had gone, a warning that stays until dismissed. Focus comes
- * here when the panel closes.
+ * here when the panel or dialog closes.
  */
 export function ListOutcomeNotice({
   ref,

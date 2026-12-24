@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
 import { CircleAlertIcon } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -63,10 +63,13 @@ export function RetireDialog<
   const roadmapList = roadmapListQueryOptions(useRoadmapRepository(), keys)
   const connected = useAuth().state.status === "connected"
   const cancelRef = useRef<HTMLButtonElement>(null)
+  // The last opening's answer is still cached as this one starts, and would come back,
+  // confirmable, were this one's read cancelled as the session ends.
+  const [opening] = useState(() => crypto.randomUUID())
 
   const usage = useQuery({
     // Outside the list's own key, which the write's read-back invalidates by prefix.
-    queryKey: [...keys.all, "usage", list, entry.id],
+    queryKey: [...keys.all, "usage", list, entry.id, opening],
     queryFn: async ({ signal }) => {
       const read = await usageUnlessGone(
         queryClient,
@@ -77,6 +80,8 @@ export function RetireDialog<
     },
     ...READ_NOW,
     gcTime: 0,
+    // An impact holds its roadmaps by identity, which sharing the last one's would part.
+    structuralSharing: false,
     // Not once confirmed, so nothing reads it again as the dialog closes.
     enabled: connected && open && write.isIdle,
   })

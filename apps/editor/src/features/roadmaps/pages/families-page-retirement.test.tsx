@@ -73,6 +73,12 @@ const LISTS = {
 type Tab = keyof typeof LISTS
 const TABS = ["Categories", "Organisations"] as const
 
+/** Who sees each tab read-only: neither role may edit the lists, so one is enough for each. */
+const READERS = {
+  Categories: { role: "Product Lead", session: PRODUCT_LEAD },
+  Organisations: { role: "Viewer", session: VIEWER },
+}
+
 const UNUSED: ListEntryUsage = { draftRoadmapIds: [], publishedRoadmapIds: [] }
 
 function dialog(name: string) {
@@ -174,7 +180,7 @@ async function renderTab(
 }
 
 describe.each(TABS)("Retiring an entry of %s (STY-247 S1)", (tab) => {
-  const { one, used, unused, retired, unusedText } = LISTS[tab]
+  const { used, retired } = LISTS[tab]
 
   it("says what uses it, read once, then moves it to the Retired view, with focus on a notice saying so", async () => {
     const { calls, ask, confirm, user } = await renderTab(tab)
@@ -217,122 +223,31 @@ describe.each(TABS)("Retiring an entry of %s (STY-247 S1)", (tab) => {
     expect(heading(tab)).toHaveFocus()
   })
 
-  it("asks even when nothing uses it, and writes nothing on Cancel, with focus back on its button", async () => {
-    const { calls, ask, user } = await renderTab(tab)
-    const asked = await ask("Retire", unused)
-
-    expect(await asked.findByText(unusedText)).toBeInTheDocument()
-    await user.click(asked.getByRole("button", { name: "Cancel" }))
-    await waitFor(() => {
-      expect(button(`Retire ${unused}`)).toHaveFocus()
+  it(`isn't offered to a ${READERS[tab].role}, who may still see what is retired`, async () => {
+    const { showRetired } = await renderTab(tab, {
+      session: READERS[tab].session,
     })
-    expect(calls.retire).not.toHaveBeenCalled()
-  })
-
-  it("can't be confirmed until what uses it is known, and can be asked again when that fails", async () => {
-    const { held, release } = holdCall(() =>
-      Promise.reject<ListEntryUsage>(new AppError("network")),
-    )
-    const { calls, ask, confirm, user } = await renderTab(tab, {
-      admin: { [LISTS[tab].readUsage]: held },
-    })
-    const asked = await ask("Retire", unused)
-    const retire = asked.getByRole("button", { name: `Retire ${one}` })
-    expect(asked.getByText("Checking what uses it…")).toBeInTheDocument()
-    expect(retire).toHaveAttribute("aria-disabled", "true")
-    await user.click(retire)
-
-    release()
-    const failure = await asked.findByRole("alert")
-    expect(failure).toHaveTextContent(
-      `Couldn't check what uses this ${one}Couldn't connect. Check your internet connection and try again.`,
-    )
-    expect(retire).toHaveAttribute("aria-disabled", "true")
-    expect(calls.retire).not.toHaveBeenCalled()
-
-    calls.readUsage.mockResolvedValue(UNUSED)
-    await user.click(within(failure).getByRole("button", { name: "Retry" }))
-    expect(asked.getByRole("button", { name: "Cancel" })).toHaveFocus()
-    expect(await asked.findByText(unusedText)).toBeInTheDocument()
-    await confirm("Retire")
-    expect(await findNotice("status")).toHaveTextContent(`${unused} retired.`)
-  })
-
-  it("closes, saying it is no longer listed, once the list read again has it no more", async () => {
-    const { calls, repository, user } = await renderTab(tab)
-    calls.readUsage.mockImplementation(() => {
-      vi.spyOn(
-        repository,
-        tab === "Categories" ? "listCategories" : "listOrganisations",
-      ).mockResolvedValue([])
-      return Promise.reject(new AppError("not-found"))
-    })
-    await user.click(button(`Retire ${used}`))
-
-    expect(await findNotice("alert")).toHaveTextContent(
-      `This ${one} is no longer listed, so your change wasn't saved.`,
-    )
-  })
-
-  it("stays, with Retry, when what uses it isn't found though it is still listed", async () => {
-    const { ask } = await renderTab(tab, {
-      admin: {
-        [LISTS[tab].readUsage]: () => Promise.reject(new AppError("not-found")),
-      },
-    })
-    const asked = await ask("Retire", used)
-
+    const columns = tab === "Categories" ? 1 : 3
+    expect(rows().every((cells) => cells.length === columns)).toBe(true)
     expect(
-      within(await asked.findByRole("alert")).getByRole("button", {
-        name: "Retry",
-      }),
+      main().getByText(
+        `Only admins can add, change or retire ${tab.toLowerCase()}.`,
+      ),
     ).toBeInTheDocument()
-  })
 
-  it("leaves the active view, empty, once the last is retired", async () => {
-    const { ask, confirm } = await renderTab(tab, {
-      categories: [URGENT_CARE],
-      organisations: [SWANSEA],
-    })
-    expect(filter()).toBeNull()
-    await ask("Retire", unused)
-    await confirm("Retire")
-
-    await findNotice("status")
-    expect(filter()).toEqual(["Active (0)*", "Retired (1)"])
+    await showRetired()
+    expect(rows()[1]?.[0]).toContain(retired)
+    expect(rows()[1]).toHaveLength(columns)
     expect(
-      main().getByText(`No ${tab.toLowerCase()} are listed.`),
-    ).toBeInTheDocument()
+      main().queryByRole("button", { name: /^(Reinstate|Retire) / }),
+    ).toBeNull()
   })
-
-  it.each(["a Product Lead", "a Viewer"])(
-    "isn't offered to %s, who may still see what is retired",
-    async (who) => {
-      const { showRetired } = await renderTab(tab, {
-        session: who === "a Viewer" ? VIEWER : PRODUCT_LEAD,
-      })
-      const columns = tab === "Categories" ? 1 : 3
-      expect(rows().every((cells) => cells.length === columns)).toBe(true)
-      expect(
-        main().getByText(
-          `Only admins can add, change or retire ${tab.toLowerCase()}.`,
-        ),
-      ).toBeInTheDocument()
-
-      await showRetired()
-      expect(rows()[1]?.[0]).toContain(retired)
-      expect(rows()[1]).toHaveLength(columns)
-      expect(
-        main().queryByRole("button", { name: /^(Reinstate|Retire) / }),
-      ).toBeNull()
-    },
-  )
 })
 
 describe.each(TABS)("Reinstating an entry of %s (STY-247 S2)", (tab) => {
-  const { one, used, unused, retired } = LISTS[tab]
+  const { retired } = LISTS[tab]
 
-  it("moves the last back to the active ones, reading no usage, and the view with it for good", async () => {
+  it("moves the last back to the active ones, reading no usage, and the view with it", async () => {
     const { calls, ask, confirm, showRetired } = await renderTab(tab)
     await showRetired()
     expect(filter()).toEqual(["Active (2)", "Retired (1)*"])
@@ -354,32 +269,85 @@ describe.each(TABS)("Reinstating an entry of %s (STY-247 S2)", (tab) => {
     expect(calls.readUsage).not.toHaveBeenCalled()
     expect(filter()).toBeNull()
     expect(rows()).toHaveLength(4)
+  })
+})
 
-    // The next to be retired doesn't bring the Retired view back.
-    await ask("Retire", unused)
-    await confirm("Retire")
+// The rest is the same whichever the list.
+describe("The dialogs that retire and reinstate (STY-247 D11)", () => {
+  const { used, unused, unusedText, retired } = LISTS.Categories
+
+  it("asks even when nothing uses it, and writes nothing on Cancel, with focus back on its button", async () => {
+    const { calls, ask, user } = await renderTab("Categories")
+    const asked = await ask("Retire", unused)
+
+    expect(await asked.findByText(unusedText)).toBeInTheDocument()
+    await user.click(asked.getByRole("button", { name: "Cancel" }))
     await waitFor(() => {
-      expect(filter()).toEqual(["Active (2)*", "Retired (1)"])
+      expect(button(`Retire ${unused}`)).toHaveFocus()
     })
+    expect(calls.retire).not.toHaveBeenCalled()
   })
 
-  it("stays on the Retired view while others are there", async () => {
-    const { repository, ask, confirm, reread, user } = await renderTab(tab)
-    repository.retire(
-      tab === "Categories" ? TESTS_SCANS_AND_RESULTS.id : PHW.id,
+  it("can't be confirmed until what uses it is known, and can be asked again when that fails", async () => {
+    const { held, release } = holdCall(() =>
+      Promise.reject<ListEntryUsage>(new AppError("network")),
     )
-    await reread()
-    await user.click(await main().findByRole("button", { name: "Retired (2)" }))
-    await ask("Reinstate", retired)
-    await confirm("Reinstate")
+    const { calls, ask, confirm, user } = await renderTab("Categories", {
+      admin: { getCategoryUsage: held },
+    })
+    const asked = await ask("Retire", unused)
+    const retire = asked.getByRole("button", { name: "Retire category" })
+    expect(asked.getByText("Checking what uses it…")).toBeInTheDocument()
+    expect(retire).toHaveAttribute("aria-disabled", "true")
+    await user.click(retire)
 
-    await findNotice("status")
-    expect(filter()).toEqual(["Active (2)", "Retired (1)*"])
-    expect(button(`Reinstate ${used}`)).toBeInTheDocument()
+    release()
+    const failure = await asked.findByRole("alert")
+    expect(failure).toHaveTextContent(
+      `Couldn't check what uses this categoryCouldn't connect. Check your internet connection and try again.`,
+    )
+    expect(retire).toHaveAttribute("aria-disabled", "true")
+    expect(calls.retire).not.toHaveBeenCalled()
+
+    calls.readUsage.mockResolvedValue(UNUSED)
+    await user.click(within(failure).getByRole("button", { name: "Retry" }))
+    expect(asked.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    expect(await asked.findByText(unusedText)).toBeInTheDocument()
+    await confirm("Retire")
+    expect(await findNotice("status")).toHaveTextContent(`${unused} retired.`)
+  })
+
+  it("closes, saying it is no longer listed, once the list read again has it no more", async () => {
+    const { calls, repository, user } = await renderTab("Categories")
+    calls.readUsage.mockImplementation(() => {
+      vi.spyOn(repository, "listCategories").mockResolvedValue([])
+      return Promise.reject(new AppError("not-found"))
+    })
+    await user.click(button(`Retire ${used}`))
+
+    expect(await findNotice("alert")).toHaveTextContent(
+      `This category is no longer listed, so your change wasn't saved.`,
+    )
+  })
+
+  it("stays, with Retry, when what uses it isn't found though it is still listed", async () => {
+    const { ask } = await renderTab("Categories", {
+      admin: {
+        getCategoryUsage: () => Promise.reject(new AppError("not-found")),
+      },
+    })
+    const asked = await ask("Retire", used)
+
+    expect(
+      within(await asked.findByRole("alert")).getByRole("button", {
+        name: "Retry",
+      }),
+    ).toBeInTheDocument()
   })
 
   it("keeps the dialog, saying why, when the write fails, and can be confirmed again", async () => {
-    const { calls, ask, confirm, showRetired, user } = await renderTab(tab)
+    const { calls, ask, confirm, showRetired, user } =
+      await renderTab("Categories")
     calls.reinstate.mockRejectedValueOnce(new AppError("forbidden"))
     await showRetired()
     const asked = await ask("Reinstate", retired)
@@ -387,7 +355,7 @@ describe.each(TABS)("Reinstating an entry of %s (STY-247 S2)", (tab) => {
 
     const failure = await asked.findByRole("alert")
     expect(failure).toHaveTextContent(
-      `Couldn't reinstate the ${one}Your role doesn't let you change ${tab.toLowerCase()}. Ask an admin for access.`,
+      `Couldn't reinstate the categoryYour role doesn't let you change categories. Ask an admin for access.`,
     )
     expect(failure).toHaveFocus()
     await user.click(
@@ -399,10 +367,102 @@ describe.each(TABS)("Reinstating an entry of %s (STY-247 S2)", (tab) => {
     await findNotice("status")
     expect(calls.reinstate).toHaveBeenCalledTimes(2)
   })
+
+  it("doesn't fall back on what an earlier opening read when the session ends under the read", async () => {
+    const { authClient, calls, ask, user } = await renderTab("Categories")
+    const first = await ask("Retire", unused)
+    await first.findByText(unusedText)
+    await user.click(first.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => {
+      expect(button(`Retire ${unused}`)).toHaveFocus()
+    })
+    const { held } = holdCall(() => Promise.resolve(UNUSED))
+    calls.readUsage.mockImplementation(held)
+    const asked = await ask("Retire", unused)
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+
+    expect(await asked.findByRole("alert")).toHaveTextContent(
+      "Your session has expired.",
+    )
+    expect(asked.queryByText(unusedText)).toBeNull()
+    expect(
+      asked.getByRole("button", { name: "Retire category" }),
+    ).toHaveAttribute("aria-disabled", "true")
+  })
+
+  it("marks each roadmap its shared draft no longer has, when signing in again reads a different answer", async () => {
+    const { authClient, calls, ask } = await renderTab("Categories")
+    const published = (...publishedRoadmapIds: string[]) => ({
+      draftRoadmapIds: [],
+      publishedRoadmapIds,
+    })
+    calls.readUsage
+      .mockResolvedValueOnce(published("uuid-of-audit"))
+      .mockResolvedValueOnce(published("uuid-of-winter", "uuid-of-audit"))
+    const asked = await ask("Retire", used)
+    const marked = /\(no longer in its shared draft\)/
+    expect(await asked.findAllByText(marked)).toHaveLength(1)
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+    act(() => {
+      authClient.setState(apiConnected(ADMIN))
+    })
+
+    await waitFor(() => {
+      expect(asked.getAllByRole("listitem")).toHaveLength(2)
+    })
+    expect(asked.getAllByText(marked)).toHaveLength(2)
+  })
 })
 
-// The rest is the same whichever the list.
 describe("The Active and Retired views (STY-247 D10)", () => {
+  const { used, unused, retired } = LISTS.Categories
+
+  it("stay on the active one, empty, once the last is retired", async () => {
+    const { ask, confirm } = await renderTab("Categories", {
+      categories: [URGENT_CARE],
+    })
+    expect(filter()).toBeNull()
+    await ask("Retire", unused)
+    await confirm("Retire")
+
+    await findNotice("status")
+    expect(filter()).toEqual(["Active (0)*", "Retired (1)"])
+    expect(main().getByText(`No categories are listed.`)).toBeInTheDocument()
+  })
+
+  it("stay on the retired one while others are there", async () => {
+    const { repository, ask, confirm, reread, user } =
+      await renderTab("Categories")
+    repository.retire(TESTS_SCANS_AND_RESULTS.id)
+    await reread()
+    await user.click(await main().findByRole("button", { name: "Retired (2)" }))
+    await ask("Reinstate", retired)
+    await confirm("Reinstate")
+
+    await findNotice("status")
+    expect(filter()).toEqual(["Active (2)", "Retired (1)*"])
+    expect(button(`Reinstate ${used}`)).toBeInTheDocument()
+  })
+
+  it("stay on the active one when an entry is retired after the last was reinstated", async () => {
+    const { ask, confirm, showRetired } = await renderTab("Categories")
+    await showRetired()
+    await ask("Reinstate", retired)
+    await confirm("Reinstate")
+    await findNotice("status")
+    expect(filter()).toBeNull()
+
+    await ask("Retire", unused)
+    await confirm("Retire")
+    await waitFor(() => {
+      expect(filter()).toEqual(["Active (2)*", "Retired (1)"])
+    })
+  })
+
   it("go back to the active one, with focus on the heading, when another admin reinstates the last", async () => {
     const { repository, showRetired, reread } = await renderTab("Organisations")
     await showRetired()

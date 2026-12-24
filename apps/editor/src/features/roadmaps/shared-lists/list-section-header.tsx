@@ -13,10 +13,13 @@ export interface ListSectionHeaderProps {
   heading: ReactNode
   /** Why the list can't be changed, where it can't. */
   note: string | null
-  /** Which of the list's entries show, for a list that can have some retired. */
-  filter?: Omit<ListViewFilterProps, "headingRef">
-  /** Over the retired entries, while they show. */
-  retiredNote?: string
+  /** The choice of which entries show, for a list with some retired. */
+  filter?:
+    | (Omit<ListViewFilterProps, "headingRef"> & {
+        /** Over the retired entries, while they show. */
+        retiredNote: string
+      })
+    | null
   /** The button that opens the panel to add an entry; `null` where none may be added. */
   add: {
     id: string
@@ -36,17 +39,15 @@ export function ListSectionHeader({
   headingRef,
   heading,
   note,
-  filter,
-  retiredNote,
+  filter = null,
   add,
 }: ListSectionHeaderProps) {
-  const filtered = filter !== undefined && filter.counts.retired > 0
   return (
     <>
       <div
         className={cn(
           "flex flex-wrap justify-between gap-3",
-          filtered ? "items-end" : "items-start",
+          filter ? "items-end" : "items-start",
         )}
       >
         <div className="flex flex-col gap-1.5">
@@ -59,9 +60,14 @@ export function ListSectionHeader({
             {heading}
           </h2>
           {note !== null && <p className="text-muted-foreground">{note}</p>}
-          {filtered && (
+          {filter && (
             <div className="mt-1.5">
-              <ListViewFilter {...filter} headingRef={headingRef} />
+              <ListViewFilter
+                view={filter.view}
+                onChoose={filter.onChoose}
+                counts={filter.counts}
+                headingRef={headingRef}
+              />
             </div>
           )}
         </div>
@@ -78,7 +84,7 @@ export function ListSectionHeader({
         )}
       </div>
       {filter?.view === "retired" && (
-        <p className="text-muted-foreground">{retiredNote}</p>
+        <p className="text-muted-foreground">{filter.retiredNote}</p>
       )}
     </>
   )

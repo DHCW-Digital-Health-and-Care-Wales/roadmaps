@@ -61,6 +61,7 @@ export function CategoriesSection({
     close,
     outcomeNotice,
     panel,
+    dialog,
   } = useListPanel<Editing>({
     writing,
     openerId: (editing) =>
@@ -75,9 +76,8 @@ export function CategoriesSection({
     admin === null
       ? t("roadmaps.families.categories.description")
       : t("roadmaps.families.categories.readOnly")
-  // Either has a dialog of its own, not the side panel.
-  const retiring = editing?.kind === "retire" || editing?.kind === "reinstate"
-  const dialog = { ...panel, onDone: close }
+  // The other kinds have dialogs of their own.
+  const inPanel = editing?.kind === "add" || editing?.kind === "change"
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
@@ -86,8 +86,12 @@ export function CategoriesSection({
         headingRef={headingRef}
         heading={t("roadmaps.families.categories.heading")}
         note={editable ? null : readOnlyNote}
-        filter={filter}
-        retiredNote={t("roadmaps.families.categories.retiredNote")}
+        filter={
+          filter && {
+            ...filter,
+            retiredNote: t("roadmaps.families.categories.retiredNote"),
+          }
+        }
         add={
           editable
             ? {
@@ -122,7 +126,7 @@ export function CategoriesSection({
         <p>{t("roadmaps.families.categories.none")}</p>
       )}
       {admin && (
-        <SidePanel {...panel} open={open && !retiring}>
+        <SidePanel {...panel} open={open && inPanel}>
           {editing?.kind === "add" && (
             <AddCategoryForm
               key={editing.count}

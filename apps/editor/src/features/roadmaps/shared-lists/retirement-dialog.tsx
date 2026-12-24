@@ -1,12 +1,5 @@
 import type { UseMutationResult } from "@tanstack/react-query"
-import {
-  useId,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-  type RefObject,
-} from "react"
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { AlertDialog } from "@/components/ui/alert-dialog"
@@ -67,8 +60,11 @@ export interface RetirementDialogProps<Entry extends Category | Organisation>
 
 /**
  * Asks before a shared list's entry is retired or reinstated (STY-247 D11): what it means
- * under the title, Cancel focused first, and both buttons in view however much is between.
- * A write that fails says why in the dialog, which can then be confirmed again.
+ * under the title, with Cancel focused first. A write that fails says why in the dialog,
+ * which can then be confirmed again.
+ *
+ * An alert dialog in `DialogContent`'s parts, not `AlertDialogContent`, which scrolls as one
+ * piece: these keep both buttons in view, wherever dialogs pin them, however much is between.
  */
 export function RetirementDialog<Entry extends Category | Organisation>({
   action,
@@ -184,10 +180,7 @@ export function RetirementDialog<Entry extends Category | Organisation>({
 
 /** Reinstating an entry, which needs nothing more to be known (STY-247 D11). */
 export function ReinstateDialog<Entry extends Category | Organisation>(
-  props: Omit<
-    ComponentProps<typeof RetirementDialog<Entry>>,
-    "action" | "ready" | "cancelRef" | "children"
-  >,
+  props: RetirementDialogState & RetirementTarget<Entry>,
 ) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   return (

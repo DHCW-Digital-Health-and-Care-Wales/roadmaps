@@ -6,16 +6,17 @@ import type { ListNotice, ListOutcomeNoticeProps } from "./list-notices"
 export interface ListPanelOptions<Editing> {
   /** Whether a write to the list is under way in the tab's scope. */
   writing: boolean
-  /** The id of the control that opens the panel for `editing`. */
+  /** The id of the control that opens the panel or dialog for `editing`. */
   openerId: (editing: Editing) => string
 }
 
 /**
- * The side panel that adds or changes a shared list's entries, and the notice of what it
- * did (STY-248 D8). `editing` is what it adds or changes, kept once it closes, as it shows
- * until it has slid away, and each opening's `count` starts a form of its own. As it
- * closes, focus goes to the notice or, without one, to the control that opened it, or the
- * section's heading once that has gone.
+ * What is open over a shared list, one at a time: the side panel that adds or changes its
+ * entries, or a dialog that asks before one is retired or reinstated (STY-247); and the
+ * notice of what it did (STY-248 D8). `editing` is what it is for, and its `kind` says which
+ * opens. It is kept once that closes, as it shows until it has gone, and each opening's
+ * `count` starts a form or dialog of its own. As it closes, focus goes to the notice or,
+ * without one, to the control that opened it, or the section's heading once that has gone.
  */
 export function useListPanel<Editing extends object>({
   writing,
@@ -29,7 +30,7 @@ export function useListPanel<Editing extends object>({
   const noticeRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const outcome = useFocusNoticeOnClose(open, () => noticeRef.current)
-  // As it slides away too, so a second press can't write again.
+  // As it closes too, so a second press can't write again.
   const busy = writing || !open
 
   const start = (next: Editing) => {
@@ -39,7 +40,7 @@ export function useListPanel<Editing extends object>({
     setEditing((last) => ({ ...next, count: (last?.count ?? 0) + 1 }))
     setOpen(true)
   }
-  /** Closes the panel, with what its write did, if anything. */
+  /** Closes what is open, with what its write did, if anything. */
   const close = (done: ListNotice | null) => {
     if (done) outcome.confirmed()
     setNotice(done)
@@ -56,6 +57,16 @@ export function useListPanel<Editing extends object>({
     setNotice(null)
   }
 
+  const panel = {
+    open,
+    busy,
+    onClose: () => {
+      close(null)
+    },
+    finalFocus: () => outcome.finalFocus(returnTarget()),
+    onOpenChangeComplete: outcome.onOpenChangeComplete,
+  }
+
   return {
     editing,
     open,
@@ -69,15 +80,9 @@ export function useListPanel<Editing extends object>({
       notice,
       onDismiss,
     }) satisfies ListOutcomeNoticeProps | null,
-    /** The `SidePanel`'s. */
-    panel: {
-      open,
-      busy,
-      onClose: () => {
-        close(null)
-      },
-      finalFocus: () => outcome.finalFocus(returnTarget()),
-      onOpenChangeComplete: outcome.onOpenChangeComplete,
-    },
+    /** The `SidePanel`'s, whose `open` a section with dialogs too narrows to its own kinds. */
+    panel,
+    /** A dialog's (`RetirementDialogState`). */
+    dialog: { ...panel, onDone: close },
   }
 }

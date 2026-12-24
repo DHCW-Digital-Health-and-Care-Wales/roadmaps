@@ -70,9 +70,9 @@ English one (ADR-008, _STY-274 amendments_). Google Sheets mode still never does
 ### STY-245 amendment
 
 "Categories are fixed" now holds in Google Sheets mode alone, whose tab the editor still
-only reads. In API mode a tenant's admins add categories, rename them, in English and
-Welsh, and retire them (`STY-247`, ADR-019). Both modes list and offer categories by name in the reader's language,
-no longer in the tab's order.
+only reads. In API mode a tenant's admins add categories, rename them in English and
+Welsh, and retire or reinstate them (`STY-247`, ADR-019). Both modes list and offer
+categories by name in the reader's language, no longer in the tab's order.
 
 ## Consequences
 

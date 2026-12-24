@@ -123,8 +123,13 @@ public site are untouched.
   though reconnecting reads it again.
 - **A failed Retire or Reinstate can be confirmed again without a new usage read**, as D11
   reads it once for each dialog.
-- **The page tests for both lists are one suite**, `families-page-retirement.test.tsx`, run
-  for each, as only their words differ. The setup it shares with the Categories and
+- **On a phone the dialogs are the bottom sheet every dialog is**, and scroll as one piece,
+  so a long list of roadmaps can take the buttons out of view. D11's centred dialog with a
+  pinned header and footer is `DialogContent`'s from 640px wide and 500px high, as in
+  `UnpublishRoadmapDialog`, which the Starting point names to match.
+- **The page tests for both lists are one suite**, `families-page-retirement.test.tsx`. What
+  differs between the lists is run for each, and the rest once, as are the replay answers in
+  `list-retirement.test.ts`, which all four writes share. The setup it shares with the Categories and
   Organisations suites is in `features/roadmaps/testing/shared-lists-page.ts`.
 
 ### Contract for dependents
@@ -137,9 +142,11 @@ Paths are from `apps/editor/src/features/roadmaps/`.
   concurrent retirement.
 - **A row action that asks first**: add it to `EntryAction`
   (`shared-lists/list-entry-buttons.tsx`), a kind to the section's `Editing`, and a dialog
-  given `useListPanel`'s `panel`, so one notice and one return of focus serve them all.
-- **`RetireDialog` reads usage under `[...keys.all, "usage", list, id]`**, outside the list's
-  own key, which a write's read-back invalidates by prefix.
+  given `useListPanel`'s `dialog`, so one notice and one return of focus serve them all.
+- **`RetireDialog` reads usage under `[...keys.all, "usage", list, id, opening]`**, outside
+  the list's own key, which a write's read-back invalidates by prefix, and apart for each
+  opening, so an earlier opening's answer can't be confirmed when the session ends under the
+  read.
 
 ### Scenario evidence
 

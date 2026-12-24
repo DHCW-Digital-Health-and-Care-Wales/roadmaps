@@ -37,10 +37,11 @@ function buttonId(action: EntryAction, { id }: Organisation): string {
  * The active organisations in full or, once any is retired, a choice of those or the
  * retired (STY-247). A member who may edit the lists in API mode has Add above them and
  * Change by each active one, either opening the side panel (STY-246, STY-275), with
- * Retire, and Reinstate by each retired one, either asking first in a dialog. Anyone else sees them read-only, with a note of who can change them; Google
- * Sheets mode changes them for no one (ADR-014). The API's repository decides that, as the
- * permission is always given in Google Sheets mode. A panel already open when a session
- * check finds the role lost stays open, with what was typed.
+ * Retire, and Reinstate by each retired one, either asking first in a dialog. Anyone else
+ * sees them read-only, with a note of who can change them; Google Sheets mode changes them
+ * for no one (ADR-014). The API's repository decides that, as the permission is always given
+ * in Google Sheets mode. A panel already open when a session check finds the role lost stays
+ * open, with what was typed.
  */
 export function OrganisationsSection({
   organisations,
@@ -61,6 +62,7 @@ export function OrganisationsSection({
     close,
     outcomeNotice,
     panel,
+    dialog,
   } = useListPanel<Editing>({
     writing,
     openerId: (editing) =>
@@ -74,9 +76,8 @@ export function OrganisationsSection({
     admin === null
       ? t("roadmaps.families.organisations.description")
       : t("roadmaps.families.organisations.readOnly")
-  // Either has a dialog of its own, not the side panel.
-  const retiring = editing?.kind === "retire" || editing?.kind === "reinstate"
-  const dialog = { ...panel, onDone: close }
+  // The other kinds have dialogs of their own.
+  const inPanel = editing?.kind === "add" || editing?.kind === "change"
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
@@ -89,8 +90,12 @@ export function OrganisationsSection({
           </FieldName>
         }
         note={editable ? null : readOnlyNote}
-        filter={filter}
-        retiredNote={t("roadmaps.families.organisations.retiredNote")}
+        filter={
+          filter && {
+            ...filter,
+            retiredNote: t("roadmaps.families.organisations.retiredNote"),
+          }
+        }
         add={
           editable
             ? {
@@ -125,7 +130,7 @@ export function OrganisationsSection({
         <p>{t("roadmaps.families.organisations.none")}</p>
       )}
       {admin && (
-        <SidePanel {...panel} open={open && !retiring}>
+        <SidePanel {...panel} open={open && inPanel}>
           {editing?.kind === "add" && (
             <AddOrganisationForm
               key={editing.count}

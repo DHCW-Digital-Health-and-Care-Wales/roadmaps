@@ -4,8 +4,10 @@ import {
   changedFamilyFields,
   checkFamilyInput,
   familyHeld,
+  fieldChange,
   planFamilyChange,
   planNewFamily,
+  rebasedOn,
   settleLostFamilyChange,
   settleLostNewFamily,
   type FamilyEdit,
@@ -259,6 +261,7 @@ describe("planFamilyChange", () => {
             base: "Single Record",
             pending: "Shared Care Record",
             current: "Single Records",
+            currentCy: "",
           },
           {
             field: "colour",
@@ -406,7 +409,10 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
     expect(
       settleLostFamilyChange(
         edit({ name: "Shared Care", colour: "#00796b" }),
-        listedAs({ name: { en: "Care Record", cy: "" }, colour: "#00796b" }),
+        listedAs({
+          name: { en: "Care Record", cy: "Cofnod Gofal" },
+          colour: "#00796b",
+        }),
       ),
     ).toEqual({
       status: "refused",
@@ -416,9 +422,46 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
           base: "Single Record",
           pending: "Shared Care",
           current: "Care Record",
+          currentCy: "Cofnod Gofal",
         },
       ],
     })
+  })
+
+  it.each([
+    ["pending", "Shared Care"],
+    ["its base", "Single Record"],
+  ])(
+    "is refused when the name's Welsh changed since, its English listed as %s (STY-273)",
+    (_case, en) => {
+      expect(
+        settleLostFamilyChange(
+          edit({ name: "Shared Care" }),
+          listedAs({ name: { en, cy: "Cofnod Unigol" } }),
+        ),
+      ).toEqual({
+        status: "refused",
+        conflicts: [
+          {
+            field: "name",
+            base: "Single Record",
+            pending: "Shared Care",
+            current: en,
+            currentCy: "Cofnod Unigol",
+          },
+        ],
+      })
+    },
+  )
+
+  it("is saved when a recoloured family's Welsh name alone changed since (STY-273)", () => {
+    const families = listedAs({
+      name: { en: "Single Record", cy: "Cofnod Unigol" },
+      colour: "#00796b",
+    })
+    expect(
+      settleLostFamilyChange(edit({ colour: "#00796b" }), families),
+    ).toEqual({ status: "saved", family: families[0] })
   })
 
   it("is name-taken when another family has the new name, as the API folds names", () => {
@@ -438,5 +481,19 @@ describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
     ],
   ])("is unsettled when the change is %s", (_case, changes) => {
     expect(settleLostFamilyChange(edit(changes), TEST_FAMILIES)).toBeNull()
+  })
+})
+
+describe("rebasedOn", () => {
+  it("takes a name in conflict in both its languages, though only its Welsh changed (STY-273)", () => {
+    const welshChanged = fieldChange(edit({ name: "Shared Care" }), {
+      field: "name",
+      current: { en: "Single Record", cy: "Cofnod Unigol" },
+    })
+
+    expect(welshChanged && rebasedOn(SINGLE_RECORD, welshChanged)).toEqual({
+      ...SINGLE_RECORD,
+      name: { en: "Single Record", cy: "Cofnod Unigol" },
+    })
   })
 })

@@ -66,18 +66,16 @@ class TenantListsRepository:
             )
         )
 
-    def change_family(
-        self, family: Family, *, name_en: str | None = None, colour: str | None = None
-    ) -> None:
-        """Writes the English name and colour given, and only those, in the open change set.
+    def change_family(self, family: Family, *, name: LocalisedText, colour: str) -> None:
+        """Writes the name and colour, in the open change set, where the family's differ.
 
-        A name another of the tenant's families holds raises `IntegrityError` on
-        `uq_families_tenant_id_name_en_key`. The Welsh name is never changed here.
+        The ORM leaves a column out of its `UPDATE` when its value stays the same. An English
+        name another of the tenant's families holds raises `IntegrityError` on
+        `uq_families_tenant_id_name_en_key`.
         """
-        if name_en is not None:
-            family.name_en = name_en
-        if colour is not None:
-            family.colour = colour
+        family.name_en = name.en
+        family.name_cy = name.cy
+        family.colour = colour
         family.updated_at = func.now()
         self._session.flush()
 

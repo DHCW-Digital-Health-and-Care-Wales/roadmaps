@@ -3,6 +3,7 @@ import { collapseWhiteSpace, isVisibleText, nameKey } from "@/lib/text"
 import { isHexColour } from "./colour"
 import type { Family } from "./family"
 import { createItemId, createUnusedId } from "./item-id"
+import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
 
 /** What a Product Lead types to add or change a family (ADR-013): English only. */
@@ -13,8 +14,6 @@ export interface FamilyInput {
 }
 
 export type FamilyField = keyof FamilyInput
-
-const FAMILY_FIELDS: readonly FamilyField[] = ["name", "colour"]
 
 /** Why a family's name or colour can't be saved (STY-029 S6). */
 export interface FamilyInputProblems {
@@ -38,15 +37,28 @@ export interface FamilyEdit {
 }
 
 /**
- * A field a co-lead changed since the page read it: its current value differs from both
- * its base and its pending value, as ADR-012 finds a roadmap's conflicts.
+ * A field someone else changed since the page read it: its current value differs from both
+ * its base and its pending value, as ADR-012 finds a roadmap's conflicts. The API compares
+ * a name as one pair (STY-243 D9), so there `current`, its English, may equal either when
+ * its Welsh alone changed.
  */
-export interface FamilyConflict {
-  field: FamilyField
+export type FamilyConflict = {
   base: string
   pending: string
   current: string
-}
+} & (
+  | {
+      field: "name"
+      /** The Welsh name now beside the English one `current` holds; `""` for none. */
+      currentCy: string
+    }
+  | { field: "colour" }
+)
+
+/** A field's value as the data source holds it now, a name in both its languages. */
+export type HeldFamilyField =
+  | { field: "name"; current: LocalisedText }
+  | { field: "colour"; current: string }
 
 /**
  * What adding or changing a family came to. Every outcome but `saved` and `unconfirmed`
@@ -237,9 +249,11 @@ export function settleLostNewFamily(
 /**
  * What a family change whose answer was lost came to, from the families read again
  * (STY-134 D4): gone is `family-not-found`; each changed field listed as pending is the
- * change saved; a field listed as neither its base nor pending is a conflict; another
- * family with the new name, as the API folds names, means the name was taken. `null`
- * when the fields are still listed as their base, so the write may not have been made.
+ * change saved; a field listed as neither its base nor pending is a conflict, as is a name
+ * whose Welsh is not its base's, since the API changes a name as one pair (STY-243 D9);
+ * another family with the new name, as the API folds names, means the name was taken.
+ * `null` when the fields are still listed as their base, so the write may not have been
+ * made.
  */
 export function settleLostFamilyChange(
   edit: FamilyEdit,
@@ -249,11 +263,15 @@ export function settleLostFamilyChange(
   if (family === undefined) return { status: "family-not-found" }
 
   const changed = familyFieldChanges(edit, family)
+  const conflicts = changed.filter(
+    (field) =>
+      inConflict(field) ||
+      (field.field === "name" && field.currentCy !== edit.family.name.cy),
+  )
+  if (conflicts.length > 0) return { status: "refused", conflicts }
   if (changed.every(({ current, pending }) => current === pending)) {
     return { status: "saved", family }
   }
-  const conflicts = changed.filter(inConflict)
-  if (conflicts.length > 0) return { status: "refused", conflicts }
   return edit.changes.name !== undefined &&
     apiNameTaken(edit.changes.name, families, family.id)
     ? { status: "name-taken" }
@@ -261,18 +279,42 @@ export function settleLostFamilyChange(
 }
 
 /**
- * `field` of `edit` with `current`, the value it holds now, beside its base and pending
- * values; `null` when the edit does not change it.
+ * The field `held` of `edit`, the value it holds now beside its base and pending values;
+ * `null` when the edit does not change it.
  */
 export function fieldChange(
   { family, changes }: FamilyEdit,
-  field: FamilyField,
-  current: string,
+  held: HeldFamilyField,
 ): FamilyConflict | null {
-  const pending = changes[field]
-  return pending === undefined
+  if (held.field === "name") {
+    return changes.name === undefined
+      ? null
+      : {
+          field: "name",
+          base: family.name.en,
+          pending: changes.name,
+          current: held.current.en,
+          currentCy: held.current.cy,
+        }
+  }
+  return changes.colour === undefined
     ? null
-    : { field, base: fieldValue(family, field), pending, current }
+    : {
+        field: "colour",
+        base: family.colour,
+        pending: changes.colour,
+        current: held.current,
+      }
+}
+
+/**
+ * The base a field in conflict is decided against, once seen: `family` with that field as
+ * the data source holds it now, a name's Welsh too, or the API would refuse it again.
+ */
+export function rebasedOn(family: Family, conflict: FamilyConflict): Family {
+  return conflict.field === "name"
+    ? { ...family, name: { en: conflict.current, cy: conflict.currentCy } }
+    : { ...family, colour: conflict.current }
 }
 
 /** Each field `edit` changes, with the value `family` holds for it now. */
@@ -280,18 +322,16 @@ function familyFieldChanges(
   edit: FamilyEdit,
   family: Family,
 ): FamilyConflict[] {
-  return FAMILY_FIELDS.flatMap(
-    (field) => fieldChange(edit, field, fieldValue(family, field)) ?? [],
-  )
+  const held: HeldFamilyField[] = [
+    { field: "name", current: family.name },
+    { field: "colour", current: family.colour },
+  ]
+  return held.flatMap((field) => fieldChange(edit, field) ?? [])
 }
 
 /** Whether someone else changed a field since its base, to another value than this. */
 function inConflict({ base, pending, current }: FamilyConflict): boolean {
   return current !== base && current !== pending
-}
-
-function fieldValue(family: Family, field: FamilyField): string {
-  return field === "name" ? family.name.en : family.colour
 }
 
 function nameTaken(

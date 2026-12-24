@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
+from roadmaps_api.repositories.list_usage import ListEntryUsage
 from roadmaps_api.services.lists import (
     ListsSvc,
     RoadmapCategory,
@@ -50,6 +51,17 @@ class RoadmapOrganisationResponse(ApiResponseModel):
     national: bool
 
 
+class ListEntryUsageResponse(ApiResponseModel):
+    """The roadmaps not retired that use a list entry, by id; one may be in both.
+
+    `draftRoadmapIds` name it in their shared draft, `publishedRoadmapIds` in the snapshot
+    their active publication pins.
+    """
+
+    draft_roadmap_ids: list[UUID]
+    published_roadmap_ids: list[UUID]
+
+
 class FamiliesResponse(ApiResponseModel):
     families: list[RoadmapFamilyResponse]
 
@@ -64,6 +76,13 @@ class OrganisationsResponse(ApiResponseModel):
 
 def family_response(family: RoadmapFamily) -> RoadmapFamilyResponse:
     return RoadmapFamilyResponse(id=family.id, name=localised(family.name), colour=family.colour)
+
+
+def usage_response(usage: ListEntryUsage) -> ListEntryUsageResponse:
+    return ListEntryUsageResponse(
+        draft_roadmap_ids=list(usage.draft_roadmap_ids),
+        published_roadmap_ids=list(usage.published_roadmap_ids),
+    )
 
 
 def category_response(category: RoadmapCategory) -> RoadmapCategoryResponse:

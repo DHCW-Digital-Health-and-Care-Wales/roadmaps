@@ -8,13 +8,22 @@ name), `LocalisedTextResponse` out.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from itertools import islice
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Protocol
 from uuid import UUID
 
 from fastapi import Header
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
@@ -239,6 +248,68 @@ class ListNameRequest(ApiRequestModel):
 
     en: ListNameValue
     cy: ListNameValue | None = None
+
+
+class _BilingualBase(Protocol):
+    @property
+    def en(self) -> str: ...
+    @property
+    def cy(self) -> str | None: ...
+
+
+# Stands in for a language a change leaves alone while the rest is read, so every bilingual
+# field `read_changed_languages` reads must take it: visible, and shorter than any bound.
+_UNTOUCHED: Final = "untouched"
+
+
+def read_changed_languages[Value: ApiRequestModel](
+    sent: Any,  # noqa: ANN401 - any input, as sent
+    base: _BilingualBase | None,
+    validate: Callable[[Any], Value],
+) -> Value:
+    """A bilingual field's new value, its rules applied only to the languages it changes.
+
+    For a wrap validator of a list change's `value`, whose `base` is only trimmed. A
+    language sent as the base has it, outer spaces aside, is kept just as the base has it,
+    whatever a new one may not hold (STY-242 D9). With no base, as for a field that had no
+    value or a base that was refused, every language is new.
+
+    A kept language is only what the caller says is stored. Before writing it, refuse the
+    change unless the whole pair now stored is its base or already its value
+    (`list_changes.refuse_conflicts`), or a false base would store text no new value may hold.
+    """
+    if base is None or not isinstance(sent, Mapping):
+        return validate(sent)
+    untouched = {
+        language: text
+        for language, text in (("en", base.en), ("cy", base.cy))
+        if isinstance(half := sent.get(language), str) and trim(half) == text
+    }
+    value = validate({**sent, **dict.fromkeys(untouched, _UNTOUCHED)})
+    return value.model_copy(update=untouched)
+
+
+class ListNameChange(ApiRequestModel):
+    """The name the editor showed (`base`) and the one it becomes (`value`), both languages.
+
+    A Welsh name absent or `null` is none, so a `value` without one clears it. The base is
+    only trimmed, so it matches a name stored before names were collapsed or refused for a
+    character that cannot be seen; a language the change leaves as its base is kept just as
+    the base has it, and one it changes is read as a new name is (STY-242 D9).
+    """
+
+    base: LocalisedTextRequest
+    value: ListNameRequest
+
+    @field_validator("value", mode="wrap")
+    @classmethod
+    def _keep_untouched_languages(
+        cls,
+        sent: Any,  # noqa: ANN401 - any input, as sent
+        validate: ValidatorFunctionWrapHandler,
+        info: ValidationInfo,
+    ) -> ListNameRequest:
+        return read_changed_languages(sent, info.data.get("base"), validate)
 
 
 _TAG_NAME_SEPARATOR: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)

@@ -1,27 +1,36 @@
-"""Service for `POST …/families` and `PATCH …/families/{familyId}` (STY-132).
+"""Service for `POST …/families`, `PATCH …/families/{familyId}` (STY-132) and its usage.
 
 Adds a family, or renames or recolours one, in one transaction that opens and signs off a
 `'lists'` change set, which stores the tenant's lists snapshot (ADR-015 _History_). The
 tenant's lists share one change-set slot, so a request's hash names its operation and,
-for a change, its family: a key replays only the request that used it (D3).
+for a change, its family: a key replays only the request that used it (D3). Reads which roadmaps
+use one, for a change to be confirmed against (STY-273).
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
+from roadmaps_api.database import begin_one_snapshot
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.list_limits import MAX_FAMILIES
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Family
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
+from roadmaps_api.repositories.list_usage import ListEntryUsage, ListUsageRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
+from roadmaps_api.services.list_changes import (
+    ListFieldChange,
+    canonical,
+    listed,
+    refuse_conflicts,
+    value_after,
+)
 from roadmaps_api.services.lists import RoadmapFamily, family_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -51,34 +60,12 @@ class NewFamily:
 
 
 @dataclass(frozen=True)
-class FieldChange:
-    """One field's change: the value it was edited from, and the value it becomes."""
-
-    base: str
-    value: str
-
-    def canonical(self) -> dict[str, str]:
-        return {"base": self.base, "value": self.value}
-
-
-type FamilyField = Literal["nameEn", "colour"]
-
-
-@dataclass(frozen=True)
-class FieldConflict:
-    """A field changed by someone else since its base: only the value it holds now."""
-
-    field: FamilyField
-    current: str
-
-
-@dataclass(frozen=True)
 class FamilyChange:
-    """A change to a family's English name, colour or both, as its request normalised it."""
+    """A change to a family's name, colour or both, as its request normalised it."""
 
     family_id: UUID
-    name_en: FieldChange | None = None
-    colour: FieldChange | None = None
+    name: ListFieldChange[LocalisedText] | None = None
+    colour: ListFieldChange[str] | None = None
 
     def request_hash(self) -> bytes:
         """The hash of the request, tagged with its operation and the family it changes."""
@@ -86,33 +73,10 @@ class FamilyChange:
             {
                 "op": "family.update",
                 "familyId": str(self.family_id),
-                "nameEn": None if self.name_en is None else self.name_en.canonical(),
-                "colour": None if self.colour is None else self.colour.canonical(),
+                "name": canonical(self.name),
+                "colour": canonical(self.colour),
             }
         )
-
-    def _fields(self, family: Family) -> Iterator[tuple[FamilyField, FieldChange, str]]:
-        """Each field given, with the value the family holds for it now."""
-        if self.name_en is not None:
-            yield "nameEn", self.name_en, family.name_en
-        if self.colour is not None:
-            yield "colour", self.colour, family.colour
-
-    def conflicts(self, family: Family) -> list[FieldConflict]:
-        """The fields someone else changed since their base, to another value than this."""
-        return [
-            FieldConflict(field=field, current=current)
-            for field, change, current in self._fields(family)
-            if current not in {change.base, change.value}
-        ]
-
-    def changes(self, family: Family) -> dict[FamilyField, str]:
-        """The values this change writes: those the family does not already hold."""
-        return {
-            field: change.value
-            for field, change, current in self._fields(family)
-            if current != change.value
-        }
 
 
 # A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_),
@@ -125,14 +89,6 @@ FAMILY_CONFLICTS: Final[ConflictCodes] = {
     "pk_families": ErrorCode.IDEMPOTENCY_CONFLICT,
     "uq_families_tenant_id_id": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
-
-
-def _listed(lists: TenantListsRepository, family_id: UUID) -> Family:
-    """The tenant's family, if it is still listed (not retired); not found otherwise."""
-    family = lists.family(family_id)
-    if family is None or family.retired_at is not None:
-        raise ApiError(ErrorCode.NOT_FOUND)
-    return family
 
 
 class FamiliesService:
@@ -157,7 +113,7 @@ class FamiliesService:
             )
             hold_caller_membership(session, tenant)
             if opened.is_replay:
-                return family_entry(_listed(lists, family.id))
+                return family_entry(listed(lists.family(family.id)))
             refuse_past_cap(lists, Family, cap=MAX_FAMILIES, code=ErrorCode.FAMILY_LIMIT_REACHED)
             lists.add_family(family.id, name=family.name, colour=family.colour)
             change_sets.sign_off(opened.change_set_id)
@@ -173,8 +129,8 @@ class FamiliesService:
         (CHO-101); an exact replay answers the family as it is now; a family not listed
         answers not found; a field changed by someone else since its base answers a
         conflict naming its current value; a change already made writes nothing; any other
-        writes the fields it changes. Each refusal, and a change already made, ends with
-        no change set kept.
+        writes the columns it changes, so a name's other language stays as stored. Each
+        refusal, and a change already made, ends with no change set kept.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
             change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
@@ -185,26 +141,43 @@ class FamiliesService:
             hold_caller_membership(session, tenant)
             # The scope's lock, taken by the open, holds every other lists writer
             # until this transaction ends, so the family read here stays current.
-            family = _listed(lists, change.family_id)
+            family = listed(lists.family(change.family_id))
+            current = family_entry(family)
             if opened.is_replay:
-                return family_entry(family)
-            if conflicts := change.conflicts(family):
-                raise ApiError(
-                    ErrorCode.FAMILY_CONFLICT,
-                    {"conflicts": [{"field": c.field, "current": c.current} for c in conflicts]},
-                )
-            changes = change.changes(family)
-            if not changes:
+                return current
+            refuse_conflicts(
+                ErrorCode.FAMILY_CONFLICT,
+                {
+                    "name": (change.name, current.name),
+                    "colour": (change.colour, current.colour),
+                },
+            )
+            changed = RoadmapFamily(
+                id=current.id,
+                name=value_after(change.name, current.name),
+                colour=value_after(change.colour, current.colour),
+            )
+            if changed == current:
                 # Already made, by someone else or an earlier request: no empty change
                 # set and no new lists revision (D3).
-                unchanged = family_entry(family)
                 session.rollback()
-                return unchanged
-            lists.change_family(family, name_en=changes.get("nameEn"), colour=changes.get("colour"))
-            changed = family_entry(family)
+                return current
+            lists.change_family(family, name=changed.name, colour=changed.colour)
             change_sets.sign_off(opened.change_set_id)
             session.commit()
             return changed
+
+    def family_usage(self, tenant: TenantContext, family_id: UUID) -> ListEntryUsage:
+        """The roadmaps that use the tenant's family, active or retired (STY-273 S6).
+
+        Advisory: read in one snapshot that takes no lock, so a save or publish may change
+        it at once.
+        """
+        with tenant.open_session() as session:
+            begin_one_snapshot(session)
+            if TenantListsRepository(session, tenant.tenant_id).family(family_id) is None:
+                raise ApiError(ErrorCode.NOT_FOUND)
+            return ListUsageRepository(session, tenant.tenant_id).of_family(family_id)
 
 
 def get_families_service() -> FamiliesService:

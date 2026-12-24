@@ -1,6 +1,7 @@
-"""Adding a family and changing one's English name or colour, for `lists:edit` (STY-132).
+"""Adding a family, changing one's name or colour, and its usage, for `lists:edit` (STY-132).
 
-Each takes an `Idempotency-Key` and answers the family as `GET …/families` lists it.
+Each write takes an `Idempotency-Key` and answers the family as `GET …/families` lists it.
+The usage names the roadmaps a change would show on (STY-273).
 """
 
 from typing import Annotated, Self
@@ -12,14 +13,19 @@ from pydantic_core import PydanticCustomError
 
 from roadmaps_api.authz import CurrentTenant, Permission, PolicyAPIRoute, tenant_permission
 from roadmaps_api.models import FAMILY_COLOUR_PATTERN
-from roadmaps_api.routes.lists import RoadmapFamilyResponse, family_response
-from roadmaps_api.services.families import FamiliesSvc, FamilyChange, FieldChange, NewFamily
+from roadmaps_api.routes.lists import (
+    ListEntryUsageResponse,
+    RoadmapFamilyResponse,
+    family_response,
+    usage_response,
+)
+from roadmaps_api.services.families import FamiliesSvc, FamilyChange, NewFamily
+from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.wire import (
     ApiRequestModel,
     IdempotencyKey,
+    ListNameChange,
     ListNameRequest,
-    ListNameValue,
-    LocalisedTextValue,
     localised_text,
 )
 
@@ -38,17 +44,6 @@ class CreateFamilyRequest(ApiRequestModel):
     colour: FamilyColour
 
 
-class FamilyNameChange(ApiRequestModel):
-    """The English name the editor showed (`base`) and the one it becomes (`value`).
-
-    The new name is collapsed as a new family's is; the base only trimmed, so it matches a
-    name stored before names were collapsed (CHO-077 D2).
-    """
-
-    base: LocalisedTextValue
-    value: ListNameValue
-
-
 class FamilyColourChange(ApiRequestModel):
     """The colour the editor showed (`base`) and the one it becomes (`value`)."""
 
@@ -57,21 +52,17 @@ class FamilyColourChange(ApiRequestModel):
 
 
 class ChangeFamilyRequest(ApiRequestModel):
-    """A change to the English name, the colour or both; never the Welsh name (D2)."""
+    """A change to the name, in either language, the colour or both."""
 
-    name_en: FamilyNameChange | None = None
+    name: ListNameChange | None = None
     colour: FamilyColourChange | None = None
 
     @model_validator(mode="after")
     def _changes_a_field(self) -> Self:
-        if self.name_en is None and self.colour is None:
+        if self.name is None and self.colour is None:
             error_type = "change_empty"
             raise PydanticCustomError(error_type, "The change names no field.")
         return self
-
-
-def _field_change(change: FamilyNameChange | FamilyColourChange | None) -> FieldChange | None:
-    return None if change is None else FieldChange(base=change.base, value=change.value)
 
 
 @router.post(
@@ -118,8 +109,27 @@ def change_family(
         idempotency_key=idempotency_key,
         change=FamilyChange(
             family_id=family_id,
-            name_en=_field_change(body.name_en),
-            colour=_field_change(body.colour),
+            name=None
+            if body.name is None
+            else ListFieldChange(
+                base=localised_text(body.name.base), value=localised_text(body.name.value)
+            ),
+            colour=None
+            if body.colour is None
+            else ListFieldChange(base=body.colour.base, value=body.colour.value),
         ),
     )
     return family_response(changed)
+
+
+@router.get(
+    "/families/{familyId}/usage",
+    dependencies=[tenant_permission(Permission.LISTS_EDIT)],
+)
+def get_family_usage(
+    tenant: CurrentTenant,
+    families: FamiliesSvc,
+    family_id: Annotated[UUID, Path(alias="familyId")],
+) -> ListEntryUsageResponse:
+    """The roadmaps a change to the family, active or retired, would show on (STY-273 S6)."""
+    return usage_response(families.family_usage(tenant, family_id))

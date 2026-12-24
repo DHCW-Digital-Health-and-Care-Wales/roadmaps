@@ -97,29 +97,6 @@ export const zFamilyColourChange = z.object({
 });
 
 /**
- * FamilyNameChange
- *
- * The English name the editor showed (`base`) and the one it becomes (`value`).
- *
- * The new name is collapsed as a new family's is; the base only trimmed, so it matches a
- * name stored before names were collapsed (CHO-077 D2).
- */
-export const zFamilyNameChange = z.object({
-    base: z.string().check(z.minLength(1), z.maxLength(300)),
-    value: z.string().check(z.minLength(1), z.maxLength(300))
-});
-
-/**
- * ChangeFamilyRequest
- *
- * A change to the English name, the colour or both; never the Welsh name (D2).
- */
-export const zChangeFamilyRequest = z.object({
-    colour: z.nullish(zFamilyColourChange),
-    nameEn: z.nullish(zFamilyNameChange)
-});
-
-/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
@@ -209,6 +186,19 @@ export const zLatestSnapshotResponse = z.object({
 });
 
 /**
+ * ListEntryUsageResponse
+ *
+ * The roadmaps not retired that use a list entry, by id; one may be in both.
+ *
+ * `draftRoadmapIds` name it in their shared draft, `publishedRoadmapIds` in the snapshot
+ * their active publication pins.
+ */
+export const zListEntryUsageResponse = z.object({
+    draftRoadmapIds: z.array(z.uuid()),
+    publishedRoadmapIds: z.array(z.uuid())
+});
+
+/**
  * ListNameRequest
  *
  * A tenant list's name: English always, Welsh optional (absent or `null`).
@@ -286,6 +276,31 @@ export const zCreateRoadmapRequest = z.object({
     productLead: z.nullish(z.string().check(z.minLength(1), z.maxLength(200))),
     shortName: z.string().check(z.maxLength(100)),
     title: zLocalisedTextRequest
+});
+
+/**
+ * ListNameChange
+ *
+ * The name the editor showed (`base`) and the one it becomes (`value`), both languages.
+ *
+ * A Welsh name absent or `null` is none, so a `value` without one clears it. The base is
+ * only trimmed, so it matches a name stored before names were collapsed or refused for a
+ * character that cannot be seen; a language the change leaves as its base is kept just as
+ * the base has it, and one it changes is read as a new name is (STY-242 D9).
+ */
+export const zListNameChange = z.object({
+    base: zLocalisedTextRequest,
+    value: zListNameRequest
+});
+
+/**
+ * ChangeFamilyRequest
+ *
+ * A change to the name, in either language, the colour or both.
+ */
+export const zChangeFamilyRequest = z.object({
+    colour: z.nullish(zFamilyColourChange),
+    name: z.nullish(zListNameChange)
 });
 
 /**
@@ -1457,6 +1472,16 @@ export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchPath = z.ob
  * Successful Response
  */
 export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = zRoadmapFamilyResponse;
+
+export const zGetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetPath = z.object({
+    tenantSlug: z.string(),
+    familyId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponse = zListEntryUsageResponse;
 
 export const zListInvitationsApiV1TenantsTenantSlugInvitationsGetPath = z.object({
     tenantSlug: z.string()

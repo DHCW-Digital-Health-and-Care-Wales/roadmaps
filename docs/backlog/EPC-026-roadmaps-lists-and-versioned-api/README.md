@@ -2,11 +2,11 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080`, `CHO-082`, `CHO-101` and `CHO-134` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `STY-273`, `CHO-076`, `CHO-077`, `CHO-080`, `CHO-082`, `CHO-101` and `CHO-134` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 33 of 41 terminal. `STY-273` and `STY-252` are selectable (`STY-242` waits on `STY-273`, `STY-243` waits on `STY-242`, `STY-244` waits on `STY-243`, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `STY-242`–`STY-244`, `STY-252` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
+- **Progress**: 34 of 41 terminal. `STY-242` and `STY-252` are selectable (`STY-243` waits on `STY-242`, `STY-244` waits on `STY-243`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242`–`STY-244` and `STY-252` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -140,13 +140,13 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day scratch
   expiry scheduled CLI job and 23-day warning).
 
-_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-272` and `STY-273` split by size 2026-12-24; `STY-272` done, the rest `Proposed`):_
+_Post-parity `EPC-026` Tenant Admin category and organisation stories opened (2026-12-18; `STY-272` and `STY-273` split by size 2026-12-24; `STY-272` and `STY-273` done, the rest `Proposed`):_
 
 - **`STY-272` (bilingual organisation short names and abbreviations; ✅ Done)**: split from
   `DEF-065` (done), which added the immutable `organisations.key`. Replaced `code` with an
   optional bilingual `abbreviation` (`en`/`cy` displayed uniqueness) and made `short_name`
   bilingual across the database, API, editor and public site, ahead of `CHO-134`.
-- **`STY-273` (paired Welsh family names, family usage & shared list helpers; `Proposed`)**:
+- **`STY-273` (paired Welsh family names, family usage & shared list helpers; ✅ Done)**:
   split from `STY-242`. Paired bilingual `name: { base: { en, cy }, value: { en, cy } }` on
   `PATCH /families` (replacing flat `nameEn`), `GET /families/{id}/usage` (drafts and pinned
   active publications) and the shared generic `ListFieldChange[T]` conflict and usage helpers.
@@ -252,7 +252,7 @@ authorisation and error-envelope contracts of
 | [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md) | Tenant category and organisation retire, reinstate and retired-entry read API (`Proposed`) | API + Infrastructure | DEF-065, STY-272, CHO-101, CHO-134, CHO-082, STY-242, STY-243 | |
 | [STY-252](STY-252-tenant-tags-read-api.md) | Tenant tags read API (`Proposed`) | API + Infrastructure | STY-144, CHO-082 | |
 | [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) | Organisations carry bilingual short names and optional bilingual abbreviations | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | DEF-065 | ✅ |
-| [STY-273](STY-273-family-usage-read-and-paired-welsh-family-names-api.md) | Paired Welsh family names and family usage API (`Proposed`) | API + Infrastructure | CHO-101, CHO-080, STY-132 | |
+| [STY-273](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-273-family-usage-read-and-paired-welsh-family-names-api.md) | Paired Welsh family names and family usage API | API + Infrastructure | CHO-101, CHO-080, STY-132 | ✅ |
 
 Follow-up chores:
 
@@ -329,13 +329,13 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` →
 [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-→ `STY-272` (done) → `CHO-134` (done) → `CHO-082` (done) → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
+→ `STY-272` (done) → `CHO-134` (done) → `CHO-082` (done) → `STY-273` (done) ahead of `STY-242` and `STY-243` so all list writes share the
 `FOR SHARE` membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `DEF-065`'s immutable
 `organisations.key`, `STY-272`'s optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
-organisations). `STY-273` pairs family names and supplies the generic `ListFieldChange[T]` and
-usage-query helpers `STY-242` and `STY-243` reuse (everything it needs is done); `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
+organisations). `STY-273` paired family names and supplies the generic `ListFieldChange[T]` and
+usage-query helpers `STY-242` and `STY-243` reuse; `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
 `STY-252` (`GET /tags`, active-only, with every dependency done) exposes active
 draft-referenced tenant tags ordered by distinct non-retired roadmap count then name for

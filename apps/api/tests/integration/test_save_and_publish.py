@@ -39,7 +39,8 @@ from roadmaps_api.repositories.roadmap_snapshots import (
     ReadStoredSnapshot,
     RoadmapSnapshotsRepository,
 )
-from roadmaps_api.services.families import FamiliesService, FamilyChange, FieldChange, NewFamily
+from roadmaps_api.services.families import FamiliesService, FamilyChange, NewFamily
+from roadmaps_api.services.list_changes import ListFieldChange
 from roadmaps_api.services.roadmap_save import (
     PublishMode,
     RoadmapSaveService,
@@ -720,7 +721,10 @@ def _family_renamed(sessions: sessionmaker[Session], env: SaveFixture) -> None:
         idempotency_key=uuid.uuid4(),
         change=FamilyChange(
             family_id=env.entry("new_family"),
-            name_en=FieldChange(base="New family", value="Renamed family"),
+            name=ListFieldChange(
+                base=LocalisedText(en="New family", cy=None),
+                value=LocalisedText(en="Renamed family", cy=None),
+            ),
         ),
     )
 

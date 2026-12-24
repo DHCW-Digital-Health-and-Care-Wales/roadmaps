@@ -143,6 +143,11 @@ def _new_family(**fields: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON values
     }
 
 
+def _rename(base_en: str, value_en: str, cy: str | None = "Nyrsio") -> dict[str, Any]:
+    """A change's `name` from one English name to another, the Welsh one left as it is."""
+    return {"base": {"en": base_en, "cy": cy}, "value": {"en": value_en, "cy": cy}}
+
+
 def _request_hash(canonical: dict[str, Any]) -> bytes:
     text = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(text.encode()).digest()
@@ -187,6 +192,33 @@ def _family(worker_database: str, family_id: uuid.UUID) -> Family:
         return family
 
 
+def _stored(
+    worker_database: str, tenant_id: uuid.UUID, name_en: str, name_cy: str | None
+) -> uuid.UUID:
+    """A family stored with names as they are given, as an import may store them."""
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, tenant_id, "stored"):
+            family_id = seeding.family(session, tenant_id, name_en, name_cy=name_cy).id
+        session.commit()
+        return family_id
+
+
+def _summaries(
+    worker_database: str, tenant_id: uuid.UUID
+) -> list[tuple[str | None, str | None, str | None]]:
+    """Each field the one change set a person made records, with its old and new value."""
+    [change_set] = _change_sets(worker_database, tenant_id)
+    with harness.admin_session(worker_database) as session:
+        return [
+            (s.field, s.old_value, s.new_value)
+            for s in session.scalars(
+                select(ChangeSummary)
+                .where(ChangeSummary.change_set_id == change_set.id)
+                .order_by(ChangeSummary.field)
+            )
+        ]
+
+
 def _retire(worker_database: str, tenant_id: uuid.UUID, family_id: uuid.UUID) -> None:
     with harness.admin_session(worker_database) as session:
         with seeding.lists_change_set(session, tenant_id, f"retire-{family_id}"):
@@ -219,7 +251,7 @@ LIMIT_REACHED: Final = {
 }
 
 
-def _family_conflict(*conflicts: tuple[str, str]) -> dict[str, Any]:
+def _family_conflict(*conflicts: tuple[str, object]) -> dict[str, Any]:
     return {
         "detail": "This family was changed by someone else.",
         "code": "family.conflict",
@@ -483,7 +515,7 @@ def test_a_tenant_adds_families_to_its_limit_retired_ones_counted_and_no_further
     # Past its limit, as an import may leave it, a family is still changed.
     monkeypatch.setattr(families_service, "MAX_FAMILIES", 2)
     changed = send(
-        {"nameEn": {"base": "Nursing", "value": "Community nursing"}},
+        {"name": _rename("Nursing", "Community nursing")},
         family_id=families_env.family,
     )
     added = send(_new_family(**new))
@@ -525,7 +557,10 @@ def test_an_admin_renames_and_recolours_a_family_keeping_its_welsh_name(
 
     response = send(
         {
-            "nameEn": {"base": " Nursing ", "value": " Nursing and Midwifery\u00a0"},
+            "name": {
+                "base": {"en": " Nursing ", "cy": "Nyrsio "},
+                "value": {"en": " Nursing and Midwifery\u00a0", "cy": " Nyrsio"},
+            },
             "colour": {"base": SEEDED_COLOUR, "value": "#ff0000"},
         },
         family_id=families_env.family,
@@ -550,7 +585,7 @@ def test_an_admin_renames_and_recolours_a_family_keeping_its_welsh_name(
         {
             "op": "family.update",
             "familyId": str(families_env.family),
-            "nameEn": {"base": "Nursing", "value": "Nursing and Midwifery"},
+            "name": _rename("Nursing", "Nursing and Midwifery"),
             "colour": {"base": SEEDED_COLOUR, "value": "#ff0000"},
         }
     )
@@ -581,10 +616,10 @@ def test_an_admin_renames_and_recolours_a_family_keeping_its_welsh_name(
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        ({"nameEn": {"base": "Nursing", "value": "Nurses"}}, ("Nurses", SEEDED_COLOUR)),
+        ({"name": _rename("Nursing", "Nurses")}, ("Nurses", SEEDED_COLOUR)),
         ({"colour": {"base": SEEDED_COLOUR, "value": "#000000"}}, ("Nursing", "#000000")),
         # Only the case changes: the family's own folded name is no collision.
-        ({"nameEn": {"base": "Nursing", "value": "NURSING"}}, ("NURSING", SEEDED_COLOUR)),
+        ({"name": _rename("Nursing", "NURSING")}, ("NURSING", SEEDED_COLOUR)),
     ],
     ids=["the name alone", "the colour alone", "the name's case"],
 )
@@ -598,31 +633,76 @@ def test_a_change_writes_only_the_fields_it_changes(
     response = send(change, family_id=families_env.family)
 
     assert response.status_code == 200, response.text
-    [change_set] = _change_sets(worker_database, families_env.alpha)
-    with harness.admin_session(worker_database) as session:
-        fields = [
-            s.field
-            for s in session.scalars(
-                select(ChangeSummary).where(ChangeSummary.change_set_id == change_set.id)
-            )
-        ]
+    fields = [field for field, _, _ in _summaries(worker_database, families_env.alpha)]
     family = _family(worker_database, families_env.family)
     assert (family.name_en, family.colour) == expected
-    assert fields == ["name_en" if "nameEn" in change else "colour"]
+    assert fields == ["name_en" if "name" in change else "colour"]
+
+
+@pytest.mark.parametrize(
+    ("stored", "value", "kept", "summary"),
+    [
+        (None, " Nyrsio  Cymunedol ", "Nyrsio Cymunedol", (None, "Nyrsio Cymunedol")),
+        ("Nyrsio", "Nyrsys", "Nyrsys", ("Nyrsio", "Nyrsys")),
+        ("Nyrsio", None, None, ("Nyrsio", None)),
+    ],
+    ids=["set", "changed", "cleared"],
+)
+def test_a_welsh_name_is_set_changed_or_cleared_beside_an_english_one_left_as_it_is(  # noqa: PLR0913, PLR0917
+    send: Send,
+    families_env: FamiliesFixture,
+    worker_database: str,
+    stored: str | None,
+    value: str | None,
+    kept: str | None,
+    summary: tuple[str | None, str | None],
+) -> None:
+    # An English name stored before names were collapsed, which the change leaves alone.
+    family_id = _stored(worker_database, families_env.alpha, "Single  Record", stored)
+    name = {
+        "base": {"en": "Single  Record", "cy": stored},
+        "value": {"en": "Single  Record", "cy": value},
+    }
+
+    response = send({"name": name}, family_id=family_id)
+
+    now = {"en": "Single  Record", "cy": kept}
+    assert (response.status_code, response.json()["name"]) == (200, now)
+    family = _family(worker_database, family_id)
+    assert (family.name_en, family.name_cy) == ("Single  Record", kept)
+    assert _summaries(worker_database, families_env.alpha) == [("name_cy", *summary)]
+
+
+def test_an_english_rename_leaves_a_welsh_name_no_new_name_could_be_as_it_is_stored(
+    send: Send, families_env: FamiliesFixture, worker_database: str
+) -> None:
+    name_cy = "Cofnod  \u200bSengl"
+    family_id = _stored(worker_database, families_env.alpha, "Single Record", name_cy)
+
+    response = send(
+        {"name": _rename("Single Record", "Shared Record", cy=name_cy)}, family_id=family_id
+    )
+
+    assert response.status_code == 200, response.text
+    family = _family(worker_database, family_id)
+    assert (family.name_en, family.name_cy) == ("Shared Record", name_cy)
+    assert _summaries(worker_database, families_env.alpha) == [
+        ("name_en", "Single Record", "Shared Record")
+    ]
 
 
 def test_an_exact_replay_of_a_change_writes_nothing_and_answers_the_family_now(
     send: Send, families_env: FamiliesFixture, worker_database: str
 ) -> None:
     key = uuid.uuid4()
-    change = {"nameEn": {"base": "Nursing", "value": "Nurses"}}
+    change = {"name": _rename("Nursing", "Nurses")}
     assert send(change, family_id=families_env.family, key=key).status_code == 200
     # Since then, renamed again and recoloured: as a new request the change would
     # conflict, but its replay answers the family as it is now.
     assert (
         send(
             {
-                "nameEn": {"base": "Nurses", "value": "Nursing team"},
+                "name": _rename("Nurses", "Nursing team"),
                 "colour": {"base": SEEDED_COLOUR, "value": "#000000"},
             },
             family_id=families_env.family,
@@ -648,7 +728,7 @@ def test_a_replay_of_a_change_to_a_family_since_retired_answers_not_found(
     send: Send, families_env: FamiliesFixture, worker_database: str
 ) -> None:
     key = uuid.uuid4()
-    change = {"nameEn": {"base": "Nursing", "value": "Nurses"}}
+    change = {"name": _rename("Nursing", "Nurses")}
     assert send(change, family_id=families_env.family, key=key).status_code == 200
     _retire(worker_database, families_env.alpha, families_env.family)
     before = _written(worker_database, families_env.alpha)
@@ -690,7 +770,7 @@ def test_a_change_to_a_family_not_listed_answers_not_found_and_keeps_nothing(
 
     # Even with bases that conflict: a target not listed answers first.
     response = send(
-        {"nameEn": {"base": "Not its name", "value": "Taken"}},
+        {"name": _rename("Not its name", "Taken")},
         family_id=family_id,
     )
 
@@ -699,42 +779,52 @@ def test_a_change_to_a_family_not_listed_answers_not_found_and_keeps_nothing(
 
 
 SUBMITTED: Final = "submitted-value-never-echoed"
+NURSING: Final = {"en": "Nursing", "cy": "Nyrsio"}
 
 
 @pytest.mark.parametrize(
     ("change", "conflicts"),
     [
-        (
-            {"nameEn": {"base": SUBMITTED, "value": f"{SUBMITTED} too"}},
-            [("nameEn", "Nursing")],
-        ),
+        ({"name": _rename(SUBMITTED, f"{SUBMITTED} too")}, [("name", NURSING)]),
         ({"colour": {"base": "#abcdef", "value": "#fedcba"}}, [("colour", SEEDED_COLOUR)]),
         (
             {
-                "nameEn": {"base": SUBMITTED, "value": f"{SUBMITTED} too"},
+                "name": _rename(SUBMITTED, f"{SUBMITTED} too"),
                 "colour": {"base": "#abcdef", "value": "#fedcba"},
             },
-            [("nameEn", "Nursing"), ("colour", SEEDED_COLOUR)],
+            [("name", NURSING), ("colour", SEEDED_COLOUR)],
         ),
         # A field whose base matches is no conflict; the other still refuses the whole.
         (
             {
-                "nameEn": {"base": "Nursing", "value": "Nurses"},
+                "name": _rename("Nursing", "Nurses"),
                 "colour": {"base": "#abcdef", "value": "#fedcba"},
             },
             [("colour", SEEDED_COLOUR)],
         ),
         # The name's base is compared exactly, not folded.
-        ({"nameEn": {"base": "nursing", "value": "Nurses"}}, [("nameEn", "Nursing")]),
+        ({"name": _rename("nursing", "Nurses")}, [("name", NURSING)]),
+        # The name is one pair: its Welsh changed since stops a change to its English.
+        ({"name": _rename("Nursing", "Nurses", cy=SUBMITTED)}, [("name", NURSING)]),
+        # A Welsh name said to be stored, holding what no new name may, is not kept.
+        ({"name": _rename("Nursing", "Nurses", cy="Nyrs\u200bio")}, [("name", NURSING)]),
     ],
-    ids=["the name", "the colour", "both", "one of two", "the name's case"],
+    ids=[
+        "the name",
+        "the colour",
+        "both",
+        "one of two",
+        "the name's case",
+        "its Welsh alone",
+        "a hidden character in a false base",
+    ],
 )
 def test_a_change_from_a_stale_base_answers_each_field_s_current_value_only(
     send: Send,
     families_env: FamiliesFixture,
     worker_database: str,
     change: dict[str, Any],
-    conflicts: list[tuple[str, str]],
+    conflicts: list[tuple[str, object]],
 ) -> None:
     before = _written(worker_database, families_env.alpha)
 
@@ -750,11 +840,11 @@ def test_a_change_from_a_stale_base_answers_each_field_s_current_value_only(
 @pytest.mark.parametrize(
     "change",
     [
-        {"nameEn": {"base": "Nursing", "value": "Nursing"}},
-        {"nameEn": {"base": "Someone's", "value": "Nursing"}},
+        {"name": _rename("Nursing", "Nursing")},
+        {"name": {"base": {"en": "Someone's"}, "value": NURSING}},
         {"colour": {"base": "#abcdef", "value": SEEDED_COLOUR}},
         {
-            "nameEn": {"base": "Old", "value": "Nursing"},
+            "name": _rename("Old", "Nursing"),
             "colour": {"base": SEEDED_COLOUR, "value": SEEDED_COLOUR},
         },
     ],
@@ -796,12 +886,9 @@ def test_a_family_stored_with_inner_spaces_is_renamed_from_its_name_as_read(
     send: Send, families_env: FamiliesFixture, worker_database: str, value: str, renamed: str
 ) -> None:
     # Stored before names were collapsed (D2): its base is sent as read, spaces and all.
-    with harness.admin_session(worker_database) as session:
-        with seeding.lists_change_set(session, families_env.alpha, "spaced"):
-            spaced = seeding.family(session, families_env.alpha, "Single  Record").id
-        session.commit()
+    spaced = _stored(worker_database, families_env.alpha, "Single  Record", None)
 
-    response = send({"nameEn": {"base": " Single  Record ", "value": value}}, family_id=spaced)
+    response = send({"name": _rename(" Single  Record ", value, cy=None)}, family_id=spaced)
 
     assert (response.status_code, response.json()["name"]) == (
         200,
@@ -813,7 +900,7 @@ def test_a_family_stored_with_inner_spaces_is_renamed_from_its_name_as_read(
         {
             "op": "family.update",
             "familyId": str(spaced),
-            "nameEn": {"base": "Single  Record", "value": renamed},
+            "name": _rename("Single  Record", renamed, cy=None),
             "colour": None,
         }
     )
@@ -839,9 +926,7 @@ def test_a_rename_to_a_name_in_use_is_refused_and_nothing_is_kept(
         session.commit()
     before = _written(worker_database, families_env.alpha)
 
-    response = send(
-        {"nameEn": {"base": "Nursing", "value": name_en}}, family_id=families_env.family
-    )
+    response = send({"name": _rename("Nursing", name_en)}, family_id=families_env.family)
 
     assert (response.status_code, response.json()) == (409, NAME_TAKEN)
     assert _written(worker_database, families_env.alpha) == before
@@ -971,9 +1056,14 @@ def test_an_invalid_new_family_is_refused_without_echoing_it(  # noqa: PLR0913, 
     ("body", "loc", "error_type"),
     [
         ({}, ["body"], "change_empty"),
-        ({"nameCy": {"base": "Nyrsio", "value": SUBMITTED}}, ["body"], "extra_forbidden"),
+        ({"nameEn": {"base": "Nursing", "value": SUBMITTED}}, ["body"], "extra_forbidden"),
+        (
+            {"name": {"base": NURSING, "value": {"en": "Nursing", "cy": f"{SUBMITTED}\u200b"}}},
+            ["body", "name", "value", "cy"],
+            "text_invisible_character",
+        ),
     ],
-    ids=["no change", "a Welsh name"],
+    ids=["no change", "a key it does not know", "a Welsh name with a hidden character"],
 )
 def test_an_invalid_change_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     send: Send,

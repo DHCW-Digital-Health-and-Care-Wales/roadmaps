@@ -1,6 +1,7 @@
 import {
   zCategoriesResponse,
   zFamiliesResponse,
+  zLocalisedTextResponse,
   zOrganisationsResponse,
   zRoadmapFamilyResponse,
   type ChangeFamilyRequest,
@@ -51,13 +52,17 @@ function toWrittenFamily(family: RoadmapFamilyResponse): Family {
 }
 
 /**
- * `family.conflict`'s params (STY-132): each field changed by someone else since its base,
- * with the value it holds now, at least one.
+ * `family.conflict`'s params (STY-132, STY-273): each field changed by someone else since
+ * its base, with the value it holds now, at least one. A name is one pair, so a change to
+ * its Welsh alone is a conflict too.
  */
 const zFamilyConflictParams = z.object({
   conflicts: z
     .array(
-      z.object({ field: z.enum(["nameEn", "colour"]), current: z.string() }),
+      z.discriminatedUnion("field", [
+        z.object({ field: z.literal("name"), current: zLocalisedTextResponse }),
+        z.object({ field: z.literal("colour"), current: z.string() }),
+      ]),
     )
     .check(z.minLength(1), z.maxLength(2)),
 })
@@ -94,8 +99,13 @@ function refusedFamilyChange(
   // Outside the contract: params that don't parse, or a conflict on a field not sent.
   const params = zFamilyConflictParams.safeParse(error.params)
   const conflicts = params.success
-    ? params.data.conflicts.map(({ field, current }) =>
-        fieldChange(edit, field === "nameEn" ? "name" : "colour", current),
+    ? params.data.conflicts.map((held) =>
+        fieldChange(
+          edit,
+          held.field === "name"
+            ? { ...held, current: toLocalisedText(held.current) }
+            : held,
+        ),
       )
     : []
   if (conflicts.length === 0 || conflicts.includes(null)) {
@@ -235,7 +245,13 @@ export async function changeFamily(
   const body: ChangeFamilyRequest = {}
   if (changes.name !== undefined) {
     edit.changes.name = input.name
-    body.nameEn = { base: family.name.en, value: input.name }
+    // The editor has no Welsh field yet (STY-274): the Welsh name goes back as read,
+    // which the API leaves as it is stored.
+    const cy = family.name.cy || null
+    body.name = {
+      base: { en: family.name.en, cy },
+      value: { en: input.name, cy },
+    }
   }
   if (changes.colour !== undefined) {
     edit.changes.colour = input.colour

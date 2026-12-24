@@ -84,8 +84,8 @@ What agents delivering or reviewing this epic's stories need, beside
   list's name a request writes (families', tags', and categories' and organisations' when
   their write routes land) is trimmed with each inner run of white space one space, then
   bounded. A family's, category's or organisation's takes `wire.ListNameRequest` (or
-  `wire.ListNameValue` for a rename's value); a tag's takes `COLLAPSED_TEXT` after refusing
-  its separators. A rename's `base` stays `LocalisedTextValue`, trimmed only, so it
+  `wire.ListNameChange` for a rename, `STY-273`); a tag's takes `COLLAPSED_TEXT` after
+  refusing its separators. A rename's `base` stays `LocalisedTextRequest`, trimmed only, so it
   matches a name stored before names were collapsed (`CHO-077` D2).
 - **A tenant list's name holds no character that cannot be seen** (`CHO-080`):
   `wire.VISIBLE_TEXT` comes last in `ListNameValue` and `TagNameValue`, after the length
@@ -163,6 +163,13 @@ What agents delivering or reviewing this epic's stories need, beside
   `hold_caller_membership` right after `ListsChangeSetRepository.open`, before a replay is
   answered or a list entry read, and add the write to `list_writes` in
   `test_access_change_races.py`.
+- **A change to a list entry shares `services/list_changes.py`** (`STY-273`): each field is a
+  `ListFieldChange` (a bilingual one a whole `LocalisedText`, so either language changed
+  since is one conflict) for `canonical`, `refuse_conflicts`, `value_after` and `listed`. A
+  language a change leaves as its base is kept as stored, whatever a new name may not
+  hold (`wire.read_changed_languages`), which is safe only because `refuse_conflicts`
+  compares the whole pair with the stored one. What a list's entry is used by is `repositories/list_usage.py`, read in
+  `begin_one_snapshot`.
 - **A route that adds a list entry calls `refuse_past_cap` right before the insert**
   (`CHO-082`): after the replay and any match on an existing entry, with the list's
   constant from `list_limits.py` and an `ErrorCode` of its own. At the cap an ID already

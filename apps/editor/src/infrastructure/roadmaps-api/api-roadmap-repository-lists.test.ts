@@ -59,6 +59,11 @@ const SINGLE_RECORD: Family = {
   name: { en: "Single Record", cy: "Cofnod Sengl" },
   colour: "#12a3c9",
 }
+/** The `name` that renames it: its Welsh name goes back as it was read. */
+const RENAMED = {
+  base: { en: "Single Record", cy: "Cofnod Sengl" },
+  value: { en: "Shared Care", cy: "Cofnod Sengl" },
+}
 const FAMILY_PATH = `/api/v1/tenants/dhcw/families/${SINGLE_RECORD_ID}`
 
 /**
@@ -350,11 +355,7 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
 
 describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
   it.each([
-    [
-      "its name",
-      { name: "Shared Care" },
-      { nameEn: { base: "Single Record", value: "Shared Care" } },
-    ],
+    ["its name", { name: "Shared Care" }, { name: RENAMED }],
     [
       "its colour",
       { colour: "#00796b" },
@@ -364,7 +365,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
       "both",
       { name: "Shared Care", colour: "#00796b" },
       {
-        nameEn: { base: "Single Record", value: "Shared Care" },
+        name: RENAMED,
         colour: { base: "#12a3c9", value: "#00796b" },
       },
     ],
@@ -399,7 +400,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     )
 
     expect(sent[0]?.body).toEqual({
-      nameEn: { base: "Single Record", value: "Shared Care" },
+      name: RENAMED,
       colour: { base: "#12a3c9", value: "#00796b" },
     })
   })
@@ -417,6 +418,24 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
 
     expect(sent[0]?.body).toEqual({
       colour: { base: "#12a3c9", value: "#00796b" },
+    })
+  })
+
+  it("sends no Welsh name as null, both sides", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      HttpResponse.json(FAMILIES[0]),
+    )
+    const english = { ...SINGLE_RECORD, name: { en: "Single Record", cy: "" } }
+
+    await repositoryFor().changeFamily(
+      changeOf({ name: "Shared Care" }, english),
+    )
+
+    expect(sent[0]?.body).toEqual({
+      name: {
+        base: { en: "Single Record", cy: null },
+        value: { en: "Shared Care", cy: null },
+      },
     })
   })
 
@@ -472,7 +491,10 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
       () =>
         refusal("family.conflict", {
           conflicts: [
-            { field: "nameEn", current: "Care Record" },
+            {
+              field: "name",
+              current: { en: "Care Record", cy: "Cofnod Gofal" },
+            },
             { field: "colour", current: "#000000" },
           ],
         }),
@@ -484,6 +506,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
             base: "Single Record",
             pending: "Shared Care",
             current: "Care Record",
+            currentCy: "Cofnod Gofal",
           },
           {
             field: "colour",
@@ -509,10 +532,17 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     ["no conflict named", { conflicts: [] }],
     [
       "a field it can't name",
-      { conflicts: [{ field: "nameCy", current: "x" }] },
+      { conflicts: [{ field: "nameEn", current: "x" }] },
     ],
     ["no current value", { conflicts: [{ field: "colour" }] }],
-    ["a field not changed", { conflicts: [{ field: "nameEn", current: "x" }] }],
+    [
+      "a field not changed",
+      { conflicts: [{ field: "name", current: { en: "x", cy: null } }] },
+    ],
+    [
+      "a name in one language",
+      { conflicts: [{ field: "name", current: "x" }] },
+    ],
     ["conflicts that are no list", { conflicts: "colour" }],
   ])(
     "rejects a conflict refusal with %s as outside the contract",

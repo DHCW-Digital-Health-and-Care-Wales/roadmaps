@@ -581,6 +581,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families/{FAMILY_A_ID}",
         new_request=_family_change,
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/families/{familyId}/usage"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families/{FAMILY_A_ID}/usage",
+    ),
     ("POST", "/api/v1/tenants/{tenantSlug}/tags"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/tags",
@@ -1189,6 +1193,16 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
                 headers=_headers_for(method, authz_data.admin_b) | headers,
                 json=body,
             )
+            assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+
+        # Tenant A's family under the caller's own tenant's path (STY-273 S3).
+        path = f"/api/v1/tenants/{authz_data.tenant_b_slug}/families/{FAMILY_A_ID}"
+        body, key = _family_change(authz_data)
+        headers = _headers_for("PATCH", authz_data.admin_b) | key
+        for response in (
+            client.patch(path, headers=headers, json=body),
+            client.get(f"{path}/usage"),
+        ):
             assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
         assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count

@@ -8,9 +8,9 @@ name), `LocalisedTextResponse` out.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from itertools import islice
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Protocol
 from uuid import UUID
 
 from fastapi import Header
@@ -250,6 +250,45 @@ class ListNameRequest(ApiRequestModel):
     cy: ListNameValue | None = None
 
 
+class _BilingualBase(Protocol):
+    @property
+    def en(self) -> str: ...
+    @property
+    def cy(self) -> str | None: ...
+
+
+# Stands in for a language a change leaves alone while the rest is read, so every bilingual
+# field `read_changed_languages` reads must take it: visible, and shorter than any bound.
+_UNTOUCHED: Final = "untouched"
+
+
+def read_changed_languages[Value: ApiRequestModel](
+    sent: Any,  # noqa: ANN401 - any input, as sent
+    base: _BilingualBase | None,
+    validate: Callable[[Any], Value],
+) -> Value:
+    """A bilingual field's new value, its rules applied only to the languages it changes.
+
+    For a wrap validator of a list change's `value`, whose `base` is only trimmed. A
+    language sent as the base has it, outer spaces aside, is kept just as the base has it,
+    whatever a new one may not hold (STY-242 D9). With no base, as for a field that had no
+    value or a base that was refused, every language is new.
+
+    A kept language is only what the caller says is stored. Before writing it, refuse a
+    change whose whole pair is neither the base nor already the value
+    (`list_changes.refuse_conflicts`), or a false base would store text no new value may hold.
+    """
+    if base is None or not isinstance(sent, Mapping):
+        return validate(sent)
+    untouched = {
+        language: text
+        for language, text in (("en", base.en), ("cy", base.cy))
+        if isinstance(half := sent.get(language), str) and trim(half) == text
+    }
+    value = validate({**sent, **dict.fromkeys(untouched, _UNTOUCHED)})
+    return value.model_copy(update=untouched)
+
+
 class ListNameChange(ApiRequestModel):
     """The name the editor showed (`base`) and the one it becomes (`value`), both languages.
 
@@ -270,18 +309,7 @@ class ListNameChange(ApiRequestModel):
         validate: ValidatorFunctionWrapHandler,
         info: ValidationInfo,
     ) -> ListNameRequest:
-        base = info.data.get("base")
-        if base is None or not isinstance(sent, Mapping):
-            return validate(sent)
-        untouched = {
-            language: text
-            for language, text in (("en", base.en), ("cy", base.cy))
-            if isinstance(half := sent.get(language), str) and trim(half) == text
-        }
-        # Each is valid as stored, so a name any list takes stands in for it while the
-        # rest is read, and it is then put back.
-        value = validate({**sent, **dict.fromkeys(untouched, "untouched")})
-        return value.model_copy(update=untouched)
+        return read_changed_languages(sent, info.data.get("base"), validate)
 
 
 _TAG_NAME_SEPARATOR: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)

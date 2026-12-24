@@ -37,8 +37,10 @@ export interface FamilyEdit {
 }
 
 /**
- * A field a co-lead changed since the page read it: its current value differs from both
- * its base and its pending value, as ADR-012 finds a roadmap's conflicts.
+ * A field someone else changed since the page read it: its current value differs from both
+ * its base and its pending value, as ADR-012 finds a roadmap's conflicts. The API compares
+ * a name as one pair (STY-243 D9), so there `current`, its English, may equal either when
+ * its Welsh alone changed.
  */
 export type FamilyConflict = {
   base: string
@@ -247,9 +249,11 @@ export function settleLostNewFamily(
 /**
  * What a family change whose answer was lost came to, from the families read again
  * (STY-134 D4): gone is `family-not-found`; each changed field listed as pending is the
- * change saved; a field listed as neither its base nor pending is a conflict; another
- * family with the new name, as the API folds names, means the name was taken. `null`
- * when the fields are still listed as their base, so the write may not have been made.
+ * change saved; a field listed as neither its base nor pending is a conflict, as is a name
+ * whose Welsh is not its base's, since the API changes a name as one pair (STY-243 D9);
+ * another family with the new name, as the API folds names, means the name was taken.
+ * `null` when the fields are still listed as their base, so the write may not have been
+ * made.
  */
 export function settleLostFamilyChange(
   edit: FamilyEdit,
@@ -259,11 +263,15 @@ export function settleLostFamilyChange(
   if (family === undefined) return { status: "family-not-found" }
 
   const changed = familyFieldChanges(edit, family)
+  const conflicts = changed.filter(
+    (field) =>
+      inConflict(field) ||
+      (field.field === "name" && field.currentCy !== edit.family.name.cy),
+  )
+  if (conflicts.length > 0) return { status: "refused", conflicts }
   if (changed.every(({ current, pending }) => current === pending)) {
     return { status: "saved", family }
   }
-  const conflicts = changed.filter(inConflict)
-  if (conflicts.length > 0) return { status: "refused", conflicts }
   return edit.changes.name !== undefined &&
     apiNameTaken(edit.changes.name, families, family.id)
     ? { status: "name-taken" }

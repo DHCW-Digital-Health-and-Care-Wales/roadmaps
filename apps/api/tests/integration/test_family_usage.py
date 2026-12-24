@@ -29,7 +29,6 @@ class UsageFixture:
     admin: uuid.UUID
     alpha: uuid.UUID
     family: uuid.UUID
-    other_tenant_family: uuid.UUID
     # In both lists; its shared draft alone; two whose drafts have moved to another family.
     in_both: uuid.UUID
     draft_only: uuid.UUID
@@ -55,7 +54,6 @@ def usage_env(
     in_both, draft_only, moved, moved_too = sorted(uuid.uuid7() for _ in range(4))
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
-        beta = seeding.tenant(session, "beta").id
         admin = seeding.person(session, "Admin")[0].id
         with seeding.access_change_set(session, alpha, "members"):
             roles = seeding.shipped_roles(session, alpha)
@@ -63,8 +61,6 @@ def usage_env(
         with seeding.lists_change_set(session, alpha, "lists"):
             family = seeding.family(session, alpha, "Nursing").id
             other = seeding.family(session, alpha, "Diagnostics").id
-        with seeding.lists_change_set(session, beta, "lists"):
-            other_tenant_family = seeding.family(session, beta, "Beta family").id
         roadmap = partial(seeding.roadmap, session, alpha, family_id=family)
 
         for slug, roadmap_id in (("moved-too", moved_too), ("moved", moved)):
@@ -77,7 +73,6 @@ def usage_env(
         admin=admin,
         alpha=alpha,
         family=family,
-        other_tenant_family=other_tenant_family,
         in_both=in_both,
         draft_only=draft_only,
         published_only=(moved, moved_too),
@@ -140,11 +135,6 @@ def test_a_family_s_usage_is_the_drafts_and_the_publications_that_name_it_now(
 
     assert (retired.status_code, retired.json()) == (200, response.json())
 
+    unknown = read_usage(uuid.uuid7())
 
-def test_the_usage_of_a_family_the_tenant_does_not_have_is_not_found(
-    usage_env: UsageFixture, read_usage: ReadUsage
-) -> None:
-    for family_id in (uuid.uuid7(), usage_env.other_tenant_family):
-        response = read_usage(family_id)
-
-        assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")

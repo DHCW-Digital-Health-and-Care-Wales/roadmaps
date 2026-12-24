@@ -167,7 +167,8 @@ What agents delivering or reviewing this epic's stories need, beside
   `ListFieldChange` (a bilingual one a whole `LocalisedText`, so either language changed
   since is one conflict) for `canonical`, `refuse_conflicts`, `value_after` and `listed`. A
   language a change leaves as its base is kept as stored, whatever a new name may not
-  hold. What a list's entry is used by is `repositories/list_usage.py`, read in
+  hold (`wire.read_changed_languages`), which is safe only because `refuse_conflicts`
+  compares the whole pair with the stored one. What a list's entry is used by is `repositories/list_usage.py`, read in
   `begin_one_snapshot`.
 - **A route that adds a list entry calls `refuse_past_cap` right before the insert**
   (`CHO-082`): after the replay and any match on an existing entry, with the list's

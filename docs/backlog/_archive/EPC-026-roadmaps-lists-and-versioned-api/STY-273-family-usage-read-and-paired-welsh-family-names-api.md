@@ -112,9 +112,13 @@ there is no migration.
   field's name on the wire), and write what `value_after` gives (`services/list_changes.py`).
   Compare the changed entry with the current one for a change already made. The ORM leaves
   an unchanged column out of the `UPDATE`, so a repository method takes the whole entry.
-- **`STY-243`**: `ListNameChange` reads a name of at most 300 code points that is always
-  there. `shortName` has another bound and `abbreviation` may be `null`, so each needs its own
-  model with the same rule for a language left alone.
+- **`STY-243`, other bilingual fields**: `ListNameChange` reads a name, of at most 300 code
+  points and always there. `shortName` has another bound and `abbreviation` may be `null`, so
+  each needs its own change model, whose wrap validator on `value` calls
+  `wire.read_changed_languages` with its `base` (`None` for no abbreviation). That keeps a
+  language left alone as the base has it, so it is safe only with `refuse_conflicts`, which
+  compares the whole pair with the stored one before anything is written. Each field's value
+  model must take the placeholder `wire._UNTOUCHED`.
 - **`STY-242`, usage**: add `of_category` to `repositories/list_usage.py` with
   `Roadmap.category_id`, and answer with `routes/lists.py`'s `usage_response`.
   **`STY-243`**: organisations hang off items, so `_of` does not fit them; the join from an

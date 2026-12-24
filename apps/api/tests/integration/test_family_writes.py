@@ -673,12 +673,10 @@ def test_a_welsh_name_is_set_changed_or_cleared_beside_an_english_one_left_as_it
     assert _summaries(worker_database, families_env.alpha) == [("name_cy", *summary)]
 
 
-@pytest.mark.parametrize(
-    "name_cy", ["Cofnod  Sengl", "Cofnod\u200b Sengl"], ids=["inner spaces", "a hidden character"]
-)
 def test_an_english_rename_leaves_a_welsh_name_no_new_name_could_be_as_it_is_stored(
-    send: Send, families_env: FamiliesFixture, worker_database: str, name_cy: str
+    send: Send, families_env: FamiliesFixture, worker_database: str
 ) -> None:
+    name_cy = "Cofnod  \u200bSengl"
     family_id = _stored(worker_database, families_env.alpha, "Single Record", name_cy)
 
     response = send(
@@ -808,7 +806,8 @@ NURSING: Final = {"en": "Nursing", "cy": "Nyrsio"}
         ({"name": _rename("nursing", "Nurses")}, [("name", NURSING)]),
         # The name is one pair: its Welsh changed since stops a change to its English.
         ({"name": _rename("Nursing", "Nurses", cy=SUBMITTED)}, [("name", NURSING)]),
-        ({"name": _rename("Nursing", "Nurses", cy=None)}, [("name", NURSING)]),
+        # A Welsh name said to be stored, holding what no new name may, is not kept.
+        ({"name": _rename("Nursing", "Nurses", cy="Nyrs\u200bio")}, [("name", NURSING)]),
     ],
     ids=[
         "the name",
@@ -817,7 +816,7 @@ NURSING: Final = {"en": "Nursing", "cy": "Nyrsio"}
         "one of two",
         "the name's case",
         "its Welsh alone",
-        "Welsh added since",
+        "a hidden character in a false base",
     ],
 )
 def test_a_change_from_a_stale_base_answers_each_field_s_current_value_only(

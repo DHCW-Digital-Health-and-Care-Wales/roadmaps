@@ -11,6 +11,10 @@ Write a skill as if I were prompting the agent directly. Describe the broad work
 and what a good result looks like. Trust the agent to choose the steps and decide
 what deserves attention.
 
+Say what to do, then stop. A clear instruction already rules out its opposite, so leave
+out the mistake that prompted it. Warn only where an agent following the instruction
+would still go wrong.
+
 Use `docs/operations/authoring-agent-instructions-slim.md` to decide what belongs
 in the guide and where it should live. For a skill, make the invocation choice clear.
 

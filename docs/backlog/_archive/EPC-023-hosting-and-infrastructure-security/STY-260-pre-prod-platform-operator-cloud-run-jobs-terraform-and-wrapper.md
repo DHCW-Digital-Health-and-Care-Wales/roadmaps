@@ -223,7 +223,7 @@ which `deletion_protection` refuses) is the off-switch.
   and giving `STY-122` an identical security boundary for `prod`.
 - **D8** (owner, 2026-12-23, grilling R2 #2a, with Copilot Astra 6.3 & Opus; settles Q3 /
   D2): split the operator wrapper into
-  [STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) as a stdlib-only
+  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) as a stdlib-only
   Python script (`infra/scripts/run_platform_job.py`), keeping `STY-260` focused on the
   Terraform module, `audit-logs` bucket, mocked tests and provisioning runbook.
 
@@ -255,7 +255,7 @@ Audited at `ce42f6f51`:
 ## Out of scope
 
 - Python operator wrapper (`infra/scripts/run_platform_job.py`) and invocation/recovery
-  runbook ([STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md)).
+  runbook ([STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md)).
 - Live `pre-prod` apply, CLI/CDN `200` proof, DPIA audit-log check and clean baseline reset
   ([STY-261](../../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)).
 - ~24-hour unread `platform-operator-output` cleanup/alerting and widening/locking
@@ -316,7 +316,7 @@ Audited at `ce42f6f51`:
   `platform-operator-output`, always with a condition: the next apply removes one without.
   Grant start rights on each job, never on the project, where they would reach `api-migrate`,
   whose database account and environment are the migration's.
-- [STY-270](../../EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md): the jobs carry the
+- [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md): the jobs carry the
   seven names S4 lists, in `europe-west2`. Its runbook section follows _Apply the platform
   operator jobs_.
 - [STY-122](../../EPC-023-hosting-and-infrastructure-security/STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md):

@@ -7,7 +7,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
-  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
+  [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
   [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard — its IAM,
   approval and DNS change alerts),
   [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard — its purge
@@ -65,7 +65,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   DNS change alerts, `prod`'s project included, and `STY-267`'s purge and unread-secret alerts.
 - **Start rights**: replace `STY-261`'s temporary operator grants with the chosen model,
   covering job start (`run.jobs.get`, `run.jobs.run`, `run.jobs.runWithOverrides`,
-  `run.executions.get`), `STY-260`'s custom `roadmapsPlatformOutputReader`
+  `run.executions.get`, `run.executions.list`), `STY-260`'s custom `roadmapsPlatformOutputReader`
   (list/get/access/destroy) on `platform-operator-output` for output-producing runs only
   (never `roles/secretmanager.secretVersionManager`, and zero Secret Manager grant for the
   four audit-only commands per `STY-270` D4), and `STY-261`'s reset role; and finish the

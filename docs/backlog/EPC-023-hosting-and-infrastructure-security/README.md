@@ -3,14 +3,14 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163`, `STY-159`, `STY-240`,
-  `STY-254`–`STY-257`, `STY-260` and `CHO-145` are Done (`STY-124`–`STY-126` superseding
-  `STY-119`), `STY-258`, `STY-264` (superseding `STY-120`), `STY-270` and `CHO-069` are `Proposed`,
+  `STY-254`–`STY-257`, `STY-260`, `STY-270` and `CHO-145` are Done (`STY-124`–`STY-126` superseding
+  `STY-119`), `STY-258`, `STY-264` (superseding `STY-120`) and `CHO-069` are `Proposed`,
   `CHO-115` is `Needs grilling`, and remaining story-level decisions for
   placeholder stories `STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` stay open below
-- **Progress**: 17 of 30 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-260`, `CHO-145` Done; `STY-119`
+- **Progress**: 18 of 30 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-162`, `STY-163`, `STY-159`, `STY-240`, `STY-254`–`STY-257`, `STY-260`, `STY-270`, `CHO-145` Done; `STY-119`
   Superseded by `STY-124`–`STY-126`; `STY-120` Superseded by `STY-254`–`STY-258`; `STY-258`,
-  `STY-264`, `STY-270` and `CHO-069` Proposed; `CHO-115` Needs grilling;
+  `STY-264` and `CHO-069` Proposed; `CHO-115` Needs grilling;
   `STY-261`, `STY-265`–`STY-269` and `STY-121`–`STY-122` Placeholder).
   Owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -570,7 +570,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-264 | [Live `pre-prod` foundation, database roles and clean baseline backup](STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md)                                                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-256`, `DEF-077`                                                                              |              |
 | STY-258 | [Live `pre-prod` application: provenance-verified digest copy, migration and end-to-end edge proof](STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)                                                                                    | Infrastructure + CI/CD + Docs            | `STY-126`, `STY-254`–`STY-257`, `STY-259`, `STY-263`, `STY-264`                                                        |              |
 | STY-260 | [`pre-prod` platform operator Cloud Run Jobs Terraform and `audit-logs` bucket](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md)                                              | Infrastructure + CI/CD + Docs            | `STY-254`, `STY-256`, `STY-257`, `STY-104`, `STY-263`, `STY-259`                                                       | ✅           |
-| STY-270 | [Platform operator Cloud Run Job Python wrapper and invocation runbook](STY-270-platform-operator-cloud-run-job-python-wrapper.md)                                                                                                                               | Infrastructure + CI/CD + Docs            | `STY-104`, `STY-263`, `STY-259`                                                                                        |              |
+| STY-270 | [Platform operator Cloud Run Job Python wrapper and invocation runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md)                                                                       | Infrastructure + CI/CD + Docs            | `STY-104`, `STY-263`, `STY-259`                                                                                        | ✅           |
 | STY-261 | [Live `pre-prod` platform CLI proof, CDN `200` proof and clean baseline reset](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)                                                                                                                  | Infrastructure + CI/CD + Docs            | `STY-258`, `STY-260`, `STY-270`                                                                                        |              |
 | STY-265 | [`pre-prod` change control and owner-approved promotion](STY-265-pre-prod-change-control-and-approved-promotion.md)                                                                                                                                              | Infrastructure + CI/CD + Docs            | `STY-240`, `STY-255`, `STY-258`, `STY-261`                                                                             |              |
 | STY-266 | [`pre-prod` backups, point-in-time recovery and restore drill](STY-266-pre-prod-backups-recovery-and-restore-drill.md)                                                                                                                                           | Infrastructure + Docs                    | `STY-256`, `STY-264`, `STY-261`                                                                                        |              |
@@ -737,10 +737,9 @@ flowchart LR
     write-only `platform-operator-output` Secret Manager secret) and adds the dedicated
     restricted `audit-logs` bucket (`run.googleapis.com` `DATA_WRITE` + all Data Access
     logs) with zero live GCP apply.
-  - **`STY-270`** (`Proposed`, depends on `STY-104`, `STY-263` and `STY-259`, deliverable
-    in parallel with `STY-260`) adds the executable stdlib-only Python operator wrapper
-    (`infra/scripts/run_platform_job.py`), direct-data unit tests, and operator invocation,
-    recovery and raw `gcloud` runbook sections.
+  - **`STY-270`** (✅ Done, after `STY-104`, `STY-263` and `STY-259`) adds the executable
+    stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`), direct-data unit
+    tests, and operator invocation, recovery and raw `gcloud` runbook sections.
   - **`STY-261`** (`Placeholder`, depends on `STY-258`, `STY-260` and `STY-270`) proves the
     hosted platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary
     on a disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and

@@ -11,16 +11,17 @@ import {
   categoryConflict,
   changesCategory,
   checkCategoryName,
+  type CategoryChangeOutcome,
   type CategoryEdit,
-  type CategoryOutcome,
+  type NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { AppError } from "@/lib/errors"
 
 import type { ApiError } from "./api-error"
-import { toCategory } from "./api-roadmap/lists"
 import { settleWrite } from "./settle-write"
 import type { TenantApiContext } from "./tenant-api-context"
+import { toCategory } from "./to-category"
 import { toLocalisedText, toLocalisedTextRequest } from "./to-localised-text"
 import { createUuid7 } from "./uuid7"
 
@@ -35,7 +36,7 @@ const zCategoryConflictParams = z.object({
 })
 
 /** What a refused category addition came to; `null` for a refusal it doesn't name. */
-function refusedNewCategory(error: ApiError): CategoryOutcome | null {
+function refusedNewCategory(error: ApiError): NewCategoryOutcome | null {
   switch (error.code) {
     case "category.name_taken":
       return { status: "name-taken" }
@@ -50,7 +51,7 @@ function refusedNewCategory(error: ApiError): CategoryOutcome | null {
 function refusedCategoryChange(
   error: ApiError,
   edit: CategoryEdit,
-): CategoryOutcome | null {
+): CategoryChangeOutcome | null {
   switch (error.code) {
     case "category.name_taken":
       return { status: "name-taken" }
@@ -78,25 +79,28 @@ function refusedCategoryChange(
  * Settles a category write `send` makes: the category as the API answers it, a refusal
  * `refusalOf` names, or `unconfirmed`.
  */
-async function settleCategoryWrite(
+async function settleCategoryWrite<Refusal>(
   send: (idempotencyKey: string) => Promise<RoadmapCategoryResponse>,
-  refusalOf: (error: ApiError) => CategoryOutcome | null,
-): Promise<CategoryOutcome> {
+  refusalOf: (error: ApiError) => Refusal | null,
+) {
   const settled = await settleWrite(send, refusalOf)
   switch (settled.status) {
     case "answered":
-      return { status: "saved", category: toCategory(settled.answer) }
+      return {
+        status: "saved" as const,
+        category: toCategory(settled.answer),
+      }
     case "refused":
       return settled.refusal
     case "unconfirmed":
-      return { status: "unconfirmed" }
+      return { status: "unconfirmed" as const }
   }
 }
 
 export async function addCategory(
   { http, tenantPath }: TenantApiContext,
   unchecked: LocalisedText,
-): Promise<CategoryOutcome> {
+): Promise<NewCategoryOutcome> {
   const { name, problems } = checkCategoryName(unchecked, [])
   if (Object.keys(problems).length > 0) {
     throw new AppError("unknown", {
@@ -120,7 +124,7 @@ export async function addCategory(
 export async function changeCategory(
   { http, tenantPath }: TenantApiContext,
   { category, name: unchecked }: CategoryEdit,
-): Promise<CategoryOutcome> {
+): Promise<CategoryChangeOutcome> {
   const { name, problems } = checkCategoryName(unchecked, [], category)
   const edit: CategoryEdit = { category, name }
   if (Object.keys(problems).length > 0 || !changesCategory(edit)) {

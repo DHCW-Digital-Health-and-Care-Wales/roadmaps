@@ -1,4 +1,8 @@
-import type { CategoryEdit, CategoryOutcome } from "./category-changes"
+import type {
+  CategoryChangeOutcome,
+  CategoryEdit,
+  NewCategoryOutcome,
+} from "./category-changes"
 import type { LocalisedText } from "./localised-text"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
@@ -32,9 +36,9 @@ export interface TenantListsAdminRepository {
     options?: RepositoryReadOptions,
   ): Promise<ListEntryUsage>
   /** Adds a category, its name as `checkCategoryName` gives it. */
-  addCategory(name: LocalisedText): Promise<CategoryOutcome>
+  addCategory(name: LocalisedText): Promise<NewCategoryOutcome>
   /** Renames a category, on every roadmap that uses it. */
-  changeCategory(edit: CategoryEdit): Promise<CategoryOutcome>
+  changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome>
 }
 
 /** The lists admin repository for a tenant; `null` in Sheets mode or outside any tenant. */

@@ -26,23 +26,28 @@ export interface CategoryConflict {
   current: LocalisedText
 }
 
-/**
- * What adding or changing a category came to. Every outcome but `saved` and `unconfirmed`
- * wrote nothing.
- */
-export type CategoryOutcome =
+/** What a category's write can come to either way. Only `name-taken` wrote nothing. */
+type CategoryWriteOutcome =
   /** The category, as the data source now holds it. */
   | { status: "saved"; category: Category }
   /** Another category has the English name, perhaps a retired one, which isn't listed. */
   | { status: "name-taken" }
-  /** The tenant is at its limit of categories (CHO-082): of an addition alone. */
-  | { status: "limit-reached" }
-  /** Someone else changed the name: of a change alone, as is the next. */
-  | { status: "refused"; conflict: CategoryConflict }
-  /** The category is no longer listed. */
-  | { status: "category-not-found" }
   /** Its answer was lost and nothing settled it: the category may have been saved. */
   | { status: "unconfirmed" }
+
+/** What adding a category came to. */
+export type NewCategoryOutcome =
+  | CategoryWriteOutcome
+  /** The tenant is at its limit of categories (CHO-082), so nothing was written. */
+  | { status: "limit-reached" }
+
+/** What changing a category came to. */
+export type CategoryChangeOutcome =
+  | CategoryWriteOutcome
+  /** Someone else changed the name, so nothing was written. */
+  | { status: "refused"; conflict: CategoryConflict }
+  /** The category is no longer listed, so nothing was written. */
+  | { status: "category-not-found" }
 
 /**
  * A category's name as it would be saved, and what is wrong with it among `categories`.

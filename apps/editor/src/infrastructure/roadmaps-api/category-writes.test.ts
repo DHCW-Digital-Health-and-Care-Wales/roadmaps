@@ -4,7 +4,10 @@ import { http } from "msw/http"
 import { describe, expect, it, vi } from "vitest"
 
 import type { Category } from "@/domain/roadmap/category"
-import type { CategoryOutcome } from "@/domain/roadmap/category-changes"
+import type {
+  CategoryChangeOutcome,
+  NewCategoryOutcome,
+} from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { server } from "@/test/msw-server"
 
@@ -33,7 +36,7 @@ const ANSWERED: RoadmapCategoryResponse = {
   name: { en: "Dental", cy: null },
   retiredAt: null,
 }
-const SAVED: CategoryOutcome = {
+const SAVED = {
   status: "saved",
   category: { id: CATEGORY.id, name: { en: "Dental", cy: "" } },
 }
@@ -200,9 +203,9 @@ describe("a category write's refusals, whichever send they answer (STY-245 D9)",
     [
       string,
       "post" | "patch",
-      () => Promise<CategoryOutcome>,
+      () => Promise<NewCategoryOutcome | CategoryChangeOutcome>,
       Answer,
-      CategoryOutcome,
+      NewCategoryOutcome | CategoryChangeOutcome,
     ]
   >([
     [

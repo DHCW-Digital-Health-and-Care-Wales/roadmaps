@@ -4,7 +4,8 @@ import { createItemId } from "@/domain/roadmap/item-id"
 import type { Category } from "@/domain/roadmap/category"
 import {
   categoryConflict,
-  type CategoryOutcome,
+  type CategoryChangeOutcome,
+  type NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { Family } from "@/domain/roadmap/family"
 import {
@@ -411,7 +412,7 @@ export function createInMemoryRoadmapRepository(
     getFamilyUsage: (id) => usageOf(({ familyId }) => familyId === id),
     getCategoryUsage: (id) => usageOf(({ categoryId }) => categoryId === id),
     addCategory: (name) =>
-      respond(undefined, (): CategoryOutcome => {
+      respond(undefined, (): NewCategoryOutcome => {
         const categories = categoryList()
         if (englishNameListed(name.en, categories)) {
           return { status: "name-taken" }
@@ -421,7 +422,7 @@ export function createInMemoryRoadmapRepository(
         return { status: "saved", category: structuredClone(category) }
       }),
     changeCategory: (edit) =>
-      respond(undefined, (list): CategoryOutcome => {
+      respond(undefined, (list): CategoryChangeOutcome => {
         const { category: base, name } = edit
         const categories = categoryList()
         const category = categories.find(({ id }) => id === base.id)

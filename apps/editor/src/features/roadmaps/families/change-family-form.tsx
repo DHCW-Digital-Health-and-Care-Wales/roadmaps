@@ -237,7 +237,7 @@ export function ChangeFamilyForm({
                 ? "roadmaps.sharedLists.confirm.title"
                 : "roadmaps.sharedLists.changeTitle"
             }
-            components={{ name: <ContentText value={family.name} /> }}
+            components={{ name: <ContentText value={base.name} /> }}
           />
         </DialogTitle>
       </DialogHeader>

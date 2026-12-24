@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Category } from "@/domain/roadmap/category"
-import { AppError, toAppError } from "@/lib/errors"
+import { toAppError, type AppError } from "@/lib/errors"
 
 import { useAddCategory } from "../hooks/use-category-changes"
 import {
@@ -61,11 +61,6 @@ export function AddCategoryForm({
             return
           case "limit-reached":
             setLimitReached(true)
-            return
-          case "refused":
-          case "category-not-found":
-            // A change's outcomes, which no addition comes to.
-            setError(new AppError("unknown"))
             return
         }
       },

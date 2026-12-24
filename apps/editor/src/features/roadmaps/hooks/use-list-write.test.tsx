@@ -149,39 +149,37 @@ describe("a write to a shared list (STY-134 S3, STY-245 S3)", () => {
     },
   )
 
-  it.each(WRITES)(
-    "sends %s made offline at once, holding the app for its lost answer (CHO-143 S3)",
-    async (_name, call, useWrite) => {
+  // The rest is `useListWriteOptions`' alone, whichever the write.
+  const [, call, useWrite] = WRITES[3]
+
+  it("is sent at once when made offline, holding the app for its lost answer (CHO-143 S3)", async () => {
+    const { heldState, write, answer } = renderHeldWrite(call, useWrite)
+
+    onlineManager.setOnline(false)
+    try {
+      await write()
+      await answer()
+    } finally {
+      onlineManager.setOnline(true)
+    }
+
+    expect(heldState.writeHold.getSnapshot()?.request.landed).toBe(false)
+  })
+
+  it.each(LET_GO)(
+    "holds nothing for its lost answer once %s while it is under way",
+    async (_letGo, discard) => {
       const { heldState, write, answer } = renderHeldWrite(call, useWrite)
 
-      onlineManager.setOnline(false)
-      try {
-        await write()
-        await answer()
-      } finally {
-        onlineManager.setOnline(true)
-      }
+      await write()
+      act(() => {
+        discard(heldState)
+      })
+      await answer()
 
-      expect(heldState.writeHold.getSnapshot()?.request.landed).toBe(false)
+      expect(heldState.writeHold.getSnapshot()).toBeNull()
     },
   )
-
-  describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
-    it.each(WRITES)(
-      "holds nothing for %s's lost answer",
-      async (_name, call, useWrite) => {
-        const { heldState, write, answer } = renderHeldWrite(call, useWrite)
-
-        await write()
-        act(() => {
-          discard(heldState)
-        })
-        await answer()
-
-        expect(heldState.writeHold.getSnapshot()).toBeNull()
-      },
-    )
-  })
 })
 
 describe("a change's snapshots (STY-274, STY-245 D12)", () => {

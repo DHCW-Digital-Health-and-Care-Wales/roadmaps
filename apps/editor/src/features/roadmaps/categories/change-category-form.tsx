@@ -9,7 +9,7 @@ import {
 } from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { TenantListsAdminRepository } from "@/domain/roadmap/tenant-lists-admin-repository"
-import { AppError, toAppError } from "@/lib/errors"
+import { toAppError } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
 import { categoryListQueryOptions } from "../hooks/roadmap-queries"
@@ -116,10 +116,6 @@ export function ChangeCategoryForm({
               // The app is held, saying the category may have been saved (DEF-015).
               onDone(null)
               return
-            case "limit-reached":
-              // An addition's outcome, which no change comes to.
-              fail(new AppError("unknown"))
-              return
           }
         },
         onError: (cause) => {
@@ -177,7 +173,7 @@ export function ChangeCategoryForm({
                 ? "roadmaps.sharedLists.confirm.title"
                 : "roadmaps.sharedLists.changeTitle"
             }
-            components={{ name: <ContentText value={category.name} /> }}
+            components={{ name: <ContentText value={base.name} /> }}
           />
         </DialogTitle>
       </DialogHeader>

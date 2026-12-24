@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
@@ -209,8 +208,10 @@ describe("Close all and Open all (S3)", () => {
 describe("remembered on this device (S4)", () => {
   it("keeps the closed families across a reload, and writes nothing to the data source", async () => {
     const repository = createInMemoryRoadmapRepository(ROADMAPS, ROADMAP_ITEMS)
-    // Every method of the in-memory repository except its `list*` reads.
-    const spies = (Object.keys(repository) as (keyof RoadmapRepository)[])
+    // Every method of the in-memory repository except its `list*` reads. `listsAdmin` is
+    // API mode's port, which this page isn't given.
+    const spies = (Object.keys(repository) as (keyof typeof repository)[])
+      .filter((key) => key !== "listsAdmin")
       .filter((method) => !method.startsWith("list"))
       .map((method) => vi.spyOn(repository, method))
     expect(spies.length).toBeGreaterThanOrEqual(6)

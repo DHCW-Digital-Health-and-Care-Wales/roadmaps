@@ -123,7 +123,11 @@ category on its next read, with no roadmap republished. Google Sheets writes are
 - **The family forms, notices and write hooks moved onto the shared pieces too**, so there is
   one of each. What they show and write is unchanged.
 - **Categories have a page suite of their own** (`families-page-categories.test.tsx`), and
-  one hook suite covers what every family and category write shares.
+  what they share with families is tested once, lower than _Tests_ says: the name rules in
+  `list-entry-name.test.ts`, a write made offline or let go of in `use-list-write.test.tsx`,
+  and the usage read offline in `use-usage-impact.test.ts`.
+- **After a conflict is decided, the panel names the entry as it is now**, no longer as the
+  page first read it, for families too.
 - **The full-stack spec keeps to the category it adds.** The usage confirmation and conflicts
   run in the API-mode axe journey and the page tests, with answers served by the test.
 
@@ -132,7 +136,7 @@ category on its next read, with no roadmap republished. Google Sheets writes are
 Paths are from `apps/editor/src/`.
 
 - **`list-entry-name.ts`** (`domain/roadmap/`) holds the rules every list's bilingual name
-  shares: `checkListName`, the English duplicate check `englishNameListed`, and `nameOver`
+  shares, as adding or changing an entry checks them: `checkListName`, the English duplicate check `englishNameListed`, and `nameOver`
   for `Keep mine`.
 - **`features/roadmaps/shared-lists/`** has what a section is built from: `useListPanel` (the
   panel, its notice and where focus goes), `useChangeSteps` (form, confirmation, conflicts),
@@ -153,7 +157,7 @@ Paths are from `apps/editor/`.
 
 | Scenario | Held by                                                                                                                                                                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `src/domain/roadmap/category-changes.test.ts`; `src/infrastructure/roadmaps-api/category-writes.test.ts`; `src/features/roadmaps/pages/families-page-categories.test.tsx`; `tests/e2e/full-stack/categories-admin.spec.ts`                                                           |
+| S1 ✅    | `src/domain/roadmap/list-entry-name.test.ts` and `category-changes.test.ts`; `src/infrastructure/roadmaps-api/category-writes.test.ts`; `src/features/roadmaps/pages/families-page-categories.test.tsx`; `tests/e2e/full-stack/categories-admin.spec.ts`                             |
 | S2 ✅    | `category-changes.test.ts`; `category-writes.test.ts`; `src/infrastructure/roadmaps-api/api-tenant-lists-admin-repository.test.ts`; `families-page-categories.test.tsx`; `src/features/roadmaps/hooks/use-list-write.test.tsx`; `src/features/roadmaps/write-hold/read-back.test.ts` |
 | S3 ✅    | `families-page-categories.test.tsx`, Google Sheets mode included; `src/features/roadmaps/failure-messages.test.ts`; `tests/e2e/full-stack/families.spec.ts`                                                                                                                          |
 | S4 ✅    | `tests/e2e/api/accessibility.spec.ts`; `src/features/roadmaps/sort-categories.test.ts`; `src/features/roadmaps/editing/use-roadmap-choices.test.tsx`; `categories-admin.spec.ts`; `docs/GLOSSARY.md` _Category_; before/after screenshots in the PR                                  |

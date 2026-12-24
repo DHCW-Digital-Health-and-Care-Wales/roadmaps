@@ -877,12 +877,13 @@ describe("FamiliesPage's side panel (STY-248)", () => {
     expect(
       screen.queryByRole("button", { name: "Use theirs Name" }),
     ).not.toBeInTheDocument()
+    // Named as it is now, not as the page read it.
     expect(
-      screen.getByRole("heading", { level: 2, name: "Change Single Record" }),
+      screen.getByRole("heading", { level: 2, name: "Change One Record" }),
     ).toHaveFocus()
     await user.click(screen.getByRole("button", { name: "Keep mine Colour" }))
 
-    const form = panelForm("Change Single Record")
+    const form = panelForm("Change One Record")
     expect(form.getByLabelText("Name")).toHaveValue("One Record")
     expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
   })

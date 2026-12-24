@@ -10,10 +10,7 @@ import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useListWriting } from "../hooks/use-list-write"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
-import {
-  ListOutcomeNotice,
-  type ListNotice,
-} from "../shared-lists/list-notices"
+import { ListOutcomeNotice } from "../shared-lists/list-notices"
 import { useListPanel } from "../shared-lists/use-list-panel"
 import { AddCategoryForm } from "./add-category-form"
 import { CategoriesTable } from "./categories-table"
@@ -59,7 +56,7 @@ export function CategoriesSection({
     close,
     dismissNotice,
     panel,
-  } = useListPanel<Editing, ListNotice>({
+  } = useListPanel<Editing>({
     writing,
     openerId: (editing) =>
       editing.kind === "add" ? ADD_ID : changeId(editing.category),

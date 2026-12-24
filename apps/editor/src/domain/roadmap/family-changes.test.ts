@@ -10,7 +10,6 @@ import {
   rebasedOn,
   type FamilyEdit,
   type FamilyInput,
-  type FamilyInputProblems,
 } from "./family-changes"
 import type { Family } from "./family"
 import type { LocalisedText } from "./localised-text"
@@ -65,31 +64,7 @@ describe("checkFamilyInput", () => {
   })
 
   it.each([
-    ["Single   Screening", "Single Screening"],
-    [" Single\tScreening\u00a0", "Single Screening"],
-    ["\u3000Sgrinio\u2003\u2003Sengl\r\n", "Sgrinio Sengl"],
-  ])(
-    "collapses each run of white space in either name %j to one space, as the API does",
-    (name, kept) => {
-      expect(
-        checkFamilyInput(
-          { name: named(name, name), colour: "#00796b" },
-          TEST_FAMILIES,
-        ),
-      ).toEqual({
-        input: { name: named(kept, kept), colour: "#00796b" },
-        problems: {},
-      })
-    },
-  )
-
-  it.each([
     ["", "blank"],
-    ["   ", "blank"],
-    [" \t\u00a0\u3000\ufeff\n", "blank"],
-    ["Can\u200bcer", "invisible-character"],
-    ["🦷".repeat(300), null],
-    ["🦷".repeat(301), "too-long"],
     ["Single  Record", "taken"],
     ["single\u00a0\tRECORD", "taken"],
     ["single record", "taken"],
@@ -103,21 +78,14 @@ describe("checkFamilyInput", () => {
     ).toEqual(problem ? { nameEn: problem } : {})
   })
 
-  it.each([
-    ["", null],
-    [" \t\u00a0\n", null],
-    ["Can\u200bser", "invisible-character"],
-    ["🦷".repeat(300), null],
-    ["🦷".repeat(301), "too-long"],
-    // Another family's: `CHO-141` settles what a Welsh duplicate is.
-    ["Cofnod Sengl", null],
-  ] as const)("finds the Welsh name %j %s", (name, problem) => {
+  // The rules both languages share are `list-entry-name.test.ts`'s.
+  it("finds what is wrong with the Welsh name", () => {
     expect(
       checkFamilyInput(
-        { name: named("Screening", name), colour: "#00796b" },
+        { name: named("Screening", "Can\u200bser"), colour: "#00796b" },
         TEST_FAMILIES,
       ).problems,
-    ).toEqual(problem ? { nameCy: problem } : {})
+    ).toEqual({ nameCy: "invisible-character" })
   })
 
   it("lets a family keep its own name, in any case or spacing", () => {
@@ -129,35 +97,6 @@ describe("checkFamilyInput", () => {
       ).problems,
     ).toEqual({})
   })
-
-  // A name with a character that cannot be seen, stored before the rule (CHO-080 D5); the
-  // rule's cases are `list-names.test.ts`'s.
-  it.each<[string, string, FamilyInputProblems]>([
-    ["left as it is", "Single\u200bRecord", {}],
-    ["with outer spaces typed", " Single\u200bRecord ", {}],
-    [
-      "changed, the character left in",
-      "Single\u200bRecords",
-      { nameEn: "invisible-character", nameCy: "invisible-character" },
-    ],
-    ["retyped without it", "Single Records", {}],
-  ])(
-    "lets a family keep a name it could not be given, in either language, %s",
-    (_case, name, problems) => {
-      const own = {
-        ...SINGLE_RECORD,
-        name: named("Single\u200bRecord", "Single\u200bRecord"),
-      }
-
-      expect(
-        checkFamilyInput(
-          { name: named(name, name), colour: "#00796b" },
-          [own],
-          own,
-        ).problems,
-      ).toEqual(problems)
-    },
-  )
 
   it("checks one language's name without the other's, left as it was", () => {
     const own = {
@@ -425,12 +364,6 @@ describe("a name's conflict, as the API finds it (STY-243 D9, STY-248 D9)", () =
       "their Welsh, with this change's English",
       renamed("Shared Care"),
       named("Single Record", "Cofnod Unigol"),
-      named("Shared Care", "Cofnod Unigol"),
-    ],
-    [
-      "their English, with this change's Welsh",
-      named("Single Record", "Cofnod Unigol"),
-      renamed("Shared Care"),
       named("Shared Care", "Cofnod Unigol"),
     ],
     [

@@ -1,5 +1,11 @@
 import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 
+import type {
+  CategoryChangeOutcome,
+  NewCategoryOutcome,
+} from "@/domain/roadmap/category-changes"
+import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
+
 import { useRoadmapScope } from "../roadmap-scope"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useWriteStamp } from "../write-hold/write-hold-context"
@@ -8,6 +14,10 @@ import { invalidateTenantSnapshots } from "./snapshot-queries"
 
 /** A shared list whose entries are written, by what a hold calls one. */
 type ListEntryKind = "family" | "category"
+
+/** What a write to a shared list comes to, `saved` once it has landed. */
+type ListWriteOutcome =
+  FamilyOutcome | NewCategoryOutcome | CategoryChangeOutcome
 
 /**
  * A list write's mutation key in the tab's scope, so the page can tell one is under way
@@ -58,7 +68,7 @@ export function useListWriteOptions({ kind, reads, changesEntry }: ListWrite) {
       tenantSlug,
     }),
     onSettled: (
-      outcome: { status: string } | undefined,
+      outcome: ListWriteOutcome | undefined,
       _error: unknown,
       _variables: unknown,
       scope: ListWriteScope | undefined,

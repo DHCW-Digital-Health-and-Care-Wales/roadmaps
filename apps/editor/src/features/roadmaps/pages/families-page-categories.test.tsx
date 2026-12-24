@@ -1,4 +1,3 @@
-import { onlineManager } from "@tanstack/react-query"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
@@ -9,7 +8,7 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import type { Category } from "@/domain/roadmap/category"
-import type { CategoryOutcome } from "@/domain/roadmap/category-changes"
+import type { CategoryChangeOutcome } from "@/domain/roadmap/category-changes"
 import type {
   ListEntryUsage,
   TenantListsAdminRepository,
@@ -28,7 +27,7 @@ import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { marked } from "../testing/marked"
 import { expectOpeningFocus } from "../testing/opening-focus"
-import { expectWriteHold, refreshHold } from "../testing/write-hold"
+import { expectWriteHold } from "../testing/write-hold"
 
 // The shared lists page's Categories tab (STY-245). What a write's hooks, its usage read
 // and the panel share with families is tested once, beside each.
@@ -232,7 +231,6 @@ describe("The Categories table (STY-245 S3, D10, D11)", () => {
 
   it.each([
     ["a Product Lead", PRODUCT_LEAD, "en"],
-    ["a Viewer", VIEWER, "en"],
     ["a Viewer", VIEWER, "cy"],
   ] as const)(
     "gives %s the names alone, saying only admins can change them (%#)",
@@ -379,25 +377,6 @@ describe("Adding a category (STY-245 S1)", () => {
     )
     expect(dialog().getByLabelText("English")).toHaveValue("Dental")
     expect(dialog().getByLabelText("English")).not.toBeInvalid()
-  })
-
-  it("holds the app at once for an answer lost offline, until a Refresh reads the list (D9)", async () => {
-    const { user, repository, add } = await renderCategories({
-      admin: { addCategory: () => Promise.resolve({ status: "unconfirmed" }) },
-    })
-    onlineManager.setOnline(false)
-    try {
-      await add("Dental")
-      const hold = await expectWriteHold("The category may have been saved")
-      onlineManager.setOnline(true)
-      const reads = vi.spyOn(repository, "listCategories")
-      await refreshHold(user, hold)
-      expect(reads).toHaveBeenCalled()
-    } finally {
-      onlineManager.setOnline(true)
-    }
-    expect(screen.queryByRole("dialog")).toBeNull()
-    expect(main().queryByRole("status")).toBeNull()
   })
 
   it("asks to sign in again when the session ends under it, then may find its own first send's name (D9)", async () => {
@@ -555,6 +534,10 @@ describe("Changing a category (STY-245 S2)", () => {
         expect(calls.changeCategory).not.toHaveBeenCalled()
         return
       }
+      // Named as it is now, not as the page read it.
+      await screen.findByRole("dialog", {
+        name: "Change All Tests on its roadmaps?",
+      })
       await confirm()
       await findNotice("status")
       expect(calls.changeCategory).toHaveBeenCalledWith({
@@ -581,7 +564,7 @@ describe("Changing a category (STY-245 S2)", () => {
     expect(english).toHaveValue("Tests")
   })
 
-  it.each<[string, CategoryOutcome["status"], string]>([
+  it.each<[string, CategoryChangeOutcome["status"], string]>([
     [
       "says it is no longer listed",
       "category-not-found",
@@ -595,7 +578,8 @@ describe("Changing a category (STY-245 S2)", () => {
   ])("closes and %s", async (_what, status, said) => {
     const { rename, confirm, findNotice } = await renderCategories({
       admin: {
-        changeCategory: () => Promise.resolve({ status } as CategoryOutcome),
+        changeCategory: () =>
+          Promise.resolve({ status } as CategoryChangeOutcome),
       },
     })
     await rename()
@@ -607,29 +591,6 @@ describe("Changing a category (STY-245 S2)", () => {
 })
 
 describe("What uses a category, read before it is changed (STY-245 D11)", () => {
-  it("fails at once offline, keeping what was typed, and sends nothing once back online", async () => {
-    // As `fetch` fails with no connection.
-    const readUsage = vi.fn(() => Promise.reject(new AppError("network")))
-    const { calls, rename } = await renderCategories({
-      admin: { getCategoryUsage: readUsage },
-    })
-    onlineManager.setOnline(false)
-    try {
-      await rename()
-
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't change the category",
-      )
-      expect(dialog().getByLabelText("English")).toHaveValue("Tests")
-    } finally {
-      act(() => {
-        onlineManager.setOnline(true)
-      })
-    }
-    expect(readUsage).toHaveBeenCalledOnce()
-    expect(calls.changeCategory).not.toHaveBeenCalled()
-  })
-
   it("is given up on Cancel, its late answer saving nothing", async () => {
     const { held, release, released } = holdCall<
       Parameters<TenantListsAdminRepository["getCategoryUsage"]>,

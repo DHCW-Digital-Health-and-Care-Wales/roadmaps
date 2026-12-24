@@ -6,7 +6,6 @@ import {
   zRoadmapFamilyResponse,
   type ChangeFamilyRequest,
   type CreateFamilyRequest,
-  type RoadmapCategoryResponse,
   type RoadmapFamilyResponse,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
@@ -29,6 +28,7 @@ import { AppError } from "@/lib/errors"
 import type { ApiError } from "../api-error"
 import { settleWrite } from "../settle-write"
 import type { TenantApiContext } from "../tenant-api-context"
+import { toCategory } from "../to-category"
 import { toLocalisedText, toLocalisedTextRequest } from "../to-localised-text"
 import { toOrganisation } from "../to-organisation"
 import { createUuid7 } from "../uuid7"
@@ -36,14 +36,6 @@ import { createUuid7 } from "../uuid7"
 /** A family as the API lists it or answers a write with, as the domain's. */
 function toFamily({ id, name, colour }: RoadmapFamilyResponse): Family {
   return { id, name: toLocalisedText(name), colour }
-}
-
-/** A category as the API lists it or answers a write with, as the domain's. */
-export function toCategory({
-  id,
-  name,
-}: Pick<RoadmapCategoryResponse, "id" | "name">): Category {
-  return { id, name: toLocalisedText(name) }
 }
 
 /**

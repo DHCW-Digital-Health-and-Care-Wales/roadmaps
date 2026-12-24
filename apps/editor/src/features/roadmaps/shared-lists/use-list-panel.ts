@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 
 import { useFocusNoticeOnClose } from "../editing/use-focus-notice-on-close"
+import type { ListNotice } from "./list-notices"
 
 export interface ListPanelOptions<Editing> {
   /** Whether a write to the list is under way in the tab's scope. */
@@ -16,7 +17,7 @@ export interface ListPanelOptions<Editing> {
  * closes, focus goes to the notice or, without one, to the control that opened it, or the
  * section's heading once that has gone.
  */
-export function useListPanel<Editing extends object, Notice>({
+export function useListPanel<Editing extends object>({
   writing,
   openerId,
 }: ListPanelOptions<Editing>) {
@@ -24,7 +25,7 @@ export function useListPanel<Editing extends object, Notice>({
     null,
   )
   const [open, setOpen] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [notice, setNotice] = useState<ListNotice | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const outcome = useFocusNoticeOnClose(open, () => noticeRef.current)
@@ -39,7 +40,7 @@ export function useListPanel<Editing extends object, Notice>({
     setOpen(true)
   }
   /** Closes the panel, with what its write did, if anything. */
-  const close = (done: Notice | null) => {
+  const close = (done: ListNotice | null) => {
     if (done) outcome.confirmed()
     setNotice(done)
     setOpen(false)

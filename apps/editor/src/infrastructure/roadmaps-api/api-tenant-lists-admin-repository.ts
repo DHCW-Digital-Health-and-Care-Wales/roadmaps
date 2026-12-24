@@ -1,8 +1,9 @@
 import { zListEntryUsageResponse } from "@roadmaps/api-types"
 
 import type {
+  CategoryChangeOutcome,
   CategoryEdit,
-  CategoryOutcome,
+  NewCategoryOutcome,
 } from "@/domain/roadmap/category-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
@@ -46,11 +47,11 @@ export class ApiTenantListsAdminRepository implements TenantListsAdminRepository
     return this.#getUsage("categories", categoryId, options)
   }
 
-  addCategory(name: LocalisedText): Promise<CategoryOutcome> {
+  addCategory(name: LocalisedText): Promise<NewCategoryOutcome> {
     return addCategory(this.#context, name)
   }
 
-  changeCategory(edit: CategoryEdit): Promise<CategoryOutcome> {
+  changeCategory(edit: CategoryEdit): Promise<CategoryChangeOutcome> {
     return changeCategory(this.#context, edit)
   }
 

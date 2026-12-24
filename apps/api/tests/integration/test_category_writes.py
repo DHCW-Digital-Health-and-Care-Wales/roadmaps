@@ -179,7 +179,7 @@ def test_an_admin_adds_a_category_last_in_a_signed_off_lists_change_set(
     )
 
     name = {"en": "Môn & Rural Care", "cy": "Gofal Gwledig"}
-    assert answer(response) == (201, {"id": category_id, "name": name})
+    assert answer(response) == (201, {"id": category_id, "name": name, "retiredAt": None})
     assert "location" not in response.headers
     category = _category(worker_database, category_id)
     assert (category.tenant_id, category.retired_at) == (env.alpha, None)
@@ -297,7 +297,7 @@ def test_a_tenant_adds_categories_to_its_limit_retired_ones_counted_and_no_furth
     replay = send(last, key=key)
 
     assert answer(refused) == LIMIT_REACHED
-    assert answer(replay) == (201, last)
+    assert answer(replay) == (201, last | {"retiredAt": None})
     assert written(worker_database, env.alpha, Category) == before
     # Past its limit, as an import may leave it, a category is still renamed.
     monkeypatch.setattr(categories_service, "MAX_CATEGORIES", 2)
@@ -323,7 +323,7 @@ def test_an_admin_renames_a_category_keeping_its_key_position_and_welsh_name(
     response = send(_rename("Nursing", " Community  Nursing "), category_id=env.category)
 
     name = {"en": "Community Nursing", "cy": "Nyrsio"}
-    assert answer(response) == (200, {"id": str(env.category), "name": name})
+    assert answer(response) == (200, {"id": str(env.category), "name": name, "retiredAt": None})
     category = _category(worker_database, env.category)
     assert (category.key, category.position) == ("nursing", 3)
     assert category.updated_at > SEED_TIME
@@ -355,7 +355,10 @@ def test_a_welsh_name_is_set_changed_and_cleared_beside_an_english_one_left_as_s
         )
 
         name = {"en": en, "cy": value}
-        assert answer(response) == (200, {"id": str(category_id), "name": name})
+        assert answer(response) == (
+            200,
+            {"id": str(category_id), "name": name, "retiredAt": None},
+        )
         category = _category(worker_database, category_id)
         assert (category.name_en, category.name_cy) == (en, value)
         _change_set, _snapshot, summaries = signed_off(worker_database, env.alpha)
@@ -396,7 +399,7 @@ def test_a_replay_answers_the_category_as_it_is_now_until_it_is_retired(
             answer(send(rename, category_id=category_id, key=rename_key)),
         )
 
-    now = body | {"name": {"en": "Matrons", "cy": "Nyrsio"}}
+    now = body | {"name": {"en": "Matrons", "cy": "Nyrsio"}, "retiredAt": None}
     assert replays() == ((201, now), (200, now))
     assert written(worker_database, env.alpha, Category) == before
     # The key replays only on the category it renamed.
@@ -412,7 +415,7 @@ def test_a_rename_refused_or_already_made_keeps_nothing(
     send: Send, env: CategoriesFixture, worker_database: str
 ) -> None:
     before = written(worker_database, env.alpha, Category)
-    unchanged = (200, {"id": str(env.category), "name": NURSING})
+    unchanged = (200, {"id": str(env.category), "name": NURSING, "retiredAt": None})
     # From a base that conflicts, so a target not listed is seen to answer first.
     elsewhere = _rename("Not its name", "Taken")
 

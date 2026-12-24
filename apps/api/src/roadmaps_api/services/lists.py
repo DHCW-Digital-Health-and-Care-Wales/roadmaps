@@ -2,11 +2,13 @@
 
 Reads the tenant's active families, categories or organisations in one read-only
 transaction, by English name (organisations national first), for the choices a roadmap
-is grouped by (ADR-013) and the organisations an item is for (ADR-014). The services that
-write to a list share its entries' shapes and `refuse_past_cap`.
+is grouped by (ADR-013) and the organisations an item is for (ADR-014); on request, retired
+categories and organisations too (STY-244 D7). The services that write to a list share its
+entries' shapes and `refuse_past_cap`.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -30,6 +32,7 @@ class RoadmapFamily:
 class RoadmapCategory:
     id: UUID
     name: LocalisedText
+    retired_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class RoadmapOrganisation:
     short_name: LocalisedText
     name: LocalisedText
     national: bool
+    retired_at: datetime | None
 
 
 def family_entry(family: Family) -> RoadmapFamily:
@@ -57,7 +61,9 @@ def family_entry(family: Family) -> RoadmapFamily:
 
 def category_entry(category: Category) -> RoadmapCategory:
     return RoadmapCategory(
-        id=category.id, name=LocalisedText(en=category.name_en, cy=category.name_cy)
+        id=category.id,
+        name=LocalisedText(en=category.name_en, cy=category.name_cy),
+        retired_at=category.retired_at,
     )
 
 
@@ -72,6 +78,7 @@ def organisation_entry(organisation: Organisation) -> RoadmapOrganisation:
         short_name=LocalisedText(en=organisation.short_name_en, cy=organisation.short_name_cy),
         name=LocalisedText(en=organisation.name_en, cy=organisation.name_cy),
         national=organisation.national,
+        retired_at=organisation.retired_at,
     )
 
 
@@ -92,21 +99,27 @@ def refuse_past_cap(
 
 
 class ListsService:
-    """Lists a tenant's active list entries for any of its members (ADR-019)."""
+    """Lists a tenant's list entries for any of its members (ADR-019)."""
 
     def list_families(self, tenant: TenantContext) -> tuple[RoadmapFamily, ...]:
         with tenant.open_session() as session:
             families = TenantListsRepository(session, tenant.tenant_id).active_families()
             return tuple(family_entry(family) for family in families)
 
-    def list_categories(self, tenant: TenantContext) -> tuple[RoadmapCategory, ...]:
+    def list_categories(
+        self, tenant: TenantContext, *, include_retired: bool
+    ) -> tuple[RoadmapCategory, ...]:
         with tenant.open_session() as session:
-            categories = TenantListsRepository(session, tenant.tenant_id).active_categories()
+            lists = TenantListsRepository(session, tenant.tenant_id)
+            categories = lists.categories(include_retired=include_retired)
             return tuple(category_entry(category) for category in categories)
 
-    def list_organisations(self, tenant: TenantContext) -> tuple[RoadmapOrganisation, ...]:
+    def list_organisations(
+        self, tenant: TenantContext, *, include_retired: bool
+    ) -> tuple[RoadmapOrganisation, ...]:
         with tenant.open_session() as session:
-            organisations = TenantListsRepository(session, tenant.tenant_id).active_organisations()
+            lists = TenantListsRepository(session, tenant.tenant_id)
+            organisations = lists.organisations(include_retired=include_retired)
             return tuple(organisation_entry(organisation) for organisation in organisations)
 
 

@@ -1,7 +1,7 @@
-"""Adding an organisation, changing one, and its usage, for `lists:edit` (STY-243).
+"""Adding, changing, retiring and reinstating an organisation, and its usage.
 
-Each write takes an `Idempotency-Key` and answers the organisation as `GET …/organisations`
-lists it, without the key it is given.
+All for `lists:edit` (STY-243, STY-244). Each write takes an `Idempotency-Key` and answers
+the organisation as `GET …/organisations` lists it, without the key it is given.
 """
 
 from typing import Annotated
@@ -218,6 +218,49 @@ def change_organisation(
         ),
     )
     return organisation_response(changed)
+
+
+@router.post(
+    "/organisations/{organisationId}/retire",
+    dependencies=[tenant_permission(Permission.LISTS_EDIT)],
+)
+def retire_organisation(
+    tenant: CurrentTenant,
+    organisations: OrganisationsSvc,
+    organisation_id: Annotated[UUID, Path(alias="organisationId")],
+    idempotency_key: IdempotencyKey,
+) -> RoadmapOrganisationResponse:
+    """Retires an organisation, so nothing new may choose it (STY-244 S1).
+
+    The items that have it keep it, and its name, key and abbreviation stay reserved. One
+    retired already answers alike and writes nothing; a replay answers the organisation as
+    it is now.
+    """
+    retired = organisations.set_organisation_retired(
+        tenant, idempotency_key=idempotency_key, organisation_id=organisation_id, retired=True
+    )
+    return organisation_response(retired)
+
+
+@router.post(
+    "/organisations/{organisationId}/reinstate",
+    dependencies=[tenant_permission(Permission.LISTS_EDIT)],
+)
+def reinstate_organisation(
+    tenant: CurrentTenant,
+    organisations: OrganisationsSvc,
+    organisation_id: Annotated[UUID, Path(alias="organisationId")],
+    idempotency_key: IdempotencyKey,
+) -> RoadmapOrganisationResponse:
+    """Lists a retired organisation again, even at the limit (STY-244 S1).
+
+    One active already answers alike and writes nothing; a replay answers the organisation as
+    it is now.
+    """
+    reinstated = organisations.set_organisation_retired(
+        tenant, idempotency_key=idempotency_key, organisation_id=organisation_id, retired=False
+    )
+    return organisation_response(reinstated)
 
 
 @router.get(

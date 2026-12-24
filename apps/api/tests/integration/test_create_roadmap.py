@@ -239,7 +239,11 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
             "name": {"en": "Nursing", "cy": "Nyrsio"},
             "colour": "#12a3c9",
         },
-        "category": {"id": str(create_env.category), "name": {"en": "Community", "cy": None}},
+        "category": {
+            "id": str(create_env.category),
+            "name": {"en": "Community", "cy": None},
+            "retiredAt": None,
+        },
         "statusLabel": None,
         "productLead": "Carys Lewis",
         "lastUpdated": None,

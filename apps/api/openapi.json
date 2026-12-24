@@ -1747,11 +1747,24 @@
           },
           "name": {
             "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "retiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retiredat"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "retiredAt"
         ],
         "title": "RoadmapCategoryResponse",
         "type": "object"
@@ -1926,6 +1939,18 @@
             "title": "National",
             "type": "boolean"
           },
+          "retiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retiredat"
+          },
           "shortName": {
             "$ref": "#/components/schemas/LocalisedTextResponse"
           }
@@ -1935,7 +1960,8 @@
           "abbreviation",
           "shortName",
           "name",
-          "national"
+          "national",
+          "retiredAt"
         ],
         "title": "RoadmapOrganisationResponse",
         "type": "object"
@@ -4769,7 +4795,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/categories": {
       "get": {
-        "description": "Returns the tenant's active categories, by English name.",
+        "description": "Returns the tenant's active categories, or its retired ones too, by English name.",
         "operationId": "list_categories_api_v1_tenants__tenantSlug__categories_get",
         "parameters": [
           {
@@ -4778,6 +4804,16 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeRetired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includeretired",
+              "type": "boolean"
             }
           }
         ],
@@ -4791,6 +4827,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Categories"
@@ -4920,6 +4966,124 @@
           }
         },
         "summary": "Change Category"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/reinstate": {
+      "post": {
+        "description": "Lists a retired category again in its old place, even at the limit (STY-244 S1).\n\nOne active already answers alike and writes nothing; a replay answers the category as\nit is now.",
+        "operationId": "reinstate_category_api_v1_tenants__tenantSlug__categories__categoryId__reinstate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Categoryid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapCategoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reinstate Category"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/retire": {
+      "post": {
+        "description": "Retires a category, so nothing new may choose it (STY-244 S1).\n\nThe roadmaps that have it keep it, and its name and key stay reserved. One retired\nalready answers alike and writes nothing; a replay answers the category as it is now.",
+        "operationId": "retire_category_api_v1_tenants__tenantSlug__categories__categoryId__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Categoryid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapCategoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Category"
       }
     },
     "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage": {
@@ -5536,7 +5700,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/organisations": {
       "get": {
-        "description": "Returns the tenant's active organisations, national first, then by English name.",
+        "description": "Returns the tenant's active organisations, or its retired ones too.\n\nNational first, then by English name.",
         "operationId": "list_organisations_api_v1_tenants__tenantSlug__organisations_get",
         "parameters": [
           {
@@ -5545,6 +5709,16 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeRetired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includeretired",
+              "type": "boolean"
             }
           }
         ],
@@ -5558,6 +5732,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Organisations"
@@ -5687,6 +5871,124 @@
           }
         },
         "summary": "Change Organisation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/reinstate": {
+      "post": {
+        "description": "Lists a retired organisation again, even at the limit (STY-244 S1).\n\nOne active already answers alike and writes nothing; a replay answers the organisation as\nit is now.",
+        "operationId": "reinstate_organisation_api_v1_tenants__tenantSlug__organisations__organisationId__reinstate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisationid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reinstate Organisation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/retire": {
+      "post": {
+        "description": "Retires an organisation, so nothing new may choose it (STY-244 S1).\n\nThe items that have it keep it, and its name, key and abbreviation stay reserved. One\nretired already answers alike and writes nothing; a replay answers the organisation as\nit is now.",
+        "operationId": "retire_organisation_api_v1_tenants__tenantSlug__organisations__organisationId__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisationid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Organisation"
       }
     },
     "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage": {

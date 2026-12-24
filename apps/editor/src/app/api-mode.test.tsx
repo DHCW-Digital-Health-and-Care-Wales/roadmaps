@@ -76,6 +76,7 @@ const allWales = {
   shortName: { en: "All Wales", cy: "Cymru gyfan" },
   name: { en: "All Wales", cy: "Cymru gyfan" },
   national: true,
+  retiredAt: null,
 }
 
 /** Each tenant's lists, as the API lists them: the same for every tenant here. */
@@ -85,6 +86,7 @@ const LISTS = {
     {
       id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
       name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+      retiredAt: null,
     },
   ],
   organisations: [allWales],

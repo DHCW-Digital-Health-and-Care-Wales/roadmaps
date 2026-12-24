@@ -1,7 +1,7 @@
-"""Adding a category, changing one's name, and its usage, for `lists:edit` (STY-242).
+"""Adding, renaming, retiring and reinstating a category, and its usage, for `lists:edit`.
 
 Each write takes an `Idempotency-Key` and answers the category as `GET …/categories` lists
-it, without the key and position it is given.
+it, without the key and position it is given (STY-242, STY-244).
 """
 
 from typing import Annotated
@@ -89,6 +89,48 @@ def change_category(
         change=CategoryChange(category_id=category_id, name=name_change(body.name)),
     )
     return category_response(changed)
+
+
+@router.post(
+    "/categories/{categoryId}/retire",
+    dependencies=[tenant_permission(Permission.LISTS_EDIT)],
+)
+def retire_category(
+    tenant: CurrentTenant,
+    categories: CategoriesSvc,
+    category_id: Annotated[UUID, Path(alias="categoryId")],
+    idempotency_key: IdempotencyKey,
+) -> RoadmapCategoryResponse:
+    """Retires a category, so nothing new may choose it (STY-244 S1).
+
+    The roadmaps that have it keep it, and its name and key stay reserved. One retired
+    already answers alike and writes nothing; a replay answers the category as it is now.
+    """
+    retired = categories.set_category_retired(
+        tenant, idempotency_key=idempotency_key, category_id=category_id, retired=True
+    )
+    return category_response(retired)
+
+
+@router.post(
+    "/categories/{categoryId}/reinstate",
+    dependencies=[tenant_permission(Permission.LISTS_EDIT)],
+)
+def reinstate_category(
+    tenant: CurrentTenant,
+    categories: CategoriesSvc,
+    category_id: Annotated[UUID, Path(alias="categoryId")],
+    idempotency_key: IdempotencyKey,
+) -> RoadmapCategoryResponse:
+    """Lists a retired category again in its old place, even at the limit (STY-244 S1).
+
+    One active already answers alike and writes nothing; a replay answers the category as
+    it is now.
+    """
+    reinstated = categories.set_category_retired(
+        tenant, idempotency_key=idempotency_key, category_id=category_id, retired=False
+    )
+    return category_response(reinstated)
 
 
 @router.get(

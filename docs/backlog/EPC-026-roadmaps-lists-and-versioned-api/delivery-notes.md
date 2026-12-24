@@ -171,6 +171,13 @@ What agents delivering or reviewing this epic's stories need, beside
   list's entry is used by is `repositories/list_usage.py`, read in `begin_one_snapshot`. A
   suite of a list's writes takes its caller, answers, history and races from
   `tests/list_writes.py`.
+- **Retiring or reinstating a list entry goes through `services/list_retirement.set_retired`**
+  (`STY-244`), which a category and an organisation share: it finds the entry active or
+  retired, answers a replay as the entry is now and never moves it again, and keeps nothing
+  for one already so. `TenantListsRepository.set_retired` reads `retired_at` back before the
+  commit, so the answer holds the time the history does. Another list's retirement adds its
+  model there, an entry to `LISTS` in `test_list_retirement.py`, and its race against a
+  roadmap write to `RetirementRace` in `test_roadmap_save.py`.
 - **A new category's or organisation's key comes from `list_key.free_list_key`** (`STY-242`,
   `STY-243`), given every key the tenant's list holds, retired entries' included, read
   after the open: the lists lock makes it free, so `uq_<table>_tenant_id_key` is left out

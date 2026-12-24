@@ -612,7 +612,8 @@ export const zRoadmapAssignmentsResponse = z.object({
  */
 export const zRoadmapCategoryResponse = z.object({
     id: z.uuid(),
-    name: zLocalisedTextResponse
+    name: zLocalisedTextResponse,
+    retiredAt: z.nullable(z.iso.datetime())
 });
 
 /**
@@ -655,6 +656,7 @@ export const zRoadmapOrganisationResponse = z.object({
     id: z.uuid(),
     name: zLocalisedTextResponse,
     national: z.boolean(),
+    retiredAt: z.nullable(z.iso.datetime()),
     shortName: zLocalisedTextResponse
 });
 
@@ -1566,6 +1568,10 @@ export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetPath = z.object({
     tenantSlug: z.string()
 });
 
+export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetQuery = z.object({
+    includeRetired: z._default(z.optional(z.boolean()), false)
+});
+
 /**
  * Successful Response
  */
@@ -1601,6 +1607,34 @@ export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchPath 
  * Successful Response
  */
 export const zChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse = zRoadmapCategoryResponse;
+
+export const zReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostPath = z.object({
+    tenantSlug: z.string(),
+    categoryId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponse = zRoadmapCategoryResponse;
+
+export const zRetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zRetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostPath = z.object({
+    tenantSlug: z.string(),
+    categoryId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponse = zRoadmapCategoryResponse;
 
 export const zGetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetPath = z.object({
     tenantSlug: z.string(),
@@ -1757,6 +1791,10 @@ export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.ob
     tenantSlug: z.string()
 });
 
+export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetQuery = z.object({
+    includeRetired: z._default(z.optional(z.boolean()), false)
+});
+
 /**
  * Successful Response
  */
@@ -1792,6 +1830,34 @@ export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationI
  * Successful Response
  */
 export const zChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse = zRoadmapOrganisationResponse;
+
+export const zReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostPath = z.object({
+    tenantSlug: z.string(),
+    organisationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponse = zRoadmapOrganisationResponse;
+
+export const zRetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zRetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostPath = z.object({
+    tenantSlug: z.string(),
+    organisationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponse = zRoadmapOrganisationResponse;
 
 export const zGetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetPath = z.object({
     tenantSlug: z.string(),

@@ -26,11 +26,9 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import (
     NOTE_MAX_LENGTH,
-    Category,
     ChangeSet,
     ChangeSetSignoff,
     Family,
-    Organisation,
     Publication,
     Roadmap,
     RoadmapItem,
@@ -568,16 +566,26 @@ def test_publish_pins_s2_then_reverts_to_earlier_s1_and_re_pins_s2_verified_on_p
     assert harness.count_rows(worker_database, Snapshot, Snapshot.scope_id == roadmap_id) == 4
 
 
-def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_entries(
-    post: Post, public_client: TestClient, env: PublishFixture, worker_database: str
+def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_entries(  # noqa: PLR0913, PLR0917
+    app: FastAPI,
+    client: TestClient,
+    post: Post,
+    public_client: TestClient,
+    env: PublishFixture,
+    worker_database: str,
 ) -> None:
-    """STY-185 D5: retired tenant list entries stay stored and resolve on publish & public read."""
+    """STY-185 D5: retired tenant list entries stay stored and resolve on publish & public read.
+
+    The category and the organisation are retired by a Tenant Admin (STY-244), while the
+    publish holds the roadmap: a retirement waits for no publish, which chooses nothing.
+    """
     with harness.admin_session(worker_database) as session:
         with seeding.lists_change_set(session, env.alpha, "retirable-lists"):
             fam = seeding.family(session, env.alpha, "Legacy Family")
             cat = seeding.category(session, env.alpha, "Legacy Category")
             tag = seeding.tag(session, env.alpha, "Legacy Tag")
             org = seeding.organisation(session, env.alpha, "LEG")
+            category_id, organisation_id = cat.id, org.id
         roadmap_id = seeding.roadmap(
             session, env.alpha, "retired-lists-rm", family_id=fam.id, category_id=cat.id
         ).id
@@ -593,25 +601,37 @@ def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_ent
                 organisation_ids=[org.id],
             )
         s1 = seeding.snapshot_at(session, roadmap_id, 2)
-        with seeding.lists_change_set(session, env.alpha, "retire-all-four"):
+        with seeding.lists_change_set(session, env.alpha, "retire-lists"):
             for cls, entry_id in (
                 (Family, fam.id),
-                (Category, cat.id),
                 (Tag, tag.id),
-                (Organisation, org.id),
             ):
                 session.get_one(cls, entry_id).retired_at = seeding.SEED_TIME
             session.flush()
         seeding.save(session, env.alpha, roadmap_id, "later-draft")
         session.commit()
 
-    response = post(
-        "publish",
-        roadmap_id,
-        snapshot_id=s1,
-        expected_published_snapshot_id=None,
-    )
+    retired: list[httpx2.Response] = []
 
+    def retire(_connection: Connection) -> None:
+        for path in (f"categories/{category_id}", f"organisations/{organisation_id}"):
+            headers = _as(app, env.admin, json_headers=False)
+            retired.append(
+                client.post(
+                    f"/api/v1/tenants/alpha/{path}/retire",
+                    headers=headers | {"Idempotency-Key": str(uuid.uuid4())},
+                )
+            )
+
+    with before_first(app.state.engine, "sign_off_roadmap_change_set", retire):
+        response = post(
+            "publish",
+            roadmap_id,
+            snapshot_id=s1,
+            expected_published_snapshot_id=None,
+        )
+
+    assert [answer.json()["retiredAt"] is not None for answer in retired] == [True, True]
     _assert_status(
         response, worker_database, env.alpha, published=True, has_unpublished_changes=True
     )
@@ -619,9 +639,22 @@ def test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_ent
     assert pub.status_code == 200, pub.text
     served = next(r for r in pub.json()["roadmaps"] if r["slug"] == "retired-lists-rm")
     assert served["family"]["name"]["en"] == "Legacy Family"
-    assert served["category"]["name"]["en"] == "Legacy Category"
+    # Shown as an active one is: the public read says nothing of retirement.
+    assert served["category"] == {
+        "key": "legacy-category",
+        "name": {"en": "Legacy Category", "cy": None},
+        "position": 1,
+    }
     assert [t["name"]["en"] for t in served["items"][0]["tags"]] == ["Legacy Tag"]
-    assert [o["key"] for o in served["items"][0]["organisations"]] == ["leg"]
+    assert served["items"][0]["organisations"] == [
+        {
+            "key": "leg",
+            "abbreviation": {"en": "LEG", "cy": None},
+            "shortName": {"en": "LEG short", "cy": None},
+            "name": {"en": "LEG organisation", "cy": None},
+            "national": False,
+        }
+    ]
 
 
 # S2: unpublishing ends the active publication and stores optional note.

@@ -102,7 +102,7 @@ Audited at `d609287cf` (after `DEF-065` `Proposed` and `STY-242` grilling):
 ## Out of scope
 
 - Adding `organisations.key` ([DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)), replacing `code` with optional bilingual `abbreviation` and making `short_name` bilingual ([STY-272](STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)).
-- Retiring and reinstating organisations ([STY-244](../../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
+- Retiring and reinstating organisations ([STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
 - Custom public-site organisation filter groups (`IDA-006`; non-built-in organisations appear under All Wales when `national = true` or Other NHS Wales bodies when `false`).
 - Editor repository wiring and Admin Organisations UI ([STY-246](../../EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md), [STY-275](../../EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md)).
 

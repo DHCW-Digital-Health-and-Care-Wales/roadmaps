@@ -1,15 +1,18 @@
-"""STY-128 S1 and STY-131 S1: the tenant's lists routes serve its active list entries.
+"""STY-128 S1, STY-131 S1 and STY-244 S3: the tenant's lists routes serve its list entries.
 
 `GET …/families`, `…/categories` and `…/organisations`, through the real app over real
 PostgreSQL 18 as `roadmaps_app`, with the caller's principal injected: each body is the
 wire contract, ordered by English name ignoring case and surrounding spaces
-(organisations national first), holding neither retired entries nor another tenant's.
+(organisations national first), holding no other tenant's entries, and retired ones only
+where `?includeRetired=true` asks for them. What values the query takes is
+`tests/test_list_entries_query.py`'s.
 Which members reach the routes, and that they write nothing, is
 `test_authorisation.py`'s.
 """
 
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,12 +22,15 @@ from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import Category, Family, Organisation
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, make_principal, make_settings
+from tests.support import RESPONSE_HEADERS, iso_utc, make_principal, make_settings
 
 
 @dataclass(frozen=True)
 class ListsFixture:
+    # A Viewer of the tenant, a Product Lead of it, and an Admin of another alone.
     member: uuid.UUID
+    lead: uuid.UUID
+    outsider: uuid.UUID
     families: dict[str, uuid.UUID]
     categories: dict[str, uuid.UUID]
     organisations: dict[str, uuid.UUID]
@@ -38,10 +44,16 @@ def lists_env(
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
         beta = seeding.tenant(session, "beta").id
-        member = seeding.person(session, "Member")[0].id
+        member, lead, outsider = (
+            seeding.person(session, name)[0].id for name in ("Member", "Lead", "Outsider")
+        )
         with seeding.access_change_set(session, alpha, "roles"):
-            viewer = seeding.shipped_roles(session, alpha)[ShippedRoleKey.VIEWER].id
-            seeding.membership(session, alpha, member, viewer)
+            roles = seeding.shipped_roles(session, alpha)
+            seeding.membership(session, alpha, member, roles[ShippedRoleKey.VIEWER].id)
+            seeding.membership(session, alpha, lead, roles[ShippedRoleKey.PRODUCT_LEAD].id)
+        with seeding.access_change_set(session, beta, "beta-roles"):
+            admin = seeding.shipped_roles(session, beta)[ShippedRoleKey.ADMIN].id
+            seeding.membership(session, beta, outsider, admin)
         with seeding.lists_change_set(session, alpha, "lists"):
             families = {
                 name: seeding.family(session, alpha, name, name_cy=name_cy).id
@@ -101,9 +113,17 @@ def lists_env(
             seeding.family(session, beta, "Aaa other tenant")
             seeding.category(session, beta, "Aaa other tenant")
             seeding.organisation(session, beta, "OTHER", name_en="Aaa other", national=True)
+            seeding.category(session, beta, "Aaa retired").retired_at = SEED_TIME
+            seeding.organisation(session, beta, "GONE", retired_at=SEED_TIME)
+            session.flush()
         session.commit()
     return ListsFixture(
-        member=member, families=families, categories=categories, organisations=organisations
+        member=member,
+        lead=lead,
+        outsider=outsider,
+        families=families,
+        categories=categories,
+        organisations=organisations,
     )
 
 
@@ -153,8 +173,12 @@ def test_a_member_lists_the_tenant_s_active_categories_by_name(
     categories = lists_env.categories
     assert response.json() == {
         "categories": [
-            {"id": str(categories["acute care"]), "name": {"en": "acute care", "cy": None}},
-            {"id": str(categories["Mental Health"]), "name": {"en": "Mental Health", "cy": None}},
+            {
+                "id": str(categories[name]),
+                "name": {"en": name, "cy": None},
+                "retiredAt": None,
+            }
+            for name in ("acute care", "Mental Health")
         ]
     }
 
@@ -185,6 +209,7 @@ def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name
             "shortName": {"en": f"{abbreviation_en} short", "cy": None},
             "name": {"en": name_en, "cy": name_cy},
             "national": national,
+            "retiredAt": None,
             **fields,
         }
 
@@ -227,3 +252,54 @@ def test_a_member_of_a_tenant_without_organisations_lists_none(
 
     assert response.status_code == 200
     assert response.json() == {"organisations": []}
+
+
+def test_any_member_lists_the_retired_too_in_the_same_order_when_asked(
+    database_url: str, lists_env: ListsFixture
+) -> None:
+    ordered = {
+        "categories": ("Aardvark retired", "acute care", "Mental Health"),
+        "organisations": ("RETIRED", "AW", "NWSSP", "ALPHA", "BETA", "MID", "ZETA"),
+    }
+    ids = {"categories": lists_env.categories, "organisations": lists_env.organisations}
+
+    for person_id in (lists_env.member, lists_env.lead):
+        with _client(database_url, person_id) as client:
+
+            def read(path: str, query: str, client: TestClient = client) -> list[dict[str, Any]]:
+                response = client.get(f"/api/v1/tenants/alpha/{path}{query}")
+                assert response.status_code == 200, response.text
+                return response.json()[path]
+
+            for path, names in ordered.items():
+                (retired_id, *active_ids) = (str(ids[path][name]) for name in names)
+
+                listed = read(path, "?includeRetired=true")
+
+                assert [entry["id"] for entry in listed] == [retired_id, *active_ids]
+                assert [entry["retiredAt"] for entry in listed] == [
+                    iso_utc(SEED_TIME),
+                    *[None] * len(active_ids),
+                ]
+                # Left out again when not asked for; the last of a repeated value holds.
+                active = listed[1:]
+                assert read(path, "?includeRetired=false") == active
+                assert read(path, "?includeRetired=true&includeRetired=false") == active
+
+
+@pytest.mark.parametrize("path", ["categories", "organisations"])
+def test_the_retired_are_neither_another_tenant_s_nor_read_by_a_query_out_of_shape(
+    database_url: str, lists_env: ListsFixture, path: str
+) -> None:
+    url = f"/api/v1/tenants/alpha/{path}"
+    with _client(database_url, lists_env.outsider) as client:
+        outside = client.get(f"{url}?includeRetired=true")
+    with _client(database_url, lists_env.member) as client:
+        refused = [client.get(f"{url}?{query}") for query in ("includeRetired=x", "SENT=true")]
+
+    assert (outside.status_code, outside.json()["code"]) == (404, "request.not_found")
+    assert [(response.status_code, response.json()["params"]) for response in refused] == [
+        (422, {"errors": [{"loc": ["query", "includeRetired"], "type": "bool_parsing"}]}),
+        # The key sent is not named.
+        (422, {"errors": [{"loc": ["query"], "type": "extra_forbidden"}]}),
+    ]

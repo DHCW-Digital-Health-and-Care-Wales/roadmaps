@@ -1,11 +1,12 @@
 """Service for `POST …/organisations`, `PATCH …/organisations/{organisationId}` and its usage.
 
-Adds an organisation, or changes one (STY-243), in one transaction that opens and signs off
-a `'lists'` change set, as `services/families.py` does a family. An organisation also has a
-key, given it once here and never sent: the public site knows it by that.
+Adds an organisation, changes one (STY-243), or retires or reinstates one (STY-244), in one
+transaction that opens and signs off a `'lists'` change set, as `services/families.py` does
+a family. An organisation also has a key, given it once here and never sent: the public site
+knows it by that.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Final
 from uuid import UUID
 
@@ -30,6 +31,7 @@ from roadmaps_api.services.list_changes import (
     refuse_conflicts,
     value_after,
 )
+from roadmaps_api.services.list_retirement import set_retired
 from roadmaps_api.services.lists import RoadmapOrganisation, organisation_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -119,7 +121,7 @@ ORGANISATION_CONFLICTS: Final[ConflictCodes] = {
 
 
 class OrganisationsService:
-    """Adds and changes a tenant's organisations, for holders of `lists:edit` (ADR-019)."""
+    """Adds, changes and retires a tenant's organisations, for holders of `lists:edit` (ADR-019)."""
 
     def add_organisation(
         self, tenant: TenantContext, *, idempotency_key: UUID, organisation: NewOrganisation
@@ -152,6 +154,7 @@ class OrganisationsService:
                 short_name=organisation.short_name,
                 name=organisation.name,
                 national=organisation.national,
+                retired_at=None,
             )
             lists.add_organisation(
                 added.id,
@@ -195,8 +198,8 @@ class OrganisationsService:
                     "national": (change.national, current.national),
                 },
             )
-            changed = RoadmapOrganisation(
-                id=current.id,
+            changed = replace(
+                current,
                 abbreviation=value_after(change.abbreviation, current.abbreviation),
                 short_name=value_after(change.short_name, current.short_name),
                 name=value_after(change.name, current.name),
@@ -215,6 +218,22 @@ class OrganisationsService:
             change_sets.sign_off(opened.change_set_id)
             session.commit()
             return changed
+
+    def set_organisation_retired(
+        self, tenant: TenantContext, *, idempotency_key: UUID, organisation_id: UUID, retired: bool
+    ) -> RoadmapOrganisation:
+        """Retires an organisation, or reinstates it, its name, key and abbreviation kept (S1)."""
+        return set_retired(
+            tenant,
+            idempotency_key=idempotency_key,
+            request={
+                "op": "organisation.retire" if retired else "organisation.reinstate",
+                "organisationId": str(organisation_id),
+            },
+            find=lambda lists: lists.organisation(organisation_id),
+            entry=organisation_entry,
+            retired=retired,
+        )
 
     def organisation_usage(self, tenant: TenantContext, organisation_id: UUID) -> OrganisationUsage:
         """The roadmaps and items that use the tenant's organisation, active or retired (S3).

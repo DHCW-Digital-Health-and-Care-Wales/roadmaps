@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, CHO-082)
+- Date: 2026-11-20 (last amended 2026-12-24, STY-244)
 
 ## Binding rules
 
-_Synced through: CHO-082 amendments; sections below are authoritative on conflict._
+_Synced through: STY-244 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -35,8 +35,8 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
   order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
   `roadmap_assignments`, lists, `roadmap_scratches` (bounded by timeouts, rate ceiling,
-  `disable-person`), refusing a disabled caller `404`; `'lists'` writes hold the
-  membership alike, right after open. Platform and redemption
+  `disable-person`), refusing a disabled caller `404`; `'lists'` writes lock
+  `tenant_scopes('lists')`, `memberships` alike, then entries. Platform and redemption
   routines lock access scopes by `tenant_id`, then `people`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
@@ -54,9 +54,9 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
 - **History**: Draft/list/access writes open one attributed, idempotent change set
   raising scope revision (triggers guard scope/sign-off; invitation purge exempt).
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows
-  (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`, saves) keep
-  no change set (dropping any `note`). Standalone `publish`/`unpublish` accept optional
-  notes (in `request_hash`); a save's `note` sits on `'save'` when it commits
+  (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`,
+  `retire`/`reinstate`, saves) keep no change set (dropping any `note`). Standalone
+  `publish`/`unpublish` accept optional notes (in `request_hash`); a save's `note` sits on `'save'` when it commits
   (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
@@ -70,14 +70,14 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
-  on mismatch), and every publish path validates via the shared v2 parser and list
-  resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
+  (converging `200` when active already matches, else
+  `409 roadmap.publication_conflict`), and every publish path validates via the shared v2
+  parser and list resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
   scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
-  `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included)
-  through that parser and resolver (`PublicReadService` omits internal IDs
-  and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
+  `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included;
+  members may read retired categories/organisations) through them
+  (`PublicReadService` omits internal IDs and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
   never access).
@@ -1256,6 +1256,32 @@ _Model the domain, not the spreadsheet_ and _History_, and replace nothing.
   2. finding what they added through `change_sets` and `change_summaries`;
   3. raising the constant for every tenant and releasing it, until an operator can raise it
      for one (`IDA-008`).
+
+### STY-244 amendments
+
+From `STY-244` D4, D6, D7 and D8. They extend _History_, _STY-130 and STY-132 amendments_ and
+_CHO-101 amendments_ above to retiring and reinstating a category or an organisation; the
+rest stands.
+
+- **Retiring an entry already retired, or reinstating one already active, is a convergent
+  no-op**, as a `PATCH` to values already held is: the transaction rolls back, keeps no
+  change set, moves no revision and answers `200` with the entry. Its `Idempotency-Key` stays
+  unused, so a later retry is judged afresh.
+- **A replay answers the entry as it is now and never moves it again**: retire, reinstate,
+  then the first retire sent once more leaves the entry active.
+- **Lock order**: a retirement takes `tenant_scopes('lists')`, its caller's `memberships` row
+  `FOR SHARE`, then the entry, as every `'lists'` write does. No writer asks for
+  `tenant_scopes('lists')` while it holds another contended lock, so no cycle passes through
+  it. A roadmap write that newly chooses the entry holds it `FOR SHARE`: whichever commits
+  first, the other waits, and the roadmap write is refused only when the entry was retired
+  first. Accepted residual: a retirement waiting for a slow save holds the lists scope, so
+  other `'lists'` writes queue behind it until its `lock_timeout` (`503`).
+- **Any tenant member may read retired categories and organisations**, with when each was
+  retired, through `?includeRetired=true`; without it the list reads answer active entries
+  alone. A roadmap's category and a snapshot's lists carry the same `retiredAt`. Accepted
+  residual: a Viewer, or someone who joined since, sees entries that no roadmap they may read
+  uses. The lists are small and Admin-curated, and retiring an entry is not a way to hide it.
+  The public read says nothing of retirement.
 
 ## Consequences
 

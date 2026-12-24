@@ -114,6 +114,9 @@ class RaceFixture:
     family: uuid.UUID
     category: uuid.UUID
     organisation: uuid.UUID
+    # A retired category and organisation.
+    retired_category: uuid.UUID
+    retired_organisation: uuid.UUID
 
 
 @pytest.fixture
@@ -132,6 +135,12 @@ def env(
             family = seeding.family(session, tenant, "Nursing").id
             category = seeding.category(session, tenant, "Nursing").id
             organisation = seeding.organisation(session, tenant, "NUR", name_en="Nursing").id
+            retired_category = seeding.category(session, tenant, "Old").id
+            session.get_one(Category, retired_category).retired_at = seeding.SEED_TIME
+            session.flush()
+            retired_organisation = seeding.organisation(
+                session, tenant, "OLD", retired_at=seeding.SEED_TIME
+            ).id
         with seeding.access_change_set(session, tenant, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
             seeding.membership(session, tenant, actor, roles[ShippedRoleKey.ADMIN])
@@ -151,6 +160,8 @@ def env(
         family=family,
         category=category,
         organisation=organisation,
+        retired_category=retired_category,
+        retired_organisation=retired_organisation,
     )
 
 
@@ -1118,6 +1129,34 @@ def _rename_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[]
     )
 
 
+def _retire_category(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: CategoriesService().set_category_retired(
+        caller, idempotency_key=key, category_id=env.category, retired=True
+    )
+
+
+def _reinstate_category(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: CategoriesService().set_category_retired(
+        caller, idempotency_key=key, category_id=env.retired_category, retired=False
+    )
+
+
+def _retire_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: OrganisationsService().set_organisation_retired(
+        caller, idempotency_key=key, organisation_id=env.organisation, retired=True
+    )
+
+
+def _reinstate_organisation(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    key = uuid.uuid4()
+    return lambda: OrganisationsService().set_organisation_retired(
+        caller, idempotency_key=key, organisation_id=env.retired_organisation, retired=False
+    )
+
+
 def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
     key, tag_id = uuid.uuid4(), uuid.uuid7()
     name = LocalisedText(en="Referrals", cy=None)
@@ -1126,10 +1165,11 @@ def _add_tag(caller: TenantContext, _env: RaceFixture) -> Callable[[], object]:
     )
 
 
-def _list_names(worker_database: str) -> list[set[str]]:
+def _list_entries(worker_database: str) -> list[set[tuple[str, bool]]]:
+    """Each list's entries: an English name, and whether it is retired."""
     with harness.admin_session(worker_database) as session:
         return [
-            set(session.scalars(select(model.name_en)))
+            {(row.name_en, row.retired_at is not None) for row in session.scalars(select(model))}
             for model in (Family, Category, Organisation, Tag)
         ]
 
@@ -1144,6 +1184,10 @@ list_writes = pytest.mark.parametrize(
         (_rename_category, "admin"),
         (_add_organisation, "admin"),
         (_rename_organisation, "admin"),
+        (_retire_category, "admin"),
+        (_reinstate_category, "admin"),
+        (_retire_organisation, "admin"),
+        (_reinstate_organisation, "admin"),
         (_add_tag, "lead"),
     ],
     ids=[
@@ -1153,6 +1197,10 @@ list_writes = pytest.mark.parametrize(
         "change category",
         "add organisation",
         "change organisation",
+        "retire category",
+        "reinstate category",
+        "retire organisation",
+        "reinstate organisation",
         "add tag",
     ],
 )
@@ -1170,13 +1218,32 @@ def test_a_list_write_queued_behind_an_access_change_is_refused_writing_nothing(
 ) -> None:
     access_change, refusal = CHANGES[change]
     write = prepare(_caller(sessions, env, person), env)
-    before = _list_names(worker_database)
+    before = _list_entries(worker_database)
 
     written = _access_change_first(sessions, env, worker_database, (access_change, person), write)
 
     assert _refusal(written) is refusal
-    assert _list_names(worker_database) == before
+    assert _list_entries(worker_database) == before
     assert _person_change_sets(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize("prepare", [_retire_category, _reinstate_organisation])
+@pytest.mark.parametrize("change", ["membership ended", "role demoted"])
+def test_a_retirement_replay_queued_behind_an_access_change_is_refused(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    change: str,
+) -> None:
+    access_change, refusal = CHANGES[change]
+    write = prepare(_caller(sessions, env, "admin"), env)
+    write()
+
+    replayed = _access_change_first(sessions, env, worker_database, (access_change, "admin"), write)
+
+    assert _refusal(replayed) is refusal
+    assert _person_change_sets(worker_database, env, "admin") == 1
 
 
 @list_writes

@@ -645,6 +645,16 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}",
         new_request=_category_change,
     ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/retire"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}/retire",
+        new_request=_new_key,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/reinstate"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}/reinstate",
+        new_request=_new_key,
+    ),
     ("GET", "/api/v1/tenants/{tenantSlug}/categories/{categoryId}/usage"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories/{CATEGORY_A_ID}/usage",
@@ -663,6 +673,20 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/organisations/{ORGANISATION_A_ID}",
         new_request=_organisation_change,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/retire"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/organisations/{ORGANISATION_A_ID}/retire"
+        ),
+        new_request=_new_key,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/reinstate"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/organisations/{ORGANISATION_A_ID}/reinstate"
+        ),
+        new_request=_new_key,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/organisations/{organisationId}/usage"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
@@ -1267,7 +1291,7 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
             assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
         # Tenant A's family, category and organisation under the caller's own tenant's path
-        # (STY-273 S3, STY-242 S3, STY-243 S4).
+        # (STY-273 S3, STY-242 S3, STY-243 S4, STY-244 S4).
         lists_path = f"/api/v1/tenants/{authz_data.tenant_b_slug}"
         for path, (body, key) in (
             (f"{lists_path}/families/{FAMILY_A_ID}", _family_change(authz_data)),
@@ -1282,6 +1306,13 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
                 client.patch(path, headers=headers, json=body),
                 client.get(f"{path}/usage"),
             ):
+                assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+        for path in (f"categories/{CATEGORY_A_ID}", f"organisations/{ORGANISATION_A_ID}"):
+            for action in ("retire", "reinstate"):
+                response = client.post(
+                    f"{lists_path}/{path}/{action}",
+                    headers=_headers_for("POST", authz_data.admin_b) | _new_key()[1],
+                )
                 assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
         # A new category or organisation under its id answers as any id in use does.

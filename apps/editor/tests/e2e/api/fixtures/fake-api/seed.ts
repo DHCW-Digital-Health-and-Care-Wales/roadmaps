@@ -210,6 +210,7 @@ export const PUBLIC_SERVICES = {
 export const PUBLIC_HEALTH = {
   id: "c0ffee00-0000-4000-8000-000000000011",
   name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+  retiredAt: null,
 }
 
 const ALL_WALES = "c0ffee00-0000-4000-8000-000000000031"
@@ -228,6 +229,7 @@ export const DHCW_ORGANISATIONS = [
     shortName: { en: "All Wales", cy: "Cymru gyfan" },
     name: { en: "All Wales (national)", cy: "Cymru gyfan (cenedlaethol)" },
     national: true,
+    retiredAt: null,
   },
   {
     id: BETSI_CADWALADR,
@@ -238,6 +240,7 @@ export const DHCW_ORGANISATIONS = [
       cy: "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: CARDIFF_AND_VALE,
@@ -248,6 +251,7 @@ export const DHCW_ORGANISATIONS = [
       cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
     },
     national: false,
+    retiredAt: null,
   },
   {
     id: DIGITAL_HEALTH,
@@ -261,6 +265,7 @@ export const DHCW_ORGANISATIONS = [
       cy: "Iechyd a Gofal Digidol Cymru",
     },
     national: false,
+    retiredAt: null,
   },
 ] as const
 

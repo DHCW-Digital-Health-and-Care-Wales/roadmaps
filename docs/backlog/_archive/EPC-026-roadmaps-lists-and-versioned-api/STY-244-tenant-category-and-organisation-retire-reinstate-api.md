@@ -1,10 +1,10 @@
 # STY-244: Tenant category and organisation retire, reinstate and retired-entry read API
 
-- **Status**: Proposed — retired-entry read contract (Q1(a), D7) and S1–S4 wire, replay and lock-order contracts (D8) settled; everything it depends on is done, so it can start
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — supplies immutable `organisations.key`), [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard, Done — supplies optional bilingual `abbreviation` and bilingual `shortName`), [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` guard pattern on `'lists'` writes), [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `'lists'` snapshots to `schema_version = 4`), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done — active-plus-retired cap counting settled in D4), [STY-242](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard, Done), [STY-243](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-243-tenant-organisation-create-and-update-api.md) (hard, Done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) (hard, Done — supplies immutable `organisations.key`), [STY-272](STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md) (hard, Done — supplies optional bilingual `abbreviation` and bilingual `shortName`), [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` guard pattern on `'lists'` writes), [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved `'lists'` snapshots to `schema_version = 4`), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done — active-plus-retired cap counting settled in D4), [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard, Done), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard, Done); [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design) settled (2026-12-21)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History, §Publication, §STY-130 and STY-132 amendments, §STY-166 amendments; ADR-017 §Layering, §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 
@@ -14,7 +14,7 @@ Lets a Tenant Admin retire categories and organisations no longer in use and rei
 
 ## Scope
 
-Bodyless API write routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryId}/reinstate`, `POST /organisations/{organisationId}/retire`, `POST /organisations/{organisationId}/reinstate`), `ListEntriesQuery(ApiRequestModel)` (`include_retired: bool = False`) on `GET /categories` and `GET /organisations`, required-nullable `retiredAt: datetime | null` on `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` everywhere they appear (leaving `PublicCategoryResponse`/`PublicOrganisationResponse` and `RoadmapFamilyResponse`/`RoadmapTagResponse` untouched), service and repository methods, regenerated OpenAPI and `@roadmaps/api-types` (zero new `ErrorCode`s, so `api-error.ts` stays unchanged), test fixture updates in `apps/api` and `apps/editor` for the regenerated `retiredAt` Zod schemas (noting in the PR's Operations section the pre-launch single-image rolling-switch/rollback mixed-version window per D8), a short `ADR-015` amendment covering retire/reinstate convergent no-ops, `tenant_scopes('lists')` lock order and the retired-entry read rule (D8), and real-PostgreSQL concurrency, integration and authorisation-matrix tests (including explicit `Viewer`, `Product Lead` and cross-tenant `?includeRetired=true` tests). State in the PR what list retirements persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-271](../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md), [STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+Bodyless API write routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryId}/reinstate`, `POST /organisations/{organisationId}/retire`, `POST /organisations/{organisationId}/reinstate`), `ListEntriesQuery(ApiRequestModel)` (`include_retired: bool = False`) on `GET /categories` and `GET /organisations`, required-nullable `retiredAt: datetime | null` on `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` everywhere they appear (leaving `PublicCategoryResponse`/`PublicOrganisationResponse` and `RoadmapFamilyResponse`/`RoadmapTagResponse` untouched), service and repository methods, regenerated OpenAPI and `@roadmaps/api-types` (zero new `ErrorCode`s, so `api-error.ts` stays unchanged), test fixture updates in `apps/api` and `apps/editor` for the regenerated `retiredAt` Zod schemas (noting in the PR's Operations section the pre-launch single-image rolling-switch/rollback mixed-version window per D8), a short `ADR-015` amendment covering retire/reinstate convergent no-ops, `tenant_scopes('lists')` lock order and the retired-entry read rule (D8), and real-PostgreSQL concurrency, integration and authorisation-matrix tests (including explicit `Viewer`, `Product Lead` and cross-tenant `?includeRetired=true` tests). State in the PR what list retirements persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-271](../../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md), [STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 
 ## Acceptance criteria
 
@@ -64,11 +64,11 @@ Follow `apps/api/AGENTS.md` seams: pure unit tests for `ListEntriesQuery` model 
 ## Decisions
 
 - **D1** (owner, 2026-12-18): Scope retirement and reinstatement to categories and organisations only; defer retiring/reinstating families to `IDA-004` and tags to `IDA-005`. Resolves former Q2.
-- **D2** (owner, 2026-12-18; refined 2026-12-23 via `STY-247` D9): Under API-first delivery, these retire routes merge before `STY-247` exposes them in the editor; retiring an entry referenced by existing items or roadmaps is only safe for end users once both S3's retired-entry read and prerequisite [STY-271](../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)'s retired-reference UI handling are live (until then, a retired organisation would vanish from `ItemFields` and a retired category would render as a raw UUID in `useRoadmapChoices`).
+- **D2** (owner, 2026-12-18; refined 2026-12-23 via `STY-247` D9): Under API-first delivery, these retire routes merge before `STY-247` exposes them in the editor; retiring an entry referenced by existing items or roadmaps is only safe for end users once both S3's retired-entry read and prerequisite [STY-271](../../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)'s retired-reference UI handling are live (until then, a retired organisation would vanish from `ItemFields` and a retired category would render as a raw UUID in `useRoadmapChoices`).
 - **D3** (agent, 2026-12-18, review): Retiring never adds an entry so it requires no `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries (Q2(a)) or caps tags alone (Q1(b)), and checks the active cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only.
 - **D4** (owner, 2026-12-19, settled by `CHO-082` D2): Resolves D3 — because `CHO-082` counts active and retired entries together, neither retiring nor reinstating adds a row or requires a cap check; both stay unblocked even when a tenant is at or above its cap.
 - **D5** (owner, 2026-12-20 & 2026-12-21, settled by `DEF-065` D1–D2): Retired organisations keep both their immutable `key` and their displayed English/Welsh `abbreviation` (`abbreviation_en` and `coalesce(abbreviation_cy, abbreviation_en)`) reserved alongside `name_en`, replacing the former `code` column.
-- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (allow retiring while referenced by active drafts or publications, backed by `STY-247`'s usage confirmation per `ADR-015` Option 15) and Q4(a) (keep `PATCH` active-only returning `404` when retired, requiring Reinstate before editing).
+- **D6** (owner, 2026-12-21, [shared-lists-ux-analysis](../../../analysis/shared-lists-ux-analysis.md#settled-design)): Resolves Q3(a) (allow retiring while referenced by active drafts or publications, backed by `STY-247`'s usage confirmation per `ADR-015` Option 15) and Q4(a) (keep `PATCH` active-only returning `404` when retired, requiring Reinstate before editing).
 - **D7** (owner, 2026-12-21, grilling R1 #1a, with Opus): Resolves Q1(a) — add required-nullable `retiredAt: datetime | null` to `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` everywhere those shared wire models appear (`GET /categories`, `GET /organisations`, `POST`/`PATCH`/`retire`/`reinstate`, `RoadmapResponse.category` and `GET …/snapshots/{snapshotId}`; `PublicCategoryResponse`/`PublicOrganisationResponse` and `RoadmapFamilyResponse`/`RoadmapTagResponse` stay untouched) and add opt-in `?includeRetired=true` (default `false`) on `GET /categories` and `GET /organisations` open to all `tenant_member()` callers. Keeping one shared wire type and one `tenant_member()` read resolves retired categories and organisations across item cards, edit forms, private scratches (`GET …/scratch` resolves tags alone), conflict review, `unlistedNames` refusal notices and Admin retired views without widening `GET …/items` and `GET …/scratch`. **Accepted visibility residual**: any tenant member — including a `Viewer` or a member who joined after retirement — can list every retired category and organisation (with `retiredAt`), including entries referenced by zero roadmaps or only by retired roadmaps (even though `ADR-019` restricts retired roadmaps), accepted because categories and organisations are small (`<= 200`), Admin-curated reference lists where retirement is a lifecycle filter rather than a confidentiality control (unlike Lead-created free-text tags in `STY-252` D2). Changes: S3.
 - **D8** (agent, 2026-12-21, grilling R1 audit with Opus): Pins S1–S4 wire, replay, lock-order and documentation contracts:
   - **Query model (`S3`)**: share `ListEntriesQuery(ApiRequestModel)` with `include_retired: bool = False` via `Annotated[ListEntriesQuery, Query()]` on `GET /categories` and `GET /organisations`, matching `ListRoadmapSnapshotsQuery.published_only: bool = False` (never `StrictBool` on HTTP query parameters, which arrive as strings); `?include_retired=true` and unknown query params answer `422 extra_forbidden` (tightening previously queryless `GET` routes) and invalid values (`""`, `"maybe"`, `"null"`) answer `422 bool_parsing`; `?includeRetired=true` preserves existing sort order (`lower(btrim(name_en)), id`; `national DESC` first for organisations). Add explicit `Viewer`, `Product Lead` and cross-tenant `?includeRetired=true` tests since `CALL_SPECS` keys on `(method, path)`.
@@ -92,5 +92,66 @@ Audited at `de71a0d7c`:
 
 - Tag rename, retire and reinstate (`IDA-005`).
 - Family retire and reinstate (`IDA-004`).
-- Roadmap retire and reinstate ([STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
-- Editor retired-reference display and edit forms ([STY-271](../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)) and Admin retire/reinstate UI ([STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Roadmap retire and reinstate ([STY-048](../../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
+- Editor retired-reference display and edit forms ([STY-271](../../EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md)) and Admin retire/reinstate UI ([STY-247](../../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+
+## Delivery
+
+### Departures
+
+- **S2's `POST …/save-and-publish` races are in `test_roadmap_save.py`** (agent), beside
+  `POST …/save`'s and `POST /roadmaps`': both saves are one service call with a publish mode.
+  `POST …/publish` chooses no list entry, so `test_publish_roadmap.py` shows instead that a
+  retirement does not wait for one.
+- **Steps (1) and (2) of D8's order are one call**, `list_changes.open_lists_change`, as
+  `STY-242` left it.
+
+### Shared contract changes
+
+The API can now set and clear `retired_at` (with `updated_at`) on rows of `categories` and
+`organisations`, each in a signed-off `'lists'` change set: a `change_summaries` row for
+`retired_at` and a `schema_version = 4` snapshot. Nothing else of the row changes and no row
+is added or deleted. No client calls the routes until `STY-247`, and there is no migration.
+What the editor writes to a spreadsheet does not change (`README.md`, _What the editor
+writes_).
+
+The public site's contract does not change. It reads the live list rows through the API, in
+one transaction for every roadmap, active or retired alike, so a published roadmap or item
+keeps showing a category or organisation retired since, and nothing there says it is retired.
+The `'lists'` snapshots are not part of what it reads.
+
+- `POST /categories/{categoryId}/retire` and `…/reinstate`, and the same two of
+  `/organisations/{organisationId}`, take an `Idempotency-Key` and no body, need `lists:edit`
+  and answer `200` with the entry.
+- `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` gain a required
+  `retiredAt: datetime | null` wherever they appear: the list reads and writes,
+  `RoadmapResponse.category` and `GET …/snapshots/{snapshotId}`.
+- `GET /categories` and `GET /organisations` take `?includeRetired=true`, open to any member.
+  They took no query before; now an unknown key or a value that is not a boolean answers
+  `422`.
+- No new `ErrorCode`.
+
+### Contract for dependents
+
+- **`STY-271`**: `?includeRetired=true` adds the retired in the same order as the active
+  ones, among them, not after. `retiredAt` is a UTC time ending `Z`, or `null`. The editor's
+  mappers drop it today (`listCategories`, `to-organisation.ts`), and its fixtures hold it.
+- **`STY-247`**: a replay answers the entry as it is now, so check `retiredAt` against the
+  move asked for (D8). An entry already so answers `200` and leaves the key unused, so a
+  retry of that request after someone else has moved it back moves it again. Neither meets a
+  cap. A retired entry answers `404` to `PATCH` until it is reinstated, and its usage can
+  still be read.
+- A roadmap write that meets a retirement answers `409 roadmap.choice_not_listed` when the
+  retirement commits first; the other way round, the retirement waits and the roadmap keeps
+  the entry.
+
+### Scenario evidence
+
+| Scenario             | Held by                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅                | `test_list_retirement.py` (both lists: row, change set, history, replay after a move back, no-op, change refused while retired, past the cap, refusals); reserved names, keys and abbreviations in `test_category_writes.py` and `test_organisation_writes.py`                                          |
+| S2 ✅                | `test_roadmap_save.py` (creating, saving, and saving and publishing, each against a retirement that commits first, comes second or rolls back; entries kept, let go of and refused again); `test_publish_roadmap.py` (retired while a snapshot naming them is published)                                |
+| S3 ✅                | `test_list_entries_query.py`; `test_tenant_lists_read.py` (default and `?includeRetired=true` for a Viewer and a Product Lead, another tenant's member); `test_roadmap_snapshots_api.py`, `test_roadmap_save.py` (`retiredAt` on a snapshot and a roadmap); `test_publish_roadmap.py` (the public read) |
+| S4 ✅, races         | `test_access_change_races.py` (each move in both orders, and a replay)                                                                                                                                                                                                                                  |
+| S4 ✅, authorisation | `test_authorisation.py` (the four routes in `CALL_SPECS`; another tenant's entries under the caller's own path)                                                                                                                                                                                         |
+| S4 ✅, contract      | `pnpm api:contract:check`; the editor's typecheck and adapter tests                                                                                                                                                                                                                                     |

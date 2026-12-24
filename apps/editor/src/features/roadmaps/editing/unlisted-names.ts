@@ -116,17 +116,17 @@ export function unlistedNames(
   const named: UnlistedNames[] = [
     { list: "family", names: chosen("familyId") },
     { list: "category", names: chosen("categoryId") },
-    ...items.flatMap((each): UnlistedNames[] => [
-      ...retiredTags([each], page).map((tags) => ({
-        list: "tags" as const,
-        ...tags,
-      })),
-      {
-        list: "organisations",
-        item: titleOn(page, each),
-        names: shortNames(each.organisationIds),
-      },
-    ]),
+    ...items.flatMap((each): UnlistedNames[] => {
+      const item = titleOn(page, each)
+      return [
+        { list: "tags", item, names: each.tags },
+        {
+          list: "organisations",
+          item,
+          names: shortNames(each.organisationIds),
+        },
+      ]
+    }),
   ]
   return named.filter(({ names }) => names.length > 0)
 }

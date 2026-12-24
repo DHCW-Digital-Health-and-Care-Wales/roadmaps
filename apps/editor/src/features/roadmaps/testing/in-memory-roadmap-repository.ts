@@ -556,16 +556,18 @@ export function createInMemoryRoadmapRepository(
       ].flatMap(({ id, retiredAt }) => (retiredAt === null ? [] : [id])),
     )
     const stored = storedItems(roadmap.id)
+    const edited = [...new Set(writes.items.map(({ index }) => index))]
     const given = [
-      ...writes.items.map((each) => ({ ...each, item: stored[each.index] })),
-      ...writes.newItems.flatMap(({ fields }) =>
-        fields.map((each) => ({
-          ...each,
-          item: createTestRoadmapItem(
-            fields.find(({ field }) => field === "title")?.value ?? "",
-          ),
-        })),
-      ),
+      ...edited.map((index) => ({
+        item: stored[index],
+        itemId: stored[index]?.id ?? null,
+        fields: writes.items.filter((each) => each.index === index),
+      })),
+      ...writes.newItems.map(({ id, fields }) => ({
+        item: undefined,
+        itemId: id,
+        fields,
+      })),
     ]
     const unlisted = {
       fields: writes.roadmap.flatMap(({ field, value }) =>
@@ -573,23 +575,18 @@ export function createInMemoryRoadmapRepository(
           ? [{ field, id: value }]
           : [],
       ),
-      items: given.flatMap(({ field, value, item }) => {
-        if (field !== "organisationIds" || !item) return []
-        const organisationIds = organisationIdsOf(value).filter(
-          (id) => retired.has(id) && !item.organisationIds.includes(id),
-        )
+      items: given.flatMap(({ item, itemId, fields }) => {
+        const valueOf = (field: EditableItemField) =>
+          fields.find((each) => each.field === field)?.value
+        const organisationIds = organisationIdsOf(
+          valueOf("organisationIds") ?? "",
+        ).filter((id) => retired.has(id) && !item?.organisationIds.includes(id))
         if (organisationIds.length === 0) return []
-        const title = given.find(
-          (each) => each.item === item && each.field === "title",
-        )
-        return [
-          {
-            itemId: item.id,
-            title: { ...item.title, en: title?.value ?? item.title.en },
-            tags: [],
-            organisationIds,
-          },
-        ]
+        const title = {
+          cy: item?.title.cy ?? "",
+          en: valueOf("title") ?? item?.title.en ?? "",
+        }
+        return [{ itemId, title, tags: [], organisationIds }]
       }),
     }
     return unlisted.fields.length + unlisted.items.length > 0

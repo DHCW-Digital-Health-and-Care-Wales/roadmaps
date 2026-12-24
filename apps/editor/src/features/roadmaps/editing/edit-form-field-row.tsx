@@ -225,13 +225,16 @@ function ChoiceCheckboxes({
     ({ value, onlyWhileChosen }) =>
       !onlyWhileChosen || ticked.has(value) || unticked.has(value),
   )
-  return offered.map((option, index) => (
+  // The first as the field opens takes focus, not one that comes first later, which would
+  // take it from wherever it then is.
+  const [opensOn] = useState(() => offered[0]?.value)
+  return offered.map((option) => (
     <label
       key={option.value}
       className="flex min-h-10 cursor-pointer items-center gap-3"
     >
       <Checkbox
-        ref={index === 0 ? focusOnOpen : undefined}
+        ref={option.value === opensOn ? focusOnOpen : undefined}
         checked={ticked.has(option.value)}
         disabled={disabled}
         onCheckedChange={(checked) => {

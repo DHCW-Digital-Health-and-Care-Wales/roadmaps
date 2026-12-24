@@ -110,6 +110,9 @@ shared data format. Google Sheets reads and writes are unchanged, each entry it 
   matters.
 - **A retired organisation the draft doesn't hold stays offered once unticked, until the
   Organisations field shuts**, so its checkbox doesn't go from under the focus on it.
+- **An organisation the list doesn't name keeps its checkbox**, as "Name unavailable", with a
+  hint to untick it where only a private edit or new item holds it. S2 gives a category this
+  fallback; without it an organisation's ID stayed in the edit out of sight.
 - **Families are described by the same component in conflict review**, so one no list names
   reads "Name unavailable" as a category does, not its UUID.
 - **`AddRoadmapForm`'s cases are in `roadmaps-page-adding.test.tsx`**, the suite that holds

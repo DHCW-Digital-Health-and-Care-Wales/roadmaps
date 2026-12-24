@@ -1819,6 +1819,8 @@ export const en = {
         keepOrganisation:
           "<name /> is retired. You can keep it, but once you save this item without it you can't add it back.",
         removeOrganisation: "<name /> is retired. Untick it before you save.",
+        unavailableOrganisation:
+          "One of this item's organisations isn't available. Untick “Name unavailable” before you save.",
       },
       /** In place of a choice, when its list can't be read (STY-028 S6). */
       choiceUnavailable: {

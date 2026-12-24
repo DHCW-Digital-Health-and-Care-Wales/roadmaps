@@ -1663,6 +1663,8 @@ export const cy = {
           "Mae <name /> wedi'i ymddeol. Gallwch ei gadw, ond ar ôl i chi gadw'r eitem hon hebddo, fyddwch chi ddim yn gallu ei ychwanegu eto.",
         removeOrganisation:
           "Mae <name /> wedi'i ymddeol. Dad-diciwch ef cyn i chi gadw.",
+        unavailableOrganisation:
+          "Dydy un o sefydliadau'r eitem hon ddim ar gael. Dad-diciwch “Dydy'r enw ddim ar gael” cyn i chi gadw.",
       },
       choiceUnavailable: {
         familyId: "Does dim modd newid y teulu ar hyn o bryd.",

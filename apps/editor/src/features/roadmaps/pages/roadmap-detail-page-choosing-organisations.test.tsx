@@ -548,6 +548,44 @@ describe("Retired organisations on an item (STY-271 S2)", () => {
     )
   })
 
+  it("keeps one the list doesn't name in sight, so it can be unticked before a save", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    await choose(user, "Other", ["Swansea Bay (SBUHB)"])
+    vi.spyOn(repository, "listOrganisations").mockResolvedValue(
+      TEST_ORGANISATIONS.filter(({ id }) => id !== "sbuhb"),
+    )
+    await readAgain(queryClient)
+
+    const form = await openEditItemDialog(user, "Other")
+    expect(form.getByText("Cardiff and Vale, Name unavailable")).toBeVisible()
+    expect(
+      form.getByRole("button", { name: "Change organisations" }),
+    ).toHaveAccessibleDescription(
+      "One of this item's organisations isn't available. Untick “Name unavailable” before you save.",
+    )
+    await choose(user, "Other", ["Name unavailable"], form)
+
+    expect(organisationsOf("Other")).toBe("Cardiff and Vale")
+    expect(within(card("Other")).queryByText("Changed")).toBeNull()
+  })
+
+  it("leaves the focus where it is as the first organisation offered is retired", async () => {
+    const { user, repository, queryClient } = await renderRetired()
+    const group = await openOrganisations(user, "Other")
+    await expectOpeningFocus(() =>
+      group.getByRole("checkbox", { name: "All Wales" }),
+    )
+    const title = editItemDialog().getByLabelText("Title")
+    await user.click(title)
+    repository.retire("national")
+    await readAgain(queryClient)
+
+    await vi.waitFor(() => {
+      expect(group.queryByRole("checkbox", { name: "All Wales" })).toBeNull()
+    })
+    expect(title).toHaveFocus()
+  })
+
   it("says to untick one that an item not yet saved holds", async () => {
     const { user, repository, queryClient } = await renderRetired()
     await openAddItemDialog(user)

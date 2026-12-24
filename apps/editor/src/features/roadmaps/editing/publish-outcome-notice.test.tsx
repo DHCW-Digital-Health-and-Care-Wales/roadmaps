@@ -185,7 +185,6 @@ describe("PublishOutcomeNotice at the tenant's tag limit (CHO-082 S2)", () => {
       language: "cy",
       retired: [
         {
-          list: "tags",
           item: { en: "Order prescriptions", cy: "" },
           names: [{ en: "Paper forms", cy: "" }],
         },

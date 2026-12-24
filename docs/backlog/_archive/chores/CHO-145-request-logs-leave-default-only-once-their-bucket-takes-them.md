@@ -1,6 +1,6 @@
 # CHO-145: Request logs leave `_Default` only once their own bucket takes them
 
-- **Status**: Proposed — best delivered before `STY-258` first applies the edge live
+- **Status**: Done — delivered in code; `STY-258` first applies the edge live
 - **Type**: Chore
 - **Area**: Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -32,3 +32,15 @@ At commit `8683cfc0d`: in `infra/modules/edge/request-logs.tf`,
 **Then** `google_logging_project_exclusion.requests` depends on
 `google_logging_project_sink.requests`, as `infra/envs/pre-prod/audit-logs.tf` has it
 **And** `infra/ci/verify.sh` passes.
+
+## Decisions
+
+- **D1** (owner, 2026-12-24): deliver this without the independent reviews.
+
+## Delivery
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                    |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/ci/verify.sh`; `terraform graph` on the module shows the exclusion waiting for the sink, and did not before. No test holds it: a mocked test passes with it missing |

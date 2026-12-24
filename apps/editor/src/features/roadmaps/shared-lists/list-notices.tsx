@@ -21,7 +21,10 @@ import { usePublishTimingKey } from "../publish-timing-key"
  * own words.
  */
 export type ListNotice =
-  | { kind: "added" | "changed" | "changedPublic"; name: LocalisedText }
+  | {
+      kind: "added" | "changed" | "changedPublic" | "retired" | "reinstated"
+      name: LocalisedText
+    }
   | {
       kind: "gone"
       messageKey:
@@ -100,7 +103,7 @@ export interface ListWriteFailedProps {
   onDismiss: () => void
 }
 
-/** Why adding or changing an entry failed; what was typed stays in the form. */
+/** Why a write to an entry failed, in the form or dialog that asked for it, which stays. */
 export function ListWriteFailed({
   title,
   subject,

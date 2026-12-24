@@ -11,7 +11,7 @@ import {
 } from "@/domain/roadmap/roadmap-snapshot"
 import { cn } from "@/lib/utils"
 
-import { formatPublishedDate } from "../format-published-date"
+import { formatTimestampDate } from "../format-timestamp-date"
 import { formatSnapshotAuthor } from "../format-snapshot-author"
 import {
   formatSnapshotTime,
@@ -57,7 +57,7 @@ export function SnapshotHistoryRow({
     formatSnapshotTime(row.createdAt, t, precision) ?? row.createdAt
   const author = formatSnapshotAuthor(row.author, t)
   const lastPublishedDate = effective.lastPublishedAt
-    ? formatPublishedDate(effective.lastPublishedAt, t)
+    ? formatTimestampDate(effective.lastPublishedAt, t)
     : undefined
   const note = row.note?.trim() ? row.note : null
   const kind = snapshotKind(effective)

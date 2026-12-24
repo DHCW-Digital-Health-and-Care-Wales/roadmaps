@@ -40,7 +40,7 @@ test("an Admin adds an organisation, offered to a roadmap's items, then changes 
       `Eye Care ${suffix} Welsh: Gofal Llygaid ${suffix}`,
       `Eyes ${suffix}Welsh: Llygaid ${suffix}`,
       `EC${suffix}Welsh: GL${suffix}`,
-      `Change Eye Care ${suffix}`,
+      `Change Eye Care ${suffix}Retire Eye Care ${suffix}`,
     ].join(""),
   )
 
@@ -117,7 +117,7 @@ test("an Admin adds an organisation, offered to a roadmap's items, then changes 
       `Welsh: Gofal Llygaid ${suffix}`,
       `Eyes ${suffix}Welsh: Llygaid ${suffix}`,
       `OPT${suffix}`,
-      `Change Optometry ${suffix}`,
+      `Change Optometry ${suffix}Retire Optometry ${suffix}`,
     ].join(""),
   )
 

@@ -95,7 +95,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
 
   await main.getByRole("tab", { name: "Categories (6)" }).click()
   await expect(
-    main.getByText("Only admins can add or change categories."),
+    main.getByText("Only admins can add, change or retire categories."),
   ).toBeVisible()
   await expect(section("Categories").getByRole("columnheader")).toHaveText([
     "Category",
@@ -111,7 +111,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
   await expect(section("Categories").getByRole("button")).toHaveCount(0)
   await main.getByRole("tab", { name: "Organisations (14)" }).click()
   await expect(
-    main.getByText("Only admins can add or change organisations."),
+    main.getByText("Only admins can add, change or retire organisations."),
   ).toBeVisible()
   const organisations = section("Organisations")
   await expect(organisations.getByRole("columnheader")).toHaveText([

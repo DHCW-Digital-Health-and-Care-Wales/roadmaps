@@ -15,8 +15,8 @@ _Synced through: STY-051 amendments, DEF-065 amendments, STY-272 amendments, STY
 - **Organisations are served, never a constant**: `listOrganisations()` returns `id`,
   `abbreviation` (English and optional Welsh, or `null`), `shortName` and `name` (English and
   optional Welsh) and `national`, in no promised order; items hold `organisationIds`.
-- **Managed** in API mode by the tenant's admins (`lists:edit`), who add them; read-only in
-  Google Sheets mode.
+- **Managed** in API mode by the tenant's admins (`lists:edit`), who add, change and retire
+  them; read-only in Google Sheets mode.
 - **Order**: national first, then by the label the screen shows, compared in the interface's
   language, then by `id`.
 - **Shown**: short names on the card; "Short name (ABBR)" checkboxes in the form; on the
@@ -171,9 +171,10 @@ and _DEF-065 amendments_ above, they hold; the rest stands.
 
 From `STY-246`. Where these bullets refine the sections above, they hold; the rest stands.
 
-- **A tenant's admins manage its organisations in API mode** (`lists:edit`, ADR-019): they add
-  them, any of them national, so `national` is no longer All Wales's alone. Google Sheets
-  mode keeps the built-in list, which no one can change there.
+- **A tenant's admins manage its organisations in API mode** (`lists:edit`, ADR-019): they
+  add, change (`STY-275`) and retire (`STY-247`) them, any of them national, so `national`
+  is no longer All Wales's alone. Google Sheets mode keeps the built-in list, which no one
+  can change there.
 - **The families page shows each organisation in full**, in both modes: its full name, short
   name and abbreviation in the reader's language with the other under it, and whether it is
   national. It replaces "Full name (ABBR)".

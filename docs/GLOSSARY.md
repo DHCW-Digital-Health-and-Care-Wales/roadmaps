@@ -149,8 +149,9 @@ University Health Board, or **All Wales** for national work; shared with the pub
 site, which filters by it (ADR-011). Each has a full name, a short name (`Cardiff and
 Vale`) and, unless it is All Wales, usually an abbreviation (`CAVUHB`), all in English and
 optionally Welsh, and a **key** (`cavuhb`) that never changes, which the public site uses in
-its filter addresses. In API mode each tenant has its own list, which its admins add to
-(STY-246). In Google Sheets mode it is the built-in list, and can't be changed (ADR-014).
+its filter addresses. In API mode each tenant has its own list, which its admins add to,
+change and retire from (STY-246, STY-275, STY-247). In Google Sheets mode it is the
+built-in list, and can't be changed (ADR-014).
 _Avoid_: Health board (only some are), customer; code, for the abbreviation (ODS codes are
 something else)
 
@@ -248,8 +249,9 @@ _Avoid_: Enabled, live, public roadmap
 **Category**:
 An area of care a roadmap belongs to, such as "GP & Community Services", defined once in
 the category list; a roadmap may have none, and the public site groups roadmaps by it. In
-API mode each tenant has its own list, which its admins add to and rename (STY-245). In
-Google Sheets mode the list is the public site's six, and can't be changed.
+API mode each tenant has its own list, which its admins add to, rename and retire from
+(STY-245, STY-247). In Google Sheets mode the list is the public site's six, and can't be
+changed.
 _Avoid_: Group, section, tag
 
 **Product family**:
@@ -448,7 +450,10 @@ _Avoid_: Not published (no version is public), private edits
 
 **Retired** _(API only)_:
 Of a roadmap or a list entry: taken out of use but kept, with its history and its name,
-and able to be reinstated. Nothing a roadmap shows is deleted.
+and able to be reinstated. Nothing a roadmap shows is deleted. An admin retires and
+reinstates categories and organisations in the editor (STY-247): roadmaps and items that
+have a retired one keep it, the public site included, and nothing else can choose it. Its
+name, and an organisation's abbreviation, stay reserved.
 _Avoid_: Deleted, archived, removed
 
 ### Connection

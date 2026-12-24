@@ -2,37 +2,44 @@ import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
-import { activeEntries } from "@/domain/roadmap/active-entries"
 import type { Category } from "@/domain/roadmap/category"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
 import { useListWriting } from "../hooks/use-list-write"
 import { useListsAdminRepository } from "../lists-admin-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
+import type { EntryAction } from "../shared-lists/list-entry-buttons"
 import { ListOutcomeNotice } from "../shared-lists/list-notices"
 import { ListSectionHeader } from "../shared-lists/list-section-header"
 import { useListPanel } from "../shared-lists/use-list-panel"
+import { useListView } from "../shared-lists/use-list-view"
 import { AddCategoryForm } from "./add-category-form"
 import { CategoriesTable } from "./categories-table"
 import { ChangeCategoryForm } from "./change-category-form"
+import {
+  ReinstateCategoryDialog,
+  RetireCategoryDialog,
+} from "./category-retirement-dialogs"
 
 const HEADING_ID = "categories-heading"
 const ADD_ID = "categories-add"
 
-/** What the side panel adds or changes. */
-type Editing = { kind: "add" } | { kind: "change"; category: Category }
+/** What the side panel adds or changes, or a dialog retires or reinstates. */
+type Editing = { kind: "add" } | { kind: EntryAction; category: Category }
 
-function changeId(category: Category): string {
-  return `category-change-${category.id}`
+function buttonId(action: EntryAction, { id }: Category): string {
+  return `category-${action}-${id}`
 }
 
 /**
- * The active categories in a table (STY-271) and, for a member who may edit the lists in
- * API mode, Change by each and Add above them, either opening the side panel (STY-245).
- * Anyone else sees them read-only, with a note of who can change them; Google Sheets mode
- * changes them for no one (ADR-013). The API's repository decides that, as the permission is always given
- * in Google Sheets mode. A panel already open when a session check finds the role lost
- * stays open, with what was typed.
+ * The active categories in a table or, once any is retired, a choice of those or the
+ * retired (STY-247). A member who may edit the lists in API mode has Add above them and
+ * Change by each active one, either opening the side panel (STY-245), with Retire, and
+ * Reinstate by each retired one, either asking first in a dialog. Anyone else sees them
+ * read-only, with a note of who can change them; Google Sheets mode changes them for no
+ * one (ADR-013). The API's repository decides that, as the permission is always given in
+ * Google Sheets mode. A panel already open when a session check finds the role lost stays
+ * open, with what was typed.
  */
 export function CategoriesSection({
   categories,
@@ -57,15 +64,20 @@ export function CategoriesSection({
   } = useListPanel<Editing>({
     writing,
     openerId: (editing) =>
-      editing.kind === "add" ? ADD_ID : changeId(editing.category),
+      editing.kind === "add"
+        ? ADD_ID
+        : buttonId(editing.kind, editing.category),
   })
   const listed = categories ?? []
-  const active = activeEntries(listed)
+  const { setView, shown, offered, filter } = useListView(listed)
   const editable = admin !== null && mayEdit
   const readOnlyNote =
     admin === null
       ? t("roadmaps.families.categories.description")
       : t("roadmaps.families.categories.readOnly")
+  // Either has a dialog of its own, not the side panel.
+  const retiring = editing?.kind === "retire" || editing?.kind === "reinstate"
+  const dialog = { ...panel, onDone: close }
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
@@ -74,6 +86,8 @@ export function CategoriesSection({
         headingRef={headingRef}
         heading={t("roadmaps.families.categories.heading")}
         note={editable ? null : readOnlyNote}
+        filter={filter}
+        retiredNote={t("roadmaps.families.categories.retiredNote")}
         add={
           editable
             ? {
@@ -87,17 +101,18 @@ export function CategoriesSection({
             : null
         }
       />
-      {active.length > 0 ? (
+      {shown.length > 0 ? (
         <CategoriesTable
           labelledBy={HEADING_ID}
-          categories={active}
-          change={
+          categories={shown}
+          actions={
             editable
               ? {
-                  idOf: changeId,
+                  offered,
+                  idOf: buttonId,
                   disabled: writing,
-                  onChange: (category) => {
-                    start({ kind: "change", category })
+                  onPress: (kind, category) => {
+                    start({ kind, category })
                   },
                 }
               : null
@@ -107,13 +122,17 @@ export function CategoriesSection({
         <p>{t("roadmaps.families.categories.none")}</p>
       )}
       {admin && (
-        <SidePanel {...panel}>
+        <SidePanel {...panel} open={open && !retiring}>
           {editing?.kind === "add" && (
             <AddCategoryForm
               key={editing.count}
               categories={listed}
               busy={busy}
-              onDone={close}
+              onDone={(notice) => {
+                // Where the new one is.
+                if (notice?.kind === "added") setView("active")
+                close(notice)
+              }}
             />
           )}
           {editing?.kind === "change" && (
@@ -128,6 +147,21 @@ export function CategoriesSection({
             />
           )}
         </SidePanel>
+      )}
+      {admin && editing?.kind === "retire" && (
+        <RetireCategoryDialog
+          key={editing.count}
+          {...dialog}
+          category={editing.category}
+          admin={admin}
+        />
+      )}
+      {admin && editing?.kind === "reinstate" && (
+        <ReinstateCategoryDialog
+          key={editing.count}
+          {...dialog}
+          category={editing.category}
+        />
       )}
       {outcomeNotice && <ListOutcomeNotice {...outcomeNotice} />}
     </section>

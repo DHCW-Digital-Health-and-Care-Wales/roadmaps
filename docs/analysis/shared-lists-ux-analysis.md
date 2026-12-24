@@ -16,7 +16,7 @@
     [STY-245](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md),
     [STY-246](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md)
     and
-    [STY-247](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md),
+    [STY-247](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md),
     with their later splits (`STY-271`, `STY-274`–`STY-276`)
     (building on [STY-078](../backlog/_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md)).
   - API-visible open questions in [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md):

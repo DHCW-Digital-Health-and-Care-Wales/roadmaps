@@ -4,7 +4,7 @@
 - **Type**: Feature + Copy
 - **Area**: Domain + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) (hard — the `Retired` view and `Reinstate` the guidance points to; brings `STY-245`, `STY-246`, `STY-275` and `STY-271` with it)
+- **Depends on**: [STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) (hard — the `Retired` view and `Reinstate` the guidance points to; brings `STY-245`, `STY-246`, `STY-275` and `STY-271` with it)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-014, ADR-015 §Model the domain, not the spreadsheet, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Delivered**: _(PR link in merge history)_
 
@@ -67,5 +67,5 @@ Audited at `377c35901` (moved from `STY-247`):
 
 ## Out of scope
 
-- Retire and Reinstate actions, the `Active | Retired` filter and the glossary update ([STY-247](STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+- Retire and Reinstate actions, the `Active | Retired` filter and the glossary update ([STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 - Welsh full-name uniqueness ([CHO-141](../chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md)).

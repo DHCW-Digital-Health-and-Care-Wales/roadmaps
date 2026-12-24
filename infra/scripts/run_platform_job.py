@@ -33,14 +33,15 @@ import os
 import re
 import shutil
 import signal
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from enum import Enum, auto
 from typing import Any, NoReturn, TextIO
+
+from gcloud_session import PROJECT, GcloudError, run_gcloud, say, timestamp
 
 # Each job, and the event it logs once its output is in the secret: None for a job that
 # has no output, whose operator holds no right to the secret, so none is ever used.
@@ -71,7 +72,6 @@ EXIT_UNKNOWN = 3
 EXIT_NOT_DESTROYED = 4
 EXIT_INTERRUPTED = 130
 
-CALL_SECONDS = 120
 POLL_SECONDS = 5
 # Past the jobs' own 600 seconds, with time to be scheduled.
 COMPLETION_SECONDS = 900
@@ -79,7 +79,6 @@ DESCRIBE_FAILURES = 5
 LOG_ATTEMPTS = 12
 DESTROY_ATTEMPTS = 3
 
-PROJECT = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 REGION = re.compile(r"[a-z]+(?:-[a-z]+)+[0-9]{1,2}")
 # As the jobs themselves check it (apps/api/src/roadmaps_api/environment.py).
 EXECUTION = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -102,16 +101,6 @@ NAMED_SETTINGS = {
     "python -I",
     "/run/roadmaps/platform.json",
 }
-# The only parts of gcloud's own errors that are shown: the rest can quote a value.
-CAUSE = re.compile(
-    r"PERMISSION_DENIED|does not have permission|UNAUTHENTICATED|gcloud auth login|NOT_FOUND"
-    r"|Cannot find (?:job|execution)|FAILED_PRECONDITION|INVALID_ARGUMENT|RESOURCE_EXHAUSTED"
-    r"|UNAVAILABLE"
-)
-
-
-class GcloudError(Exception):
-    """A `gcloud` call failed; its text holds nothing of what was sent or answered."""
 
 
 class UnverifiedError(Exception):
@@ -268,23 +257,6 @@ def prompted_email(typed: TextIO) -> list[str]:
 # What gcloud is given
 
 
-def child_environment(environ: Mapping[str, str]) -> dict[str, str]:
-    """The operator's environment, with every way gcloud could write a value down turned off.
-
-    A variable outranks what `gcloud config set` left in the operator's configuration.
-    """
-    return {
-        **environ,
-        "CLOUDSDK_CORE_DISABLE_FILE_LOGGING": "1",
-        "CLOUDSDK_CORE_LOG_HTTP": "false",
-        "CLOUDSDK_CORE_VERBOSITY": "error",
-        "CLOUDSDK_CORE_DISABLE_PROMPTS": "1",
-        # Its answers are read here, and `flags_file` is UTF-8 whatever the locale.
-        "CLOUDSDK_CORE_USER_OUTPUT_ENABLED": "true",
-        "CLOUDSDK_ENCODING": "UTF-8",
-    }
-
-
 def flags_file(arguments: Sequence[str]) -> bytes:
     """`--flags-file`'s contents, which keep a value whole and out of gcloud's own argv.
 
@@ -345,10 +317,6 @@ def described_run(answer: Mapping[str, Any], project: str, region: str, name: st
         completed=None if ended is None else timestamp(ended),
         succeeded={"True": True, "False": False}.get(completed),
     )
-
-
-def timestamp(value: str) -> datetime:
-    return datetime.fromisoformat(value).astimezone(UTC)
 
 
 def enabled_versions(answer: Iterable[Mapping[str, Any]]) -> list[Version]:
@@ -475,26 +443,9 @@ class Cloud:
         self._destroyed: set[str] = set()
 
     def _gcloud(self, doing: str, command: str, *arguments: str, stdin: bytes = b"") -> bytes:
-        try:
-            answered = subprocess.run(
-                ["gcloud", *command.split(), f"--project={self.project}", *arguments],
-                input=stdin,
-                capture_output=True,
-                check=False,
-                env=child_environment(os.environ),
-                timeout=CALL_SECONDS,
-                # Ctrl-C reaches this script alone, which decides what may be cut short.
-                start_new_session=True,
-            )
-        except subprocess.TimeoutExpired:
-            raise GcloudError(f"gcloud did not finish {doing} in time.") from None
-        except OSError:
-            raise GcloudError("gcloud could not be run.") from None
-        if answered.returncode != 0:
-            cause = CAUSE.search(answered.stderr.decode(errors="replace"))
-            shown = cause[0] if cause else "it gave no cause that is safe to show"
-            raise GcloudError(f"gcloud failed {doing}: {shown}.")
-        return answered.stdout
+        return run_gcloud(
+            doing, [*command.split(), f"--project={self.project}", *arguments], stdin=stdin
+        )
 
     def _json(self, doing: str, command: str, *arguments: str, read: Callable[[Any], Any]) -> Any:
         answer = self._gcloud(doing, command, "--format=json", *arguments)
@@ -613,17 +564,6 @@ class Cloud:
             f"infra/scripts/run_platform_job.py --project {self.project}"
             f" --region {self.region} --resume {name}{chosen}"
         )
-
-
-def say(text: str, end: str = "\n") -> None:
-    """To stderr, if anyone is there to read it."""
-    if sys.stderr is None:
-        return
-    try:
-        print(text, end=end, file=sys.stderr, flush=True)
-    except OSError:
-        # Or Python tries it again as it exits, and fails with a code of its own.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
 
 
 def show(output: Mapping[str, Any]) -> bool:

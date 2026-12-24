@@ -34,7 +34,6 @@ from run_platform_job import (
     UnverifiedError,
     Version,
     candidates,
-    child_environment,
     decide,
     described_run,
     drive,
@@ -113,21 +112,6 @@ class ParseTest(unittest.TestCase):
 
 
 class GivenToGcloudTest(unittest.TestCase):
-    def test_overrides_what_would_write_a_value_down(self) -> None:
-        theirs = {
-            "CLOUDSDK_CONFIG": "/home/operator/gcloud",
-            "CLOUDSDK_CORE_DISABLE_FILE_LOGGING": "0",
-            "CLOUDSDK_CORE_LOG_HTTP": "true",
-            "CLOUDSDK_CORE_VERBOSITY": "debug",
-            "CLOUDSDK_CORE_DISABLE_PROMPTS": "0",
-        }
-        given = child_environment(theirs)
-        self.assertEqual(given["CLOUDSDK_CONFIG"], theirs["CLOUDSDK_CONFIG"])
-        self.assertEqual(given["CLOUDSDK_CORE_DISABLE_FILE_LOGGING"], "1")
-        self.assertEqual(given["CLOUDSDK_CORE_LOG_HTTP"], "false")
-        self.assertEqual(given["CLOUDSDK_CORE_VERBOSITY"], "error")
-        self.assertEqual(given["CLOUDSDK_CORE_DISABLE_PROMPTS"], "1")
-
     def test_keeps_each_argument_whole(self) -> None:
         arguments = ["--name-en", 'Bwrdd, "Tŷ" {a: b} 😀', "--reason", ""]
         given = flags_file(arguments)

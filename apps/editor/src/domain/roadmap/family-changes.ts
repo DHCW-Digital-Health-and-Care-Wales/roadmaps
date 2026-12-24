@@ -49,8 +49,8 @@ export interface FamilyConflict {
 }
 
 /**
- * What adding or changing a family came to. Every outcome but `saved` wrote nothing; an
- * addition is only `saved`, `name-taken`, `limit-reached` or `unconfirmed`.
+ * What adding or changing a family came to. Every outcome but `saved` and `unconfirmed`
+ * wrote nothing; an addition is only `saved`, `name-taken`, `limit-reached` or `unconfirmed`.
  */
 export type FamilyOutcome =
   /** The family, as written, and every roadmap in it. */

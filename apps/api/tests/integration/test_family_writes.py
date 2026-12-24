@@ -25,9 +25,9 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
-from roadmaps_api.list_limits import MAX_FAMILIES
 from roadmaps_api.models import ChangeSet, ChangeSummary, Family, Snapshot, TenantScope
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.services import families as families_service
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
@@ -227,18 +227,6 @@ def _family_conflict(*conflicts: tuple[str, str]) -> dict[str, Any]:
             "conflicts": [{"field": field, "current": current} for field, current in conflicts]
         },
     }
-
-
-def _fill(worker_database: str, tenant_id: uuid.UUID, total: int) -> None:
-    """Brings the tenant to `total` families, those it has, retired ones too, included."""
-    with harness.admin_session(worker_database) as session:
-        held = session.scalar(
-            select(func.count()).select_from(Family).where(Family.tenant_id == tenant_id)
-        )
-        with seeding.lists_change_set(session, tenant_id, f"fill-{total}"):
-            for n in range(total - (held or 0)):
-                seeding.family(session, tenant_id, f"Filler {total} {n}")
-        session.commit()
 
 
 # S1: adding a family.
@@ -466,10 +454,14 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
 
 
 def test_a_tenant_adds_families_to_its_limit_retired_ones_counted_and_no_further(
-    send: Send, families_env: FamiliesFixture, worker_database: str
+    send: Send,
+    families_env: FamiliesFixture,
+    worker_database: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # One is retired, and another tenant's family counts for nothing.
-    _fill(worker_database, families_env.alpha, MAX_FAMILIES - 1)
+    # Room for one more beside the active family and the retired one, both counted, and not
+    # the other tenant's.
+    monkeypatch.setattr(families_service, "MAX_FAMILIES", 3)
     last, key = _new_family(), uuid.uuid4()
     assert send(last, key=key).status_code == 201
     before = _written(worker_database, families_env.alpha)
@@ -488,18 +480,13 @@ def test_a_tenant_adds_families_to_its_limit_retired_ones_counted_and_no_further
     assert (replay.status_code, replay.json()["id"]) == (201, last["id"])
     assert _written(worker_database, families_env.alpha) == before
 
-
-def test_a_family_is_changed_in_a_tenant_past_its_limit(
-    send: Send, families_env: FamiliesFixture, worker_database: str
-) -> None:
-    # As an import may leave it.
-    _fill(worker_database, families_env.alpha, MAX_FAMILIES + 1)
-
+    # Past its limit, as an import may leave it, a family is still changed.
+    monkeypatch.setattr(families_service, "MAX_FAMILIES", 2)
     changed = send(
         {"nameEn": {"base": "Nursing", "value": "Community nursing"}},
         family_id=families_env.family,
     )
-    added = send(_new_family())
+    added = send(_new_family(**new))
 
     assert (changed.status_code, changed.json()["name"]["en"]) == (200, "Community nursing")
     assert (added.status_code, added.json()) == (409, LIMIT_REACHED)
@@ -908,9 +895,12 @@ def test_two_changes_from_one_base_race_and_the_second_answers_a_conflict(
 
 
 def test_two_families_race_for_the_last_place_and_one_is_refused(
-    app: FastAPI, client: TestClient, families_env: FamiliesFixture, worker_database: str
+    app: FastAPI,
+    client: TestClient,
+    families_env: FamiliesFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _fill(worker_database, families_env.alpha, MAX_FAMILIES - 1)
+    monkeypatch.setattr(families_service, "MAX_FAMILIES", 3)
 
     def add(name_en: str) -> Call:
         headers = _headers(app, families_env)

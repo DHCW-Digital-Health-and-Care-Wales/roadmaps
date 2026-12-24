@@ -592,14 +592,15 @@ def test_lists_past_the_api_s_limits_are_warned_of_and_planned_whole() -> None:
 
     assert warnings_of(at_limit) == []
     assert past_limit.quarantined == ()
-    assert (len(past_limit.plan.families), len(past_limit.plan.tags)) == (201, 10_001)
-    assert reasons(past_limit.warnings)[:2] == [
-        ("Roadmaps", None, None, "family.over_limit_additions_refused"),
-        ("Roadmaps", None, None, "tag.over_limit_additions_refused"),
-    ]
-    assert past_limit.warnings[1].context == (
-        "10001 planned, limit 10000: the API refuses additions until it is raised"
+    assert (len(past_limit.plan.families), len(past_limit.plan.tags)) == (
+        MAX_FAMILIES + 1,
+        MAX_TAGS + 1,
     )
+    assert reasons(past_limit.warnings)[:2] == [
+        ("Roadmaps", None, None, "family.over_limit_additions_refused_until_raised"),
+        ("Roadmaps", None, None, "tag.over_limit_additions_refused_until_raised"),
+    ]
+    assert past_limit.warnings[1].context == f"{MAX_TAGS + 1} planned, limit {MAX_TAGS}"
 
 
 def test_white_space_an_edit_would_collapse_and_emoji_are_not_warned_of() -> None:

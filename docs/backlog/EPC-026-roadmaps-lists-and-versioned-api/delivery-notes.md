@@ -167,7 +167,7 @@ What agents delivering or reviewing this epic's stories need, beside
   (`CHO-082`): after the replay and any match on an existing entry, with the list's constant
   from `list_limits.py` and an `ErrorCode` of its own. Past the cap a name or ID already
   taken answers the limit, so test those refusals below it. A test of the refusal lowers the
-  constant on the service module (`monkeypatch`) when filling the list is slow.
+  constant on the service module (`monkeypatch`).
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`,
   `STY-183`): the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;

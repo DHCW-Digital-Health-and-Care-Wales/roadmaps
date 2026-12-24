@@ -177,8 +177,8 @@ describe("PublishOutcomeNotice at the tenant's tag limit (CHO-082 S2)", () => {
       lines: [
         "New tag that couldn't be added: Telehealth",
         "Nothing was saved to the shared draft. Remove the tags named here or use existing ones, then save again.",
-        "If your organisation needs more tags, contact Digital Health and Care Wales support.",
         "Your private edits are kept.",
+        "If your organisation needs more tags, contact Digital Health and Care Wales support.",
       ],
     },
     {
@@ -189,8 +189,8 @@ describe("PublishOutcomeNotice at the tenant's tag limit (CHO-082 S2)", () => {
         "Tag newydd nad oedd modd ei ychwanegu: Telehealth",
         "Tag nad yw wedi'i restru mwyach: Paper forms",
         "Chafodd dim byd ei gadw i'r drafft a rennir. Tynnwch y tagiau sydd wedi'u henwi yma neu defnyddiwch rai sy'n bodoli eisoes, yna cadwch eto.",
-        "Os oes angen rhagor o dagiau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
         "Mae eich golygiadau preifat wedi'u cadw.",
+        "Os oes angen rhagor o dagiau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
       ],
     },
   ] as const)(

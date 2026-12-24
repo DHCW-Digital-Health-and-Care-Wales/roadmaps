@@ -2,7 +2,8 @@
 
 Reads the tenant's active families, categories or organisations in one read-only
 transaction, by English name (organisations national first), for the choices a roadmap
-is grouped by (ADR-013) and the organisations an item is for (ADR-014).
+is grouped by (ADR-013) and the organisations an item is for (ADR-014). The services that
+write to a list share its entries' shapes and `refuse_past_cap`.
 """
 
 from dataclasses import dataclass

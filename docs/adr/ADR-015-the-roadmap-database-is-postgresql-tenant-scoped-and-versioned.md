@@ -10,9 +10,9 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
   `roadmaps_app`.
-- **Schema**: Normalised tables, `CHECK` not enums, tenant lists (API cap: 10,000 tags, 200 others), item
-  `position`,
-  immutable `categories.key` and `organisations.key`, `position >= 1`, global `roadmap_items.id` (no
+- **Schema**: Normalised tables, `CHECK` not enums, tenant lists (API caps with
+  retired: 10,000 tags, 200 per other list), item `position`, immutable `categories.key`
+  and `organisations.key`, `position >= 1`, global `roadmap_items.id` (no
   `public_id`), free-text Product Lead, `last_updated` `date <= UTC+14`. Roadmaps/list
   entries retire (names reserved, never deleted); clearing optional English clears
   `*_cy`; independent hyphen-per-level `details_en`/`_cy` (`<= 8000` chars,
@@ -35,8 +35,8 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
   order `tenant_scopes('access')` (several by `tenant_id`), `roadmap`, `memberships`,
   `roadmap_assignments`, lists, `roadmap_scratches` (bounded by timeouts, rate ceiling,
-  `disable-person`), refusing a caller found disabled `404`; `'lists'` writes hold the
-  membership alike, after open. Platform and redemption
+  `disable-person`), refusing a disabled caller `404`; `'lists'` writes hold the
+  membership alike, right after open. Platform and redemption
   routines lock access scopes by `tenant_id`, then `people`.
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
@@ -46,8 +46,8 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
   `newTags` IDs). `PUT /scratch` requires `expectedVersion` (`null` create-only, UUID
   update-only; mismatch `409`) and rotates `uuidv7()` `version`; `DELETE /scratch`
   (optional `?expectedVersion`) discards the caller's scratch under `FOR SHARE` edit-right
-  holds; saves check `scratchVersion` and three-way merge carried bases. One shared reader
-  refuses unreadable scratches with `409 scratch.unreadable`
+  holds; saves check `scratchVersion` and three-way merge carried bases. One reader
+  refuses unreadable scratches `409 scratch.unreadable`
   (`roadmap_scratch.unreadable` log, parsed UUIDs only). `roadmaps_scratch_definer`
   deletes uneditable scratches (revocation/demotion/unassignment; later retirement/expiry)
   in open `'access'` change sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
@@ -56,7 +56,7 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows
   (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`, saves) keep
   no change set (dropping any `note`). Standalone `publish`/`unpublish` accept optional
-  notes (hashed in `request_hash`); a save's `note` sits on `'save'` when it commits
+  notes (in `request_hash`); a save's `note` sits on `'save'` when it commits
   (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
@@ -70,7 +70,8 @@ _Synced through: CHO-082 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else `409 roadmap.publication_conflict`), and every publish path validates via the shared v2 parser and list
+  (converging `200` when active already matches, else `409 roadmap.publication_conflict`),
+  and every publish path validates via the shared v2 parser and list
   resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
   scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
@@ -1237,18 +1238,20 @@ _Model the domain, not the spreadsheet_ and _History_, and replace nothing.
 - **The API adds no entry past a list's cap**: 10,000 tags, and 200 each of families,
   categories and organisations, per tenant. The caps are constants
   (`roadmaps_api.list_limits`), the same for every tenant. Retired entries count, since
-  their names stay reserved and `'lists'` snapshots hold them.
+  their names stay reserved and, for the last three, `'lists'` snapshots hold them.
 - **The service counts under the `'lists'` lock**, after the replay and any existing-tag
   check and right before the insert, so two requests cannot both take the last place. A
   refusal is `409` with the list's own code (`tag.limit_reached`, `family.limit_reached`)
-  and empty `params`, and stores nothing. At the cap it also hides a name or ID already
-  taken.
+  and empty `params`, and stores nothing. At the cap it also hides an ID already taken,
+  and a name for every list but tags, whose names are matched first.
 - **No database constraint holds the caps**: `roadmaps-import-sheets` and the seeder can
   pass them (the importer warns), and changes to entries work at or past a cap.
 - **Accepted residual: one person can use up a tenant's tags.** Any `tags:edit` holder, or
   whoever has taken over their session, can add tags until nobody in that tenant can add
   another. No per-person write limit stops them, and retiring tags frees no place. Other
-  tenants, existing tags and saves that add no tag are unaffected. The operator recovers by:
+  tenants, existing tags and saves that add no tag are unaffected. Nothing raises an alarm:
+  it shows as `409`s in the request log, so an operator most likely hears from the tenant.
+  The operator recovers by:
   1. running `disable-person` (`ADR-018`) to stop them;
   2. finding what they added through `change_sets` and `change_summaries`;
   3. raising the constant for every tenant and releasing it, until an operator can raise it

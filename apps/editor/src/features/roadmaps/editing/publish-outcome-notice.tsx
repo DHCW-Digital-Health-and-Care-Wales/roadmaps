@@ -242,8 +242,8 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
               ]
             : []),
           textLine("change", t("roadmaps.publish.notice.tagLimit.change")),
-          textLine("support", t("roadmaps.publish.notice.tagLimit.support")),
           kept,
+          textLine("support", t("roadmaps.publish.notice.tagLimit.support")),
         ],
       }
     case "snapshot-unreadable":
@@ -266,9 +266,9 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
 
 /**
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
- * failure, or a refusal of choices no longer listed (STY-149 S3) or of new tags past the
- * tenant's limit (CHO-082 S2), each named as a conflict's refusal warns, interrupts and stays until dismissed or the next attempt, saying
- * the changes are kept. It shows at the foot, where Publish was pressed (STY-052 D14),
+ * failure or a refusal interrupts and stays until dismissed or the next attempt, saying
+ * the changes are kept. A refusal names each choice no longer listed (STY-149 S3), and each
+ * new tag past the tenant's limit (CHO-082 S2). It shows at the foot, where Publish was pressed (STY-052 D14),
  * and focus comes here when the publish dialog closes.
  */
 export function PublishOutcomeNotice({

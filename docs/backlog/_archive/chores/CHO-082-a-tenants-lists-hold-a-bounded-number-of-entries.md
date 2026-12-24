@@ -250,6 +250,8 @@ more `409` (`tag.limit_reached`, `family.limit_reached`), both with empty `param
   insert, with `MAX_CATEGORIES` or `MAX_ORGANISATIONS` (`list_limits.py`) and an `ErrorCode`
   of the list's own. A key derived for the new entry can come after it.
 - **`STY-244`**: a retired entry keeps its place, so neither retiring nor reinstating calls it.
+- **`STY-271`**: a Save refused for a retired tag and one over the limit gives
+  `tag-limit-reached`, whose `retired` names no item yet.
 - **`STY-252`**: 10,000 bounds what the API adds. An import can hold more.
 
 ### Scenario evidence

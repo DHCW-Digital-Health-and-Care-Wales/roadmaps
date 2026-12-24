@@ -155,7 +155,7 @@ class _Validator:
                 roadmaps=tuple(planned),
             ),
             quarantined=tuple(self._quarantined),
-            # The lists' own first, so neither the summary's nor the report's cap drops them.
+            # The lists' own first, so the summary always shows them.
             warnings=(
                 *_over_limit("family", len(planned_families), MAX_FAMILIES),
                 *_over_limit("tag", len(tags), MAX_TAGS),
@@ -465,12 +465,12 @@ class _Validator:
 def _over_limit(entry: Literal["family", "tag"], planned: int, limit: int) -> list[Finding]:
     """The warning that a planned list passes the API's limit, if it does (CHO-082 S3).
 
-    All of it is imported; its reason says, as its context spells out, what follows.
+    All of it is imported. The reason says what follows, as the summary shows no context.
     """
     if planned <= limit:
         return []
-    note = f"{planned} planned, limit {limit}: the API refuses additions until it is raised"
-    return [Finding(INDEX_TAB, None, None, f"{entry}.over_limit_additions_refused", note)]
+    reason = f"{entry}.over_limit_additions_refused_until_raised"
+    return [Finding(INDEX_TAB, None, None, reason, f"{planned} planned, limit {limit}")]
 
 
 def _planned_roadmap(roadmap: _Roadmap) -> PlannedRoadmap:

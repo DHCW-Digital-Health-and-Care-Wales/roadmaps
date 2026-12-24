@@ -89,7 +89,8 @@ export interface RoadmapRepository {
   /**
    * Adds a family to the end of the family list (ADR-013), from input `checkFamilyInput`
    * passed: a new ID, the English name and the colour, and no Welsh name. Re-reads the
-   * list first: `name-taken` when another family now has the name. Rejects with
+   * list first: `name-taken` when another family now has the name; `limit-reached`, from
+   * the API alone, when the tenant is at its limit of families (CHO-082). Rejects with
    * `AppError('invalid-data')` when the data source has no usable family list. A write
    * whose answer is lost is settled by a re-read; `signal` cancels only the reads.
    */

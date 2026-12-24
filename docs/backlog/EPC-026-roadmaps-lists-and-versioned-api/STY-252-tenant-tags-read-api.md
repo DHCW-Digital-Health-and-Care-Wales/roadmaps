@@ -1,10 +1,10 @@
 # STY-252: Tenant tags read API
 
-- **Status**: Proposed — active non-retired draft-referenced visibility (Q4(a) narrowed to drafts only, D2), `{ id, name }` ordered by distinct roadmap count descending then name (Q1(c) / Q2(a), D3–D4), active-only reads (Q3(a), D5) and S1–S2 SQL/test pins (D6) settled; starts once `CHO-082` lands
+- **Status**: Proposed — active non-retired draft-referenced visibility (Q4(a) narrowed to drafts only, D2), `{ id, name }` ordered by distinct roadmap count descending then name (Q1(c) / Q2(a), D3–D4), active-only reads (Q3(a), D5) and S1–S2 SQL/test pins (D6) settled; ready to start
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7)
+- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard, Done — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 

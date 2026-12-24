@@ -49,14 +49,16 @@ export interface FamilyConflict {
 }
 
 /**
- * What adding or changing a family came to. Every outcome but `saved` wrote nothing; an
- * addition is only `saved` or `name-taken`.
+ * What adding or changing a family came to. Every outcome but `saved` and `unconfirmed`
+ * wrote nothing; an addition is only `saved`, `name-taken`, `limit-reached` or `unconfirmed`.
  */
 export type FamilyOutcome =
   /** The family, as written, and every roadmap in it. */
   | { status: "saved"; family: Family }
   /** Another family now has the name, folded. */
   | { status: "name-taken" }
+  /** The tenant is at its limit of families (CHO-082): of an addition through the API alone. */
+  | { status: "limit-reached" }
   /** A co-lead changed a field being changed. */
   | { status: "refused"; conflicts: FamilyConflict[] }
   /** A roadmap joined or left the family since the confirmation: these are its roadmaps now. */

@@ -56,20 +56,20 @@ function acceptTags(
   const resolvedMatches =
     tagOutcome.status === "resolved" ? tagOutcome.tags : tagOutcome.resolved
   state.acceptResolvedTags(resolvedMatches)
-  if (tagOutcome.status === "retired") {
-    state.inFlightSave = null
-    state.publish("synced")
-    finishOutcome(req, {
-      status: "not-listed",
-      unlisted: {
-        fields: [],
-        tags: [...tagOutcome.retired],
-        organisationIds: [],
-      },
-    })
-    return false
-  }
-  return true
+  if (tagOutcome.status === "resolved") return true
+  const { retired, overLimit } = tagOutcome
+  state.inFlightSave = null
+  state.publish("synced")
+  finishOutcome(
+    req,
+    overLimit.length > 0
+      ? { status: "tag-limit-reached", overLimit, retired }
+      : {
+          status: "not-listed",
+          unlisted: { fields: [], tags: [...retired], organisationIds: [] },
+        },
+  )
+  return false
 }
 
 function startSave(

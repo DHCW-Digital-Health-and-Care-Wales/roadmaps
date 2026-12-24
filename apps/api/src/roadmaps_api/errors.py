@@ -54,7 +54,9 @@ class ErrorCode(StrEnum):
     SCRATCH_UNREADABLE = "scratch.unreadable"
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
+    FAMILY_LIMIT_REACHED = "family.limit_reached"
     TAG_RETIRED = "tag.retired"
+    TAG_LIMIT_REACHED = "tag.limit_reached"
     INVITATION_ALREADY_PENDING = "invitation.already_pending"
     INVITATION_NOT_PENDING = "invitation.not_pending"
     INVITATION_ROLE_NOT_FOUND = "invitation.role_not_found"
@@ -145,9 +147,17 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
         HTTPStatus.CONFLICT,
         "This family was changed by someone else.",
     ),
+    ErrorCode.FAMILY_LIMIT_REACHED: (
+        HTTPStatus.CONFLICT,
+        "This tenant has too many families to add another.",
+    ),
     ErrorCode.TAG_RETIRED: (
         HTTPStatus.CONFLICT,
         "This tag has been retired.",
+    ),
+    ErrorCode.TAG_LIMIT_REACHED: (
+        HTTPStatus.CONFLICT,
+        "This tenant has too many tags to add another.",
     ),
     ErrorCode.INVITATION_ALREADY_PENDING: (
         HTTPStatus.CONFLICT,

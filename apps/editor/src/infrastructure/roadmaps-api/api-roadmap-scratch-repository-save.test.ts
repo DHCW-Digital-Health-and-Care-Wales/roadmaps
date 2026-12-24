@@ -83,14 +83,19 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     expect(posted.every(({ key }) => key !== null && key.length > 0)).toBe(true)
   })
 
-  it("returns retired tag names alongside any tags already resolved on 409 tag.retired", async () => {
+  it("carries on past each refused tag, naming the retired and the over-limit ones beside every tag resolved (CHO-082 S2)", async () => {
     const activeId = scratchTestId("83")
-    const retiredId = scratchTestId("84")
+    const refusals = {
+      "Retired tag": "tag.retired",
+      "One too many": "tag.limit_reached",
+      "Another too many": "tag.limit_reached",
+    } as const
     server.use(
       http.post(TAGS_PATH, async ({ request }) => {
         const body = (await request.json()) as MatchOrAddTagRequest
-        if (body.name.en === "Retired tag") {
-          return errorEnvelope(409, "tag.retired")
+        if (body.name.en in refusals) {
+          const name = body.name.en as keyof typeof refusals
+          return errorEnvelope(409, refusals[name])
         }
         return HttpResponse.json({
           id: body.id,
@@ -102,12 +107,18 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     const { scratch } = makeScratchRepositories()
     await expect(
       scratch.resolveTags([
+        { id: null, en: "One too many" },
+        { id: null, en: "Retired tag" },
+        { id: null, en: "Another too many" },
         { id: activeId, en: "Active tag" },
-        { id: retiredId, en: "Retired tag" },
       ]),
     ).resolves.toEqual({
-      status: "retired",
+      status: "refused",
       retired: [{ en: "Retired tag", cy: "" }],
+      overLimit: [
+        { en: "One too many", cy: "" },
+        { en: "Another too many", cy: "" },
+      ],
       resolved: [
         {
           requestedId: activeId,

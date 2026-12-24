@@ -1,8 +1,9 @@
 """What the import found wrong with the sheet: a quarantined row, or a warning to fix later.
 
 A finding names where it is (a tab, its 1-based spreadsheet row, row 1 being the header,
-and a column by the import's own name for it) and why, as a reason code. Its `context` is
-the cell's text, bounded, and goes only into the `--report-path` JSON file, never to
+and a column by the import's own name for it) and why, as a reason code. One about a whole
+planned list names the index tab alone. Its `context` is the cell's text, bounded, or a
+planned list's size and limit, and goes only into the `--report-path` JSON file, never to
 stdout or stderr (`STY-164` S3).
 """
 

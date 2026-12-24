@@ -121,6 +121,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-079](chores/CHO-079-strip-faithful-fake-api-and-align-testing-rules.md) | Strip the faithful API fake and align repository and E2E testing rules with the real API | Done |
 | [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) | Refuse `Cc`, non-emoji `Cf` and non-`L`/`N`/`P`/`S` blank names across all four lists via `wire.VISIBLE_TEXT`, allowing RGI emojis (EPC-026) | Done |
 | [CHO-081](chores/CHO-081-non-product-skill-and-local-script-tests-earn-their-keep.md) | Non-product skill and local-script tests earn their keep | Done |
+| [CHO-082](chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) | Cap what the API adds to each tenant list (`10,000` tags; `200` families, categories or organisations, retired ones counted), with typed refusals in the editor and importer warnings (EPC-026) | Done |
 | [CHO-083](chores/CHO-083-api-seeder-helper-self-tests-and-unit-suites-drop-bloat-and-cartesian-repeats.md) | API seeder, script fake, helper self-tests and unit suites drop bloat and Cartesian repeats | Done |
 | [CHO-084](chores/CHO-084-api-database-integration-suites-drop-raw-sql-checks-column-copies-and-grant-loops.md) | API database integration suites drop raw-SQL CHECKs, static column copies and redundant grant loops | Done |
 | [CHO-085](chores/CHO-085-editor-e2e-chrome-dialog-and-geometry-specs-drop-duplication.md) | Editor E2E chrome, dialog/panel and geometry specs hold only browser-only behaviour (CHO-014) | Done |

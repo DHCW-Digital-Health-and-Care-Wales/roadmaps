@@ -2,10 +2,10 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080`, `CHO-101` and `CHO-134` done;
-  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`, `CHO-082`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `STY-272`, `CHO-076`, `CHO-077`, `CHO-080`, `CHO-082`, `CHO-101` and `CHO-134` done;
+  `CHO-141` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `STY-242`–`STY-244`, `STY-252`, `STY-273`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 33 of 41 terminal. `CHO-082` and `STY-273` are selectable (`STY-242` waits on `STY-273`/`CHO-082`, `STY-243` waits on `CHO-082`/`STY-242`, `STY-244` waits on `STY-243`, `STY-252` waits on `CHO-082`, `CHO-111` waits on `STY-187` deploy).
+- **Progress**: 33 of 41 terminal. `STY-273` and `STY-252` are selectable (`STY-242` waits on `STY-273`, `STY-243` waits on `STY-242`, `STY-244` waits on `STY-243`, `CHO-111` waits on `STY-187` deploy).
   Drafting API stories are done; `STY-242`–`STY-244`, `STY-252` and `STY-273` are `Proposed`, while `CHO-141` (Welsh displayed-name uniqueness) awaits grilling (standalone `DEF-065` is done).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -268,11 +268,11 @@ Follow-up chores:
   (refuse remaining `Cc`, non-emoji `Cf` and names lacking an `L`/`N`/`P`/`S` code point
   across all four lists via shared `wire.VISIBLE_TEXT` while allowing RGI emojis, with
   editor checks and non-blocking importer warnings; ✅ Done).
-- [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
+- [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
   (cap all four tenant lists — `10,000` tags and `200` each for families, categories and
   organisations — counting active and retired entries under the `'lists'` lock after
   `CHO-134`, with per-list `409` codes, typed editor outcomes, support-recourse copy and
-  non-blocking importer warnings; `Proposed`, hard-depends on `CHO-134`, done).
+  non-blocking importer warnings; ✅ Done).
 - [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes; ✅ Done).
 - [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
@@ -329,16 +329,15 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` →
 [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-→ `STY-272` (done) → `CHO-134` (done) → `CHO-082` → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
+→ `STY-272` (done) → `CHO-134` (done) → `CHO-082` (done) → `STY-273` ahead of `STY-242` and `STY-243` so all list writes share the
 `FOR SHARE` membership guard, `CHO-080`'s `wire.VISIBLE_TEXT` rule, `DEF-065`'s immutable
 `organisations.key`, `STY-272`'s optional bilingual `abbreviation` and bilingual `short_name` (frozen
 once in `CHO-134`'s `schema_version = 4` snapshots with tag history in `change_summaries`)
 and `CHO-082`'s list caps (`10,000` tags; `200` each for families, categories and
 organisations). `STY-273` pairs family names and supplies the generic `ListFieldChange[T]` and
-usage-query helpers `STY-242` and `STY-243` reuse (it needs only `CHO-080` and `CHO-101`, both done, so
-following `CHO-082` is a preferred order); `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
+usage-query helpers `STY-242` and `STY-243` reuse (everything it needs is done); `STY-243` also follows `STY-242` for its key-derivation helper. `STY-244` (category and organisation
 retire/reinstate and retired-entry reads) follows both `STY-242` and `STY-243`, and
-`STY-252` (`GET /tags`, whose sole outstanding hard dependency is `CHO-082`, active-only) exposes active
+`STY-252` (`GET /tags`, active-only, with every dependency done) exposes active
 draft-referenced tenant tags ordered by distinct non-retired roadmap count then name for
 `EPC-027`'s `STY-253`.
 Remaining `EPC-026` stories follow

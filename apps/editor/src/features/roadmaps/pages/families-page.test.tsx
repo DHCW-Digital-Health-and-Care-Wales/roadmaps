@@ -181,6 +181,31 @@ describe("FamiliesPage (STY-029)", () => {
     expect(main().getByText("#00796b")).toBeInTheDocument()
   })
 
+  it("keeps the form open with what was typed at the tenant's limit of families, and says who to ask (CHO-082 S2)", async () => {
+    const addFamily = vi
+      .fn<RoadmapRepository["addFamily"]>()
+      .mockResolvedValue({ status: "limit-reached" })
+    const { user } = await renderPage(repositoryWith({ addFamily }))
+    await user.click(
+      await main().findByRole("button", { name: "Add a family" }),
+    )
+    const form = within(main().getByRole("form", { name: "Add a family" }))
+    await user.type(form.getByLabelText("Name"), "Dental")
+    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await user.click(form.getByRole("button", { name: "Add family" }))
+
+    const notice = await main().findByRole("alert")
+    expect(notice).toHaveTextContent(
+      "Your organisation has reached its product family limit",
+    )
+    expect(notice).toHaveTextContent(
+      "contact Digital Health and Care Wales support",
+    )
+    expect(form.getByLabelText("Name")).toHaveValue("Dental")
+    expect(form.getByLabelText("Name")).not.toBeInvalid()
+    expect(form.getByLabelText("Colour")).toHaveValue("#00796B")
+  })
+
   it("holds the app once a family added isn't read back, until a Refresh reads it (DEF-015 S1, S3)", async () => {
     const repository = repositoryWith()
     const { user } = await renderPage(repository)

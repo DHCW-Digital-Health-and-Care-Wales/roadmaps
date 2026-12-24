@@ -120,6 +120,13 @@ function mapControllerSaveResult(
       }
     case "not-listed":
       return { action: "draft", kind: "not-listed", unlisted: result.unlisted }
+    case "tag-limit-reached":
+      return {
+        action: "draft",
+        kind: "tag-limit-reached",
+        overLimit: result.overLimit,
+        retired: result.retired,
+      }
     case "snapshot-unreadable":
       return { action: "draft", kind: "snapshot-unreadable" }
     case "failed":

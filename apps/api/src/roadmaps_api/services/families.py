@@ -15,13 +15,14 @@ from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
+from roadmaps_api.list_limits import MAX_FAMILIES
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Family
 from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.idempotency import request_hash
-from roadmaps_api.services.lists import RoadmapFamily, family_entry
+from roadmaps_api.services.lists import RoadmapFamily, family_entry, refuse_past_cap
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
@@ -143,8 +144,10 @@ class FamiliesService:
         """Adds an active family, or replays the request that did (STY-132 S1).
 
         A caller removed, disabled or moved to another role meanwhile is refused, a replay
-        included (CHO-101). No id or name is checked before the insert, so an id in use
-        answers alike whatever tenant holds it and whatever name the request gives.
+        included (CHO-101). A tenant at its limit of families is refused, with no change
+        set kept, whatever id or name the request gives (CHO-082 S1). Neither is checked
+        before the insert, so an id in use answers alike whatever tenant holds it and
+        whatever name the request gives.
         """
         with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
             change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
@@ -155,6 +158,7 @@ class FamiliesService:
             hold_caller_membership(session, tenant)
             if opened.is_replay:
                 return family_entry(_listed(lists, family.id))
+            refuse_past_cap(lists, Family, cap=MAX_FAMILIES, code=ErrorCode.FAMILY_LIMIT_REACHED)
             lists.add_family(family.id, name=family.name, colour=family.colour)
             change_sets.sign_off(opened.change_set_id)
             session.commit()

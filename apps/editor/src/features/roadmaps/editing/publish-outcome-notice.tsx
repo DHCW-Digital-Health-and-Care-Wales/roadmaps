@@ -11,6 +11,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AlertVariant } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useSessionAction } from "@/features/auth/session-action"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
@@ -198,13 +199,51 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
         lines: [
           ...notice.unlisted.map((unlisted) => ({
             key: unlisted.list,
-            content: <UnlistedLine {...unlisted} />,
+            content: (
+              <NamedLine
+                i18nKey={`roadmaps.publish.notice.notListed.${unlisted.list}`}
+                names={unlisted.names}
+              />
+            ),
           })),
           textLine(
             "change",
             t(`roadmaps.publish.notice.notListed.change.${notice.action}`),
           ),
           kept,
+        ],
+      }
+    case "tag-limit-reached":
+      return {
+        variant: "warning",
+        Icon: TriangleAlertIcon,
+        title: t("roadmaps.publish.notice.tagLimit.title"),
+        lines: [
+          {
+            key: "over-limit",
+            content: (
+              <NamedLine
+                i18nKey="roadmaps.publish.notice.tagLimit.notAdded"
+                names={notice.overLimit}
+              />
+            ),
+          },
+          ...(notice.retired.length > 0
+            ? [
+                {
+                  key: "retired",
+                  content: (
+                    <NamedLine
+                      i18nKey="roadmaps.publish.notice.tagLimit.retired"
+                      names={notice.retired}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          textLine("change", t("roadmaps.publish.notice.tagLimit.change")),
+          kept,
+          textLine("support", t("roadmaps.publish.notice.tagLimit.support")),
         ],
       }
     case "snapshot-unreadable":
@@ -227,10 +266,10 @@ function buildNoticeContent(input: NoticeContentInput): NoticeContent {
 
 /**
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
- * failure, or a refusal of choices no longer listed, each named as a conflict's refusal
- * warns (STY-149 S3), interrupts and stays until dismissed or the next attempt, saying
- * the changes are kept. It shows at the foot, where Publish was pressed (STY-052 D14),
- * and focus comes here when the publish dialog closes.
+ * failure or a refusal interrupts and stays until dismissed or the next attempt, saying
+ * the changes are kept. A refusal names each choice no longer listed (STY-149 S3), and each
+ * new tag past the tenant's limit (CHO-082 S2). It shows at the foot, where Publish was
+ * pressed (STY-052 D14), and focus comes here when the publish dialog closes.
  */
 export function PublishOutcomeNotice({
   ref,
@@ -299,14 +338,22 @@ export function PublishOutcomeNotice({
   )
 }
 
+interface NamedLineProps {
+  /** The line's words, holding `<names />`, in a form for each count of names. */
+  readonly i18nKey:
+    | `roadmaps.publish.notice.notListed.${UnlistedNames["list"]}`
+    | `roadmaps.publish.notice.tagLimit.${"notAdded" | "retired"}`
+  readonly names: readonly LocalisedText[]
+}
+
 /**
- * One list's choices no longer listed, by name, as its form labels the list, separated as
- * the item cards separate tags, in both languages.
+ * Choices a save or publish was refused for, by name, such as one list's no longer
+ * listed, separated as the item cards separate tags, in both languages.
  */
-function UnlistedLine({ list, names }: UnlistedNames) {
+function NamedLine({ i18nKey, names }: NamedLineProps) {
   return (
     <Trans
-      i18nKey={`roadmaps.publish.notice.notListed.${list}`}
+      i18nKey={i18nKey}
       count={names.length}
       components={{
         names: (

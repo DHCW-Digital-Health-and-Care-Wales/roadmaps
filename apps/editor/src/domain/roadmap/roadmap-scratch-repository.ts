@@ -140,12 +140,15 @@ export type ResolveTagsOutcome =
       readonly status: "resolved"
       readonly tags: readonly ResolvedTagMatch[]
     }
+  /** At least one name was refused, the rest of the batch still being resolved (CHO-082 D6). */
   | {
-      readonly status: "retired"
-      /** Names of retired tenant tags (`409 tag.retired`) to report as `not-listed`. */
-      readonly retired: readonly LocalisedText[]
-      /** Any active tags resolved beside the retired ones, so their IDs are kept. */
+      readonly status: "refused"
+      /** Any active tags resolved beside the refused ones, so their IDs are kept. */
       readonly resolved: readonly ResolvedTagMatch[]
+      /** Names of retired tenant tags (`409 tag.retired`). */
+      readonly retired: readonly LocalisedText[]
+      /** Names not added, the tenant being at its limit of tags (`409 tag.limit_reached`). */
+      readonly overLimit: readonly LocalisedText[]
     }
 
 /**
@@ -188,6 +191,16 @@ export type SaveScratchOutcome =
   /** Stored snapshot could not be read on `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
   | { readonly status: "snapshot-unreadable" }
   | { readonly status: "roadmap-not-found" }
+  /**
+   * Nothing was saved: the tenant is at its limit of tags, so the new tags named
+   * `overLimit` were not added; `retired` names any retired ones refused with them
+   * (CHO-082 S2). Retired tags alone are `not-listed`.
+   */
+  | {
+      readonly status: "tag-limit-reached"
+      readonly overLimit: readonly LocalisedText[]
+      readonly retired: readonly LocalisedText[]
+    }
   | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 
 /** What snapshot-pinned publication (`POST …/publish`) sends without writing the scratch (STY-227 S1, STY-187 D7–D8). */

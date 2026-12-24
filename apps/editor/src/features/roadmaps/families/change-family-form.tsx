@@ -9,7 +9,7 @@ import {
 } from "@/domain/roadmap/family-changes"
 import type { Family } from "@/domain/roadmap/family"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { toAppError, type AppError } from "@/lib/errors"
+import { AppError, toAppError } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
 import { useChangeFamily } from "../hooks/use-family-changes"
@@ -126,6 +126,11 @@ export function ChangeFamilyForm({
               // The app is held, saying the family may have been saved (DEF-015).
               setConfirming(null)
               onDone(null)
+              return
+            case "limit-reached":
+              // An addition's outcome, which no change comes to.
+              setConfirming(null)
+              setError(new AppError("unknown"))
               return
           }
         },

@@ -62,11 +62,20 @@ const zFamilyConflictParams = z.object({
     .check(z.minLength(1), z.maxLength(2)),
 })
 
-/** What a refused family addition came to: its name in use; `null` for any other. */
+/**
+ * What a refused family addition came to: its name in use, or the tenant at its limit of
+ * families (CHO-082); `null` for any other.
+ */
 function refusedNewFamily(error: unknown): FamilyOutcome | null {
-  return error instanceof ApiError && error.code === "family.name_taken"
-    ? { status: "name-taken" }
-    : null
+  if (!(error instanceof ApiError)) return null
+  switch (error.code) {
+    case "family.name_taken":
+      return { status: "name-taken" }
+    case "family.limit_reached":
+      return { status: "limit-reached" }
+    default:
+      return null
+  }
 }
 
 /**
@@ -78,8 +87,8 @@ function refusedFamilyChange(
   error: unknown,
   edit: FamilyEdit,
 ): FamilyOutcome | null {
-  const refused = refusedNewFamily(error)
-  if (refused || !(error instanceof ApiError)) return refused
+  if (!(error instanceof ApiError)) return null
+  if (error.code === "family.name_taken") return { status: "name-taken" }
   if (error.code === "request.not_found") return { status: "family-not-found" }
   if (error.code !== "family.conflict") return null
   // Outside the contract: params that don't parse, or a conflict on a field not sent.

@@ -346,6 +346,45 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
   })
 
+  it.each(["save-draft", "save-and-publish"] as const)(
+    "keeps the changes and the save's inputs when %s is refused at the tenant's tag limit, and says which tags (CHO-082 S2)",
+    async (mode) => {
+      const onSaved = vi.fn()
+      const { result, scratchDouble } = await renderControllerPublish(true, {
+        onSaved,
+      })
+      const saves =
+        mode === "save-draft"
+          ? scratchDouble.draftSaves
+          : scratchDouble.saveAndPublishes
+      const names = {
+        overLimit: [{ en: "Too many", cy: "" }],
+        retired: [{ en: "Retired", cy: "" }],
+      }
+
+      let saving: Promise<void> = Promise.resolve()
+      act(() => {
+        saving = result.current.publish(undefined, "A note", mode)
+      })
+      await waitFor(() => {
+        expect(saves).toHaveLength(1)
+      })
+      await act(async () => {
+        saves[0]?.control.resolve({ status: "tag-limit-reached", ...names })
+        await saving
+      })
+
+      const { changes, notices } = result.current.store.getSnapshot()
+      expect(notices.get(roadmap.id)).toEqual({
+        action: "draft",
+        kind: "tag-limit-reached",
+        ...names,
+      })
+      expect(changes.get(roadmap.id)).toEqual(CHANGES)
+      expect(onSaved).not.toHaveBeenCalled()
+    },
+  )
+
   it("defers settlement on WriteHold with draft label when read-back fails after Save and restores pinnedPublish on hold release", async () => {
     const { result, scratchDouble, queryClient, heldState } =
       await renderControllerPublish(true)

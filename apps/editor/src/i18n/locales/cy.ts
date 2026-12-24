@@ -1763,6 +1763,26 @@ export const cy = {
               "Chafodd dim byd ei gadw i'r drafft a rennir. Newidiwch y dewisiadau hyn, yna cadwch eto.",
           },
         },
+        tagLimit: {
+          title: "Mae eich sefydliad wedi cyrraedd ei derfyn tagiau",
+          notAdded_zero: "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
+          notAdded_one: "Tag newydd nad oedd modd ei ychwanegu: <names />",
+          notAdded_two: "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
+          notAdded_few: "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
+          notAdded_many: "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
+          notAdded_other:
+            "Tagiau newydd nad oedd modd eu hychwanegu: <names />",
+          retired_zero: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_one: "Tag nad yw wedi'i restru mwyach: <names />",
+          retired_two: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_few: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_many: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          retired_other: "Tagiau nad ydyn nhw wedi'u rhestru mwyach: <names />",
+          change:
+            "Chafodd dim byd ei gadw i'r drafft a rennir. Tynnwch y tagiau sydd wedi'u henwi yma neu defnyddiwch rai sy'n bodoli eisoes, yna cadwch eto.",
+          support:
+            "Os oes angen rhagor o dagiau ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+        },
         refused: {
           title: "Mae rhywun arall wedi newid y map trywydd hwn hefyd",
           titleDraft:
@@ -2391,6 +2411,12 @@ export const cy = {
         failed: {
           add: "Doedd dim modd ychwanegu'r teulu",
           change: "Doedd dim modd newid y teulu",
+        },
+        limitReached: {
+          title:
+            "Mae eich sefydliad wedi cyrraedd ei derfyn teuluoedd cynnyrch",
+          description:
+            "Chafodd y teulu mo'i ychwanegu. Os oes angen rhagor o deuluoedd cynnyrch ar eich sefydliad, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
         },
       },
       categories: {

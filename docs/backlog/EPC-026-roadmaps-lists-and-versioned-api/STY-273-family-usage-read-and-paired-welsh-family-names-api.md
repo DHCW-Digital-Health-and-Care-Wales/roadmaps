@@ -4,7 +4,7 @@
 - **Type**: Feature + Refactor
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` on `PATCH /families`), [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done — `wire.VISIBLE_TEXT` on changed name halves), [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order — both change `services/families.py` and the editor's `lists.ts`)
+- **Depends on**: [CHO-101](../_archive/chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (hard, Done — `hold_caller_membership` on `PATCH /families`), [CHO-080](../_archive/chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) (hard, Done — `wire.VISIBLE_TEXT` on changed name halves), [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [CHO-082](../_archive/chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order, Done — both change `services/families.py` and the editor's `lists.ts`)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §History, §STY-130 and STY-132 amendments, §STY-157 amendments; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-116 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Delivered**: _(PR link in merge history)_
 

@@ -148,6 +148,10 @@ writes everything in one transaction and publishes only roadmaps with `Enabled`
 set to `Yes`. Check for exit status `0` to confirm success. The
 [import command](src/roadmaps_api/sheets_import/cli.py) lists the failure codes.
 
+An import can bring in more families or tags than the API lets an organisation add.
+It warns with `family.over_limit_additions_refused_until_raised` or
+`tag.over_limit_additions_refused_until_raised`, and imports them all.
+
 At [switch-over](../../docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
 run `roadmaps-import-sheets` once per organisation as a Cloud Run Job from the
 production image. Use the migration service account with `ROADMAPS_MIGRATION_DATABASE_URL`

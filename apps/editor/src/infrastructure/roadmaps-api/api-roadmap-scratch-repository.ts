@@ -184,6 +184,34 @@ function settleSaveRefusal(
   }
 }
 
+/** One request for each name key, with its first ID. Throws for a name the API can't take. */
+function tagRequests(
+  tags: readonly TagResolutionRequest[],
+): MatchOrAddTagRequest[] {
+  const requests = new Map<string, MatchOrAddTagRequest>()
+  for (const entry of tags) {
+    const en = collapseWhiteSpace(entry.en)
+    if (en === "") {
+      throw new AppError("unknown", {
+        message: "A pending tag's English name is blank",
+      })
+    }
+    if (!isVisibleText(en)) {
+      throw new AppError("unknown", {
+        message: "A pending tag's name holds a character that can't be seen",
+      })
+    }
+    const key = tagNameKey(en)
+    if (!requests.has(key)) {
+      requests.set(key, {
+        id: entry.id ?? createUuid7(),
+        name: { en, cy: null },
+      })
+    }
+  }
+  return [...requests.values()]
+}
+
 /**
  * One tenant's private server scratches, draft saves and snapshot-pinned publication on
  * the API (STY-225, STY-226, STY-220, STY-221, STY-186 D2, D9, D16, STY-227 S1–S2):
@@ -297,38 +325,17 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
   }
 
   /**
-   * Resolves pending tags (`POST …/tags`) without replaying on failure. Validates every
-   * name before sending so a later refused name never leaves earlier created tags
-   * unreturned, keeping the first ID for each name key.
+   * Resolves pending tags (`POST …/tags`) without replaying on failure. Every name is
+   * checked before the first is sent, so one that can't be sent leaves no tag created and
+   * unreturned.
    */
   async resolveTags(
     tags: readonly TagResolutionRequest[],
   ): Promise<ResolveTagsOutcome> {
-    const requests = new Map<string, MatchOrAddTagRequest>()
-    for (const entry of tags) {
-      const en = collapseWhiteSpace(entry.en)
-      if (en === "") {
-        throw new AppError("unknown", {
-          message: "A pending tag's English name is blank",
-        })
-      }
-      if (!isVisibleText(en)) {
-        throw new AppError("unknown", {
-          message: "A pending tag's name holds a character that can't be seen",
-        })
-      }
-      const key = tagNameKey(en)
-      if (!requests.has(key)) {
-        requests.set(key, {
-          id: entry.id ?? createUuid7(),
-          name: { en, cy: null },
-        })
-      }
-    }
-
     const resolved: ResolvedTagMatch[] = []
     const retired: LocalisedText[] = []
-    for (const body of requests.values()) {
+    const overLimit: LocalisedText[] = []
+    for (const body of tagRequests(tags)) {
       try {
         const answer = await this.#context.http.post(
           `${this.#context.tenantPath}/tags`,
@@ -345,15 +352,18 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
           },
         })
       } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== "tag.retired") {
-          throw error
-        }
-        retired.push({ en: body.name.en, cy: "" })
+        // Carry on past a refused name: a later one may match an active tag, and every
+        // refused one is named at once (CHO-082 S2).
+        const code = error instanceof ApiError ? error.code : undefined
+        const name = { en: body.name.en, cy: "" }
+        if (code === "tag.retired") retired.push(name)
+        else if (code === "tag.limit_reached") overLimit.push(name)
+        else throw error
       }
     }
 
-    return retired.length > 0
-      ? { status: "retired", retired, resolved }
+    return retired.length + overLimit.length > 0
+      ? { status: "refused", resolved, retired, overLimit }
       : { status: "resolved", tags: resolved }
   }
 

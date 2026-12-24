@@ -1,6 +1,6 @@
 # CHO-143: Unify API write lost-answer replay and mutation network mode
 
-- **Status**: Proposed — agreed with the owner during `STY-245` grilling (2026-12-23, R1–R2, with Opus); no API dependency (can land ahead of `CHO-082` and must land before `STY-248`)
+- **Status**: Proposed — agreed with the owner during `STY-245` grilling (2026-12-23, R1–R2, with Opus); no API dependency (must land before `STY-248`)
 - **Type**: Chore + Refactor + Docs
 - **Area**: Domain + Infrastructure + Features/UI + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)

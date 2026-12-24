@@ -31,8 +31,8 @@ const EMPTY_INPUTS = { note: "", markUpdated: false } as const
  * In-memory API-mode save note and "Mark as updated today" state (`2A1`, STY-187 D10;
  * reused by `STY-217`'s `2A2` atomic Save and publish and persisted across same-roadmap
  * snapshot visits by `STY-229` S8): preserved across Cancel, conflicts, failures,
- * `not-listed`, and same-roadmap snapshot visits, and cleared on controller
- * reset/let-go (`generation`), confirmed post-Refresh unconfirmed save landing
+ * `not-listed`, `tag-limit-reached`, and same-roadmap snapshot visits, and cleared on
+ * controller reset/let-go (`generation`), confirmed post-Refresh unconfirmed save landing
  * (`consumedUncertainSaves`), Discard, or whenever zero private edits remain.
  */
 export function useDraftSaveInputs(

@@ -21,5 +21,5 @@ After the cap, triage remaining findings on the evidence. No more review rounds.
 Account for gaps in coverage and unavailable reviewers.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
-hand the PR and its current status back to the coordinating session, which follows
-CI and babysits or merges if I asked.
+hand the PR and its status back to the coordinating session, which follows CI and
+babysits or merges if I asked.

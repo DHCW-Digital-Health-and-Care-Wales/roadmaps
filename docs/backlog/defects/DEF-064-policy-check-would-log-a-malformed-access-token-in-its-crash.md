@@ -58,5 +58,8 @@ Verified at `3f1ba6df`:
 
 - Whether to fix this alone or with the next record that touches policy-check is the
   owner's call; no run has met it.
+- 2026-12-24: `DEF-080` changed the code described above. `policy-check` no longer calls
+  `gcloud`, and its step refuses such a token as S1 asks. Whether that closes this record
+  is the owner's call.
 
 ## Decisions

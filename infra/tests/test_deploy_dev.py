@@ -1,7 +1,8 @@
 """deploy-dev's choices (STY-119 D18, D21, D27, D28): which commit it deploys, when it
 refuses, an image whose provenance does not verify among them, the update it runs, the
 post-deploy check through IAP, how a failure names what `dev` runs (DEF-051) without
-logging a secret, and the seams its entry point hands deploy() (DEF-062)."""
+logging a secret, the token it reads and gives gcloud (DEF-080), and the seams its entry
+point hands deploy() (DEF-062)."""
 
 from __future__ import annotations
 
@@ -17,11 +18,12 @@ import unittest
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
 import support  # puts the scripts on the path
-from support import make_http_error
+from support import FakeResponse, make_http_error
 
 import deploy_dev
 from deploy_dev import (
@@ -39,6 +41,7 @@ from deploy_dev import (
     RolloutFailed,
     RolloutUnfinished,
     UpdateOutcomeUnknown,
+    access_token,
     check_services,
     check_triggers,
     choose,
@@ -1019,7 +1022,7 @@ class VerifyImagesTest(unittest.TestCase):
                     mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
                     self.assertRaises(Refused) as caught,
                 ):
-                    verify_images(TARGET, CONTEXT, load_pinned_key())
+                    verify_images(TARGET, CONTEXT, load_pinned_key(), "token")
                 message = str(caught.exception)
                 self.assertTrue(
                     message.startswith(f"{prod}'s provenance does not verify: "), message
@@ -1040,7 +1043,7 @@ class VerifyImagesTest(unittest.TestCase):
             contextlib.redirect_stdout(io.StringIO()),
             self.assertRaises(Refused) as caught,
         ):
-            verify_images(TARGET, CONTEXT, key)
+            verify_images(TARGET, CONTEXT, key, "token")
         tools = TARGET.ref(CONTEXT, "tools")
         message = str(caught.exception)
         self.assertTrue(message.startswith(f"{tools}'s provenance does not verify: "), message)
@@ -1062,6 +1065,57 @@ class VerifyImagesTest(unittest.TestCase):
                 for kind, build in (("prod", "build-prod"), ("tools", "build-dev-tools"))
             ],
         )
+
+
+class AccessTokenTest(unittest.TestCase):
+    """No gcloud call fetches a token of its own, which would ask for an ID token that
+    dev-app-deployer is refused (DEF-080)."""
+
+    def test_the_token_comes_from_the_metadata_server(self) -> None:
+        def urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
+            self.assertEqual(
+                request.full_url,
+                "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+            )
+            self.assertEqual(request.header_items(), [("Metadata-flavor", "Google")])
+            return FakeResponse(b'{"access_token": "ya29.token", "expires_in": 3599}')
+
+        with mock.patch.object(urllib.request, "urlopen", urlopen):
+            self.assertEqual(access_token(), "ya29.token")
+
+    def test_a_metadata_server_that_fails_is_asked_again(self) -> None:
+        answer = FakeResponse(b'{"access_token": "ya29.token"}')
+        sleeps: list[float] = []
+        with mock.patch.object(urllib.request, "urlopen", side_effect=[TimeoutError(), answer]):
+            self.assertEqual(access_token(sleeps.append), "ya29.token")
+        self.assertEqual(sleeps, [1])
+
+    def test_a_metadata_server_that_never_answers_fails_the_run(self) -> None:
+        sleeps: list[float] = []
+        with (
+            mock.patch.object(urllib.request, "urlopen", side_effect=TimeoutError()),
+            self.assertRaises(deploy_dev.Failed),
+        ):
+            access_token(sleeps.append)
+        self.assertEqual(sleeps, [1, 2])
+
+    def test_gcloud_is_given_the_token_and_never_on_its_command_line(self) -> None:
+        with tempfile.TemporaryDirectory() as bin_dir:
+            gcloud = Path(bin_dir) / "gcloud"
+            gcloud.write_text(
+                "#!/bin/sh\n"
+                """printf '{"token": "%s", "args": "%s"}' "$CLOUDSDK_AUTH_ACCESS_TOKEN" "$*"\n"""
+            )
+            gcloud.chmod(0o755)
+            with (
+                mock.patch.dict(os.environ, {"PATH": bin_dir}),
+                mock.patch.object(deploy_dev, "verify_described") as verified,
+                contextlib.redirect_stdout(io.StringIO()) as stdout,
+            ):
+                verify_images(TARGET, CONTEXT, load_pinned_key(), "ya29.token")
+        described = [call.args[0] for call in verified.call_args_list]
+        self.assertEqual([d["token"] for d in described], ["ya29.token"] * len(deploy_dev.IMAGES))
+        self.assertNotIn("ya29.token", " ".join(d["args"] for d in described) + stdout.getvalue())
 
 
 class FakeRunApi:
@@ -1399,11 +1453,16 @@ class FailureReasonTest(unittest.TestCase):
                 self.assertNotIn(secret, caught.exception.format())
 
     def test_an_empty_or_malformed_token_fails_on_one_line_without_logging_it(self) -> None:
-        for case, token in (("empty", "  \n"), ("inner newline", "tok-part1\ntok-part2\n")):
+        for case, answer in (
+            ("none", {}),
+            ("empty", {"access_token": ""}),
+            ("inner newline", {"access_token": "tok-part1\ntok-part2"}),
+        ):
             with self.subTest(case=case):
+                response = FakeResponse(json.dumps(answer).encode())
                 stdout, stderr = io.StringIO(), io.StringIO()
                 with (
-                    mock.patch.object(deploy_dev, "_run", return_value=token),
+                    mock.patch.object(urllib.request, "urlopen", return_value=response),
                     contextlib.redirect_stdout(stdout),
                     contextlib.redirect_stderr(stderr),
                 ):
@@ -1413,7 +1472,7 @@ class FailureReasonTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertEqual(
                     stderr.getvalue(),
-                    "deploy-dev: FAILED: getting access token: command returned an empty or malformed token\n",
+                    "deploy-dev: FAILED: getting access token: the metadata server gave an empty or malformed token\n",
                 )
                 self.assertEqual(stdout.getvalue(), "")
 
@@ -1477,7 +1536,7 @@ class MainTest(unittest.TestCase):
 
         stderr = io.StringIO()
         with (
-            mock.patch.object(deploy_dev, "_run", return_value="token\n"),
+            mock.patch.object(deploy_dev, "access_token", return_value="token"),
             mock.patch.object(deploy_dev, "Google", TriggersApi),
             mock.patch.object(deploy_dev, "git_is_ancestor", return_value=IS_ANCESTOR),
             mock.patch.object(deploy_dev, "deploy", deploy),
@@ -1527,7 +1586,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(google.token, "token")
         real["read_builds"].assert_called_once_with(google, CONTEXT)
         real["read_service"].assert_called_once_with(google, CONTEXT, PUBLIC)
-        real["verify_images"].assert_called_once_with(TARGET, CONTEXT, load_pinned_key())
+        real["verify_images"].assert_called_once_with(TARGET, CONTEXT, load_pinned_key(), "token")
         real["update_service"].assert_called_once_with(google, CONTEXT, PUBLIC, {"etag": "e"})
         # Each service takes its own mode's check, at its own origin, with a JWT signed
         # for that origin, over the real HTTP seam.

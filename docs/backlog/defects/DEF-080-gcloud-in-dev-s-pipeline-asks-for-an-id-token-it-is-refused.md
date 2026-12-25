@@ -1,6 +1,6 @@
 # DEF-080: `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build
 
-- **Status**: Needs triage — found by an audit-log review on 2026-12-24
+- **Status**: In progress — branch `fix/def-080-pipeline-id-token-refusals`
 - **Severity**: Low — nothing fails, but each push to `main` adds about five `ERROR` audit
   entries that look like an attempt to act as a service account
 - **Area**: Infrastructure + CI/CD
@@ -93,13 +93,45 @@ watches for
 **Then** the queries above show builds and no refusal for either account, and rows under
 _Observations_ say so
 
-## Open questions _(while Needs grilling)_
-
-- **Q1**: fix it, or accept the noise? (a) **Recommended**: fix it, at low priority. Read the
-  access token from the metadata server directly, since `infra/scripts/google.sh` does so only
-  where `gcloud` is absent. `DEF-064` could carry `policy-check`'s half, which takes effect
-  only when an operator applies `infra/bootstrap/`; `deploy-dev` needs a change of its own.
-  (b) Won't fix: log reviews then discount only this pattern, one refusal for each build of
-  these two accounts, and follow up anything else.
-
 ## Decisions
+
+- **D1** (owner, 2026-12-24, triage in chat): fix it, at low priority, by reading the access
+  token from the metadata server directly in both builds. Accepting the noise was the
+  alternative; it would have left log reviews to discount one refusal for each build.
+
+## Delivery
+
+Both builds now read their access token from the metadata server. `deploy-dev` hands it to
+the one `gcloud` call left, `verify_images`', as `CLOUDSDK_AUTH_ACCESS_TOKEN`; `policy-check`
+calls no `gcloud`, and its step hands the evaluator the token it fetched the evaluator with.
+
+### The cause, checked further
+
+- **Confirmed by reading** the pinned image's own `gcloud`, 596.0.0, without running it:
+  `_RefreshWithoutNonRetryableCheck` in `store.py` asks the metadata server for an ID token
+  before each refresh of a metadata-server credential's access token, needed or not, and
+  `_Load` uses `CLOUDSDK_AUTH_ACCESS_TOKEN` before any other credential, as a type that asks
+  for no ID token.
+- **Confirmed by Google's documentation**: an ID token from Cloud Build's metadata server
+  [needs `iam.serviceAccounts.getOpenIdToken`](https://docs.cloud.google.com/build/docs/securing-builds/authorize-service-to-service-access)
+  on the build's account.
+- **Unproven until S2**: that these requests are the refusals in the audit log, and that
+  nothing else in either build makes one. `infra-apply` has read its token this way since
+  `DEF-054`, with no refusal in the window above.
+
+### Departures
+
+- **S2 is outstanding**, so this record is not Done. It needs S1 on `main`, an operator's
+  apply of `infra/bootstrap/`, then a push that deploys to `dev`.
+- `policy-check`'s step also refuses an empty token, or one with whitespace inside, on one
+  line that does not hold it and before the token is used, which is `DEF-064`'s S1. That
+  record is left for the owner to triage.
+- The step no longer puts the token on `curl`'s command line, as it did before.
+- `deploy-dev` asks the metadata server up to three times, since `gcloud` retried too.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`, `MainTest`); no change to either account's roles, and `WATCHED` keeps the permission |
+| S2       | Outstanding: rows under _Observations_, once an operator has run the queries                                                                                                                                |

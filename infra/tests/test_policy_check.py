@@ -2,23 +2,31 @@
 STY-126 D3; CHO-075; STY-162 S2): every IAP level's policy and settings, each declared
 service's invoker and configuration, project and service-account signing and impersonation,
 dev-runtime's grants, the organisation policies and their waiver, the inventory in every
-region, service account keys, every unreadable policy and bounded retries on transient
-Google API failures."""
+region, service account keys, every unreadable policy, bounded retries on transient
+Google API failures, and the build step's token and fetch of the evaluator (DEF-080)."""
 
 from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
+import os
+import subprocess
+import tempfile
+import textwrap
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import support
 from support import FakeResponse, make_http_error
 
+import policy_check
 from policy_check import (
     FETCH_RETRY_DELAYS,
     WATCHED,
@@ -1241,6 +1249,115 @@ class HttpFetchTest(unittest.TestCase):
                 answer, requests, sleeps, lines = self.fetch([failure])
                 self.assertIsNone(answer)
                 self.assertEqual((len(requests), sleeps, len(lines)), (1, [], 1))
+
+
+# curl logs its arguments, then answers the metadata server's token when asked as Google
+# requires, or logs the header given on stdin and writes the evaluator to the file after
+# --output. It fails any other request.
+CURL = """#!/bin/sh
+echo "args: $*" >> "$LOG"
+case "$*" in
+  *"Metadata-Flavor: Google"*"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token")
+    printf '%s' "$METADATA"; exit "$METADATA_EXIT" ;;
+  *"--header @- https://example.com/evaluator") ;;
+  *) exit 22 ;;
+esac
+echo "stdin: $(cat)" >> "$LOG"
+while [ "$1" != --output ]; do shift; done
+printf 'evaluator' > "$2"
+"""
+GCLOUD = """#!/bin/sh
+echo "gcloud: $*" >> "$LOG"
+echo token-from-gcloud
+"""
+PYTHON = """#!/bin/sh
+echo "evaluator ran with $ACCESS_TOKEN" >> "$LOG"
+"""
+
+
+class BuildStepTest(unittest.TestCase):
+    """policy-check/cloudbuild.yaml's script, with stubs for curl, gcloud and the bundled
+    Python: nothing in it lets gcloud fetch a token (DEF-080)."""
+
+    def run_step(
+        self, metadata: str, metadata_exit: int = 0
+    ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+        """The step's run, and each line its stubs logged."""
+        config = (support.INFRA / "bootstrap" / "policy-check" / "cloudbuild.yaml").read_text()
+        script = config.split("      - |\n", 1)[1].split("      - policy-check\n", 1)[0]
+        with tempfile.TemporaryDirectory() as work:
+            for name, text in (("curl", CURL), ("gcloud", GCLOUD), ("python3", PYTHON)):
+                (Path(work) / name).write_text(text)
+                (Path(work) / name).chmod(0o755)
+            log = Path(work) / "log"
+            log.touch()
+            # As Cloud Build and Terraform render it, but for where the files and Python lie.
+            script = (
+                textwrap.dedent(script)
+                .replace("$$", "$")
+                .replace("/workspace", work)
+                .replace("/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin", work)
+            )
+            args = [
+                "https://example.com/evaluator",
+                hashlib.sha256(b"evaluator").hexdigest(),
+                "H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==",  # `{}`, gzipped
+            ]
+            result = subprocess.run(
+                ["bash", "-c", script, "policy-check", *args],
+                capture_output=True,
+                text=True,
+                env={
+                    "PATH": f"{work}:{os.environ['PATH']}",
+                    "LOG": str(log),
+                    "METADATA": metadata,
+                    "METADATA_EXIT": str(metadata_exit),
+                },
+                check=False,
+            )
+            return result, log.read_text().splitlines()
+
+    def test_the_evaluator_is_fetched_and_run_with_the_metadata_servers_token(self) -> None:
+        result, log = self.run_step('{"access_token":"ya29.token","expires_in":3599}')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("stdin: Authorization: Bearer ya29.token", log)
+        self.assertEqual(log[-1], "evaluator ran with ya29.token")
+        self.assertFalse([line for line in log if line.startswith("gcloud: ")])
+        # On no command line, and in nothing the build logs.
+        self.assertFalse([line for line in log if line.startswith("args: ") and "ya29" in line])
+        self.assertNotIn("ya29", result.stdout + result.stderr)
+
+    def test_nothing_is_requested_or_run_without_a_usable_token(self) -> None:
+        for case, answer, metadata_exit in (
+            ("the metadata server fails", '{"access_token":"ya29.token"}', 22),
+            ("no token", "{}", 0),
+            ("an empty token", '{"access_token":""}', 0),
+            ("whitespace inside", '{"access_token":"ya29 token"}', 0),
+        ):
+            with self.subTest(case=case):
+                result, log = self.run_step(answer, metadata_exit)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(len(log), 1, log)  # The metadata server's request alone.
+                self.assertNotIn("ya29", result.stdout + result.stderr)
+
+
+class MainTest(unittest.TestCase):
+    def test_the_evaluator_reads_with_the_steps_token_and_no_gcloud(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            expected = Path(work) / "expected.json"
+            expected.write_text("{}")
+            with (
+                # A PATH without gcloud, so asking it for a token fails.
+                mock.patch.dict(
+                    os.environ, {"ACCESS_TOKEN": "ya29.token", "PATH": work}, clear=True
+                ),
+                mock.patch.object(policy_check, "http_fetch") as fetch,
+                mock.patch.object(policy_check, "gather"),
+                mock.patch.object(policy_check, "evaluate", return_value=[]),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(policy_check.main(["--expected", str(expected)]), 0)
+        fetch.assert_called_once_with("ya29.token")
 
 
 if __name__ == "__main__":

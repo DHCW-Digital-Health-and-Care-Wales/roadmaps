@@ -12,7 +12,8 @@ process arguments and tool logs as well as app logs. Verify protocol and platfor
 claims against primary documentation or local tool behaviour where possible. Leave
 live services, accounts and secrets untouched and unqueried.
 
-Give me your verdict in chat. Prioritise credible risks by impact, tie each to its
+Give me your verdict in chat. Grade credible risks by
+`docs/operations/finding-grades-slim.md` and lead with the worst. Tie each to its
 attack path and evidence, and explain how to reduce and verify it. Briefly list
 credible attacks you checked and ruled out (including accepted ADR risks), separate
 non-security handoffs, distinguish confirmed problems from unanswered questions,

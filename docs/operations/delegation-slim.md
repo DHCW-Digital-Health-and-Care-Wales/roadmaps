@@ -18,7 +18,15 @@ diff in the owning lane, plus Security if a security control changed. Allow
 one recheck per pass on the same terms.
 
 After the cap, triage remaining findings on the evidence. No more review rounds.
-Account for gaps in coverage and unavailable reviewers.
+Fix a P1 that is in scope and easy to undo, and bring me any other.
+
+A failed review or an unread part of the diff is not a pass: give it to a fresh
+reviewer in the same round, or report the gap.
+
+When you're woken without a result, read the status of every worker you still wait
+for before ending the turn, and message any that stopped short to continue. Replace
+a worker only once its status shows it has stopped or you've cancelled it: one that
+reports a failure can resume by itself, leaving two writers in one checkout.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
 hand the PR and its current status back to the coordinating session, which owns any

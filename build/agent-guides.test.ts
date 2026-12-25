@@ -18,7 +18,18 @@ import {
  * a per-delivery handoff log. Review the budget's headroom by February 2027.
  */
 const ROOT_GUIDE_WORD_BUDGET = 1200
+
+/**
+ * A slim guide is one prompt to an expert, so its size is a budget too. The coordination
+ * guides get a larger one: they govern workers and threads that start, stall and stop out
+ * of the agent's sight, where a missing rule loses work and no code or check reveals it.
+ */
 const SLIM_GUIDE_CHARACTER_BUDGET = 1300
+const COORDINATION_GUIDE_CHARACTER_BUDGET = 2000
+const COORDINATION_GUIDES = new Set([
+  ".agents/skills/orchestrate-slim/SKILL.md",
+  "docs/operations/delegation-slim.md",
+])
 
 /**
  * Every guide file the policy names (docs/operations/authoring-agent-instructions.md):
@@ -229,10 +240,15 @@ describe("agent guides", () => {
   it.each(slimGuides)("%s stays within the slim character limit", (path) => {
     // Count Unicode code points across the whole file, including front matter and newlines.
     const characters = Array.from(read(path)).length
+    const budget = COORDINATION_GUIDES.has(path)
+      ? COORDINATION_GUIDE_CHARACTER_BUDGET
+      : SLIM_GUIDE_CHARACTER_BUDGET
     expect(
       characters,
-      `${path} has ${String(characters)} characters (limit ${String(SLIM_GUIDE_CHARACTER_BUDGET)})`,
-    ).toBeLessThanOrEqual(SLIM_GUIDE_CHARACTER_BUDGET)
+      `${path} has ${String(characters)} characters (limit ${String(budget)}). Tighten ` +
+        "it or move a rule to its narrowest home; keep every rule that prevents lost " +
+        "or wrong work, and ask the owner when nothing can go.",
+    ).toBeLessThanOrEqual(budget)
   })
 
   it(`keeps the root AGENTS.md within ${String(ROOT_GUIDE_WORD_BUDGET)} words`, () => {

@@ -10,6 +10,11 @@ as you work and use `pnpm verify:gate` against the current base before submittin
 the change. Understand what the gate leaves unverified and decide what further
 evidence the change warrants. Refresh the evidence after fixes.
 
+Keep your turn open until each local check you started has finished and you have read
+its result: ending the turn can kill it. Leave the files it reads unchanged meanwhile.
+To undo a break that proves a test, restore a saved copy, since `git checkout` also
+drops uncommitted work.
+
 Investigate failures and explain what they mean for this change. Report what passed,
 what failed and what still needs verification, including anything left to CI. Make
 clear which revision the results cover.

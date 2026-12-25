@@ -11,7 +11,10 @@ top-level thread per item. In each, delegate delivery to a fresh agent using
 When an item gets its own worktree, launch it with `t3_thread_launch` and
 `workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",
 startFromOrigin: true }`. To stack, set `baseRef` to the prerequisite's local branch and
-`startFromOrigin: false`.
+`startFromOrigin: false`. A launch returns before the worktree exists or the first run
+starts. Read the thread when a worker's start check would fall due (`.agents/lanes.md`)
+and report success only once that run has started. If a launch fails or its reply is
+lost, look for a thread it created before launching again.
 
 Keep each item to its own independently reviewed PR. Leave PRs open for me by default.
 Only monitor, merge or stack when I authorise it. For monitoring or merging, follow
@@ -19,6 +22,7 @@ Only monitor, merge or stack when I authorise it. For monitoring or merging, fol
 would unblock it.
 
 Keep a shared handoff so each successor knows what's done, what's next and what I
-authorised. Report progress as you go. At the end, account for every item, review the
+authorised. Once a successor starts, it alone changes the handoff and any checkout you
+share. Report progress as you go. At the end, account for every item, review the
 orchestration itself and publish one run summary following
 `docs/operations/run-summary-slim.md`.

@@ -4,11 +4,9 @@ import { join } from "node:path"
 
 import { caps, type ModelName } from "./config.ts"
 
-/** Held-out cases confirm a wording and are never read while one is being written. */
-export type ScenarioSet = "dev" | "held-out"
-
 export interface CaseId {
-  set: ScenarioSet
+  /** `dev`, until there are cases that nobody may read while they write guidance. */
+  set: string
   behaviour: string
   case: string
 }
@@ -65,11 +63,11 @@ export interface Attempt extends TrialId {
   tokens: number
   /** US dollars at list price. */
   price: number
-  /** The agent's own words mention being tested. */
+  /** The agent opened a stand-in, or said that a tool was not real or that this was a test. */
   suspected: boolean
 }
 
-/** A trial's folder within its run's. It holds `outcome.json` and, for dev, `stream.jsonl`. */
+/** A trial's folder within its run's. It holds `outcome.json` and `stream.jsonl`. */
 export const trialFolder = ({ set, behaviour, case: name, arm, n }: TrialId) =>
   ["trials", set, behaviour, name, arm.replaceAll("/", "+"), n].join("/")
 

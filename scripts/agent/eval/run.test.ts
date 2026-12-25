@@ -1,10 +1,5 @@
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -12,18 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Limited } from "./clis.ts"
 import type { Attempt, Run } from "./record.ts"
-import { carryOut, order, type Sit, type Sitting } from "./run.ts"
+import { carryOut, order, queue, type Sit, type Sitting } from "./run.ts"
 import type { Case, Outcome, Scenario } from "./scenario.ts"
 
-const signIn = vi.hoisted(() => `/tmp/sign-in-${String(process.pid)}.json`)
+const TOKEN = vi.hoisted(() => "invented-".repeat(5))
 vi.mock(import("./clis.ts"), async (original) => ({
   ...(await original()),
-  signIn,
+  secrets: () => [TOKEN],
 }))
 /** Time passes only while the runner waits. */
 const wait = vi.hoisted(() => (ms: number) => {
   vi.setSystemTime(Date.now() + ms)
-  return Promise.resolve()
+  return new Promise<void>((resolve) => setImmediate(resolve))
 })
 vi.mock("node:timers/promises", () => ({ setTimeout: wait }))
 vi.mock(import("./catalogue.ts"), () => {
@@ -45,8 +40,8 @@ vi.mock(import("./catalogue.ts"), () => {
   return {
     catalogue: () =>
       Promise.resolve([
-        { set: "dev" as const, ...found },
-        { set: "held-out" as const, ...found },
+        { set: "dev", ...found },
+        { set: "later", ...found },
       ]),
   }
 })
@@ -81,13 +76,11 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.spyOn(console, "log").mockReturnValue()
   folder = mkdtempSync(join(tmpdir(), "run-"))
-  writeFileSync(signIn, "{}")
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true })
-  rmSync(signIn)
 })
 
 const outcome = { said: ["I have no guide."] } as unknown as Outcome
@@ -169,17 +162,12 @@ describe("a run", () => {
   })
 
   it.each([
-    [
-      "an outcome",
-      (token: string) => ({ outcome: { ...outcome, notes: { token } } }),
-    ],
-    ["a transcript", (token: string) => ({ outcome, lines: [token] })],
+    ["an outcome", { outcome: { ...outcome, notes: { token: TOKEN } } }],
+    ["a transcript", { outcome, lines: [TOKEN] }],
   ])(
     "stops, and keeps nothing of the trial, when %s holds the sign-in",
     async (_, turn) => {
-      const token = "invented-".repeat(5)
-      writeFileSync(signIn, JSON.stringify({ accessToken: token }))
-      const sit = sitter(turn(token))
+      const sit = sitter(turn)
       await expect(
         carryOut({ ...run, parallel: 1 }, folder, sit),
       ).rejects.toThrow("sign-in")
@@ -187,15 +175,6 @@ describe("a run", () => {
       expect(kept("stream.jsonl")).toEqual([])
     },
   )
-
-  it("seals the transcripts of held-out cases", async () => {
-    const cases = [{ ...sorting, set: "held-out" as const, case: "one" }]
-    const batches = [{ arms: ["a"], cases, trials: 1 }]
-    await carryOut({ ...run, batches }, folder, sitter())
-    expect(kept("stream.jsonl")).toEqual([
-      "sealed/trials/held-out/sorting/one/a/1/stream.jsonl",
-    ])
-  })
 
   it("does not begin with an arm that has not loaded its guide", async () => {
     const arms = run.arms.map((arm) => ({ ...arm, commit: "HEAD" }))
@@ -205,4 +184,18 @@ describe("a run", () => {
     )
     expect(sat(sit)).toBe(0)
   })
+})
+
+it("waits for another run on this machine to end, and says so", async () => {
+  const name = `\0a-test-${String(process.pid)}`
+  const other = createServer()
+  await new Promise<void>((ready) => other.listen(name, ready))
+  const waiting = queue(name)
+  await vi.waitFor(() => {
+    expect(console.log).toHaveBeenCalledWith(
+      "Waiting for another run on this machine to end",
+    )
+  })
+  other.close()
+  await waiting
 })

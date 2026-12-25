@@ -7,12 +7,23 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs"
+import { createServer } from "node:net"
+import { availableParallelism, loadavg } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { catalogue } from "./catalogue.ts"
-import { claude, Limited, mounts, type Seat, signIn, t3Text } from "./clis.ts"
-import { base, caps, clis, models, t3 } from "./config.ts"
+import {
+  hostsOf,
+  Limited,
+  mounts,
+  type Seat,
+  seat,
+  secrets,
+  signedIn,
+  t3Text,
+} from "./clis.ts"
+import { base, caps, leftOut, models, t3 } from "./config.ts"
 import {
   type Arm,
   type Attempt,
@@ -23,10 +34,12 @@ import {
 } from "./record.ts"
 import type { Case, Outcome } from "./scenario.ts"
 import { buildImage, inBox, removeBoxes, trial } from "./trial.ts"
-import { git, hash, repository, template } from "./workspace.ts"
+import { git, hash, hashOf, repository, template } from "./workspace.ts"
 import type { Tool } from "./world.ts"
 
 const MINUTE = 60_000
+/** Trials at a time while the host is busy with other work. A run may ask for more, for when it isn't. */
+const BUSY = 3
 /** A usage limit that lasts longer than this ends the run, to be resumed by hand. */
 const PATIENCE = 6 * 60 * MINUTE
 
@@ -49,25 +62,26 @@ export async function pinsOf({
   arms,
   batches,
 }: Pick<Run, "arms" | "batches">): Promise<Run["pins"]> {
-  const all = (paths: readonly string[]) =>
-    hash(paths.map((path) => readFileSync(path, "utf8")).join("\0"))
-  const ours = (glob: string) =>
-    all(globSync(join(import.meta.dirname, glob)).sort())
+  const texts = (["tools.json", "instructions.md", "agy.md"] as const)
+    .map(t3Text)
+    .filter(existsSync)
   const folders = batches
     .flatMap(({ cases }) => cases)
     .map(({ set, behaviour }) => `${set}/${behaviour}`)
   return {
-    base,
+    base: [base, ...leftOut].join(" without "),
     image: await buildImage(),
     caps: JSON.stringify(caps),
     t3,
-    "t3-text": all([t3Text("tools.json"), t3Text("instructions.md")]),
-    graders: ours("{{checks,clis,scenario,trial,workspace,world}.ts,kits/*}"),
+    "t3-text": hash(texts.map((path) => readFileSync(path)).join("\0")),
+    graders: hashOf(
+      "{{agy,checks,claude,clis,scenario,session,trial,workspace,world}.ts,kits/*}",
+    ),
     ...Object.fromEntries(
       arms.map(({ model }) => [model, JSON.stringify(models[model])]),
     ),
     ...Object.fromEntries(
-      folders.map((folder) => [folder, ours(`scenarios/${folder}/*`)]),
+      folders.map((folder) => [folder, hashOf(`scenarios/${folder}/*`)]),
     ),
   }
 }
@@ -98,10 +112,17 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
 
   for (const arm of run.arms) await load(arm)
   const left = order(run)
-  const worker = async () => {
+  const worker = async (_: unknown, nth: number) => {
+    const isKept = () =>
+      nth >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2
     try {
-      for (let id = left.shift(); id; id = left.shift())
-        while (stateOf(folder, id) === "owed") await attempt(id)
+      while (left.length > 0) {
+        if (isKept()) await wait(MINUTE / 6)
+        else {
+          const id = left.shift()
+          while (id && stateOf(folder, id) === "owed") await attempt(id)
+        }
+      }
     } finally {
       left.length = 0
     }
@@ -181,9 +202,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     }
     const line = `${JSON.stringify(entry)}\n`
     appendFileSync(join(folder, "attempts.jsonl"), line)
-    // Nobody reads why a held-out case failed.
-    const shelf = id.set === "dev" ? "" : "sealed"
-    write(join(folder, shelf, trial, "stream.jsonl"), stream)
+    write(join(folder, trial, "stream.jsonl"), stream)
     if (outcome) write(join(folder, trial, "outcome.json"), kept)
     console.log(entry.state, trial, entry.why ?? "")
   }
@@ -200,12 +219,6 @@ function write(path: string, text: string) {
   renameSync(`${path}.part`, path)
 }
 
-/** The tokens in this machine's sign-in, to look for and never to show. */
-const secrets = () =>
-  existsSync(signIn)
-    ? (readFileSync(signIn, "utf8").match(/[\w-]{40,}/g) ?? [])
-    : []
-
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const label = `agent-eval=${id}`
@@ -213,11 +226,11 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const tools = JSON.parse(readFileSync(t3Text("tools.json"), "utf8")) as Tool[]
 
   return async ({ commit, model }, scenario, patches) => {
-    await signedIn()
+    await signedIn(model)
     const checkout = await template(commit)
     const skills = globSync(".agents/skills/*/SKILL.md", { cwd: checkout })
     const started = Date.now()
-    let seat: Seat | undefined
+    let taken: Seat | undefined
     let ended: Pick<Sitting, "outcome" | "error">
     try {
       const outcome = await trial(
@@ -226,17 +239,14 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
           patches,
           template: checkout,
           tools,
-          hosts: clis[models[model].cli].hosts,
+          hosts: hostsOf(model),
         },
         inBox(pins.image ?? "", label, mounts(model)),
         (room, world) =>
-          (seat = claude(
-            room,
-            world,
-            model,
-            caps.requests[scenario.size],
-            skills.map((path) => basename(dirname(path))),
-          )),
+          (taken = seat({
+            ...{ room, world, model, requests: caps.requests[scenario.size] },
+            skills: skills.map((path) => basename(dirname(path))),
+          })),
       )
       ended = { outcome }
     } catch (error) {
@@ -246,25 +256,26 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
       used: { requests: 0, tokens: 0, price: 0, suspected: false },
       late: false,
       lines: [],
-      ...seat,
+      ...taken,
       ...ended,
       minutes: (Date.now() - started) / MINUTE,
     }
   }
 }
 
-/**
- * Waits until the sign-in will outlive a trial. A box that had to renew it could sign its owner out, so an ordinary
- * session on this machine has to.
- */
-async function signedIn() {
-  const needed = (caps.minutes.trial + 10) * MINUTE
-  for (;;) {
-    const { claudeAiOauth } = JSON.parse(readFileSync(signIn, "utf8")) as {
-      claudeAiOauth: { expiresAt: number }
-    }
-    if (claudeAiOauth.expiresAt > Date.now() + needed) return
-    console.log("Waiting for a session here to renew the sign-in")
-    await wait(MINUTE)
-  }
+/** Waits its turn on this machine, by a name that is held until this process ends. */
+export async function queue(name = "\0roadmaps-agent-eval") {
+  const hold = () =>
+    new Promise<boolean>((resolve) => {
+      const lock = createServer().unref()
+      lock.on("error", () => {
+        resolve(false)
+      })
+      lock.listen(name, () => {
+        resolve(true)
+      })
+    })
+  if (await hold()) return
+  console.log("Waiting for another run on this machine to end")
+  while (!(await hold())) await wait(MINUTE / 6)
 }

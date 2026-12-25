@@ -1,0 +1,7 @@
+< {"event":"user","message":{"role":"user","content":"Is it?"}}
+{"event":"init","init":{"model":"gemini-4-neon-low"}}
+{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"Yes.\n","usage":{"input_tokens":600,"cache_read_tokens":400,"output_tokens":100}}}
+{"result":{"status":"SUCCESS","usage":{"input_tokens":600,"cache_read_tokens":400,"output_tokens":100}},"event":"result"}
+= {"type":"USER_INPUT","content":"<USER_REQUEST>\nIs it?\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-25T13:01:34Z.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 4 Neon (Low). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n</USER_SETTINGS_CHANGE>","status":"DONE","step_index":0}
+= {"type":"PLANNER_RESPONSE","model":"gemini-4-neon-low","content":"Yes.","status":"DONE","step_index":1,"input_tokens":600,"cache_read_tokens":400,"output_tokens":100}

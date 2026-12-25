@@ -9,28 +9,28 @@ catalog:
   "@eslint/js": ^10.0.1
   "@fontsource-variable/roboto": ^5.3.1
   # Exact: each app's E2E job runs in the Playwright image of this version (ci.yml).
-  "@playwright/test": 1.65.2
+  "@playwright/test": 1.66.1
   "@tailwindcss/vite": ^4.3.5
   "@testing-library/react": ^16.3.3
   # The workspace's Node major (.nvmrc, the root engines), so the types describe the
   # one runtime CI runs (STY-097 D6).
   "@types/node": ^26.6.12
-  "@types/react": ^19.3.3
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.3.1
-  eslint: ^10.16.0
+  eslint: ^10.17.0
   eslint-config-prettier: ^10.2.0
   eslint-plugin-better-tailwindcss: 4.12.0
   eslint-plugin-i18next: ^6.1.5
   globals: ^17.15.0
-  jsdom: ^31.1.0
-  lucide-react: ^1.89.0
+  jsdom: ^31.3.0
+  lucide-react: ^1.94.0
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
   typescript: ~6.0.3
-  typescript-eslint: ^8.75.0
-  vite: ^8.4.2
+  typescript-eslint: ^8.76.0
+  vite: ^8.4.4
   vitest: ^5.1.2
   zod: ^4.6.7
 
@@ -43,12 +43,6 @@ overrides:
   # @lhci/cli's proxy-agent, takes basic-ftp 5; get-uri 8.0.2 takes the fix. Lighthouse
   # never fetches an ftp: address. Drop when @lhci/cli's tree takes get-uri 8.0.2 or later.
   "get-uri>basic-ftp": ^6.2.4
-  # glob below 14.0.6 bypasses absolute ignore patterns when root/cwd contains braces
-  # (GHSA-c6wh-w8c3-cv3g). @lhci/cli 0.16.1 pins chrome-launcher ^0.13.4, which pulls in
-  # rimraf 3 -> glob 7.2.3. chrome-launcher 0.15.2 keeps the CommonJS API and drops
-  # rimraf/glob in favour of Node's built-in fs. Drop when @lhci/cli takes chrome-launcher
-  # 0.15 or later.
-  "@lhci/cli>chrome-launcher": ^0.15.2
   # js-yaml below 4.3.2 has denials of service through crafted YAML
   # (GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh). The parser under
   # @hey-api/openapi-ts pins 4.2.0, and reads only the committed apps/api/openapi.json
@@ -74,22 +68,6 @@ overrides:
 # among them, list it in minimumReleaseAgeExclude as <name>@<version>, with each young
 # package it brings, and remove the entries once they are a week old.
 minimumReleaseAge: 10080 # minutes
-# STY-200 D4: one owner-approved exception for ADR-022's baseline. Remove after
-# 2026-12-18 23:11:44 UTC, when this version is seven days old.
-minimumReleaseAgeExclude:
-  - dhcw-design-system@1.8.0
-  # CHO-135 D4: owner-approved temporary exception for jscpd@5.4.4's version-2 token
-  # baseline fingerprints and its 8 platform optionalDependencies. Remove after
-  # 2026-12-24 17:18 UTC, when these versions are seven days old.
-  - jscpd@5.4.4
-  - jscpd-darwin-arm64@5.4.4
-  - jscpd-darwin-x64@5.4.4
-  - jscpd-linux-arm64-gnu@5.4.4
-  - jscpd-linux-arm64-musl@5.4.4
-  - jscpd-linux-x64-gnu@5.4.4
-  - jscpd-linux-x64-musl@5.4.4
-  - jscpd-windows-arm64-msvc@5.4.4
-  - jscpd-windows-x64-msvc@5.4.4
 
 # Dependencies whose install scripts may run. lefthook's is denied: pnpm runs it only
 # when it first builds the package on a machine, so the root package's postinstall runs

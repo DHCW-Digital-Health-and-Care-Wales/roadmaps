@@ -45,6 +45,14 @@ takes clicks, so it neither moves the item nor closes the menu; the empty "Move 
 group suggests a render in progress. The other page's save and publish, just before,
 may prompt that render. Not reproduced on demand.
 
+_Probable, 2026-12-25._ The same symptom in Sheets mode's `structure.spec.ts` had another
+cause, in how the test drove the menu: `openMenu`'s docblock
+(`apps/editor/tests/e2e/fixtures/menus.ts`) describes it. `move`
+(`apps/editor/tests/e2e/full-stack/fixtures/roadmap-journey.ts`) now opens its menu through
+`openMenu`, so it chooses only once the menu has settled. That is not proven to be this
+defect's cause. A recurrence on a commit whose `move` calls `openMenu` rules it out as the
+whole cause: record it here as Q1 asks.
+
 ## Open questions
 
 - **Q1 — When to diagnose and fix:** (a) **keep open and monitor** (recommended, per D2 —

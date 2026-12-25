@@ -3,12 +3,12 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253` and `CHO-143` done, with defects
+  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`, `STY-277` and `CHO-143` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071`, `DEF-074` and standalone `DEF-044`).
   `DEF-056` needs grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 45 of 48 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` and first stories `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247` and `STY-276` done, as is `STY-253` (tenant-wide tag suggestions, with `STY-252`).
+- **Progress**: 46 of 49 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` and first stories `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247` and `STY-276` done, as are `STY-253` (tenant-wide tag suggestions, with `STY-252`) and `STY-277` (family colour swatches).
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -204,6 +204,9 @@ _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CH
   roadmap's own, and a typed tag takes the spelling already in use. Google Sheets mode still
   offers the roadmap's own alone. `roadmaps-import-sheets` collapses white space inside a
   tag's name.
+- **`STY-277` (family colour swatches)**: done; in both modes the family form offers 40
+  colours, DHCW's own among them, marking those another family uses or has one like, with
+  any other typed as a custom colour. The navigation's colour bars are outlined on navy.
 
 _Reserved for later `EPC-027` stories:_
 
@@ -273,6 +276,7 @@ keeping the Sheets adapter unaffected until
 | [STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) | Retire and reinstate categories and organisations in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-244`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `shared-lists-ux-analysis` | ✅ |
 | [STY-276](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md) | Guide Admins to a retired entry when its name is already taken | Domain + Features/UI + i18n (en + cy) + E2E | `STY-247`, `STY-245`, `STY-275` | ✅ |
 | [STY-253](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md) | Suggest organisation-wide tags when editing an item in API mode | API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-252`, `CHO-082` | ✅ |
+| [STY-277](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-277-choose-a-family-colour-from-swatches.md) | Choose a product family's colour from swatches | Domain + Features/UI + i18n (en + cy) + E2E + Docs | `STY-248` | ✅ |
 
 ## Sequencing
 
@@ -316,7 +320,8 @@ on that port, with the shared side-panel forms), `STY-246` (organisations in ful
 Add), `STY-275` (their `Change`), `STY-271` (retired-reference reads, edit forms, conflict
 review and item-named `not-listed` notices), `STY-247` (`Retire` and `Reinstate`) and
 `STY-276` (guidance to a retired match) are done, as is `STY-253` (organisation-wide tag
-suggestions, on `EPC-026`'s `STY-252`), independent of the shared-lists UI stories.
+suggestions, on `EPC-026`'s `STY-252`), independent of the shared-lists UI stories, and
+`STY-277` (family colour swatches, on `STY-248`'s side panel).
 Remaining post-parity
 `EPC-027` stories
 continue interleaving with

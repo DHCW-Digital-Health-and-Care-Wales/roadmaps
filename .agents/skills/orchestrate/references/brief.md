@@ -29,12 +29,12 @@ launch successor sessions, and end their report with
 
 Carry into `brief-common.md` "Use the full workflow" (so delegated sessions and
 handoffs stay on the full workflow rather than the slim default), the runtime's
-delegation facts (no inherited
-conversation, reviewers under `.agents/roles/shared-checkout.md`, async
-notifications vs foreground waits, no parent polling) and require a current
-handoff at `<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions,
-reviewer IDs/heads, verification, PR URL/head and remaining work). Fix workers
-and retrospective children follow the same ownership boundary and usage rules
+delegation facts (no inherited conversation, reviewers under
+`.agents/roles/shared-checkout.md`, async notifications vs foreground waits, no
+parent polling beyond the start check) and require a current handoff at
+`<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions, reviewer
+IDs/heads, verification, PR URL/head and remaining work). Fix workers and
+retrospective children follow the same ownership boundary and usage rules
 (`run-summary.md`).
 
 ## Task

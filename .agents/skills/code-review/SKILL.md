@@ -68,8 +68,8 @@ not post, change code, merge or message other people as part of reviewing.
    `/tmp`:
    - Editor or public site: `cd apps/<editor|public-site> && ./node_modules/.bin/vitest related --run <files> --no-cache --fsModuleCachePath /tmp/<dir>`.
      Run binaries from `./node_modules/.bin/`, never through pnpm (`pnpm exec`
-     or a `pnpm <script>`), which can reinstall the checkout's `node_modules`
-     under the agent that shares it.
+     or a `pnpm <script>`), which can reinstall the `node_modules` others are
+     using.
    - API: `cd apps/api && uv run --locked pytest -o cache_dir=/tmp/pytest-cache <test_file>`
      (only when no database container or repo write is needed).
 

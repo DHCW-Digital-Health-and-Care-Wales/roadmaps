@@ -40,7 +40,7 @@ onto the current base (`pull-requests.md`, _Update a branch_), finish the
 checks `validation.md` sets for that head before round 1, and
 only then pin the SHAs, or the base-to-head diff shows work that merged
 meanwhile as a revert. Include the user requirements and record, base/head
-SHAs, the diff command, relevant verification results, PR metadata the reviewer
+SHAs, the review copy's path (_Dispatch_ step 1), the diff command, relevant verification results, PR metadata the reviewer
 cannot fetch itself, and the authoritative skill path. Split extra reading
 pointers per root `AGENTS.md`. Omit the implementation conversation and claimed
 verdict. A reviewer must inspect requirements and surrounding code before
@@ -94,12 +94,14 @@ waits on another.
 Where the runtime offers asynchronous delegation with completion
 notifications, use this lifecycle at every nesting level:
 
-1. Start each worker with a complete Worker contract, sharing the current
-   checkout for read-only reviews; request a separate checkout only when one is
-   authorized. Until every reviewer sharing the checkout has reported, a
-   re-check or final fresh pass included, leave the checkout's files as found:
-   a reviewer reads them beside the pinned diff, so a fix, or a break made to
-   red-check a test, is what it reviews. A child receives its brief, not your history.
+1. Start each worker with a complete Worker contract; request a separate
+   checkout for a writer only when one is authorized. Reviewers never read
+   yours: `scripts/agent/review-checkout.sh <head>` makes a copy at the pinned
+   head and prints its path, the directory every reviewer of that head works
+   in, re-checks and a final fresh pass included. So fix each reviewer's
+   findings as its report arrives. Once the last has reported, remove the copy
+   (`--remove <head>`), and only then pin the next round's head. A child
+   receives its brief, not your history.
 2. Save each worker's task identifier, link, assigned lane, model and pinned
    head in the task handoff. Follow any instructions the tool returns.
 3. After independent work is exhausted, save pending tasks and end the turn;

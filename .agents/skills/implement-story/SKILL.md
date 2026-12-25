@@ -202,8 +202,8 @@ Read `references/pull-requests.md`. Pin the base and head SHAs and dispatch
 **a separate reviewer with fresh context per review**, using the skills,
 lanes, rounds and runtimes in `references/delegation.md`. Supply requirements
 and evidence. Leave the implementer's self-assessment out of the brief.
-Reviewers inspect their own relevant callers and rules and leave the shared
-checkout unchanged. Keep their reports separate. Challenge findings before
+Reviewers inspect their own relevant callers and rules in the review copy,
+which they leave unchanged. Keep their reports separate. Challenge findings before
 acting on them: a reviewer's
 feedback is input, not an order — especially requests to add tests or handle
 defensive corner cases. Decline (with a one-line reason in the PR's Review

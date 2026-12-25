@@ -120,7 +120,7 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    existing checkout, with a complete brief; run it asynchronously when the
    runtime offers async delegation with completion notifications, otherwise
    in the foreground. It implements, verifies, starts fresh independent
-   reviewer grandchildren, waits for them, fixes findings and opens the
+   reviewer grandchildren, fixes their findings as each reports and opens the
    reviewed PR. The delegation reference owns reviewer re-check rounds.
 2. Save returned IDs/link and pending state. If the runtime can schedule a
    wake-up for this session, such as a recurring task that posts to it, set

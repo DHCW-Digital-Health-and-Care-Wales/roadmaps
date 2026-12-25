@@ -10,8 +10,8 @@ its weight. Check for duplicated logic, cloned files and over-expanded tests.
 Tell me what we could delete, inline or collapse without losing behaviour we
 need or confidence that matters. Use `docs/operations/testing-standards-slim.md`
 to judge which tests earn their keep. Check a proposed merge or deletion against
-its callers and tests, running it only in a copy under `/tmp` (or say what you
-didn't run).
+its callers and tests, running it only in a scratch copy of your own (or say what
+you didn't run).
 
 Leave the work untouched. Recommend the largest safe cuts first, explain
 why they're safe and grade each by `docs/operations/finding-grades-slim.md`. If

@@ -11,15 +11,18 @@ set -euo pipefail
 
 # Short, since a reviewer's model may have to retype it.
 copies="${REVIEW_COPIES_DIR:-/tmp/review}"
+# What a copy's name looks like: the first nine digits of a commit.
+printf -v copy_name '[0-9a-f]%.0s' {1..9}
 
 usage() {
   cat <<'USAGE'
 Usage: scripts/agent/review-checkout.sh <commit>
        scripts/agent/review-checkout.sh --remove <commit>
 
-Makes a copy of the repository at <commit>, dependencies installed, and prints its path,
-/tmp/review/<commit's first nine digits>. Give a round's reviewers one copy between them,
-and remove it once the last has finished. Making a copy also clears any over a day old.
+Makes a copy of the repository at <commit>, pnpm dependencies installed, and prints its
+path, /tmp/review/<commit's first nine digits>. Give a round's reviewers one copy between
+them, and remove it once the last has finished. Making a copy also clears any over a day
+old.
 
 REVIEW_COPIES_DIR sets another directory than /tmp/review. Exits 2 on a bad argument, and
 1 when the copy already exists, cannot be made or, for --remove, is not there.
@@ -51,21 +54,26 @@ root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 sha="$(git -C "$root" rev-parse --verify --quiet --end-of-options "$1^{commit}")" ||
   fail "not a commit in this repository: $1" 2
 copy="$copies/${sha:0:9}"
+# Written last, inside .git so that the copy's status stays clean.
+ready="$copy/.git/review-ready"
+
+[ "$remove" = false ] || [ -d "$copy" ] || fail "no copy at $copy"
+(umask 077 && mkdir -p -- "$copies")
+# Copies in it are deleted, so it must be ours alone.
+[ -O "$copies" ] && [ ! -L "$copies" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
 
 if [ "$remove" = true ]; then
-  [ -d "$copy" ] || fail "no copy at $copy"
   rm -rf -- "$copy"
   exit 0
 fi
 
-(umask 077 && mkdir -p -- "$copies")
-# Everything over a day old below it is deleted, so it must be ours alone.
-[ -O "$copies" ] && [ ! -L "$copies" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
 # rm says what it cannot clear, which is no reason to hold up a review.
-find "$copies" -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf -- {} + || true
+find "$copies" -mindepth 1 -maxdepth 1 -type d -name "$copy_name" -mmin +1440 -exec rm -rf -- {} + || true
 
-mkdir -- "$copy" 2>/dev/null ||
+[ ! -e "$ready" ] ||
   fail "$copy already exists: use it, or remove it with --remove once no reviewer is reading it"
+mkdir -- "$copy" ||
+  fail "$copy is unfinished, so give it to no reviewer: if no other run is still making it, remove it with --remove and run this again"
 # A copy that cannot be finished is not left for a reviewer to find.
 trap 'rm -rf -- "$copy"' EXIT
 trap 'exit 130' INT
@@ -77,5 +85,6 @@ git -C "$copy" checkout --quiet --detach "$sha"
 installed="$(cd "$copy" && pnpm install --frozen-lockfile --prefer-offline --ignore-scripts 2>&1)" ||
   fail "pnpm install failed in the copy: $installed"
 
+touch -- "$ready"
 trap - EXIT
 echo "$copy"

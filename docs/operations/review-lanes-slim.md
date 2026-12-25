@@ -1,25 +1,29 @@
 # Choose a change's reviews
 
-Get two independent Correctness reviews. For anything but documentation, add separate
-Quality and Bloat reviews.
+Get two independent Correctness reviews and, beyond documentation, separate Quality and
+Bloat reviews.
 
 Add Security when the change touches, or records a decision on:
 
 - sign-in, sessions, tokens, secrets, permissions or tenant access;
-- an API endpoint, a database grant or policy, or other handling of untrusted input;
+- an API endpoint, a database grant or policy, or other untrusted input;
 - browser protections, or personal data in logs;
-- infrastructure, what CI or a deploy runs and its permissions, or a new dependency;
-- agents' hooks, reviewers' independence, or the rules for merging.
+- infrastructure, what CI or a deploy runs and its permissions, or a new runtime
+  dependency;
+- agents' hooks or permissions, reviewers' independence or read-only limits, or the
+  rules for watching or merging.
 
-Rewording that changes no rule doesn't count, nor does tuning CI.
+Tuning CI doesn't count, nor does rewording that changes no rule.
 
-A small change needs fewer. Count added plus removed lines:
+A small change, counting added plus removed lines, needs only:
 
-- **Documentation or backlog, under 60 lines, recording no new decision**: one
-  Correctness review and no recheck.
-- **A code fix, under 100 lines of product code**: one Correctness review by
-  reviewer B and one Quality review, so that two models read it.
+- **Documentation, under 60 lines, no new decision**: one Correctness review, no recheck.
+- **A code fix, under 100 lines of product code**: Correctness by reviewer B and
+  Quality, so two models read it.
 
-Give the full set to any change that needs Security, that touches a migration,
-infrastructure, CI or dependencies, or that edits an ADR, a threat model or an agent
-guide, whatever its size, and to one that review fixes take past its limit.
+Never cut the reviews of a change that needs Security; touches a migration,
+infrastructure, CI or a dependency; edits an ADR, threat model or agent instructions
+(`AGENTS.md`, `.agents/`, `.claude/`, `docs/operations/`); or outgrows its limit.
+
+Say in the briefs and the PR when you cut reviews, or skipped Security for rewording,
+so a reviewer can object.

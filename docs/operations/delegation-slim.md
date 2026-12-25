@@ -4,15 +4,14 @@ Give each worker an outcome, context and scope. Use `.agents/lanes.md` for roles
 and models. Name the slim skill or guide in every brief and handoff, including
 rechecks. Keep one writer per file and a shared handoff for successor sessions.
 
-Get the reviews `docs/operations/review-lanes-slim.md` sets. Give fresh, read-only
-reviewers the requirements, evidence and same fixed base and head, to read in the
-copy `scripts/agent/review-checkout.sh <head>` makes. Fix findings as each report
-arrives. After the last, remove the copy (`--remove <head>`) and start any Round 2.
+Get the reviews in `review-lanes-slim.md`. Give fresh, read-only reviewers
+the requirements, evidence, fixed base and head, and the copy
+`scripts/agent/review-checkout.sh <head>` makes. Fix findings as reports arrive. After
+the last, `--remove` the copy and start Round 2.
 
 Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
-that reviewer raised a finding above P3/nit in Round 1. For Bloat, run it only
-if cuts it raised above P3 were applied, or rework added new modules or test
-suites.
+that reviewer raised a finding above P3. For Bloat, run it only if cuts it raised
+above P3 were applied, or rework added modules or test suites.
 
 If a fix changes runtime behaviour, add **one final fresh pass** over the whole
 diff in the owning lane, plus Security if a security control changed. Allow

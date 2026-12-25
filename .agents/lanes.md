@@ -27,7 +27,7 @@ Start each lane on its own model, whatever yours is:
   table names none), with the model and effort set explicitly;
 - otherwise through a cross-provider delegation tool, with the provider, model
   and effort set explicitly and the role brief's path in the brief, since the
-  child reads the shared checkout but receives none of your runtime's agent
+  child reads the repository but receives none of your runtime's agent
   definitions.
 
 A role name alone does not select a model or its effort. Pass

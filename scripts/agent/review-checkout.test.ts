@@ -22,7 +22,7 @@ import {
 /**
  * Drives a copy of `review-checkout.sh` in a scratch repository of two commits, with
  * `pnpm` stubbed to record where it ran: what a review round reads stays at its commit,
- * and only the copies the script made are ever deleted.
+ * and only copies of a commit are ever deleted.
  */
 const SCRIPT = join("scripts", "agent", "review-checkout.sh")
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -106,8 +106,18 @@ describe("review-checkout.sh", () => {
 
     const { code, stderr } = await reviewCheckout(head)
     expect(code).toBe(1)
-    expect(stderr).toContain("already exists")
+    expect(stderr).toContain("already exists: use it")
     expect(existsSync(kept)).toBe(true)
+  })
+
+  it("does not offer a copy that is still being made", async () => {
+    // A second run, started while the first installs, whose output the first reports.
+    writeStub(s.bin, "pnpm", `exec "${join(repo, SCRIPT)}" ${head}\n`)
+
+    const { code, stderr } = await reviewCheckout(head)
+    expect(code).toBe(1)
+    expect(stderr).toContain("is unfinished")
+    expect(stderr).not.toContain("use it")
   })
 
   it("leaves nothing behind when the dependencies cannot be installed", async () => {
@@ -119,8 +129,8 @@ describe("review-checkout.sh", () => {
     expect(readdirSync(copies)).toEqual([])
   })
 
-  it("clears copies left for over a day, keeping newer ones", async () => {
-    const daysOld = { stale: 1.1, recent: 0.9 }
+  it("clears copies left for over a day, and nothing else", async () => {
+    const daysOld = { "0123456ab": 1.1, "0123456cd": 0.9, "old-notes": 3 }
     for (const [name, days] of Object.entries(daysOld)) {
       const copy = join(copies, name)
       mkdirSync(copy, { recursive: true })
@@ -130,7 +140,7 @@ describe("review-checkout.sh", () => {
 
     expect((await reviewCheckout(head)).code).toBe(0)
     expect(readdirSync(copies).sort()).toEqual(
-      [head.slice(0, 9), "recent"].sort(),
+      [head.slice(0, 9), "0123456cd", "old-notes"].sort(),
     )
   })
 

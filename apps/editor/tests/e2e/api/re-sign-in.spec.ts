@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test"
 
+import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { GARETH } from "./fixtures/fake-api"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
@@ -38,9 +39,8 @@ async function expiredTab(page: Page) {
 
 /** Signs in again from the account menu: in a new tab, which says so once done. */
 async function signInAgainInNewTab(page: Page, context: BrowserContext) {
-  await accountTrigger(page).click()
   const opened = context.waitForEvent("page")
-  await page.getByRole("menuitem", { name: /^Sign in again/ }).click()
+  await chooseFromAccountMenu(page, "Sign in again")
   const tab = await opened
   await expect(tab).toHaveURL(/#\/sign-in\?returnTo=%2Fauth%2Fsigned-in$/)
   await tab

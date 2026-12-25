@@ -19,7 +19,8 @@ import {
   withRoadmapIndex,
 } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
-import { type Language, useLanguage } from "./fixtures/look"
+import { type Language, switchLanguage, useLanguage } from "./fixtures/look"
+import { chooseFromMenu } from "./fixtures/moved-items"
 import {
   goToList,
   moreButton,
@@ -439,10 +440,7 @@ test.describe("editing a roadmap (STY-025)", () => {
     }
     await confirm()
     await confirmPublish(page)
-    await main
-      .getByRole("button", { name: "Move Card awaiting release", exact: true })
-      .click()
-    await page.getByRole("menuitem", { name: "To the top" }).click()
+    await chooseFromMenu(page, "Card awaiting release", "To the top")
     sheets.coLead("ProductA", "Card being explored", "Horizon", "Now")
 
     const dialog = await confirm()
@@ -581,8 +579,7 @@ test.describe("the shell", () => {
     await expect(roadmapCards(page)).toHaveCount(3)
     await expectStructure(header, "header-connected.aria.yml")
 
-    await page.getByRole("button", { name: "Language English" }).click()
-    await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+    await switchLanguage(page, "cy")
     await expect(header.getByRole("status")).toHaveText(
       "Wedi cysylltu â Google",
     )

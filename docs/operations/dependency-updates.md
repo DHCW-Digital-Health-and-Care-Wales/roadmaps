@@ -1,0 +1,67 @@
+# Dependency updates
+
+How to answer a vulnerability the audit finds, and how to land Dependabot's pull
+requests.
+
+## Answer an audit finding
+
+The **Dependency audit** (`.github/workflows/dependency-audit.yml`) checks every lockfile
+and both images daily, and lists what it finds by public advisory ID on one issue,
+_Dependency audit: known vulnerabilities to answer_. Answer each on the day it appears:
+
+1. Find where it is. The audit's latest run names the package, as `scripts/ci/osv-scan.sh`
+   does here for the lockfiles.
+2. Take the fix if you can, and check it with the same script. For a package another one
+   pins, use an override in `pnpm-workspace.yaml`.
+3. **If the fix is less than a week old, add a dated ignore entry the same day.** pnpm's
+   `minimumReleaseAge` and uv's `exclude-newer` refuse a version until then, so nothing
+   else clears the finding. Do the same for a base image not yet rebuilt with the fix, or
+   for a finding with no fix.
+
+   | Found in   | Add it to           | Set                                                                                                    |
+   | ---------- | ------------------- | ------------------------------------------------------------------------------------------------------ |
+   | A lockfile | `osv-scanner.toml`  | `id`, `reason`, and `effectiveUntil` a day or two after the fix turns a week old                       |
+   | An image   | `.trivyignore.yaml` | `id`, `purls`, `statement`, and `expired_at` about two weeks after the next monthly base image refresh |
+
+   Give the reason it can wait, the version that fixes it and the date that version turns
+   a week old. If the vulnerability can be exploited here, don't wait: take the young
+   version through `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
+
+4. When the entry runs out the audit lists the advisory again. Take the fix and remove the
+   entry.
+
+A pull request's image scan is answered the same way. Pushing the fix or the entry to
+`main` runs the audit again, which updates the issue and closes it when nothing is left, so
+never close it by hand. The repository is public: keep an account of how a finding could be
+used against us out of the issue, the entry and the pull request.
+
+The audit's run fails only when it could not scan, or when it found a secret in an image.
+
+## Land Dependabot's pull requests
+
+Dependabot raises one group of updates a month for each entry in `.github/dependabot.yml`,
+and all of them again whenever that file changes. Take the wave together, so CI runs once:
+
+1. Start a branch from `main` and merge each of Dependabot's branches into it. Settle a
+   conflict in `pnpm-lock.yaml` with `pnpm install`.
+2. Run `pnpm install`, then `pnpm repo:sync-pins`, and commit what it changes.
+3. Fix what the checks find and raise one pull request. Dependabot closes its own once
+   `main` has their versions.
+
+For one pull request alone, run step 2 on its branch and push.
+
+`pnpm repo:sync-pins` carries a bump to the copies Dependabot leaves behind, without which
+the lockstep tests in `build/` fail:
+
+| Dependabot bumps                                        | The script carries it to                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| An image in `infra/cloudbuild/step-images.compose.yaml` | Each Cloud Build step that runs it                                                              |
+| Terraform, in the same file                             | CI's download and its checksum (`scripts/ci/pinned-tools.sh`), and each `versions.tf`           |
+| PostgreSQL, in `apps/api/db/Dockerfile`                 | The step images' list and `dev`'s containers                                                    |
+| `@playwright/test`, in `pnpm-workspace.yaml`            | The E2E jobs' image in `ci.yml`                                                                 |
+| `dhcw-design-system`                                    | The generated CSS, which [its guide](../../packages/design-tokens/README.md) says how to review |
+| `@hey-api/openapi-ts`                                   | The API's generated types                                                                       |
+
+It takes the Playwright image's digest and Terraform's checksum from their publishers. A
+new `policy-check` image also needs the next bootstrap apply
+([step-image bumps](google-cloud-hosting.md)).

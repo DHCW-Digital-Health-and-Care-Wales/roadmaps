@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-24, CHO-080)
+- Date: 2026-11-10 (last amended 2026-12-25)
 
 ## Binding rules
 
-_Synced through: CHO-104 amendment, CHO-080 amendment; sections below are authoritative on conflict._
+_Synced through: Dependency audit amendment; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -48,11 +48,11 @@ _Synced through: CHO-104 amendment, CHO-080 amendment; sections below are author
   `pnpm/action-setup` + `actions/setup-node` (`pnpm install --frozen-lockfile`), Node
   from `.nvmrc` (Active LTS 26+, enforced by root `engines`), and pnpm
   `minimumReleaseAge` (one week, frozen installs included). Dependency review gates PRs
-  and manual runs via `ci-result`; `dependency-audit.yml` runs OSV-Scanner weekly and on
-  `main` pushes outside `ci-result`. `container-verify` Trivy-scans production/`dev`
-  images only on PRs or manual runs that can change them, so `main` image findings fail
-  `dependency-audit.yml` instead of blocking deploys (_STY-008_, _STY-097_, _CHO-031_,
-  _CHO-070_).
+  and manual runs via `ci-result`; `dependency-audit.yml` runs OSV-Scanner daily and on
+  `main` pushes that change its inputs, outside `ci-result`. `container-verify`
+  Trivy-scans production/`dev` images only on PRs or manual runs that can change them, so
+  `dependency-audit.yml` reports `main` image findings on its issue instead of blocking
+  deploys (_STY-008_, _STY-097_, _CHO-031_, _CHO-070_, _Dependency audit amendment_).
 - **Config and OAuth origin**: Public IDs (`VITE_GOOGLE_CLIENT_ID`,
   `VITE_GOOGLE_SPREADSHEET_ID`) live in `apps/editor/.env.production` (mirrored in
   `.env.example`), Zod-validated at startup; `.env`/`.env.local` are git-ignored, with
@@ -228,6 +228,12 @@ _Synced through: CHO-104 amendment, CHO-080 amendment; sections below are author
 - **The list-name cases run their readers' jobs**: `fixtures/list-names/`, which the
   editor's and the API's tests both read, runs those two apps' jobs, as
   `fixtures/short-names/` does (the CHO-072 amendment).
+
+### Dependency audit amendment
+
+- **The dependency audit runs daily and reports on an issue** (ADR-016's Dependency upkeep
+  amendments, 2026-12-25), over weekly and on each push to `main` with a failed run for
+  each finding. It still holds back no deploy.
 
 ## Consequences
 

@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, matchesGlob } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
+
+import { listRepositoryFiles } from "./markdown-helpers.ts"
 
 /**
  * main's ruleset requires one check, CI result, which passes unless a job it needs
@@ -37,12 +39,14 @@ interface Job {
   container?: { image?: string }
   defaults?: Defaults
   env?: Record<string, string>
+  permissions?: Record<string, string>
   outputs?: Record<string, string>
   steps?: Step[]
   "continue-on-error"?: boolean | string
 }
 interface Workflow {
   on: Record<string, unknown>
+  permissions?: Record<string, string>
   defaults?: Defaults
   env?: Record<string, string>
   jobs: Record<string, Job>
@@ -69,6 +73,7 @@ function termsOf(condition: string | undefined): string[] {
 }
 
 const workflow = parse(read(".github/workflows/ci.yml")) as Workflow
+const audit = parse(read(".github/workflows/dependency-audit.yml")) as Workflow
 const gate = workflow.jobs[GATE]
 const ruleset = JSON.parse(read(".github/rulesets/main.json")) as Ruleset
 
@@ -183,10 +188,10 @@ describe("ci.yml's E2E jobs", () => {
 /**
  * One script scans the images with Trivy (CHO-070 S4, D3; DEF-061 S1): CI's
  * container-verify job on a pull request or manual run that can change an image, after
- * the browser checks and whatever they did, and the dependency audit on each push to main
- * and weekly. Neither may swallow the script's exit status by `continue-on-error`, a
- * custom `shell`, a `working-directory`, `env`/`container` override, or shell syntax
- * wrapping or following the command.
+ * the browser checks and whatever they did, and the dependency audit. Neither may swallow
+ * the script's exit status by `continue-on-error`, a custom `shell`, a
+ * `working-directory`, `env`/`container` override, or shell syntax wrapping or following
+ * the command. `--advisories`, which passes a scan with findings, is the audit's alone.
  */
 describe("the images' Trivy scan", () => {
   const SCRIPT = "scripts/container/trivy-scan.sh"
@@ -198,6 +203,9 @@ describe("the images' Trivy scan", () => {
    */
   const DIRECT_SCAN =
     /^(?:\.\/)?scripts\/container\/trivy-scan\.sh(?:[ \t]+(?:"\$\{[A-Za-z_]\w*\}"|[A-Za-z0-9][\w.:/@-]*))+$/
+  /** The same, passing on its findings, which the audit's report job lists. */
+  const AUDIT_SCAN =
+    /^scripts\/container\/trivy-scan\.sh --advisories "\$\{RUNNER_TEMP\}\/advisories" "\$\{IMAGE\}" "\$\{DEV_TOOLS_IMAGE\}"$/
   /** Env keys that can intercept bash startup, script lookup or Trivy's own flags. */
   const SCAN_ENV_OVERRIDE = /^(?:BASH_ENV|ENV|PATH|TRIVY_.*)$/i
 
@@ -221,6 +229,7 @@ describe("the images' Trivy scan", () => {
     wf: Workflow,
     job: Job,
     step: Step,
+    command = DIRECT_SCAN,
   ): void {
     const label = step.name ?? "(unnamed step)"
     expect(
@@ -264,7 +273,7 @@ describe("the images' Trivy scan", () => {
     expect(
       step.run?.trim() ?? "",
       `${label} must invoke ${SCRIPT} as a single command so its exit status reaches the step`,
-    ).toMatch(DIRECT_SCAN)
+    ).toMatch(command)
   }
 
   it("runs on a pull request or manual run that can change an image, in container-verify", () => {
@@ -294,16 +303,12 @@ describe("the images' Trivy scan", () => {
     assertExitStatusReachesStep(workflow, job, step)
   })
 
-  it("runs on each push to main and weekly in the dependency audit", () => {
-    const audit = parse(
-      read(".github/workflows/dependency-audit.yml"),
-    ) as Workflow
-    expect(audit.on.push).toEqual({ branches: ["main"] })
-    expect(audit.on.schedule).toBeDefined()
+  it("runs in the dependency audit, which passes on what it finds", () => {
     const { job, step } = theScan(audit.jobs)
+    expect(job).toBe(audit.jobs.trivy)
     expect(job.if).toBeUndefined()
     expect(step.if).toBeUndefined()
-    assertExitStatusReachesStep(audit, job, step)
+    assertExitStatusReachesStep(audit, job, step, AUDIT_SCAN)
   })
 
   const validScanStep = (): { wf: Workflow; job: Job; step: Step } => ({
@@ -420,5 +425,76 @@ describe("product-roadmaps' ruleset", () => {
         (rule) => rule.type !== "required_status_checks",
       ),
     })
+  })
+})
+
+/**
+ * The dependency audit passes whatever it finds, so a finding that never reached the
+ * report job, or a lockfile whose change no longer ran it, would go unnoticed.
+ */
+describe("the dependency audit", () => {
+  it("runs daily, and on a push to main that changes what it audits or runs", () => {
+    const { schedule, push } = audit.on as {
+      schedule: { cron: string }[]
+      push: { branches: string[]; paths: string[] }
+    }
+    expect(schedule).toEqual([
+      { cron: expect.stringMatching(/^\d+ \d+ \* \* \*$/) as string },
+    ])
+    expect(push.branches).toEqual(["main"])
+
+    const scripts = Object.values(audit.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .flatMap((step) => step.run?.match(/scripts\/\S+\.sh/g) ?? [])
+    const inputs = [
+      ...listRepositoryFiles().filter((path) =>
+        /(?:^|\/)(?:[^/]*[-.]lock(?:\.ya?ml|\.json)?|[^/]*Dockerfile[^/]*|\.dockerignore)$/.test(
+          path,
+        ),
+      ),
+      ...scripts,
+      "scripts/ci/pinned-tools.sh",
+      "osv-scanner.toml",
+      ".trivyignore.yaml",
+      ".github/workflows/dependency-audit.yml",
+    ]
+    expect(
+      inputs.filter(
+        (path) => !push.paths.some((glob) => matchesGlob(path, glob)),
+      ),
+    ).toEqual([])
+  })
+
+  it("reports what both scans of main found", () => {
+    const report = audit.jobs.report
+    const scans = [report?.needs ?? []].flat()
+
+    expect(scans.toSorted()).toEqual(["osv-scanner", "trivy"])
+    // GitHub's implicit success(): a scan that could not run reports nothing.
+    expect(report?.if).toBe("github.ref == 'refs/heads/main'")
+    const step = report?.steps?.at(-1)
+    expect(step?.run).toBe(
+      'echo "${LOCKFILES} ${IMAGES}" | scripts/ci/report-advisories.sh',
+    )
+    const passedOn = Object.values(step?.env ?? {})
+    for (const scan of scans) {
+      expect(passedOn).toContain(`\${{ needs.${scan}.outputs.advisories }}`)
+      expect(audit.jobs[scan]?.outputs).toEqual({
+        advisories: "${{ steps.found.outputs.advisories }}",
+      })
+      expect(audit.jobs[scan]?.steps?.at(-1)).toMatchObject({
+        id: "found",
+        run: `echo "advisories=$(paste -sd ' ' "\${RUNNER_TEMP}/advisories")" >> "\${GITHUB_OUTPUT}"`,
+      })
+    }
+  })
+
+  it("lets only the report job write", () => {
+    const writers = Object.entries(audit.jobs)
+      .filter(([, job]) => job.permissions)
+      .map(([name, job]) => [name, job.permissions])
+
+    expect(audit.permissions).toEqual({ contents: "read" })
+    expect(writers).toEqual([["report", { contents: "read", issues: "write" }]])
   })
 })

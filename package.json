@@ -75,6 +75,7 @@
     "repo:test": "vitest run",
     "repo:shellcheck": "scripts/ci/shellcheck.sh",
     "repo:python:lint": "uv run --locked --project apps/api ruff format --check scripts/container infra && uv run --locked --project apps/api ruff check scripts/container infra",
+    "repo:sync-pins": "node scripts/deps/sync-pins.ts && pnpm design-tokens:generate && pnpm api-types:generate",
     "repo:duplication": "jscpd .",
     "repo:duplication:update": "jscpd --update-baseline . && prettier --write .jscpd-baseline.json",
     "typecheck": "pnpm repo:typecheck && pnpm -r typecheck",

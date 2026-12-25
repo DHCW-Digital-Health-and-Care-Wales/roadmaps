@@ -6,7 +6,10 @@
 # uv's exclude-newer does for the API's (apps/api/pyproject.toml).
 # The cooldown does not hold back Dependabot's security updates, a repository setting
 # that is on (CHO-031 S5), but pnpm's minimumReleaseAge does: a security update younger
-# than a week fails CI's install until its versions are excluded there.
+# than a week fails CI's install. docs/operations/dependency-updates.md says how to answer
+# one, and how to land a month's pull requests: `pnpm repo:sync-pins` carries a bump to the
+# copies Dependabot cannot see.
+# GitHub runs every entry again whenever this file changes, so batch its edits.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -29,8 +32,8 @@ updates:
     groups:
       pnpm:
         patterns: ["*"]
-        # Separate PRs: Playwright needs new E2E images; API types and DHCW
-        # need regeneration (pnpm api-types:generate, pnpm design-tokens:generate).
+        # Separate PRs: each needs `pnpm repo:sync-pins`, for the E2E image or to
+        # generate files again.
         exclude-patterns:
           - "@playwright/test"
           - "@hey-api/openapi-ts"
@@ -63,8 +66,8 @@ updates:
   # The API's database image's base, pinned by digest in apps/api/db/Dockerfile, from
   # which apps/api/compose.yaml builds the database CI's API and full-stack jobs start as
   # pnpm api:test does locally, so this entry's pull request is the whole base-image
-  # update. It does not bump that file's plpgsql_check pin, whose comment says how
-  # (CHO-064).
+  # update once `pnpm repo:sync-pins` has carried it to dev's PostgreSQL. It does not bump
+  # that file's plpgsql_check pin, whose comment says how (CHO-064).
   - package-ecosystem: docker
     directory: /apps/api/db
     schedule:
@@ -96,39 +99,22 @@ updates:
       - dependency-name: jaegertracing/jaeger
         update-types: ["version-update:semver-major"]
 
-  # The `dev` tools image's bases, pinned by digest in apps/api/dev-tools.Dockerfile
-  # (STY-124): Python's and uv's, the production image's own, whose versions are
-  # decisions of their own, as below, so only each version's digest, and a patch
-  # release, is refreshed here.
+  # The production image's bases, pinned by digest in the root Dockerfile (STY-118 D7), and
+  # the `dev` tools image's in apps/api/dev-tools.Dockerfile (STY-124): Node's for the
+  # editor's build, and Python's and uv's, which the two share, so one entry and one group
+  # move both files in one pull request. Their versions are decisions of their own (.nvmrc,
+  # apps/api/pyproject.toml's Python and uv ranges), so only each version's digest, and a
+  # patch release, is refreshed here.
   - package-ecosystem: docker
-    directory: /apps/api
+    directories:
+      - /
+      - /apps/api
     schedule:
       interval: monthly
     cooldown:
       default-days: 7
     groups:
-      dev-tools-image:
-        patterns: ["*"]
-    ignore:
-      - dependency-name: python
-        update-types:
-          ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "*astral-sh/uv"
-        update-types:
-          ["version-update:semver-major", "version-update:semver-minor"]
-
-  # The production image's bases, pinned by digest in the root Dockerfile (STY-118 D7):
-  # Node's for the editor's build, Python's for the API and uv's for its install. Their
-  # versions are decisions of their own (.nvmrc, apps/api/pyproject.toml's Python and
-  # uv ranges), so only each version's digest, and a patch release, is refreshed here.
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 7
-    groups:
-      production-image:
+      images:
         patterns: ["*"]
     ignore:
       - dependency-name: node
@@ -146,18 +132,11 @@ updates:
   # its committed lock file (STY-119 D31). A bump changes both in each directory, and CI's
   # Infrastructure job checks every one of them.
   - package-ecosystem: terraform
+    # Every directory below infra/, those without Terraform skipped, so a new stack or
+    # module needs no edit here. Dependabot expands it with Ruby's Dir.glob, in which only
+    # `**/` descends: `/infra/**` would stop one level down.
     directories:
-      - /infra/bootstrap
-      - /infra/bootstrap-env
-      - /infra/dns
-      - /infra/envs/dev
-      - /infra/envs/pre-prod
-      - /infra/modules/artifact-registry
-      - /infra/modules/cloud-run-service
-      - /infra/modules/dns-zone
-      - /infra/modules/edge
-      - /infra/modules/org-policies
-      - /infra/modules/platform-operator
+      - /infra/**/*
     schedule:
       interval: monthly
     cooldown:
@@ -168,9 +147,10 @@ updates:
 
   # The Cloud Build pipeline's step images and dev's stock images, pinned by tag and
   # digest in infra/cloudbuild/step-images.compose.yaml (STY-119 D31).
-  # build/infra-step-images.test.ts fails this entry's pull request until each image also
-  # changes where it is used, and a bump to policy-check's takes effect only on the next
-  # bootstrap apply (docs/operations/google-cloud-hosting.md).
+  # `pnpm repo:sync-pins` carries each bump to where the image is used, without which
+  # build/infra-step-images.test.ts fails this entry's pull request, and a bump to
+  # policy-check's takes effect only on the next bootstrap apply
+  # (docs/operations/google-cloud-hosting.md).
   - package-ecosystem: docker-compose
     directory: /infra/cloudbuild
     schedule:
@@ -180,11 +160,10 @@ updates:
     groups:
       cloud-build:
         patterns: ["*"]
-    # PostgreSQL's and Python's versions are decisions of their own (ADR-015, ADR-017),
-    # and Terraform's moves with scripts/ci/pinned-tools.sh.
+    # PostgreSQL's bump comes from apps/api/db/Dockerfile's entry, above. Python's and
+    # Terraform's versions are decisions of their own (ADR-017, each stack's versions.tf).
     ignore:
       - dependency-name: postgres
-        update-types: ["version-update:semver-major"]
       - dependency-name: python
         update-types:
           ["version-update:semver-major", "version-update:semver-minor"]

@@ -212,11 +212,10 @@ jobs:
     timeout-minutes: 20
     # Playwright's image holds the Chromium and the system packages of one Playwright
     # version, so the job installs neither and waits on no apt mirror (CHO-029). Pinned by
-    # digest, like the actions. A bump of @playwright/test changes the tag and digest
-    # here and in site-e2e: the check below fails the job, naming the version, when the
-    # image lacks its Chromium, before the build and the tests would fail on it. Find the
-    # digest with:
-    # docker pull mcr.microsoft.com/playwright:v<version>-noble
+    # digest, like the actions. `pnpm repo:sync-pins` carries a bump of @playwright/test
+    # to the tag and digest here and in site-e2e: the check below fails the job, naming
+    # the version, when the image lacks its Chromium, before the build and the tests would
+    # fail on it.
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       # Playwright's guidance for Chromium in a container: share the host's IPC

@@ -3,10 +3,11 @@
 # SHA-256 and checked before it runs: Trivy (scripts/container/trivy-scan.sh, CHO-070 D3),
 # Terraform and TFLint with its Google ruleset (infra/ci/verify.sh, STY-119 D23),
 # actionlint (ci.yml's Repository job), ShellCheck (scripts/ci/shellcheck.sh) and
-# OSV-Scanner (dependency-audit.yml).
+# OSV-Scanner (scripts/ci/osv-scan.sh).
 # Source it, then call install_<tool> <directory>. Dependabot cannot bump these: a bump
-# changes the version and checksum here, and Terraform's also changes infra-apply's step
-# image (build/infra-step-images.test.ts holds the two to one version).
+# changes the version and checksum here, but for Terraform's, which `pnpm repo:sync-pins`
+# takes from infra-apply's step image (build/infra-step-images.test.ts holds the two to
+# one version).
 #
 # Each download is kept in ROADMAPS_TOOL_CACHE (by default
 # ${XDG_CACHE_HOME:-~/.cache}/roadmaps/pinned-tools) under its checksum, so a later run,

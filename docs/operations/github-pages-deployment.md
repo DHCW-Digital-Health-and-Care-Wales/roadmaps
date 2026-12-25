@@ -46,12 +46,12 @@ changes ──┤                            │
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a
   version with a known vulnerability. A
-  vulnerability disclosed later in a merged dependency is found by the weekly
+  vulnerability disclosed later in a merged dependency is found by the daily
   **Dependency audit** (`.github/workflows/dependency-audit.yml`), an OSV-Scanner run
   over every lockfile and a Trivy scan of the production and `dev` tools images, also
-  on each push to `main`; it is outside the gate, so a finding there fails its own run
-  but blocks no merge or deploy. A finding accepted for a while goes in
-  `osv-scanner.toml` or `.trivyignore.yaml`, with its reason and an expiry.
+  on a push to `main` that changes either; it is outside the gate, so a finding goes on
+  an issue and blocks no merge or deploy
+  ([how to answer one](dependency-updates.md#answer-an-audit-finding)).
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published
   less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`) unless
   `minimumReleaseAgeExclude` lists that exact version. Younger security updates
@@ -68,9 +68,8 @@ changes ──┤                            │
   apps take `@playwright/test` from the catalog in `pnpm-workspace.yaml`, and a test
   holds the two jobs to one image. A
   `@playwright/test` bump changes the image tag and digest in `ci.yml` with it
-  (`docker pull mcr.microsoft.com/playwright:v<version>-noble` prints the digest); the job's
-  check step fails with that instruction when the image lacks the Chromium the installed
-  Playwright needs.
+  (`pnpm repo:sync-pins`); the job's check step fails when the image lacks the Chromium the
+  installed Playwright needs.
 - `deploy` runs only after `ci-result` and `editor-verify` pass, and only for pushes to
   `main`. Its condition names their results, with `!cancelled()`: with no status
   function GitHub's implicit `success()` skips a job whenever one before it skipped, as

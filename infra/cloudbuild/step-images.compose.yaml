@@ -3,7 +3,8 @@
 # each by versioned tag and digest, so Dependabot's docker-compose ecosystem refreshes
 # them (.github/dependabot.yml, a week's cooldown; STY-119 D31). Nothing runs this file.
 # build/infra-step-images.test.ts fails unless each image here appears verbatim where it
-# is used and each one used appears here: a bump changes both in the same pull request.
+# is used and each one used appears here: `pnpm repo:sync-pins` carries a bump to each use,
+# and PostgreSQL's here from apps/api/db/Dockerfile, whose entry Dependabot bumps.
 # A bump to policy-check's image takes effect only when an operator next applies
 # infra/bootstrap/ (docs/operations/google-cloud-hosting.md). The placeholder is left out:
 # `deploy-dev` knows `dev` was never deployed by its exact digest, so a bump after the

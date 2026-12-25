@@ -5,7 +5,7 @@
 
 ## Binding rules
 
-_Synced through: Local check amendments; sections below are authoritative on conflict._
+_Synced through: Dependency upkeep amendments; sections below are authoritative on conflict._
 
 - **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
   (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
@@ -51,8 +51,9 @@ _Synced through: Local check amendments; sections below are authoritative on con
   plus fail-closed `image-deps` Trivy scans (`trivy-scan.sh`, image-changing PR/manual
   runs only); pushes to `main` and manual runs otherwise run all jobs.
   `dependency-audit.yml` runs OSV lockfile and Trivy production/`dev`-tools image scans
-  on `main` and weekly outside _CI result_ (_CI_, _STY-087_, _CHO-031_, _STY-092_,
-  _CHO-070_, _STY-158_).
+  daily, and on `main` pushes that change what they read, outside _CI result_; findings go
+  on one public issue as advisory IDs alone and fail no run (_CI_, _STY-087_, _CHO-031_,
+  _STY-092_, _CHO-070_, _STY-158_, _Dependency upkeep amendments_).
 - **Guides and E2E**: root `AGENTS.md` holds cross-repo rules and area routing; shared
   TypeScript/React rules live in `apps/typescript-react-conventions.md` (not an
   `AGENTS.md`, avoiding `apps/api/`); archived records are never rewritten. E2E stays
@@ -323,6 +324,30 @@ tooling_ stands.
   a repeat takes seconds. They can miss a lint error that only another file's change
   causes, so CI checks every file.
 - **The pre-push type checks run only when the push changes a file they read.**
+
+### Dependency upkeep amendments
+
+From the owner's review of where agents lost time (2026-12-25). These replace when the
+audit runs and how it reports in the CHO-031 and CHO-070 amendments; it stays a workflow
+of its own, outside _CI result_, that holds back no merge or deploy.
+
+- **`dependency-audit.yml` runs daily**, and on a push to `main` that changes a lockfile,
+  an image's Dockerfile or the audit's own inputs. Most vulnerabilities are disclosed with
+  no change here, so a daily run finds them sooner than a weekly one, and running it on
+  every push only repeated the same result.
+- **A finding goes on one issue assigned to the code owner, and fails no run.** A new
+  advisory adds one comment; one already listed says nothing more; an empty list closes
+  the issue. A failed run means the audit could not scan, or found a secret in an image.
+- **The issue names public advisory IDs only**, never a package, path or analysis, since
+  the repository is public. That tells a reader no more than scanning the public lockfiles
+  would. GitHub's private alerts were the alternative: Dependabot's do not cover the
+  images. `issues: write` belongs to the reporting job alone, which only handles IDs.
+- **A fix younger than `minimumReleaseAge` gets a dated ignore entry the same day**
+  (`docs/operations/dependency-updates.md`); its expiry puts the advisory back on the
+  issue.
+- **`pnpm repo:sync-pins` carries a Dependabot bump to its other copies**, run by whoever
+  lands the pull request. A workflow that pushed to Dependabot's branches would need write
+  access to the repository's contents.
 
 ## Consequences
 

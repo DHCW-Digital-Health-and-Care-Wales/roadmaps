@@ -19,7 +19,7 @@ import {
   withRoadmapIndex,
 } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
-import { type Language, useLanguage } from "./fixtures/look"
+import { type Language, switchLanguage, useLanguage } from "./fixtures/look"
 import { chooseFromMenu } from "./fixtures/moved-items"
 import {
   goToList,
@@ -579,8 +579,7 @@ test.describe("the shell", () => {
     await expect(roadmapCards(page)).toHaveCount(3)
     await expectStructure(header, "header-connected.aria.yml")
 
-    await page.getByRole("button", { name: "Language English" }).click()
-    await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+    await switchLanguage(page, "cy")
     await expect(header.getByRole("status")).toHaveText(
       "Wedi cysylltu â Google",
     )

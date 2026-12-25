@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-/** The harness this directory's script tests share. */
+/** The harness this folder's script tests share. */
 
 export interface Result {
   code: number | null

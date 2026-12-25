@@ -11,6 +11,9 @@ set -euo pipefail
 
 # Short, since a reviewer's model may have to retype it.
 copies="${REVIEW_COPIES_DIR:-/tmp/review}"
+# With a trailing slash, the check below for a link would follow it.
+shopt -s extglob
+copies="${copies%%+(/)}"
 # What a copy's name looks like: the first nine digits of a commit.
 printf -v copy_name '[0-9a-f]%.0s' {1..9}
 
@@ -58,7 +61,7 @@ copy="$copies/${sha:0:9}"
 [ "$remove" = false ] || [ -d "$copy" ] || fail "no copy at $copy"
 (umask 077 && mkdir -p -- "$copies")
 # Copies in it are deleted, so it must be ours alone.
-[ -O "$copies" ] && [ ! -L "${copies%/}" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
+[ -O "$copies" ] && [ ! -L "$copies" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
 
 if [ "$remove" = true ]; then
   rm -rf -- "$copy"

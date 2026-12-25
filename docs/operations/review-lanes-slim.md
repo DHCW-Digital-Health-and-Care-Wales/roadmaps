@@ -1,7 +1,7 @@
 # Choose a change's reviews
 
-Get two independent Correctness reviews and, beyond documentation, separate Quality
-and Bloat ones.
+Get two independent Correctness reviews and, beyond docs, separate Quality and Bloat
+ones.
 
 Add Security when a change touches, or records a decision on:
 
@@ -13,9 +13,10 @@ Add Security when a change touches, or records a decision on:
 - agents' hooks or permissions, reviewers' independence or read-only limits, or the
   rules for watching or merging.
 
-Tuning a CI timeout or cache, or rewording that changes no rule, doesn't count.
+Tuning a CI timeout or cache, or rewording but not changing an agent rule, doesn't
+count.
 
-Small changes (added and removed lines) need only:
+Small changes (lines added or removed) need only:
 
 - **Documentation, under 60 lines, no new decision**: one Correctness review, no recheck.
 - **Code fix, under 100 lines of product code**: Correctness by reviewer B and

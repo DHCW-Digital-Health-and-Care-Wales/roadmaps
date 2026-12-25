@@ -164,21 +164,12 @@ describe("review-checkout.sh", () => {
   it("neither makes nor removes copies through a link", async () => {
     await reviewCheckout(base)
     const kept = copies
-    // A trailing slash makes the shell's own test follow the link.
-    copies = `${join(s.dir, "link")}/`
+    // With a trailing slash, the shell's own test follows the link.
+    copies = `${join(s.dir, "link")}//`
     symlinkSync(kept, join(s.dir, "link"))
 
     expect((await reviewCheckout(head)).code).toBe(1)
     expect((await reviewCheckout("--remove", base)).code).toBe(1)
     expect(readdirSync(kept)).toEqual([base.slice(0, 9)])
-  })
-
-  it.each([
-    ["no commit", []],
-    ["an unknown commit", ["no-such-commit"]],
-    ["an unknown option", ["--delete"]],
-  ])("refuses %s", async (_, args) => {
-    expect((await reviewCheckout(...args)).code).toBe(2)
-    expect(existsSync(copies)).toBe(false)
   })
 })

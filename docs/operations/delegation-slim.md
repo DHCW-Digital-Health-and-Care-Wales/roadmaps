@@ -4,10 +4,10 @@ Give each worker an outcome, context and scope. Use `.agents/lanes.md` for roles
 and models. Name the slim skill or guide in every brief and handoff, including
 rechecks. Keep one writer per file and a shared handoff for successor sessions.
 
-Get the reviews in `review-lanes-slim.md`. Give fresh, read-only reviewers
-the requirements, evidence, fixed base and head, and the copy
+Get the reviews in `docs/operations/review-lanes-slim.md`. Give fresh, read-only
+reviewers requirements, evidence, fixed base and head, and the copy
 `scripts/agent/review-checkout.sh <head>` makes. Fix findings as reports arrive. After
-the last, `--remove` the copy and start Round 2.
+the last, `--remove` it and start Round 2.
 
 Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
 that reviewer raised a finding above P3. For Bloat, run it only if cuts it raised
@@ -22,7 +22,7 @@ final pass. Fix a P1 that is in scope and easy to undo, and bring me any other. 
 lesser finding only if that is cheap and local; otherwise decline it with a reason.
 
 A failed review or an unread part of the diff is not a pass: give it to a fresh
-reviewer in the same round. If none can take it, make the PR a draft.
+reviewer in the same round. If none can, make the PR a draft.
 
 When you're woken without a result, read the status of every worker you still wait
 for before ending the turn, and message any that stopped short to continue. One waiting

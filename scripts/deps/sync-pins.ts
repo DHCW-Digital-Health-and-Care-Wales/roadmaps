@@ -17,7 +17,11 @@ const CI_WORKFLOW = ".github/workflows/ci.yml"
 const IMAGE =
   /(?<![\w./-])(?<name>[a-z\d][\w./-]*):(?<tag>[\w.-]+)@sha256:[\da-f]{64}/g
 
-/** What the registries say, asked only when a version changed. */
+/** The E2E jobs' image, in ci.yml. */
+const PLAYWRIGHT_IMAGE =
+  /mcr\.microsoft\.com\/playwright:[\w.-]+@sha256:[\da-f]{64}/g
+
+/** What the registries say, asked only when a copy's version is not its source's. */
 export interface Registry {
   playwrightDigest: (tag: string) => Promise<string>
   terraformSha256: (version: string) => Promise<string>
@@ -126,14 +130,16 @@ export async function syncPins(
 
   const playwright = find(WORKSPACE, /^ {2}"@playwright\/test": ([\d.]+)$/m)
   const tag = `v${playwright}-noble`
-  if (!read(CI_WORKFLOW).includes(`/playwright:${tag}@`)) {
+  const jobImages = new Set(read(CI_WORKFLOW).match(PLAYWRIGHT_IMAGE))
+  const [jobImage = ""] = jobImages
+  if (jobImages.size !== 1 || !jobImage.includes(`:${tag}@`)) {
     const digest = await playwrightDigest(tag)
     if (!/^sha256:[\da-f]{64}$/.test(digest))
       throw new Error(`No digest for Playwright's image ${tag}`)
     rewrite(CI_WORKFLOW, (text) =>
       text.replace(
-        /(mcr\.microsoft\.com\/playwright):[\w.-]+@sha256:[\da-f]{64}/g,
-        `$1:${tag}@${digest}`,
+        PLAYWRIGHT_IMAGE,
+        `mcr.microsoft.com/playwright:${tag}@${digest}`,
       ),
     )
   }

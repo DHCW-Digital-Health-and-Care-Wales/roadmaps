@@ -59,7 +59,8 @@ build-backend = "uv_build"
 required-version = ">=0.13.4,<0.14"
 # A release younger than a week is never resolved, as pnpm's minimumReleaseAge holds
 # back the workspace's (pnpm-workspace.yaml), so a compromised one is usually found and
-# pulled first.
+# pulled first. docs/operations/dependency-updates.md says what to do when this blocks a
+# security fix.
 exclude-newer = "7 days"
 
 [tool.ruff]

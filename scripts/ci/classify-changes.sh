@@ -62,8 +62,7 @@ while IFS= read -r path || [ -n "$path" ]; do
     .agents/* | .claude/* | build/* | scripts/agent/*) ;;
     # The dependency audit's accepted findings: only dependency-audit.yml reads them.
     osv-scanner.toml) ;;
-    # Which updates Dependabot proposes: of the checks here, only build/'s tests read it, one
-    # of which holds every Terraform directory to it, so each new module changes it.
+    # Which updates Dependabot proposes: of the checks here, only build/'s tests read it.
     .github/dependabot.yml) ;;
     # The duplicate-code config and baseline: only the Repository job, which runs on
     # every pull request, reads them (CHO-135).

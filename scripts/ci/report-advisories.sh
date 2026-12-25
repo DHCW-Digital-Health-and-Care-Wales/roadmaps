@@ -39,7 +39,7 @@ EOF
 
 issue="$(gh api --method GET --paginate --slurp "$issues" \
   -f 'creator=github-actions[bot]' -f state=all -f per_page=100 |
-  jq --arg title "$TITLE" 'add // [] | map(select(.title == $title and .pull_request == null)) | max_by(.number) // empty')"
+  jq --arg title "$TITLE" 'add // [] | map(select(.title == $title and .user.login == "github-actions[bot]" and .pull_request == null)) | max_by(.number) // empty')"
 
 if [ -z "$issue" ]; then
   if [ -z "$found" ]; then

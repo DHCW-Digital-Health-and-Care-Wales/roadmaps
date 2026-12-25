@@ -13,8 +13,8 @@ import {
 /**
  * The audit's run passes whatever it finds, so this issue is the only thing that tells
  * anyone: a finding lost here, or hidden by a stranger's look-alike issue on this public
- * repository, is silent. `gh` is stubbed: a read answers from `issues`, filtered by the
- * creator asked for as GitHub does, and a write records its arguments.
+ * repository, is silent. `gh` is stubbed: a read answers with every one of `issues`,
+ * whoever opened it, and a write records its arguments.
  */
 const SCRIPT = join(import.meta.dirname, "report-advisories.sh")
 const TITLE = "Dependency audit: known vulnerabilities to answer"
@@ -89,10 +89,7 @@ beforeEach(() => {
     s.bin,
     "gh",
     `case "$*" in
-  *"--method GET"*)
-    creator=$(printf '%s\\n' "$@" | sed -n 's/^creator=//p')
-    jq --arg creator "$creator" '[map(select($creator == "" or .user.login == $creator))]' "${s.dir}/issues.json"
-    ;;
+  *"--method GET"*) jq '[.]' "${s.dir}/issues.json" ;;
   *) jq -cn '$ARGS.positional' --args -- "$@" >> "${writes}" ;;
 esac
 `,

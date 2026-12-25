@@ -55,4 +55,3 @@ _None yet._
 
 - Adding a CI job that queries external container registries for image creation dates (disproportionate for monthly bumps and brittle under registry rate limits).
 - Changing `apps/api/db/Dockerfile:14`'s `plpgsql_check` manual age instruction (it already checks PGDG's publication date directly).
-- Combining `.github/dependabot.yml`'s `/` and `/apps/api` Docker entries into one Dependabot group (check separately whether Dependabot's `directories` option supports distinct per-file `ignore` rules).

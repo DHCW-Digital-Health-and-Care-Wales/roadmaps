@@ -240,7 +240,7 @@ jobs:
             const { version } = require('@playwright/test/package.json');
             chromium.launch().then((browser) => browser.close()).catch((error) => {
               console.error(error.message);
-              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + '.');
+              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + ': run pnpm repo:sync-pins.');
               process.exit(1);
             });
           "
@@ -321,7 +321,7 @@ jobs:
             const { version } = require('@playwright/test/package.json');
             chromium.launch().then((browser) => browser.close()).catch((error) => {
               console.error(error.message);
-              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + '.');
+              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + ': run pnpm repo:sync-pins.');
               process.exit(1);
             });
           "
@@ -501,7 +501,7 @@ jobs:
   # `ROADMAPS_ENV=test` (CHO-070 D1), each on Docker's default bridge with its ports
   # published on 127.0.0.1 alone (apps/api/scripts/api.sh image-smoke, e2e-image;
   # CHO-097). Last, on a pull request or manual run that can change either image, it
-  # scans both with Trivy; a push to main, and the week's newly disclosed findings, are
+  # scans both with Trivy; what merges unscanned, and what is disclosed later, are
   # the dependency audit's (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs
   # when the editor or the API can be affected, the Dockerfiles and lockfiles included.
   container-verify:

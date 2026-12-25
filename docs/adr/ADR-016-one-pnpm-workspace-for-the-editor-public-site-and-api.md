@@ -334,10 +334,14 @@ of its own, outside _CI result_, that holds back no merge or deploy.
 - **`dependency-audit.yml` runs daily**, and on a push to `main` that changes a lockfile,
   an image's Dockerfile or the audit's own inputs. Most vulnerabilities are disclosed with
   no change here, so a daily run finds them sooner than a weekly one, and running it on
-  every push only repeated the same result.
+  every push only repeated the same result. A merge that changes only source therefore has
+  its image first scanned by the next daily run, no longer on merge as CHO-070 had it.
+  Such a merge can add a secret but no vulnerable package, and GitHub's secret scanning and
+  push protection look for secrets before then.
 - **A finding goes on one issue assigned to the code owner, and fails no run.** A new
   advisory adds one comment; one already listed says nothing more; an empty list closes
-  the issue. A failed run means the audit could not scan, or found a secret in an image.
+  the issue. A failed run means the audit could not scan, or found a secret in an image. It
+  leaves the issue as it was, so a scan that did not look never clears a finding.
 - **The issue names public advisory IDs only**, never a package, path or analysis, since
   the repository is public. That tells a reader no more than scanning the public lockfiles
   would. GitHub's private alerts were the alternative: Dependabot's do not cover the

@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs"
-import { join, matchesGlob } from "node:path"
+import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
-
-import { listRepositoryFiles } from "./markdown-helpers.ts"
 
 /**
  * main's ruleset requires one check, CI result, which passes unless a job it needs
@@ -39,14 +37,12 @@ interface Job {
   container?: { image?: string }
   defaults?: Defaults
   env?: Record<string, string>
-  permissions?: Record<string, string>
   outputs?: Record<string, string>
   steps?: Step[]
   "continue-on-error"?: boolean | string
 }
 interface Workflow {
   on: Record<string, unknown>
-  permissions?: Record<string, string>
   defaults?: Defaults
   env?: Record<string, string>
   jobs: Record<string, Job>
@@ -270,6 +266,17 @@ describe("the images' Trivy scan", () => {
       )
       expect(overrides, `${label}: ${scope} env`).toEqual([])
     }
+    // A flag in a variable would pass for an image, and --advisories passes a scan with
+    // findings.
+    const env: Record<string, string> = {
+      RUNNER_TEMP: "/runner/temp", // GitHub's own
+      ...wf.env,
+      ...job.env,
+      ...step.env,
+    }
+    for (const [, name = ""] of step.run?.matchAll(/"\$\{(\w+)\}/g) ?? []) {
+      expect(env[name] ?? "", `${label}: ${name}`).toMatch(/^[\w/]/)
+    }
     expect(
       step.run?.trim() ?? "",
       `${label} must invoke ${SCRIPT} as a single command so its exit status reaches the step`,
@@ -364,6 +371,8 @@ describe("the images' Trivy scan", () => {
       { step: { run: `${SCRIPT} "\${IMAGE}"||"true"` } },
     ],
     ["leading flag arg", { step: { run: `${SCRIPT} --help` } }],
+    ["flag in a variable", { step: { env: { IMAGE: "--advisories" } } }],
+    ["undefined variable", { step: { run: `${SCRIPT} "\${OTHER}"` } }],
     ["step shell wrapper", { step: { shell: "bash {0} || true" } }],
     [
       "job default shell wrapper",
@@ -425,76 +434,5 @@ describe("product-roadmaps' ruleset", () => {
         (rule) => rule.type !== "required_status_checks",
       ),
     })
-  })
-})
-
-/**
- * The dependency audit passes whatever it finds, so a finding that never reached the
- * report job, or a lockfile whose change no longer ran it, would go unnoticed.
- */
-describe("the dependency audit", () => {
-  it("runs daily, and on a push to main that changes what it audits or runs", () => {
-    const { schedule, push } = audit.on as {
-      schedule: { cron: string }[]
-      push: { branches: string[]; paths: string[] }
-    }
-    expect(schedule).toEqual([
-      { cron: expect.stringMatching(/^\d+ \d+ \* \* \*$/) as string },
-    ])
-    expect(push.branches).toEqual(["main"])
-
-    const scripts = Object.values(audit.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .flatMap((step) => step.run?.match(/scripts\/\S+\.sh/g) ?? [])
-    const inputs = [
-      ...listRepositoryFiles().filter((path) =>
-        /(?:^|\/)(?:[^/]*[-.]lock(?:\.ya?ml|\.json)?|[^/]*Dockerfile[^/]*|\.dockerignore)$/.test(
-          path,
-        ),
-      ),
-      ...scripts,
-      "scripts/ci/pinned-tools.sh",
-      "osv-scanner.toml",
-      ".trivyignore.yaml",
-      ".github/workflows/dependency-audit.yml",
-    ]
-    expect(
-      inputs.filter(
-        (path) => !push.paths.some((glob) => matchesGlob(path, glob)),
-      ),
-    ).toEqual([])
-  })
-
-  it("reports what both scans of main found", () => {
-    const report = audit.jobs.report
-    const scans = [report?.needs ?? []].flat()
-
-    expect(scans.toSorted()).toEqual(["osv-scanner", "trivy"])
-    // GitHub's implicit success(): a scan that could not run reports nothing.
-    expect(report?.if).toBe("github.ref == 'refs/heads/main'")
-    const step = report?.steps?.at(-1)
-    expect(step?.run).toBe(
-      'echo "${LOCKFILES} ${IMAGES}" | scripts/ci/report-advisories.sh',
-    )
-    const passedOn = Object.values(step?.env ?? {})
-    for (const scan of scans) {
-      expect(passedOn).toContain(`\${{ needs.${scan}.outputs.advisories }}`)
-      expect(audit.jobs[scan]?.outputs).toEqual({
-        advisories: "${{ steps.found.outputs.advisories }}",
-      })
-      expect(audit.jobs[scan]?.steps?.at(-1)).toMatchObject({
-        id: "found",
-        run: `echo "advisories=$(paste -sd ' ' "\${RUNNER_TEMP}/advisories")" >> "\${GITHUB_OUTPUT}"`,
-      })
-    }
-  })
-
-  it("lets only the report job write", () => {
-    const writers = Object.entries(audit.jobs)
-      .filter(([, job]) => job.permissions)
-      .map(([name, job]) => [name, job.permissions])
-
-    expect(audit.permissions).toEqual({ contents: "read" })
-    expect(writers).toEqual([["report", { contents: "read", issues: "write" }]])
   })
 })

@@ -13,10 +13,16 @@ _Dependency audit: known vulnerabilities to answer_. Answer each on the day it a
    does here for the lockfiles.
 2. Take the fix if you can, and check it with the same script. For a package another one
    pins, use an override in `pnpm-workspace.yaml`.
-3. **If the fix is less than a week old, add a dated ignore entry the same day.** pnpm's
-   `minimumReleaseAge` and uv's `exclude-newer` refuse a version until then, so nothing
-   else clears the finding. Do the same for a base image not yet rebuilt with the fix, or
-   for a finding with no fix.
+3. If the vulnerability can be exploited here, don't wait for the fix to turn a week old.
+   Take the young version as an exception, and remove the exception once it is a week old:
+   `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` for pnpm, or a date for the package
+   in `exclude-newer-package`, under `[tool.uv]` in `apps/api/pyproject.toml`, for uv. If
+   there is no fixed version to take, tell the owner privately the same day, with how to
+   remove or replace the package, and add no ignore entry.
+4. **If it can wait and the fix is less than a week old, add a dated ignore entry the same
+   day.** pnpm's `minimumReleaseAge` and uv's `exclude-newer` refuse a version until then,
+   so nothing else clears the finding. Do the same for a base image not yet rebuilt with
+   the fix, or when there is no fix yet.
 
    | Found in   | Add it to           | Set                                                                                                    |
    | ---------- | ------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -24,11 +30,10 @@ _Dependency audit: known vulnerabilities to answer_. Answer each on the day it a
    | An image   | `.trivyignore.yaml` | `id`, `purls`, `statement`, and `expired_at` about two weeks after the next monthly base image refresh |
 
    Give the reason it can wait, the version that fixes it and the date that version turns
-   a week old. If the vulnerability can be exploited here, don't wait: take the young
-   version through `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
+   a week old. With no fix, say so, and set the date at most 30 days ahead.
 
-4. When the entry runs out the audit lists the advisory again. Take the fix and remove the
-   entry.
+5. When the entry runs out the audit lists the advisory again. Take the fix and remove the
+   entry, or assess it afresh if there is still no fix.
 
 A pull request's image scan is answered the same way. Pushing the fix or the entry to
 `main` runs the audit again, which updates the issue and closes it when nothing is left, so
@@ -36,6 +41,8 @@ never close it by hand. The repository is public: keep an account of how a findi
 used against us out of the issue, the entry and the pull request.
 
 The audit's run fails only when it could not scan, or when it found a secret in an image.
+Clear a failed run the same day too: until then the issue gains no new finding from either
+scan.
 
 ## Land Dependabot's pull requests
 

@@ -20,6 +20,7 @@ import { syncPins } from "./sync-pins.ts"
  * reach fails here before a month's updates do.
  */
 const OLD_DIGEST = /@sha256:[\da-f]{64}/
+const PLAYWRIGHT_IMAGE = /mcr\.microsoft\.com\/playwright:v\d\S+/
 const DIGEST = `sha256:${"a".repeat(64)}`
 const SHA256 = "b".repeat(64)
 const TERRAFORM =
@@ -118,22 +119,28 @@ it("carries Terraform's version to its steps, CI's download and each stack's flo
   )
 })
 
-it("moves both E2E jobs to the Playwright image of the catalog's version", async () => {
-  bump(
-    "pnpm-workspace.yaml",
-    /"@playwright\/test": .+/,
-    '"@playwright/test": 9.9.9',
-  )
+it.each([
+  ["neither E2E job", 0],
+  ["one E2E job of the two", 1],
+])(
+  "moves both to the catalog's Playwright when %s has its image",
+  async (_, moved) => {
+    const image = `mcr.microsoft.com/playwright:v9.9.9-noble@${DIGEST}`
+    bump(
+      "pnpm-workspace.yaml",
+      /"@playwright\/test": .+/,
+      '"@playwright/test": 9.9.9',
+    )
+    if (moved) bump(".github/workflows/ci.yml", PLAYWRIGHT_IMAGE, image)
 
-  expect(await sync()).toEqual([".github/workflows/ci.yml"])
+    expect(await sync()).toEqual([".github/workflows/ci.yml"])
 
-  const images = read(".github/workflows/ci.yml").match(
-    /mcr\.microsoft\.com\/playwright:v\d\S+/g,
-  )
-  expect(new Set(images)).toEqual(
-    new Set([`mcr.microsoft.com/playwright:v9.9.9-noble@${DIGEST}`]),
-  )
-})
+    expect(
+      read(".github/workflows/ci.yml").match(new RegExp(PLAYWRIGHT_IMAGE, "g")),
+    ).toEqual([image, image])
+    expect(await sync()).toEqual([])
+  },
+)
 
 it("writes nothing it could not look up", async () => {
   bump(

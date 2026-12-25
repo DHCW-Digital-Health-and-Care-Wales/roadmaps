@@ -15,12 +15,13 @@ shift
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 # What decides a result besides the file: installed versions, the configurations, the
-# rules they import (*-lint.ts) and the stylesheets Prettier sorts Tailwind classes by.
+# rules they import (*-lint.ts), the components shadcn/no-restyle reads, and the
+# stylesheets it and Prettier's Tailwind sorting read.
 key="$(
   cd "$root"
   cat node_modules/.pnpm/lock.yaml .prettierrc.json eslint.*.ts tsconfig*.json \
-    {apps,packages}/*/{,tests/*/}{eslint.config.ts,tsconfig*.json} \
-    apps/*/{build,scripts}/*-lint.ts \
+    {apps,packages}/*/{,tests/*/}{eslint.config.ts,tsconfig*.json,components.json} \
+    apps/*/{build,scripts}/*-lint.ts apps/editor/src/components/ui/*.tsx \
     apps/editor/src/styles/globals.css packages/design-tokens/tokens.css \
     | git hash-object --stdin
 )"

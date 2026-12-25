@@ -91,5 +91,5 @@ pre-push:
             git diff --quiet
             "$(git rev-parse -q --verify "origin/$(git branch --show-current)" || git merge-base origin/main HEAD)"
             HEAD -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.py'
-            '*.json' '*.jsonc' '*.toml' '*.yaml' '*.lock'
+            '*.json' '*.jsonc' '*.toml' '*.yaml' '*.lock' '*.python-version'
       run: pnpm typecheck

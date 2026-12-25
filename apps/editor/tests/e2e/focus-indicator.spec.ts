@@ -514,6 +514,12 @@ test.describe("light theme", () => {
       offered("DHCW blue"),
     )
     await expect(offered("DHCW blue")).toBeChecked()
+
+    // From the last of one group to the first of the next.
+    await offered("Dark teal").focus()
+    await page.keyboard.press("ArrowRight")
+    await expect(offered("Clay")).toBeFocused()
+    await expect(offered("Clay")).toBeChecked()
   })
 
   test("the navigation's count takes the fill and keeps it once pressed (STY-063 S8)", async ({

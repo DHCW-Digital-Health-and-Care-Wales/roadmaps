@@ -27,9 +27,9 @@ export interface FamilyColourFieldProps {
   /** The other families, whose colours are marked as used. */
   others: readonly Family[]
   problem: FamilyInputProblems["colour"]
-  /** The last refused attempt, new each time: with a custom colour at fault, it shows it. */
+  /** A new object on each refused save, which opens the custom section on a wrong hex. */
   refusal: object | null
-  /** The control to correct a problem at. */
+  /** Where the problem is put right: the hex box if that is wrong, else the first colour. */
   ref: Ref<HTMLInputElement>
   readOnly: boolean
   onChange: (value: string) => void

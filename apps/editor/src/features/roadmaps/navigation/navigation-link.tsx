@@ -38,9 +38,9 @@ type NavigationMark =
   /**
    * A roadmap's colour as a strip, and in a rail its initials in place of its title;
    * `changes` picks either Google Sheets' dot (`kind: "pending"`, STY-055 D1) or API
-   * mode's Pass 3 design 2C cues (`kind: "cues"`, solid colour strip without outline,
-   * right-aligned icons in full navigation, icon-free rail with tooltip and accessible
-   * name, and spelled-out reasons only in the changes filter —
+   * mode's Pass 3 design 2C cues (`kind: "cues"`, right-aligned icons in full
+   * navigation, icon-free rail with tooltip and accessible name, and spelled-out reasons
+   * only in the changes filter —
    * `docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219` D3). In
    * full search, the matched text is underlined (STY-061 S1).
    */

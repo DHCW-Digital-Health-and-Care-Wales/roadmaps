@@ -23,18 +23,27 @@ const OTHERS: readonly Family[] = [
   },
 ]
 
+/** The tile of an offered colour, by its radio button's name. */
+const tile = (name: string) =>
+  screen.getByRole("radio", { name }).closest("label") ?? expect.fail(name)
+const dotted = (name: string) =>
+  tile(name).querySelector("[data-slot=used-colour-dot]") !== null
+const ticked = (name: string) => tile(name).querySelector("svg") !== null
+
 function Field({
   value: first,
+  others,
   readOnly,
 }: {
   value: string
+  others: readonly Family[]
   readOnly: boolean
 }) {
   const [value, setValue] = useState(first)
   return (
     <FamilyColourField
       value={value}
-      others={OTHERS}
+      others={others}
       problem={undefined}
       refusal={null}
       ref={null}
@@ -47,11 +56,18 @@ function Field({
 function renderField(
   value: string,
   {
+    others = OTHERS,
     readOnly = false,
     language = "en",
-  }: { readOnly?: boolean; language?: "en" | "cy" } = {},
+  }: {
+    others?: readonly Family[]
+    readOnly?: boolean
+    language?: "en" | "cy"
+  } = {},
 ) {
-  renderWithI18n(<Field value={value} readOnly={readOnly} />, { language })
+  renderWithI18n(<Field value={value} others={others} readOnly={readOnly} />, {
+    language,
+  })
   return userEvent.setup()
 }
 
@@ -82,7 +98,22 @@ describe("FamilyColourField (STY-277)", () => {
 
   it("says which families have a colour or one like it, which can still be chosen (S2)", async () => {
     const user = renderField("")
+    expect(
+      screen.getByText("Another family uses this colour or a similar one"),
+    ).toBeInTheDocument()
+    expect(dotted("Plum, Used by Citizen Services")).toBe(true)
+    expect(dotted("NHS blue, Similar to Core Platform")).toBe(true)
+    expect(dotted("Violet")).toBe(false)
+    await user.hover(tile("Plum, Used by Citizen Services"))
+    expect(
+      await screen.findByText("Used by Citizen Services", {
+        selector: "[data-slot=tooltip-content] *",
+      }),
+    ).toBeInTheDocument()
+
     await user.click(radio("Plum, Used by Citizen Services"))
+    expect(ticked("Plum, Used by Citizen Services")).toBe(true)
+    expect(dotted("Plum, Used by Citizen Services")).toBe(false)
     expect(chosen("Plum")).toBeInTheDocument()
     expect(screen.getByRole("status")).toHaveTextContent(
       "Used by Citizen Services",
@@ -93,6 +124,11 @@ describe("FamilyColourField (STY-277)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Similar to Core Platform",
     )
+  })
+
+  it("explains no dot when there is no other family", () => {
+    renderField("", { others: [] })
+    expect(screen.queryByText(/^Another family uses/)).toBeNull()
   })
 
   it("starts with no colour chosen for a new family (S3)", () => {

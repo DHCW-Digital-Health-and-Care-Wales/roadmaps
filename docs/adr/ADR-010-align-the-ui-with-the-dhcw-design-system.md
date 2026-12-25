@@ -4,7 +4,7 @@
   _Visual direction_. [ADR-022](ADR-022-share-dhcw-design-tokens.md) supersedes the
   manual source, tier locations, upgrade rule and dark-mode premise only. The
   editor's theme safeguards, visual rules and amendments stand.
-- Date: 2026-11-10 (last amended 2026-12-19, STY-250)
+- Date: 2026-11-10 (last amended 2026-12-25, STY-277)
 
 ## Context
 
@@ -138,6 +138,14 @@ families page and EPC-005's editor.
   view; readers use **Back to shared draft** or scroll to the top bar to open the
   drawer. The top bar's menu button and the live roadmap header's sticky-strip menu
   button stand.
+
+### STY-277 amendments
+
+- **The data-colour exception covers a family's colour, and those offered for one:** the
+  offered colours (`family-palette.ts`) are data a family keeps, not part of the theme, so
+  they are written as literals outside the token tiers. Only the roadmap swatch component
+  paints them, still never behind text. A tick or a dot may lie on one, at 3:1 or more
+  (`family-palette.test.ts`).
 
 ## Consequences
 

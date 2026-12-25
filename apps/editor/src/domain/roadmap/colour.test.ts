@@ -30,6 +30,8 @@ describe("colourDifference", () => {
     ["#b9975b", "#aa8630", 7.3],
     ["#d5281b", "#ce762e", 20.53],
     ["#330072", "#7c2855", 21.8],
+    // Pinks either side of a hue of 0, which the formula goes the short way round.
+    ["#a83c60", "#a83c70", 4.67],
   ])("%s and %s look %f apart, either way round", (one, other, expected) => {
     expect(colourDifference(one, other)).toBeCloseTo(expected, 1)
     expect(colourDifference(other, one)).toBeCloseTo(expected, 1)

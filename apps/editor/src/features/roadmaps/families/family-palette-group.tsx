@@ -108,6 +108,7 @@ export function FamilyPaletteGroup({
                     use && (
                       <span
                         aria-hidden="true"
+                        data-slot="used-colour-dot"
                         className="absolute top-1 right-1 size-2 rounded-full bg-current"
                       />
                     )

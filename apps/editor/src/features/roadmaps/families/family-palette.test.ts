@@ -1,4 +1,5 @@
-import { contrast } from "@roadmaps/design-tokens/testing"
+import { contrast, resolvedRoles } from "@roadmaps/design-tokens/testing"
+import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -6,7 +7,8 @@ import {
   isHexColour,
   isLightColour,
 } from "@/domain/roadmap/colour"
-import { SIMILAR_COLOURS } from "@/domain/roadmap/colour-use"
+import { SIMILAR_BELOW } from "@/domain/roadmap/colour-use"
+import css from "@/styles/globals.css?raw"
 
 import { FAMILY_PALETTE } from "./family-palette"
 
@@ -23,20 +25,22 @@ describe("FAMILY_PALETTE", () => {
     const alike = COLOURS.flatMap((one, index) =>
       COLOURS.slice(index + 1)
         .filter(
-          (other) =>
-            colourDifference(one.colour, other.colour) < SIMILAR_COLOURS,
+          (other) => colourDifference(one.colour, other.colour) < SIMILAR_BELOW,
         )
         .map((other) => [one.name, other.name]),
     )
     expect(alike).toEqual([["dhcwNavy", "dhcwBlue"]])
   })
 
-  it("shows its tick and dot at 3:1 or more on every colour", () => {
-    const [dark, light] = ["#212b32", "#ffffff"]
-    const faint = COLOURS.filter(
-      ({ colour }) =>
-        contrast(isLightColour(colour) ? dark : light, colour) < 3,
-    )
-    expect(faint).toEqual([])
-  })
+  it.each(["light", "dark"])(
+    "shows its tick and dot at 3:1 or more on every colour in the %s theme",
+    (theme) => {
+      const roles = resolvedRoles(shared, css, theme)
+      const faint = COLOURS.filter(({ colour }) => {
+        const ink = isLightColour(colour) ? "focus" : "header"
+        return contrast(roles[`--${ink}-foreground`] ?? "", colour) < 3
+      })
+      expect(faint).toEqual([])
+    },
+  )
 })

@@ -59,8 +59,9 @@ function vividness(chroma: number): number {
 
 /**
  * How different two hex colours look, by CIEDE2000: 0 for the same colour, about 1 for a
- * difference just noticed side by side, 100 for black and white. Its terms are named as
- * Sharma, Wu and Dalal's paper of 2005 names them, against whose data it was checked.
+ * difference just noticed side by side, 100 for black and white. After Sharma, Wu and
+ * Dalal (2005), whose data it was checked against: each of `deltaL`, `deltaC` and `deltaH`
+ * is already divided by its weight, and `rotation` is the paper's R_T.
  */
 export function colourDifference(one: string, other: string): number {
   const first = toLab(one)

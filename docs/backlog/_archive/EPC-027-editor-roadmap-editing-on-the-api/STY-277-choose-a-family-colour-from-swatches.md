@@ -5,7 +5,7 @@
 - **Area**: Domain + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard — the side panel's family form)
-- **Binding ADRs**: ADR-008, ADR-009 §Decision, ADR-010, ADR-013 (amended here)
+- **Binding ADRs**: ADR-008, ADR-009 §Decision, ADR-010 and ADR-013 (both amended here)
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -109,6 +109,9 @@ mode or in Google Sheets mode. A family's colour is still sent and stored as low
   mode's navigation already had one, but in the page's border colour, which is a dark slate
   in the dark theme and hardly shows on navy.
 - **The line that says what the dot means is left out when there are no other families.**
+
+- **The chosen colour shows its tick in place of its dot** (S2), as the approved mock-up
+  did, since the two would overlap. The line under its name still says who uses it.
 
 ### Contract for dependents
 

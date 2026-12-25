@@ -2,11 +2,10 @@ import { colourDifference, isHexColour } from "./colour"
 import type { Family } from "./family"
 
 /**
- * Below this difference (`colourDifference`) two families' colours are hard to tell apart
- * as the thin strips they are shown as. Every two of the colours a family is offered are
- * further apart, but for DHCW's own navy and blue.
+ * The difference (`colourDifference`) below which two families' colours are hard to tell
+ * apart as the thin strips they are shown as.
  */
-export const SIMILAR_COLOURS = 8
+export const SIMILAR_BELOW = 8
 
 /** The families that have a colour already, or, if none does, one that looks like it. */
 export interface ColourUse {
@@ -23,7 +22,7 @@ export function colourUse(
   const same = families.filter((family) => family.colour === colour)
   if (same.length > 0) return { kind: "same", families: same }
   const similar = families.filter(
-    (family) => colourDifference(family.colour, colour) < SIMILAR_COLOURS,
+    (family) => colourDifference(family.colour, colour) < SIMILAR_BELOW,
   )
   return similar.length > 0 ? { kind: "similar", families: similar } : null
 }

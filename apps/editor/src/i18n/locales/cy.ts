@@ -2517,7 +2517,7 @@ export const cy = {
           orange: "Oren",
           lime: "Leim",
           leafGreen: "Gwyrdd deilen",
-          turquoise: "Glaswyrdd",
+          turquoise: "Twrcwois",
           cyan: "Cyan",
           amethyst: "Amethyst",
           pink: "Pinc",

@@ -399,6 +399,27 @@ describe("FamiliesPage (STY-029)", () => {
     expect(change.getByRole("radio", { name: "Cyan" })).toBeInTheDocument()
   })
 
+  it("doesn't mark a new family's colour as its own while the lists are read again (STY-277 S2)", async () => {
+    const repository = repositoryWith()
+    const { user } = await renderPage(repository)
+    const form = await openAdd(user)
+    await user.type(form.getByLabelText("Name"), "Dental")
+    await user.click(form.getByRole("radio", { name: "Plum" }))
+    const { held, release } = holdCall(repository.listRoadmaps)
+    vi.spyOn(repository, "listRoadmaps").mockImplementation(held)
+    await user.click(form.getByRole("button", { name: "Add family" }))
+
+    // The page behind the panel lists it, and the roadmaps are still being read.
+    expect(
+      await screen.findByText("Dental", { selector: "h3" }),
+    ).toBeInTheDocument()
+    expect(form.getByRole("radio", { name: "Plum" })).toBeChecked()
+    expect(form.getByRole("status")).toBeEmptyDOMElement()
+
+    release()
+    expect(await findNotice("status")).toHaveTextContent("Dental added")
+  })
+
   it("names the change and each roadmap, the published ones apart, before it is made (S3, S9, STY-248 D12)", async () => {
     const changeFamily = vi.fn<RoadmapRepository["changeFamily"]>()
     const { user } = await renderPage(repositoryWith({ changeFamily }))

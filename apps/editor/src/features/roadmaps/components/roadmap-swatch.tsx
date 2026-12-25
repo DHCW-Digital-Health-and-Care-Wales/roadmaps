@@ -3,15 +3,16 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { isHexColour } from "@/domain/roadmap/colour"
 import { cn } from "@/lib/utils"
 
+const stripClasses =
+  "w-1.5 shrink-0 self-stretch rounded-full ring-1 ring-inset"
+
 const swatchVariants = cva("", {
   variants: {
     variant: {
       /** Beside a name on a page, card or form, outlined so a pale colour stays distinct. */
-      strip:
-        "w-1.5 shrink-0 self-stretch rounded-full ring-1 ring-border ring-inset",
+      strip: [stripClasses, "ring-border"],
       /** The same on navy, in both themes, outlined so a dark colour does (STY-277). */
-      navigation:
-        "w-1.5 shrink-0 self-stretch rounded-full ring-1 ring-header-border ring-inset",
+      navigation: [stripClasses, "ring-header-border"],
       /** A colour to choose: it fills its label, showing the state of the `peer` before it. */
       tile: "absolute inset-0 rounded-lg border border-input peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2 peer-checked:ring-offset-popover peer-focus-visible:focus-ring",
     },
@@ -33,9 +34,10 @@ export interface RoadmapSwatchProps extends Pick<
 }
 
 /**
- * A roadmap's or family's colour, as decoration: never text, and never the only thing that
- * says something, so a colour from the data cannot break contrast in either theme
- * (ADR-009). The value is checked here as well, since it is data and goes into a style.
+ * A roadmap's or family's colour, as decoration: never text, never behind text, and never
+ * the only thing that says something, so a colour from the data cannot break contrast in
+ * either theme (ADR-009); a `tile` may lie behind a tick or a dot (ADR-010, STY-277). The
+ * value is checked here as well, since it is data and goes into a style.
  */
 export function RoadmapSwatch({ colour, variant }: RoadmapSwatchProps) {
   const own = colour !== null && isHexColour(colour)

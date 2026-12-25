@@ -129,7 +129,7 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    save its ID in `run-handoff.md`. Set one for every child, whatever
    earlier items' notifications did: a final hand-back's notification can
    go missing after the child's interim ones arrived. After independent
-   work is exhausted and the child has passed the start check
+   work is exhausted and the child's start check is made or its timer set
    (`.agents/lanes.md`, _Check that each worker started_), end the turn; the
    child's completion resumes this session. A yielded turn with live
    descendants is not a completed item; use no other polling, sleep loops or

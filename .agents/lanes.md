@@ -39,8 +39,8 @@ provider-specific settings through the delegation tool's supported options.
 A provider over its usage limit can accept a worker and never start it, reporting no
 error: its status stays at `starting`, even while its work state reads `working`. Three
 minutes after you start a worker, a replacement included, read its status once unless it
-has reported. Cancel one still at `starting`, treat its provider as over its limit (next
-section) and start a fresh worker rather than resuming that one. Act on any result the
+has reported. Cancel one still at `starting` and treat its provider as over its limit (next
+section); start any replacement fresh rather than resuming that one. Act on any result the
 read returns, since reading it can use up its notification.
 
 Arrange the check before you end the turn: do other work until it is due, make one

@@ -103,11 +103,11 @@ notifications, use this lifecycle at every nesting level:
 2. Save each worker's task identifier, link, assigned lane, model and pinned
    head in the task handoff. Follow any instructions the tool returns, except one
    against step 3's start check.
-3. After independent work is exhausted and each worker has passed the start check
-   (`.agents/lanes.md`, _Check that each worker started_), save pending tasks and
-   end the turn; completion wakes the direct parent, including a delivery agent
-   that is itself a subagent. Ending the turn yields; it does not finish the
-   delivery. Tell the user what is pending and its pinned head; give an expected
+3. After independent work is exhausted and each worker's start check is made or
+   its timer set (`.agents/lanes.md`, _Check that each worker started_), save
+   pending tasks and end the turn; completion wakes the direct parent, including
+   a delivery agent that is itself a subagent. Ending the turn yields; it does
+   not finish the delivery. Tell the user what is pending and its pinned head; give an expected
    duration only from observed runs.
 4. On notification, consume the result, match it to the saved task and
    reviewed head, and update the handoff. Act on findings. If another required
@@ -124,8 +124,8 @@ notifications, use this lifecycle at every nesting level:
    unknown), pending tasks and next action. Once a worker that had started is
    terminal, resume it by messaging it where the runtime can, since it keeps
    its context; a message the limit still refuses is sent again after the
-   reset. Replace the worker from that handoff only when the runtime cannot
-   message it. Completion grants no approval rights.
+   reset. Replace the worker from that handoff only when it never started or
+   the runtime cannot message it. Completion grants no approval rights.
 
 Without asynchronous delegation, run reviewers in the foreground and wait for
 them. Never poll a running delegate, sleep, or set scheduled check-ins as a

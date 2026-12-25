@@ -150,10 +150,13 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   )
 })
 
-test("keeps the chosen colour's strip, and the dot its line explains, in forced colours (STY-277 S7)", async ({
+test("keeps the colours and the dots in forced colours (STY-277 S7)", async ({
   page,
+  sheets,
 }) => {
-  await page.emulateMedia({ forcedColors: "active" })
+  sheets.coLead("Families", "vdkxj63m", "Colour", "#7c2855")
+  // On a dark page, where a dot that lost its white would be lost itself.
+  await page.emulateMedia({ colorScheme: "dark", forcedColors: "active" })
   const main = await openPage(page)
   await main.getByRole("button", { name: "Change Single Record" }).click()
   const form = page.getByRole("form", { name: "Change Single Record" })
@@ -161,7 +164,10 @@ test("keeps the chosen colour's strip, and the dot its line explains, in forced 
   await expect
     .soft(form.locator("fieldset > div [data-slot=roadmap-swatch]").first())
     .toHaveCSS("background-color", "rgb(18, 163, 201)")
-  // All border, in the colour of the text beside it.
+  await expect
+    .soft(form.locator("[data-slot=used-colour-dot]"))
+    .toHaveCSS("background-color", "rgb(255, 255, 255)")
+  // The dot in the line that explains them: all border, in its text's colour.
   const line = form.getByText(/^Another family uses/)
   const ink = await line.evaluate((element) => getComputedStyle(element).color)
   await expect

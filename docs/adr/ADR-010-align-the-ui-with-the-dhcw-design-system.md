@@ -20,9 +20,9 @@ _Synced through: STY-277 amendments; sections below are authoritative on conflic
   literal colours in SVG attributes, and class lists it cannot read. `cn` knows the
   theme's own text and shadow names, so it never drops a type size (_Decision_, tested).
 - **Colours that are data**: Only the roadmap swatch component paints a roadmap's or
-  family's colour, or one offered for a family, through a documented lint exception and
-  never behind text. The offered colours are literals outside the token tiers, and a
-  tick or dot on one has 3:1 or more (_Decision_, _STY-277_).
+  family's colour, or one offered for a family, through a documented lint exception,
+  never behind text and kept in forced colours. The offered colours are literals outside
+  the token tiers, and a tick or dot on one has 3:1 or more (_Decision_, _STY-277_).
 - **Themes and contrast**: Dark mode stays. In both themes every text pair has 4.5:1, and
   every control boundary (`--input`) and focus pair 3:1; only decorative separators
   (`--border`) are exempt (_Decision_, tested).

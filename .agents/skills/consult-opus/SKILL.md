@@ -16,7 +16,8 @@ alternative), judged on idiomatic standard approaches, clean and secure code, an
 awkward workarounds or unnecessary custom code, with concise reasons. Verify any new
 factual claim it makes before relying on it.
 
-## 2. Re-ask the user
+## 2. Settle or re-ask
 
-Re-ask the round, adding on each item whether Opus **agreed** (noting refinements you
-adopted) or **preferred a different option** (and why).
+Settle any item the calling skill leaves to you and list it as decided, with the reason.
+Re-ask the user the rest, adding on each item whether Opus **agreed** (noting refinements
+you adopted) or **preferred a different option** (and why).

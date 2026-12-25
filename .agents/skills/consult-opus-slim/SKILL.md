@@ -10,5 +10,6 @@ Ask Opus to look beyond the examples you give, challenge the plan and what you'v
 left out, and suggest anything simpler or better, with reasons.
 
 Check any new claims before relying on them. Verify its reasons for leaving existing
-implementations unchanged. Bring the questions back to me with your current
-recommendations, where Opus agreed or differed and what changed your mind.
+implementations unchanged. Settle any question the calling skill leaves to you and
+list it as decided. Bring the rest back to me with your current recommendations, where
+Opus agreed or differed and what changed your mind.

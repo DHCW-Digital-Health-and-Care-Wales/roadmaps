@@ -4,12 +4,12 @@ description: Coordinate sequential delivery of an epic or several backlog items.
 ---
 
 Deliver the work I named in dependency order to an agreed stopping point, or resume
-from the handoff. Start a fresh top-level thread per item, delegating delivery to a
-fresh agent using `implement-story-slim` and `docs/operations/delegation-slim.md`.
+from the handoff. Start a fresh top-level thread per item, delegating to a fresh
+agent using `implement-story-slim` and `docs/operations/delegation-slim.md`.
 
-While I grill the rest, deliver settled items on `main` that no open question could
-change, adding more at each handoff. After two PRs of one repeated change, show me
-before and after and wait.
+While I grill the rest, deliver settled items once their records merge, unless an open
+question could change them, adding more at each handoff. After two PRs of one repeated
+change, show me before and after and wait.
 
 When an item gets its own worktree, launch it with `t3_thread_launch` and
 `workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",

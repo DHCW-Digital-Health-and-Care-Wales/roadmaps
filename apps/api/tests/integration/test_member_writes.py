@@ -22,7 +22,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
     PERSON_ASSERTION_HEADER,
     Permission,
@@ -46,7 +45,6 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     SAME_ORIGIN_JSON_HEADERS,
     make_principal,
-    make_settings,
     statements_run,
 )
 from tools.seed.factories import SessionInput, create_session
@@ -217,11 +215,6 @@ def _add_target(worker_database: str, env: WritesFixture, role: str) -> Target:
             others=others,
             session_id=live.id,
         )
-
-
-@pytest.fixture
-def app(database_url: str) -> FastAPI:
-    return create_app(make_settings(database_url))
 
 
 @pytest.fixture

@@ -215,11 +215,6 @@ def env(
 
 
 @pytest.fixture
-def app(database_url: str) -> FastAPI:
-    return create_app(make_settings(database_url))
-
-
-@pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client

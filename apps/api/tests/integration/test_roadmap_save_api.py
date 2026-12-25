@@ -21,7 +21,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
 from roadmaps_api.models import NOTE_MAX_LENGTH, ChangeSet, Publication, RoadmapScratch
 from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
@@ -41,7 +40,6 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     Lines,
     make_principal,
-    make_settings,
 )
 
 _OMIT: Final = object()
@@ -167,8 +165,7 @@ class Api:
 
 
 @pytest.fixture
-def api(database_url: str, env: SaveFixture) -> Iterator[Api]:
-    app = create_app(make_settings(database_url))
+def api(app: FastAPI, env: SaveFixture) -> Iterator[Api]:
     with TestClient(app) as client:
         yield Api(app, client, env)
 

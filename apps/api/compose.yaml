@@ -14,6 +14,23 @@ services:
     build:
       context: ./db
     pull_policy: build
+    # Speed over durability, for data `pnpm api:seed` makes again. PostgreSQL never waits
+    # for the disk, which every worktree's database shares: the tests' many small
+    # transactions, truncations and dropped databases would queue there. Only a crash of
+    # the machine can corrupt the volume, never one of the server or its container
+    # (README.md says how to start afresh). A client hashes its password, `scram_iterations`
+    # times, on every connection it opens, so the logins the bootstrap makes, whose fixed
+    # password is public, take one round.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - scram_iterations=1
     environment:
       POSTGRES_USER: roadmaps
       POSTGRES_PASSWORD: roadmaps

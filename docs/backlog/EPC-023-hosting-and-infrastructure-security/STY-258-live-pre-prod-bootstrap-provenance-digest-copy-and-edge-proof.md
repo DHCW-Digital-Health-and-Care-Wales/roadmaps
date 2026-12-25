@@ -33,7 +33,8 @@ Operator-executed live `pre-prod` apply and verification strictly under `STY-121
 isolation (no live credentials on any agent host, clean checkout of `main`, reviewed saved
 plans, before/after full IAM and key diffs recorded privately), runbook refinements from
 live findings, and threat-model `Mitigated` promotions where proven (never editing
-`identity-threat-model.md` §7).
+`identity-threat-model.md` §7). D11 lists the steps an agent may run once `STY-121` D17 is in
+force.
 
 ## Acceptance criteria
 
@@ -177,6 +178,14 @@ lessons and verified threat-model rows are updated without touching §7.
   `/%2e/health`, `/x/../health` and `//api/v1/auth/sign-in` reach no route. A client that names neither host in its TLS
   handshake is refused there, before any `404`. A plan that changes nothing runs with the
   runbook's roles alone; drop from later applies any that it shows are not needed.
+- **D11** (agent, 2026-12-25, `STY-121` D17): once D17 is in force and its _Before the first
+  use_ list is done, an agent may run these steps with the access the owner opens, which amends
+  D2, the Scope and S2's "out of agent reach" for them alone: S2's provenance check, scan and
+  copy, the `migration_image` apply and `api:migrate`; and those of S3's checks that need only
+  the network or read access in `pre-prod`. The owner still runs the rest under `STY-121` D2:
+  D6's comparison, the OAuth client and its secret, the services' first apply with the edge
+  (as one script), any check above the project, D7's repeat if it is needed, and S4. Until then
+  D2 and the Scope apply as written, and this story need not wait for D17.
 
 ## Out of scope
 

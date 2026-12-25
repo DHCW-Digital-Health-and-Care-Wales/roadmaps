@@ -45,18 +45,21 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
 
 ## Live commands
 
-- In `pre-prod` and `prod`, run a live command only as the runbook's _Let an agent run set-up
-  steps_ allows: a step it lists, in an environment that has never held real data, with access
-  the owner opened for that session. The owner runs everything else.
-- Give the owner a command to run as one script, not as a block with placeholders to fill in.
-  It finds its own values, checks that it has the intended project and account, shows what it
-  will change and asks before changing it. Test its decisions, and try it live in a
-  development project before handing it over.
+- The owner runs every live command in `pre-prod` and `prod`, except a step the runbook's _Let
+  an agent run set-up steps_ lists, on its terms and once it is in use.
+- Give the owner a live change to run as one script, not as a block with placeholders to fill
+  in. It finds its own values, checks that it has the intended project and account, shows what
+  it will change and asks before changing it. Those checks only catch mistakes, so the script
+  is also reviewed and merged, and the owner runs it from a clean checkout of `main`. Test its
+  decisions, and try it live in an empty development project before it merges.
 - For new cloud resources, first try the smallest live version (one service with its
   sidecars, one trigger, one image pull) in an empty development project the owner provides.
   Fix what fails, remove the trial and its access, and check that both are gone. Then write
   and review the full code. `dev` is not empty: `policy-check` refuses any service or trigger
   there but the pipeline's.
+- An agent's live trial in that project uses a credential that reaches it alone, opened and
+  closed by the owner, never the sign-in of an account that operates or approves `pre-prod` or
+  `prod`. The project holds no access to either.
 - Before building on a single Google behaviour its documentation does not state plainly, ask
   the owner to have it tried once in `dev` with a throwaway resource, logged in the runbook's
   _Changes made by hand_; make no IAM grant for it unless the owner asks.

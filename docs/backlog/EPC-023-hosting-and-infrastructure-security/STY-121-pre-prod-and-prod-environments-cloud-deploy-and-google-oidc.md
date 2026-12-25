@@ -189,43 +189,72 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   initial `infra/bootstrap-env/` (importing `STY-240`'s state bucket, with minimal IAM/DNS
   alerts); `STY-268` adds the shared alert module and `projectIamAdmin`/`bootstrap-apply`
   PAM entitlements so `prod` holds zero standing `projectIamAdmin` from day 1 of `STY-121`.
-- **D17** (agent, 2026-12-25): **Proposed**. The owner accepts it by merging the pull request
-  that adds it; an agent's merge without that word accepts nothing. It amends D2: until
+- **D17** (agent, 2026-12-25): **Proposed**. It takes effect only once this line records the
+  owner's acceptance and its date, as D2's does; until then D2 applies as it stands, whether
+  or not this is merged. It amends D2, and D8 and D15 where they apply D2 "in full": until
   `pre-prod` or `prod` first holds real data, an agent may run a fixed list of set-up steps
-  there, with short-lived access the owner opens and closes, in place of one-off exceptions
-  such as D8 and D15. The list and the procedure are the runbook's
+  there, with short-lived access the owner opens and closes, in place of an exception for
+  each story. The list and the procedure are the runbook's
   [_Let an agent run set-up steps_](../../operations/google-cloud-hosting.md#let-an-agent-run-set-up-steps).
-  A record that says "under `STY-121` D2" means D2 as amended here. Nothing changes for the
-  approver's account, any approval, or `dev`.
+  Nothing changes for the approver's account, any approval, or `dev`.
+  - **What moves to an agent**: read-only and edge checks, the image copy, `api-migrate`,
+    platform operator jobs on synthetic data and, of the applies, stage 3 and any later change
+    that touches nothing the runbook keeps for the owner. Stages 1, 2, 4 and 5 stay the
+    owner's, each handed over as one script (`infra/AGENTS.md`, _Live commands_).
+  - **Records it changes**: `STY-258` (D11), `STY-261` (D4) and `STY-269` (D6). Any other
+    that cites D2 keeps D2 as it stands, the live proofs of `STY-265` to `STY-268` included:
+    they prove controls on agents and operators, which an agent's own report cannot.
   - **Limits**: the access belongs to a service account made for one session in one project,
     never to the owner's own sign-in, which reaches every project the owner can. Its token
-    lasts an hour at most and its grants two. It can manage no project-level access, service
-    account, key, organisation policy or audit log, so it cannot extend itself. The owner
-    approves each saved plan, and closes the access and checks that it has gone, since an
-    agent's report on its own access proves nothing.
+    lasts an hour at most and its grants two. It holds no role that manages project-level
+    access, a service account, a key, an organisation policy or audit logs, and one that can
+    set access on a single resource only where Google offers nothing narrower. It writes no DNS
+    record in either project: `prod`'s zone delegates `pre-prod`'s, so DNS access in an empty
+    `prod` could redirect real sign-ins to `pre-prod`. These roles are what bound a compromised
+    session; the owner's approval of each saved plan only catches mistakes. The owner closes
+    the access and checks that it has gone.
   - **Until when**: real data is a real person's sign-in, a real roadmap or a copy of either,
     `STY-269`'s test tenant included. From that day D2 applies to that environment with no
     exception, and emptying the database does not bring this allowance back.
-  - **Gate**: after the last set-up session and before that day, the owner confirms all of
-    the following from a D2 account; anything missing or unexplained keeps real data out.
-    No set-up account or grant remains. D8, D9 and D15's checks pass for every session,
-    covering access on single resources, every key (Cloud Storage HMAC keys too) and
-    everything that runs. A plan from `main` changes nothing, and each image's provenance is
-    verified again. Every secret the access could reach, itself or through an account it
-    could deploy as, is renewed. Public certificate logs show no unexpected certificate for
-    the environment's host names. Each session's audit logs were reviewed before they expired.
+  - **Gate**: after the last session in which an agent held live access there, under this
+    decision or any exception to D2, and before that day, the owner confirms all of the
+    following from a D2 account. Anything missing or unexplained keeps real data out.
+    - No set-up account or grant remains, and D8, D9 and D15's checks pass for every such
+      session, covering access on single resources, every key (Cloud Storage HMAC keys too)
+      and everything that runs.
+    - A plan from `main`, with the owner's own copy of the variables, changes nothing. The DNS
+      zone holds only the record sets the plans made. Each image's provenance is verified again.
+    - The database is restored to the clean backup recorded before its first migration, or
+      rebuilt empty, and the owner migrates it with a verified image: a session that can deploy
+      as the migration account can change anything in it.
+    - Every secret the access could reach, itself or through an account it could deploy as, is
+      renewed, and public certificate logs show no unexpected certificate for the
+      environment's host names.
+    - The audit logs of each session, and of every account it could deploy as, were reviewed
+      before they expired.
   - **Risk it adds**: during a session, whatever controls the agent, or can read files on its
     host, can change or destroy the empty environment. It could also leave something for
     later: a workload, an image, access on one resource, a certificate or a copied secret. The
     limits narrow that, and the gate looks for it but cannot prove that nothing was left, so
-    rebuild the environment if a finding cannot be explained. `TM-63` stands: no credential an
-    agent can reach acts on an environment that holds real data.
-  - **Before the first use**: one script opens and closes the access, reviewed for threats and
-    tried in an empty development project, since no one has yet seen this pattern work here;
-    and the owner records in `docs/analysis/identity-threat-model.md` §7 whether the change is
-    material to the Phase 1 sign-off. Until both are done, D2 applies as it stands.
+    rebuild the environment if a finding cannot be explained. The session's transcript holds
+    private values from its plans, such as the project's ID and host names. `TM-63` stands: no
+    credential an agent can reach acts on an environment that holds real data.
+  - **Before the first use**:
+    - One script opens and closes the access. It is reviewed for threats and merged, and the
+      owner tries it in an empty development project, since no one has yet seen this pattern
+      work here. The trial shows that Google refuses the token once its account is disabled, and
+      that Terraform, `gcloud` and Docker take the token without printing it or passing it as
+      an argument.
+    - The roles for each listed step are settled and tried there too, on the smallest stack
+      that needs them, ending with a plan that changes nothing.
+    - The owner records in `docs/analysis/identity-threat-model.md` §7 whether the change is
+      material to the Phase 1 sign-off.
   - **Rejected**: D2 with an exception for each story, which decides the same question again
     each time; the owner's own sign-in on an agent host, as D8 and D15 allowed; and access to
     everything while an environment is empty, since a right to manage access would outlast any
-    expiry. `STY-126` D4 refused a bootstrap service account for `dev` because it would hold
-    standing rights to manage access; this one stands for a session and holds none.
+    expiry. So was splitting stages 4 and 5 so that an agent could apply part of each: Google
+    wants the right to set a service's access before it turns off the invoker check, and the
+    owner would still apply first. `STY-267` and `STY-268` are to move the logging, access and
+    custom-role resources out of that stack, which leaves more of its later changes to an agent.
+    `STY-126` D4 refused a bootstrap service account for `dev` because it would hold standing
+    rights to manage access; this one lasts a session and holds none at project level.

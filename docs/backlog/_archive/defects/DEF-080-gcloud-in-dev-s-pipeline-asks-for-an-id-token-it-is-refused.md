@@ -120,10 +120,16 @@ calls no `gcloud`, and its step hands the evaluator the token it fetched the eva
 - **Confirmed live** (2026-12-25, S2): the refusals stopped, for each account, with the
   first build that ran the new code. The four `deploy-dev` builds of the previous push made
   four; the four of this one, which put a new revision on both services, made none. The last
-  `policy-check` on the old step made one at 00:33:58; the first on the new step made none.
+  `policy-check` on the old step made one at 00:33:58; the first on the new step, a
+  `policy-check-schedule` run started by hand at 00:36:26, made none.
 
 ### Departures
 
+- **S2's order differed**: `dev` was deployed by this change's own push, which began before
+  the bootstrap apply finished at 00:36:24, not by a later one. `deploy-dev` needs nothing
+  from that apply. That push's own `policy-check` ran the old step, so the run started by
+  hand shows the new one, which both triggers share. The 2026-12-25 rows start at 00:34 to
+  leave the old step's refusal out, and so count three of the push's four `deploy-dev` builds.
 - `policy-check`'s step also refuses an empty token, or one with whitespace inside, on one
   line that does not hold it and before the token is used, which is
   [DEF-064](DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md)'s S1.
@@ -135,4 +141,4 @@ calls no `gcloud`, and its step hands the evaluator the token it fetched the eva
 | Scenario | Held by                                                                                                                                                                                                     |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `infra/tests/test_deploy_dev.py` (`AccessTokenTest`, `MainTest`); `infra/tests/test_policy_check.py` (`BuildStepTest`, `MainTest`); no change to either account's roles, and `WATCHED` keeps the permission |
-| S2       | The 2026-12-25 rows under _Observations_, after an operator's apply of `infra/bootstrap/`                                                                                                                   |
+| S2       | The 2026-12-25 rows under _Observations_, in the order _Departures_ gives                                                                                                                                   |

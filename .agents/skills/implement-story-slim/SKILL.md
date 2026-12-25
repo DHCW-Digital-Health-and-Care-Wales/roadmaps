@@ -4,8 +4,9 @@ description: Deliver a backlog story, defect, chore or next epic item, or take a
 ---
 
 Deliver the item I named, or choose the next ready item from the epic I gave you.
-Check the prerequisites and agree any unresolved decisions with me. Implement the
-whole change, prove it meets the requirements and keep the delivery record current.
+Check the prerequisites and that no open PR already delivers it, and agree any
+unresolved decisions with me. Implement the whole change, prove it meets the
+requirements and keep the delivery record current.
 
 Use `docs/operations/validation-slim.md` for evidence and
 `docs/operations/screenshots-slim.md` for visible changes. Follow

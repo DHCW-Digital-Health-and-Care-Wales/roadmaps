@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, matchesGlob } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
+
+import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
 
 /**
  * main's ruleset requires one check, CI result, which passes unless a job it needs
@@ -10,7 +12,6 @@ import { parse } from "yaml"
  * a gate renamed away from the ruleset's check would block every merge. The owner's
  * bypass can merge past a failing gate, so deploy waits on it too.
  */
-const ROOT = join(import.meta.dirname, "..")
 const GATE = "ci-result"
 /** Runs only after the gate, on a push to main. */
 const AFTER_THE_GATE = new Set([GATE, "deploy"])
@@ -37,6 +38,7 @@ interface Job {
   container?: { image?: string }
   defaults?: Defaults
   env?: Record<string, string>
+  permissions?: Record<string, string>
   outputs?: Record<string, string>
   steps?: Step[]
   "continue-on-error"?: boolean | string
@@ -45,6 +47,7 @@ interface Workflow {
   on: Record<string, unknown>
   defaults?: Defaults
   env?: Record<string, string>
+  permissions?: Record<string, string>
   jobs: Record<string, Job>
 }
 interface Ruleset {
@@ -415,6 +418,81 @@ describe("the images' Trivy scan", () => {
     ]) {
       expect(read(path)).not.toContain("aquasecurity/trivy")
     }
+  })
+})
+
+/**
+ * The audit passes whatever it finds, so a finding that never reached the report job, or
+ * a lockfile whose change no longer ran it, would go unnoticed.
+ */
+describe("dependency-audit.yml", () => {
+  it("runs daily, and on a push to main that changes what it audits or runs", () => {
+    const { schedule, push } = audit.on as {
+      schedule: unknown
+      push: { branches: string[]; paths: string[] }
+    }
+    expect(schedule).toEqual([
+      { cron: expect.stringMatching(/^\d+ \d+ \* \* \*$/) as string },
+    ])
+    expect(push.branches).toEqual(["main"])
+
+    const scripts = Object.values(audit.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .flatMap((step) => step.run?.match(/scripts\/\S+\.sh/g) ?? [])
+    const inputs = [
+      ...listRepositoryFiles().filter((path) =>
+        /(?:^|\/)(?:[^/]*[-.]lock(?:\.ya?ml|\.json)?|[^/]*Dockerfile[^/]*|\.dockerignore)$/.test(
+          path,
+        ),
+      ),
+      ...scripts,
+      "scripts/ci/pinned-tools.sh",
+      "osv-scanner.toml",
+      ".trivyignore.yaml",
+      ".github/workflows/dependency-audit.yml",
+    ]
+    expect(
+      inputs.filter(
+        (path) => !push.paths.some((glob) => matchesGlob(path, glob)),
+      ),
+    ).toEqual([])
+  })
+
+  it("reports what every scan of main found", () => {
+    const { report, ...scans } = audit.jobs
+    expect([report?.needs].flat().sort()).toEqual(Object.keys(scans).sort())
+    // GitHub's implicit success(): a scan that could not run reports nothing.
+    expect(report?.if).toBe("github.ref == 'refs/heads/main'")
+
+    const step = report?.steps?.find((each) =>
+      each.run?.includes("scripts/ci/report-advisories.sh"),
+    )
+    for (const [name, scan] of Object.entries(scans)) {
+      const [variable] =
+        Object.entries(step?.env ?? {}).find(
+          ([, value]) => value === `\${{ needs.${name}.outputs.advisories }}`,
+        ) ?? []
+      expect(step?.run, name).toContain(`\${${String(variable)}}`)
+
+      const source = /^\$\{\{ steps\.(\w+)\.outputs\.advisories \}\}$/.exec(
+        scan.outputs?.advisories ?? "",
+      )?.[1]
+      expect(
+        scan.steps?.find(({ id }) => id !== undefined && id === source)?.run,
+        name,
+      ).toMatch(/advisories=.*GITHUB_OUTPUT/)
+    }
+  })
+
+  it("lets only the report job write", () => {
+    const permissions = Object.entries(audit.jobs).flatMap(([name, job]) =>
+      job.permissions ? [[name, job.permissions]] : [],
+    )
+
+    expect(audit.permissions).toEqual({ contents: "read" })
+    expect(permissions).toEqual([
+      ["report", { contents: "read", issues: "write" }],
+    ])
   })
 })
 

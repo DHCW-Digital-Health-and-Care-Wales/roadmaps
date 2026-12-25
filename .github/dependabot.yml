@@ -145,8 +145,8 @@ updates:
       terraform:
         patterns: ["*"]
 
-  # The Cloud Build pipeline's step images and dev's stock images, pinned by tag and
-  # digest in infra/cloudbuild/step-images.compose.yaml (STY-119 D31).
+  # The Cloud Build pipeline's step images, pinned by tag and digest in
+  # infra/cloudbuild/step-images.compose.yaml (STY-119 D31).
   # `pnpm repo:sync-pins` carries each bump to where the image is used, without which
   # build/infra-step-images.test.ts fails this entry's pull request, and a bump to
   # policy-check's takes effect only on the next bootstrap apply
@@ -160,13 +160,8 @@ updates:
     groups:
       cloud-build:
         patterns: ["*"]
-    # PostgreSQL's bump comes from apps/api/db/Dockerfile's entry, above. Python's and
-    # Terraform's versions are decisions of their own (ADR-017, each stack's versions.tf).
+    # Terraform's version is a decision of its own (each stack's versions.tf).
     ignore:
-      - dependency-name: postgres
-      - dependency-name: python
-        update-types:
-          ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: hashicorp/terraform
         update-types:
           ["version-update:semver-major", "version-update:semver-minor"]

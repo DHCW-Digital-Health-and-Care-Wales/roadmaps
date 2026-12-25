@@ -13,7 +13,8 @@
 set -euo pipefail
 
 TITLE="Dependency audit: known vulnerabilities to answer"
-ID='[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)+'
+# OSV also allows a dot, left out so that a file's name is refused.
+ID='[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9_:]+)+'
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 repo="${GITHUB_REPOSITORY:?}"
@@ -52,18 +53,24 @@ if [ -z "$issue" ]; then
 fi
 
 number="$(jq .number <<< "$issue")"
+state="$(jq -r .state <<< "$issue")"
+
+if [ -z "$found" ]; then
+  if [ "$state" = open ]; then
+    gh api --method PATCH "$issues/$number" -f state=closed -f state_reason=completed --jq '"Closed \(.html_url)"'
+  else
+    echo "Nothing found, and issue $number is closed."
+  fi
+  exit 0
+fi
+
 listed=
-if [ "$(jq -r .state <<< "$issue")" = open ]; then
+if [ "$state" = open ]; then
   listed="$(jq -r .body <<< "$issue" | tr -d '\r' | sed -nE "s/^- ($ID)\$/\\1/p" | sort -u)"
 fi
 
 if [ "$found" = "$listed" ]; then
   echo "Issue $number is already right."
-  exit 0
-fi
-
-if [ -z "$found" ]; then
-  gh api --method PATCH "$issues/$number" -f state=closed -f state_reason=completed --jq '"Closed \(.html_url)"'
   exit 0
 fi
 

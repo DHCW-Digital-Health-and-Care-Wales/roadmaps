@@ -15,22 +15,26 @@ _Dependency audit: known vulnerabilities to answer_. Answer each on the day it a
    pins, use an override in `pnpm-workspace.yaml`.
 3. If the vulnerability can be exploited here, don't wait for the fix to turn a week old.
    Take the young version as an exception, and remove the exception once it is a week old:
-   `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` for pnpm, or a date for the package
-   in `exclude-newer-package`, under `[tool.uv]` in `apps/api/pyproject.toml`, for uv. If
-   there is no fixed version to take, tell the owner privately the same day, with how to
-   remove or replace the package, and add no ignore entry.
+   `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` for pnpm, or for uv a time in UTC
+   just after the fix's release, such as `2027-01-04T15:30:00Z`, for the package in
+   `exclude-newer-package`, under `[tool.uv]` in `apps/api/pyproject.toml`. If there is no
+   fixed version to take, tell the owner privately the same day, with how to remove or
+   replace the package, and add no ignore entry.
 4. **If it can wait and the fix is less than a week old, add a dated ignore entry the same
    day.** pnpm's `minimumReleaseAge` and uv's `exclude-newer` refuse a version until then,
    so nothing else clears the finding. Do the same for a base image not yet rebuilt with
    the fix, or when there is no fix yet.
 
-   | Found in   | Add it to           | Set                                                                                                    |
-   | ---------- | ------------------- | ------------------------------------------------------------------------------------------------------ |
-   | A lockfile | `osv-scanner.toml`  | `id`, `reason`, and `effectiveUntil` a day or two after the fix turns a week old                       |
-   | An image   | `.trivyignore.yaml` | `id`, `purls`, `statement`, and `expired_at` about two weeks after the next monthly base image refresh |
+   | The package is in                                                          | Add the entry to    | Let it expire                                             |
+   | -------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------- |
+   | `uv.lock` and an image: Python that the API or its `dev-tools` group needs | Both files          | A day or two after the fix turns a week old               |
+   | A lockfile only                                                            | `osv-scanner.toml`  | A day or two after the fix turns a week old               |
+   | An image only, from its base                                               | `.trivyignore.yaml` | About two weeks after the next monthly base image refresh |
 
-   Give the reason it can wait, the version that fixes it and the date that version turns
-   a week old. With no fix, say so, and set the date at most 30 days ahead.
+   `osv-scanner.toml` takes `id`, `reason` and `effectiveUntil`; `.trivyignore.yaml` takes
+   `id`, `purls`, `statement` and `expired_at`. Give the reason it can wait, the version
+   that fixes it and the date that version turns a week old. With no fix, say so, and set
+   the date at most 30 days ahead.
 
 5. When the entry runs out the audit lists the advisory again. Take the fix and remove the
    entry, or assess it afresh if there is still no fix.
@@ -64,7 +68,7 @@ the lockstep tests in `build/` fail:
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | An image in `infra/cloudbuild/step-images.compose.yaml` | Each Cloud Build step that runs it                                                              |
 | Terraform, in the same file                             | CI's download and its checksum (`scripts/ci/pinned-tools.sh`), and each `versions.tf`           |
-| PostgreSQL, in `apps/api/db/Dockerfile`                 | The step images' list and `dev`'s containers                                                    |
+| PostgreSQL, in `apps/api/db/Dockerfile`                 | `dev`'s containers                                                                              |
 | `@playwright/test`, in `pnpm-workspace.yaml`            | The E2E jobs' image in `ci.yml`                                                                 |
 | `dhcw-design-system`                                    | The generated CSS, which [its guide](../../packages/design-tokens/README.md) says how to review |
 | `@hey-api/openapi-ts`                                   | The API's generated types                                                                       |

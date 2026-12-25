@@ -43,24 +43,12 @@ const CONFIGS = [
   // policy-check's inline config, loaded by an operator's bootstrap apply (STY-119 D32).
   "infra/bootstrap/policy-check/cloudbuild.yaml",
 ]
-const stepImages = CONFIGS.flatMap((path) =>
+const used = CONFIGS.flatMap((path) =>
   (parse(read(path)) as BuildConfig).steps.map((step) => ({
     path,
     image: step.name,
   })),
 )
-// Each `dev` service's PostgreSQL. The placeholder stays out: deploy-dev knows a
-// never-deployed service by its exact digest.
-const devContainers = readdirSync(join(ROOT, "infra/envs/dev/containers"))
-  .filter((file) => file.endsWith(".json"))
-  .map((file) => `infra/envs/dev/containers/${file}`)
-const used = [
-  ...stepImages,
-  ...devContainers.map((path) => ({
-    path,
-    image: (JSON.parse(read(path)) as { postgres: string }).postgres,
-  })),
-]
 
 const pinned = (name: string, path: string): string => {
   const match = new RegExp(`^${name}=(.+)$`, "m").exec(read(path))

@@ -138,10 +138,11 @@ describe("report-advisories.sh", () => {
     expect(listed(edit?.fields.body)).toEqual(["CVE-2026-2", "CVE-2026-3"])
   })
 
-  it("closes the issue when nothing is left", async () => {
-    expect(
-      await report("", [{ number: 7, state: "open", body: "- CVE-2026-1" }]),
-    ).toEqual([
+  it.each([
+    ["lists an advisory", "- CVE-2026-1"],
+    ["was edited to list none", "Answered."],
+  ])("closes an issue that %s when nothing is left", async (_, body) => {
+    expect(await report("", [{ number: 7, state: "open", body }])).toEqual([
       { path: "/7", fields: { state: "closed", state_reason: "completed" } },
     ])
   })

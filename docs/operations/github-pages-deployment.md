@@ -54,8 +54,9 @@ changes ──┤                            │
   ([how to answer one](dependency-updates.md#answer-an-audit-finding)).
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published
   less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`) unless
-  `minimumReleaseAgeExclude` lists that exact version. Younger security updates
-  need their own entries.
+  `minimumReleaseAgeExclude` lists that exact version. A security fix this blocks gets a
+  dated ignore entry and waits out the week; only one that cannot wait is listed there
+  ([how to answer one](dependency-updates.md#answer-an-audit-finding)).
 - `ci-result` (_CI result_) runs after every other job, whatever they did, and fails if
   any failed or was cancelled; a job skipped by its paths or its event passes. It is the
   one check `main`'s ruleset requires ([protecting main](protecting-main.md)), so a new

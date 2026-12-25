@@ -14,7 +14,7 @@ on:
     - cron: "23 6 * * *" # daily, 06:23 UTC
   push:
     branches: [main]
-    # build/dependency-audit.test.ts holds this list to the repository's files.
+    # build/ci-workflow.test.ts holds this list to the repository's files.
     paths:
       - "**/pnpm-lock.yaml"
       - "**/uv.lock"
@@ -39,6 +39,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Each scan reads its list on a line of its own: inside `echo`, a missing file would pass
+  # for nothing found.
   osv-scanner:
     name: OSV audit
     runs-on: ubuntu-latest

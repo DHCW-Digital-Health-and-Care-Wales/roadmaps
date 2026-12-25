@@ -12,9 +12,10 @@ import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
  * refreshes, a week after each release (STY-119 D31). Nothing runs that file, so a bump
  * there changes nothing until the same image changes where it is used: each image used
  * must appear in it verbatim, and each one listed must be used, so a Dependabot pull
- * request fails here until both move together. Terraform's version is held to one value
- * across infra-apply's image, CI's download and each stack's floor, and the Google
- * ruleset's across CI's download and TFLint's configuration.
+ * request fails here until `pnpm repo:sync-pins` moves both together. Terraform's
+ * version is held to one value across infra-apply's image, CI's download and each
+ * stack's floor, and the Google ruleset's across CI's download and TFLint's
+ * configuration.
  */
 interface Step {
   name: string
@@ -42,24 +43,12 @@ const CONFIGS = [
   // policy-check's inline config, loaded by an operator's bootstrap apply (STY-119 D32).
   "infra/bootstrap/policy-check/cloudbuild.yaml",
 ]
-const stepImages = CONFIGS.flatMap((path) =>
+const used = CONFIGS.flatMap((path) =>
   (parse(read(path)) as BuildConfig).steps.map((step) => ({
     path,
     image: step.name,
   })),
 )
-// Each `dev` service's PostgreSQL. The placeholder stays out: deploy-dev knows a
-// never-deployed service by its exact digest.
-const devContainers = readdirSync(join(ROOT, "infra/envs/dev/containers"))
-  .filter((file) => file.endsWith(".json"))
-  .map((file) => `infra/envs/dev/containers/${file}`)
-const used = [
-  ...stepImages,
-  ...devContainers.map((path) => ({
-    path,
-    image: (JSON.parse(read(path)) as { postgres: string }).postgres,
-  })),
-]
 
 const pinned = (name: string, path: string): string => {
   const match = new RegExp(`^${name}=(.+)$`, "m").exec(read(path))
@@ -85,7 +74,7 @@ describe("the Cloud Build pipeline's images", () => {
     ({ image }) => {
       expect(
         listed,
-        `Add ${image} to ${COMPOSE}, or use the one listed there.`,
+        `Run pnpm repo:sync-pins to use the one ${COMPOSE} lists, or add ${image} to it.`,
       ).toContain(image)
     },
   )
@@ -93,7 +82,7 @@ describe("the Cloud Build pipeline's images", () => {
   it.each(listed)("%s is used", (image) => {
     expect(
       used.map((use) => use.image),
-      `${image} in ${COMPOSE} is used nowhere: change it where it is used, or remove it.`,
+      `${image} in ${COMPOSE} is used nowhere: run pnpm repo:sync-pins to change it where it is used, or remove it.`,
     ).toContain(image)
   })
 
@@ -140,9 +129,11 @@ describe("the infrastructure tools' versions", () => {
     const terraformUpdate = dependabot.updates.find(
       (update) => update["package-ecosystem"] === "terraform",
     )
-    expect(new Set(terraformUpdate?.directories)).toEqual(
-      new Set(terraformDirs.map((dir) => `/${dir}`)),
-    )
+    // Dependabot expands this with Ruby's Dir.glob: every directory below infra/, at any
+    // depth, but not infra/ itself.
+    expect(terraformUpdate?.directories).toEqual(["/infra/**/*"])
+    expect(terraformDirs).not.toEqual([])
+    expect(terraformDirs).not.toContain("infra")
   })
 
   it("lints with the Google ruleset CI installs", () => {

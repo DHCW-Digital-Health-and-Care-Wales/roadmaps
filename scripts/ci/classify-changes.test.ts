@@ -100,7 +100,14 @@ describe("classify-changes.sh", () => {
       "the root package's tests and their fixtures",
       ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
     ],
-    ["the dependency audit's accepted findings", ["osv-scanner.toml"]],
+    [
+      "what only the dependency audit reads",
+      [
+        "osv-scanner.toml",
+        "scripts/ci/osv-scan.sh",
+        "scripts/ci/report-advisories.sh",
+      ],
+    ],
     ["Dependabot's configuration", [".github/dependabot.yml"]],
     [
       "the scripts' tests",
@@ -126,7 +133,12 @@ describe("classify-changes.sh", () => {
     ],
     [
       "what only a developer's machine runs",
-      ["scripts/ci/verify-gate.sh", "scripts/worktree/worktree.sh", "t3.json"],
+      [
+        "scripts/ci/verify-gate.sh",
+        "scripts/deps/sync-pins.ts",
+        "scripts/worktree/worktree.sh",
+        "t3.json",
+      ],
     ],
     [
       "the duplicate-code config and baseline",

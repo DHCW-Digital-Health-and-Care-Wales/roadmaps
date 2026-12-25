@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-/** The harness `preflight.test.ts` and `pr-state.test.ts` share. */
+/** The harness this directory's script tests share. */
 
 export interface Result {
   code: number | null

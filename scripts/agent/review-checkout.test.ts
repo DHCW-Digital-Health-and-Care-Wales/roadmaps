@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs"
@@ -86,9 +87,19 @@ describe("review-checkout.sh", () => {
     await commit("a fix")
     expect(readFileSync(join(copy, "file"), "utf8")).toBe("head")
     expect(await git(copy, "rev-parse", "HEAD")).toBe(head)
+    expect(await git(copy, "status", "--porcelain")).toBe("")
     expect(await git(copy, "diff", "--name-only", base, head)).toBe("file")
     expect(await git(copy, "remote")).toBe("")
     expect(await git(repo, "worktree", "list")).not.toContain(copies)
+  })
+
+  it("makes a copy whose history can be read from a shallow clone", async () => {
+    const full = repo
+    repo = join(s.dir, "shallow")
+    await git(s.dir, "clone", "--quiet", "--depth=1", `file://${full}`, repo)
+
+    const { stdout } = await reviewCheckout(head)
+    expect(await git(stdout.trim(), "log", "--format=%H")).toBe(head)
   })
 
   it("removes the commit's copy and no other", async () => {
@@ -110,14 +121,20 @@ describe("review-checkout.sh", () => {
     expect(existsSync(kept)).toBe(true)
   })
 
-  it("does not offer a copy that is still being made", async () => {
-    // A second run, started while the first installs, whose output the first reports.
-    writeStub(s.bin, "pnpm", `exec "${join(repo, SCRIPT)}" ${head}\n`)
+  it("does not offer a copy that is still being made, nor let it pass for the commit", async () => {
+    // Run while the first installs, and reported by it: the reviewer's check of the copy,
+    // then a second run.
+    writeStub(
+      s.bin,
+      "pnpm",
+      `git rev-parse HEAD && echo "has a HEAD"\nexec "${join(repo, SCRIPT)}" ${head}\n`,
+    )
 
     const { code, stderr } = await reviewCheckout(head)
     expect(code).toBe(1)
     expect(stderr).toContain("is unfinished")
     expect(stderr).not.toContain("use it")
+    expect(stderr).not.toContain("has a HEAD")
   })
 
   it("leaves nothing behind when the dependencies cannot be installed", async () => {
@@ -142,6 +159,18 @@ describe("review-checkout.sh", () => {
     expect(readdirSync(copies).sort()).toEqual(
       [head.slice(0, 9), "0123456cd", "old-notes"].sort(),
     )
+  })
+
+  it("neither makes nor removes copies through a link", async () => {
+    await reviewCheckout(base)
+    const kept = copies
+    // A trailing slash makes the shell's own test follow the link.
+    copies = `${join(s.dir, "link")}/`
+    symlinkSync(kept, join(s.dir, "link"))
+
+    expect((await reviewCheckout(head)).code).toBe(1)
+    expect((await reviewCheckout("--remove", base)).code).toBe(1)
+    expect(readdirSync(kept)).toEqual([base.slice(0, 9)])
   })
 
   it.each([

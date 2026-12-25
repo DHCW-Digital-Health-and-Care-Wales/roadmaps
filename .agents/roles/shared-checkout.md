@@ -3,11 +3,14 @@
 Work in the directory your brief names, and start each command with
 `cd <directory> && `, since your shell may start elsewhere. A reviewer's is a review
 copy, `/tmp/review/<commit>`: the repository at the pinned head with its own
-dependencies, which the round's other reviewers read too. If it is missing, its
-`git rev-parse HEAD` is not the pinned head or its `git status --porcelain` prints
-anything, report that instead of reviewing it or another checkout. Any other read-only
-worker, or a brief that names no directory, shares its parent's checkout, which the
-parent is using. Leave either exactly as found:
+dependencies, which the round's other reviewers read too. Any other read-only worker, or
+a brief that names no directory, shares its parent's checkout, which the parent is using.
+
+If your brief pins a head, check either kind of directory before you start: when it is
+missing, its `git rev-parse HEAD` is not the pinned head or its `git status --porcelain`
+prints anything, report that instead of reviewing it or another checkout.
+
+Leave the directory exactly as found:
 
 - Leave HEAD, the branch, the index, the stash, the refs and every file as
   found: never `git checkout`, `switch`, `reset`, `stash`, `commit` or

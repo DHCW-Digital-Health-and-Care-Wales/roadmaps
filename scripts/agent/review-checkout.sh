@@ -54,13 +54,11 @@ root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 sha="$(git -C "$root" rev-parse --verify --quiet --end-of-options "$1^{commit}")" ||
   fail "not a commit in this repository: $1" 2
 copy="$copies/${sha:0:9}"
-# Written last, inside .git so that the copy's status stays clean.
-ready="$copy/.git/review-ready"
 
 [ "$remove" = false ] || [ -d "$copy" ] || fail "no copy at $copy"
 (umask 077 && mkdir -p -- "$copies")
 # Copies in it are deleted, so it must be ours alone.
-[ -O "$copies" ] && [ ! -L "$copies" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
+[ -O "$copies" ] && [ ! -L "${copies%/}" ] || fail "$copies is not your own directory; set REVIEW_COPIES_DIR"
 
 if [ "$remove" = true ]; then
   rm -rf -- "$copy"
@@ -70,7 +68,7 @@ fi
 # rm says what it cannot clear, which is no reason to hold up a review.
 find "$copies" -mindepth 1 -maxdepth 1 -type d -name "$copy_name" -mmin +1440 -exec rm -rf -- {} + || true
 
-[ ! -e "$ready" ] ||
+! git --git-dir="$copy/.git" rev-parse --verify --quiet HEAD >/dev/null 2>&1 ||
   fail "$copy already exists: use it, or remove it with --remove once no reviewer is reading it"
 mkdir -- "$copy" ||
   fail "$copy is unfinished, so give it to no reviewer: if no other run is still making it, remove it with --remove and run this again"
@@ -81,10 +79,15 @@ trap 'exit 143' TERM
 
 git init --quiet "$copy"
 git -C "$root" rev-parse --path-format=absolute --git-path objects >"$copy/.git/objects/info/alternates"
-git -C "$copy" checkout --quiet --detach "$sha"
+# Where a shallow clone's history stops: without it, git log and merge-base fail in the copy.
+shallow="$(git -C "$root" rev-parse --path-format=absolute --git-path shallow)"
+[ ! -f "$shallow" ] || cp -- "$shallow" "$copy/.git/shallow"
+git -C "$copy" checkout --quiet "$sha" -- .
 installed="$(cd "$copy" && pnpm install --frozen-lockfile --prefer-offline --ignore-scripts 2>&1)" ||
   fail "pnpm install failed in the copy: $installed"
 
-touch -- "$ready"
+# Set last: until then the copy has no HEAD, so a reviewer handed an unfinished one finds
+# at its first check that it is not at the pinned head.
+git -C "$copy" update-ref --no-deref HEAD "$sha"
 trap - EXIT
 echo "$copy"

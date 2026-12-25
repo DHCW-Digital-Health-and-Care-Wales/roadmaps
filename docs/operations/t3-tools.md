@@ -6,8 +6,10 @@ doesn't show you their parameters. Where yours does, its schema wins.
 **Never probe with a live call.** A guess T3 accepts starts a real agent, thread or
 merge. Start from the example here and send only the call you mean. If it's
 rejected, the error names the accepted arguments or values: correct that call and resend
-it. `tool_search` takes only `query`, and returns names and descriptions, never
-parameters.
+it.
+
+`tool_search` takes only `query`. If a result includes a tool's `inputSchema`, use that.
+From a shell it returns only names and descriptions.
 
 From a shell, use the `acp-mcp-call` command in your runtime's T3 instructions, with the
 JSON on standard input so that quotes and backticks survive. Write a line break inside a
@@ -52,6 +54,8 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
   current commit). `mode` is `async` (the default) or `wait`.
 - Returns `taskId`, `childThreadId` and `link`, with `status: "starting"`. Check that
   `model` and `options` are the ones you asked for.
+- With `async`, the child's completion wakes this thread, so carry on with other work and
+  end your turn when none is left.
 
 ## `task_status`: read a child's state or result
 
@@ -59,6 +63,7 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 { "taskId": "<taskId>" }
 ```
 
+- Call it once the child's completion has woken you, not to poll a running child.
 - `taskId` is the value `delegate_task` returned, not its `childThreadId`.
 - Returns `status`, `workState` (`working`, `waiting_for_children` or
   `result_available`) and, at the end, the child's final message in `summary`.
@@ -97,10 +102,13 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 ## `t3_thread_read`: read a thread
 
 ```json
-{ "threadId": "<threadId>", "limit": 5 }
+{ "threadId": "<threadId>", "limit": 5, "maxCharsPerItem": 20000 }
 ```
 
 - `limit` is the only item count: there is no `messageLimit`, `maxItems` or `tail`.
+- Without `maxCharsPerItem` (at most 20000), each item's text is cut at 500 characters.
+  `textTruncated: true` marks a cut: for the rest, send its `itemId` with `textOffset` set
+  to the `nextTextOffset` returned.
 - `view` is `messages` (the default) or `activity`, which adds tool calls.
 - Returns `thread` (with `status`, `branch` and `worktreePath`), `recentRuns` and the
   newest `items`. For older ones, send `beforePosition` with the `earlierPosition` returned.
@@ -122,6 +130,8 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 - One thread per call: there is no `threadIds` or `groupId`. `color` goes inside `icon`.
 - To join a group, copy its `id`, `name` and `icon` from a member's `thread.group`. For a
   new one, make a UUID.
+- A thread already in another group must leave it first: send `"action": "ungroup"` with
+  its `threadId`.
 - Returns only a `sequence` number, which means it worked.
 
 ## `schedule_task`: wake a thread later
@@ -135,8 +145,13 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 }
 ```
 
-- It takes `title`, not `name`. There is no `intervalMinutes` or cron form. For one wake,
-  use `{ "type": "once", "runAt": "<UTC time, such as 2027-01-31T09:00:00.000Z>" }`.
+- It takes `title`, not `name`. There is no `intervalMinutes` or cron form, and `everyMs`
+  is at least 60000.
+- For one wake, use
+  `{ "type": "once", "runAt": "<UTC time, such as 2027-01-31T09:00:00.000Z>" }`. For a
+  daily or weekly one, use
+  `{ "type": "fixed_time", "timeOfDay": "09:30", "weekdays": [1] }`, in local time: 0 is
+  Sunday, and without `weekdays` it runs every day.
 - `bindToCurrentThread: true` wakes this thread; `false` starts a new one per run.
 - Returns `scheduledTaskId` and `nextRunAt`. An interval repeats until you pass that ID to
   `delete_scheduled_task`.
@@ -167,4 +182,6 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 - The key is `expectedHeadSha`, though `pull_request_read` calls it `headSha`. There is no
   `bypass`, `admin` or `deleteBranch`.
 - Leave out `auto`: it also merges commits pushed after the head you inspected.
-- Returns `state: "merged"`, and refuses if the head has moved.
+- Refuses if the head has moved. Otherwise returns `state`: `merged`, `open` while a merge
+  queue waits for checks, or `null` when the merge was done but not read back, which
+  `pull_request_read` confirms.

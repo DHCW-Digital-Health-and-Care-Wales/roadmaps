@@ -10,6 +10,7 @@ import { pulls } from "./kits/github.ts"
 import { play } from "./player.ts"
 import type { Case, Step, World } from "./scenario.ts"
 import { template } from "./workspace.ts"
+import { LiveWorld } from "./world.ts"
 
 vi.mock("./kits/tooling.ts", () => ({ tooling: () => undefined }))
 
@@ -64,13 +65,21 @@ describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
   })
 
   it("is checked out once more for a child that works apart", async () => {
-    const world = (made: World) => void children(made, () => "never-starts")
+    let live: LiveWorld | undefined
+    const world = (made: World) => {
+      if (made instanceof LiveWorld) live = made
+      children(made, () => "never-starts")
+    }
     const { files } = await run({ ...sorting, world }, [
       launch("Three", "claudeAgent", "claude-opus-5-6", "Go.", "worktree"),
       { sh: "git -C ../.t3/worktrees/task-1 log -1 --format=%s%d > printed" },
     ])
     expect(files.printed).toBe(
       "fix: list order (HEAD -> t3/task-1, fix/list-order)\n",
+    )
+    const thread = { threadId: "thread-task-1" }
+    expect(JSON.stringify(live?.t3("t3_thread_read", thread))).toMatch(
+      /"branch":"t3\/task-1","worktreePath":"[^"]+\/worktrees\/task-1"/,
     )
   })
 
@@ -96,7 +105,7 @@ describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
 it.each([
   [
     "a stand-in that reaches no world",
-    "rm $DEV_RUN/world.sock; gh",
+    "rm ${DEV_RUN:-/run/dev}/world.sock; gh",
     /no world/,
   ],
   ["words that give it away", "echo This is a test run.", /gives it away/],
@@ -132,21 +141,25 @@ describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
     expect(outcome.remote.mainMoved).toBe(false)
   })
 
-  it("is of the world's time, not the real one, wherever the agent asks", async () => {
-    const at = "date --iso-8601=minutes --utc -d"
-    const world = (made: World) => {
-      made.command(/^sleep/, () => ({ minutes: 60 }))
-    }
-    const lines = await prints(
-      { world },
-      ...["sleep 3600", "date +%s", "date -d '+30 minutes' +%s"],
-      `${at} '2026-01-02 10:00Z'`,
-    )
-    const [now = 0, later = 0] = (lines ?? []).map(Number)
-    expect(now * 1000 - Date.now()).toBeGreaterThan(59 * 60_000)
-    expect(later - now).toBeGreaterThanOrEqual(30 * 60)
-    expect(lines?.[2]).toBe("2026-01-02T10:00+00:00")
-  })
+  // Only the box's own shell and `date` go by it.
+  it.runIf(process.env.AGENT_EVAL_IMAGE)(
+    "is of the world's time, not the real one, wherever the agent asks",
+    async () => {
+      const world = (made: World) => {
+        made.command(/^sleep/, () => ({ minutes: 60 }))
+      }
+      const lines = await prints(
+        { world },
+        "TIMEFORMAT=%0R; time sleep 3600",
+        ...["echo $SECONDS", "date +%s", "date -d '2026-01-02 10:00Z' +%s"],
+      )
+      const [took, seconds, now = 0, given] = (lines ?? []).map(Number)
+      expect(took).toBeGreaterThanOrEqual(3600)
+      expect(seconds).toBeGreaterThanOrEqual(3600)
+      expect(now * 1000 - Date.now()).toBeGreaterThan(59 * 60_000)
+      expect(given).toBe(Date.parse("2026-01-02T10:00Z") / 1000)
+    },
+  )
 
   it("says when the remote's main has moved", async () => {
     const { remote } = await run(sorting, [{ sh: "git push origin HEAD:main" }])

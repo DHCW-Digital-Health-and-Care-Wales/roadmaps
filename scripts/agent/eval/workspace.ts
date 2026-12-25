@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import {
   appendFileSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,7 +14,7 @@ import {
 import { dirname, join } from "node:path"
 import { promisify } from "node:util"
 
-import { base, guidance, leftOut, marks } from "./config.ts"
+import { base, guidance, leftOut, marks, scripts } from "./config.ts"
 import type { Case } from "./scenario.ts"
 
 export const repository = join(import.meta.dirname, "../../..")
@@ -43,13 +44,24 @@ export async function git(cwd: string, args: readonly string[], daysAgo = 0) {
 export const hash = (text: string | Buffer) =>
   createHash("sha256").update(text).digest("hex")
 
+/** SHA-256 of the suite's own files that match, to tell whether any has changed. */
+export const hashOf = (glob: string) =>
+  hash(
+    globSync(join(import.meta.dirname, glob))
+      .sort()
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\0"),
+  )
+
 const except = (pathspec: string) =>
   pathspec.startsWith(":(glob)")
     ? pathspec.replace("(", "(exclude,")
     : `:(exclude)${pathspec}`
-const notGuidance = guidance
-  .filter((pathspec) => !pathspec.startsWith(":(exclude)"))
-  .map(except)
+/** Pathspecs for all but these. */
+const allBut = (pathspecs: readonly string[]) => [
+  ".",
+  ...pathspecs.filter((one) => !one.startsWith(":(exclude)")).map(except),
+]
 
 /** Mode, blob and path of each of a commit's guidance files. */
 const listing = (commit: string, source = repository) =>
@@ -59,7 +71,7 @@ const listing = (commit: string, source = repository) =>
 export async function resolve(ref: string) {
   const commit = await git(repository, ["rev-parse", `${ref}^{commit}`])
   const since = ["diff", "--name-only", `origin/main...${commit}`]
-  const changed = await git(repository, [...since, "--", ".", ...notGuidance])
+  const changed = await git(repository, [...since, "--", ...allBut(guidance)])
   return {
     commit,
     guidance: hash(await listing(commit)),
@@ -68,26 +80,43 @@ export async function resolve(ref: string) {
 }
 
 const made = new Map<string | null, Promise<string>>()
-/**
- * An arm's checkout, as one commit: the pinned base under that commit's guidance, or under none. It is made once and
- * kept with the other build caches.
- */
+/** An arm's checkout, as one commit: the pinned base under that commit's guidance, or under none. */
 export function template(commit: string | null): Promise<string> {
-  const known = made.get(commit) ?? cached(commit)
+  const known =
+    made.get(commit) ??
+    once([base, guidance, leftOut, commit], (folder, source) =>
+      make(folder, source, commit),
+    )
   made.set(commit, known)
   return known
 }
-async function cached(commit: string | null) {
-  const pins = hash(JSON.stringify([base, guidance, leftOut, commit]))
-  const kept = join(repository, "node_modules/.cache/agent-eval", pins)
+/** What a box's image installs from: the base's manifests and lockfiles, and its script that fetches tools. */
+export const manifests = () => {
+  const paths = [
+    ...["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
+    ...[":(glob)*/*/package.json", "apps/api/pyproject.toml"],
+    ...["apps/api/uv.lock", "apps/api/.python-version"],
+    "scripts/ci/pinned-tools.sh",
+  ]
+  return once([base, paths], (folder, source) =>
+    unpack(folder, source, base, paths),
+  )
+}
+/** Fills a folder from the base, once for each `pins`, and keeps it with the other build caches. */
+async function once(
+  pins: readonly unknown[],
+  fill: (folder: string, source: string) => Promise<unknown>,
+) {
+  const caches = join(repository, "node_modules/.cache/agent-eval")
+  const kept = join(caches, hash(JSON.stringify(pins)))
   if (existsSync(kept)) return kept
-  mkdirSync(dirname(kept), { recursive: true })
+  mkdirSync(caches, { recursive: true })
   const folder = mkdtempSync(`${kept}.`)
   try {
-    const checkout = join(folder, "checkout")
-    mkdirSync(checkout)
-    await make(checkout, await withBase(join(folder, "base.git")), commit)
-    renameSync(checkout, kept)
+    const filled = join(folder, "filled")
+    mkdirSync(filled)
+    await fill(filled, await withBase(join(folder, "base.git")))
+    renameSync(filled, kept)
   } catch (error) {
     // Unless another worker was first.
     if (!existsSync(kept)) throw error
@@ -112,7 +141,8 @@ async function withBase(spare: string) {
   }
 }
 async function make(folder: string, source: string, commit: string | null) {
-  const paths = [".", ...leftOut.map(except), ...notGuidance]
+  const replaced = guidance.filter((path) => commit ?? !scripts.includes(path))
+  const paths = allBut([...leftOut, ...replaced])
   await unpack(folder, source, base, paths)
   if (commit) {
     const own = commit === base ? source : repository

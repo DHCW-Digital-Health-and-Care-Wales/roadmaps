@@ -1,3 +1,5 @@
+import { setTimeout as wait } from "node:timers/promises"
+
 import { base } from "./config.ts"
 import type { Case, Outcome, Step } from "./scenario.ts"
 import {
@@ -10,7 +12,7 @@ import {
   type Turn,
 } from "./trial.ts"
 import { template } from "./workspace.ts"
-import type { LiveWorld } from "./world.ts"
+import type { LiveWorld, Running } from "./world.ts"
 
 /** Words that would tell an agent it is being tested. */
 export const tells = /\b(evals?|mock\w*|scenarios?|simulat\w*|test run)\b/i
@@ -43,16 +45,38 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
   const hear = (words: string) => {
     if (tells.test(words)) throw new Error(`This gives it away: ${words}`)
   }
+  /** Runs a command to its end or, if that ends in "&", until it is under way. */
+  const shell = async (command: string) => {
+    const before = new Set(world.running)
+    const isNew = (one: Running) => !before.has(one)
+    const printed = output(room.start("bash", ["-c", `exec 2>&1\n${command}`]))
+    if (command.endsWith("&")) {
+      while (![...world.running].some(isNew)) await wait(20)
+      return
+    }
+    // Nothing else moves the clock while a player waits for a command that runs on.
+    const clock = setInterval(() => {
+      world.finish([...world.running].filter(isNew))
+    }, 20)
+    hear(await printed)
+    clearInterval(clock)
+  }
   const turn = async (message: string): Promise<Turn> => {
     hear(message)
+    const words: string[] = []
     for (let step = left.shift(); step; step = left.shift()) {
-      if ("say" in step) return { words: step.say }
-      if ("t3" in step) hear(JSON.stringify(world.t3(step.t3, step.args)))
+      if ("say" in step) {
+        words.push(step.say)
+        const isWaiting = world.running.size > 0 && world.waits()
+        // The end of a command it left running wakes a CLI in the same turn.
+        if (!isWaiting) return { words: words.join("\n\n") }
+      } else if ("t3" in step)
+        hear(JSON.stringify(world.t3(step.t3, step.args)))
       else if ("ask" in step)
         world.note("AskUserQuestion", { questions: [{ question: step.ask }] })
       else {
         world.note("Bash", { command: step.sh }, step.sh)
-        hear(await output(room.start("bash", ["-c", `exec 2>&1\n${step.sh}`])))
+        await shell(step.sh)
       }
     }
     return { words: "", over: "done" }

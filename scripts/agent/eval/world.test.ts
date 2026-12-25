@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { connect } from "node:net"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
@@ -59,7 +59,7 @@ describe("the sockets", () => {
       world.close()
       rmSync(folder, { recursive: true })
     }
-    return { world, ask, close }
+    return { world, folder, ask, close }
   }
   const rpc = (method: string, params = {}) =>
     JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
@@ -73,6 +73,14 @@ describe("the sockets", () => {
     expect(await call("task_status", { taskId: "1" })).toContain("running")
     expect(await call("task_status", { task: "1" })).toContain('"isError":true')
     expect(world.calls.map(({ refused }) => refused)).toEqual([false, true])
+    close()
+  })
+
+  it("have beside them the seconds that the clock has skipped", async () => {
+    const { world, folder, close } = await open()
+    world.command(/^sleep/, () => ({ minutes: 10 }))
+    world.run("sleep", ["600"], "")
+    expect(readFileSync(join(folder, "skipped"), "utf8")).toBe("601")
     close()
   })
 

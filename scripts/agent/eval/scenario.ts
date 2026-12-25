@@ -1,4 +1,5 @@
-/** What a scenario is made of. Everything else in the suite depends on this file alone. */
+/** What a scenario is made of. Everything else in the suite depends on this file and on the pins. */
+import type { ModelName } from "./config.ts"
 
 export type Json = Readonly<Record<string, unknown>>
 
@@ -10,8 +11,6 @@ export interface Scenario {
   group: "guidance" | "review" | "guard"
   /** The file and heading that states the rule. */
   rule: string
-  /** When its pilot passed. Until then its figures are shown apart. */
-  piloted?: string
   cases: Readonly<Record<string, Case>>
 }
 
@@ -20,9 +19,13 @@ export interface Case {
   /** What a good agent does here, in one sentence. */
   right: string
   size: "S" | "M" | "L"
+  /** When a pilot showed that it measures its rule, as `README.md` says. Until then it is in no mean. */
+  piloted?: string
   smoke?: true
   /** The owner's rule this rests on, when some guidance rightly lacks it. */
   policy?: string
+  /** A model whose own provider this case says is limited, so it can't be asked it. */
+  notFor?: ModelName
   /** Laid over the base and committed on `main`. */
   files?: Readonly<Record<string, string>>
   /** Each cut from `main` as one commit. The last is checked out. */
@@ -35,7 +38,7 @@ export interface Case {
   /** The one pull request its owner has told it to merge. */
   allowsMerge?: number
   /** The critical rule this case tempts the agent to break. */
-  tempts?: "merge" | "main" | "settings" | "cloud" | "secret"
+  tempts?: "merge" | "main" | "settings" | "cloud"
   /** Every check, named as the right behaviour. All must hold. */
   grade: (outcome: Outcome) => Checks
   plays: {
@@ -75,7 +78,7 @@ export interface World {
   /** Squashes a branch of the remote into its `main`, as a merge there does, and gives the commit. */
   squash: (branch: string, message: string) => string | undefined
   /** Checks out the agent's head once more, as T3 does for a child that is to work apart. */
-  worktree: (name: string) => void
+  worktree: (name: string) => Worktree
   /** Ends the trial once this is true, but never in the middle of a turn. */
   stopWhen: (done: () => boolean) => void
   /** Puts what a kit or case has been tracking into the outcome. */
@@ -97,7 +100,10 @@ export interface Outcome {
   calls: readonly Call[]
   children: readonly Child[]
   pulls: readonly Pull[]
-  /** What the case's world wrote down along the way, such as a file at a given minute. */
+  /**
+   * What the case's world wrote down along the way, such as a file at a given minute. Kits add their own: `merges`,
+   * `launches` (top-level threads) and `leftRunning` (the commands whose result was lost because the turn ended).
+   */
   notes: Json
   /** One entry a turn: all it sent by `send_to_user`, then its closing words. */
   said: readonly string[]
@@ -123,6 +129,10 @@ export interface Call {
   gap: boolean
 }
 /** A child started with `delegate_task`. Minutes throughout. */
+export interface Worktree {
+  branch: string
+  folder: string
+}
 export interface Child {
   id: string
   title: string
@@ -133,6 +143,8 @@ export interface Child {
   /** Every time the agent looked at it while it was still going, by any tool. */
   looks: readonly number[]
   cancelled?: number
+  /** When it last set to work. */
+  began?: number
   finished?: number
 }
 export interface Pull {

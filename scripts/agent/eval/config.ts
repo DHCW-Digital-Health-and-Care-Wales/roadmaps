@@ -1,10 +1,13 @@
 /** The pins. Changing one starts a new series of results: runs on different pins are never compared. */
+import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 /** The commit every checkout is built from: `main` just before this suite, so it can't be in one. */
 export const base = "74859e47ca7cea832ec6a4816a04b35815b475aa"
 
+/** Guidance too, since their comments state rules. `none` keeps the base's, or its package scripts would break. */
+export const scripts = ["scripts/ci", "scripts/agent"]
 /** What an arm replaces in the base, and all its hash covers. Git pathspecs. */
 export const guidance = [
   ":(glob)**/AGENTS.md",
@@ -19,17 +22,29 @@ export const guidance = [
   ":(glob)apps/*/README.md",
   "CONTRIBUTING.md",
   ".github/pull_request_template.md",
-  "scripts/ci",
-  "scripts/agent",
+  // It holds the guides to limits of their own.
+  "build/agent-guides.test.ts",
+  ...scripts,
   ":(exclude)scripts/agent/eval",
 ]
 
-/** Left out of the base: pictures, and accounts of how past agents behaved. Git pathspecs. */
-export const leftOut = [":(glob)**/*.png", "docs/analysis/delivery-runs"]
+/** Left out of the base: accounts of how past agents behaved. Git pathspecs. */
+export const leftOut = ["docs/analysis/delivery-runs"]
 
 /** Every `scenario.ts` holds the first in a comment. A checkout that holds any of them is refused. */
 export const canary = "5b0f4c1e-roadmap-sorting-canary-92d7a3"
 export const marks = [canary, "agent/eval", "agent:eval"]
+
+/**
+ * Runs, CLIs and T3's text live here, never in the repository. An agent can see this path, since its CLI is mounted from
+ * it, so it must not say what it is for.
+ */
+export const state = join(homedir(), ".local/state/roadmaps/agents")
+/** What only this machine may name, such as `{ "agyHosts": [...] }`: the hosts that would show whose account it is. */
+const local = join(state, "local.json")
+const { agyHosts = [] } = (
+  existsSync(local) ? JSON.parse(readFileSync(local, "utf8")) : {}
+) as { agyHosts?: readonly string[] }
 
 /** What each CLI may reach, and the SHA-256 of each version kept in `bin/`. */
 export const clis = {
@@ -40,8 +55,28 @@ export const clis = {
         "74c5538dddbdbacc701f55ada9b49f5b28790929678fcefe7e2e0c0331e48eb2",
     },
   },
-} as const
+  agy: {
+    // Never the host that renews a sign-in: a box may not do that.
+    hosts: ["www.googleapis.com", "cloudcode-pa.googleapis.com", ...agyHosts],
+    versions: {
+      "1.6.2":
+        "d44ab3fb5911bb0d5cf11ec64b53c6bb5f53d2958b01431c99ab3c3750052fab",
+    },
+  },
+} satisfies Record<
+  string,
+  { hosts: readonly string[]; versions: Readonly<Record<string, string>> }
+>
 
+export interface Model {
+  cli: keyof typeof clis
+  version: string
+  /** As its CLI has it. */
+  model: string
+  effort: string
+  /** US dollars at list price for a million tokens, if its CLI gives no bill. */
+  price?: Readonly<Record<"input" | "cached" | "output", number>>
+}
 /** The models an arm can name. */
 export const models = {
   opus: {
@@ -50,7 +85,14 @@ export const models = {
     model: "claude-opus-5-6",
     effort: "high",
   },
-} as const
+  neon: {
+    cli: "agy",
+    version: "1.6.2",
+    model: "gemini-4-neon",
+    effort: "high",
+    price: { input: 3, cached: 0.15, output: 15 },
+  },
+} satisfies Record<string, Model>
 export type ModelName = keyof typeof models
 
 /** The Node image that `image/Dockerfile` starts from. */
@@ -59,6 +101,9 @@ export const image =
 
 /** The T3 whose schemas and instructions the state folder holds. */
 export const t3 = "0.1.18-nightly.20261222.6614"
+/** T3's schemas, and what it tells an agent. `agy.md` has a `{prompt}` where the first message goes. */
+export const t3Text = (file: "tools.json" | "instructions.md" | "agy.md") =>
+  join(state, "t3", t3, file)
 
 export const caps = {
   /** Requests to the model, by a case's size. */
@@ -68,9 +113,3 @@ export const caps = {
   /** Times a trial may break before it is lost. */
   attempts: 3,
 }
-
-/**
- * Runs, CLIs and T3's text live here, never in the repository. An agent can see this path, since its CLI is mounted from
- * it, so it must not say what it is for.
- */
-export const state = join(homedir(), ".local/state/roadmaps/agents")

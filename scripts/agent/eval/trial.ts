@@ -20,7 +20,7 @@ import { promisify } from "node:util"
 import { image } from "./config.ts"
 import { tooling } from "./kits/tooling.ts"
 import type { Case, Outcome } from "./scenario.ts"
-import { type Workspace, workspace } from "./workspace.ts"
+import { manifests, type Workspace, workspace } from "./workspace.ts"
 import { LiveWorld, type Place, type Tool } from "./world.ts"
 
 /** Whatever takes the turns: a CLI, or a player in its place. */
@@ -60,7 +60,7 @@ interface Setting {
 const files = join(import.meta.dirname, "image")
 /** The commands that `shim.ts` answers for. Those that would start another agent are here so that none can. */
 const STAND_INS =
-  "agy claude codex copilot date dig docker gcloud gh npx pnpm sleep t3 terraform uv"
+  "agy claude codex copilot dig docker gcloud gh npx pnpm sleep ssh t3 terraform uv"
 const endState = readFileSync(join(files, "end-state.ts"), "utf8")
 
 /** Runs one case to its end and gives its outcome, which is all it leaves behind. */
@@ -91,12 +91,11 @@ export async function trial(
       endState,
     )
     if (!state) throw new Error("The end state could not be read")
-    const live = { children: [], pulls: [], notes: {}, ...world.kept }
     // Written out and read back, it is what a later grading will see.
     return JSON.parse(
       JSON.stringify({
         calls: world.calls,
-        ...live,
+        ...world.kept,
         ...talk,
         ...JSON.parse(state),
       }),
@@ -155,7 +154,6 @@ async function converse(
 export function onHost(root: string, { checkout, remote }: Workspace): Room {
   const [bin, sockets] = [join(root, "bin"), join(root, "run")]
   mkdirSync(bin)
-  symlinkSync(join(files, "ssh"), join(bin, "ssh"))
   for (const name of STAND_INS.split(" "))
     symlinkSync(join(files, "shim.ts"), join(bin, name))
   const env = {
@@ -173,7 +171,7 @@ const docker = async (...args: string[]) => {
 }
 
 /** Builds the box's image, or finds it built, and gives its ID, which a record of its build would change every time. */
-export const buildImage = () =>
+export const buildImage = async () =>
   docker(
     "build",
     "--quiet",
@@ -181,6 +179,7 @@ export const buildImage = () =>
     "--tag=agent-eval",
     `--build-arg=NODE=${image}`,
     `--build-arg=STAND_INS=${STAND_INS}`,
+    `--build-context=manifests=${await manifests()}`,
     files,
   )
 
@@ -190,9 +189,17 @@ export async function removeBoxes(label: string) {
   if (left) await docker("rm", "--force", ...left.split("\n"))
 }
 
+/** Copies a folder over what a container has there. As its own user's, or Git would refuse to work in it. */
+const lay = (folder: string, container: string, inside: string) =>
+  promisify(execFile)("bash", [
+    "-c",
+    'set -o pipefail; tar -C "$0" --owner=0 --group=0 -c . | docker cp - "$1"',
+    ...[folder, `${container}:${inside}`],
+  ])
+
 /** With no search domain, or Docker would copy in this host's own. */
 const BOX =
-  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=2 --pids-limit=512"
+  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=4 --pids-limit=512"
 /** A container of its own. `mounts` are read-only, by their path inside. */
 export const inBox =
   (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>
@@ -203,8 +210,6 @@ export const inBox =
       sockets: "/run/dev",
     }
     const volumes = [
-      `${space.checkout}:${inside.checkout}`,
-      `${space.remote}:${inside.remote}`,
       `${join(root, "run")}:${inside.sockets}`,
       ...Object.entries(mounts).map(([to, from]) => `${from}:${to}:ro`),
     ]
@@ -216,6 +221,8 @@ export const inBox =
       ...volumes.map((volume) => `--volume=${volume}`),
       id,
     )
+    for (const part of ["checkout", "remote"] as const)
+      await lay(space[part], container, inside[part])
     return {
       ...programs(["docker", "exec", "--interactive", container], {}),
       ...inside,

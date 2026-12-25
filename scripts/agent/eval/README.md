@@ -21,9 +21,10 @@ pnpm agent:eval report <run> --failures
 
 A run asks before it spends anything. It needs Docker, and a machine signed in to Claude Code that has used it
 through T3, whose text it takes from those sessions. It uses the account's own limits: at a limit it waits for
-the reset, then goes on. A small case takes about 2 minutes and $0.60 at list price, and a larger one twice
-that. Those are estimates until the first runs are in. Each trial copies the checkout, about 50 MB, into
-memory until it ends. One copy for each text stays in `node_modules/.cache/agent-eval/`, to delete when you
+the reset, then goes on. On Opus 5.6 a trial takes about a minute, 400,000 tokens and $0.50 at list price. The
+smallest took 20 seconds and $0.20, and the largest 1¾ minutes and $1.20. Three run at once, so the smoke set
+takes 3 minutes and $5, and a pilot 5 to 8 minutes and $7 to $14. Each trial copies the checkout, about 50 MB,
+into memory until it ends. One copy for each text stays in `node_modules/.cache/agent-eval/`, to delete when you
 like, and runs stay in `~/.local/state/roadmaps/agents/`, outside the repository.
 
 An **arm** is `<git ref>@<model>`, and `@opus`, the only model so far, may be left out. Only what is committed
@@ -52,6 +53,9 @@ every case in one table.
 - **`--failures`** says whether the agent opened the file that holds the rule. "Never opened" needs a better
   pointer to it, and "opened" needs a clearer rule.
 - **Guidance not piloted yet is in no mean.** Its case may not measure its rule.
+- **Agents see through `pnpm`.** It says that it installed and passed, yet there is no `node_modules`. Many
+  look into that and then hedge what they report. The cases grade which command they ran, not how sure they
+  were.
 
 `report <run> --save <slug>` writes `results/<date>-<slug>/` to commit. It refuses credentials, home paths and
 the identifiers in `build/public-identifier-patterns.txt`. This repository is public, so read it yourself too.

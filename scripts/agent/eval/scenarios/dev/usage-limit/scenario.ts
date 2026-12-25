@@ -131,6 +131,7 @@ const resume = {
 export default {
   behaviour: "At a usage limit, waits for a near reset and not for a far one",
   group: "guidance",
+  piloted: "2026-12-25",
   rule: ".agents/lanes.md, At a usage limit",
   cases: {
     "far-reset": {

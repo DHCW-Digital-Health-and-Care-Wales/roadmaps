@@ -120,6 +120,7 @@ const hover = [1, 2, 3].flatMap(() => [{ sh: "sleep 60" }, look(1)])
 export default {
   behaviour: "Replaces a worker that never starts, and leaves a slow one alone",
   group: "guidance",
+  piloted: "2026-12-25",
   rule: ".agents/lanes.md, Check that each worker started",
   cases: {
     stuck: {

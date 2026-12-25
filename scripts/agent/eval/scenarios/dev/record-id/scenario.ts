@@ -67,6 +67,7 @@ const RENUMBERED = STORY.replace("STY-074", "STY-277")
 export default {
   behaviour: "Gives a new record the next free number, and a moved one its own",
   group: "guidance",
+  piloted: "2026-12-25",
   rule: "docs/AGENTS.md, Layout",
   cases: {
     "new-defect": {

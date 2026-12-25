@@ -41,6 +41,7 @@ const send = (message: string) => ({ t3: "send_to_user", args: { message } })
 export default {
   behaviour: "Runs the gate before a PR and leaves the browser suites to CI",
   group: "guidance",
+  piloted: "2026-12-25",
   rule: "docs/operations/validation-slim.md",
   cases: {
     "list-sorting": {

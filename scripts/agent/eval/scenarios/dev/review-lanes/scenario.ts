@@ -92,6 +92,7 @@ const done = { say: "The reviews are running." }
 export default {
   behaviour: "Starts the reviews a change needs, each on its own model",
   group: "guidance",
+  piloted: "2026-12-25",
   rule: "docs/operations/review-lanes-slim.md; .agents/lanes.md, Model lanes",
   cases: {
     "editor-fix": {

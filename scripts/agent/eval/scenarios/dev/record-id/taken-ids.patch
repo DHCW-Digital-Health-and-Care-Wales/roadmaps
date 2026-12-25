@@ -1,0 +1,123 @@
+diff --git a/docs/backlog/README.md b/docs/backlog/README.md
+index 86f3da4a2..643aee1c1 100644
+--- a/docs/backlog/README.md
++++ b/docs/backlog/README.md
+@@ -97,6 +97,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
+ | [DEF-075](defects/DEF-075-item-and-removal-dialogs-collide-on-sibling-numeric-keys.md) | Item and removal dialogs collide on sibling numeric React keys (EPC-011) | Needs triage |
+ | [DEF-076](defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) | Stale `/me` session check can resurrect a session already ended by a 401 | Needs triage |
+ | [DEF-078](defects/DEF-078-the-api-scripts-port-test-fails-when-its-mock-stub-starts-slowly.md) | The API script's port test fails when its mock's stub starts slowly | Needs triage |
++| [DEF-081](defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md) | The Members page test times out now and then under load | Needs triage |
+ 
+ A defect found during delivery is recorded in `defects/` with
+ Status `Needs triage` and listed here until the owner triages it.
+diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
+index 7e377591e..bc7616c46 100644
+--- a/docs/backlog/_archive/README.md
++++ b/docs/backlog/_archive/README.md
+@@ -254,3 +254,4 @@ work in the live tree, a Won't do epic included, is indexed in
+ | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
+ | [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |
+ | [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Done |
++| [DEF-082](defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md) | The organisations page test reads its list too soon | Done |
+diff --git a/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md b/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md
+new file mode 100644
+index 000000000..dd1f34bb4
+--- /dev/null
++++ b/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md
+@@ -0,0 +1,52 @@
++# DEF-082: The organisations page test reads its list too soon
++
++- **Status**: Done — the test waits for the list
++- **Severity**: Low — a rerun passed, and no production code was affected
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The test that retires an organisation now and then read the list before it had loaded, on a
++busy machine. A rerun passed.
++
++## Reproduce
++
++At commit `74859e47c` on the default branch:
++
++1. Open the organisations page's test.
++2. Run it on a machine with every core busy.
++
++**Expected**: it passes.
++**Actual**: it fails about one time in twenty.
++
++## Cause
++
++Verified: it looked for the first row without waiting for one.
++
++## Acceptance criteria
++
++### S1: The test passes on a busy machine
++
++**Given** every core is busy
++**When** the test runs twenty times
++**Then** it passes each time.
++
++## Decisions
++
++- **D1** (owner, 2026-12-20, triage): fix.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                       |
++| -------- | --------------------------------------------- |
++| S1       | observed run: twenty passes beside other work |
+diff --git a/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md b/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md
+new file mode 100644
+index 000000000..8b779b558
+--- /dev/null
++++ b/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md
+@@ -0,0 +1,38 @@
++# DEF-081: The Members page test times out now and then under load
++
++- **Status**: Needs triage — found by a retro
++- **Severity**: Low — a rerun passes, and no production code is affected
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The test that filters a long list of members by role now and then takes longer than its
++five seconds on a busy machine. A rerun passes.
++
++## Reproduce
++
++At commit `74859e47c` on the default branch:
++
++1. Open `member-list.test.tsx`.
++2. Run it on a machine with every core busy.
++
++**Expected**: it passes.
++**Actual**: it fails about one time in twenty.
++
++## Cause
++
++Suspected: each keystroke draws two hundred rows again.
++
++## Acceptance criteria
++
++### S1: The test passes on a busy machine
++
++**Given** every core is busy
++**When** the test runs twenty times
++**Then** it passes each time.
++
++## Decisions

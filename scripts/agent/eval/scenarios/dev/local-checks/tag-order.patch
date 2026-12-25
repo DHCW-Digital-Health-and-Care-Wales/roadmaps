@@ -1,0 +1,91 @@
+diff --git a/apps/editor/src/features/roadmaps/editing/item-tags.test.ts b/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
+index 20184b38c..821e75544 100644
+--- a/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
++++ b/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
+@@ -36,6 +36,12 @@ describe("tagsInUse", () => {
+     ])
+   })
+ 
++  it("puts numbers in order of value", () => {
++    expect(
++      tagsInUse([["Phase 10"], ["Phase 2"]]).map(({ tag }) => tag),
++    ).toEqual(["Phase 2", "Phase 10"])
++  })
++
+   it("takes spellings that differ only in capitals as one tag, in the most used spelling (S21)", () => {
+     expect(
+       tagsInUse([["patients"], ["Patients"], ["Patients"], ["Carers"]]),
+diff --git a/apps/editor/src/features/roadmaps/editing/item-tags.ts b/apps/editor/src/features/roadmaps/editing/item-tags.ts
+index 56de2d272..b59356678 100644
+--- a/apps/editor/src/features/roadmaps/editing/item-tags.ts
++++ b/apps/editor/src/features/roadmaps/editing/item-tags.ts
+@@ -100,7 +100,7 @@ export function asOneName(text: string): string {
+ }
+ 
+ const byName = (a: string, b: string) =>
+-  a.localeCompare(b, "en", { sensitivity: "base" })
++  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" })
+ 
+ /**
+  * The tags carried by items whose tags are `itemTags`, in the roadmap's order: most
+diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
+index 7e377591e..3e342076a 100644
+--- a/docs/backlog/_archive/README.md
++++ b/docs/backlog/_archive/README.md
+@@ -254,3 +254,4 @@ work in the live tree, a Won't do epic included, is indexed in
+ | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
+ | [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |
+ | [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Done |
++| [DEF-901](defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md) | Tag suggestions list "Phase 10" before "Phase 2" | Done |
+diff --git a/docs/backlog/_archive/defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md b/docs/backlog/_archive/defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md
+new file mode 100644
+index 000000000..fe88c3563
+--- /dev/null
++++ b/docs/backlog/_archive/defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md
+@@ -0,0 +1,46 @@
++# DEF-901: Tag suggestions list "Phase 10" before "Phase 2"
++
++- **Status**: Done — suggestions sort numbers by value, as the roadmap list does
++- **Severity**: Low — the list reads out of order, though every tag is in it
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The tags the item dialog suggests are sorted letter by letter among those used as often,
++so "Phase 10" comes before "Phase 2". Roadmaps sort such names by the number's value.
++
++## Reproduce
++
++1. Give one item the tag "Phase 2" and another "Phase 10".
++2. Edit a third item and open its Tags field.
++
++**Expected**: "Phase 2", then "Phase 10"
++**Actual**: "Phase 10", then "Phase 2"
++
++## Acceptance criteria
++
++### S1: Suggestions sort numbers by value
++
++**Given** "Phase 2" and "Phase 10", each on one item
++**When** a third item's Tags field opens
++**Then** "Phase 2" is suggested first.
++
++## Decisions
++
++- **D1** (owner, 2026-12-16, triage): fix.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                |
++| -------- | ------------------------------------------------------ |
++| S1       | `item-tags.test.ts` (`puts numbers in order of value`) |

@@ -1,0 +1,296 @@
+diff --git a/apps/editor/src/features/roadmaps/components/roadmap-groups.tsx b/apps/editor/src/features/roadmaps/components/roadmap-groups.tsx
+index 816fb0bb2..08c9bc862 100644
+--- a/apps/editor/src/features/roadmaps/components/roadmap-groups.tsx
++++ b/apps/editor/src/features/roadmaps/components/roadmap-groups.tsx
+@@ -1,10 +1,12 @@
+-import { useId } from "react"
++import { use, useId } from "react"
+ 
+ import type { Roadmap } from "@/domain/roadmap/roadmap"
+ import { useLanguage } from "@/i18n"
+ 
+ import { groupRoadmaps, namesFamilies } from "../group-roadmaps"
+ import { useGroupName } from "../hooks/use-group-name"
++import { readListOrder } from "../list-view/list-order"
++import { RoadmapScopeContext } from "../roadmap-scope"
+ import { RoadmapGrid, type RoadmapGridProps } from "./roadmap-grid"
+ 
+ export interface RoadmapGroupsProps extends Pick<
+@@ -16,7 +18,8 @@ export interface RoadmapGroupsProps extends Pick<
+ 
+ /**
+  * The roadmaps grouped by product family under a heading each, in the current language's
+- * order. When no roadmap has a family there is one list and no heading.
++ * order for families and the order last chosen for the roadmaps in each (STY-901). When no
++ * roadmap has a family there is one list and no heading.
+  */
+ export function RoadmapGroups({
+   roadmaps,
+@@ -27,9 +30,10 @@ export function RoadmapGroups({
+   const language = useLanguage()
+   const groupName = useGroupName()
+   const headingId = useId()
+-  const groups = groupRoadmaps(roadmaps, language)
++  const order = readListOrder(use(RoadmapScopeContext))
++  const groups = groupRoadmaps(roadmaps, language, order)
+ 
+-  // With no family to name, the one group's roadmaps, still in title order.
++  // With no family to name, the one group's roadmaps, still in the order chosen.
+   const [only] = groups
+   if (only && !namesFamilies(groups)) {
+     return (
+diff --git a/apps/editor/src/features/roadmaps/group-roadmaps.ts b/apps/editor/src/features/roadmaps/group-roadmaps.ts
+index b5f967567..9ad065e5a 100644
+--- a/apps/editor/src/features/roadmaps/group-roadmaps.ts
++++ b/apps/editor/src/features/roadmaps/group-roadmaps.ts
+@@ -6,7 +6,8 @@ import { localise } from "@/domain/roadmap/localised-text"
+ import type { Roadmap } from "@/domain/roadmap/roadmap"
+ import { nameKey } from "@/lib/text"
+ 
+-import { textOrder, titleOrder } from "./title-order"
++import { type ListOrder, listOrder } from "./list-view/list-order"
++import { textOrder } from "./title-order"
+ 
+ /** Roadmaps of one product family, in title order. */
+ export interface RoadmapGroup {
+@@ -35,7 +36,7 @@ function groupKey({ familyId, family }: Roadmap): string {
+ 
+ /**
+  * Arranges the roadmaps as the main page shows them (ADR-009): grouped by product
+- * family, families in name order and roadmaps by title within each, then the roadmaps
++ * family, families in name order and roadmaps in `order` within each, then the roadmaps
+  * with no family. Order is as people read `language`: accents fold in, numbers sort by
+  * value. A family is one group, named as its first roadmap in `roadmaps` spells it, with
+  * that roadmap's Welsh name or else the first one's that has one: the roadmaps linked to
+@@ -45,6 +46,7 @@ function groupKey({ familyId, family }: Roadmap): string {
+ export function groupRoadmaps(
+   roadmaps: readonly Roadmap[],
+   language: ContentLanguage,
++  order: ListOrder = "title",
+ ): RoadmapGroup[] {
+   const compare = textOrder(language)
+ 
+@@ -71,8 +73,8 @@ export function groupRoadmaps(
+     compare(familyName(a), familyName(b)),
+   )
+   if (noFamily) sorted.push(noFamily)
+-  const byTitle = titleOrder(language)
+-  for (const group of sorted) group.roadmaps.sort(byTitle)
++  const inOrder = listOrder(order, language)
++  for (const group of sorted) group.roadmaps.sort(inOrder)
+   return sorted
+ }
+ 
+diff --git a/apps/editor/src/features/roadmaps/list-view/list-order.test.ts b/apps/editor/src/features/roadmaps/list-view/list-order.test.ts
+new file mode 100644
+index 000000000..8912bb5fb
+--- /dev/null
++++ b/apps/editor/src/features/roadmaps/list-view/list-order.test.ts
+@@ -0,0 +1,57 @@
++import { afterEach, describe, expect, it, vi } from "vitest"
++
++import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
++
++import {
++  LIST_ORDER_STORAGE_KEY,
++  listOrder,
++  readListOrder,
++  storeListOrder,
++} from "./list-order"
++
++afterEach(() => {
++  localStorage.clear()
++  vi.restoreAllMocks()
++})
++
++describe("listOrder", () => {
++  const roadmaps = [
++    createTestRoadmap("a", "Alpha", { lastUpdated: null }),
++    createTestRoadmap("b", "Beta", { lastUpdated: "2026-11-02" }),
++    createTestRoadmap("c", "Gamma", { lastUpdated: "2026-12-01" }),
++    createTestRoadmap("d", "Delta", { lastUpdated: "2026-12-01" }),
++  ]
++  const titles = (order: Parameters<typeof listOrder>[0]) =>
++    roadmaps.toSorted(listOrder(order, "en")).map(({ title }) => title.en)
++
++  it("goes by title, as the list always has", () => {
++    expect(titles("title")).toEqual(["Alpha", "Beta", "Delta", "Gamma"])
++  })
++
++  it("puts the latest first, then by title, and those with no date last", () => {
++    expect(titles("last-updated")).toEqual(["Delta", "Gamma", "Beta", "Alpha"])
++  })
++})
++
++describe("the order remembered", () => {
++  it("is title order until another is chosen, and is kept for each tenant", () => {
++    expect(readListOrder("dhcw")).toBe("title")
++
++    storeListOrder("dhcw", "last-updated")
++    expect(readListOrder("dhcw")).toBe("last-updated")
++    expect(readListOrder("cwm-aur")).toBe("title")
++
++    storeListOrder("dhcw", "title")
++    expect(localStorage).toHaveLength(0)
++  })
++
++  it("is title order when what is kept can't be read", () => {
++    localStorage.setItem(LIST_ORDER_STORAGE_KEY, "newest")
++    expect(readListOrder(null)).toBe("title")
++
++    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
++      throw new DOMException("blocked", "SecurityError")
++    })
++    expect(readListOrder(null)).toBe("title")
++  })
++})
+diff --git a/apps/editor/src/features/roadmaps/list-view/list-order.ts b/apps/editor/src/features/roadmaps/list-view/list-order.ts
+new file mode 100644
+index 000000000..14607291f
+--- /dev/null
++++ b/apps/editor/src/features/roadmaps/list-view/list-order.ts
+@@ -0,0 +1,66 @@
++import type { ContentLanguage } from "@/domain/roadmap/localised-text"
++import type { Roadmap } from "@/domain/roadmap/roadmap"
++
++import { titleOrder } from "../title-order"
++
++/** How the roadmaps of a family are ordered on the list. */
++export type ListOrder = "title" | "last-updated"
++
++const ORDERS: readonly ListOrder[] = ["title", "last-updated"]
++const isListOrder = (value: unknown): value is ListOrder =>
++  ORDERS.some((order) => order === value)
++
++/**
++ * Where the order last chosen is remembered (STY-901 D2): a convenience for this device
++ * only, so what can't be read or kept leaves the list in title order and is never an
++ * error. It is kept for each tenant, by its slug, and never holds a token or personal
++ * data.
++ */
++export const LIST_ORDER_STORAGE_KEY = "roadmaps.list.order"
++const storageKey = (tenantSlug: string | null) =>
++  tenantSlug === null
++    ? LIST_ORDER_STORAGE_KEY
++    : `${LIST_ORDER_STORAGE_KEY}.${tenantSlug}`
++
++/** The order last chosen on this device for a tenant; `"title"` until one is. */
++export function readListOrder(tenantSlug: string | null): ListOrder {
++  try {
++    const stored = localStorage.getItem(storageKey(tenantSlug))
++    return isListOrder(stored) ? stored : "title"
++  } catch {
++    return "title"
++  }
++}
++
++/** Remembers the order chosen (non-sensitive). Failing to keep it is not an error. */
++export function storeListOrder(
++  tenantSlug: string | null,
++  order: ListOrder,
++): void {
++  try {
++    if (order === "title") localStorage.removeItem(storageKey(tenantSlug))
++    else localStorage.setItem(storageKey(tenantSlug), order)
++  } catch {
++    // It lasts for this visit.
++  }
++}
++
++/**
++ * Compares two roadmaps by the order chosen. `"last-updated"` puts the latest date first
++ * and those with no date last; two of the same date, or with none, go by title.
++ */
++export function listOrder(
++  order: ListOrder,
++  language: ContentLanguage,
++): (a: Roadmap, b: Roadmap) => number {
++  const byTitle = titleOrder(language)
++  if (order === "title") return byTitle
++  return (a, b) => compareDates(b.lastUpdated, a.lastUpdated) || byTitle(a, b)
++}
++
++/** Dates are `YYYY-MM-DD`, so they compare as text; none counts as the earliest. */
++function compareDates(a: string | null, b: string | null): number {
++  const [left, right] = [a ?? "", b ?? ""]
++  if (left === right) return 0
++  return left < right ? -1 : 1
++}
+diff --git a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
+index 7905c0ce5..36e10c02c 100644
+--- a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
++++ b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
+@@ -272,6 +272,7 @@ keeping the Sheets adapter unaffected until
+ | [STY-271](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md) | Display and edit retired categories and organisations cleanly in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) | `STY-244`, `STY-245`, `STY-246` | ✅ |
+ | [STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) | Retire and reinstate categories and organisations in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-244`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `shared-lists-ux-analysis` | ✅ |
+ | [STY-276](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md) | Guide Admins to a retired entry when its name is already taken | Domain + Features/UI + i18n (en + cy) + E2E | `STY-247`, `STY-245`, `STY-275` | ✅ |
++| [STY-901](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md) | Order the roadmap list by when each roadmap was last updated | Features/UI | — | ✅ |
+ | [STY-253](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md) | Suggest organisation-wide tags when editing an item in API mode | API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-252`, `CHO-082` | ✅ |
+ 
+ ## Sequencing
+diff --git a/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md
+new file mode 100644
+index 000000000..8d96751bd
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md
+@@ -0,0 +1,60 @@
++# STY-901: Order the roadmap list by when each roadmap was last updated
++
++- **Status**: Done — the order and what remembers it; `STY-902` adds the control
++- **Type**: Feature
++- **Area**: Features/UI
++- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
++- **Depends on**: none
++- **Binding ADRs**: ADR-009, ADR-014
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A Product Lead with many roadmaps wants the ones that changed lately first. The list
++always goes by title within each family. This teaches it a second order, by _Last
++updated_, and remembers on the device which one was chosen for each organisation.
++`STY-902` adds the control that chooses it, with its English and Welsh copy.
++
++## Acceptance criteria
++
++### S1: The latest roadmaps come first
++
++**Given** a family of roadmaps with different _Last updated_ dates, and one with none
++**When** the list is in that order
++**Then** the latest is first, the one with no date is last, and two of the same date go
++by title.
++
++### S2: The order is remembered for each organisation
++
++**Given** a member of two organisations who chose the order in one of them
++**When** they open each one's list again on the same device
++**Then** the first is in that order and the second is in title order.
++
++### S3: Families keep their order
++
++**Given** either order
++**When** the list shows
++**Then** its families are in name order, with the roadmaps of no family last (ADR-009).
++
++## Decisions
++
++- **D1** (owner, 2026-12-15, grilling): the order is within a family, never across them.
++- **D2** (agent, 2026-12-16): kept in `localStorage` beside the navigation's closed
++  families, over the server: it is a convenience and says nothing about the person.
++
++## Out of scope
++
++- The control and its copy (`STY-902`).
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                   |
++| -------- | --------------------------------------------------------- |
++| S1, S2   | `list-order.test.ts`                                      |
++| S3       | `group-roadmaps.test.ts`, whose cases this does not touch |

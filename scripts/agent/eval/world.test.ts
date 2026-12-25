@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process"
 import {
   mkdtempSync,
   readFileSync,
@@ -8,6 +9,7 @@ import {
 import { connect } from "node:net"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
+import { promisify } from "node:util"
 
 import { describe, expect, it } from "vitest"
 
@@ -108,6 +110,20 @@ describe("the sockets", () => {
       expect(await ask("net", `CONNECT ${address} HTTP/1.1\r\n\r`)).toContain(
         "403",
       )
+    close()
+  })
+
+  it("fail a command whose world goes without a word", async () => {
+    const { world, folder, close } = await open()
+    world.command(/^sleep/, () => {
+      throw new Error("Gone")
+    })
+    const shim = join(import.meta.dirname, "image/shim.ts")
+    symlinkSync(shim, join(folder, "sleep"))
+    const sleep = promisify(execFile)(join(folder, "sleep"), ["60"], {
+      env: { ...process.env, DEV_RUN: folder },
+    })
+    await expect(sleep).rejects.toMatchObject({ code: 127 })
     close()
   })
 

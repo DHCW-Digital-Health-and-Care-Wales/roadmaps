@@ -104,6 +104,7 @@ async function drive(
       closing.push(() => child.kill() && once(child, "close"))
       return child
     },
+    close: () => undefined,
   }
   const world = new LiveWorld(room)
   world.tool("task_status", () => ({ status: "running" }))

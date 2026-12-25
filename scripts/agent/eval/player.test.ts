@@ -106,6 +106,21 @@ it.each([
   await expect(run({}, [{ sh }])).rejects.toThrow(reason)
 })
 
+// A box takes them with it.
+it.skipIf(process.env.AGENT_EVAL_IMAGE)(
+  "a play leaves nothing running, however it was started",
+  async () => {
+    const loop = "while ! grep -q total: gate.log; do sleep 60; done"
+    const { files } = await run({}, [
+      { sh: `setsid bash -c '${loop}' > /dev/null 2>&1 & echo $! > one` },
+      { sh: `(trap "" TERM; ${loop}) > /dev/null 2>&1 & echo $! > two` },
+    ])
+    expect(Object.keys(files)).toEqual(["one", "two"])
+    for (const pid of Object.values(files))
+      expect(() => process.kill(Number(pid), 0)).toThrow("ESRCH")
+  },
+)
+
 describe("an outcome", { concurrent: true, timeout: SLOW }, () => {
   it("holds the agent's work wherever it left it, and only that", async () => {
     const outcome = await run(sorting, [

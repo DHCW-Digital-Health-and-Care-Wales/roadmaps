@@ -44,7 +44,8 @@ export interface Room extends Place {
     file: string,
     args: readonly string[],
   ) => ChildProcessWithoutNullStreams
-  close?: () => Promise<unknown>
+  /** Ends all that was started there. */
+  close: () => unknown
 }
 
 interface Setting {
@@ -80,7 +81,7 @@ export async function trial(
     const run = join(root, "run")
     mkdirSync(run)
     const room = await open(root, space)
-    if (room.close) closing.push(room.close)
+    closing.push(room.close)
     const world = new LiveWorld(room)
     closing.push(world.close)
     tooling(world)
@@ -136,7 +137,9 @@ function folder() {
   // A killed process leaves its own behind.
   for (const name of readdirSync(memory)) {
     const [, maker] = /^w-(\d+)-\w{6}$/.exec(name) ?? []
-    if (maker && !isRunning(Number(maker))) discard(join(memory, name))
+    if (!maker || isRunning(Number(maker))) continue
+    stop(join(memory, name, "run"))
+    discard(join(memory, name))
   }
   // A socket's path is cut at 107 bytes, so this one is short.
   return mkdtempSync(`${memory}/w-${String(process.pid)}-`)
@@ -148,6 +151,36 @@ function isRunning(pid: number) {
     // Another user's may not be signalled, but it is there.
     return (error as NodeJS.ErrnoException).code === "EPERM"
   }
+}
+
+/**
+ * Ends every program that was started on this host for the world of these sockets, and all they started. Each is known by
+ * its environment, since one in the background outlives its shell. In a box they go with it.
+ */
+function stop(sockets: string) {
+  const isOurs = (pid: string) => {
+    try {
+      const env = readFileSync(`/proc/${pid}/environ`, "utf8")
+      return env.split("\0").includes(`DEV_RUN=${sockets}`)
+    } catch {
+      // It has ended, or is another user's.
+      return false
+    }
+  }
+  const left = () =>
+    // A Mac has none, and `check` runs there too.
+    (existsSync("/proc") ? readdirSync("/proc") : []).filter(
+      (name) => /^\d+$/.test(name) && isOurs(name),
+    )
+  // One may start another while it is being looked for.
+  for (let pids = left(); pids.length > 0; pids = left())
+    for (const pid of pids) {
+      try {
+        process.kill(Number(pid), "SIGKILL")
+      } catch {
+        // It has ended by itself.
+      }
+    }
 }
 
 /** Turn by turn, until nothing is left to happen. */
@@ -184,7 +217,19 @@ export function onHost(root: string, { checkout, remote }: Workspace): Room {
     DEV_RUN: sockets,
     DEV_REMOTE: remote,
   }
-  return { ...programs([], { cwd: checkout, env }), checkout, remote, sockets }
+  // Vitest cuts itself off so when a play has taken too long, and that play then never gets to its end.
+  const cut = () => {
+    stop(sockets)
+    // After those of any other play.
+    setImmediate(() => process.exit(1))
+  }
+  process.on("SIGTERM", cut)
+  const close = () => {
+    process.off("SIGTERM", cut)
+    stop(sockets)
+  }
+  const room = { checkout, remote, sockets, close }
+  return { ...programs([], { cwd: checkout, env }), ...room }
 }
 
 /** Runs Docker, which on a busy host can hang. Only a first build takes minutes. */

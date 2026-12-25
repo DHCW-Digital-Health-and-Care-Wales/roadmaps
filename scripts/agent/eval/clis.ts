@@ -135,7 +135,7 @@ export async function ask(model: ModelName, prompt: string): Promise<string> {
     return words
   } finally {
     world?.close()
-    await room?.close?.()
+    await room?.close()
     discard(root)
   }
 }

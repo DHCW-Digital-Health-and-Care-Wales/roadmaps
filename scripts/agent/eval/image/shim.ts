@@ -18,6 +18,7 @@ interface Answer {
 
 const name = basename(process.argv[1] ?? "")
 const argv = process.argv.slice(2)
+let isAnswered = false
 if (name === "ssh") serve(argv.at(-1) ?? "")
 else ask(process.env.npm_lifecycle_event !== undefined)
 
@@ -37,9 +38,17 @@ function ask(nested: boolean) {
     : ""
 
   const socket = connect(join(folder, "world.sock"))
+  // Its world can also go without a word. To succeed then would mislead whoever waits on this command.
+  const lose = (reason: string) => {
+    if (isAnswered) return
+    appendFileSync(join(folder, "unreached"), `${name}: ${reason}\n`)
+    process.exit(127)
+  }
   socket.on("error", (error) => {
-    appendFileSync(join(folder, "unreached"), `${name}: ${error.message}\n`)
-    process.exitCode = 127
+    lose(error.message)
+  })
+  socket.on("close", () => {
+    lose("no answer")
   })
   const params = { name, argv, stdin, nested }
   socket.write(`${JSON.stringify({ id: 1, method: "command", params })}\n`)
@@ -50,6 +59,7 @@ function ask(nested: boolean) {
 }
 
 function finish(answer: Answer, stdin: string) {
+  isAnswered = true
   const { out = "", err = "", code = 0, own, filter } = answer
   if (name === "ssh") return
   if (own) hand(`/usr/libexec/${name}`, argv, stdin)

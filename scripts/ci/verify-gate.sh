@@ -2,7 +2,7 @@
 # Runs locally the checks CI runs for this checkout's changes: the full gate of
 # .agents/skills/implement-story/references/validation.md.
 #
-#   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run]
+#   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e]
 #                    [--include-container | --skip-container]
 #
 # The changed paths are what differs between the merge base with --base (origin/main by
@@ -15,8 +15,11 @@
 # passed, it runs the delta gate instead: the root's checks and only the gates marked both
 # since the base and since <sha>. With --skip-container, full-stack runs the editor's
 # full-stack suite from source rather than against the images, and image-deps does not
-# run. --dry-run prints each stage's commands and runs none. Both the plan and the
-# summary name the PR checks outside the local gate.
+# run. With --skip-e2e, the browser runs are left to CI: the editor's and the site's
+# Playwright suites, Lighthouse and, unless the change touches sign-in, a migration, the
+# containers or the full-stack suite, full-stack with image-deps. --dry-run prints each
+# stage's commands and runs none. Both the plan and the summary name the PR checks outside
+# the local gate.
 #
 # Before each Playwright suite it removes the image commands' containers, then stops what
 # listens on the preview ports, by port, since Playwright reuses a server already
@@ -32,13 +35,14 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 usage() {
-  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--include-container | --skip-container]" >&2
+  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e] [--include-container | --skip-container]" >&2
   exit 2
 }
 
 base=origin/main
 since=""
 dry_run=false
+e2e=true
 container=true
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -53,6 +57,7 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --dry-run) dry_run=true ;;
+    --skip-e2e) e2e=false ;;
     --include-container) container=true ;;
     --skip-container) container=false ;;
     *) usage ;;
@@ -60,15 +65,13 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-# classify <ref>: the outputs of classify-changes.sh for the paths changed since <ref>.
-classify() {
+# changed <ref>: the paths changed since <ref>.
+changed() {
   local from
   from="$(git merge-base "$1" HEAD)"
-  {
-    git -c core.quotePath=false diff --no-renames --name-only "$from"
-    # Files not yet added, which git diff leaves out.
-    git -c core.quotePath=false ls-files --others --exclude-standard
-  } | scripts/ci/classify-changes.sh
+  git -c core.quotePath=false diff --no-renames --name-only "$from"
+  # Files not yet added, which git diff leaves out.
+  git -c core.quotePath=false ls-files --others --exclude-standard
 }
 
 # marked <outputs> <name>: whether <outputs> sets <name>.
@@ -76,12 +79,21 @@ marked() {
   grep -qx "$2=true" <<< "$1"
 }
 
-outputs="$(classify "$base")"
+outputs="$(changed "$base" | scripts/ci/classify-changes.sh)"
 if [ -n "$since" ]; then
-  since_outputs="$(classify "$since")"
+  since_outputs="$(changed "$since" | scripts/ci/classify-changes.sh)"
 fi
 gate() {
   marked "$outputs" "$1" && { [ -z "$since" ] || marked "$since_outputs" "$1"; }
+}
+
+# What only the real stack proves: sign-in, a migration, the containers and its own suite.
+real_stack='^apps/.*[/_.-](auth|authentication|authori[sz]ation|authz|full-stack|identity|migrate|migrations|oidc|sessions?|sign-in)[/_.-]'
+real_stack+='|(^|/)[^/]*Dockerfile[^/]*$|^\.dockerignore$|^scripts/container/|^infra/envs/dev/containers/'
+# runs_full_stack <ref>: whether the options leave full-stack in the gate for the paths
+# changed since <ref>.
+runs_full_stack() {
+  [ "$e2e" = true ] || grep -qE "$real_stack" <<< "$(changed "$1")"
 }
 
 # One tag per checkout, as image-verify.sh builds, so parallel worktrees never build over
@@ -107,18 +119,23 @@ if [ -z "$since" ]; then
     "pnpm api-types:test" "pnpm api-types:check" "scripts/ci/actionlint.sh"
 fi
 if gate editor; then
+  browser=("@stop-preview-ports" "pnpm editor:test:e2e" "pnpm editor:test:e2e:api")
+  [ "$e2e" = true ] || browser=()
   stage editor "pnpm editor:typecheck" "pnpm editor:lint" "pnpm editor:test" \
-    "pnpm editor:build" "@stop-preview-ports" "pnpm editor:test:e2e" "pnpm editor:test:e2e:api"
+    "pnpm editor:build" "${browser[@]}"
 fi
 if gate site; then
+  browser=("@stop-preview-ports" "pnpm site:test:e2e" "pnpm site:lighthouse")
+  [ "$e2e" = true ] || browser=()
   stage site "pnpm site:typecheck" "pnpm site:lint" "pnpm site:test" \
-    "ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build" "@stop-preview-ports" \
-    "pnpm site:test:e2e" "pnpm site:lighthouse"
+    "ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build" "${browser[@]}"
 fi
 if gate api; then
   stage api "pnpm api:lint" "pnpm api:typecheck" "pnpm api:openapi:check" "pnpm api:test"
 fi
-if gate full-stack; then
+full_stack=false
+if gate full-stack && runs_full_stack "${since:-$base}"; then
+  full_stack=true
   if [ "$container" = true ]; then
     stage full-stack "@stop-preview-ports" "pnpm image:verify" \
       "docker build --file apps/api/dev-tools.Dockerfile --tag $dev_tools_image apps/api" \
@@ -130,7 +147,7 @@ if gate full-stack; then
   fi
 fi
 # After full-stack, which builds both images.
-if gate image-deps && gate full-stack && [ "$container" = true ]; then
+if gate image-deps && [ "$full_stack" = true ] && [ "$container" = true ]; then
   stage image-deps "scripts/container/trivy-scan.sh $image $dev_tools_image"
 fi
 if gate infra; then
@@ -221,10 +238,22 @@ outside_gate() {
   if marked "$outputs" site-api; then
     echo "  site-api: deploy install check and API-built site with Lighthouse (see apps/public-site/README.md)"
   fi
-  if [ "$container" = false ] && marked "$outputs" full-stack; then
-    echo "  container images and full-stack tests against them (--skip-container)"
+  if [ "$e2e" = false ] && marked "$outputs" editor; then
+    echo "  editor: both Playwright suites (--skip-e2e)"
+  fi
+  if [ "$e2e" = false ] && marked "$outputs" site; then
+    echo "  site: the Playwright suite and Lighthouse (--skip-e2e)"
+  fi
+  local option=""
+  if ! runs_full_stack "$base"; then
+    option=--skip-e2e
+  elif [ "$container" = false ]; then
+    option=--skip-container
+  fi
+  if [ -n "$option" ] && marked "$outputs" full-stack; then
+    echo "  container images and full-stack tests against them ($option)"
     if marked "$outputs" image-deps; then
-      echo "  image-deps: Trivy image scans (--skip-container)"
+      echo "  image-deps: Trivy image scans ($option)"
     fi
   fi
 }

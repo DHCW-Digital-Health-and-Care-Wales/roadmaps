@@ -87,7 +87,8 @@ writes_).
 - Invoking `orchestrate-slim` (or `orchestrate`) is the user's request for the new
   top-level thread it starts per item, overriding runtime guidance to start threads only
   when asked.
-- A PR is raised and left for the owner; babysit it only when asked. Merge only a PR
+- After raising a PR, follow its CI until every check has reported, fix a failure the
+  change caused, then leave it for the owner; babysit it only when asked. Merge only a PR
   the owner authorised, through the owner's bypass, once _CI result_ has passed on the
   head you inspected (`docs/operations/pr-watch-slim.md`).
 - Rulesets, branch protections and repository settings are owner steps: never change

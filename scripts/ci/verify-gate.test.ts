@@ -196,6 +196,36 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).not.toContain("site-api:")
   })
 
+  it("leaves the browser runs to CI with --skip-e2e, and says so", () => {
+    commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts", "package.json")
+
+    const run = gate(["--skip-e2e"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.calls.join("\n")).not.toMatch(/e2e|lighthouse|image|trivy|fuser/)
+    expect(run.calls).toContain("pnpm editor:build")
+    expect(run.calls).toContain("pnpm site:build")
+    expect(run.stdout).toContain("editor: both Playwright suites (--skip-e2e)")
+    expect(run.stdout).toContain("Playwright suite and Lighthouse (--skip-e2e)")
+    expect(run.stdout).toContain("against them (--skip-e2e)")
+    expect(run.stdout).toContain("image-deps: Trivy image scans (--skip-e2e)")
+  })
+
+  it.each([
+    "apps/api/src/roadmaps_api/migrations/versions/0001_first.py",
+    "apps/api/src/roadmaps_api/services/sessions.py",
+    "apps/editor/src/features/auth/use-api-auth.ts",
+    "Dockerfile",
+  ])("keeps the full-stack suite with --skip-e2e for %s", (path) => {
+    commit(path)
+
+    const run = gate(["--skip-e2e", "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toContain("full-stack")
+    expect(run.stdout).not.toContain("against them (--skip-e2e)")
+  })
+
   it("limits local stages to the delta but reports site-api for the whole PR", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
     const passed = git("rev-parse", "HEAD")

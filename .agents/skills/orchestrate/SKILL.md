@@ -164,8 +164,9 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    If the runtime can link a PR to the session, link every PR created, taken
    over or pushed to right after the write, per the PR reference; children
    link their own PR writes too.
-4. By default the item's PR stays open for the owner: report it ready for
-   review and record its URL and head. Only when the user authorized
+4. By default the item's PR stays open for the owner: follow its CI until it
+   reports (implement-story step 5), then report it ready for review and record
+   its URL and head. Only when the user authorized
    babysitting or merging does the top-level orchestrator own PR event
    triage, readiness decisions and merge (implement-story step 5): handle
    routine status updates directly; delegate substantive investigation/fixes

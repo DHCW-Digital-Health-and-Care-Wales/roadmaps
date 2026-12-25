@@ -13,9 +13,9 @@ When an item gets its own worktree, launch it with `t3_thread_launch` and
 startFromOrigin: true }`. To stack, set `baseRef` to the prerequisite's local branch and
 `startFromOrigin: false`.
 
-Keep each item to its own independently reviewed PR. Leave PRs open for me by default.
-Only monitor, merge or stack when I authorise it. For monitoring or merging, follow
-`docs/operations/pr-watch-slim.md`. Stop at a blocked dependency and explain what
+Keep each item to its own independently reviewed PR. Once its CI has reported,
+leave it open for me. Only babysit, merge or stack when I authorise it. For babysitting
+or merging, follow `docs/operations/pr-watch-slim.md`. Stop at a blocked dependency and explain what
 would unblock it.
 
 Keep a shared handoff so each successor knows what's done, what's next and what I

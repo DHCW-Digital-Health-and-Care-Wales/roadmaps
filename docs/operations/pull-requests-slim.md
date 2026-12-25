@@ -11,5 +11,9 @@ findings. If required checks or reviewers are unavailable, open a draft and make
 the gaps clear.
 
 Push the branch and open or update its PR. Link it to the session and confirm the
-remote head matches the local commit. Give me the URL, current checks and anything
-outstanding. Leave it open for me unless I've authorised a merge.
+remote head matches the local commit.
+
+Follow CI on that head until every check has reported, using PR notifications where
+available. Fix a failure the change caused, push it and follow the new head; report any
+other failure. Then give me the URL, the check results and anything outstanding. Leave
+the PR open for me unless I've authorised a merge.

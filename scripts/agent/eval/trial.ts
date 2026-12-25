@@ -203,16 +203,19 @@ export async function buildImage() {
   const security = await docker("info", "--format={{.SecurityOptions}}")
   if (!security.includes("name=rootless"))
     throw new Error("The box needs rootless Docker, as README.md says")
-  return docker(
+  const id = await docker(
     "build",
     "--quiet",
     "--provenance=false",
-    "--tag=agent-eval",
     `--build-arg=NODE=${image}`,
     `--build-arg=STAND_INS=${STAND_INS}`,
     `--build-context=manifests=${await manifests()}`,
     files,
   )
+  // By a name of its own. One name for all would pass to the next checkout's image, and Docker then drops this one,
+  // though a run that waits its turn is pinned to it.
+  await docker("tag", id, `agent-eval:${id.slice(7, 19)}`)
+  return id
 }
 
 /** Removes whatever boxes a run left behind. */

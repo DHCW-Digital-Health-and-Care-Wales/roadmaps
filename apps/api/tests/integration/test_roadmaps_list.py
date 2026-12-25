@@ -18,9 +18,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, delete
-from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.models import RoadmapScratch
 from tests import harness, seeding
@@ -31,7 +29,6 @@ from tests.support import (
     app_as,
     before_first,
     iso_utc,
-    make_settings,
     statements_run,
     transaction_mode,
 )
@@ -407,9 +404,9 @@ def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
 
 
 def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_snapshot(
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     list_env: ListFixture,
     worker_database: str,
 ) -> None:
@@ -418,10 +415,7 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
         session.add(seeding.scratch(list_env.tenant_a, list_env.full_roadmap, list_env.lead))
         session.commit()
 
-    app = app_as(create_app(make_settings(database_url)), list_env.lead)
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
+    app_as(app, list_env.lead)
 
     modes: list[tuple[str, str]] = []
     mutated: list[bool] = []
@@ -441,13 +435,12 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
             session.commit()
         mutated.append(True)
 
-    with TestClient(app) as client:
-        with (
-            statements_run(engine) as statements,
-            before_first(engine, "FROM roadmap_scratches", mutate_between_reads),
-        ):
-            during = client.get("/api/v1/tenants/alpha/roadmaps")
-        after = client.get("/api/v1/tenants/alpha/roadmaps")
+    with (
+        statements_run(app_engine) as statements,
+        before_first(app_engine, "FROM roadmap_scratches", mutate_between_reads),
+    ):
+        during = client.get("/api/v1/tenants/alpha/roadmaps")
+    after = client.get("/api/v1/tenants/alpha/roadmaps")
 
     assert mutated == [True]
     assert modes == [("repeatable read", "on")]
@@ -484,5 +477,5 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
         False,
         False,
     )
-    with engine.connect() as connection:
+    with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")

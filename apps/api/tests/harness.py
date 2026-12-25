@@ -13,7 +13,6 @@ import os
 import uuid
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from functools import cache
 from typing import Any, Final, LiteralString
 
 import psycopg
@@ -99,14 +98,19 @@ def admin(database: str | None = None) -> Generator[psycopg.Connection]:
         yield connection
 
 
-@cache
+# The superuser's engine for each database a test has opened, until `drop_database`.
+_admin_engines: dict[str, Engine] = {}
+
+
 def _admin_engine(database: str) -> Engine:
-    """The superuser's engine for a database, kept until `drop_database` closes it.
+    """The superuser's engine for a database, made on its first use.
 
     A test opens several admin sessions, and a new connection costs far more than what
     most of them send. A connection goes back to the pool with none of its session's state
     (`DISCARD ALL`), so each block starts as on a new one, `LOCK_TIMEOUT` its default.
     """
+    if database in _admin_engines:
+        return _admin_engines[database]
     engine = create_engine(
         admin_url(database),
         hide_parameters=True,
@@ -129,6 +133,7 @@ def _admin_engine(database: str) -> Engine:
         connection.autocommit = False
 
     event.listen(engine, "reset", discard_session)
+    _admin_engines[database] = engine
     return engine
 
 
@@ -198,7 +203,8 @@ def create_database(name: str, template: str | None = None) -> None:
 
 
 def drop_database(name: str) -> None:
-    _admin_engine(name).dispose()
+    if engine := _admin_engines.pop(name, None):
+        engine.dispose()
     with admin() as connection:
         connection.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))

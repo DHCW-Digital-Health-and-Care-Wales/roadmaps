@@ -11,7 +11,7 @@ are `test_authorisation.py`'s.
 
 import json
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -215,12 +215,6 @@ def _add_target(worker_database: str, env: WritesFixture, role: str) -> Target:
             others=others,
             session_id=live.id,
         )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 type Send = Callable[..., httpx2.Response]

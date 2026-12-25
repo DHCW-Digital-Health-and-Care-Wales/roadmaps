@@ -12,7 +12,6 @@ strict query parameter validation.
 """
 
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Final, LiteralString
@@ -22,9 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, select
-from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import Category, ChangeSet, Family, Organisation, Roadmap, Snapshot, Tag
 from tests import harness, seeding
@@ -38,7 +35,6 @@ from tests.support import (
     before_first,
     iso_utc,
     make_principal,
-    make_settings,
     statements_run,
     transaction_mode,
 )
@@ -212,12 +208,6 @@ def env(
         expected_active=expected_active,
         member_emails=member_emails,
     )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def _get(
@@ -457,18 +447,13 @@ def test_published_only_markers_unpublish_and_roadmaps_agreement(
 
 
 def test_list_snapshots_reads_markers_and_rows_from_one_read_only_snapshot(
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     env: SnapshotsApiFixture,
     worker_database: str,
 ) -> None:
     """`STY-184` D4: `begin_one_snapshot` (`REPEATABLE READ READ ONLY`), no locks, clean pool."""
-    app = create_app(make_settings(database_url))
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
-
     modes: list[tuple[str, str]] = []
     mutated: list[bool] = []
 
@@ -480,13 +465,12 @@ def test_list_snapshots_reads_markers_and_rows_from_one_read_only_snapshot(
             session.commit()
         mutated.append(True)
 
-    with TestClient(app) as test_client:
-        with (
-            statements_run(engine) as statements,
-            before_first(engine, "latest_publications", save_and_publish_between_reads),
-        ):
-            during = _get(app, test_client, env.viewer, env.active)
-        after = _get(app, test_client, env.viewer, env.active)
+    with (
+        statements_run(app_engine) as statements,
+        before_first(app_engine, "latest_publications", save_and_publish_between_reads),
+    ):
+        during = _get(app, client, env.viewer, env.active)
+    after = _get(app, client, env.viewer, env.active)
 
     assert mutated == [True]
     assert modes == [("repeatable read", "on")]
@@ -505,7 +489,7 @@ def test_list_snapshots_reads_markers_and_rows_from_one_read_only_snapshot(
     ) == (6, True, True)
     assert all(not s["isPublished"] and not s["isLatestDraft"] for s in after_snaps[1:])
     # Pooled connection returns to default read-write READ COMMITTED.
-    with engine.connect() as connection:
+    with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")
 
 
@@ -1004,9 +988,9 @@ def test_cross_tenant_list_uuid_in_snapshot_refuses_with_409_and_never_leaks_for
 
 
 def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapshot(
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     env: SnapshotsApiFixture,
     worker_database: str,
 ) -> None:
@@ -1017,11 +1001,6 @@ def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapsho
         roadmap_id = seeding.roadmap(session, env.alpha, "iso-roadmap", family_id=family_id).id
         snapshot_id = seeding.snapshot_at(session, roadmap_id, 1)
         session.commit()
-
-    app = create_app(make_settings(database_url))
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
 
     modes: list[tuple[str, str]] = []
     mutated: list[bool] = []
@@ -1037,13 +1016,12 @@ def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapsho
             session.commit()
         mutated.append(True)
 
-    with TestClient(app) as test_client:
-        with (
-            statements_run(engine) as statements,
-            before_first(engine, "FROM families", mutate_between_reads),
-        ):
-            during = _get_snapshot(app, test_client, env.viewer, roadmap_id, snapshot_id)
-        after = _get_snapshot(app, test_client, env.viewer, roadmap_id, snapshot_id)
+    with (
+        statements_run(app_engine) as statements,
+        before_first(app_engine, "FROM families", mutate_between_reads),
+    ):
+        during = _get_snapshot(app, client, env.viewer, roadmap_id, snapshot_id)
+    after = _get_snapshot(app, client, env.viewer, roadmap_id, snapshot_id)
 
     assert mutated == [True]
     assert modes == [("repeatable read", "on")]
@@ -1058,5 +1036,5 @@ def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapsho
     after_body = after.json()
     assert after_body["roadmap"]["family"]["name"]["en"] == "After Rename"
     assert (after_body["isPublished"], after_body["isLatestDraft"]) == (False, False)
-    with engine.connect() as connection:
+    with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")

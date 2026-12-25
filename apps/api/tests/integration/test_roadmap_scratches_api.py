@@ -12,7 +12,7 @@ What the table and its owner-only row-level security hold is `test_roadmap_scrat
 import dataclasses
 import json
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -23,7 +23,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, Text, cast, func, select, update
-from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
@@ -138,12 +137,6 @@ def env(
             retired=retired,
             beta_roadmap=beta_roadmap,
         )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def _as(app: FastAPI, person_id: uuid.UUID) -> dict[str, str]:
@@ -827,9 +820,9 @@ def test_get_scratch_answers_409_unreadable_logs_safe_ids_and_delete_recovers(  
 
 
 def test_get_scratch_reads_in_one_read_only_snapshot_with_no_row_locks(
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     env: ScratchApiFixture,
     worker_database: str,
 ) -> None:
@@ -839,50 +832,44 @@ def test_get_scratch_reads_in_one_read_only_snapshot_with_no_row_locks(
             tag_id = seeding.tag(session, env.alpha, "Original tag").id
         session.commit()
 
-    app = create_app(make_settings(database_url))
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
-
     modes: list[tuple[str, str]] = []
     mutated: list[bool] = []
 
-    with TestClient(app) as client:
-        put = _putter(app, client, env)
-        get = _getter(app, client, env)
-        first_version = put(
-            env.active,
-            {
-                "baseRevision": 1,
-                "expectedVersion": None,
-                "newItems": [
-                    {"id": NEW_ITEM, "title": "One", "placement": "now", "tagIds": [str(tag_id)]}
-                ],
-            },
-            person_id=env.lead,
-        ).json()["version"]
+    put = _putter(app, client, env)
+    get = _getter(app, client, env)
+    first_version = put(
+        env.active,
+        {
+            "baseRevision": 1,
+            "expectedVersion": None,
+            "newItems": [
+                {"id": NEW_ITEM, "title": "One", "placement": "now", "tagIds": [str(tag_id)]}
+            ],
+        },
+        person_id=env.lead,
+    ).json()["version"]
 
-        def mutate_between_reads(connection: Connection) -> None:
-            modes.append(transaction_mode(connection))
-            with harness.admin_session(worker_database) as admin_session:
-                with seeding.lists_change_set(admin_session, env.alpha, "rename-tag"):
-                    admin_session.get_one(Tag, tag_id).name_en = "Renamed tag"
-                    admin_session.flush()
-                admin_session.execute(
-                    update(RoadmapScratch)
-                    .where(RoadmapScratch.person_id == env.lead)
-                    .values(base_revision=99)
-                )
-                admin_session.commit()
-            mutated.append(True)
+    def mutate_between_reads(connection: Connection) -> None:
+        modes.append(transaction_mode(connection))
+        with harness.admin_session(worker_database) as admin_session:
+            with seeding.lists_change_set(admin_session, env.alpha, "rename-tag"):
+                admin_session.get_one(Tag, tag_id).name_en = "Renamed tag"
+                admin_session.flush()
+            admin_session.execute(
+                update(RoadmapScratch)
+                .where(RoadmapScratch.person_id == env.lead)
+                .values(base_revision=99)
+            )
+            admin_session.commit()
+        mutated.append(True)
 
-        with (
-            statements_run(engine) as statements,
-            before_first(engine, "FROM tags", mutate_between_reads),
-        ):
-            during = get(env.active, person_id=env.lead)
+    with (
+        statements_run(app_engine) as statements,
+        before_first(app_engine, "FROM tags", mutate_between_reads),
+    ):
+        during = get(env.active, person_id=env.lead)
 
-        after = get(env.active, person_id=env.lead)
+    after = get(env.active, person_id=env.lead)
 
     assert mutated == [True]
     assert modes == [("repeatable read", "on")]
@@ -899,5 +886,5 @@ def test_get_scratch_reads_in_one_read_only_snapshot_with_no_row_locks(
         {"id": str(tag_id), "name": {"en": "Renamed tag", "cy": None}}
     ]
     # Snapshot options do not outlive the request on the pooled connection.
-    with engine.connect() as connection:
+    with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")

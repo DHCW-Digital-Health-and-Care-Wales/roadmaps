@@ -9,7 +9,6 @@ import uuid
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
@@ -23,8 +22,6 @@ from roadmaps_api.scratch_payload import RoadmapScratchPayload
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, app_as
-
-pytestmark = pytest.mark.usefixtures("database_url")
 
 
 def _seed_tenant(

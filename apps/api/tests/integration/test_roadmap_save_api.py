@@ -10,7 +10,6 @@ sweep are `test_authorisation.py`'s.
 """
 
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -165,9 +164,8 @@ class Api:
 
 
 @pytest.fixture
-def api(app: FastAPI, env: SaveFixture) -> Iterator[Api]:
-    with TestClient(app) as client:
-        yield Api(app, client, env)
+def api(app: FastAPI, client: TestClient, env: SaveFixture) -> Api:
+    return Api(app, client, env)
 
 
 def _scratch_versions(database: str, env: SaveFixture) -> dict[str, uuid.UUID]:

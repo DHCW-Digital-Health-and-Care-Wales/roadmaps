@@ -9,7 +9,6 @@ see a retired roadmap is here, since that rests on the roadmap and its assignmen
 """
 
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Final
 
@@ -18,9 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine
-from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import Organisation, Tag
 from tests import harness, seeding
@@ -29,7 +26,6 @@ from tests.support import (
     RESPONSE_HEADERS,
     before_first,
     make_principal,
-    make_settings,
     statements_run,
     transaction_mode,
 )
@@ -148,12 +144,6 @@ def items_env(
             organisations=tuple(sorted(each.id for each in organisations)),
             items=items,
         )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def _get(
@@ -302,18 +292,13 @@ def test_a_save_between_the_reads_is_not_half_seen(
 
 
 def test_the_snapshot_does_not_outlive_its_request(
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     items_env: ItemsFixture,
 ) -> None:
     """The next transaction on the same pooled connection reads and writes as usual."""
-    app = create_app(make_settings(database_url))
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
-    with TestClient(app) as client:
-        assert _get(app, client, items_env.viewer, items_env.active).status_code == 200
+    assert _get(app, client, items_env.viewer, items_env.active).status_code == 200
 
-    with engine.connect() as connection:
+    with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")

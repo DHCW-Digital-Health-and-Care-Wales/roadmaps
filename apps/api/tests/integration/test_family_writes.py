@@ -9,7 +9,7 @@ classified is `test_unique_violations.py`'s.
 import json
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
@@ -79,12 +79,6 @@ def families_env(
             retired_family=retired_family.id,
             other_tenant_family=other_tenant_family,
         )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 class Send(Protocol):

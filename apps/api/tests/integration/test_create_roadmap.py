@@ -10,7 +10,6 @@ them, `test_create_roadmap_request.py`'s; how a unique violation is classified i
 
 import json
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
@@ -113,12 +112,6 @@ def create_env(
             other_tenant_category=other_tenant_category,
             other_tenant_roadmap=other_tenant_roadmap,
         )
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def _body(env: CreateFixture, **fields: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON values

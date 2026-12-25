@@ -3,13 +3,14 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import State
 from starlette.routing import BaseRoute
 
 from roadmaps_api.app import create_app
-from roadmaps_api.database import create_sessions
+from roadmaps_api.database import create_sessions, get_sessions
 from roadmaps_api.migrations import latest_revision
 from tests import harness
 from tests.harness import MOVED_VERSION_TABLE
@@ -68,6 +69,20 @@ def app(database_url: str, worker_app: FastAPI) -> Iterator[FastAPI]:  # noqa: A
 
 def _parts(app: FastAPI) -> tuple[dict[str, object], list[BaseRoute]]:
     return {name: app.state[name] for name in app.state}, list(app.routes)
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    """A client of the test's `app`: the one above, or the one its module builds."""
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def app_engine(app: FastAPI, engine: Engine, sessions: sessionmaker[Session]) -> Engine:
+    """`engine`, now serving the app's requests: each takes the connection the last one used."""
+    app.dependency_overrides[get_sessions] = lambda: sessions
+    return engine
 
 
 @pytest.fixture

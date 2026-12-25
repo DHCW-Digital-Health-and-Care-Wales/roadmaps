@@ -5,7 +5,7 @@
 
 ## Binding rules
 
-_Synced through: Local check amendments; sections below are authoritative on conflict._
+_Synced through: Run summary merge amendments; sections below are authoritative on conflict._
 
 - **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
   (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
@@ -40,8 +40,9 @@ _Synced through: Local check amendments; sections below are authoritative on con
   last-push approval (stale dismissed), `CODEOWNERS` (`* @collisdigital`), one gate
   check (_CI result_), and PR-only owner bypass (which cannot lift merge-method rules).
   `product-roadmaps` shares the ruleset and code owner without a required check. Agents
-  merge only on per-PR owner authorisation and never edit rulesets or settings (_Who may
-  change `main`_, _STY-087_, _STY-088_).
+  merge only on per-PR owner authorisation, run summaries excepted, and never edit
+  rulesets or settings (_Who may change `main`_, _STY-087_, _STY-088_, _Run summary
+  merge amendments_).
 - **CI and audits**: `ci.yml` runs `repository` on every PR (`knip`,
   `@roadmaps/api-types` typecheck/lint, generated-schema drift), path-routes PRs
   (`packages/api-types/*` to `editor`, `site`, `api`; `site-api` runs on `site`/`api`
@@ -323,6 +324,22 @@ tooling_ stands.
   a repeat takes seconds. They can miss a lint error that only another file's change
   causes, so CI checks every file.
 - **The pre-push type checks run only when the push changes a file they read.**
+
+### Run summary merge amendments
+
+From the same review (2026-12-25), accepted by merging the pull request that added this
+section. It adds one exception to _STY-087 amendments_ above; the rest stands.
+
+- **An agent merges a pull request it raised whose every file is a delivery-run summary**,
+  once its reviews and _CI result_ pass, unless the owner says otherwise. A summary decides
+  nothing and no build reads it. Backlog records hold the owner's decisions, and guides and
+  the summaries' template steer every agent, so none of those qualify.
+- **The merge still deploys what `main` holds**, as any push does: GitHub Pages and `dev`,
+  while `pre-prod` and `prod` wait for their own approval.
+- **The owner no longer reads a summary before it reaches `main`**, so its reviewers check
+  it for private details. `build/public-identifiers.test.ts` scans every summary, but only
+  for identifiers of a fixed shape: a project ID or domain name has none, so only the
+  reviewers can catch one, by flagging any that is not plainly public.
 
 ## Consequences
 

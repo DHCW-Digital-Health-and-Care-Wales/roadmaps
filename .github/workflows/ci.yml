@@ -72,10 +72,10 @@ jobs:
   # The checks of the repository as a whole, on every run: formatting, the root
   # package's own code and tests (the Markdown links, the agent-guide budget, the
   # backlog's status lines, the worktree, CI and agent scripts, that CI result needs every
-  # job, and that infra/ and the hosting runbook hold no internal identifier and pin their
-  # step images in lockstep), ShellCheck of the shell scripts, ruff of the Python outside
-  # the API, knip, the duplicate-code baseline ratchet, the API's generated package and
-  # the workflows.
+  # job, that infra/, the hosting runbook and the run summaries hold no internal
+  # identifier, and that infra/ pins its step images in lockstep), ShellCheck of the shell
+  # scripts, ruff of the Python outside the API, knip, the duplicate-code baseline ratchet,
+  # the API's generated package and the workflows.
   repository:
     name: Repository
     runs-on: ubuntu-latest

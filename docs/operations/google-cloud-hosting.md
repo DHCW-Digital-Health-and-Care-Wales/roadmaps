@@ -57,7 +57,7 @@ account; `policy-check` refuses any IAP accessor the file does not list. In `pre
 `prod` the bootstrap grants no one that access: operators write under their time-bound
 roles.
 
-CI fails a pull request whose `infra/` or this runbook holds an internal identifier
+CI fails a pull request if `infra/`, this runbook or a run summary holds an internal identifier
 (`build/public-identifiers.test.ts`). Before committing, run the same patterns over the
 commit message and the pull request's body, and move each match that is not a
 placeholder or a public commit trailer (`noreply@…`) to the private store:

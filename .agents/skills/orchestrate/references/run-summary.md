@@ -58,17 +58,22 @@ lack of progress, not merely elapsed wait.
 At the stop point, consolidate one compact record from the run folder using
 the template. Report the capture time, sources, missing coverage and any
 pending work. Keep raw task/session IDs, prompts, transcripts, local paths,
-credentials, personal data and detailed logs out of the committed record.
-Public repo PR links and commit SHAs provide durable evidence. Log unknown
-usage honestly; a summary does not require unavailable metrics to be filled.
+project IDs, domain names, credentials, personal data and detailed logs out of
+the committed record. Public repo PR links and commit SHAs provide durable
+evidence. Log unknown usage honestly; a summary does not require unavailable
+metrics to be filled.
 
 Include the record in the orchestration retrospective PR when there is one. If
 that retro is a no-op or skipped, publish one report-only PR on an authorized
 separate branch cut from the default branch; it is evidence, not a manufactured
-process improvement. Both kinds are left open for the owner per orchestrate
-step 6. A report-only PR gets `pnpm format:check` and `pnpm test:docs`, and no
-automatic retrospective, review agents or babysitting of its own. Do not create
-one PR per item or event for metrics. If branch/access constraints prevent
+process improvement. The retro PR is left open for the owner per orchestrate
+step 6. A report-only PR gets `pnpm format:check`, `pnpm test:docs` and the
+reviews `delegation.md` sets, with no automatic retrospective. Ask the
+reviewers to check it for the private details above and for any project ID or
+host name that is not plainly public, then merge it under the root guide's
+standing authorisation, per
+`.agents/skills/implement-story/references/pr-watch.md`. Do not create one PR
+per item or event for metrics. If branch/access constraints prevent
 publication, save the final record in the run folder, give its location and
 exact publication blocker, and mark it unpublished in the handoff; a no-op alone
 is not a reason to discard it.

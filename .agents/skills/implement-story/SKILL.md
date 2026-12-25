@@ -25,7 +25,8 @@ once whether they are included, assume no, and proceed without waiting for a
 reply (only a reply naming retrospective PRs includes them; no reply or an
 unrelated reply is no). Explicit user constraints override these defaults,
 except that an agent never approves a PR, deploys, or changes rulesets, branch
-protections or repository settings.
+protections or repository settings. The root guide's standing authorisation is
+merge approval for the PRs it covers.
 
 ## 1. Establish the task
 

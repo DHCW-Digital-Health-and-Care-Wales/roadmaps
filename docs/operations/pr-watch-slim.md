@@ -12,6 +12,7 @@ Before calling it ready, confirm the current head is mergeable, CI result passed
 the other checks passed or were intentionally skipped, and reviews and outstanding
 questions are resolved.
 
-Monitoring alone leaves the PR open. Only if I explicitly authorised merging this PR,
-squash-merge that exact head through the owner's bypass and confirm the merge commit.
+Monitoring alone leaves the PR open. Only if I explicitly authorised merging this PR, or
+the root guide's standing authorisation covers it, squash-merge that exact head through
+the owner's bypass and confirm the merge commit.
 Remove the watch when you finish and report the outcome.

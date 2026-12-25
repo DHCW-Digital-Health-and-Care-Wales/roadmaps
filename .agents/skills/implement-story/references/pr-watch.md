@@ -3,6 +3,8 @@
 Read this only when the user asked for a PR to be babysat or merged
 (`../SKILL.md`, _PR policy_).
 
+The root guide's standing authorisation counts as that request to merge.
+
 Babysitting begins once a real PR is confirmed. Record its URL, branch, current
 head, UTC start and the user's merge instruction in the task handoff. It ends
 in one of three states: the PR is **done**, it is **blocked**, or the user

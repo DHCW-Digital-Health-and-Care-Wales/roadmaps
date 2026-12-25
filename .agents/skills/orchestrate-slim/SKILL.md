@@ -27,4 +27,5 @@ A thread launch returns before the worktree exists or the first run starts. Read
 thread once, when `.agents/lanes.md` has you check that a worker started, and report
 success only if its first run has. If a launch fails or its reply is lost, look for a
 thread it created before launching again. From launch, a successor alone changes the
-handoff and any checkout you share, unless that check shows it never started.
+handoff and any checkout you share, unless that check shows it never started and you
+have stopped it.

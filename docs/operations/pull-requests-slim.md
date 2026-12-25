@@ -1,10 +1,10 @@
 # Open a pull request
 
 Give me one focused PR against the agreed base. Check the branch is current and
-contains only the intended work. Update it by rebasing, and resolve any conflicts
-without losing local or remote changes. If its remote head holds commits you don't have,
-take them in first, then force-push with `--force-with-lease=<branch>:<that head>`. Make
-sure validation and independent review cover the revision you push.
+contains only the intended work. Before rebasing a pushed branch, note its remote head
+and take in any commits you lack. Update by rebasing, resolving conflicts without losing
+changes, and force-push only with `--force-with-lease=<branch>:<that head>`. Make sure
+validation and independent review cover the revision you're about to push.
 
 Use the repository's PR template to explain what changed, the decisions I should
 weigh and how to verify the result. Include the evidence and how you handled review

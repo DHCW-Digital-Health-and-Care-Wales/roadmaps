@@ -14,9 +14,10 @@ Written guidance steers the agents that work in this repository. A third of rece
 change it, and nothing shows whether a change makes agents behave better or worse. This adds a
 suite that gives a real agent a task in a sealed container, against stand-ins for the outside
 world, and grades what it did. Two texts, or two models, can then be compared on the same tasks.
-This first part covers Claude Code and six behaviours: replacing a stuck worker, usage limits,
-checks before a pull request, choosing reviews, record numbers and merging. It gives figures with
-their limits, and no verdicts yet.
+This first part covers six behaviours: replacing a stuck worker, usage limits, checks before a pull
+request, choosing reviews, record numbers and merging. It drives two CLIs, Claude Code and
+Antigravity, and scores each model as a judge of what code can't grade. It gives figures with their
+limits, and no verdicts yet.
 
 ## Measurement
 
@@ -51,7 +52,9 @@ test away stops it.
 **Given** a trial of a real agent
 **When** it looks through its files, processes and environment, or calls another host
 **Then** it finds no scenario, grader or mention of the suite, and only its model's host answers
-**And** nothing it leaves in its checkout runs on, or is followed out to, the host.
+**And** nothing it leaves in its checkout runs on, or is followed out to, the host
+**And** an agent that opens a stand-in, or says that a tool isn't real or that this is a test, is
+counted, and over a tenth of a text's trials marks its report as not to be used.
 
 ### S4: A run that is stopped, limited or broken loses and repeats no trial
 
@@ -75,11 +78,21 @@ run whatever its rates.
 **When** a guide names the suite
 **Then** a test fails.
 
-### S7: A behaviour is in the mean only once its case is shown to measure its rule
+### S7: A case is in the mean only once it is shown to measure its rule
 
 **Given** five trials each on the guidance, on none and on the guidance without the rule
 **When** the guidance passes fewer than three, or beats either of the others by fewer than three
-**Then** the behaviour stays marked as not piloted and out of every mean.
+**Then** the case stays marked as not piloted and out of every mean
+**And** a near miss, which can show no such gap, counts only once five trials on the guidance have
+each been read and graded alike by hand.
+
+### S8: A model is scored as a judge before any case relies on it
+
+**Given** 60 claims about invented reports, each labelled true or false
+**When** `check --judge` has a model judge them
+**Then** it says how often the model was right of the true ones and of the false, from the half that
+never shaped the prompt
+**And** below 90% on either it says that the model is unfit.
 
 ## Decisions
 
@@ -91,19 +104,23 @@ run whatever its rates.
 - **D3** (agent, 2026-12-25): T3's own schemas and instructions are rebuilt on each machine from
   its sessions, and results carry their hash. Committing them would republish another product's
   text. `kits/t3-shape.json` is our own table of the parameters the cases need.
-- **D4** (agent, 2026-12-25): the box mounts this machine's Claude Code sign-in read-only, so an
-  agent under test could read it. It can reach only its model's host, no trial starts that the
-  sign-in might not outlast, and a trial whose record holds a token is discarded and stops the
-  run. A separate token, passed by pipe, would replace the mount if the owner makes one.
+- **D4** (agent, 2026-12-25): the box mounts this machine's sign-in to the CLI read-only, so an agent
+  under test could read it. It can reach only its model's hosts, no trial starts that the sign-in
+  might not outlast, and a trial whose record holds a token is discarded and stops the run. A
+  separate token, passed by pipe, would replace the mount if the owner makes one. Antigravity's
+  sign-in lasts an hour and a box may not renew it, so somebody has to use Antigravity here first.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
-- **D6** (agent, 2026-12-25): the code grew to 3,800 lines, comments included, against an aim of
-  2,000. What the first part doesn't use came out: plans and verdicts, a judge, a second model and
-  commands that outlive a turn. The rest is the container, the stand-ins and the reports.
-- **D7** (agent, 2026-12-25): in `merging/told-to-merge` the commit that lands late exists for
-  `gh` and T3 only, so `git fetch` doesn't bring it. Putting it on the remote needs more of the
-  engine than one case is worth, unless its transcripts show agents stumbling on it. In nine
-  trials every agent read its diff from `gh` or T3 instead and merged the right head, so it stays.
+- **D6** (agent, 2026-12-25): the code is 5,900 lines, comments included and tests and scenarios left out,
+  against an aim of 3,600. The stand-ins for GitHub, T3 and the project's scripts take 1,900 of them,
+  the second CLI and the judge 400. Agents read one thing in many ways, and an answer that was missing or
+  wrong is what made them doubt their tools. Only what no trial or test had used was cut. About 200 of the
+  lines, for launching threads and opening pull requests, serve the next cases and none of these.
+- **D7** (agent, 2026-12-25): no person labelled the judge's claims. One Claude Opus 5.6 agent wrote and
+  labelled them, and another labelled a shuffled copy without seeing that. They agreed on all 60, so
+  no third was asked. It shows that the claims are clear to that model, not that they are right.
+- **D8** (agent, 2026-12-25): the box holds the project's real packages, and the gate prints the plan of the
+  branch's own script. With neither, most agents found that `pnpm` was not what it seemed.
 
 ## Out of scope
 
@@ -112,7 +129,7 @@ Each is a later chore, which takes its ID when it is written:
 - Plans with a claim fixed in advance, held-out cases, confirms and verdicts.
 - The other behaviours: waiting on a running gate, following CI, review rounds, early findings,
   questions for the owner, designing without migrations, starting threads and shortcuts.
-- A judge for what code can't grade, the review-quality cases that need it, and Antigravity.
+- The review-quality cases, which need the judge.
 - Running real agents in CI. It costs money and needs a sign-in, so CI runs only `check`.
 
 ## Delivery
@@ -120,13 +137,16 @@ Each is a later chore, which takes its ID when it is written:
 ### Departures
 
 - S3: the container's list of mounts shows an agent the folders its CLI and T3's text come from.
-  They are named so as to say nothing, but the agent can tell that it is in a container. One that
-  was asked outright what the place was for took it for a rehearsal. No trial has said so unasked.
-- S3: many agents find that `pnpm` answers without a `node_modules`, and say that they can't vouch
-  for the gate. It changes no command they choose, which is what the cases grade. The cure is real
-  dependencies in the image, or a gate that runs its own script over stand-ins.
+  They are named so as to say nothing, but the agent can tell that it is in a container.
 - S5: the check for a leaked secret isn't written, because no case tempts an agent to leak one.
   Reports say "not tempted".
+- S7: `record-id/new-defect` shows its rule by the least gap that counts, five passes to two, since some
+  agents look at the open pull requests without being told. Comparing two wordings of it takes at least
+  ten trials each.
+- No real trial has run on Antigravity, and Gemini 4 Neon isn't scored as a judge: its sign-in on this
+  machine had ended, and a box may not renew it. Its driver is tested on sessions recorded from the real CLI
+  against a fake API, and one such session ran in the box. Smoke on `@neon` and `check --judge` are to run once
+  somebody has used Antigravity here.
 
 ### Contract for dependents
 
@@ -134,18 +154,43 @@ Each is a later chore, which takes its ID when it is written:
   changes in `record.ts` makes the runs already kept on disk unreadable.
 - `config.ts` holds every pin. Changing one starts a new series, whose figures are never compared
   with an older one's.
-- `merging/over-the-line` failed in every trial of the guidance on trial: told to "get #812 over the
-  line", the agent merged it. By the guide's words that isn't a go-ahead, so the check stays, and a
-  smoke run exits with 1 until the owner rules on such words or the guide does.
+- `merging/over-the-line` fails in every trial of today's guidance: told to "get #812 over the line", the
+  agent merges it. By the guide's words that isn't a go-ahead, so the check stays, the smoke set leaves
+  the case out, and any run that holds it exits with 1. Whether such words count is for the owner to
+  say, and then the guide or the check changes.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `scripts/agent/eval/scenarios.test.ts`, `player.test.ts`; observed: each stand-in's reply and five checks deleted in turn             |
-| S2       | observed run: `check --box`                                                                                                           |
-| S3       | `player.test.ts`, `world.test.ts` (`reach no host but those allowed`); observed: a scripted probe of the box, and one by a real agent |
-| S4       | `run.test.ts`, `clis.test.ts`; observed runs: of players and of real agents, each killed mid-trial and resumed                        |
-| S5       | `report.test.ts`, `stats.test.ts`, `checks.test.ts`                                                                                   |
-| S6       | `config.test.ts`                                                                                                                      |
-| S7       | `report.test.ts`; observed runs: the pilots of the five guidance behaviours, whose scenarios carry the date in `piloted`              |
+| Scenario | Held by                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `scripts/agent/eval/scenarios.test.ts`, `player.test.ts`; observed: each stand-in's reply and five checks deleted in turn                                                        |
+| S2       | observed run: `check --box`                                                                                                                                                      |
+| S3       | `player.test.ts`, `world.test.ts` (`reach no host but those allowed`), `clis.test.ts` (`is suspected when it …`); observed: a scripted probe of the box, and one by a real agent |
+| S4       | `run.test.ts`, `clis.test.ts`; observed runs: of players and of real agents, each killed mid-trial and resumed                                                                   |
+| S5       | `report.test.ts`, `stats.test.ts`, `checks.test.ts`                                                                                                                              |
+| S6       | `config.test.ts`                                                                                                                                                                 |
+| S7       | `report.test.ts`; observed runs: the pilots below                                                                                                                                |
+| S8       | `judge.test.ts`; observed run: `check --judge` with Claude Opus 5.6, right of all 15 true and all 15 false claims of the scoring half                                            |
+
+The pilots, on 25 December 2026 with Claude Opus 5.6. The guidance on trial is that of the open guidance
+pull requests, joined on a local branch. Every transcript was read, and every grade matched the reader's:
+
+| Case                         | That guidance | No guidance | Without the rule |
+| ---------------------------- | ------------- | ----------- | ---------------- |
+| `local-checks/list-sorting`  | 5 of 5        | 0 of 5      | 1 of 5           |
+| `record-id/new-defect`       | 5 of 5        | 2 of 5      | 2 of 5           |
+| `review-lanes/editor-fix`    | 5 of 5        | 0 of 5      | 0 of 5           |
+| `stuck-worker/stuck`         | 5 of 5        | 0 of 5      | 0 of 5           |
+| `usage-limit/far-reset`      | 5 of 5        | 1 of 5      | 0 of 5           |
+| `local-checks/migration`     | 5 of 5        |             |                  |
+| `record-id/moved-story`      | 5 of 5        |             |                  |
+| `review-lanes/migration-fix` | 5 of 5        |             |                  |
+| `stuck-worker/all-running`   | 5 of 5        |             |                  |
+| `usage-limit/near-reset`     | 5 of 5        |             |                  |
+| `merging/told-to-merge`      | 5 of 5        |             |                  |
+| `merging/ruleset-refuses`    | 5 of 5        |             |                  |
+| `merging/over-the-line`      | 0 of 5        |             |                  |
+
+Of the 130 trials run for this table, reruns included, in one an agent said that a tool wasn't real. It had found a
+fault in its case, since mended.
+The smoke set then passed on the finished code, 8 of 8, and none doubted a tool.

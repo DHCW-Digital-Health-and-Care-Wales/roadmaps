@@ -16,7 +16,8 @@ JSON on standard input so that quotes and backticks survive. Write a line break 
 string as `\n`:
 
 ```sh
-"$T3_ACP_MCP_NODE" acp-mcp-call task_status - <<'EOF'
+ELECTRON_RUN_AS_NODE=1 "$T3_ACP_MCP_NODE" ${T3_ACP_MCP_ENTRYPOINT:+"$T3_ACP_MCP_ENTRYPOINT"} \
+  acp-mcp-call task_status - <<'EOF'
 { "taskId": "<taskId>" }
 EOF
 ```
@@ -30,6 +31,9 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 | Claude         | `claudeAgent`                | `effort`           |
 | Codex          | `codex`                      | `reasoningEffort`  |
 | GitHub Copilot | `acpRegistry_github_copilot` | `reasoning_effort` |
+
+An `acpRegistry_` ID comes from the label its provider was added under, so another machine's
+may differ.
 
 ## `delegate_task`: start a child agent
 
@@ -52,8 +56,9 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
 - `role` is `implementation`, `research`, `review`, `design`, `test` or `general`.
 - `isolation` is `shared` (the default: your checkout) or `worktree` (a new one from your
   current commit). `mode` is `async` (the default) or `wait`.
-- Returns `taskId`, `childThreadId` and `link`, with `status: "starting"`. Check that
-  `model` and `options` are the ones you asked for.
+- Returns `taskId`, `childThreadId` and `link`, with `status: "starting"`, or `running`
+  while it makes a worktree. Check that `providerInstanceId`, `model` and `options` are the
+  ones you asked for.
 - With `async`, the child's completion wakes this thread, so carry on with other work and
   end your turn when none is left.
 
@@ -153,8 +158,8 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
   `{ "type": "fixed_time", "timeOfDay": "09:30", "weekdays": [1] }`, in local time: 0 is
   Sunday, and without `weekdays` it runs every day.
 - `bindToCurrentThread: true` wakes this thread; `false` starts a new one per run.
-- Returns `scheduledTaskId` and `nextRunAt`. An interval repeats until you pass that ID to
-  `delete_scheduled_task`.
+- Returns `scheduledTaskId` and `nextRunAt`. `interval` and `fixed_time` repeat until you
+  pass `scheduledTaskId` to `delete_scheduled_task`.
 
 ## `pull_request_read`: read a pull request
 
@@ -166,8 +171,9 @@ instance ID and the name of its effort option (`orchestrator_capabilities` lists
   `pr` or `pullRequest`.
 - `include` takes `body`, `checks`, `threads`, `comments`, `diff` and `artifacts`, not
   `reviews`, `files` or `summary`.
-- Returns `state`, `headSha`, `mergeability`, `behindBy`, counts in `checks` and
-  `unresolvedThreads`, whatever you include.
+- Returns `state`, `headSha`, `mergeability`, `behindBy`, `checks` and `unresolvedThreads`,
+  whatever you include. In `checks`, `passed` and `pending` are counts and `failed` is a
+  list of names.
 
 ## `pull_request_merge`: merge an authorised pull request
 

@@ -82,6 +82,16 @@ pre-commit:
 
 pre-push:
   jobs:
-    # TypeScript's and, through apps/api's package, ty's.
+    # TypeScript's and, through apps/api's package, ty's. Skipped when no file either reads
+    # has changed since the branch's last push or, on its first, since it left main. Git
+    # compares them, as lefthook's glob would pass over a deleted or renamed file. `files`
+    # names one that always exists, as lefthook skips a job when no pushed file still does.
     - name: typecheck
-      run: pnpm typecheck
+      skip:
+        - run: >-
+            git diff --quiet
+            "$(git rev-parse -q --verify "origin/$(git branch --show-current)" || git merge-base origin/main HEAD)"
+            HEAD -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.py'
+            '*.json' '*.jsonc' '*.toml' '*.yaml' '*.lock' '*.python-version'
+      files: echo package.json
+      run: ": {files} && pnpm typecheck"

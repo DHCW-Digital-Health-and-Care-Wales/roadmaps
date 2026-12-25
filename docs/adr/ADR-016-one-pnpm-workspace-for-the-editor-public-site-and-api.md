@@ -1,11 +1,11 @@
 # ADR-016: One pnpm workspace holds the editor, the public site and the API
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-08, STY-158)
+- Date: 2026-11-21 (last amended 2026-12-25)
 
 ## Binding rules
 
-_Synced through: STY-158 amendments; sections below are authoritative on conflict._
+_Synced through: Local check amendments; sections below are authoritative on conflict._
 
 - **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
   (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
@@ -27,8 +27,10 @@ _Synced through: STY-158 amendments; sections below are authoritative on conflic
   `knip` checks unused files, exports and dependencies workspace-wide (`apps/api`
   ignored; `packages/api-types/src/generated/**` exempt from unused-export checks).
   `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript
-  typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace tooling_,
-  _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
+  typecheck and `ty` before a push that changes a file either reads, without `knip` or
+  drift checks. `scripts/lint/cached.sh` reuses ESLint and Prettier results locally,
+  never in CI (_Workspace tooling_, _STY-095_, _CHO-045 and CHO-046_, _STY-092_, _Local
+  check amendments_).
 - **Public site deployment**: `product-roadmaps` builds `apps/public-site` from `main`
   head nightly and manually (no cross-repo trigger or secret), splitting build (no Pages
   permission) from deploy (no project code), keeping `check-sheet.yml`, a read-only
@@ -311,6 +313,16 @@ review added; the rest of the STY-092 amendments stands.
   be affected: the site built from a local seeded API in public mode, checked without
   JavaScript, by axe and by Lighthouse, after checking the sheet's sync and the build
   run under `product-roadmaps`' narrower `--filter @roadmaps/public-site` install.
+
+### Local check amendments
+
+From the owner's review of where agents lost time (2026-12-25); the rest of _Workspace
+tooling_ stands.
+
+- **Local ESLint and Prettier runs reuse the last results** (`scripts/lint/cached.sh`), so
+  a repeat takes seconds. They can miss a lint error that only another file's change
+  causes, so CI checks every file.
+- **The pre-push type checks run only when the push changes a file they read.**
 
 ## Consequences
 

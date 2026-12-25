@@ -120,8 +120,10 @@ export async function saveAndPublish(
     readonly note?: string
   } = {},
 ): Promise<Locator> {
-  await main(page).getByRole("button", { name: "More save options" }).click()
-  await page.getByRole("menuitem", { name: "Save and publish…" }).click()
+  const menu = await openMenu(
+    main(page).getByRole("button", { name: "More save options" }),
+  )
+  await menu.getByRole("menuitem", { name: "Save and publish…" }).click()
 
   const step2 = page.getByRole("dialog", { name: `Save and publish ${title}?` })
   await expect(step2).toBeVisible()
@@ -215,8 +217,10 @@ export async function unpublishRoadmap(
   title: string,
 ): Promise<void> {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+  const menu = await openMenu(
+    main(page).getByRole("button", { name: "More", exact: true }),
+  )
+  await menu.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
   const dialog = page.getByRole("dialog", { name: `Unpublish ${title}?` })
   await expect(
     dialog.getByText(

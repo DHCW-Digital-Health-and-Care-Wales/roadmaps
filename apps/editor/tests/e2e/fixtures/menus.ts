@@ -8,7 +8,8 @@ import { animationsDone } from "./layout"
  * in is not stable, so Playwright retries with a scroll of the page, and on a busy host
  * the menu places itself again between press and release, off the pointer, so no item is
  * chosen. One opened from the roadmap's header catches up with its trigger in the strip
- * pinned at the top (DEF-055); a card's Move menu opens on the trigger's other side.
+ * pinned at the top (DEF-055); a card's Move menu, left no room by that scroll, flips to
+ * its trigger's other side.
  */
 export async function openMenu(trigger: Locator): Promise<Locator> {
   await trigger.click()

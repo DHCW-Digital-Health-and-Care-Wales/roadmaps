@@ -854,7 +854,7 @@ for (const theme of THEMES) {
     })
 
     /** Scans the page on a desktop and, in the light theme, on a phone. */
-    const expectAccessibleAtBothWidths = async (page: Page) => {
+    const expectAccessible = async (page: Page) => {
       await expectNoAxeViolations(page, theme)
       // A phone's layout and reflow differ by no theme, so one run holds them.
       if (theme !== "light") return
@@ -877,20 +877,21 @@ for (const theme of THEMES) {
       await expect(
         main.getByRole("button", { name: "Change Single Record" }),
       ).toBeVisible()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
       for (const name of ["Categories", "Organisations", "Families"]) {
         await main.getByRole("tab", { name }).click()
         await expect(
           main.getByRole("heading", { level: 2, name }),
         ).toBeVisible()
-        if (name !== "Families") await expectAccessibleAtBothWidths(page)
+        if (name !== "Families") await expectAccessible(page)
       }
 
       await main.getByRole("button", { name: "Add a family" }).click()
       await expect(
         page.getByRole("form", { name: "Add a family" }).getByLabel("Name"),
       ).toBeFocused()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
+      await escapeFrom(page.getByRole("dialog"))
     })
 
     test("changing a family: its form refused, its confirmation, a conflict, then its outcome, on a desktop and a phone (STY-029)", async ({
@@ -907,7 +908,7 @@ for (const theme of THEMES) {
       await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
       await form.getByRole("button", { name: "Save changes" }).click()
       await expect(form.getByText("Enter a name")).toBeVisible()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
 
       await form
         .getByRole("textbox", { name: "Name" })
@@ -915,18 +916,18 @@ for (const theme of THEMES) {
       await form.getByRole("button", { name: "Save changes" }).click()
       const confirm = page.getByRole("button", { name: "Change family" })
       await expect(confirm).toBeVisible()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
 
       sheets.coLead("Families", "fc29g5b9", "Colour", "#7b2d8e")
       await confirm.click()
       await page.getByRole("button", { name: "Keep mine Colour" }).focus()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
 
       await page.getByRole("button", { name: "Keep mine Colour" }).click()
       await form.getByRole("button", { name: "Save changes" }).click()
       await confirm.click()
       await expect(main.getByRole("status")).toBeFocused()
-      await expectAccessibleAtBothWidths(page)
+      await expectAccessible(page)
     })
 
     test("adding a roadmap: the dialog open, refused, failed and expired, then the new roadmap's notice (STY-041)", async ({

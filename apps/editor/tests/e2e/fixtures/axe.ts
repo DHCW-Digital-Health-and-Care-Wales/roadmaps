@@ -24,8 +24,8 @@ export async function expectNoAxeViolations(
 ) {
   await expectTheme(page, theme)
   let builder = new AxeBuilder({ page })
-    // Every rule still runs. Only the violations are read, so the scan spends no time
-    // writing out the hundreds of elements that pass.
+    // Every rule still runs, and every violation is listed. Only those are read, so the
+    // report keeps one element for each rule that passes: its last step is shorter.
     .options({ resultTypes: ["violations"] })
     .withTags(WCAG_TAGS)
   if (only) builder = builder.include(only)

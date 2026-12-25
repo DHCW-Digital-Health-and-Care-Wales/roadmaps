@@ -53,7 +53,8 @@ downshift security-sensitive judgement for cost.
 An agent that hits a limit can do nothing until the reset, so whoever launched it
 acts. First put the same model on another provider permitted for the lane (step 1
 above). When there is none, this section settles whether to wait or change model,
-unless the owner has said which to do.
+unless the owner has said which to do. A top-level session has no launcher waiting on
+it, so the owner, or a session the owner starts, acts from its handoff.
 
 ### Record it for other sessions
 
@@ -66,10 +67,10 @@ worker. When you meet a limit, append a line, creating the file if needed, with 
 2027-01-15T09:10Z example-provider all 2027-01-15T13:00Z
 ```
 
-The last line covering a provider and model wins. Launch nothing there before its reset
-time; `unknown` holds for five hours from the time noted. Append `lifted` when the owner
-says the provider is back. Keep limits and account details out of the repository, which
-is public.
+Launch or message nothing on a provider and model before the latest reset among the lines
+that cover them, counting `unknown` as five hours after the time noted. Append `lifted`
+when the owner says the provider is back: it clears the lines before it. Keep limits and
+account details out of the repository, which is public.
 
 ### Wait or change model
 
@@ -93,8 +94,11 @@ the lane as unavailable.
 
 Whether the lane moves to another provider or to another model:
 
-- Have each worker on those lanes keep its handoff current as it goes, since it cannot
-  write one at the limit.
+- Have each worker on those lanes keep its handoff current as it goes, with a link to
+  every worker it starts, since it cannot write one at the limit.
+- Settle the workers it had started before you cancel it, since cancelling it can stop
+  them too. Let any still running finish, unless they are at a limit themselves, and save
+  every report with the handoff.
 - Cancel the limited worker and confirm it has stopped before starting its replacement. A
   runtime may resume it at the reset, putting two writers in one checkout.
 - Give the replacement the same brief, checkout, branch and handoff. It checks the handoff
@@ -103,7 +107,7 @@ Whether the lane moves to another provider or to another model:
 - The replacement finishes the item; the next item returns to the lane's own model if
   that is free. Name any stand-in model in the handoff and the PR.
 
-### Keep the queue moving
+## Keep the queue moving
 
 A retrospective, or a recheck of wording alone, never holds up the next item, whatever
 delays it. Commit its work to its own branch, list it in the handoff as unfinished and

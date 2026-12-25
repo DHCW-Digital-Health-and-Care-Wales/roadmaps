@@ -103,5 +103,5 @@ writes_).
   `docs/operations/authoring-agent-instructions-slim.md`.
 - Skills live in `.agents/skills/` (`.claude/skills` links to it); if your runtime's
   catalogue lacks one, read its `SKILL.md`. `.agents/roles/` holds the briefs for
-  fresh reviewers and workers, and `.agents/lanes.md` the model each runs on and
-  what to do at a usage limit.
+  fresh reviewers and workers, and `.agents/lanes.md` the model each runs on,
+  what to do at a usage limit and what never holds up a queue.

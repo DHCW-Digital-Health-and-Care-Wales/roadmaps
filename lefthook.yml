@@ -82,6 +82,8 @@ pre-commit:
 
 pre-push:
   jobs:
-    # TypeScript's and, through apps/api's package, ty's.
+    # TypeScript's and, through apps/api's package, ty's, when the push changes a file
+    # either reads: source, configuration or a dependency.
     - name: typecheck
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,py,json,jsonc,toml,yaml,lock}"
       run: pnpm typecheck

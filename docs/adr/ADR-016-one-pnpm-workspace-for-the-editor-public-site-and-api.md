@@ -27,8 +27,9 @@ _Synced through: STY-158 amendments; sections below are authoritative on conflic
   `knip` checks unused files, exports and dependencies workspace-wide (`apps/api`
   ignored; `packages/api-types/src/generated/**` exempt from unused-export checks).
   `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript
-  typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace tooling_,
-  _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
+  typecheck and `ty` before a push that changes a file either reads, without `knip` or
+  drift checks. `scripts/lint/cached.sh` reuses ESLint and Prettier results locally,
+  never in CI (_Workspace tooling_, _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
 - **Public site deployment**: `product-roadmaps` builds `apps/public-site` from `main`
   head nightly and manually (no cross-repo trigger or secret), splitting build (no Pages
   permission) from deploy (no project code), keeping `check-sheet.yml`, a read-only
@@ -130,7 +131,10 @@ moves the public site to the API's read later, with each tenant under its own ad
   React apps share sit in one root `eslint.base.ts`, extracted when the public site
   arrives.
 - **Git hooks:** on commit, Prettier, the touched app's ESLint and ruff on staged files;
-  before a push, the TypeScript typecheck and ty.
+  before a push that changes a file either reads, the TypeScript typecheck and ty.
+- **Local lint and formatting runs reuse the last results** (`scripts/lint/cached.sh`),
+  so a repeat takes seconds. A lint error that only another file's types cause can be
+  missed that way, so CI checks every file.
 - **knip** checks unused files and exports, from `packages/api-types` onwards.
 - **Dependabot** updates GitHub Actions, pnpm and uv, each grouped monthly.
 

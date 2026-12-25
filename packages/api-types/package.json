@@ -13,7 +13,7 @@
     "generate": "node scripts/generate.ts",
     "check": "node scripts/check.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint --max-warnings=0 .",
+    "lint": "../../scripts/lint/cached.sh eslint --max-warnings=0 .",
     "test": "vitest run"
   },
   "dependencies": {

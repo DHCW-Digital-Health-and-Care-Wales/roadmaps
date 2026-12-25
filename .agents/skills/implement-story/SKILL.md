@@ -244,8 +244,9 @@ with a committed local result and prepared PR body.
 ## 5. Hand the PR to the owner (or babysit it when asked)
 
 By default (_PR policy_), the top-level session follows the PR's CI after
-opening it, waiting as `references/pr-watch.md` sets (_PR events_, item 3),
-until every check on the head has reported. A failed check is diagnosed and,
+opening it, reading state and waiting as `references/pr-watch.md` sets (_Read
+current PR state_; _PR events_, items 3 and 4), until every check on the head
+has reported. A failed check is diagnosed and,
 when it is an in-scope defect, fixed, re-verified and pushed under the review
 rules in `delegation.md`, and CI followed on the new head; otherwise report it.
 Then report the PR URL, its head, the checks' results and that it awaits the

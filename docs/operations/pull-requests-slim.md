@@ -13,8 +13,9 @@ the gaps clear.
 Push the branch and open or update its PR. Link it to the session and confirm the
 remote head matches the local commit.
 
-If another agent delegated this delivery to you, hand the PR and its status back to it.
-Otherwise follow CI on that head until every check has reported, using PR notifications
-where available. Fix a failure the change caused, push it and follow the new head; report
-any other failure. Then give me the URL, the check results and anything outstanding.
+If another agent delegated this delivery to you, hand the PR and its status back without
+watching it. Otherwise follow CI on that head until every check has reported, using PR
+notifications where available. Fix a failure the change caused, verify and review the fix,
+push it and follow the new head; report any other failure. Then remove any PR watch and
+give me the URL, the check results and anything outstanding.
 Leave the PR open for me unless I've authorised a merge.

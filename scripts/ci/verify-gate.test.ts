@@ -207,15 +207,17 @@ describe("verify-gate.sh", () => {
     expect(run.calls).toContain("pnpm site:build")
     expect(run.stdout).toContain("editor: both Playwright suites (--skip-e2e)")
     expect(run.stdout).toContain("Playwright suite and Lighthouse (--skip-e2e)")
-    expect(run.stdout).toContain("against them (--skip-e2e)")
+    expect(run.stdout).toContain("every full-stack test (--skip-e2e)")
     expect(run.stdout).toContain("image-deps: Trivy image scans (--skip-e2e)")
   })
 
   it.each([
     "apps/api/src/roadmaps_api/services/sessions.py",
+    "apps/api/src/roadmaps_api/services/me.py",
     "apps/api/src/roadmaps_api/settings.py",
     "apps/api/src/roadmaps_api/migrations/versions/0001_first.py",
     "apps/api/compose.yaml",
+    ".trivyignore.yaml",
     "apps/api/scripts/api.sh",
     "apps/editor/tests/e2e/container/csp.spec.ts",
     "infra/envs/dev/containers/roadmaps.json",
@@ -228,7 +230,8 @@ describe("verify-gate.sh", () => {
 
     expect(run.status, run.stderr).toBe(0)
     expect(stages(run.stdout)).toContain("full-stack")
-    expect(run.stdout).not.toContain("full-stack tests against them")
+    expect(run.stdout).not.toMatch(/pnpm editor:test:e2e(:api)?$/m)
+    expect(run.stdout).not.toContain("full-stack test")
   })
 
   it("limits local stages to the delta but reports site-api for the whole PR", () => {

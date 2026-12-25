@@ -91,10 +91,10 @@ gate() {
 # What only the real stack proves, so --skip-e2e keeps full-stack for it: sign-in and
 # sessions, migrations and the roles they run under, the containers and what starts them,
 # and the full-stack and container suites.
-real_stack='^apps/.*[/_.-](auth|authentication|authori[sz]ation|authz|identity|oidc|sessions?|sign-in)[/_.-]
+real_stack='^apps/.*[/_.-](auth|authentication|authori[sz]ation|authz|identity|oidc|sessions?|sign[-_]in|me)[/_.-]
 ^apps/api/src/roadmaps_api/(app|middleware|server|settings)\.py$
 ^apps/api/.*[/_](bootstrap|migrate|migrations)[/_.]
-(^|/)(compose\.yaml|[^/]*Dockerfile[^/]*|\.dockerignore)$
+(^|/)(compose\.yaml|[^/]*Dockerfile[^/]*|\.dockerignore|\.trivyignore\.yaml)$
 ^(scripts/container|infra/envs/dev/containers|apps/api/db|apps/api/scripts)/
 ^apps/api/tools/dev_
 ^apps/editor/.*[/.](container|full-stack)[/.]'
@@ -254,14 +254,14 @@ outside_gate() {
   if [ "$e2e" = false ] && marked "$outputs" site; then
     echo "  site: the Playwright suite and Lighthouse (--skip-e2e)"
   fi
-  local option=""
+  local option="" suite="full-stack tests against them"
   if [ "$keep_full_stack" = false ]; then
-    option=--skip-e2e
+    option=--skip-e2e suite="every full-stack test"
   elif [ "$container" = false ]; then
     option=--skip-container
   fi
   if [ -n "$option" ] && marked "$outputs" full-stack; then
-    echo "  container images and full-stack tests against them ($option)"
+    echo "  container images and ${suite} ($option)"
     if marked "$outputs" image-deps; then
       echo "  image-deps: Trivy image scans ($option)"
     fi

@@ -163,11 +163,11 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    If the runtime can link a PR to the session, link every PR created, taken
    over or pushed to right after the write, per the PR reference; children
    link their own PR writes too.
-4. By default the item's PR stays open for the owner: follow its CI until it
-   reports (implement-story step 5), then report it ready for review and record
-   its URL and head. Only when the user authorized
-   babysitting or merging does the top-level orchestrator own PR event
-   triage, readiness decisions and merge (implement-story step 5): handle
+4. By default the item's PR stays open for the owner: the top-level
+   orchestrator follows its CI until it reports (implement-story step 5), then
+   reports it ready for review and records its URL and head. Only when the user
+   authorized babysitting or merging does it also own reviews, comments,
+   conflicts, readiness decisions and merge. In either case, handle
    routine status updates directly; delegate substantive investigation/fixes
    with `pr-watch.md`'s bounded handoff, giving each fix worker the fallback
    wake of item 2. Forward actionable evidence, not every notification.
@@ -299,8 +299,8 @@ When justified, create one separate PR from the latest default branch using an
 available authorized checkout/branch. Preserve any open primary PR and follow
 the retro skill's independence rules; defer if safe separation is unavailable.
 Run applicable checks, review it in the lanes `delegation.md` sets, link the PR
-where the runtime can, and leave it for the owner: orchestration retrospective
-PRs are not babysat or merged. At intermediate handoffs, keep the run summary as
+where the runtime can, follow its CI and leave it for the owner: orchestration
+retrospective PRs are neither babysat nor merged. At intermediate handoffs, keep the run summary as
 a checkpoint in the shared handoff saved before launch; publish no separate
 partial summary per item. The final orchestrator includes the queue's run
 summary in its retro PR, or publishes a report-only PR when that retro is a

@@ -52,8 +52,8 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   it will change and asks before changing it. Those checks only catch mistakes, so the script
   is also reviewed and merged, and the owner runs it from a clean checkout of `main`. Test its
   decisions, and try it live in an empty development project before it merges.
-- For new cloud resources, first try the smallest live version (one service with its
-  sidecars, one trigger, one image pull) in an empty development project the owner provides.
+- For new cloud resources, first try the smallest live version that shows the behaviour you
+  rely on, in an empty development project the owner provides.
   Fix what fails, remove the trial and its access, and check that both are gone. Then write
   and review the full code. `dev` is not empty: `policy-check` refuses any service or trigger
   there but the pipeline's.

@@ -212,7 +212,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     record in either project: `prod`'s zone delegates `pre-prod`'s, so DNS access in an empty
     `prod` could redirect real sign-ins to `pre-prod`. These roles are what bound a compromised
     session; the owner's approval of each saved plan only catches mistakes. The owner closes
-    the access and checks that it has gone.
+    the access and checks that it has gone, which stops nothing the session started, so the
+    owner also finds and removes whatever still runs.
   - **Until when**: real data is a real person's sign-in, a real roadmap or a copy of either,
     `STY-269`'s test tenant included. From that day D2 applies to that environment with no
     exception, and emptying the database does not bring this allowance back.
@@ -220,33 +221,43 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     decision or any exception to D2, and before that day, the owner confirms all of the
     following from a D2 account. Anything missing or unexplained keeps real data out.
     - No set-up account or grant remains, and D8, D9 and D15's checks pass for every such
-      session, covering access on single resources, every key (Cloud Storage HMAC keys too)
-      and everything that runs.
+      session, covering access on single resources (each Cloud Run service and job too) and
+      every key (Cloud Storage HMAC keys too). A list of every Cloud Run service, job,
+      execution, instance and worker pool, in all regions, holds only what the plans made.
     - A plan from `main`, with the owner's own copy of the variables, changes nothing. The DNS
       zone holds only the record sets the plans made. Each image's provenance is verified again.
     - The database is restored to the clean backup recorded before its first migration, or
-      rebuilt empty, and the owner migrates it with a verified image: a session that can deploy
-      as the migration account can change anything in it.
-    - Every secret the access could reach, itself or through an account it could deploy as, is
-      renewed, and public certificate logs show no unexpected certificate for the
-      environment's host names.
-    - The audit logs of each session, and of every account it could deploy as, were reviewed
-      before they expired.
+      rebuilt empty, since a session that can deploy as the migration account can change
+      anything in it. A backup may itself date from an agent's session, as `pre-prod`'s does
+      (D15), so before migrating it with a verified image the owner checks that it holds only
+      what Google and `bootstrap.sql` make: roles and their memberships, schemas, functions,
+      triggers, event triggers, extensions and default privileges.
+    - Every secret the access could reach, itself or through an account it could deploy or run a
+      job as, is renewed.
+    - Public certificate logs, read at least a day after the last session closed since entries
+      can be late, show no unexpected certificate for the environment's host names, or it is
+      revoked. Any browser that has visited those hosts has their site data cleared.
+    - The audit logs of each session, and of every account it could deploy or run a job as,
+      were reviewed before they expired.
   - **Risk it adds**: during a session, whatever controls the agent, or can read files on its
     host, can change or destroy the empty environment. It could also leave something for
-    later: a workload, an image, access on one resource, a certificate or a copied secret. The
-    limits narrow that, and the gate looks for it but cannot prove that nothing was left, so
-    rebuild the environment if a finding cannot be explained. The session's transcript holds
+    later: a workload, an image, access on one resource, a certificate or a copied secret. A
+    session that may change a service can answer on its real host name, which is enough to
+    obtain a certificate for it and to leave data in a visiting browser. The limits narrow all
+    this, and the gate looks for it but cannot prove that nothing was left, so rebuild the
+    environment if a finding cannot be explained. The session's transcript holds
     private values from its plans, such as the project's ID and host names. `TM-63` stands: no
     credential an agent can reach acts on an environment that holds real data.
   - **Before the first use**:
-    - One script opens and closes the access. It is reviewed for threats and merged, and the
-      owner tries it in an empty development project, since no one has yet seen this pattern
-      work here. The trial shows that Google refuses the token once its account is disabled, and
-      that Terraform, `gcloud` and Docker take the token without printing it or passing it as
-      an argument.
-    - The roles for each listed step are settled and tried there too, on the smallest stack
-      that needs them, ending with a plan that changes nothing.
+    - One script opens and closes the access. It is reviewed for threats, then tried by the
+      owner in an empty development project before it merges, since no one has yet seen this
+      pattern work here. The trial shows that Google refuses the token once its account is
+      disabled, and that Terraform, `gcloud` and Docker take the token without printing it or
+      passing it as an argument.
+    - The roles for each listed step are settled and tried there too, ending with a plan that
+      changes nothing. The trial stack is as small as it can be while holding each kind of
+      resource such a plan reads, Cloud SQL's private connection included. It also shows whether
+      Terraform can update a job with `roles/run.developer` on that job alone.
     - The owner records in `docs/analysis/identity-threat-model.md` §7 whether the change is
       material to the Phase 1 sign-off.
   - **Rejected**: D2 with an exception for each story, which decides the same question again

@@ -39,14 +39,15 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 
 1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
    D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
-   review), `STY-121` D17's gate has passed (D6), and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
-   (formal Phase 1 DPIA sign-off in
+   review), `STY-121` D17's gate has passed (D6), and `STY-267`'s `audit-logs` bucket is
+   locked at 730 days with its project lien (formal Phase 1 DPIA sign-off in
    [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gates `prod`
    go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
-   then check who and what has access. The clean backup is the one `STY-264` recorded, and
-   nobody holds `cloudsql.instances.restoreBackup`, inherited grants included. Settle what
-   happens to `STY-266`'s earlier backups, which hold synthetic data only.
+   then check who and what has access and what the database holds (D6). The clean backup is the
+   one `STY-264` recorded, and nobody holds `cloudsql.instances.restoreBackup`, inherited
+   grants included. Settle what happens to `STY-266`'s earlier backups, which hold synthetic
+   data only.
 3. **Refuse an uninvited account**: a DHCW Google account with no invitation signs in, sees
    "You haven't been invited", and leaves no person, identity or session row.
 4. **Create the test tenant**: run `roadmaps-create-tenant` with a disposable slug, never
@@ -91,9 +92,11 @@ agent session can reach (`STY-121` D2).
   across the reset (no open incident); step 7 retires the reset entitlement, standing
   `projectIamAdmin` (into PAM) and its temporary `policy-check` exception.
 - **D6** (agent, 2026-12-25, `STY-121` D17): this story's first real sign-in ends any set-up
-  access agents have to `pre-prod`, for good. Step 1 checks D17's gate, which covers earlier
-  sessions under `STY-121` D8 and D15 even if D17 is never accepted, and step 2's restore
-  completes its database check. No agent session holds access there from step 1 on.
+  access agents have to `pre-prod`, for good. Step 1 checks D17's gate, which covers every
+  session under an exception to `STY-121` D2 (D8 and D15 so far) even if D17 is never accepted.
+  Step 2 completes its database item: `STY-264`'s backup was made in such a session, so after
+  the restore and before migrating, the owner checks that the database holds only what Google
+  and `bootstrap.sql` make. No agent session holds access there from step 1 on.
 
 ## Out of scope
 

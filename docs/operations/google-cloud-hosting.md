@@ -176,9 +176,9 @@ creates public zones only: no API code, Cloud Run service, real data or live tra
 Use an operator account with no live `gcloud` or browser credential on any agent host
 (`STY-121` D2). The owner's one-time empty-project exceptions to host isolation
 (`STY-240` D5 on 2026-12-17 and `STY-264` D11 on 2026-12-24; recorded in `STY-121` D8
-and D15) have both ended: `STY-121` D2 applies in full to `prod`'s bootstrap and every later
-re-apply. [What an agent may run](#let-an-agent-run-set-up-steps) in either project leaves
-both out.
+and D15) have both ended: `STY-121` D2 applies in full to `STY-258`, `prod`'s bootstrap and
+every later re-apply. [An agent's set-up steps](#let-an-agent-run-set-up-steps) will be the one
+exception once they are in use, and they leave out this stack and the bootstrap.
 
 1. **Take the baseline in both projects** before granting any apply role. Have the
    platform team use its existing access — or follow the read-only fallback under
@@ -854,19 +854,25 @@ access the owner opens for one session and closes after it:
    hour, in a file only the agent's user can read: never in chat, never a key, and never the
    owner's own sign-in.
 2. **Do the work.** The agent shows the owner each saved plan whole, and applies that plan only
-   once the owner approves it in the session. It prints no token or secret, copies no private
-   value out of the session, and stops when a step needs a role it was not given: the owner runs
-   that step.
+   once the owner approves it in the session. It leaves out the last command of [the apply's
+   block](#apply-infraenvspre-prod), which writes the variables back: the owner does that in
+   step 3. It prints no token or secret, copies no private value out of the session, and stops
+   when a step needs a role it was not given: the owner runs that step. A platform operator
+   job's output is the one exception. It can be an invitation link for a synthetic address, so
+   the agent revokes that invitation before the session closes.
 3. **Close the access, even on failure.** The owner disables the service account, checks that
    Google now refuses its token, removes its grants in every project, deletes it and has the
    token, plans and variables deleted from the agent's host, with the session's transcript or a
-   private record that it was kept. The owner writes any new variable from an approved plan to
-   the config bucket, then repeats the baseline and explains every difference. Until that is
-   done the session is open, and no other starts. Log what the session changed under
-   [Changes made by hand](#changes-made-by-hand). Have [its audit
-   logs](#review-an-operator-sessions-audit-logs) reviewed within 30 days, once each for the
-   session's account, the owner and every account the session could deploy as, whose reads of
-   secrets are logged under its own name.
+   private record that it was kept. None of that stops what the session started, so the owner
+   then lists every Cloud Run service, job, running execution, instance and worker pool in the
+   project, in all regions, and cancels or deletes whatever the approved plans did not make. The
+   owner writes any new variable from an approved plan to the config bucket, then repeats the
+   baseline and explains every difference. Until that is done the session is open, and no other
+   starts. Log what the session changed under [Changes made by hand](#changes-made-by-hand).
+   Have [its audit logs](#review-an-operator-sessions-audit-logs) reviewed within 30 days, once
+   each for the session's account, the owner and every account the session could deploy or run a
+   job as, whose reads of secrets are logged under its own name. Those reviews run to the end of
+   the last execution the session left.
 
 ### Roles for an agent's session
 
@@ -877,23 +883,31 @@ before the first use.
 
 - **Every plan** reads all that earlier stages made: `roles/iam.securityReviewer`,
   `roles/orgpolicy.policyViewer`, `roles/compute.viewer`, `roles/cloudsql.viewer`,
-  `roles/secretmanager.viewer`, `roles/logging.viewer` and `roles/run.viewer`, with
+  `roles/secretmanager.viewer`, `roles/logging.viewer`, `roles/run.viewer` and
+  `roles/servicenetworking.viewer` (Cloud SQL's private connection), with
   `roles/serviceusage.serviceUsageConsumer` for the quota project. After stage 4 add
   `roles/certificatemanager.viewer` and `roles/dns.reader`. Terraform also reads the value of
   each secret version it manages, neither of them a credential: grant
   `roles/secretmanager.secretAccessor` on `cloud-sql-server-ca` and, after stage 5,
   `platform-config`, and on no other secret.
-- **Its files**: `roles/storage.objectUser` on the state bucket, and
+- **Its files**: `roles/storage.objectUser` on `$PROJECT_ID-pre-prod-state`, never on
+  `$PROJECT_ID-bootstrap-state`, which holds the DNS stack's state, and
   `roles/storage.objectViewer` on `pre-prod.tfvars.json` alone in the config bucket. It never
   writes there, since the owner's later applies read that file.
 - **An apply** adds a write role only for what its plan changes. Stage 3 needs
-  `roles/run.developer`, `roles/artifactregistry.reader` on the `roadmaps` repository and
-  `roles/iam.serviceAccountUser` on the migration's account alone.
+  `roles/artifactregistry.reader` on the `roadmaps` repository,
+  `roles/iam.serviceAccountUser` on the migration's account alone, and `roles/run.developer`.
+  That last role can also start any job with arguments of its own and replace any service, so
+  grant it on the project only to create `api-migrate`, before any service or other job exists.
+  A later change takes it on each job or service the plan changes, with
+  `roles/iam.serviceAccountUser` on the account each one runs as.
 - **The image copy and the platform operator jobs** take the grants their own sections list.
 - **Never** grant a role that manages project-level access, service accounts, keys,
-  organisation policies or audit logs, or that writes DNS: `prod`'s zone delegates `pre-prod`'s,
-  so it could redirect sign-ins there. Where a narrower role exists, never grant one that can set
-  access on a single resource: `roles/run.developer`, not `roles/run.admin`.
+  organisation policies or audit logs; one that administers Cloud SQL, its logins or its backups;
+  one that can set a secret's value; or one that writes DNS: `prod`'s zone delegates
+  `pre-prod`'s, so it could redirect sign-ins there. Where a narrower role exists, never grant
+  one that can set access on a single resource: `roles/run.developer`, not `roles/run.admin`.
+- **A role not named here** is granted only once a trial like D17's has added it to this list.
 
 ## Set up `pre-prod`'s network, database and services
 

@@ -197,9 +197,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   each story. The list and the procedure are the runbook's
   [_Let an agent run set-up steps_](../../operations/google-cloud-hosting.md#let-an-agent-run-set-up-steps).
   Nothing changes for the approver's account, any approval, or `dev`.
-  - **What moves to an agent**: read-only and edge checks, the image copy, `api-migrate`,
-    platform operator jobs on synthetic data and, of the applies, stage 3 and any later change
-    that touches nothing the runbook keeps for the owner. Stages 1, 2, 4 and 5 stay the
+  - **What moves to an agent**: read-only and edge checks, `api-migrate`, platform operator
+    jobs on synthetic data and, of the applies, stage 3 and any later change that touches
+    nothing the runbook keeps for the owner. The image copy and stages 1, 2, 4 and 5 stay the
     owner's, each handed over as one script (`infra/AGENTS.md`, _Live commands_).
   - **Records it changes**, once it is in force: `STY-258` (D11), `STY-261` (D4) and `STY-269`
     (D6). Any other that cites D2 keeps D2 as it stands, the live proofs of `STY-265` to
@@ -212,9 +212,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     writes no DNS record in either project: `prod`'s zone delegates `pre-prod`'s, so DNS access
     in an empty `prod` could redirect real sign-ins to `pre-prod`. These roles are what bound a
     compromised session; the owner's approval of each saved plan only catches mistakes. The
-    script that opens the access records each grant it makes, in every project, and on closing
-    proves each one gone. That stops nothing the session started, so the owner also finds and
-    removes whatever still runs.
+    script that opens the access records each grant it makes, and closing it removes every one
+    and proves it gone, whatever else fails. Google cannot revoke a token already made, so no
+    session counts as closed, and no other opens, until its last token has expired. None of
+    that stops what the session started, so the owner then finds and removes whatever still
+    runs.
   - **Until when**: real data is a real person's sign-in, a real roadmap or a copy of either,
     `STY-269`'s test tenant included. From that day D2 applies to that environment with no
     exception, and emptying the database does not bring this allowance back.
@@ -227,8 +229,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
       execution, instance and worker pool, in all regions, holds only what the plans made.
     - A plan from `main`, with the owner's own copy of the variables, changes nothing. The DNS
       zone holds only the record sets the plans made.
-    - Every image in the project's repository, tagged or not, has its provenance verified again,
-      and any that fails is gone. Google deletes a tagged one only with immutable tags off.
+    - Every image in the project's repository, tagged or not, passes the runbook's check
+      against its provenance in `dev` again, since a copy brings none with it, and any that
+      fails is gone. Google deletes a tagged one only with immutable tags off.
     - The database is restored to the clean backup recorded before its first migration, or
       rebuilt empty, since a session that can deploy as the migration account can change
       anything in it. A backup may itself date from an agent's session, as `pre-prod`'s does
@@ -244,10 +247,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
       were reviewed before they expired.
   - **Risk it adds**: during a session, whatever controls the agent, or can read files on its
     host, can change or destroy the empty environment. It could also leave something for
-    later: a workload, an image, a certificate or a copied secret. A session that may change a
-    service can answer on its real host name, which is enough to obtain a certificate for it
-    and to leave data in a visiting browser. The limits narrow all this, and the gate looks for
-    it but cannot prove that nothing was left, so rebuild the environment if a finding cannot be
+    later: a workload, a certificate or a copied secret. A session that may change a service
+    can answer on its real host name, which is enough to obtain a certificate for it and to
+    leave data in a visiting browser. The limits narrow all this, and the gate looks for it but
+    cannot prove that nothing was left, so rebuild the environment if a finding cannot be
     explained. The session's transcript holds private values from its plans, such as the
     project's ID and host names. `TM-63` stands: no credential an agent can reach acts on an
     environment that holds real data.
@@ -257,9 +260,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
       Google logs each token made without being asked to.
     - One script opens and closes the access. It is reviewed for threats, then tried by the
       owner in an empty development project before it merges, since no one has yet seen this
-      pattern work here. The trial shows that the script proves every grant gone, that Google
-      refuses the token once its account is disabled, and that Terraform, `gcloud` and Docker
-      take the token without printing it or passing it as an argument.
+      pattern work here. The trial shows that closing removes every grant and proves it gone,
+      even after one of its steps fails, and that Terraform and `gcloud` take the token without
+      printing it or passing it as an argument.
     - The roles for each listed step are settled and tried there too, ending with a plan that
       changes nothing. The trial stack is as small as it can be while holding each kind of
       resource such a plan reads, Cloud SQL's private connection included.
@@ -280,6 +283,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     everything while an environment is empty, since a right to manage access would outlast any
     expiry. So was splitting stages 4 and 5 so that an agent could apply part of each: Google
     wants the right to set a service's access before it turns off the invoker check, and the
-    owner would still apply first. `STY-126` D4 refused a bootstrap service account for `dev`
-    because it would hold standing rights to manage access; this one lasts a session and holds
-    none.
+    owner would still apply first. So was the image copy: it would give an agent access to
+    `dev` as well and more to prove, for one script. `STY-126` D4 refused a bootstrap service
+    account for `dev` because it would hold standing rights to manage access; this one lasts a
+    session and holds none.

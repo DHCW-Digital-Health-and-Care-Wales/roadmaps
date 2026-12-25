@@ -753,8 +753,7 @@ governance record. Only that the check was done, and when, may be public.
 
 Each project runs only images from its own repository, so none reads `dev`'s. Until a
 promotion pipeline exists (`STY-265` for `pre-prod`, `STY-121` for `prod`), an operator
-copies one by hand under the same host and account rules, or an agent does once
-[its set-up steps](#let-an-agent-run-set-up-steps) are in use. The copy deploys nothing: the
+copies one by hand under the same host and account rules. The copy deploys nothing: the
 first deployment still waits for Phase 1 sign-off.
 
 1. **Grant the operator, each expiring within two hours**: on `$ENV`'s `roadmaps`
@@ -838,22 +837,22 @@ real data and the gate to pass before any arrives.
 Until an environment first holds real data, an agent may run the steps on the left in it, with
 access the owner opens for one session and closes after it:
 
-| An agent may run                                                                                                            | Only the owner runs                                                                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read-only checks, and plans                                                                                                 | Opening and closing this access, the access comparison, and reading the `audit-logs` bucket                                                                          |
-| [The copy of a verified image](#copy-a-verified-image-into-the-project), with read-only access to `dev`'s images and builds | `infra/bootstrap-env/` and `infra/dns/`                                                                                                                              |
-| An apply of the environment's own stack (`infra/envs/$ENV/`), from a saved plan the owner has approved, and `api-migrate`   | A plan that changes access on anything, a service account, a custom role, an organisation policy, a DNS record or where logs go: the whole of stages 1, 4 and 5      |
-| Live checks of [the edge](#the-edge)                                                                                        | [Setting a secret's value](#set-or-rotate-the-google-sign-in-secret), [a database administrator's session](#set-up-the-database), and restoring or deleting a backup |
-| [Platform operator jobs](#run-a-platform-operator-job), on synthetic data alone                                             | Approving a promotion, and any step not on the left                                                                                                                  |
+| An agent may run                                                                                                          | Only the owner runs                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-only checks, and plans                                                                                               | Opening and closing this access, the access comparison, and reading the `audit-logs` bucket                                                                          |
+| An apply of the environment's own stack (`infra/envs/$ENV/`), from a saved plan the owner has approved, and `api-migrate` | `infra/bootstrap-env/`, `infra/dns/` and [the copy of a verified image](#copy-a-verified-image-into-the-project)                                                     |
+| Live checks of [the edge](#the-edge)                                                                                      | A plan that changes access on anything, a service account, a custom role, an organisation policy, a DNS record or where logs go: the whole of stages 1, 4 and 5      |
+| [Platform operator jobs](#run-a-platform-operator-job), on synthetic data alone                                           | [Setting a secret's value](#set-or-rotate-the-google-sign-in-secret), [a database administrator's session](#set-up-the-database), and restoring or deleting a backup |
+|                                                                                                                           | Approving a promotion, and any step not on the left                                                                                                                  |
 
 1. **Open the access.** The owner works from the operator account, on a host no agent session
    can reach; Cloud Shell is one, in a browser no agent session can reach. Take the baseline as
    [the DNS comparison](#compare-access-before-and-after-dns) does. D17's script then makes a
    service account for this session in this project alone and grants it only [the roles this
-   session's steps need](#roles-for-an-agents-session), keeping a private record of each grant:
-   its project, resource and role. Hand over one access token for the account, lasting at most
-   an hour, in a file only the agent's user can read: never in chat, never a key, and never the
-   owner's own sign-in.
+   session's steps need](#roles-for-an-agents-session), keeping a private record of each grant's
+   resource and role. Hand over an access token for the account, lasting at most an hour, in a
+   file only the agent's user can read: never in chat, never a key, and never the owner's own
+   sign-in. The script records when each token expires and keeps no copy of it.
 2. **Do the work.** The agent shows the owner each saved plan whole, and applies that plan only
    once the owner approves it in the session. It leaves out the last command of [the apply's
    block](#apply-infraenvspre-prod), which writes the variables back: the owner does that in
@@ -861,19 +860,22 @@ access the owner opens for one session and closes after it:
    when a step needs a role it was not given: the owner runs that step. A platform operator
    job's output is the one exception. It can be an invitation link for a synthetic address, so
    the agent revokes that invitation before the session closes.
-3. **Close the access, even on failure.** The script disables the service account, checks that
-   Google now refuses its token, removes every grant in its record, `dev`'s included, and reads
-   each of those policies again to prove that none still names the account. It then deletes the
-   account, last, since Google keeps a deleted account's grants for up to 60 days. The owner has
-   the token, plans and variables deleted from the agent's host, with the session's transcript
-   or a private record that it was kept. None of that stops what the session started, so the
-   owner then lists every Cloud Run service, job, running execution, instance and worker pool in
-   the project, in all regions, and cancels or deletes whatever the approved plans did not
-   make. The owner also lists every image in its repository, and records for D17's gate any that
-   no approved copy made. The owner writes any new variable from an approved plan to the config
-   bucket, then repeats the baseline and explains every difference. Until that is done the
+3. **Close the access, even on failure.** Whatever else fails, the script disables the service
+   account, removes every grant in its record and reads each of those policies again to prove
+   that none still names the account. Only then does it delete the account, since Google keeps
+   a deleted account's grants for up to 60 days. Google cannot revoke a token already made,
+   and a removed grant can work for some minutes more, so the script then waits until the last
+   token it recorded has expired.
+
+   None of that stops what the session started. So the owner next lists every Cloud Run
+   service, job, running execution, instance and worker pool in the project, in all regions,
+   and cancels or deletes whatever the approved plans did not make. The owner has the token,
+   plans and variables deleted from the agent's host, with the session's transcript or a
+   private record that it was kept, writes any new variable from an approved plan to the config
+   bucket, then repeats the baseline and explains every difference. Until all that is done the
    session is open, and no other starts. Log what the session changed under [Changes made by
    hand](#changes-made-by-hand).
+
    Have [its audit logs](#review-an-operator-sessions-audit-logs) reviewed within 30 days, once
    each for the session's account, the owner and every account the session could deploy or run a
    job as, whose reads of secrets are logged under its own name. Those reviews run to the end of
@@ -901,11 +903,12 @@ before the first use, and names the steps the owner keeps unless it proves them.
   writes there, since the owner's later applies read that file.
 - **An apply** adds, for each job or service its plan changes, `roles/run.developer` on it and
   `roles/iam.serviceAccountUser` on the account it runs as, with
-  `roles/artifactregistry.reader` on the `roadmaps` repository. Stage 3 alone takes
-  `roles/run.developer` on the project, to create `api-migrate` before any service or other job
-  exists: it can start any job with arguments of its own and replace any service.
-- **The image copy, the platform operator jobs and [the request logs](#read-the-request-logs)**
-  take the grants their own sections list.
+  `roles/artifactregistry.reader` on the `roadmaps` repository, or on the project if Google
+  refuses an expiry there. Stage 3 alone takes `roles/run.developer` on the project, to create
+  `api-migrate` before any service or other job exists: it can start any job with arguments of
+  its own and replace any service.
+- **The platform operator jobs and [the request logs](#read-the-request-logs)** take the grants
+  their own sections list.
 - **Never** grant a role that can set access on anything (`roles/run.developer`, not
   `roles/run.admin`) or manage service accounts, keys, organisation policies or audit logs; one
   that administers Cloud SQL, its logins or its backups; one that can set a secret's value; or

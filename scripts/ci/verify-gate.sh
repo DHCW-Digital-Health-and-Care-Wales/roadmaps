@@ -59,6 +59,10 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+# What classify-changes.sh compares the root package.json with. For --since's paths too: a
+# gate runs only when also marked since the base, so that comparison misses none.
+CHANGES_BASE="$(git merge-base "$base" HEAD)"
+export CHANGES_BASE
 
 # classify <ref>: the outputs of classify-changes.sh for the paths changed since <ref>.
 classify() {

@@ -208,6 +208,22 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/site-api: .*install.*Lighthouse/)
   })
 
+  it("runs only an app's gates for its scripts in the root package.json", () => {
+    const manifest = (scripts: Record<string, string>): void => {
+      write("package.json", JSON.stringify({ name: "t", scripts }))
+    }
+    manifest({ "site:test": "a" })
+    git("add", "-A")
+    git("commit", "-q", "-m", "manifest")
+    git("branch", "-f", "main")
+    manifest({ "site:test": "b" })
+
+    const run = gate(["--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(["root", "repository", "site"])
+  })
+
   it("stops a stage at its first failure, runs the next and fails with a summary", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
 

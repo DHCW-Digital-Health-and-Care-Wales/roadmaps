@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-24, CHO-080)
+- Date: 2026-11-10 (last amended 2026-12-25)
 
 ## Binding rules
 
-_Synced through: CHO-104 amendment, CHO-080 amendment; sections below are authoritative on conflict._
+_Synced through: CHO-080 amendment, Precise classification amendment; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -27,15 +27,15 @@ _Synced through: CHO-104 amendment, CHO-080 amendment; sections below are author
   alongside lazy routes without raising the 500 kB limit; Zod uses `zod/mini`
   (_STY-008_, _STY-009_, _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
-  typecheck/lint/tests, knip, actionlint, zizmor). App jobs skip on PRs only for
-  Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `scripts/agent/`,
-  `osv-scanner.toml`, or other apps' directories; shared fixtures run their readers
-  (`fixtures/sheets/` → editor, site; `fixtures/roadmap-merge/`, `fixtures/short-names/`,
-  `fixtures/list-names/` → editor, API). `scripts/ci/classify-changes.sh` fails closed on
-  unmapped fixtures, non-app `apps/` directories, and prefix collisions. `main` pushes and
-  manual runs run all jobs (except image Trivy scans below); `ci-result` needs every
-  non-deploy job (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required
-  check (_STY-087_, _CHO-062_, _CHO-072_, _CHO-080_, _CHO-104_).
+  typecheck/lint/tests, knip, actionlint, zizmor). On PRs a job runs when a changed path
+  is one its checks read, as `scripts/ci/classify-changes.sh` maps them, shared fixtures
+  and root scripts included; a root `package.json` change confined to scripts with an
+  app's prefix runs that app's jobs. The classifier fails closed: an unmapped path, the
+  lockfile, the workflows, itself, a non-app `apps/` directory, a prefix collision or a
+  manifest it cannot compare runs every job. `main` pushes and manual runs run all jobs
+  (except image Trivy scans below); `ci-result` needs every non-deploy job
+  (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required check
+  (_STY-087_, _CHO-062_, _CHO-072_, _CHO-080_, _CHO-104_, _Precise classification_).
 - **Public site CI and publishing**: `site-verify`, `site-e2e`, and `site-lighthouse`
   use the same fail-closed classifier and feed `ci-result`; nothing here deploys the
   site. `product-roadmaps` `deploy.yml` (nightly 02:00 UTC and manual, never on push)
@@ -228,6 +228,18 @@ _Synced through: CHO-104 amendment, CHO-080 amendment; sections below are author
 - **The list-name cases run their readers' jobs**: `fixtures/list-names/`, which the
   editor's and the API's tests both read, runs those two apps' jobs, as
   `fixtures/short-names/` does (the CHO-072 amendment).
+
+### Precise classification amendment
+
+- **Each root script and configuration file runs the jobs that read it**, by its name in
+  `scripts/ci/classify-changes.sh`, and none when only the Repository job does. This
+  replaces what the CHO-104 amendment says of `scripts/ci/` and `scripts/worktree/`: only
+  `classify-changes.sh` itself, and a file there it does not name, still run every job.
+- **The root `package.json` is compared with the base**, since a line of it reaches one
+  app or all of them. When only scripts prefixed `editor:`, `site:` or `api:` differ, those
+  apps' jobs run; any other difference, or a comparison that fails, runs every job.
+- **`fixtures/sheets/` runs the API's jobs too** (the CHO-072 amendment named the editor's
+  and the public site's): the API's seed and sheet-import tests read it.
 
 ## Consequences
 

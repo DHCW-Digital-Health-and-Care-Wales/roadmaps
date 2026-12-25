@@ -250,6 +250,41 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/site-api: .*install.*Lighthouse/)
   })
 
+  const manifest = (scripts: Record<string, string>): void => {
+    write("package.json", JSON.stringify({ name: "t", scripts }))
+  }
+
+  it("runs only an app's gates for its scripts in the root package.json", () => {
+    manifest({ "site:test": "a" })
+    git("add", "-A")
+    git("commit", "-q", "-m", "manifest")
+    git("branch", "-f", "main")
+    manifest({ "site:test": "b" })
+
+    const run = gate(["--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(["root", "repository", "site"])
+  })
+
+  it("runs an app's gates on a delta that puts its root script back to the base's", () => {
+    manifest({ "site:test": "a", "editor:test": "a" })
+    git("add", "-A")
+    git("commit", "-q", "-m", "manifest")
+    git("branch", "-f", "main")
+    manifest({ "site:test": "b", "editor:test": "a" })
+    commit("apps/public-site/src/a.ts")
+    const passed = git("rev-parse", "HEAD")
+    manifest({ "site:test": "a", "editor:test": "b" })
+
+    const run = gate(["--since", passed, "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(
+      expect.arrayContaining(["editor", "site"]),
+    )
+  })
+
   it("stops a stage at its first failure, runs the next and fails with a summary", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
 

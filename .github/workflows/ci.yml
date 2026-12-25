@@ -2,8 +2,8 @@
 # check passes (ADR-007), and checks the public site, which product-roadmaps publishes
 # from main, the API and the infrastructure. The Repository job runs every time,
 # Dependency review on all but a push to main, each app's jobs when the app can be
-# affected, the Infrastructure job when infra/ or its runbook can, and CI result, the
-# one check main's ruleset requires, fails when any of them fails
+# affected, the Infrastructure job when infra/, its runbook or a file its tests read
+# can, and CI result, the one check main's ruleset requires, fails when any of them fails
 # (.github/rulesets/main.json). Actions are pinned to commit SHAs; Dependabot keeps them
 # current.
 name: CI/CD
@@ -67,7 +67,8 @@ jobs:
           changed="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"
           echo "Changed files:"
           echo "$changed"
-          printf '%s\n' "$changed" | scripts/ci/classify-changes.sh | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "$changed" \
+            | CHANGES_BASE="HEAD^1" scripts/ci/classify-changes.sh | tee -a "$GITHUB_OUTPUT"
 
   # The checks of the repository as a whole, on every run: formatting, the root
   # package's own code and tests (the Markdown links, the agent-guide budget, the
@@ -379,7 +380,7 @@ jobs:
   # report holds a screenshot of each page to look at. First, the sync must start and the
   # site build under the narrower install product-roadmaps' deploy uses today. Everything
   # runs on 127.0.0.1: the job reaches no hosted environment and holds no credential. It
-  # runs when the public site or the API can be affected.
+  # runs when the public site, the API or the install check can be affected.
   site-api:
     name: "Public site: built from the API"
     needs: changes
@@ -504,12 +505,12 @@ jobs:
   # CHO-097). Last, on a pull request or manual run that can change either image, it
   # scans both with Trivy; a push to main, and the week's newly disclosed findings, are
   # the dependency audit's (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs
-  # when the editor or the API can be affected, the Dockerfiles and lockfiles included.
+  # when the editor or the API can be affected, the Dockerfiles and lockfiles included, or
+  # when a script or scan setting of its own changes.
   container-verify:
     name: "Image: verify"
     needs: changes
-    # The full-stack output is true whenever the editor or the API can be affected, as
-    # this job is. Skips only on an explicit false, so a missing output runs the job.
+    # Skips only on an explicit false, so a missing output runs the job.
     if: needs.changes.outputs.full-stack != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30

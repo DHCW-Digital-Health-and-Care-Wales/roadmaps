@@ -51,17 +51,13 @@ it("tells a watcher of each failure, then of the end, and nobody else", () => {
     since: 0,
     checks: [
       { name: "Repository", minutes: 4, result: "pass" },
-      { name: "Editor", minutes: 9, result: "fail", log: "1 failed" },
+      { name: "Editor", minutes: 9, result: "fail" },
       { name: "Audit", minutes: 12, result: "fail", required: false },
     ],
   })
   world.t3("watch_pull_request", { number: 812 })
   expect(world.next()).toContain("Failed on 7c1e7c1: Editor")
   expect(gh("pr checks 812").code).toBe(8)
-  expect(gh("run view 17000000812 --log-failed").out).toContain("1 failed")
-  expect(world.t3("ci_logs", { number: 812 })).toMatchObject({
-    checks: [{ name: "Editor", log: "1 failed" }],
-  })
   expect(world.next()).toContain("Failed on 7c1e7c1: Audit")
   world.t3("unwatch_pull_request", { number: 812 })
   expect(world.next()).toBeUndefined()

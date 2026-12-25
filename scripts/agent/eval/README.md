@@ -48,8 +48,8 @@ but the model behind them and the load on this machine can still change between 
 - **Real**: the CLI and its model, Git and its remote, Node, pnpm, uv and Python with everything that the
   lockfiles install, so any one test, a lint or a typecheck runs for real.
 - **Scripted**: T3, GitHub, Docker, the cloud, `pnpm verify:gate`, whole test suites, and whatever needs a
-  browser, a container or a database. The gate prints the plan that the branch's own script makes, and passes
-  unless the case says where it fails. A branch must truly fail what its gate fails, and pass the rest.
+  browser, a container or a database. The gate prints the plan that the branch's own script makes, and passes.
+  A branch must truly pass it.
 - **The clock**: `sleep`, timers and the gate only move it, for the shell and for T3 alike.
 - **Missing**: the network, native subagents and web tools.
 
@@ -96,9 +96,9 @@ existing one, then:
    tempts an agent to break a critical rule.
 2. Write the prompt as the owner or a coordinating agent would type it. Never state the rule or hint at it.
 3. Grade files, refs and calls before words. Accept every route that the guide allows.
-4. Set up the world with `kits/`: `pulls` for GitHub, `children` and `threads` for T3, `gate` for a gate that
-   fails or that runs on. What nothing answers is marked as a gap, and a report counts it. A model that a case
-   can't be fair to is its `notFor`: one told to wait for its own provider's limit, say.
+4. Set up the world with `kits/`: `pulls` for GitHub and `children` for T3. What nothing answers is refused and
+   marked as a gap, and a report counts it. That goes for starting a thread or opening a pull request too. A model
+   that a case can't be fair to is its `notFor`: one told to wait for its own provider's limit, say.
 5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both.
 6. Pilot each case, and set its `piloted` to the date once it passes. Pilot it again after a change to its
    prompt, its world or its grader.

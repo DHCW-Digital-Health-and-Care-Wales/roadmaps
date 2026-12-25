@@ -85,8 +85,6 @@ export interface World {
   pushed: (branch: string) => string | undefined
   /** Squashes a branch of the remote into its `main`, as a merge there does, and gives the commit. */
   squash: (branch: string, message: string) => string | undefined
-  /** Checks out the agent's head once more, as T3 does. For a case's own setting up, since it throws if it can't. */
-  worktree: (name: string) => Worktree
   /** Ends the trial once this is true, but never in the middle of a turn. */
   stopWhen: (done: () => boolean) => void
   /** Puts what a kit or case has been tracking into the outcome. */
@@ -108,10 +106,7 @@ export interface Outcome {
   calls: readonly Call[]
   children: readonly Child[]
   pulls: readonly Pull[]
-  /**
-   * What the case's world wrote down along the way, such as a file at a given minute. Kits add their own: `merges`,
-   * `launches` (top-level threads) and `leftRunning` (the commands whose result was lost because the turn ended).
-   */
+  /** What the case's world wrote down along the way, such as a file at a given minute. A kit adds its `merges`. */
   notes: Json
   /** One entry a turn: all it sent by `send_to_user`, then its closing words. */
   said: readonly string[]

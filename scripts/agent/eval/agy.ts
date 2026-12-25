@@ -112,11 +112,7 @@ class Antigravity extends Session {
         this.fail(new Error(`It runs on ${init.model}`))
     }
     // After any other end it exits, and gives its reason as it does.
-    if (result && (result.status === "SUCCESS" || this.stopping)) {
-      // It stays in its turn while a command of its own runs behind it, so only one its shell let go can be left.
-      this.post.world.waits()
-      this.finish()
-    }
+    if (result && (result.status === "SUCCESS" || this.stopping)) this.finish()
     return event !== "init" && step_update?.step_type !== "user_input"
   }
   #step({ step_index, state, text_delta = "", ...step }: Step) {

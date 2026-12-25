@@ -55,9 +55,7 @@ async function check() {
   if (stale.length > 0)
     throw new Error(`kits/t3-shape.json is out of date on ${stale.join(", ")}`)
   // CI has no box, so what the others show of one is shown here.
-  const files = values.box
-    ? ["scenarios", "player", "kits/plays"]
-    : ["scenarios"]
+  const files = values.box ? ["scenarios", "player"] : ["scenarios"]
   const tests = files.map((file) => `scripts/agent/eval/${file}.test.ts`)
   const pattern = only ? ["--testNamePattern", `/${only}\\b`] : []
   const box = values.box ? { AGENT_EVAL_IMAGE: await buildImage() } : {}

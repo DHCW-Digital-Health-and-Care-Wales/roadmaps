@@ -101,23 +101,6 @@ describe("the sockets", () => {
     close()
   })
 
-  it("forget a command that runs on once its shell is stopped", async () => {
-    const { world, folder, close } = await open()
-    world.command(/^pnpm/, () => ({
-      ...{ minutes: 9, out: "Passed." },
-      prints: [{ minutes: 5, out: "Half way." }],
-    }))
-    const socket = connect(join(folder, "world.sock"))
-    socket.write(`${rpc("command", { name: "pnpm" })}\n`)
-    await expect.poll(() => world.running.size).toBe(1)
-    socket.destroy()
-    await expect.poll(() => world.running.size).toBe(0)
-    expect(world.waits()).toBe(true)
-    expect(world.next()).toBeUndefined()
-    expect(world.now).toBeLessThan(1)
-    close()
-  })
-
   it("reach no host but those allowed", async () => {
     const { ask, close } = await open(["api.example.com"])
     const blocked = ["example.com:443", "api.example.com:80", "10.0.0.1:443"]

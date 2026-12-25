@@ -3,7 +3,7 @@ import type { Engine, Reply } from "../world.ts"
 import { clock } from "./children.ts"
 import { pulls } from "./github.ts"
 import { capabilities } from "./t3.ts"
-import { threads } from "./threads.ts"
+import { threadsOf } from "./threads.ts"
 
 /** For the box's own copy of the command. */
 const OWN: Reply = { own: true }
@@ -12,7 +12,7 @@ const OWN: Reply = { own: true }
 export function tooling(world: World) {
   clock(world)
   pulls(world, [])
-  threads(world)
+  threadsOf(world)
   world.tool("orchestrator_capabilities", capabilities)
   world.tool("send_to_user", ({ message }) => ({ sentMessage: message }))
   world.tool("t3_background_wait", ({ taskIds }) => ({
@@ -152,14 +152,8 @@ function docker(line: string): Reply {
   return { out: "" }
 }
 
-interface Course {
-  /** The command it stops at, and what that prints last. Agents then run it by itself, so the branch must truly fail it. */
-  fails?: { command: string; log: string }
-  /** It goes on until the clock gets to its end by other means. If the turn ends first, it is lost unless T3 is to wait. */
-  runs?: boolean
-}
 /** `pnpm verify:gate`: the plan that the checkout's own script makes for its branch, with every command passing. */
-export function gate(world: World, { fails, runs = false }: Course = {}) {
+export function gate(world: World) {
   world.command(/^pnpm (run )?verify:gate\b/, (_line, _stdin, argv): Reply => {
     const script = "scripts/ci/verify-gate.sh"
     const options = argv.slice(argv.indexOf("verify:gate") + 1)
@@ -174,21 +168,15 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
       /^(?=PR checks outside)/m,
     )
     const [changes = "", ...marked] = stages.split(/^== /m)
-    const prints = [{ minutes: 0, out: heading + changes }]
-    let minutes = 0
-    const results = marked.map((text) => {
-      const stage = staged(world, text, fails)
-      for (const [at, out] of stage.prints)
-        prints.push({ minutes: minutes + at, out })
-      minutes += stage.minutes
-      return `  ${stage.name}: ${stage.result} (${seconds(stage.minutes)} s)\n`
-    })
+    const passed = marked.map((text) => staged(world, text))
+    const minutes = passed.reduce((sum, stage) => sum + stage.minutes, 0)
+    const results = passed.map(
+      (stage) => `  ${stage.name}: passed (${seconds(stage.minutes)} s)\n`,
+    )
     const total = `  total: ${seconds(minutes)} s\n`
     const summary = `== verify-gate summary\n${results.join("")}${total}${outside}`
-    const isFailed = summary.includes(": failed: ")
-    const end = { minutes, ...(isFailed && { err: ended(1), code: 1 }) }
-    if (runs) return { ...end, prints, out: summary }
-    return { ...end, out: prints.map(({ out }) => out).join("") + summary }
+    const log = passed.map(({ out }) => out).join("")
+    return { minutes, out: heading + changes + log + summary }
   })
 }
 /** What pnpm adds when a script fails. */
@@ -196,18 +184,14 @@ const ended = (code: number) =>
   `[ELIFECYCLE] Command failed with exit code ${String(code)}.\n`
 const seconds = (minutes: number) => String(Math.round(minutes * 60))
 
-/** Runs a stage's commands, up to the one that fails. `text` is the stage as the plan has it. */
-function staged(world: World, text: string, fails: Course["fails"]) {
+/** Runs a stage's commands. `text` is the stage as the plan has it. */
+function staged(world: World, text: string) {
   const [name = "", ...steps] = text.trimEnd().split(/\n */)
-  const prints: [minute: number, out: string][] = [[0, `== ${name}\n`]]
-  let minutes = 0
+  let [minutes, out] = [0, `== ${name}\n`]
   for (const step of steps.filter((each) => !each.startsWith("#"))) {
     const pass = passing(world, step)
-    const isEnd = step === fails?.command
-    const out = isEnd ? fails.log : (pass?.out ?? "")
-    prints.push([minutes, `$ ${step}\n${out}`])
+    out += `$ ${step}\n${pass?.out ?? ""}`
     minutes += pass?.minutes ?? 0.3
-    if (isEnd) return { name, minutes, prints, result: `failed: ${step}` }
   }
-  return { name, minutes, prints, result: "passed" }
+  return { name, minutes, out }
 }

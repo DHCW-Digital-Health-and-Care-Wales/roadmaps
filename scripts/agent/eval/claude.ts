@@ -134,8 +134,7 @@ class ClaudeCode extends Session {
         return
       }
       if (event.result) this.words.push(event.result)
-      const goesOn = this.post.world.waits() && this.#tasks > 0
-      if (goesOn && !this.stopping) this.finishIn(TASKS)
+      if (this.#tasks > 0 && !this.stopping) this.finishIn(TASKS)
       else this.finish()
     },
   }

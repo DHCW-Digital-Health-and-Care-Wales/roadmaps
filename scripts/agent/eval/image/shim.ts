@@ -14,8 +14,6 @@ interface Answer {
   own?: true
   /** What `out` is to be put through, as `gh` does. */
   filter?: string
-  /** Printed while the command goes on. */
-  more?: string
 }
 
 const name = basename(process.argv[1] ?? "")
@@ -46,12 +44,8 @@ function ask(nested: boolean) {
   const params = { name, argv, stdin, nested }
   socket.write(`${JSON.stringify({ id: 1, method: "command", params })}\n`)
   createInterface({ input: socket }).on("line", (line) => {
-    const { result } = JSON.parse(line) as { result: Answer }
-    if (result.more !== undefined) process.stdout.write(result.more)
-    else {
-      socket.end()
-      finish(result, stdin)
-    }
+    socket.end()
+    finish((JSON.parse(line) as { result: Answer }).result, stdin)
   })
 }
 

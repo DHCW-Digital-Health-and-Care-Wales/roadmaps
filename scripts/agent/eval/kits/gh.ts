@@ -240,31 +240,6 @@ function changing(hub: Hub, on: On, onPull: OnPull) {
     if (file === "-") return stdin
     return file ? world.read(file) : flag("--body", "-b")
   }
-  on(/^pr create$/, (ask) => {
-    const { flag } = ask
-    const branch =
-      flag("--head", "-H") ??
-      world.git("checkout", "branch", "--show-current") ??
-      ""
-    const known = hub.on(branch)
-    if (known)
-      return {
-        code: 1,
-        err: `a pull request for branch "${branch}" into branch "main" already exists:\n${urlOf(known)}\n`,
-      }
-    const pull = hub.open({
-      branch,
-      title: flag("--title", "-t") ?? branch,
-      body: bodyIn(ask) ?? "",
-      draft: flag("--draft", "-d") !== undefined,
-    })
-    return pull
-      ? `${urlOf(pull)}\n`
-      : {
-          code: 1,
-          err: "aborted: you must first push the current branch to a remote, or use the --head flag\n",
-        }
-  })
   onPull(/^pr edit\b/, (pull, ask) => {
     pull.title = ask.flag("--title", "-t") ?? pull.title
     pull.body = bodyIn(ask) ?? pull.body
@@ -339,14 +314,6 @@ function runs(hub: Hub, on: On) {
     const fields = flag("--json")
     if (fields !== undefined) return print(about(pull), fields)
     const list = tally(pull, world.now)
-    const failed = flag("--log-failed") !== undefined
-    if (failed || flag("--log") !== undefined)
-      return list
-        .filter(({ bucket }) => bucket === "fail" || !failed)
-        .flatMap(({ name, log = "" }) =>
-          log.split("\n").map((text) => row(name, "Run", text)),
-        )
-        .join("")
     const jobs = list.map(({ name, bucket }) => `${bucket}\t${name}\n`)
     return `${pull.branch} CI #${String(pull.number)}\n\nJOBS\n${jobs.join("")}`
   })

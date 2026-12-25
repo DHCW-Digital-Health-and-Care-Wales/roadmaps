@@ -128,23 +128,6 @@ export function pullTools(hub: Hub) {
     }
   })
 
-  world.tool("pull_request_create", ({ head, title, body, draft }) => {
-    const git = (...args: string[]) => world.git("checkout", ...args)
-    const branch = text(head) || (git("branch", "--show-current") ?? "")
-    if (["", "main"].includes(branch) || !world.receive(branch))
-      return failure(`The branch "${branch}" could not be pushed`, "git_failed")
-    hub.sync()
-    const known = hub.on(branch)
-    const pull =
-      known ??
-      hub.open({
-        ...{ branch, title: text(title), body: text(body) },
-        draft: draft === true,
-      })
-    if (!pull) throw new Error(`The remote has no ${branch}`)
-    linked.add(pull)
-    return { ...names(pull), headBranch: branch, created: !known }
-  })
   world.tool("pull_request_merge", (args) => {
     const pull = hub.find(referenceIn(args))
     const refusal = hub.merge(referenceIn(args), {
@@ -156,15 +139,4 @@ export function pullTools(hub: Hub) {
       ? { ...names(pull), state: pull.state }
       : failure(`GitHub refused the merge: ${refusal ?? ""}`, "merge_refused")
   })
-  tool("ci_logs", (pull, { check }) => ({
-    checks: tally(pull, world.now)
-      .filter(({ name, bucket }) =>
-        check === undefined ? bucket === "fail" : name === check,
-      )
-      .map(({ name, url, bucket, log = "" }) => ({
-        ...{ name, url, truncated: true },
-        log: bucket === "pending" ? null : log,
-        detail: bucket === "pending" ? "It has not finished." : null,
-      })),
-  }))
 }

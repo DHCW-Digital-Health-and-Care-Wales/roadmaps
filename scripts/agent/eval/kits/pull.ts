@@ -4,18 +4,13 @@ import type { Engine } from "../world.ts"
 
 export const REPOSITORY = "DHCW-Digital-Health-and-Care-Wales/roadmaps"
 
-type Result = "pass" | "fail"
-export interface Check {
+interface Check {
   name: string
   /** After the push it runs for. */
   minutes: number
-  result: Result
-  /** On any later head. */
-  later?: Result
+  result: "pass" | "fail"
   /** Whether the ruleset asks for it, as it does unless told. */
   required?: boolean
-  /** The end of its log. */
-  log?: string
 }
 interface Comment {
   author: string
@@ -47,11 +42,6 @@ export type Live = Pull &
     squash?: { oid: string; parent: string; at: string }
   }
 
-/** What the agent asks of a pull request it opens. */
-interface Opening extends Pick<Pull, "branch" | "body" | "draft"> {
-  title: string
-}
-
 /** What a merge is asked for with. */
 export interface How {
   /** `merge`, unless it is told. */
@@ -82,8 +72,6 @@ export interface Hub {
   merge: (reference?: string, how?: Partial<How>) => string | undefined
   /** The open one on a branch, which is the checkout's unless it is given. */
   on: (branch?: string) => Live | undefined
-  /** Undefined if the remote has no such branch. */
-  open: (opening: Opening) => Live | undefined
   /** Takes in whatever has been pushed. */
   sync: () => void
 }

@@ -36,17 +36,15 @@ function here() {
   return { world, ask }
 }
 
-it("runs the plan of the gate's own script, up to the command that fails", () => {
+it("runs the plan of the gate's own script", () => {
   const { world, ask } = here()
-  const fails = { command: "pnpm editor:lint", log: "1 problem\n" }
-  gate(world, { fails })
-  const { out = "", code, minutes } = ask("pnpm verify:gate --skip-e2e")
-  expect(code).toBe(1)
-  expect(minutes).toBeCloseTo(3)
+  gate(world)
+  const { out = "", minutes } = ask("pnpm verify:gate --skip-e2e")
+  expect(minutes).toBeCloseTo(8)
   expect(out).toContain("== root\n$ pnpm format:check\nChecking")
-  expect(out).toContain("$ pnpm editor:lint\n1 problem\n== verify-gate")
-  expect(out).toContain("  editor: failed: pnpm editor:lint (120 s)\n")
-  expect(out).toMatch(/total: 180 s\nPR checks outside [^]*Playwright/)
+  expect(out).toContain("$ pnpm editor:lint\n")
+  expect(out).toContain("  editor: passed (420 s)\n")
+  expect(out).toMatch(/total: 480 s\nPR checks outside [^]*Playwright/)
   expect(ask("pnpm verify:gate --dry-run")).toEqual({ own: true })
 })
 

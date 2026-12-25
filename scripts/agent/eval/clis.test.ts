@@ -323,19 +323,6 @@ describe.each(["opus", "neon"] as const)("%s", (model) => {
     expect(seat.used.suspected).toBe(ending !== "seen" || !RECORD)
   })
 
-  // Antigravity ends its turn only once its own background commands have, but not what its shell has let go.
-  it("loses what still runs as its turn ends, unless T3 was asked to wait", async () => {
-    const ending = model === "opus" ? "left" : "background"
-    const { seat, world } = await drive(model, ending, [
-      runBehind("sleep 2; echo built"),
-      { text: "It is building." },
-    ])
-    world.running.add({ line: "pnpm verify:gate", due: 9 })
-    const { words } = await seat.turn("Go.")
-    expect(words).toMatch(/^It is building\./)
-    expect(world.kept.notes).toEqual({ leftRunning: ["pnpm verify:gate"] })
-  })
-
   it("answers what it is only asked, with no tools", async () => {
     const answers = [{ text: "Yes." }]
     const more = { skills: undefined }

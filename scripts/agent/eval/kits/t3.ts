@@ -52,11 +52,7 @@ export function accept(tool: string, args: Json): Json | Refusal {
   const unknown = Object.keys(args).filter((key) => !keys.includes(key))
   const faults = unknown.map((key) => `Unexpected key "${key}"`)
   const kept = fit(shape, args, faults)
-  const { instanceId, ...selection } = json(kept.modelSelection)
-  faults.push(
-    ...unserved(json(kept.target)),
-    ...unserved({ providerInstanceId: instanceId, ...selection }),
-  )
+  faults.push(...unserved(json(kept.target)))
   return faults[0]
     ? failure(`${faults[0]}. Accepted: ${keys.join(", ")}`)
     : kept

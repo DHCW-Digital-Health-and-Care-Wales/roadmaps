@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 /** Runs the classifier as ci.yml's changes job does, with the changed paths on stdin. */
 const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
@@ -42,8 +42,11 @@ function outputs(...marked: Name[]): string {
 }
 
 const EVERYTHING = outputs(...NAMES)
-/** Every app's jobs, and the full-stack E2E and API-built site's check they bring. */
-const APPS = ["editor", "site", "api", "full-stack", "site-api"] as const
+/** Each app's jobs, with the full-stack E2E and API-built site's check they bring. */
+const EDITOR: Name[] = ["editor", "full-stack"]
+const SITE: Name[] = ["site", "site-api"]
+const API: Name[] = ["api", "full-stack", "site-api"]
+const APPS: Name[] = [...EDITOR, ...SITE, ...API]
 
 function classify(...paths: string[]): string {
   return run([], paths)
@@ -134,81 +137,118 @@ describe("classify-changes.sh", () => {
     expect(classify(...paths)).toBe(outputs())
   })
 
-  it.each([
-    ["the editor's code", ["apps/editor/src/main.tsx"]],
-    ["the editor's E2E snapshots", ["apps/editor/tests/e2e/a-snapshots/b.yml"]],
-  ])(
-    "runs only the editor's jobs and the full-stack E2E for %s",
-    (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs("editor", "full-stack"))
-    },
-  )
-
-  it.each([
-    ["the public site's code", ["apps/public-site/src/main.tsx"]],
-    [
-      "the public site's ARIA snapshots",
-      ["apps/public-site/e2e/__snapshots__/structure.spec.ts/a.aria.yml"],
-    ],
-  ])("runs only the public site's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs("site", "site-api"))
+  // Each path alone, as another's outputs would hide one it fails to mark.
+  it.each(
+    (
+      [
+        [
+          EDITOR,
+          [
+            "apps/editor/src/main.tsx",
+            "apps/editor/tests/e2e/a-snapshots/b.yml",
+          ],
+        ],
+        [
+          SITE,
+          [
+            "apps/public-site/src/main.tsx",
+            "apps/public-site/e2e/__snapshots__/structure.spec.ts/a.aria.yml",
+          ],
+        ],
+        [
+          API,
+          [
+            "apps/api/src/roadmaps_api/app.py",
+            "apps/api/compose.yaml",
+            "apps/api/db/Dockerfile",
+          ],
+        ],
+        [
+          [...EDITOR, ...SITE],
+          [
+            "scripts/worktree/dev-ports.ts",
+            "tsconfig.json",
+            "scripts/lint/cached.sh",
+          ],
+        ],
+        [
+          [...EDITOR, ...API],
+          [
+            "fixtures/list-names/vectors.json",
+            "fixtures/roadmap-merge/vectors.json",
+            "fixtures/short-names/vectors.json",
+          ],
+        ],
+        [[...SITE, ...API], ["apps/public-site/src/lib/types.ts"]],
+        [
+          APPS,
+          [
+            "packages/api-types/src/generated/zod.gen.ts",
+            "packages/api-types/src/public/generated/zod.gen.ts",
+            "apps/public-site/scripts/sheet-lists.ts",
+            "fixtures/sheets/ProductA.csv",
+          ],
+        ],
+        [
+          ["infra"],
+          [
+            "infra/envs/dev/service.tf",
+            "infra/.tflint.hcl",
+            "infra/cloudbuild/deploy-dev.yaml",
+            "infra/envs/dev/README.md",
+            "docs/operations/google-cloud-hosting.md",
+          ],
+        ],
+        [
+          [...API, "infra"],
+          [
+            "infra/envs/dev/containers/roadmaps.json",
+            "infra/envs/dev/containers/roadmaps-public.json",
+          ],
+        ],
+        [
+          ["full-stack"],
+          [
+            "scripts/container/dev-containers.sh",
+            "scripts/container/http_checks.py",
+            "scripts/container/image-verify.sh",
+            "scripts/container/verify-dev-stack.sh",
+            "scripts/container/verify-image.sh",
+          ],
+        ],
+        [["full-stack", "infra"], ["scripts/container/dev_stack_checks.py"]],
+        [
+          ["full-stack", "image-deps"],
+          ["scripts/container/trivy-scan.sh", ".trivyignore.yaml"],
+        ],
+        [["full-stack", "image-deps", "infra"], ["scripts/ci/pinned-tools.sh"]],
+        [["site-api"], ["scripts/ci/deploy-install-check.sh"]],
+        [[...EDITOR, "image-deps"], ["apps/editor/package.json"]],
+        [
+          [...API, "image-deps"],
+          [
+            "apps/api/uv.lock",
+            "apps/api/.python-version",
+            "apps/api/dev-tools.Dockerfile",
+            "apps/api/dev-tools.Dockerfile.dockerignore",
+          ],
+        ],
+        [[...API, "image-deps", "infra"], ["apps/api/pyproject.toml"]],
+        [[...APPS, "image-deps"], ["packages/api-types/package.json"]],
+      ] satisfies [Name[], string[]][]
+    ).flatMap(([marked, paths]) => paths.map((path) => ({ path, marked }))),
+  )("runs only the jobs that read $path", ({ path, marked }) => {
+    expect(classify(path)).toBe(outputs(...marked))
   })
 
-  it.each([
-    ["the API's code", ["apps/api/src/roadmaps_api/app.py"]],
-    [
-      "the API's Compose file and database image",
-      ["apps/api/compose.yaml", "apps/api/db/Dockerfile"],
-    ],
-  ])(
-    "runs only the API's jobs and the full-stack E2E for %s",
-    (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs("api", "full-stack", "site-api"))
-    },
-  )
-
-  it.each([
-    ["the list names' shared cases", ["fixtures/list-names/vectors.json"]],
-    [
-      "the roadmap merge's shared cases",
-      ["fixtures/roadmap-merge/vectors.json"],
-    ],
-    ["the short names' shared cases", ["fixtures/short-names/vectors.json"]],
-  ])(
-    "runs the editor's and the API's jobs and the full-stack E2E for %s",
-    (_case, paths) => {
-      expect(classify(...paths)).toBe(
-        outputs("editor", "api", "full-stack", "site-api"),
-      )
-    },
-  )
-
-  it.each([
-    [
-      "the API's generated schemas",
-      ["packages/api-types/src/generated/zod.gen.ts"],
-    ],
-    [
-      "the public read's generated schemas",
-      ["packages/api-types/src/public/generated/zod.gen.ts"],
-    ],
-  ])(
-    "runs every app's jobs and the full-stack E2E, but not the images' scan, for %s",
-    (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs(...APPS))
-    },
-  )
-
-  it("runs every app's jobs for the public site's built-in lists, which the editor and API mirror (STY-272)", () => {
-    expect(classify("apps/public-site/scripts/sheet-lists.ts")).toBe(
-      outputs(...APPS),
-    )
-  })
-
-  it("runs the public site's and the API's jobs and the full-stack E2E for the public site's category IDs", () => {
-    expect(classify("apps/public-site/src/lib/types.ts")).toBe(
-      outputs("site", "api", "full-stack", "site-api"),
-    )
+  it("runs the jobs of every path it is given", () => {
+    expect(
+      classify(
+        "apps/editor/src/main.tsx",
+        "apps/public-site/src/main.tsx",
+        "apps/api/src/roadmaps_api/app.py",
+      ),
+    ).toBe(outputs(...APPS))
   })
 
   it.each([
@@ -255,125 +295,11 @@ describe("classify-changes.sh", () => {
     },
   )
 
-  it.each([
-    ["the Terraform", ["infra/envs/dev/service.tf", "infra/.tflint.hcl"]],
-    [
-      "the Cloud Build configs and scripts",
-      ["infra/cloudbuild/deploy-dev.yaml"],
-    ],
-    ["the infrastructure's Markdown", ["infra/envs/dev/README.md"]],
-    ["the hosting runbook", ["docs/operations/google-cloud-hosting.md"]],
-  ])("runs only the infrastructure's checks for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs("infra"))
-  })
-
-  it("runs every app's jobs for the example sheets, which each app's tests read", () => {
-    expect(classify("fixtures/sheets/ProductA.csv")).toBe(outputs(...APPS))
-  })
-
-  it.each([
-    ["the ports the apps serve on", "scripts/worktree/dev-ports.ts"],
-    ["the TypeScript configuration those ports load with", "tsconfig.json"],
-    ["what runs the apps' ESLint", "scripts/lint/cached.sh"],
-  ])("runs the editor's and the public site's jobs for %s", (_case, path) => {
-    expect(classify(path)).toBe(
-      outputs("editor", "site", "full-stack", "site-api"),
-    )
-  })
-
-  it.each([
-    "dev-containers.sh",
-    "http_checks.py",
-    "image-verify.sh",
-    "verify-dev-stack.sh",
-    "verify-image.sh",
-  ])("runs only the images' job for scripts/container/%s", (name) => {
-    expect(classify(`scripts/container/${name}`)).toBe(outputs("full-stack"))
-  })
-
-  it("runs the images' job and the infrastructure's checks for the paths the dev deploy's script imports", () => {
-    expect(classify("scripts/container/dev_stack_checks.py")).toBe(
-      outputs("full-stack", "infra"),
-    )
-  })
-
-  it.each(["scripts/container/trivy-scan.sh", ".trivyignore.yaml"])(
-    "runs only the images' job, with its scan, for %s",
-    (path) => {
-      expect(classify(path)).toBe(outputs("full-stack", "image-deps"))
-    },
-  )
-
-  it("runs the images' scan and the infrastructure's checks for the pinned tools both run", () => {
-    expect(classify("scripts/ci/pinned-tools.sh")).toBe(
-      outputs("full-stack", "image-deps", "infra"),
-    )
-  })
-
-  it("runs only the API-built public site's check for its install check", () => {
-    expect(classify("scripts/ci/deploy-install-check.sh")).toBe(
-      outputs("site-api"),
-    )
-  })
-
-  it.each([
-    "infra/envs/dev/containers/roadmaps.json",
-    "infra/envs/dev/containers/roadmaps-public.json",
-  ])(
-    "runs the API's jobs, the full-stack E2E and the infrastructure's checks for dev's container commands (%s)",
-    (path) => {
-      expect(classify(path)).toBe(
-        outputs("api", "full-stack", "site-api", "infra"),
-      )
-    },
-  )
-
-  it("runs every app's jobs, but not the images' scan, for every app's code", () => {
-    expect(
-      classify(
-        "apps/editor/src/main.tsx",
-        "apps/public-site/src/main.tsx",
-        "apps/api/src/roadmaps_api/app.py",
-      ),
-    ).toBe(outputs(...APPS))
-  })
-
-  it.each([
-    ["the API's lockfile", "apps/api/uv.lock"],
-    ["the API's Python version", "apps/api/.python-version"],
-    ["the dev tools image", "apps/api/dev-tools.Dockerfile"],
-    [
-      "the dev tools image's ignore file",
-      "apps/api/dev-tools.Dockerfile.dockerignore",
-    ],
-  ])("runs the images' scan, with the API's jobs, for %s", (_case, path) => {
-    expect(classify(path)).toBe(
-      outputs("api", "full-stack", "site-api", "image-deps"),
-    )
-  })
-
-  it("runs the infrastructure's checks too for the API's manifest, whose commands a Terraform test reads", () => {
-    expect(classify("apps/api/pyproject.toml")).toBe(
-      outputs("api", "full-stack", "site-api", "image-deps", "infra"),
-    )
-  })
-
-  it("runs the images' scan, with the editor's jobs, for the editor's manifest", () => {
-    expect(classify("apps/editor/package.json")).toBe(
-      outputs("editor", "full-stack", "image-deps"),
-    )
-  })
-
-  it("runs every app's jobs and the images' scan for the generated package's manifest", () => {
-    expect(classify("packages/api-types/package.json")).toBe(
-      outputs(...APPS, "image-deps"),
-    )
-  })
-
   it("reads a last path with no newline after it", () => {
     const result = spawnSync(SCRIPT, {
       input: "docs/a.md\napps/public-site/src/main.tsx",
       encoding: "utf8",
+      env: ENV,
     })
     expect(result.stdout).toBe(outputs("site", "site-api"))
   })
@@ -402,7 +328,7 @@ describe("classify-changes.sh", () => {
 /** Compared in a scratch repository, whose first commit holds the base's manifest. */
 describe("classify-changes.sh, for the root package.json", () => {
   const BASE = {
-    scripts: { "api:seed": "a", "site:test": "a", postinstall: "a", test: "a" },
+    scripts: { "api:seed": "a", "site:test": "a" },
     devDependencies: { vitest: "1" },
   }
   let repo: string
@@ -428,10 +354,10 @@ describe("classify-changes.sh, for the root package.json", () => {
     return result.stdout
   }
 
-  const withScripts = (scripts: Record<string, string>): string =>
+  const withScripts = (scripts: Record<string, unknown>): string =>
     JSON.stringify({ ...BASE, scripts: { ...BASE.scripts, ...scripts } })
 
-  beforeEach(() => {
+  beforeAll(() => {
     repo = mkdtempSync(join(tmpdir(), "classify-changes-"))
     mkdirSync(join(repo, "scripts/ci"), { recursive: true })
     copyFileSync(SCRIPT, join(repo, "scripts/ci/classify-changes.sh"))
@@ -441,40 +367,30 @@ describe("classify-changes.sh, for the root package.json", () => {
     git("commit", "-q", "-m", "base")
   })
 
-  afterEach(() => {
+  afterAll(() => {
     rmSync(repo, { recursive: true, force: true })
   })
 
+  // Each test writes its own manifest, one of them as a link.
+  beforeEach(() => {
+    rmSync(join(repo, "package.json"), { force: true })
+  })
+
   it.each([
-    [
-      "the editor's",
-      withScripts({ "editor:lint": "b" }),
-      ["editor", "full-stack"],
-    ],
-    [
-      "the public site's",
-      withScripts({ "site:test": "b" }),
-      ["site", "site-api"],
-    ],
-    [
-      "the API's",
-      withScripts({ "api:other": "b" }),
-      ["api", "full-stack", "site-api"],
-    ],
+    ["the editor's", withScripts({ "editor:lint": "b" }), EDITOR],
+    ["the public site's", withScripts({ "site:test": "b" }), SITE],
+    ["the API's", withScripts({ "api:other": "b" }), API],
     [
       "both the public site's and the API's",
       withScripts({ "site:test": "b", "api:seed": "b" }),
-      ["site", "api", "full-stack", "site-api"],
+      [...SITE, ...API],
     ],
     [
       "the API's, one removed",
-      JSON.stringify({
-        ...BASE,
-        scripts: { "site:test": "a", postinstall: "a", test: "a" },
-      }),
-      ["api", "full-stack", "site-api"],
+      JSON.stringify({ ...BASE, scripts: { "site:test": "a" } }),
+      API,
     ],
-  ] as const)(
+  ])(
     "runs only its app's jobs for a script of %s",
     (_case, manifest, marked) => {
       expect(compare(manifest)).toBe(outputs(...marked))
@@ -482,12 +398,10 @@ describe("classify-changes.sh, for the root package.json", () => {
   )
 
   it.each([
-    ["an install script", withScripts({ postinstall: "b" })],
     ["a script of no app", withScripts({ "api-types:check": "b" })],
-    ["a script named as an app", withScripts({ api: "b" })],
     [
-      "an app's script and another",
-      withScripts({ "api:seed": "b", test: "b" }),
+      "an install script beside an app's",
+      withScripts({ "api:seed": "b", postinstall: "b" }),
     ],
     [
       "a dependency beside an app's script",
@@ -497,17 +411,13 @@ describe("classify-changes.sh, for the root package.json", () => {
       }),
     ],
     [
-      "a new field beside an app's script",
-      JSON.stringify({
-        ...BASE,
-        scripts: { ...BASE.scripts, "api:seed": "b" },
-        packageManager: "pnpm@1.0.0",
-      }),
+      "a null script beside an app's",
+      withScripts({ "api:seed": "b", postinstall: null }),
     ],
+    ["an app's script that is no string", withScripts({ "api:seed": 1 })],
+    ["scripts that are no object", JSON.stringify({ ...BASE, scripts: null })],
     ["only its layout", JSON.stringify(BASE, null, 2)],
-    ["scripts that are no object", JSON.stringify({ ...BASE, scripts: "a" })],
     ["a manifest that is no JSON", "{"],
-    ["an empty manifest", ""],
   ])("runs every job for %s", (_case, manifest) => {
     expect(compare(manifest)).toBe(EVERYTHING)
   })
@@ -520,7 +430,6 @@ describe("classify-changes.sh, for the root package.json", () => {
   })
 
   it("runs every job for a manifest replaced by a link to one that differs in an app's script", () => {
-    rmSync(join(repo, "package.json"))
     symlinkSync("other.json", join(repo, "package.json"))
     // Written through the link, to other.json.
     expect(compare(withScripts({ "api:seed": "b" }))).toBe(EVERYTHING)

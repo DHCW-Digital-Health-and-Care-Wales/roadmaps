@@ -42,8 +42,9 @@ run_everything() {
 }
 
 # The names of the root package.json's scripts that differ from CHANGES_BASE's, one a line.
-# It prints none, or fails, when anything but a script differs or either cannot be read. A
-# link counts as unreadable: a change to its target would be classified by that path.
+# It prints none, or fails, when anything but a script differs, a script is no string or
+# either manifest cannot be read. A link counts as unreadable: a change to its target would
+# be classified by that path.
 changed_scripts() {
   local base head
   [ -n "${CHANGES_BASE:-}" ] || return 1
@@ -51,9 +52,9 @@ changed_scripts() {
   base="$(git -C "$root" show "$CHANGES_BASE:package.json")" || return 1
   head="$(cat "$root/package.json")" || return 1
   jq --null-input --raw-output --argjson base "$base" --argjson head "$head" '
-    if ($base | del(.scripts)) != ($head | del(.scripts)) then empty
-    else ($base.scripts + $head.scripts | keys[]) | select($base.scripts[.] != $head.scripts[.])
-    end'
+    select(($base | del(.scripts)) == ($head | del(.scripts))
+      and all(($base, $head).scripts[]; type == "string"))
+    | $base.scripts + $head.scripts | keys[] | select($base.scripts[.] != $head.scripts[.])'
 }
 
 # An app's own scripts (`api:seed`) reach only the jobs that app sets. Any other script can

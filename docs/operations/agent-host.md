@@ -84,7 +84,7 @@ the change.
 Look before you delete, and give the exact path, never a pattern.
 
 - **Build cache:** `docker builder prune --filter until=168h` removes what no build has
-  used for a week.
+  used for a week, except older layers that newer ones are built on.
 - **Local databases:** `pnpm worktree:reap` stops idle ones and deletes those of worktrees
   that are gone or have been idle for three days. A stopped database's volume looks unused
   to Docker, so `docker volume prune --all` would delete data a worktree still needs.

@@ -98,23 +98,37 @@ check_build_cache() {
   local rows stale
   # `docker buildx du` ignores the `until` filter that the prune honours, so the age is
   # read from each row: "7 days ago" up to "13 days ago", then weeks, months and years.
-  # Cache shared with an image is left out, since removing it frees nothing.
-  if ! rows=$(docker buildx du --format '{{.LastUsedAt}}|{{.Shared}}|{{.Size}}' 2>/dev/null); then
+  # The prune also keeps cache shared with an image and, however old, the parents of
+  # anything it keeps. Parents print as "[id id]".
+  if ! rows=$(docker buildx du \
+    --format '{{.ID}}|{{.Parents}}|{{.LastUsedAt}}|{{.Shared}}|{{.Size}}' 2>/dev/null); then
     skip "Build cache: docker buildx is missing or failed"
     return
   fi
   stale=$(awk -F'|' '
-    BEGIN { gb["B"] = 1e-9; gb["kB"] = 1e-6; gb["MB"] = 1e-3; gb["GB"] = 1; gb["TB"] = 1e3 }
-    $2 == "false" && $1 ~ /^([7-9]|1[0-9]) days|weeks|months|years/ {
-      unit = $3
-      gsub(/[0-9.]/, "", unit)
-      total += $3 * gb[unit]
+    function keep(id,    i, count, ids) {
+      if (id in kept) return
+      kept[id] = 1
+      count = split(parents[id], ids, /[][ ]/)
+      for (i = 1; i <= count; i++) keep(ids[i])
     }
-    END { printf "%d", total }' <<<"$rows")
+    BEGIN { gb["B"] = 1e-9; gb["kB"] = 1e-6; gb["MB"] = 1e-3; gb["GB"] = 1; gb["TB"] = 1e3 }
+    { parents[$1] = $2; size[$1] = $5 }
+    $4 == "true" || $3 !~ /^([7-9]|1[0-9]) days|weeks|months|years/ { pinned[$1] = 1 }
+    END {
+      for (id in pinned) keep(id)
+      for (id in size) {
+        if (id in kept) continue
+        unit = size[id]
+        gsub(/[0-9.]/, "", unit)
+        total += size[id] * gb[unit]
+      }
+      printf "%d", total
+    }' <<<"$rows")
   if [ "$stale" -ge "$STALE_CACHE_LIMIT_GB" ]; then
-    fix "Docker holds $stale GB of build cache unused for a week" "docker builder prune --filter until=168h"
+    fix "Docker can free $stale GB of build cache unused for a week" "docker builder prune --filter until=168h"
   else
-    ok "Docker holds under $STALE_CACHE_LIMIT_GB GB of build cache unused for a week"
+    ok "Docker can free under $STALE_CACHE_LIMIT_GB GB of build cache unused for a week"
   fi
 }
 
@@ -128,11 +142,7 @@ check_containers() {
     # Docker counts in hours up to 47, then in days, weeks, months and years.
     [[ "$status" =~ ^Up\ [0-9]+\ (days|weeks|months|years) ]] || continue
     found=true
-    case "$name" in
-      # Its own clean-up stops a worktree's database only once it is idle.
-      roadmaps-slot-*-db-*) fix "$name: $status" "pnpm worktree:reap" ;;
-      *) fix "$name: $status; stop it if nothing uses it" "docker stop $name" ;;
-    esac
+    fix "$name: $status; stop it if nothing uses it" "docker stop $name"
   done <<<"$rows"
   [ "$found" = true ] || ok "No container has been up for two days"
 }

@@ -1,5 +1,5 @@
 import { symlinkSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -56,8 +56,9 @@ async function check(): Promise<string> {
 
 beforeEach(() => {
   s = makeScratch("host-check-script-")
-  for (const tool of ["bash", "awk", "dirname"])
-    symlinkSync(join("/usr/bin", tool), join(s.bin, tool))
+  // Where both Linux and macOS keep them.
+  for (const tool of ["/bin/bash", "/usr/bin/awk", "/usr/bin/dirname"])
+    symlinkSync(tool, join(s.bin, basename(tool)))
 })
 
 afterEach(() => {
@@ -72,7 +73,7 @@ describe("host-check.sh", () => {
     stubDocker({
       ps: "roadmaps-slot-4-db-1 Up 2 days (healthy)\\nroadmaps-jaeger-1 Up 3 weeks\\n",
       cache:
-        "7 days ago|false|4.6GB\\n2 weeks ago|false|700MB\\n6 days ago|false|90GB\\n3 weeks ago|true|90GB\\n",
+        "base|[]|2 weeks ago|false|700MB\\nchild|[base]|7 days ago|false|4.6GB\\n",
     })
 
     const out = await check()
@@ -82,8 +83,8 @@ describe("host-check.sh", () => {
       ["python does not run", "sudo apt install python-is-python3"],
       ["python3 has no Pillow", "sudo apt install python3-pil"],
       ["The disk at / is 85% full", "docs/operations/agent-host.md"],
-      ["Docker holds 5 GB", "docker builder prune --filter until=168h"],
-      ["roadmaps-slot-4-db-1", "pnpm worktree:reap"],
+      ["Docker can free 5 GB", "docker builder prune --filter until=168h"],
+      ["roadmaps-slot-4-db-1", "docker stop roadmaps-slot-4-db-1"],
       ["roadmaps-jaeger-1", "docker stop roadmaps-jaeger-1"],
     ] as const) {
       const lines = out.split("\n")
@@ -105,7 +106,17 @@ describe("host-check.sh", () => {
     stubDf(84)
     stubDocker({
       ps: "roadmaps-slot-4-db-1 Up 47 hours (healthy)\\n",
-      cache: "2 weeks ago|false|4.9GB\\n",
+      // Too little to matter, too recent, shared, and what the last two are built on.
+      cache: [
+        "small|[]|2 weeks ago|false|4.9GB",
+        "base|[]|3 weeks ago|false|90GB",
+        "middle|[base]|2 weeks ago|false|90GB",
+        "recent|[other middle]|6 days ago|false|90GB",
+        "other|[]|2 weeks ago|false|90GB",
+        "shared|[under]|2 weeks ago|true|90GB",
+        "under|[]|2 weeks ago|false|90GB",
+        "",
+      ].join("\\n"),
     })
 
     const out = await check()

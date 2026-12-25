@@ -9,11 +9,7 @@ top-level thread per item. In each, delegate delivery to a fresh agent using
 `implement-story-slim` and `docs/operations/delegation-slim.md`.
 
 For a new or stacked worktree, look up `t3_thread_launch` in
-`docs/operations/t3-tools.md`. A launch returns before the worktree exists or the first
-run starts. Read the thread once, when `.agents/lanes.md` has you check that a worker
-started, and report success only if its first run has. If a launch fails or its reply is
-lost, look for a thread it created before launching again. Once a successor starts, it
-alone changes the handoff and any checkout you share.
+`docs/operations/t3-tools.md`.
 
 Keep each item to its own independently reviewed PR. Once its CI has reported,
 leave it open for me. Only babysit, merge or stack when I authorise it. For
@@ -24,3 +20,9 @@ Keep a shared handoff so each successor knows what's done, what's next and what 
 authorised. Report progress as you go. At the end, account for every item, review the
 orchestration itself and publish one run summary following
 `docs/operations/run-summary-slim.md`.
+
+A thread launch returns before the worktree exists or the first run starts. Read the
+thread once, when `.agents/lanes.md` has you check that a worker started, and report
+success only if its first run has. If a launch fails or its reply is lost, look for a
+thread it created before launching again. Once a successor starts, it alone changes the
+handoff and any checkout you share.

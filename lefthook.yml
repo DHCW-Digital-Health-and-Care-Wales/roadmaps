@@ -82,8 +82,14 @@ pre-commit:
 
 pre-push:
   jobs:
-    # TypeScript's and, through apps/api's package, ty's, when the push changes a file
-    # either reads: source, configuration or a dependency.
+    # TypeScript's and, through apps/api's package, ty's. Skipped when no file either reads
+    # has changed since the branch's last push or, on its first, since it left main. Git
+    # compares them, as lefthook's glob would pass over a deleted or renamed file.
     - name: typecheck
-      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,py,json,jsonc,toml,yaml,lock}"
+      skip:
+        - run: >-
+            git diff --quiet
+            "$(git rev-parse -q --verify "origin/$(git branch --show-current)" || git merge-base origin/main HEAD)"
+            HEAD -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.py'
+            '*.json' '*.jsonc' '*.toml' '*.yaml' '*.lock'
       run: pnpm typecheck

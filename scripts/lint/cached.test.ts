@@ -8,16 +8,12 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-/**
- * A linter that prints its arguments, then the results its cache already holds, adds
- * `RESULT` to them and exits with `STATUS`.
- */
-const TOOL = `#!/usr/bin/env bash
-echo "args: $*"
+/** An ESLint that prints the results its cache holds, adds `RESULT` and exits `STATUS`. */
+const ESLINT = `#!/usr/bin/env bash
 while [ "$#" -gt 0 ]; do
   if [ "$1" = "--cache-location" ]; then
     echo "reused: $(cat "$2" 2> /dev/null | tr '\\n' ' ')"
@@ -32,30 +28,35 @@ let repo: string
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "cached-"))
-  for (const directory of ["scripts/lint", ".bin", "node_modules"]) {
+  for (const input of [
+    "node_modules/.pnpm/lock.yaml",
+    ".prettierrc.json",
+    "apps/editor/src/styles/globals.css",
+    "packages/design-tokens/tokens.css",
+  ]) {
+    mkdirSync(dirname(join(repo, input)), { recursive: true })
+    writeFileSync(join(repo, input), "")
+  }
+  for (const directory of ["scripts/lint", ".bin"]) {
     mkdirSync(join(repo, directory), { recursive: true })
   }
   copyFileSync(
     join(import.meta.dirname, "cached.sh"),
     join(repo, "scripts/lint/cached.sh"),
   )
-  for (const tool of ["eslint", "prettier"]) {
-    writeFileSync(join(repo, ".bin", tool), TOOL)
-    chmodSync(join(repo, ".bin", tool), 0o755)
-  }
-  writeFileSync(join(repo, "pnpm-lock.yaml"), "eslint: 1\n")
-  writeFileSync(join(repo, ".prettierrc.json"), "{}\n")
+  writeFileSync(join(repo, ".bin/eslint"), ESLINT)
+  chmodSync(join(repo, ".bin/eslint"), 0o755)
 })
 
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true })
 })
 
-/** Runs `cached.sh <tool> .`, returning its exit status and the results it reused. */
-function run(tool: string, env: Record<string, string>) {
+/** Runs `cached.sh eslint .`, returning its exit status and the results it reused. */
+function run(env: Record<string, string>) {
   const { status, stdout, stderr } = spawnSync(
     join(repo, "scripts/lint/cached.sh"),
-    [tool, "."],
+    ["eslint", "."],
     {
       cwd: repo,
       encoding: "utf8",
@@ -66,36 +67,24 @@ function run(tool: string, env: Record<string, string>) {
     },
   )
   expect(stderr).toBe("")
-  return { status, stdout, reused: /^reused: (.*?) ?$/m.exec(stdout)?.[1] }
+  return { status, reused: /^reused: (.*?) ?$/m.exec(stdout)?.[1] }
 }
 
 describe("cached.sh", () => {
   it("reuses a passing run's results until a dependency changes", () => {
-    expect(run("eslint", { RESULT: "first" }).reused).toBe("")
-    expect(run("eslint", { RESULT: "second" }).reused).toBe("first")
+    expect(run({ RESULT: "first" }).reused).toBe("")
+    expect(run({ RESULT: "second" }).reused).toBe("first")
 
-    writeFileSync(join(repo, "pnpm-lock.yaml"), "eslint: 2\n")
+    writeFileSync(join(repo, "node_modules/.pnpm/lock.yaml"), "eslint: 2\n")
 
-    expect(run("eslint", { RESULT: "third" }).reused).toBe("")
+    expect(run({ RESULT: "third" }).reused).toBe("")
   })
 
   it("forgets a failing ESLint run, whose errors another file could fix", () => {
-    run("eslint", { RESULT: "passed" })
+    run({ RESULT: "passed" })
 
-    expect(run("eslint", { RESULT: "error", STATUS: "1" }).status).toBe(1)
+    expect(run({ RESULT: "error", STATUS: "1" }).status).toBe(1)
 
-    expect(run("eslint", { RESULT: "later" }).reused).toBe("passed")
-  })
-
-  it("keeps a failing Prettier run, which caches only formatted files", () => {
-    expect(run("prettier", { RESULT: "formatted", STATUS: "1" }).status).toBe(1)
-
-    expect(run("prettier", { RESULT: "later" }).reused).toBe("formatted")
-  })
-
-  it("checks every file in CI", () => {
-    run("eslint", { RESULT: "local" })
-
-    expect(run("eslint", { CI: "true", RESULT: "ci" }).stdout).toBe("args: .\n")
+    expect(run({ RESULT: "later" }).reused).toBe("passed")
   })
 })

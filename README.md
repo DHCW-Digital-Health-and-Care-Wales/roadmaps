@@ -156,7 +156,7 @@ links, images and repository conventions.
 `pnpm install` sets up [Git hooks](lefthook.yml). When a push changes code,
 configuration or dependencies, the pre-push hook runs `pnpm typecheck`, which needs uv
 even for frontend changes. The full test suite (`pnpm test`) also needs Docker. Local
-lint and formatting checks reuse their last results for unchanged files; CI checks every
+ESLint and Prettier runs reuse their last results for unchanged files; CI checks every
 file. See [Contributing](CONTRIBUTING.md) for app-specific checks and
 [package.json](package.json) for all commands.
 

@@ -72,8 +72,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   verification, SBOM attestation check, scanning (D5), order checks, owner approval,
   refusals, bounded `terraform apply`, `policy-check`, budget alerts and editor egress.
   `STY-265` already adds `prod`'s IAM and DNS change alerts, bounded `infra/dns/` re-applies
-  and access review; repeat the review (D8, D9) and pass D17's gate before real data enters
-  `prod`.
+  and access review; repeat the review (D8, D9), and pass D17's gate if D17 is in force,
+  before real data enters `prod`.
 - `prod` accepts only a digest `pre-prod` has run, with `api:migrate` before traffic shifts.
 - Internal DHCW Google Workspace OAuth client for `prod` (`pre-prod`'s client, per-secret
   IAM, Secret Manager Data Access logs and rotation runbook land in `STY-256` and
@@ -201,31 +201,34 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     platform operator jobs on synthetic data and, of the applies, stage 3 and any later change
     that touches nothing the runbook keeps for the owner. Stages 1, 2, 4 and 5 stay the
     owner's, each handed over as one script (`infra/AGENTS.md`, _Live commands_).
-  - **Records it changes**: `STY-258` (D11), `STY-261` (D4) and `STY-269` (D6). Any other
-    that cites D2 keeps D2 as it stands, the live proofs of `STY-265` to `STY-268` included:
-    they prove controls on agents and operators, which an agent's own report cannot.
+  - **Records it changes**, once it is in force: `STY-258` (D11), `STY-261` (D4) and `STY-269`
+    (D6). Any other that cites D2 keeps D2 as it stands, the live proofs of `STY-265` to
+    `STY-268` included: they prove controls on agents and operators, which an agent's own
+    report cannot.
   - **Limits**: the access belongs to a service account made for one session in one project,
     never to the owner's own sign-in, which reaches every project the owner can. Its token
-    lasts an hour at most and its grants two. It holds no role that manages project-level
-    access, a service account, a key, an organisation policy or audit logs, and one that can
-    set access on a single resource only where Google offers nothing narrower. It writes no DNS
-    record in either project: `prod`'s zone delegates `pre-prod`'s, so DNS access in an empty
-    `prod` could redirect real sign-ins to `pre-prod`. These roles are what bound a compromised
-    session; the owner's approval of each saved plan only catches mistakes. The owner closes
-    the access and checks that it has gone, which stops nothing the session started, so the
-    owner also finds and removes whatever still runs.
+    lasts an hour at most and its grants two. It holds no role that can set access on
+    anything, or manage a service account, a key, an organisation policy or audit logs. It
+    writes no DNS record in either project: `prod`'s zone delegates `pre-prod`'s, so DNS access
+    in an empty `prod` could redirect real sign-ins to `pre-prod`. These roles are what bound a
+    compromised session; the owner's approval of each saved plan only catches mistakes. The
+    script that opens the access records each grant it makes, in every project, and on closing
+    proves each one gone. That stops nothing the session started, so the owner also finds and
+    removes whatever still runs.
   - **Until when**: real data is a real person's sign-in, a real roadmap or a copy of either,
     `STY-269`'s test tenant included. From that day D2 applies to that environment with no
     exception, and emptying the database does not bring this allowance back.
-  - **Gate**: after the last session in which an agent held live access there, under this
-    decision or any exception to D2, and before that day, the owner confirms all of the
-    following from a D2 account. Anything missing or unexplained keeps real data out.
+  - **Gate**: once this decision is in force, after the last session in which an agent held
+    live access there, under it or any exception to D2, and before that day, the owner confirms
+    all of the following from a D2 account. Anything missing or unexplained keeps real data out.
     - No set-up account or grant remains, and D8, D9 and D15's checks pass for every such
       session, covering access on single resources (each Cloud Run service and job too) and
       every key (Cloud Storage HMAC keys too). A list of every Cloud Run service, job,
       execution, instance and worker pool, in all regions, holds only what the plans made.
     - A plan from `main`, with the owner's own copy of the variables, changes nothing. The DNS
-      zone holds only the record sets the plans made. Each image's provenance is verified again.
+      zone holds only the record sets the plans made.
+    - Every image in the project's repository, tagged or not, has its provenance verified again,
+      and any that fails is gone. Google deletes a tagged one only with immutable tags off.
     - The database is restored to the clean backup recorded before its first migration, or
       rebuilt empty, since a session that can deploy as the migration account can change
       anything in it. A backup may itself date from an agent's session, as `pre-prod`'s does
@@ -241,23 +244,35 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
       were reviewed before they expired.
   - **Risk it adds**: during a session, whatever controls the agent, or can read files on its
     host, can change or destroy the empty environment. It could also leave something for
-    later: a workload, an image, access on one resource, a certificate or a copied secret. A
-    session that may change a service can answer on its real host name, which is enough to
-    obtain a certificate for it and to leave data in a visiting browser. The limits narrow all
-    this, and the gate looks for it but cannot prove that nothing was left, so rebuild the
-    environment if a finding cannot be explained. The session's transcript holds
-    private values from its plans, such as the project's ID and host names. `TM-63` stands: no
-    credential an agent can reach acts on an environment that holds real data.
+    later: a workload, an image, a certificate or a copied secret. A session that may change a
+    service can answer on its real host name, which is enough to obtain a certificate for it
+    and to leave data in a visiting browser. The limits narrow all this, and the gate looks for
+    it but cannot prove that nothing was left, so rebuild the environment if a finding cannot be
+    explained. The session's transcript holds private values from its plans, such as the
+    project's ID and host names. `TM-63` stands: no credential an agent can reach acts on an
+    environment that holds real data.
   - **Before the first use**:
+    - The project has the IAM Service Account Credentials API, which making the token needs and
+      `infra/bootstrap-env/` does not enable. A reviewed change adds it and the owner applies it.
+      Google logs each token made without being asked to.
     - One script opens and closes the access. It is reviewed for threats, then tried by the
       owner in an empty development project before it merges, since no one has yet seen this
-      pattern work here. The trial shows that Google refuses the token once its account is
-      disabled, and that Terraform, `gcloud` and Docker take the token without printing it or
-      passing it as an argument.
+      pattern work here. The trial shows that the script proves every grant gone, that Google
+      refuses the token once its account is disabled, and that Terraform, `gcloud` and Docker
+      take the token without printing it or passing it as an argument.
     - The roles for each listed step are settled and tried there too, ending with a plan that
       changes nothing. The trial stack is as small as it can be while holding each kind of
-      resource such a plan reads, Cloud SQL's private connection included. It also shows whether
-      Terraform can update a job with `roles/run.developer` on that job alone.
+      resource such a plan reads, Cloud SQL's private connection included.
+    - The trial also has to prove three things. Until it proves one, the owner keeps the steps
+      that rely on it:
+      - Google takes a grant that expires on one Cloud Run job, and Terraform can update the job
+        with it (`STY-268` S5 item 3 asks the first part). Every later change to a job, later
+        run of `api-migrate` and platform operator job relies on this.
+      - Terraform can update a service whose invoker check is already off with
+        `roles/run.developer` on that service alone. Every later change to a service relies on
+        this.
+      - A grant on the `request-logs` bucket's one view is enough to read it, as `STY-258` S3's
+        check of those logs needs.
     - The owner records in `docs/analysis/identity-threat-model.md` §7 whether the change is
       material to the Phase 1 sign-off.
   - **Rejected**: D2 with an exception for each story, which decides the same question again
@@ -265,7 +280,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
     everything while an environment is empty, since a right to manage access would outlast any
     expiry. So was splitting stages 4 and 5 so that an agent could apply part of each: Google
     wants the right to set a service's access before it turns off the invoker check, and the
-    owner would still apply first. `STY-267` and `STY-268` are to move the logging, access and
-    custom-role resources out of that stack, which leaves more of its later changes to an agent.
-    `STY-126` D4 refused a bootstrap service account for `dev` because it would hold standing
-    rights to manage access; this one lasts a session and holds none at project level.
+    owner would still apply first. `STY-126` D4 refused a bootstrap service account for `dev`
+    because it would hold standing rights to manage access; this one lasts a session and holds
+    none.

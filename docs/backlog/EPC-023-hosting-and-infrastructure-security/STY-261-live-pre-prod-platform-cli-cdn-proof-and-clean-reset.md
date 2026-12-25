@@ -133,4 +133,5 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
 - **D4** (agent, 2026-12-25, `STY-121` D17): once D17 is in force and its _Before the first
   use_ list is done, an agent may run the smoke tenant's jobs and the CDN checks with the access
   the owner opens. Stage 5's apply, the proofs of what an operator or an ungranted account may
-  do, the reset and the clean-up stay the owner's under `STY-121` D2.
+  do, every read of `audit-logs`, the reset (D1's runbook commands, still with no script) and
+  the clean-up stay the owner's under `STY-121` D2. Until then D2 applies as written.

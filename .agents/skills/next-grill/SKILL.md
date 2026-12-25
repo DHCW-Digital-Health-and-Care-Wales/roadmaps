@@ -10,9 +10,9 @@ is already open, use it, and review anything added since its last review. Don't 
 the decisions. I authorise you to babysit and merge this PR only, following the
 workflow's PR watch guide.
 
-Once the PR is open, launch one new top-level thread to grill me on the next unsettled
-item in the same epic or slice, in its own worktree on a new branch from this PR's
-branch. Give it the item, the relevant records and any decisions it depends on. Use the
+Once the reviewed records are on the open PR, launch one new top-level thread to grill me
+on the next unsettled item in the same epic or slice, in its own worktree on a new branch
+from this PR's branch. Give it the item, the relevant records and any decisions it depends on. Use the
 same version of `grilling` we just used. Before its records go through review, it must
 wait for this PR to merge and move only its own commits onto the updated base. Link me to
 the new thread.

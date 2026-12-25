@@ -194,10 +194,12 @@ blockers and merge SHAs. Record token usage and cost only where the runtime
 reports them (`references/run-summary.md`); mark what it cannot see, such as
 another provider's sessions, partial rather than estimating it.
 
-Start the next item only after the primary and retro outcomes are recorded,
-the checkout is clean on the intended base, and the run's merge/branch policy
-allows continuation: a dependant of an unmerged PR waits unless merging or
-stacking was authorized. Before reusing a merged branch, follow `pr-watch.md`.
+Start the next item only after the primary outcome is recorded, the retro is
+raised, skipped or listed in the handoff as unfinished (`.agents/lanes.md`,
+_Keep the queue moving_), the checkout is clean on the intended base, and the
+run's merge/branch policy allows continuation: a dependant of an unmerged PR
+waits unless merging or stacking was authorized. Before reusing a merged
+branch, follow `pr-watch.md`.
 A current item's blocked outcome stops the queue as agreed in step 1.
 
 ### Hand off before the orchestration retrospective
@@ -213,8 +215,8 @@ the invocation authorizes the launch (step 1's session-handoff policy):
    evidence separately at `<run-folder>/reports/orchestrator-<ITEM>.md` and
    save that report path in the handoff so the final orchestrator can read it
    without relying on updates to the next item's state.
-2. Finish the current item's child work and remove its PR watches and
-   fallback wake. Verify the checkout is clean on the intended base (the
+2. Finish the current item's child work, stopping a retrospective listed as
+   unfinished, and remove its PR watches and fallback wake. Verify the checkout is clean on the intended base (the
    default branch, or the prerequisite's branch for a stacked dependant);
    carry unresolved work as a blocker rather than launching a duplicate
    delivery. Withhold the launch if the queue is blocked, finished or stopped.
@@ -243,8 +245,8 @@ and resume command. At the final item or stop point, skip the launch and use
 step 5 instead.
 
 Completion per item: the primary raised and left open (the default), merged
-when authorized, or blocked with exact outstanding work, and its retro raised
-or its skip recorded; user updated; handoff and metrics current.
+when authorized, or blocked with exact outstanding work, and its retro raised,
+skipped or listed as unfinished; user updated; handoff and metrics current.
 
 ## 4. Report metrics
 

@@ -47,3 +47,65 @@ provider-specific settings through the delegation tool's supported options.
 
 Never substitute another model silently, claim an unavailable model ran, or
 downshift security-sensitive judgement for cost.
+
+## At a usage limit
+
+An agent that hits a limit can do nothing until the reset, so whoever launched it
+acts. First put the same model on another provider permitted for the lane (step 1
+above). When there is none, this section settles whether to wait or change model,
+unless the owner has said which to do.
+
+### Record it for other sessions
+
+Limits belong to the machine's accounts, so every checkout there shares one log,
+`~/.local/state/roadmaps/provider-limits.txt`. Read it, if it exists, before you launch a
+worker. When you meet a limit, append a line, creating the file if needed, with UTC times:
+
+```text
+<time noted> <provider> <model, or all> <reset time, unknown or lifted>
+2027-01-15T09:10Z example-provider all 2027-01-15T13:00Z
+```
+
+The last line covering a provider and model wins. Launch nothing there before its reset
+time; `unknown` holds for five hours from the time noted. Append `lifted` when the owner
+says the provider is back. Keep limits and account details out of the repository, which
+is public.
+
+### Wait or change model
+
+If the reset is under 45 minutes away, set one timer for it, get on with other work, and
+then resume the same worker unless the runtime already has. If it is further off or
+unknown, move the lane to the first of these whose provider is free:
+
+1. Gemini Neon (`gemini-4-neon`) on Antigravity, at the lane's effort in the table;
+2. Claude Opus 5.6 (`claude-opus-5-6`), high;
+3. Astra (`gpt-6.3-astra`), high, on a provider the table permits for it.
+
+These stand in on the orchestrator, delivery agent, prototype author and PR fix worker
+lanes, including when the owner named the model that is limited. If none is free, tell
+the owner and resume at the earliest reset.
+
+A review lane never uses this list: the section above says what may replace its model.
+When that leaves it with none, wait for a reset under 45 minutes away before treating
+the lane as unavailable.
+
+### Take over without losing work
+
+Whether the lane moves to another provider or to another model:
+
+- Have each worker on those lanes keep its handoff current as it goes, since it cannot
+  write one at the limit.
+- Cancel the limited worker and confirm it has stopped before starting its replacement. A
+  runtime may resume it at the reset, putting two writers in one checkout.
+- Give the replacement the same brief, checkout, branch and handoff. It checks the handoff
+  against the branch, uncommitted changes and any PR, continues from there, and counts
+  each review already reported as that reviewer's round.
+- The replacement finishes the item; the next item returns to the lane's own model if
+  that is free. Name any stand-in model in the handoff and the PR.
+
+### Keep the queue moving
+
+A retrospective, or a recheck of wording alone, never holds up the next item, whatever
+delays it. Commit its work to its own branch, list it in the handoff as unfinished and
+start the next item. Only its own PR waits for it. Whoever ends the run finishes it or
+reports it.

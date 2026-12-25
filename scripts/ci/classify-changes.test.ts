@@ -21,30 +21,28 @@ const ENV = Object.fromEntries(
   ),
 )
 
-/**
- * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
- * against the API (CHO-061 D5), then the API-built public site's check, whenever the
- * public site or the API runs (STY-158 S4), then whether the images' Trivy scan runs
- * (CHO-070 S4), then whether the Infrastructure job runs (STY-125 S2), the last two false
- * unless given.
- */
-function outputs(
-  editor: boolean,
-  site: boolean,
-  api: boolean,
-  fullStack: boolean,
-  imageDeps = false,
-  infra = false,
-  siteApi = site || api,
-): string {
-  return (
-    `editor=${String(editor)}\nsite=${String(site)}\napi=${String(api)}\n` +
-    `full-stack=${String(fullStack)}\nsite-api=${String(siteApi)}\n` +
-    `image-deps=${String(imageDeps)}\ninfra=${String(infra)}\n`
+/** Each of the classifier's outputs, in the order it prints them. */
+const NAMES = [
+  "editor",
+  "site",
+  "api",
+  "full-stack",
+  "site-api",
+  "image-deps",
+  "infra",
+] as const
+type Name = (typeof NAMES)[number]
+
+/** What the classifier prints when the named outputs are true and the rest false. */
+function outputs(...marked: Name[]): string {
+  return NAMES.map((name) => `${name}=${String(marked.includes(name))}\n`).join(
+    "",
   )
 }
 
-const EVERYTHING = outputs(true, true, true, true, true, true)
+const EVERYTHING = outputs(...NAMES)
+/** Every app's jobs, and the full-stack E2E and API-built site's check they bring. */
+const APPS = ["editor", "site", "api", "full-stack", "site-api"] as const
 
 function classify(...paths: string[]): string {
   return run([], paths)
@@ -115,9 +113,11 @@ describe("classify-changes.sh", () => {
         "scripts/ci/shellcheck.sh",
         ".prettierignore",
         ".prettierrc.json",
+        "eslint.config.ts",
         "knip.jsonc",
         "lefthook.yml",
         "ruff.toml",
+        "vitest.config.ts",
       ],
     ],
     [
@@ -130,7 +130,7 @@ describe("classify-changes.sh", () => {
     ],
     ["no files", []],
   ])("skips every app's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs(false, false, false, false))
+    expect(classify(...paths)).toBe(outputs())
   })
 
   it.each([
@@ -139,7 +139,7 @@ describe("classify-changes.sh", () => {
   ])(
     "runs only the editor's jobs and the full-stack E2E for %s",
     (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs(true, false, false, true))
+      expect(classify(...paths)).toBe(outputs("editor", "full-stack"))
     },
   )
 
@@ -150,7 +150,7 @@ describe("classify-changes.sh", () => {
       ["apps/public-site/e2e/__snapshots__/structure.spec.ts/a.aria.yml"],
     ],
   ])("runs only the public site's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs(false, true, false, false))
+    expect(classify(...paths)).toBe(outputs("site", "site-api"))
   })
 
   it.each([
@@ -162,7 +162,7 @@ describe("classify-changes.sh", () => {
   ])(
     "runs only the API's jobs and the full-stack E2E for %s",
     (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs(false, false, true, true))
+      expect(classify(...paths)).toBe(outputs("api", "full-stack", "site-api"))
     },
   )
 
@@ -176,7 +176,9 @@ describe("classify-changes.sh", () => {
   ])(
     "runs the editor's and the API's jobs and the full-stack E2E for %s",
     (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs(true, false, true, true))
+      expect(classify(...paths)).toBe(
+        outputs("editor", "api", "full-stack", "site-api"),
+      )
     },
   )
 
@@ -192,19 +194,19 @@ describe("classify-changes.sh", () => {
   ])(
     "runs every app's jobs and the full-stack E2E, but not the images' scan, for %s",
     (_case, paths) => {
-      expect(classify(...paths)).toBe(outputs(true, true, true, true))
+      expect(classify(...paths)).toBe(outputs(...APPS))
     },
   )
 
   it("runs every app's jobs for the public site's built-in lists, which the editor and API mirror (STY-272)", () => {
     expect(classify("apps/public-site/scripts/sheet-lists.ts")).toBe(
-      outputs(true, true, true, true),
+      outputs(...APPS),
     )
   })
 
   it("runs the public site's and the API's jobs and the full-stack E2E for the public site's category IDs", () => {
     expect(classify("apps/public-site/src/lib/types.ts")).toBe(
-      outputs(false, true, true, true),
+      outputs("site", "api", "full-stack", "site-api"),
     )
   })
 
@@ -244,7 +246,7 @@ describe("classify-changes.sh", () => {
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["a directory whose name starts as scripts/agent", ["scripts/agents/a.sh"]],
     ["a file whose name starts as .jscpd", [".jscpd-other.json"]],
-    ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
+    ["one code file among documentation", ["docs/a.md", "eslint.base.ts"]],
   ])(
     "runs every app's jobs, the images' scan and the infrastructure's checks for %s",
     (_case, paths) => {
@@ -261,53 +263,55 @@ describe("classify-changes.sh", () => {
     ["the infrastructure's Markdown", ["infra/envs/dev/README.md"]],
     ["the hosting runbook", ["docs/operations/google-cloud-hosting.md"]],
   ])("runs only the infrastructure's checks for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(
-      outputs(false, false, false, false, false, true),
-    )
+    expect(classify(...paths)).toBe(outputs("infra"))
   })
 
   it("runs every app's jobs for the example sheets, which each app's tests read", () => {
-    expect(classify("fixtures/sheets/ProductA.csv")).toBe(
-      outputs(true, true, true, true),
-    )
+    expect(classify("fixtures/sheets/ProductA.csv")).toBe(outputs(...APPS))
   })
 
   it.each([
     ["the ports the apps serve on", "scripts/worktree/dev-ports.ts"],
+    ["the TypeScript configuration those ports load with", "tsconfig.json"],
     ["what runs the apps' ESLint", "scripts/lint/cached.sh"],
   ])("runs the editor's and the public site's jobs for %s", (_case, path) => {
-    expect(classify(path)).toBe(outputs(true, true, false, true))
+    expect(classify(path)).toBe(
+      outputs("editor", "site", "full-stack", "site-api"),
+    )
   })
 
   it.each([
     "dev-containers.sh",
-    "dev_stack_checks.py",
     "http_checks.py",
     "image-verify.sh",
     "verify-dev-stack.sh",
     "verify-image.sh",
   ])("runs only the images' job for scripts/container/%s", (name) => {
-    expect(classify(`scripts/container/${name}`)).toBe(
-      outputs(false, false, false, true),
+    expect(classify(`scripts/container/${name}`)).toBe(outputs("full-stack"))
+  })
+
+  it("runs the images' job and the infrastructure's checks for the paths the dev deploy's script imports", () => {
+    expect(classify("scripts/container/dev_stack_checks.py")).toBe(
+      outputs("full-stack", "infra"),
     )
   })
 
   it.each(["scripts/container/trivy-scan.sh", ".trivyignore.yaml"])(
     "runs only the images' job, with its scan, for %s",
     (path) => {
-      expect(classify(path)).toBe(outputs(false, false, false, true, true))
+      expect(classify(path)).toBe(outputs("full-stack", "image-deps"))
     },
   )
 
   it("runs the images' scan and the infrastructure's checks for the pinned tools both run", () => {
     expect(classify("scripts/ci/pinned-tools.sh")).toBe(
-      outputs(false, false, false, true, true, true),
+      outputs("full-stack", "image-deps", "infra"),
     )
   })
 
   it("runs only the API-built public site's check for its install check", () => {
     expect(classify("scripts/ci/deploy-install-check.sh")).toBe(
-      outputs(false, false, false, false, false, false, true),
+      outputs("site-api"),
     )
   })
 
@@ -318,7 +322,7 @@ describe("classify-changes.sh", () => {
     "runs the API's jobs, the full-stack E2E and the infrastructure's checks for dev's container commands (%s)",
     (path) => {
       expect(classify(path)).toBe(
-        outputs(false, false, true, true, false, true),
+        outputs("api", "full-stack", "site-api", "infra"),
       )
     },
   )
@@ -330,31 +334,38 @@ describe("classify-changes.sh", () => {
         "apps/public-site/src/main.tsx",
         "apps/api/src/roadmaps_api/app.py",
       ),
-    ).toBe(outputs(true, true, true, true))
+    ).toBe(outputs(...APPS))
   })
 
   it.each([
-    ["the editor's manifest", ["apps/editor/package.json"], true, false],
-    ["the API's manifest", ["apps/api/pyproject.toml"], false, true],
-    ["the API's lockfile", ["apps/api/uv.lock"], false, true],
-    ["the API's Python version", ["apps/api/.python-version"], false, true],
-    ["the dev tools image", ["apps/api/dev-tools.Dockerfile"], false, true],
+    ["the API's lockfile", "apps/api/uv.lock"],
+    ["the API's Python version", "apps/api/.python-version"],
+    ["the dev tools image", "apps/api/dev-tools.Dockerfile"],
     [
       "the dev tools image's ignore file",
-      ["apps/api/dev-tools.Dockerfile.dockerignore"],
-      false,
-      true,
+      "apps/api/dev-tools.Dockerfile.dockerignore",
     ],
-  ])(
-    "runs the images' scan, with its app's jobs, for %s",
-    (_case, paths, editor, api) => {
-      expect(classify(...paths)).toBe(outputs(editor, false, api, true, true))
-    },
-  )
+  ])("runs the images' scan, with the API's jobs, for %s", (_case, path) => {
+    expect(classify(path)).toBe(
+      outputs("api", "full-stack", "site-api", "image-deps"),
+    )
+  })
+
+  it("runs the infrastructure's checks too for the API's manifest, whose commands a Terraform test reads", () => {
+    expect(classify("apps/api/pyproject.toml")).toBe(
+      outputs("api", "full-stack", "site-api", "image-deps", "infra"),
+    )
+  })
+
+  it("runs the images' scan, with the editor's jobs, for the editor's manifest", () => {
+    expect(classify("apps/editor/package.json")).toBe(
+      outputs("editor", "full-stack", "image-deps"),
+    )
+  })
 
   it("runs every app's jobs and the images' scan for the generated package's manifest", () => {
     expect(classify("packages/api-types/package.json")).toBe(
-      outputs(true, true, true, true, true),
+      outputs(...APPS, "image-deps"),
     )
   })
 
@@ -363,7 +374,7 @@ describe("classify-changes.sh", () => {
       input: "docs/a.md\napps/public-site/src/main.tsx",
       encoding: "utf8",
     })
-    expect(result.stdout).toBe(outputs(false, true, false, false))
+    expect(result.stdout).toBe(outputs("site", "site-api"))
   })
 
   it("runs every job with --all, whatever the paths", () => {
@@ -437,22 +448,22 @@ describe("classify-changes.sh, for the root package.json", () => {
     [
       "the editor's",
       withScripts({ "editor:lint": "b" }),
-      [true, false, false, true],
+      ["editor", "full-stack"],
     ],
     [
       "the public site's",
       withScripts({ "site:test": "b" }),
-      [false, true, false, false],
+      ["site", "site-api"],
     ],
     [
       "the API's",
       withScripts({ "api:other": "b" }),
-      [false, false, true, true],
+      ["api", "full-stack", "site-api"],
     ],
     [
       "both the public site's and the API's",
       withScripts({ "site:test": "b", "api:seed": "b" }),
-      [false, true, true, true],
+      ["site", "api", "full-stack", "site-api"],
     ],
     [
       "the API's, one removed",
@@ -460,12 +471,14 @@ describe("classify-changes.sh, for the root package.json", () => {
         ...BASE,
         scripts: { "site:test": "a", postinstall: "a", test: "a" },
       }),
-      [false, false, true, true],
+      ["api", "full-stack", "site-api"],
     ],
-  ] as const)("runs only its app's jobs for a script of %s", (...row) => {
-    const [, manifest, [editor, site, api, fullStack]] = row
-    expect(compare(manifest)).toBe(outputs(editor, site, api, fullStack))
-  })
+  ] as const)(
+    "runs only its app's jobs for a script of %s",
+    (_case, manifest, marked) => {
+      expect(compare(manifest)).toBe(outputs(...marked))
+    },
+  )
 
   it.each([
     ["an install script", withScripts({ postinstall: "b" })],

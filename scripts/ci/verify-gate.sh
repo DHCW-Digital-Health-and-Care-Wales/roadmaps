@@ -59,10 +59,13 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-# What classify-changes.sh compares the root package.json with. For --since's paths too: a
-# gate runs only when also marked since the base, so that comparison misses none.
-CHANGES_BASE="$(git merge-base "$base" HEAD)"
-export CHANGES_BASE
+# What classify-changes.sh compares the root package.json with. A delta gate classifies
+# changes since two commits, so it names neither, and a changed package.json marks every
+# gate: compared with the base alone, a script put back since <sha> would mark none.
+export CHANGES_BASE=""
+if [ -z "$since" ]; then
+  CHANGES_BASE="$(git merge-base "$base" HEAD)"
+fi
 
 # classify <ref>: the outputs of classify-changes.sh for the paths changed since <ref>.
 classify() {

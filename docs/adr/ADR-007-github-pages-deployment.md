@@ -27,8 +27,8 @@ _Synced through: CHO-080 amendment, Precise classification amendment; sections b
   alongside lazy routes without raising the 500 kB limit; Zod uses `zod/mini`
   (_STY-008_, _STY-009_, _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
-  typecheck/lint/tests, knip, actionlint, zizmor). On PRs a job runs when a changed path
-  is one its checks read, as `scripts/ci/classify-changes.sh` maps them, shared fixtures
+  typecheck/lint/tests, knip, actionlint, zizmor). On PRs a job runs for the changed
+  paths `scripts/ci/classify-changes.sh` maps to it, those its checks read, shared fixtures
   and root scripts included; a root `package.json` change confined to scripts with an
   app's prefix runs that app's jobs. The classifier fails closed: an unmapped path, the
   lockfile, the workflows, itself, a non-app `apps/` directory, a prefix collision or a
@@ -147,8 +147,8 @@ _Synced through: CHO-080 amendment, Precise classification amendment; sections b
   editor's own scripts, and skip on a pull request only when every changed file is
   Markdown, under `docs/` or in another app's directory (`.agents/` and `.claude/` too,
   since the CHO-062 amendment, `build/` and `osv-scanner.toml` since CHO-072's, and
-  `scripts/agent/` since CHO-104's; `scripts/ci/classify-changes.sh`, which fails
-  closed). A gate job, _CI result_, needs every other job but deploy, always runs and
+  `scripts/agent/` since CHO-104's, and others since the Precise classification
+  amendment; `scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs every other job but deploy, always runs and
   fails when any of them failed or was cancelled; it is the one check `main`'s ruleset
   requires, and `deploy` needs it (with `editor-verify`, for the artifact's name), so a
   deploy waits on every check. `build/ci-workflow.test.ts` fails when a job is missing
@@ -231,10 +231,11 @@ _Synced through: CHO-080 amendment, Precise classification amendment; sections b
 
 ### Precise classification amendment
 
-- **Each root script and configuration file runs the jobs that read it**, by its name in
-  `scripts/ci/classify-changes.sh`, and none when only the Repository job does. This
-  replaces what the CHO-104 amendment says of `scripts/ci/` and `scripts/worktree/`: only
-  `classify-changes.sh` itself, and a file there it does not name, still run every job.
+- **A root script or configuration file that `scripts/ci/classify-changes.sh` names runs
+  the jobs that read it**, and none when only the Repository job does. One it does not
+  name, and the classifier itself, still run every job. This replaces the STY-087
+  amendment's list of what skips the editor's jobs, and what the CHO-104 amendment says of
+  `scripts/ci/` and `scripts/worktree/`.
 - **The root `package.json` is compared with the base**, since a line of it reaches one
   app or all of them. When only scripts prefixed `editor:`, `site:` or `api:` differ, those
   apps' jobs run; any other difference, or a comparison that fails, runs every job.

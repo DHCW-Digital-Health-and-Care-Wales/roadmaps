@@ -86,8 +86,8 @@ classify() {
     # the root package. Of the tests, `pnpm repo:test` runs those of every script.
     .agents/* | .claude/* | build/* | scripts/agent/* | scripts/*.test.ts) ;;
     scripts/ci/actionlint.sh | scripts/ci/shellcheck.sh) ;;
-    .jscpd.json | .jscpd-baseline.json | .prettierignore | .prettierrc.json | knip.jsonc | \
-      lefthook.yml | ruff.toml) ;;
+    .jscpd.json | .jscpd-baseline.json | .prettierignore | .prettierrc.json | \
+      eslint.config.ts | knip.jsonc | lefthook.yml | ruff.toml | vitest.config.ts) ;;
     # Read only on a developer's machine.
     scripts/ci/verify-gate.sh | scripts/worktree/worktree.sh | t3.json) ;;
     # The dependency audit's accepted findings: only dependency-audit.yml reads them.
@@ -96,9 +96,10 @@ classify() {
     # of which holds every Terraform directory to it, so each new module changes it.
     .github/dependabot.yml) ;;
     package.json) classify_root_manifest ;;
-    # The ports each app serves on, which the editor's image build copies too, and what
-    # runs each app's ESLint.
-    scripts/worktree/dev-ports.ts | scripts/lint/cached.sh)
+    # The ports each app serves on, which the editor's image build copies too, the
+    # TypeScript configuration Playwright loads that file with, and what runs each app's
+    # ESLint.
+    scripts/worktree/dev-ports.ts | tsconfig.json | scripts/lint/cached.sh)
       editor=true
       site=true
       ;;
@@ -109,9 +110,15 @@ classify() {
       infra=true
       ;;
     scripts/container/trivy-scan.sh | .trivyignore.yaml) image_deps=true ;;
-    scripts/container/dev-containers.sh | scripts/container/dev_stack_checks.py | \
-      scripts/container/http_checks.py | scripts/container/image-verify.sh | \
-      scripts/container/verify-dev-stack.sh | scripts/container/verify-image.sh)
+    # The container proofs of `dev`'s stacks. deploy_dev.py, whose unit tests are the
+    # infrastructure's, imports their paths.
+    scripts/container/dev_stack_checks.py)
+      full_stack=true
+      infra=true
+      ;;
+    scripts/container/dev-containers.sh | scripts/container/http_checks.py | \
+      scripts/container/image-verify.sh | scripts/container/verify-dev-stack.sh | \
+      scripts/container/verify-image.sh)
       full_stack=true
       ;;
     # The cases both the editor's tests and the API's hold: the names of a tenant's lists,
@@ -135,8 +142,15 @@ classify() {
       editor=true
       image_deps=true
       ;;
+    # The platform operator module's Terraform test holds its jobs to the manifest's
+    # commands.
+    apps/api/pyproject.toml)
+      api=true
+      image_deps=true
+      infra=true
+      ;;
     apps/api/dev-tools.Dockerfile | apps/api/dev-tools.Dockerfile.dockerignore | \
-      apps/api/pyproject.toml | apps/api/uv.lock | apps/api/.python-version)
+      apps/api/uv.lock | apps/api/.python-version)
       api=true
       image_deps=true
       ;;

@@ -28,9 +28,10 @@ three digits: `EPC` epic, `STY` story, `DEF` defect, `CHO` chore (e.g.
 `STY-010`; ADRs match, as `ADR-001`, and ideas as `IDA-001`, each numbered
 within its own folder). Each backlog prefix is one series across the whole
 backlog, never per epic, so a story keeps its ID if it moves epic. Take the
-next free one from `pnpm backlog next`, which reads `main` and every branch,
-and commit the record straight away so that the next agent's run sees it. If
-`main` gains the same ID first, renumber yours: `pnpm test:docs` fails on a repeat.
+next free one from `pnpm backlog next`, which reads `main` and every branch
+but not a pull request from a fork, and commit the record straight away so that
+the next agent's run sees it. If `main` gains the same ID first, renumber yours:
+`pnpm test:docs` fails on a repeat.
 
 ## Stories, chores, defects and epics
 
@@ -41,7 +42,8 @@ and commit the record straight away so that the next agent's run sees it. If
   reading the whole file.
 - A record in a terminal status (Done, Won't fix, Won't do, Superseded) moves to
   `docs/backlog/_archive/` in the same change that sets it. An epic whose records are
-  all terminal moves too, with its line in `docs/backlog/README.md`.
+  all terminal moves too, with its line in `docs/backlog/README.md`, and not before
+  (`status-lifecycle.md`, _Epics_).
 - Closing a story, chore or defect edits no line that closing another would. So a record
   alone holds its status, epic and dependencies: an epic, slice or `delivery-notes.md`
   never says how far one has got. Name a live story, chore or defect by its ID, not a
@@ -65,7 +67,7 @@ and commit the record straight away so that the next agent's run sees it. If
   and the epic's Sequencing.
 - A defect found while delivering anything is recorded in its own file in
   `docs/backlog/defects/` with Status `Needs triage`, and its epic, if it belongs to
-  one, in its Epic field.
+  a live one, in its Epic field.
   Where the right outcome is a product choice rather than a fault against a
   written scenario, its Open questions say so. The owner triages it before
   anyone works on it, except a flaky test that

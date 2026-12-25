@@ -107,24 +107,36 @@ function readRecord({
   }
 }
 
+/** Why a record's epic cannot be the one it names, if it cannot. */
+function epicProblem(
+  { path, epic, closed }: BacklogRecord,
+  byId: ReadonlyMap<string, BacklogRecord>,
+): string | undefined {
+  if (!epic) return undefined
+  const found = byId.get(epic)
+  if (!found) return `${path}: no epic is ${epic}`
+  return found.closed && !closed
+    ? `${path}: it is live, but its epic ${epic} is closed`
+    : undefined
+}
+
 export function indexBacklog(documents: readonly BacklogDocument[]): Backlog {
   const records: BacklogRecord[] = []
   const problems: string[] = []
-  const pathOf = new Map<string, string>()
+  const byId = new Map<string, BacklogRecord>()
   for (const document of documents) {
     const record = readRecord(document)
     if (typeof record === "string") problems.push(`${document.path}: ${record}`)
     else if (record) records.push(record)
   }
-  for (const { id, path } of records) {
+  for (const record of records) {
+    const { id, path } = record
     if (!id) continue
-    const taken = pathOf.get(id)
-    if (taken) problems.push(`${path}: ${id} is already ${taken}`)
-    pathOf.set(id, path)
+    const taken = byId.get(id)
+    if (taken) problems.push(`${path}: ${id} is already ${taken.path}`)
+    byId.set(id, record)
   }
-  for (const { epic, path } of records) {
-    if (epic && !pathOf.has(epic)) problems.push(`${path}: no epic is ${epic}`)
-  }
+  problems.push(...records.flatMap((record) => epicProblem(record, byId) ?? []))
   return { records, problems }
 }
 
@@ -154,17 +166,21 @@ function epicSection(epic: BacklogRecord, records: readonly BacklogRecord[]) {
   )
 }
 
-/** The live records as Markdown: under their epics, then standalone, then slices. */
+/**
+ * The live records as Markdown: under their live epics, then those with none, among them
+ * any whose epic is missing or closed, then slices.
+ */
 export function listLive(records: readonly BacklogRecord[]): string {
   const live = records.filter((record) => !record.closed)
+  const epics = live
+    .filter((record) => record.id?.startsWith("EPC-"))
+    .sort((a, b) => a.path.localeCompare(b.path))
+  const epicIds = new Set(epics.map(({ id }) => id))
   return [
-    ...live
-      .filter((record) => record.id?.startsWith("EPC-"))
-      .sort((a, b) => a.path.localeCompare(b.path))
-      .map((epic) => epicSection(epic, live)),
+    ...epics.map((epic) => epicSection(epic, live)),
     section(
-      "## No epic",
-      live.filter(({ id, epic }) => id && !id.startsWith("EPC-") && !epic),
+      "## No live epic",
+      live.filter(({ id, epic }) => id && !epicIds.has(epic ?? id)),
     ),
     section(
       "## Slices",

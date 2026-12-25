@@ -51,7 +51,7 @@ describe("indexBacklog", () => {
 - DEF-001 Needs triage: A list flickers
 - STY-002 In progress: Sort a list
 
-## No epic
+## No live epic
 
 - CHO-001 Proposed: Tidy up
 
@@ -80,6 +80,29 @@ describe("indexBacklog", () => {
 
     expect(problems).toEqual([])
     expect(listEpic(records, "EPC-001")).toContain("- STY-001 Done: Tooling")
+  })
+
+  it("reports a live record whose epic is closed, and still lists it", () => {
+    const { records, problems } = indexBacklog([
+      record(
+        "_archive/EPC-001-lists/README.md",
+        "EPC-001: Lists",
+        "- **Status**: Done",
+      ),
+      record(
+        "defects/DEF-001-a-list-flickers.md",
+        "DEF-001: A list flickers",
+        "- **Status**: Needs triage",
+        "- **Epic**: EPC-001-lists",
+      ),
+    ])
+
+    expect(problems).toEqual([
+      "docs/backlog/defects/DEF-001-a-list-flickers.md: it is live, but its epic EPC-001 is closed",
+    ])
+    expect(listLive(records)).toContain(
+      "## No live epic\n\n- DEF-001 Needs triage: A list flickers",
+    )
   })
 
   it.each([

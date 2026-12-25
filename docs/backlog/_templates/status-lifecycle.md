@@ -91,6 +91,10 @@ stateDiagram-v2
   Active once those decisions are taken, in the change that records them.
 - A Done or Won't do epic, its records each closed, moves to `_archive/{epic}/`, and its
   line in `docs/backlog/README.md` to `_archive/README.md`.
+- **A live record's epic is live** (`pnpm test:docs`). An epic's records are its stories and
+  each chore or defect whose Epic field names it, so it closes no sooner than the last of
+  them. A chore or defect filed or reopened after that is
+  `standalone (found in EPC-{nnn})`, and reopening a story reopens its epic.
 
 ## Slices
 

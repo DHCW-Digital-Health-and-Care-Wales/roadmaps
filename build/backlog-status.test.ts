@@ -53,7 +53,7 @@ describe("backlog status", () => {
     expect(records.length, "the scan reads the records").toBeGreaterThan(0)
     expect(
       problems,
-      "`pnpm backlog` cannot list a record: fix its header or place (docs/backlog/_templates/), or give the later record the ID `pnpm backlog next` prints.",
+      "`pnpm backlog` cannot list a record in its place: fix its header or folder (docs/backlog/_templates/), give the later of two the ID `pnpm backlog next` prints, or settle a live record whose epic is closed (status-lifecycle.md, _Epics_).",
     ).toEqual([])
   })
 

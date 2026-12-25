@@ -49,6 +49,19 @@ function wentStaleInArchive(
   )
 }
 
+/** Whether a link will break, or need an edit, when the live record it leads to closes. */
+function tiesToLiveRecord({
+  path,
+  target,
+}: {
+  path: string
+  target: string
+}): boolean {
+  return (
+    LIVE_RECORD.test(target) && target !== path && !path.startsWith(ARCHIVE)
+  )
+}
+
 /**
  * What a document shows rather than says, so its links are examples, read in the
  * document's order so each ends where it does. An indented code block is still prose
@@ -319,6 +332,15 @@ describe("markdown links", () => {
     ).toEqual([true, false, false])
   })
 
+  it("lets a live record link its own sections, but not another live record", () => {
+    const live = "docs/backlog/EPC-001-lists/STY-002-sort.md"
+
+    expect(tiesToLiveRecord({ path: live, target: live })).toBe(false)
+    expect(
+      tiesToLiveRecord({ path: live, target: live.replace("002", "003") }),
+    ).toBe(true)
+  })
+
   const files = listRepositoryFiles()
   const inCheckout = checkoutMembership(files)
   const markdownFiles = files.filter((path) => path.endsWith(".md"))
@@ -387,10 +409,7 @@ describe("markdown links", () => {
 
   it("links to no live story, chore or defect", () => {
     const linked = links
-      .filter(
-        ({ path, target }) =>
-          LIVE_RECORD.test(target) && !path.startsWith(ARCHIVE),
-      )
+      .filter((entry) => tiesToLiveRecord(entry))
       .map((entry) => shown(entry))
 
     expect(

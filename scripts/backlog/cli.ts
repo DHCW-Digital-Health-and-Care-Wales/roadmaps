@@ -9,15 +9,19 @@ import { listEpic, listLive, nextIds, readBacklog } from "./backlog.ts"
 
 const USAGE = "Usage: pnpm backlog [EPC-<nnn> | next]"
 
-/** Git's lines of output. Git prints its own reason when it fails. */
+/** Git's lines of output, with accented paths as they are. Git prints its own reason when it fails. */
 function git(command: string, ...args: string[]): string[] {
   let output: string
   try {
-    output = execFileSync("git", [command, ...args], {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    output = execFileSync(
+      "git",
+      ["-c", "core.quotePath=false", command, ...args],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
   } catch (cause) {
     throw new Error(`git ${command} failed, so no free ID can be given.`, {
       cause,
@@ -30,19 +34,24 @@ function git(command: string, ...args: string[]): string[] {
  * The commit each branch on `origin` is at, fetched by hash and without updating a ref:
  * worktrees share their refs, so two agents' fetches would fail on each other's locks.
  */
-function originBranches(): Map<string, string> {
+function originBranches(): { main: string; branches: string[] } {
   const commits = new Map(
     git("ls-remote", "origin", "refs/heads/*").map((line) => {
       const [commit = "", ref = ""] = line.split("\t")
       return [ref, commit]
     }),
   )
+  const main = commits.get("refs/heads/main")
+  if (!main) {
+    throw new Error("origin has no main branch, so no free ID can be given.")
+  }
+  const branches = [...commits.values()]
   git(
     "fetch",
     ...["--quiet", "--refmap=", "--no-write-fetch-head", "origin"],
-    ...commits.values(),
+    ...branches,
   )
-  return commits
+  return { main, branches }
 }
 
 /**
@@ -51,17 +60,13 @@ function originBranches(): Map<string, string> {
  * branches show other agents' commits before they are pushed.
  */
 function pathsInUse(): string[] {
-  const commits = originBranches()
-  const main = commits.get("refs/heads/main")
-  if (!main) {
-    throw new Error("origin has no main branch, so no free ID can be given.")
-  }
+  const { main, branches } = originBranches()
   return [
     ...listRepositoryFiles("docs"),
     ...git("ls-tree", "-r", "--name-only", main, "--", "docs"),
     ...git(
       "log",
-      ...["--branches", ...commits.values(), "--not", main],
+      ...["--branches", ...branches, "--not", main],
       ...["--diff-filter=A", "--no-renames", "--name-only", "--format="],
       ...["--", "docs"],
     ),
@@ -72,7 +77,7 @@ function run(command: string | undefined): string {
   if (command === "next") return nextIds(pathsInUse()).join("\n")
 
   const { records, problems } = readBacklog()
-  for (const problem of problems) console.error(`Not listed: ${problem}`)
+  for (const problem of problems) console.error(`To fix: ${problem}`)
   if (command === undefined) return listLive(records)
   const epic = listEpic(records, command)
   if (epic === undefined) throw new Error(USAGE)

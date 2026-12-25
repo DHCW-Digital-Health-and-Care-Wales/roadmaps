@@ -38,21 +38,21 @@ PR. `docs/AGENTS.md` has the layout and ID rules. A record in a terminal status 
 
 ## Epics
 
-- [EPC-011 Adding roadmaps and items](EPC-011-adding-roadmaps-and-items/README.md): add,
+- [EPC-011 Adding roadmaps and items](EPC-011-adding-roadmaps-and-items/): add,
   change, reorder and remove roadmaps and items in the editor
-- [EPC-018 Seeing where a moved item went](EPC-018-seeing-where-a-moved-item-went/README.md):
+- [EPC-018 Seeing where a moved item went](EPC-018-seeing-where-a-moved-item-went/):
   mark a moved item and let it travel to its new place
-- [EPC-023 Hosting and infrastructure security](EPC-023-hosting-and-infrastructure-security/README.md):
+- [EPC-023 Hosting and infrastructure security](EPC-023-hosting-and-infrastructure-security/):
   the Google Cloud environments, deployment pipeline and protections outside the code
-- [EPC-025 Tenant members and invitations](EPC-025-tenant-members-and-invitations/README.md):
+- [EPC-025 Tenant members and invitations](EPC-025-tenant-members-and-invitations/):
   invite people, manage roles and members, and review access
-- [EPC-026 Roadmaps, lists and versioned API](EPC-026-roadmaps-lists-and-versioned-api/README.md):
+- [EPC-026 Roadmaps, lists and versioned API](EPC-026-roadmaps-lists-and-versioned-api/):
   roadmaps, items, shared lists, drafts, snapshots and publications behind the API
-- [EPC-027 Editor roadmap editing on the API](EPC-027-editor-roadmap-editing-on-the-api/README.md):
+- [EPC-027 Editor roadmap editing on the API](EPC-027-editor-roadmap-editing-on-the-api/):
   the editor's API mode, from reading roadmaps to private edits, saving and version history
-- [EPC-028 Public read API, Sheets migration, Entra and switch-over](EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md):
+- [EPC-028 Public read API, Sheets migration, Entra and switch-over](EPC-028-public-read-api-sheets-migration-entra-and-switch-over/):
   serve the public site from the API and retire Google Sheets
-- [EPC-030 Multi-tenant organisation switching and onboarding UX](EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md):
+- [EPC-030 Multi-tenant organisation switching and onboarding UX](EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/):
   the editor for people who belong to more than one organisation
-- [EPC-031 Design system alignment](EPC-031-design-system-alignment/README.md): shared DHCW
+- [EPC-031 Design system alignment](EPC-031-design-system-alignment/): shared DHCW
   design tokens, and moving off Tailwind

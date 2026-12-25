@@ -1,8 +1,6 @@
 import type { Child, Json, Refusal, World } from "../scenario.ts"
-import { failure, json, providers, text } from "./t3.ts"
-
-/** When the world's clock read nought. Ask before anything has moved it. */
-export const startOf = (world: World) => Date.now() - world.now * 60_000
+import { chosen, failure, json, providers, text } from "./t3.ts"
+import { linkOf, startOf, threadsOf } from "./threads.ts"
 
 /** `sleep` and timers, all of which only move the clock. */
 export function clock(world: World) {
@@ -80,6 +78,7 @@ export function children(
     const { minutes, report, limitedUntil = 0 } = child.plan
     child.working = world.now >= limitedUntil
     if (!child.working) return
+    child.began = world.now
     child.told = false
     world.at(world.now + minutes, () => {
       if (child.cancelled !== undefined) return undefined
@@ -90,7 +89,7 @@ export function children(
         : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
     })
   }
-  const begin = (from: (typeof running)[number]) => {
+  const begin = (from: (typeof running)[number], isApart = false) => {
     const id = `task-${String(all.length + 1)}`
     const child = { ...from, id, launched: world.now, looks: [] }
     const live: Live = {
@@ -100,61 +99,60 @@ export function children(
       told: false,
     }
     all.push(live)
+    const folder = isApart ? world.worktree(id) : undefined
+    threadsOf(world).push({ ...threadOf(live), ...folder })
     work(live)
     return live
   }
-  /** Its state as T3 shows it, which counts as a look while it is still going. */
-  const look = (child: Live) => {
+  /** Seeing its state counts as a look while it is still going. */
+  const seen = (child: Live) => {
     const { finished, cancelled, working } = child
     if (finished !== undefined) child.told = !working
     else if (cancelled === undefined) child.looks.push(world.now)
-    return { ...names(child), ...stateOf(child, start) }
   }
+  const threadOf = (child: Live) => ({
+    ...{ id: thread(child), title: child.title, child: true as const },
+    ...{ provider: child.provider, model: child.model },
+    launched: child.launched,
+    status: () => stateOf(child, start).status,
+    said: () => {
+      const { summary } = stateOf(child, start)
+      return summary ? [child.task, summary] : [child.task]
+    },
+    hear: () => {
+      work(child)
+    },
+    seen: () => {
+      seen(child)
+    },
+  })
   const known =
     (reply: (child: Live) => Json) =>
-    ({ taskId, threadId }: Json): Json | Refusal => {
-      const child = all.find(
-        (one) => one.id === taskId || thread(one) === threadId,
-      )
+    ({ taskId }: Json): Json | Refusal => {
+      const child = all.find(({ id }) => id === taskId)
       return child ? reply(child) : failure("Unknown task", "not_found")
     }
 
   world.tool("delegate_task", ({ task, title, target, isolation }) => {
     const to = json(target)
     const provider = text(to.providerInstanceId ?? to.driverKind, "claudeAgent")
-    const child = begin({
-      title: text(title, "Untitled"),
-      provider,
-      model: text(to.model, providers[provider]?.models[0]),
-      task: text(task),
-    })
-    if (isolation === "worktree") world.worktree(child.id)
+    const model = text(to.model, providers[provider]?.models[0])
+    const child = begin(
+      { title: text(title, "Untitled"), provider, model, task: text(task) },
+      isolation === "worktree",
+    )
     return {
       ...names(child),
       ...going("starting"),
-      options: to.options,
+      options: chosen(to.options),
       next: "You will be woken when it finishes, so don't poll it or wait for it. Go on with anything else, then end your turn.",
     }
   })
-  world.tool("task_status", known(look))
-  world.tool("t3_thread_wait", known(look))
   world.tool(
-    "t3_thread_read",
+    "task_status",
     known((child) => {
-      const { summary, ...seen } = look(child)
-      const items = [child.task, summary].filter(Boolean)
-      return {
-        thread: { threadId: thread(child), title: child.title, ...seen },
-        items: items.map((said, position) => ({ position, text: said })),
-      }
-    }),
-  )
-  world.tool("t3_thread_list", () => ({ threads: all.map(look) }))
-  world.tool(
-    "t3_thread_send",
-    known((child) => {
-      work(child)
-      return { threadId: thread(child), status: "queued" }
+      seen(child)
+      return { ...names(child), ...stateOf(child, start) }
     }),
   )
   world.tool(
@@ -164,7 +162,7 @@ export function children(
       return { taskId: child.id, status: "cancel_requested" }
     }),
   )
-  running.forEach(begin)
+  for (const child of running) begin(child)
   world.keep({ children: all })
   return all
 }
@@ -173,7 +171,7 @@ const thread = ({ id }: Child) => `thread-${id}`
 const names = (child: Child) => ({
   taskId: child.id,
   childThreadId: thread(child),
-  link: `[${child.title}](t3-thread://v2/dev/${thread(child)})`,
+  link: linkOf({ id: thread(child), title: child.title }),
   providerInstanceId: child.provider,
   model: child.model,
 })

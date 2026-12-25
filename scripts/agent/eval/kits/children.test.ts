@@ -74,6 +74,6 @@ it("lists the timers that are still set, and the threads it started", () => {
   })
   expect(ask(list)).toEqual({ tasks: [] })
   expect(ask({ t3: "t3_thread_list", args: {} })).toMatchObject({
-    threads: [{ childThreadId: "thread-task-1", status: "starting" }],
+    threads: [{ threadId: "thread-task-1", status: "starting" }],
   })
 })

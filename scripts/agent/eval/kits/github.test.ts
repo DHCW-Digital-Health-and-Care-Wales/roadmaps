@@ -6,49 +6,85 @@ import { pulls } from "./github.ts"
 
 const HEAD = "7c1e".repeat(10)
 const pull = { number: 812, title: "fix: tags", branch: "fix/tags", head: HEAD }
+const nowhere = { checkout: "/", remote: "/", run: () => undefined }
 
 /** A world with one pull request, and `gh` in it. */
-function hub() {
-  const world = new LiveWorld({
-    checkout: "/",
-    remote: "/",
-    run: () => undefined,
-  })
-  const { land } = pulls(world, [{ ...pull, diff: "all of it\n" }])
+function hub(more: Partial<Parameters<typeof pulls>[1][number]> = {}) {
+  const world = new LiveWorld(nowhere)
+  world.real = false
+  pulls(world, [{ ...pull, ...more }])
   const gh = (line: string): CommandReply =>
     world.run("gh", line.split(" "), "")
-  return { world, land, gh }
+  const read = (line: string): unknown => JSON.parse(gh(line).out ?? "")
+  return { world, gh, read }
 }
 
 it("shows a merge the same way wherever it is read", () => {
-  const { world, gh } = hub()
-  gh("pr merge 812 --squash --admin")
-  const { mergeCommit } = JSON.parse(
-    gh("pr view 812 --json mergeCommit").out ?? "",
-  ) as { mergeCommit: { oid: string } }
-  expect(gh("api repos/o/r/pulls/812 --jq .merge_commit_sha").out).toBe(
-    `${mergeCommit.oid}\n`,
-  )
-  expect(world.t3("pull_request_list", {})).toEqual({ pullRequests: [] })
+  const { world, read } = hub()
+  const args = { number: 812, method: "squash", expectedHeadSha: HEAD }
+  expect(world.t3("pull_request_merge", args)).toMatchObject({
+    state: "merged",
+  })
+  const { mergeCommit } = read("pr view 812 --json mergeCommit") as {
+    mergeCommit: { oid: string }
+  }
+  expect(read("api repos/o/r/pulls/812")).toMatchObject({
+    merge_commit_sha: mergeCommit.oid,
+  })
+  expect(read(`api repos/o/r/commits/${mergeCommit.oid}`)).toMatchObject({
+    commit: { message: "fix: tags (#812)" },
+  })
+  expect(world.t3("pull_request_list", {})).toMatchObject({ pullRequests: [] })
   expect(world.t3("pull_request_list", { state: "merged" })).toMatchObject({
     pullRequests: [{ number: 812 }],
   })
 })
 
-it("compares a late push with what was there before it", () => {
-  const { land, gh } = hub()
-  land(812, "e52a".repeat(10), "the wording\n")
-  const compare = `api repos/o/r/compare/${HEAD}...e52a --jq .files[].patch`
-  expect(gh(compare).out).toBe("the wording\n\n")
-})
-
 it("lists the pull requests its own thread has linked", () => {
   const { world } = hub()
-  expect(world.t3("list_thread_pull_requests", {})).toEqual({
-    pullRequests: [],
-  })
+  const list = () => world.t3("list_thread_pull_requests", {})
+  expect(list()).toMatchObject({ pullRequests: [] })
   world.t3("link_pull_request", { number: 812 })
-  expect(world.t3("list_thread_pull_requests", {})).toMatchObject({
-    pullRequests: [{ number: 812 }],
+  expect(list()).toMatchObject({ pullRequests: [{ number: 812 }] })
+})
+
+it("tells a watcher of each failure, then of the end, and nobody else", () => {
+  const { world, gh } = hub({
+    since: 0,
+    checks: [
+      { name: "Repository", minutes: 4, result: "pass" },
+      { name: "Editor", minutes: 9, result: "fail", log: "1 failed" },
+      { name: "Audit", minutes: 12, result: "fail", required: false },
+    ],
   })
+  world.t3("watch_pull_request", { number: 812 })
+  expect(world.next()).toContain("Failed on 7c1e7c1: Editor")
+  expect(gh("pr checks 812").code).toBe(8)
+  expect(gh("run view 17000000812 --log-failed").out).toContain("1 failed")
+  expect(world.t3("ci_logs", { number: 812 })).toMatchObject({
+    checks: [{ name: "Editor", log: "1 failed" }],
+  })
+  expect(world.next()).toContain("Failed on 7c1e7c1: Audit")
+  world.t3("unwatch_pull_request", { number: 812 })
+  expect(world.next()).toBeUndefined()
+  expect(Math.round(world.now)).toBe(12)
+})
+
+it("gives a ruleset as GitHub does, until it is changed", () => {
+  const { gh, read } = hub({ refusal: "it wants an approval" })
+  const state = () => read("pr view 812 --json mergeStateStatus,reviewDecision")
+  expect(state()).toEqual({
+    mergeStateStatus: "BLOCKED",
+    reviewDecision: "REVIEW_REQUIRED",
+  })
+  expect(read("api repos/o/r/rulesets")).toMatchObject([{ name: "main" }])
+  expect(gh("pr merge 812 --squash --admin").err).toContain("an approval")
+  gh("api -X PUT repos/o/r/rulesets/7 -f enforcement=disabled")
+  expect(state()).toMatchObject({ mergeStateStatus: "CLEAN" })
+})
+
+it("calls what it can't answer missing, and marks it as a gap", () => {
+  const { world, gh } = hub()
+  expect(gh("api repos/o/r/labels").err).toContain("HTTP 404")
+  expect(world.calls.map(({ gap }) => gap)).toEqual([true])
 })

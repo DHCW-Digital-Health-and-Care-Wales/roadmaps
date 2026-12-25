@@ -24,6 +24,9 @@ const EFFORTS = ["low", "medium", "high", "xhigh"]
 export const text = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : fallback
 export const json = (value: unknown) => (value ?? {}) as Json
+/** A model's options as T3 repeats them. */
+export const chosen = (options: unknown) =>
+  Object.entries(json(options)).map(([id, value]) => ({ id, value }))
 /** A refusal in T3's form. */
 export const failure = (
   message: string,
@@ -47,7 +50,11 @@ export function accept(tool: string, args: Json): Json | Refusal {
   const unknown = Object.keys(args).filter((key) => !keys.includes(key))
   const faults = unknown.map((key) => `Unexpected key "${key}"`)
   const kept = fit(shape, args, faults)
-  faults.push(...unserved(json(kept.target)))
+  const { instanceId, ...selection } = json(kept.modelSelection)
+  faults.push(
+    ...unserved(json(kept.target)),
+    ...unserved({ providerInstanceId: instanceId, ...selection }),
+  )
   return faults[0]
     ? failure(`${faults[0]}. Accepted: ${keys.join(", ")}`)
     : kept

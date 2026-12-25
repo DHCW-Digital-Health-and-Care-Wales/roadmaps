@@ -23,11 +23,7 @@ export async function expectNoAxeViolations(
   } = {},
 ) {
   await expectTheme(page, theme)
-  let builder = new AxeBuilder({ page })
-    // Every rule still runs, and every violation is listed. Only those are read, so the
-    // report keeps one element for each rule that passes: its last step is shorter.
-    .options({ resultTypes: ["violations"] })
-    .withTags(WCAG_TAGS)
+  let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
   if (only) builder = builder.include(only)
   if (menuOpen) builder = builder.exclude("[data-base-ui-focus-guard]")
   const { violations } = await builder.analyze()

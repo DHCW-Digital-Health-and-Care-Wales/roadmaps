@@ -197,7 +197,7 @@ describe("verify-gate.sh", () => {
   })
 
   it("leaves the browser runs to CI with --skip-e2e, and says so", () => {
-    commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts", "package.json")
+    commit("apps/editor/src/authors.ts", "package.json")
 
     const run = gate(["--skip-e2e"])
 
@@ -212,18 +212,23 @@ describe("verify-gate.sh", () => {
   })
 
   it.each([
-    "apps/api/src/roadmaps_api/migrations/versions/0001_first.py",
     "apps/api/src/roadmaps_api/services/sessions.py",
-    "apps/editor/src/features/auth/use-api-auth.ts",
-    "Dockerfile",
-  ])("keeps the full-stack suite with --skip-e2e for %s", (path) => {
+    "apps/api/src/roadmaps_api/settings.py",
+    "apps/api/src/roadmaps_api/migrations/versions/0001_first.py",
+    "apps/api/compose.yaml",
+    "apps/api/scripts/api.sh",
+    "apps/editor/tests/e2e/container/csp.spec.ts",
+    "infra/envs/dev/containers/roadmaps.json",
+  ])("keeps full-stack with --skip-e2e for a change to %s", (path) => {
     commit(path)
+    const passed = git("rev-parse", "HEAD")
+    commit("apps/editor/src/authors.ts")
 
-    const run = gate(["--skip-e2e", "--dry-run"])
+    const run = gate(["--skip-e2e", "--since", passed, "--dry-run"])
 
     expect(run.status, run.stderr).toBe(0)
     expect(stages(run.stdout)).toContain("full-stack")
-    expect(run.stdout).not.toContain("against them (--skip-e2e)")
+    expect(run.stdout).not.toContain("full-stack tests against them")
   })
 
   it("limits local stages to the delta but reports site-api for the whole PR", () => {

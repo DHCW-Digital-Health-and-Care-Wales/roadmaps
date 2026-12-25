@@ -31,7 +31,6 @@ The full-stack suite
 starts the slot's database, API and mock provider on `API_PORT` and `OIDC_PORT`, so stop
 `pnpm api:dev` first. `pnpm verify:gate --skip-container` runs it from source instead,
 with no image built or scanned; CI still runs the images, so say so in the PR.
-`--skip-e2e`, the slim workflow's gate, leaves the browser suites to CI.
 
 Each kind of change additionally needs:
 

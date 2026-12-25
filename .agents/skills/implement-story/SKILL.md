@@ -14,12 +14,12 @@ eligible story, push its branch and open a PR, then run step 6's
 retrospective check. Do not start the next story automatically.
 
 **PR policy.** By default a PR is raised, linked, followed until its CI has
-reported (step 5) and left open for the owner: do not babysit or merge it. When the user asks for babysitting ("babysit
-it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
-ready for review; only the user's explicit merge approval, given in the session
+reported (step 5) and left open for the owner: do not babysit or merge it. When
+the user asks for babysitting ("babysit it"), step 5 follows
+`references/pr-watch.md` to green and stops with the PR ready for review; only the user's explicit merge approval, given in the session
 ("merge when green", "merging approved"), adds the squash-merge. A babysit-only
 request covers a retrospective PR too; merge approval covers primary delivery
-PRs only, leaving retrospective PRs open (unwatched and unmerged) unless the
+PRs only, leaving retrospective PRs open (neither babysat nor merged) unless the
 user explicitly includes them. When merge approval omits retrospective PRs, ask
 once whether they are included, assume no, and proceed without waiting for a
 reply (only a reply naming retrospective PRs includes them; no reply or an
@@ -255,7 +255,8 @@ When the user asked for babysitting or merging, read `references/pr-watch.md`
 and follow it instead: watch the PR to done, fix actionable failures and
 findings in scope, and squash-merge when the user authorized merging.
 
-Completion: the PR open and reported with a current-head checks snapshot; or,
+Completion: the PR open and reported with its head's check results, or the
+checks still pending when the wait `pr-watch.md` allows ran out; or,
 when babysitting was requested, merged with its merge SHA recorded, done and
 left unmerged at the user's request, or blocked with its blocker reported.
 Never call an unfinished or blocked PR done.

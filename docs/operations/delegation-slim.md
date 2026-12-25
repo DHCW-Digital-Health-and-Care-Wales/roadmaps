@@ -22,4 +22,4 @@ Account for gaps in coverage and unavailable reviewers.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
 hand the PR and its current status back to the coordinating session, which follows
-CI and owns any merge I requested.
+CI and babysits or merges if I asked.

@@ -10,10 +10,9 @@ You own the queue, briefs, progress reporting and integration. Each item has
 one fresh delivery agent following `.agents/skills/implement-story/SKILL.md`.
 Read `.agents/skills/implement-story/references/delegation.md` before
 dispatching workers, and
-`.agents/skills/implement-story/references/pr-watch.md` before handling a PR
-when the user authorized babysitting or merging. Every PR follows the PR
-policy in `.agents/skills/implement-story/SKILL.md` (stop policies govern
-primary and retrospective PRs alike).
+`.agents/skills/implement-story/references/pr-watch.md` before handling a PR.
+Every PR follows the PR policy in `.agents/skills/implement-story/SKILL.md`
+(stop policies govern primary and retrospective PRs alike).
 
 ## 1. Establish or resume the queue
 
@@ -258,9 +257,8 @@ For each item report:
 - delivery/reviewer identity and model, measured duration, tokens and cost
   when available, with absent usage marked partial;
 - the delivery's elapsed time and stage timings, from the progress log's and
-  the PR's timestamps, review rounds, findings fixed or excepted, and, where
-  the PR was babysat, CI wait and fix pushes, including findings first caught
-  by CI or bots.
+  the PR's timestamps, review rounds, findings fixed or excepted, CI wait
+  and fix pushes, including findings first caught by CI or bots.
 
 Update and prune `brief-common.md` (`references/brief.md`) before the next item
 starts. Update `run-handoff.md` with queue, task IDs, PR heads, policy, outcomes

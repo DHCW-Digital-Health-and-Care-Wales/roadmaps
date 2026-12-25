@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -78,15 +79,17 @@ def _write(
 
 
 def test_a_lead_can_assign_a_disabled_co_lead_without_learning_their_status(
-    database_url: str, env: Assignments, worker_database: str
+    app: FastAPI, env: Assignments, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         seeding.disable_person(session, env.candidate)
         session.commit()
-    app = app_as(database_url, env.lead.person_id)
     headers = SAME_ORIGIN_HEADERS | {PERSON_ASSERTION_HEADER: str(env.lead.person_id)}
     path = f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/assignments"
-    with TestClient(app) as client, statements_run(app.state.engine) as statements:
+    with (
+        TestClient(app_as(app, env.lead.person_id)) as client,
+        statements_run(app.state.engine) as statements,
+    ):
         response = client.put(
             f"{path}/{env.candidate}", headers=headers | {"Idempotency-Key": str(uuid4())}
         )
@@ -133,7 +136,7 @@ def test_a_disabled_viewer_is_refused_as_any_other_viewer_is(
     [(Permission.ASSIGNMENTS_MANAGE, 200), (Permission.ROADMAPS_EDIT_ANY, 403)],
 )
 def test_managing_assignments_is_independent_of_editing_every_roadmap(
-    database_url: str, worker_database: str, env: Assignments, grant: Permission, expected: int
+    app: FastAPI, worker_database: str, env: Assignments, grant: Permission, expected: int
 ) -> None:
     with harness.admin_session(worker_database) as session:
         caller = seeding.person(session, "Custom")[0].id
@@ -144,7 +147,7 @@ def test_managing_assignments_is_independent_of_editing_every_roadmap(
 
     headers = SAME_ORIGIN_HEADERS | {PERSON_ASSERTION_HEADER: str(caller)}
     path = f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/assignments/{env.candidate}"
-    with TestClient(app_as(database_url, caller)) as client:
+    with TestClient(app_as(app, caller)) as client:
         for method in ("PUT", "DELETE"):
             response = client.request(
                 method, path, headers=headers | {"Idempotency-Key": str(uuid4())}
@@ -153,7 +156,7 @@ def test_managing_assignments_is_independent_of_editing_every_roadmap(
 
 
 def test_only_active_members_with_the_edit_grant_can_be_assigned_even_over_a_stale_row(
-    database_url: str, env: Assignments, worker_database: str, worker_admin: psycopg.Connection
+    app: FastAPI, env: Assignments, worker_database: str, worker_admin: psycopg.Connection
 ) -> None:
     # Leave stale assignments behind deliberately, as for the STY-177 read proofs.
     seeding.commit_membership_change(worker_database, env.tenant, env.lead.person_id, ended=True)
@@ -163,7 +166,7 @@ def test_only_active_members_with_the_edit_grant_can_be_assigned_even_over_a_sta
         session.commit()
     before = harness.stored_rows(worker_admin)
     headers = SAME_ORIGIN_HEADERS | {PERSON_ASSERTION_HEADER: str(env.admin.person_id)}
-    with TestClient(app_as(database_url, env.admin.person_id)) as client:
+    with TestClient(app_as(app, env.admin.person_id)) as client:
         for person, status, code in (
             (env.viewer.person_id, 409, "assignment.not_eligible"),
             (env.admin.person_id, 409, "assignment.not_eligible"),

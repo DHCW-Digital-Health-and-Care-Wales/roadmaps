@@ -5,6 +5,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.datastructures import State
 from starlette.routing import BaseRoute
 
 from roadmaps_api.app import create_app
@@ -51,14 +52,18 @@ def app(database_url: str, worker_app: FastAPI) -> Iterator[FastAPI]:  # noqa: A
 
     FastAPI works out every route again for each app it builds, so the worker builds this
     one once. Each test starts with no dependency override and no pooled connection. One
-    that changes the app itself, its state or its routes, fails here: it, and one that
-    signs in, whose OIDC client keeps what it fetched, builds an app of its own.
+    that changes the app itself, its state or its routes, fails here, once both are put
+    back for the next: it, and one that signs in, whose OIDC client keeps what it
+    fetched, builds an app of its own.
     """
-    built, engine = _parts(worker_app), worker_app.state.engine
+    state, routes = _parts(worker_app)
     yield worker_app
+    left = _parts(worker_app)
+    worker_app.state = State(state.copy())
+    worker_app.router.routes[:] = routes
     worker_app.dependency_overrides.clear()
-    engine.dispose()
-    assert _parts(worker_app) == built, "Build an app of the test's own with create_app"
+    worker_app.state.engine.dispose()
+    assert left == (state, routes), "Build an app of the test's own with create_app"
 
 
 def _parts(app: FastAPI) -> tuple[dict[str, object], list[BaseRoute]]:

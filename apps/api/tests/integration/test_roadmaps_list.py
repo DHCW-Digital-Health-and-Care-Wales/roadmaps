@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, delete
 from sqlalchemy.orm import Session, sessionmaker
 
+from roadmaps_api.app import create_app
 from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.models import RoadmapScratch
 from tests import harness, seeding
@@ -29,6 +31,7 @@ from tests.support import (
     app_as,
     before_first,
     iso_utc,
+    make_settings,
     statements_run,
     transaction_mode,
 )
@@ -158,9 +161,9 @@ def list_env(
 
 
 def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
-    database_url: str, list_env: ListFixture
+    app: FastAPI, list_env: ListFixture
 ) -> None:
-    with TestClient(app_as(database_url, list_env.member_a)) as client:
+    with TestClient(app_as(app, list_env.member_a)) as client:
         response = client.get("/api/v1/tenants/alpha/roadmaps")
 
     assert response.status_code == 200
@@ -226,7 +229,7 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
 
 
 def test_list_roadmaps_exposes_draft_vs_published_status_across_all_four_states(
-    database_url: str, list_env: ListFixture, worker_database: str
+    app: FastAPI, list_env: ListFixture, worker_database: str
 ) -> None:
     """STY-222 S1, STY-184 D2-D3: `hasUnpublishedChanges` derives from snapshot identity alone."""
     with harness.admin_session(worker_database) as session:
@@ -255,7 +258,7 @@ def test_list_roadmaps_exposes_draft_vs_published_status_across_all_four_states(
         )
         session.commit()
 
-    with TestClient(app_as(database_url, list_env.member_a)) as client:
+    with TestClient(app_as(app, list_env.member_a)) as client:
         response = client.get("/api/v1/tenants/alpha/roadmaps")
 
     assert response.status_code == 200, response.text
@@ -307,8 +310,8 @@ def test_list_roadmaps_exposes_draft_vs_published_status_across_all_four_states(
     }
 
 
-def test_an_unknown_tenant_answers_not_found(database_url: str, list_env: ListFixture) -> None:
-    with TestClient(app_as(database_url, list_env.member_a)) as client:
+def test_an_unknown_tenant_answers_not_found(app: FastAPI, list_env: ListFixture) -> None:
+    with TestClient(app_as(app, list_env.member_a)) as client:
         unknown = client.get("/api/v1/tenants/no-such-tenant/roadmaps")
 
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
@@ -323,7 +326,7 @@ def test_an_unknown_tenant_answers_not_found(database_url: str, list_env: ListFi
     ],
 )
 def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR0917
-    database_url: str,
+    app: FastAPI,
     list_env: ListFixture,
     caller: str,
     full: tuple[bool, bool],
@@ -334,9 +337,10 @@ def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR09
 
     Which callers have them is `test_edit_rights.py`'s.
     """
-    app = app_as(database_url, getattr(list_env, caller))
-
-    with TestClient(app) as client, statements_run(app.state.engine) as statements:
+    with (
+        TestClient(app_as(app, getattr(list_env, caller))) as client,
+        statements_run(app.state.engine) as statements,
+    ):
         response = client.get("/api/v1/tenants/alpha/roadmaps")
 
     assert response.status_code == 200, response.text
@@ -348,7 +352,7 @@ def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR09
 
 
 def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
-    database_url: str, list_env: ListFixture, worker_database: str
+    app: FastAPI, list_env: ListFixture, worker_database: str
 ) -> None:
     """STY-183 S5/D7: owner-only, `canEdit`-gated, bounded to one query, retired stays hidden."""
     # Person A (`lead`, assigned to `full_roadmap` only) holds a scratch on `full_roadmap`,
@@ -369,8 +373,10 @@ def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
         session.commit()
 
     def read_presence(person_id: uuid.UUID) -> tuple[dict[str, bool], int]:
-        app = app_as(database_url, person_id)
-        with TestClient(app) as client, statements_run(app.state.engine) as statements:
+        with (
+            TestClient(app_as(app, person_id)) as client,
+            statements_run(app.state.engine) as statements,
+        ):
             response = client.get("/api/v1/tenants/alpha/roadmaps")
         assert response.status_code == 200, response.text
         presence = {r["slug"]: r["hasScratch"] for r in response.json()["roadmaps"]}
@@ -412,7 +418,7 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
         session.add(seeding.scratch(list_env.tenant_a, list_env.full_roadmap, list_env.lead))
         session.commit()
 
-    app = app_as(database_url, list_env.lead)
+    app = app_as(create_app(make_settings(database_url)), list_env.lead)
     app.state.engine.dispose()
     app.state.engine = engine
     app.state.sessions = sessions

@@ -202,14 +202,7 @@ def role(
 
 def shipped_roles(session: Session, tenant_id: UUID) -> dict[ShippedRoleKey, Role]:
     """The shipped roles with their permissions; call inside `access_change_set`."""
-    return create_shipped_roles(
-        session,
-        tenant_id=tenant_id,
-        created_at=SEED_TIME,
-        # IDs the database made would have SQLAlchemy insert each row in a statement of its
-        # own, to read it back.
-        permission_id_for=lambda _role, _permission: uuid7(),
-    )
+    return create_shipped_roles(session, tenant_id=tenant_id, created_at=SEED_TIME)
 
 
 def membership(

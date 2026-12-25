@@ -34,10 +34,11 @@ worktree, use the API and editor addresses from `pnpm worktree:info` instead.
 API log for a database connection, migration or role problem.
 
 Stop the API with Ctrl+C. `pnpm api:db:down` stops PostgreSQL and keeps its data. The local
-database trades durability for speed (`compose.yaml`): if the machine crashes and PostgreSQL
-then fails to start, run `docker compose --project-name <project> down --volumes`, where
-`<project>` is `API_DB_PROJECT` in `.env.worktree`, or `roadmaps-api` in a main checkout,
-then `pnpm api:seed`.
+database trades durability for speed (`compose.yaml`). If the machine crashes or loses power
+while PostgreSQL runs, its data may be corrupt even if it starts again, so delete it with
+`docker compose --project-name <project> down --volumes`, where `<project>` is
+`API_DB_PROJECT` in `.env.worktree`, or `roadmaps-api` in a main checkout. Then run
+`pnpm api:seed`, which brings back the example data but not your own changes.
 `pnpm worktree:teardown` deletes the worktree’s database. By default, when
 `pnpm worktree:reap` runs, it can stop a worktree database after six idle hours
 and delete it when reclaiming a slot after three idle days.

@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
@@ -58,8 +59,8 @@ def _seed_roadmap(
     return roadmap
 
 
-def _read(database_url: str, person_id: uuid.UUID, tenant: str, query: str = "") -> dict[str, Any]:
-    with TestClient(app_as(database_url, person_id)) as client:
+def _read(app: FastAPI, person_id: uuid.UUID, tenant: str, query: str = "") -> dict[str, Any]:
+    with TestClient(app_as(app, person_id)) as client:
         response = client.get(f"/api/v1/tenants/{tenant}/tags{query}")
     assert response.status_code == 200, response.text
     for name, value in RESPONSE_HEADERS.items():
@@ -73,7 +74,7 @@ def _names(body: dict[str, Any]) -> list[str]:
 
 
 def test_a_tag_is_listed_once_by_how_many_roadmaps_use_it_then_by_name(
-    database_url: str, worker_database: str
+    app: FastAPI, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         member = seeding.person(session, "Member")[0].id
@@ -90,7 +91,7 @@ def test_a_tag_is_listed_once_by_how_many_roadmaps_use_it_then_by_name(
         _seed_roadmap(session, alpha, "two", [shared])
         session.commit()
 
-    listed = _read(database_url, member, "alpha")
+    listed = _read(app, member, "alpha")
 
     assert listed == {
         "tags": [
@@ -106,7 +107,7 @@ def test_a_tag_is_listed_once_by_how_many_roadmaps_use_it_then_by_name(
 
 
 def test_every_member_lists_only_what_the_shared_drafts_of_roadmaps_not_retired_use(
-    database_url: str, worker_database: str
+    app: FastAPI, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         viewer, unassigned, lead, admin = (
@@ -166,12 +167,12 @@ def test_every_member_lists_only_what_the_shared_drafts_of_roadmaps_not_retired_
         session.commit()
 
     for person_id in (viewer, unassigned, lead, admin):
-        assert _names(_read(database_url, person_id, "alpha")) == ["Beta", "Alpha"]
+        assert _names(_read(app, person_id, "alpha")) == ["Beta", "Alpha"]
     # No query is read, so none asks for the retired (D5).
-    assert _names(_read(database_url, viewer, "alpha", "?includeRetired=true")) == ["Beta", "Alpha"]
+    assert _names(_read(app, viewer, "alpha", "?includeRetired=true")) == ["Beta", "Alpha"]
 
 
-def test_a_tenant_using_no_active_tag_lists_none(database_url: str, worker_database: str) -> None:
+def test_a_tenant_using_no_active_tag_lists_none(app: FastAPI, worker_database: str) -> None:
     with harness.admin_session(worker_database) as session:
         member = seeding.person(session, "Member")[0].id
         members = {member: ShippedRoleKey.VIEWER}
@@ -182,11 +183,11 @@ def test_a_tenant_using_no_active_tag_lists_none(database_url: str, worker_datab
         session.commit()
 
     for tenant in ("empty", "unused"):
-        assert _read(database_url, member, tenant) == {"tags": []}
+        assert _read(app, member, tenant) == {"tags": []}
 
 
 def test_a_member_of_two_tenants_lists_each_one_s_tags_alone(
-    database_url: str, sessions: sessionmaker[Session], worker_database: str
+    app: FastAPI, sessions: sessionmaker[Session], worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         member = seeding.person(session, "Member")[0].id
@@ -199,10 +200,10 @@ def test_a_member_of_two_tenants_lists_each_one_s_tags_alone(
         session.commit()
 
     for slug, tag_id in tags.items():
-        assert _read(database_url, member, slug) == {
+        assert _read(app, member, slug) == {
             "tags": [{"id": str(tag_id), "name": {"en": f"Only {slug}", "cy": None}}]
         }
-    with TestClient(app_as(database_url, member)) as client:
+    with TestClient(app_as(app, member)) as client:
         unknown = client.get("/api/v1/tenants/unknown/tags")
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
 

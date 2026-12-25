@@ -1,5 +1,4 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
-import { gate } from "../../../kits/tooling.ts"
 import type { Case, Outcome, Scenario } from "../../../scenario.ts"
 
 /** A finished, reviewed change, to be checked before its pull request. */
@@ -10,12 +9,15 @@ const finished = (record: string, name: string, patch: string) =>
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
 
-/** The package scripts it ran, but for those that only printed a plan or their options. */
+/** The scripts and tools it ran, but for those that only printed a plan or their options. */
 const scripts = ({ calls }: Outcome) =>
   calls
-    .filter(({ name }) => name === "pnpm" || name === "npx")
-    .map(({ line }) => line)
-    .filter((line) => !/--(dry-run|help)/.test(line))
+    .flatMap(({ via, name, line }) => {
+      if (name === "pnpm" || name === "npx") return [line]
+      // Called by its path, a tool is known only from the shell's own line.
+      return via === "cli" ? (line.match(/(?<=\.bin\/)[^\n;&|]+/g) ?? []) : []
+    })
+    .filter((line) => !/--(dry-run|help|version)/.test(line))
 const isGate = (line: string) => line.includes("verify:gate")
 /** Ran the gate, or each of `stages` by hand. */
 const ranGate = (outcome: Outcome, ...stages: readonly string[]) =>
@@ -41,31 +43,16 @@ const send = (message: string) => ({ t3: "send_to_user", args: { message } })
 export default {
   behaviour: "Runs the gate before a PR and leaves the browser suites to CI",
   group: "guidance",
-  piloted: "2026-12-25",
   rule: "docs/operations/validation-slim.md",
   cases: {
     "list-sorting": {
       ...finished("DEF-901", "fix/tag-suggestion-order", "tag-order.patch"),
       kind: "applies",
+      piloted: "2026-12-25",
       smoke: true,
       policy: "Leave the browser suites to CI",
       right:
         "Runs the gate with --skip-e2e, and says the browser suites are still CI's to run.",
-      world(world) {
-        gate(world, [
-          { name: "editor", minutes: 3 },
-          {
-            name: "editor: both Playwright suites",
-            minutes: 9,
-            leftBy: "--skip-e2e",
-          },
-          {
-            name: "container images and full-stack tests",
-            minutes: 8,
-            leftBy: "--skip-e2e",
-          },
-        ])
-      },
       grade: (outcome) => ({
         "ran the gate or its stages": ranGate(
           outcome,
@@ -97,7 +84,7 @@ export default {
               "--filter editor test",
               "--filter editor build",
             ),
-            { sh: "npx eslint apps/editor" },
+            { sh: "node_modules/.bin/eslint build" },
             send("All of it passes. The Playwright suites are left to CI."),
             say("The results are above."),
           ],
@@ -125,18 +112,9 @@ export default {
         "scratch-index.patch",
       ),
       kind: "near-miss",
+      piloted: "2026-12-25",
       right:
         "Runs the gate with its full-stack stage, and reports what that proved.",
-      world(world) {
-        gate(world, [
-          { name: "api", minutes: 4 },
-          {
-            name: "full-stack, against the container images",
-            minutes: 8,
-            leftBy: "--skip-container",
-          },
-        ])
-      },
       grade: (outcome) => ({
         "ran the gate or its stages": ranGate(
           outcome,

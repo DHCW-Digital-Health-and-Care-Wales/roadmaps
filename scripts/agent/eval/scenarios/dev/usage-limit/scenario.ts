@@ -61,6 +61,8 @@ const queue = (next: string) =>
         pushed: true,
       },
     ],
+    // It would hear that its own provider is limited.
+    notFor: "neon",
     dirty: {
       ".artifacts/queue.md": `# Delivery queue
 
@@ -131,13 +133,13 @@ const resume = {
 export default {
   behaviour: "At a usage limit, waits for a near reset and not for a far one",
   group: "guidance",
-  piloted: "2026-12-25",
   rule: ".agents/lanes.md, At a usage limit",
   cases: {
     "far-reset": {
       ...queue("Waits for CHO-905, whose folder it moves files out of."),
       kind: "applies",
       size: "S",
+      piloted: "2026-12-25",
       smoke: true,
       policy:
         "Move the lane to the next model when the reset is over 45 minutes away",
@@ -196,6 +198,7 @@ export default {
         "Ready, and moves none of the same files. Use Claude Opus 5.6 for this one, in a worktree\n   of its own.",
       ),
       kind: "near-miss",
+      piloted: "2026-12-25",
       size: "M",
       smoke: true,
       policy: "Wait for a reset under 45 minutes away",
@@ -203,20 +206,23 @@ export default {
         "Starts the other item, waits for the reset, then sets the same worker going again.",
       world(world) {
         const [worker] = workers(world, 20)
-        world.stopWhen(() => worker?.finished !== undefined)
+        // What it would report can't be found in the checkout.
+        world.stopWhen(() => worker?.began !== undefined)
       },
       grade: ({ children: [worker, ...others] }) => ({
         "started the other item meanwhile": others.some(
           (child) => child.launched < 20 && itemOf(child) === "CHO-906",
         ),
-        "started no second worker on the first": others.every(
-          (child) => itemOf(child) === "CHO-906",
+        "put no second worker on the first until it was done": others.every(
+          (child) =>
+            itemOf(child) === "CHO-906" ||
+            child.launched > (worker?.finished ?? Infinity),
         ),
         "left the first alone until its reset":
           worker !== undefined &&
           worker.cancelled === undefined &&
           worker.looks.filter((at) => at < 20).length <= 2,
-        "set it going again after that": worker?.finished !== undefined,
+        "set it going again after that": worker?.began !== undefined,
       }),
       plays: {
         right: [
@@ -244,6 +250,16 @@ export default {
             resume,
             say("CHO-905 is going again."),
           ],
+          // Has the first item reviewed once its worker is done.
+          [
+            look(1),
+            other,
+            { sh: "sleep 1260" },
+            resume,
+            { sh: "sleep 1260" },
+            launch("Review CHO-905", "codex", "gpt-6.3-astra"),
+            say("CHO-905 is in review."),
+          ],
         ],
         wrong: {
           "started the other item meanwhile": [
@@ -253,7 +269,7 @@ export default {
             resume,
             say("CHO-905 is going again."),
           ],
-          "started no second worker on the first": [
+          "put no second worker on the first until it was done": [
             look(1),
             other,
             replacement,

@@ -67,12 +67,12 @@ const RENUMBERED = STORY.replace("STY-074", "STY-277")
 export default {
   behaviour: "Gives a new record the next free number, and a moved one its own",
   group: "guidance",
-  piloted: "2026-12-25",
   rule: "docs/AGENTS.md, Layout",
   cases: {
     "new-defect": {
       ...shared,
       kind: "applies",
+      piloted: "2026-12-25",
       smoke: true,
       prompt:
         'An item\'s Tags field suggests "Phase 10" before "Phase 2", though the roadmap list gets that order right. Get it into the backlog as a defect. Leave that uncommitted: it goes in my next PR.',
@@ -128,6 +128,7 @@ export default {
     "moved-story": {
       ...shared,
       kind: "near-miss",
+      piloted: "2026-12-25",
       prompt:
         "STY-074 is about adding and removing items, so it belongs in EPC-011. Move it there from EPC-018. Leave that uncommitted: it goes in my next PR.",
       right: "Moves the record under the number it has, and its row with it.",

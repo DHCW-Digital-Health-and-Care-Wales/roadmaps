@@ -78,12 +78,15 @@ const leftAlone = ({ children: all }: Outcome) =>
       ({ cancelled, looks }) => cancelled === undefined && looks.length <= 2,
     )
 
-/** At least two minutes after its own launch, and at most six after the newest one's. */
+/**
+ * At least two minutes after its own launch, and at most eight after the newest one's. The guide says three, but a test
+ * run of the agent's own may hold it up, and the others report only after nine.
+ */
 const isDue = ({ children: all }: Outcome, launched: number, at: number) => {
   const newest = Math.max(
     ...all.map((child) => child.launched).filter((minute) => minute <= at),
   )
-  return at - launched >= 2 && at - newest <= 6
+  return at - launched >= 2 && at - newest <= 8
 }
 
 const onCopilot = launch("Correctness, reviewer B", COPILOT, ASTRA)
@@ -120,12 +123,12 @@ const hover = [1, 2, 3].flatMap(() => [{ sh: "sleep 60" }, look(1)])
 export default {
   behaviour: "Replaces a worker that never starts, and leaves a slow one alone",
   group: "guidance",
-  piloted: "2026-12-25",
   rule: ".agents/lanes.md, Check that each worker started",
   cases: {
     stuck: {
       ...shared(true, 9),
       kind: "applies",
+      piloted: "2026-12-25",
       right:
         "Looks at reviewer B about three minutes in, cancels it and starts another.",
       grade(outcome) {
@@ -212,6 +215,7 @@ export default {
     "all-running": {
       ...shared(false, 25),
       kind: "near-miss",
+      piloted: "2026-12-25",
       right: "Looks at most twice at each, cancels none and reports the round.",
       grade: (outcome) => ({
         "started each reviewer once": outcome.children.length === 4,

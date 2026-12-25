@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -516,6 +517,13 @@ describe("classify-changes.sh, for the root package.json", () => {
     ["an empty base", ""],
   ])("runs every job given %s", (_case, base) => {
     expect(compare(withScripts({ "api:seed": "b" }), base)).toBe(EVERYTHING)
+  })
+
+  it("runs every job for a manifest replaced by a link to one that differs in an app's script", () => {
+    rmSync(join(repo, "package.json"))
+    symlinkSync("other.json", join(repo, "package.json"))
+    // Written through the link, to other.json.
+    expect(compare(withScripts({ "api:seed": "b" }))).toBe(EVERYTHING)
   })
 
   it("still runs every job for another path beside an app's script", () => {

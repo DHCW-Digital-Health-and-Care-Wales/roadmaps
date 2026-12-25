@@ -42,10 +42,12 @@ run_everything() {
 }
 
 # The names of the root package.json's scripts that differ from CHANGES_BASE's, one a line.
-# It prints none, or fails, when anything but a script differs or either cannot be read.
+# It prints none, or fails, when anything but a script differs or either cannot be read. A
+# link counts as unreadable: a change to its target would be classified by that path.
 changed_scripts() {
   local base head
   [ -n "${CHANGES_BASE:-}" ] || return 1
+  [ ! -L "$root/package.json" ] || return 1
   base="$(git -C "$root" show "$CHANGES_BASE:package.json")" || return 1
   head="$(cat "$root/package.json")" || return 1
   jq --null-input --raw-output --argjson base "$base" --argjson head "$head" '

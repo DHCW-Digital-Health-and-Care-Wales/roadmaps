@@ -235,7 +235,7 @@ afterEach(() => {
 })
 
 describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons, closed families and filter reasons", () => {
-  it("counts distinct roadmaps for an editor, renders 2C icons & solid swatches, names closed families by present reasons, and spells out reasons only in the changes filter", async () => {
+  it("counts distinct roadmaps for an editor, renders 2C icons & swatches, names closed families by present reasons, and spells out reasons only in the changes filter", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const roadmaps = s4Roadmaps(true)

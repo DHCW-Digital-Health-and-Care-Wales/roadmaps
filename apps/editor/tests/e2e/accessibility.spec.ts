@@ -18,6 +18,7 @@ import {
   openEditItemDialog,
 } from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
+import { fillCustomColour } from "./fixtures/family-colour"
 import { fieldOf } from "./fixtures/item-locators"
 import { scrollsSideways } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
@@ -886,7 +887,7 @@ for (const theme of THEMES) {
       await change.click()
       const form = page.getByRole("form", { name: "Change Single Record" })
       await form.getByRole("textbox", { name: "Name" }).fill("")
-      await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+      await fillCustomColour(form, "#00796b")
       await form.getByRole("button", { name: "Save changes" }).click()
       await expect(form.getByText("Enter a name")).toBeVisible()
       await expectAccessible()

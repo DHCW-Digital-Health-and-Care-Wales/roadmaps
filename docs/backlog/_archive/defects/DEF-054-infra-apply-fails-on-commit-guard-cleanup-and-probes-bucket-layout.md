@@ -100,8 +100,8 @@ and leave no destination or temp file behind).
   `commit-guard.sh`, `effective-org-policy.sh` and `fetch-config.sh` validate tokens and
   encode GCS paths identically.
 - **`GenerateIdToken` outcome** (2026-12-24): `dev-infra-apply` had no such denial in the 23
-  `infra-apply` builds from 00:00 to 12:00 UTC. `deploy-dev` and `policy-check` still do, on
-  every build: [DEF-080](../../defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md).
+  `infra-apply` builds from 00:00 to 12:00 UTC. `deploy-dev` and `policy-check` still did, on
+  every build, until [DEF-080](DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md).
 
 ### Scenario evidence
 

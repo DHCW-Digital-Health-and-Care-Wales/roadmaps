@@ -20,6 +20,7 @@ import {
 } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
 import { type Language, useLanguage } from "./fixtures/look"
+import { chooseFromMenu } from "./fixtures/moved-items"
 import {
   goToList,
   moreButton,
@@ -439,10 +440,7 @@ test.describe("editing a roadmap (STY-025)", () => {
     }
     await confirm()
     await confirmPublish(page)
-    await main
-      .getByRole("button", { name: "Move Card awaiting release", exact: true })
-      .click()
-    await page.getByRole("menuitem", { name: "To the top" }).click()
+    await chooseFromMenu(page, "Card awaiting release", "To the top")
     sheets.coLead("ProductA", "Card being explored", "Horizon", "Now")
 
     const dialog = await confirm()

@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+
 import { expectNoAxeViolations } from "./fixtures/axe"
 import { disconnectFromHeader } from "./fixtures/account-menu"
 import {
@@ -22,6 +24,7 @@ import { fieldOf } from "./fixtures/item-locators"
 import { scrollsSideways } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
 import { openMenu } from "./fixtures/menus"
+import { chooseFromMenu, moveButton } from "./fixtures/moved-items"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_SPREADSHEET_WITH_LISTS,
@@ -152,10 +155,7 @@ for (const theme of THEMES) {
       await page.goto("./#/roadmaps/producta")
       await connect(page)
       const main = page.getByRole("main")
-      await main
-        .getByRole("button", { name: "Move Minimal card", exact: true })
-        .click()
-      await page.getByRole("menuitem", { name: "Later", exact: true }).click()
+      await chooseFromMenu(page, "Minimal card", "Later")
       await expect(main.getByText("Moved from Now")).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -596,15 +596,11 @@ for (const theme of THEMES) {
       sheets.coLead("ProductA", "Minimal card", "Horizon", "Soon")
       await page.goto("./#/roadmaps/producta")
       await connect(page)
-      const main = page.getByRole("main")
-      await main
-        .getByRole("button", { name: "Move Discovery card", exact: true })
-        .click()
-      await expect(page.getByRole("menu")).toBeVisible()
+      const menu = await openMenu(moveButton(page, "Discovery card"))
       await expectNoAxeViolations(page, theme, { menuOpen: true })
 
-      await page.getByRole("menuitem", { name: "Recently delivered" }).click()
-      await expect(page.getByRole("menu")).toHaveCount(0)
+      await menu.getByRole("menuitem", { name: "Recently delivered" }).click()
+      await expect(menu).toHaveCount(0)
       await expectNoAxeViolations(page, theme)
     })
 
@@ -618,16 +614,11 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
       await publishOnce(page)
 
-      await main
-        .getByRole("button", {
-          name: "Move Card awaiting release",
-          exact: true,
-        })
-        .click()
-      await expect(page.getByRole("menu")).toContainText("In Now: 3 of 3")
+      const menu = await openMenu(moveButton(page, "Card awaiting release"))
+      await expect(menu).toContainText("In Now: 3 of 3")
       await expectNoAxeViolations(page, theme, { menuOpen: true })
 
-      await page.getByRole("menuitem", { name: "To the top" }).click()
+      await menu.getByRole("menuitem", { name: "To the top" }).click()
       await expect(
         main.getByRole("button", { name: "Undo order Now" }),
       ).toBeVisible()
@@ -651,7 +642,9 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { only: "[role=dialog]" })
     })
 
-    test("an item's organisations, tags and details: each field shut, open and changed, with its refusals and an Undo, then each changed card (STY-034, STY-037, STY-038, STY-039)", async ({
+    // One field a test, in this and the two below: a scan takes about a second, and more
+    // on a busy host, where the fifteen in one test neared its time limit.
+    test("an item's organisations: the field shut, open and changed, then the changed card (STY-034, STY-038)", async ({
       page,
       sheets,
     }) => {
@@ -665,7 +658,7 @@ for (const theme of THEMES) {
       await connect(page)
       const main = page.getByRole("main")
 
-      // Organisations: the field starts shut, the unknown one named (STY-038 S5, S7).
+      // The field starts shut, the unknown one named (STY-038 S5, S7).
       const organisations = await openEditItemDialog(page, "Minimal card")
       await expect(
         organisations.getByText(/CAVHB isn't recognised/),
@@ -684,8 +677,15 @@ for (const theme of THEMES) {
       await organisations.getByRole("button", { name: "Done" }).click()
       await expect(main.getByText("Cardiff and Vale, Powys")).toBeVisible()
       await expectNoAxeViolations(page, theme)
+    })
 
-      // Tags: shut, open, a rename, a removal with Undo, a refusal (STY-037).
+    test("an item's tags: the field shut, open, renaming one, removing one with its Undo and refusing one, then the changed card (STY-037)", async ({
+      page,
+    }) => {
+      await page.goto("./#/roadmaps/producta")
+      await connect(page)
+      const main = page.getByRole("main")
+
       const tags = await openEditItemDialog(page, "Longer-term idea")
       await expect(
         tags.getByRole("button", { name: "Change tags" }),
@@ -727,8 +727,15 @@ for (const theme of THEMES) {
       await tags.getByRole("button", { name: "Done" }).click()
       await expect(main.getByText("Service Z, zzz")).toBeVisible()
       await expectNoAxeViolations(page, theme)
+    })
 
-      // Details: shut, open, nested, a refusal, a removal with Undo (STY-039).
+    test("an item's details: the field shut, open, nested, refusing a move and removing one with its Undo, then the changed card (STY-039)", async ({
+      page,
+    }) => {
+      await page.goto("./#/roadmaps/producta")
+      await connect(page)
+      const main = page.getByRole("main")
+
       const details = await openEditItemDialog(
         page,
         "Earlier delivery this year",
@@ -846,50 +853,61 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("families and the other lists' tabs, a family's form, its confirmation, a conflict, then its outcome, on a desktop and a phone (STY-029, STY-248)", async ({
+    /** Scans the page on a desktop and, in the light theme, on a phone. */
+    const expectAccessibleAtBothWidths = async (page: Page) => {
+      await expectNoAxeViolations(page, theme)
+      // A phone's layout and reflow differ by no theme, so one run holds them.
+      if (theme !== "light") return
+      const desktop = page.viewportSize()
+      if (!desktop) throw new Error("No viewport")
+      await page.setViewportSize({ width: 375, height: 812 })
+      await expectNoAxeViolations(page, theme)
+      expect(await scrollsSideways(page)).toBe(false)
+      await page.setViewportSize(desktop)
+    }
+
+    test("families and the other lists' tabs, then the form to add a family, on a desktop and a phone (STY-029, STY-248)", async ({
       page,
       sheets,
     }) => {
       sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
-      const expectAccessible = async () => {
-        await expectNoAxeViolations(page, theme)
-        // A phone's layout and reflow differ by no theme, so one run holds them.
-        if (theme !== "light") return
-        const desktop = page.viewportSize()
-        if (!desktop) throw new Error("No viewport")
-        await page.setViewportSize({ width: 375, height: 812 })
-        await expectNoAxeViolations(page, theme)
-        expect(await scrollsSideways(page)).toBe(false)
-        await page.setViewportSize(desktop)
-      }
       await page.goto("./#/families")
       await connect(page)
       const main = page.getByRole("main")
-      const change = main.getByRole("button", { name: "Change Single Record" })
-      await expect(change).toBeVisible()
-      await expectAccessible()
+      await expect(
+        main.getByRole("button", { name: "Change Single Record" }),
+      ).toBeVisible()
+      await expectAccessibleAtBothWidths(page)
       for (const name of ["Categories", "Organisations", "Families"]) {
         await main.getByRole("tab", { name }).click()
         await expect(
           main.getByRole("heading", { level: 2, name }),
         ).toBeVisible()
-        if (name !== "Families") await expectAccessible()
+        if (name !== "Families") await expectAccessibleAtBothWidths(page)
       }
 
       await main.getByRole("button", { name: "Add a family" }).click()
       await expect(
         page.getByRole("form", { name: "Add a family" }).getByLabel("Name"),
       ).toBeFocused()
-      await expectAccessible()
-      await escapeFrom(page.getByRole("dialog"))
+      await expectAccessibleAtBothWidths(page)
+    })
 
-      await change.click()
+    test("changing a family: its form refused, its confirmation, a conflict, then its outcome, on a desktop and a phone (STY-029)", async ({
+      page,
+      sheets,
+    }) => {
+      sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
+      await page.goto("./#/families")
+      await connect(page)
+      const main = page.getByRole("main")
+      await main.getByRole("button", { name: "Change Single Record" }).click()
       const form = page.getByRole("form", { name: "Change Single Record" })
       await form.getByRole("textbox", { name: "Name" }).fill("")
       await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
       await form.getByRole("button", { name: "Save changes" }).click()
       await expect(form.getByText("Enter a name")).toBeVisible()
-      await expectAccessible()
+      await expectAccessibleAtBothWidths(page)
 
       await form
         .getByRole("textbox", { name: "Name" })
@@ -897,18 +915,18 @@ for (const theme of THEMES) {
       await form.getByRole("button", { name: "Save changes" }).click()
       const confirm = page.getByRole("button", { name: "Change family" })
       await expect(confirm).toBeVisible()
-      await expectAccessible()
+      await expectAccessibleAtBothWidths(page)
 
       sheets.coLead("Families", "fc29g5b9", "Colour", "#7b2d8e")
       await confirm.click()
       await page.getByRole("button", { name: "Keep mine Colour" }).focus()
-      await expectAccessible()
+      await expectAccessibleAtBothWidths(page)
 
       await page.getByRole("button", { name: "Keep mine Colour" }).click()
       await form.getByRole("button", { name: "Save changes" }).click()
       await confirm.click()
       await expect(main.getByRole("status")).toBeFocused()
-      await expectAccessible()
+      await expectAccessibleAtBothWidths(page)
     })
 
     test("adding a roadmap: the dialog open, refused, failed and expired, then the new roadmap's notice (STY-041)", async ({

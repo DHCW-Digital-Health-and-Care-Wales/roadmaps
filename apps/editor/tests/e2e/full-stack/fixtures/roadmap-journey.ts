@@ -1,11 +1,12 @@
 import type { Locator, Page } from "@playwright/test"
 
 import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
+import { openMenu } from "../../fixtures/menus"
 import { roadmapFacts } from "../../fixtures/product-details"
 import { expect } from "./test"
 
 // What the full-stack specs do on a roadmap's page beside the shared helpers in
-// `tests/e2e/fixtures/` that load no Sheets fake (`form-dialogs.ts`,
+// `tests/e2e/fixtures/` that load no Sheets fake (`form-dialogs.ts`, `menus.ts`,
 // `product-details.ts`, `item-locators.ts`, `published-state.ts`): its items' quick add
 // and moves, and sending its changes.
 
@@ -62,9 +63,9 @@ export async function move(
     exact: true,
   })
   await expect(button).not.toHaveAttribute("aria-disabled", "true")
-  await button.click()
-  await page.getByRole("menuitem", { name: choice, exact: true }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
+  const menu = await openMenu(button)
+  await menu.getByRole("menuitem", { name: choice, exact: true }).click()
+  await expect(menu).toBeHidden()
 }
 
 /** Ticks "Mark as updated today" in the save dialog `dialog`. */

@@ -23,7 +23,11 @@ export async function expectNoAxeViolations(
   } = {},
 ) {
   await expectTheme(page, theme)
-  let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
+  let builder = new AxeBuilder({ page })
+    // Every rule still runs. Only the violations are read, so the scan spends no time
+    // writing out the hundreds of elements that pass.
+    .options({ resultTypes: ["violations"] })
+    .withTags(WCAG_TAGS)
   if (only) builder = builder.include(only)
   if (menuOpen) builder = builder.exclude("[data-base-ui-focus-guard]")
   const { violations } = await builder.analyze()

@@ -31,6 +31,9 @@ export default defineConfig({
     // element added to a screen would still match the committed snapshot.
     toMatchAriaSnapshot: { children: "deep-equal" },
   },
+  // None locally, in any of the editor's suites: a race a retry passes still exits 0, so
+  // it would go unseen. For a whole suite on a busy host pass `--retries=1`, which lists
+  // such a test as flaky, with its error.
   retries: ci ? 2 : 0,
   reporter: ci
     ? [["github"], ["list"], ["html", { open: "never" }]]

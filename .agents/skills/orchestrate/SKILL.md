@@ -66,9 +66,10 @@ State these policies, using the user's instructions where supplied:
   (the orchestration retro's edits to agent instructions, investigating a
   hard failure) to a delegated agent on the delivery agent lane. Reviews run
   in the delegation reference's lanes, with correctness at least as strong as
-  the delivery agent. Report unavailable selections rather than substituting. A
-  user's model instruction covers the items it named: copy its words into the
-  handoff, and an item added later takes its lane unless the user extends it.
+  the delivery agent. When a lane's model is unavailable, follow
+  `.agents/lanes.md`. A user's model instruction covers the items it named:
+  copy its words into the handoff, and an item added later takes its lane
+  unless the user extends it.
 - **Batching**: unrelated small defects or chores may share one agent/PR with
   separate test-then-fix commits. An item closing several defects, changing a
   domain port or touching `.github/workflows/` runs separately.
@@ -128,9 +129,11 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    save its ID in `run-handoff.md`. Set one for every child, whatever
    earlier items' notifications did: a final hand-back's notification can
    go missing after the child's interim ones arrived. After independent
-   work is exhausted, end the turn; the child's completion resumes this
-   session. A yielded turn with live descendants is not a completed item;
-   use no other polling, sleep loops or timeout workarounds.
+   work is exhausted and the child has passed the start check
+   (`.agents/lanes.md`, _Check that each worker started_), end the turn; the
+   child's completion resumes this session. A yielded turn with live
+   descendants is not a completed item; use no other polling, sleep loops or
+   timeout workarounds.
    - On a fallback wake or an interim completion, ask the user each
      `owner-question` in the progress log that `run-handoff.md` does not list
      as asked, then list it there with the time, and later the answer. Send

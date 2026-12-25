@@ -101,7 +101,8 @@ notifications, use this lifecycle at every nesting level:
    a reviewer reads them beside the pinned diff, so a fix, or a break made to
    red-check a test, is what it reviews. A child receives its brief, not your history.
 2. Save each worker's task identifier, link, assigned lane, model and pinned
-   head in the task handoff. Follow any instructions the tool returns.
+   head in the task handoff. Follow any instructions the tool returns, except one
+   against step 3's start check.
 3. After independent work is exhausted and each worker has passed the start check
    (`.agents/lanes.md`, _Check that each worker started_), save pending tasks and
    end the turn; completion wakes the direct parent, including a delivery agent
@@ -120,16 +121,16 @@ notifications, use this lifecycle at every nesting level:
    sets is not unread. On a usage limit, reported or found by the start check,
    follow `.agents/lanes.md` (_When a lane's model is unavailable_); for any
    other worker, or when no provider can take the lane, save its reset time (or
-   unknown), pending tasks and next action. Once the worker is terminal, resume it by messaging it where
-   the runtime can, since it keeps its context; a message the limit still
-   refuses is sent again after the reset. Replace the worker from that handoff
-   only when the runtime cannot message it. Completion grants no approval
-   rights.
+   unknown), pending tasks and next action. Once a worker that had started is
+   terminal, resume it by messaging it where the runtime can, since it keeps
+   its context; a message the limit still refuses is sent again after the
+   reset. Replace the worker from that handoff only when the runtime cannot
+   message it. Completion grants no approval rights.
 
 Without asynchronous delegation, run reviewers in the foreground and wait for
 them. Never poll a running delegate, sleep, or set scheduled check-ins as a
-workaround for a missing notification. Neither the one start check nor the
-fallback wake `orchestrate` defines is a check-in: the wake guards one stalled
+workaround for a missing notification, apart from the one start check. The
+fallback wake `orchestrate` defines is not a check-in: it guards one stalled
 wait and is removed once that wait ends.
 
 A worker is **terminal** only when the runtime's status for its task shows it

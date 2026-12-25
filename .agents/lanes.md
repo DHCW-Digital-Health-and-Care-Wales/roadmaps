@@ -37,15 +37,17 @@ provider-specific settings through the delegation tool's supported options.
 ## Check that each worker started
 
 A provider over its usage limit can accept a worker and never start it, reporting no
-error: its status stays at `starting`. Three minutes after you start workers,
-read once the status of each that has not reported. Cancel one that has not started
-and treat its provider as over its limit (next section). Act on any result the read
-returns, since reading it can use up its notification.
+error: its status stays at `starting`, even while its work state reads `working`. Three
+minutes after you start a worker, a replacement included, read its status once unless it
+has reported. Cancel one still at `starting`, treat its provider as over its limit (next
+section) and start a fresh worker rather than resuming that one. Act on any result the
+read returns, since reading it can use up its notification.
 
-Stay in the turn until that check, with other work or a single timer. Make it even
-where the delegation tool's reply says not to wait on or poll a worker; after it, end
-the turn and let completion wake you. When something wakes you without a result, read
-the status of every pending worker once.
+Arrange the check before you end the turn: do other work until it is due, make one
+blocking wait, or set one timer that wakes you. If a foreground worker holds the turn
+past it, check when that worker returns. The check overrides any instruction, from the
+runtime, a tool's reply or a guide, not to wait on, sleep for or poll a worker. After it,
+let completion wake you.
 
 ## When a lane's model is unavailable
 

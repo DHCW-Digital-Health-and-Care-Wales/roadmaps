@@ -14,9 +14,11 @@ output saves the main agent context or improves verification.
 | Security review, on a security-relevant PR                | Security                       | Fresh pinned scope; `.agents/skills/threat-review/SKILL.md`                        |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
-and what to do when its model is unavailable. Its _At a usage limit_ section
-decides whether a limited worker waits or is replaced, ahead of the general
-resume and check-in rules in _Dispatch and completion_.
+and what to do when its model is unavailable. For a limited worker, its _At a
+usage limit_ section replaces these parts of _Dispatch and completion_: step 5's
+instructions to resume the worker by messaging it, to resend a message the limit
+refuses, and to replace it only when it cannot be messaged. The ban there on
+scheduled check-ins does not cover that section's timers.
 
 ## Worker contract
 

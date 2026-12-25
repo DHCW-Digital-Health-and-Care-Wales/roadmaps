@@ -143,15 +143,18 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
      record-only commit to the item's PR while it is open; once it is
      merged, name the answer in the item's retrospective brief, and that
      PR adds the entry.
+   - If the child is at a usage limit without its final hand-back, follow
+     `.agents/lanes.md` (_At a usage limit_) at once, ahead of the bullets
+     below. It may report `failed`, or wait for its reset, without being
+     terminal.
    - On a fallback wake or an interim completion, read the child's handoff
      record and the progress log. If they record its final hand-back (the
      reviewed PR or a blocker), read its result and continue from item 3.
      Otherwise read the child's status from the runtime: a child terminal
      (`delegation.md`) without that hand-back has stalled, since no
      completion will wake it, so message it to continue from its handoff
-     where the runtime can, else replace it from there; at a usage limit,
-     `.agents/lanes.md` decides instead. Then end the turn; the next wake
-     checks again.
+     where the runtime can, else replace it from there. Then end the turn;
+     the next wake checks again.
    - Delete the fallback wake once the child's final hand-back reaches this
      session by either path. A yield's interim completion keeps it running.
    - On a completion that reports the child failed, read its status from the
@@ -219,13 +222,13 @@ the invocation authorizes the launch (step 1's session-handoff policy):
    evidence separately at `<run-folder>/reports/orchestrator-<ITEM>.md` and
    save that report path in the handoff so the final orchestrator can read it
    without relying on updates to the next item's state.
-2. Finish the current item's child work and remove its PR watches and fallback
-   wake. A retrospective or wording recheck listed as unfinished keeps running,
-   with its wake, in a checkout of its own; stop one that uses this checkout.
-   Verify the checkout is clean on the intended base (the default branch, or
-   the prerequisite's branch for a stacked dependant); carry other unresolved
-   work as a blocker rather than launching a duplicate delivery. Withhold the
-   launch if the queue is blocked, finished or stopped.
+2. Finish the current item's child work, except a retrospective or wording
+   recheck, which you stop and list (`.agents/lanes.md`, _Keep the queue
+   moving_), and remove its PR watches and fallback wake. Verify the checkout
+   is clean on the intended base (the default branch, or the prerequisite's
+   branch for a stacked dependant); carry other unresolved work as a blocker
+   rather than launching a duplicate delivery. Withhold the launch if the
+   queue is blocked, finished or stopped.
 3. Start the new top-level session bound to the same checkout and designated
    branch, titled with the next item's ID/title, with the message
    `/orchestrate resume <absolute run-handoff path>`. Set its model and

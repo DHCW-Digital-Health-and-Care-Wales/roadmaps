@@ -560,8 +560,8 @@ importers:
   packages/design-tokens:
     devDependencies:
       dhcw-design-system:
-        specifier: 1.8.0
-        version: 1.8.0
+        specifier: 1.9.0
+        version: 1.9.0
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
@@ -2424,8 +2424,8 @@ packages:
   devtools-protocol@0.0.1766765:
     resolution: {integrity: sha512-WSFivu4hU2A9JoLVD3xjGxP/uEqvj4LPx8bRworwGs+ciVcpHibtTAZ8kEigvxWvJ5Uc8uRIW7pKqUZGXNO8wQ==}
 
-  dhcw-design-system@1.8.0:
-    resolution: {integrity: sha512-d/vxMAjwhygi0SUn7y/LFpr3IsrOF68ijIQ2QDRIF1TPljZtqMW45gou3WOKHb2C6gCnhd+3YR8ToD6K0cV2uw==}
+  dhcw-design-system@1.9.0:
+    resolution: {integrity: sha512-JKzo65XA19SAR8sRRNGjC2OBC5qTfS5svplKO5en5iCPE4HArifL3o+Lz3JOV8KxYwYuR7YZ2QEts7DFt5DEuA==}
 
   diff@9.0.0:
     resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
@@ -6106,7 +6106,7 @@ snapshots:
 
   devtools-protocol@0.0.1766765: {}
 
-  dhcw-design-system@1.8.0: {}
+  dhcw-design-system@1.9.0: {}
 
   diff@9.0.0: {}
 

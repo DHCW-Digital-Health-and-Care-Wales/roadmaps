@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-24, STY-272)
+- Date: 2026-11-21 (last amended 2026-12-25)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY-272 amendments, Pre-launch migration amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -52,7 +52,7 @@ _Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY
   closed `STY-120` D7), `404 request.not_found` on unknown/malformed slugs (malformed
   pre-DB), empty `200` `roadmaps: []`.
 - **Migrations and roles**: upgrade-only `0001_<slug>` Alembic runs as `roadmaps_owner`
-  before serving (backward-compatible but for `0027`, pre-launch; explicit grants, CI checks). `bootstrap.sql`
+  before serving (backward-compatible once production data exists; explicit grants, CI checks). `bootstrap.sql`
   (pre-migration; re-run for `STY-166`) revokes `PUBLIC` `TEMPORARY`/routine `EXECUTE`;
   10 no-login roles (owner, 5 exclusive callers, 4 definers incl.
   `roadmaps_scratch_definer`). `/ready` checks revision, least-privilege role
@@ -662,6 +662,24 @@ _DEF-065 amendments_ above, they hold; the rest stands.
   revision alone.
 - **An organisation's `abbreviation` and `shortName` are `{en, cy}`** in the tenant API and
   the public read, `abbreviation` being `null` when there is none. `code` is gone from both.
+
+### Pre-launch migration amendments
+
+From the owner's answer that API mode holds no production data yet (2026-12-25), accepted by
+merging the pull request that added this section. It widens the waiver in _STY-272
+amendments_ above, given for one revision alone, to every revision until that data exists.
+Where these bullets refine _STY-091 amendments_, they hold; the rest stands.
+
+- **Until API mode holds production data, a revision need not stay compatible with the
+  version before it,** nor convert the values it replaces. A change takes its final shape
+  in one step, not by expanding and later contracting. The version before it may fail while
+  a deploy migrates, and the deploy cannot roll back past such a revision, so its docstring
+  says that it breaks compatibility.
+- **A merged revision still never changes, and each runs on a database that holds rows:**
+  developers' databases are already at an earlier one, and `pre-prod`'s will be from
+  `STY-258`'s first migration.
+- **`STY-122` ends this** before it creates the `dhcw` tenant, the first data that must last.
+  From then on every revision is compatible with the version before it.
 
 ## Consequences
 

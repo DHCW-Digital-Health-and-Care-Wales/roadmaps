@@ -34,6 +34,10 @@ public through it. The data source's format is a contract with the public site: 
 what is written, or how, is stated in its record and its PR (`README.md`, _What the editor
 writes_).
 
+API mode holds no production data until the `dhcw` tenant is created (ADR-017, _Pre-launch
+migration amendments_), so until then propose the clean design there, with no data
+migration, backwards compatibility or staged rollout. The contract above still holds.
+
 | Area                                         | Its guide                                                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                           |

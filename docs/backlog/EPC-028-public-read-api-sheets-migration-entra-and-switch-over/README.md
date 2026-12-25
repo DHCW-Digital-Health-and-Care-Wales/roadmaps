@@ -100,11 +100,13 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    linked account holds two identities (moved from `STY-122`, where Phase 1 Google-only
    users hold a single identity and only last-identity refusal is exercised), step-up
    amendment to ADR-018, and cut-over revoking Google sessions and disabling Google sign-in.
-4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
-   independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`
-   `STY-121`), provision and run the temporary `roadmaps-import-sheets` Cloud Run Job under
-   the migration SA (settling live fetch vs archived CSV export, egress, and `TM-57`/`TM-58`
-   argument-control and execution attribution); switch the
+4. **Assurance, switch-over and cleanup**: confirm `STY-122` ended the no-production-data
+   rule (ADR-017 _Pre-launch migration amendments_) before importing any real data;
+   close DHCW cyber threat-model review and independent penetration test; once
+   `pre-prod`/`prod` Cloud SQL exists (`EPC-023` `STY-121`), provision and run the
+   temporary `roadmaps-import-sheets` Cloud Run Job under the migration SA (settling live
+   fetch vs archived CSV export, egress, and `TM-57`/`TM-58` argument-control and execution
+   attribution); switch the
    deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,

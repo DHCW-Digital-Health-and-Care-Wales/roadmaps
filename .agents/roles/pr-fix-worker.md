@@ -1,7 +1,7 @@
 # PR fix worker
 
-Investigate or fix actionable findings on a PR being babysat. The top-level
-session owns PR monitoring, notifications and readiness decisions.
+Investigate or fix a PR's failing CI or, when it is babysat, other findings.
+The top-level session owns PR monitoring, notifications and readiness decisions.
 
 Handle only the investigation or fix in your brief. Read its handoff and
 verify the PR's expected head before editing. If the head changed, stop and

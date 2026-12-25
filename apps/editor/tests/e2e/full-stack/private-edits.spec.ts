@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem, openEditItemDialog } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { scrollsSideways } from "../fixtures/layout"
+import { switchLanguage } from "../fixtures/look"
 import {
   editStatus,
   main,
@@ -11,7 +12,7 @@ import {
   typeTag,
 } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
-import { accountTrigger, CARYS, expect, test } from "./fixtures/test"
+import { CARYS, expect, test } from "./fixtures/test"
 
 test("syncs private edits live, hydrates dormant edits and private tags across reload with zero POST /tags, and deletes server scratch on Discard (STY-186 S1, S2, S4)", async ({
   page,
@@ -149,8 +150,7 @@ test("stale second-tab 409 enters 1A3 inline hold, passes axe light/dark and 375
   await expectNoAxeViolations(tabB, "dark")
 
   // Welsh locale at 375px phone viewport with zero horizontal scroll.
-  await tabB.getByRole("button", { name: "Language English" }).click()
-  await tabB.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(tabB, "cy")
   await tabB.setViewportSize({ width: 375, height: 812 })
   await expect(
     conflictAlert.getByRole("button", { name: "Llwytho'r diweddaraf" }),
@@ -200,8 +200,7 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   await expect(
     main(page).getByText(/Saved privately · \d{2}:\d{2}/),
   ).toBeVisible()
-  await accountTrigger(page).click()
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await chooseFromAccountMenu(page, "Sign out")
   await expect(page.getByRole("alertdialog")).toHaveCount(0)
   await expect(page).toHaveURL(/#\/sign-in/)
 
@@ -237,8 +236,7 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   expect(page.isClosed()).toBe(false)
 
   // Sign out warns about the unsynced roadmap, with clean axe and 375px Welsh reflow.
-  await accountTrigger(page).click()
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await chooseFromAccountMenu(page, "Sign out")
   const dialog = page.getByRole("alertdialog", {
     name: "Discard unsynced edits and sign out?",
   })
@@ -253,14 +251,9 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   await dialog.getByRole("button", { name: "Cancel" }).click()
   await expect(dialog).toBeHidden()
 
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /^Cyfrif/ })
-    .click()
-  await page.getByRole("menuitem", { name: "Allgofnodi", exact: true }).click()
+  await chooseFromAccountMenu(page, "Allgofnodi", "cy")
 
   const welshDialog = page.getByRole("alertdialog", {
     name: "Taflu golygiadau heb eu cysoni ac allgofnodi?",

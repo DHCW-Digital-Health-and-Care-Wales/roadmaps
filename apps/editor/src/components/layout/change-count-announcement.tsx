@@ -36,7 +36,7 @@ export function ChangeCountAnnouncement({
   // number would be read again without a count change.
   const [said, setSaid] = useState<AnnouncementState | null>(null)
 
-  const sameScope = said !== null && said.scope === scope
+  const sameScope = said?.scope === scope
   if (!sameScope) {
     if (count !== undefined) {
       // First confirmed count in this scope establishes the baseline silently so reloads

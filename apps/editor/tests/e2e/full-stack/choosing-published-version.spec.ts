@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test"
 import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
+import { switchLanguage } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import { openAssignedLeads, unassignLead } from "./fixtures/assigned-leads"
 import { createInvitationLink } from "./fixtures/invite"
 import { readPublicRoadmaps } from "./fixtures/public-read"
@@ -299,8 +301,7 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
   await expect(titlesUnder(page, "Next")).toHaveText([privateEdit])
 
   // Welsh (cy) 375px phone reflow on PublishVersionDialog and UnpublishRoadmapDialog as Iwan.
-  await otherPage.getByRole("button", { name: "Language English" }).click()
-  await otherPage.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(otherPage, "cy")
   await otherPage.setViewportSize({ width: 375, height: 812 })
   await backToTop(otherPage)
 
@@ -331,10 +332,10 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
     .click()
 
   await backToTop(otherPage)
-  await main(otherPage)
-    .getByRole("button", { name: "Mwy", exact: true })
-    .click()
-  await otherPage
+  const cyMore = await openMenu(
+    main(otherPage).getByRole("button", { name: "Mwy", exact: true }),
+  )
+  await cyMore
     .getByRole("menuitem", { name: "Dad-gyhoeddi'r map trywydd" })
     .click()
   const cyUnpublishDialog = otherPage.getByRole("dialog", {

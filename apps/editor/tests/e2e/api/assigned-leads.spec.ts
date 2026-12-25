@@ -1,11 +1,23 @@
+import type { Locator, Page } from "@playwright/test"
+
 import { scrollsSideways } from "../fixtures/layout"
-import { useLanguage } from "../fixtures/look"
+import { switchLanguage, useLanguage } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import { expect, test } from "./fixtures/test"
 import { leaveUnsyncedEdit } from "./fixtures/unsynced-edit"
 
 // STY-168, STY-198: a roadmap's Assigned leads panel, a bottom sheet on a phone, and its
 // Unassign myself question (with and without private edits), in Cymraeg, whose copy is
 // the longer, fit 375px with no sideways scroll. What they show is held by the page tests.
+
+/** Opens the panel from More, in Welsh. */
+async function openWelshPanel(page: Page): Promise<Locator> {
+  const more = await openMenu(
+    page.getByRole("main").getByRole("button", { name: "Mwy", exact: true }),
+  )
+  await more.getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }).click()
+  return page.getByRole("dialog", { name: "Arweinwyr penodedig" })
+}
 
 test("the Welsh Assigned leads panel and its Unassign myself question reflow at 375px", async ({
   page,
@@ -19,9 +31,7 @@ test("the Welsh Assigned leads panel and its Unassign myself question reflow at 
   await expect(main.getByText(/Arweinwyr penodedig:/)).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 
-  await main.getByRole("button", { name: "Mwy", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }).click()
-  const panel = page.getByRole("dialog", { name: "Arweinwyr penodedig" })
+  const panel = await openWelshPanel(page)
   await expect(
     panel.getByText("Mae pob arweinydd cynnyrch wedi'i neilltuo'n barod."),
   ).toBeVisible()
@@ -44,15 +54,9 @@ test("the Welsh Unassign myself question with private edits fits 375px without c
   api.signIn()
   await leaveUnsyncedEdit(page)
 
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: "Mwy", exact: true })
-    .click()
-  await page.getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }).click()
-  const panel = page.getByRole("dialog", { name: "Arweinwyr penodedig" })
+  const panel = await openWelshPanel(page)
   await panel.getByRole("button", { name: "Dad-neilltuo fy hun" }).click()
 
   const question = page.getByRole("alertdialog")

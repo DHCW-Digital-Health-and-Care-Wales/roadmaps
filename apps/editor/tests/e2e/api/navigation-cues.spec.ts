@@ -1,11 +1,17 @@
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { tabTo } from "../fixtures/keyboard"
 import { scrollsSideways } from "../fixtures/layout"
-import { focusColours, indicatorOf, useLanguage } from "../fixtures/look"
+import {
+  focusColours,
+  indicatorOf,
+  tokenColour,
+  useLanguage,
+  useTheme,
+} from "../fixtures/look"
 import type { FakeApi } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
-// STY-219: real-browser checks jsdom cannot prove — solid swatch computed styles, yellow
+// STY-219: real-browser checks jsdom cannot prove — outlined swatch computed styles, yellow
 // focus fill with dark marks, folded rail hover tooltip and focus on open, scrolled sticky
 // phone Menu trigger, and Welsh reflow across 1024 px and 375 px viewports. Icon alignment
 // is cosmetic and not asserted (`apps/editor/tests/e2e/AGENTS.md`); the PR's before/after
@@ -24,11 +30,13 @@ function seedCues(api: FakeApi) {
   api.draftAhead("service-2")
 }
 
-test("draws solid navigation colour bars with no outline ring and keeps narrowed layout free of sideways scroll (2C1, 2C3, 2C5D)", async ({
+test("outlines the navigation's colour bars and keeps narrowed layout free of sideways scroll (2C1, 2C3, STY-277 S6)", async ({
   page,
   api,
 }) => {
   seedCues(api)
+  // In the light theme the page's own border colour is the same, so couldn't be told apart.
+  await useTheme(page, "dark")
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto("./#/dhcw/")
 
@@ -41,15 +49,12 @@ test("draws solid navigation colour bars with no outline ring and keeps narrowed
   })
   await expect(bothLink).toBeVisible()
 
-  // Navigation family colour bars are solid with no outline ring (2C5D).
-  const swatchStyle = await bothLink
+  // Family colour bars are outlined, so a dark one shows on navy (STY-277 S6).
+  const outline = await tokenColour(page, "--header-border")
+  const shadow = await bothLink
     .locator("[data-slot=roadmap-swatch]")
-    .evaluate((el) => {
-      const style = getComputedStyle(el)
-      return { boxShadow: style.boxShadow, borderWidth: style.borderWidth }
-    })
-  expect(swatchStyle.boxShadow).toBe("none")
-  expect(swatchStyle.borderWidth).toBe("0px")
+    .evaluate((swatch) => getComputedStyle(swatch).boxShadow)
+  expect(shadow).toContain(`${outline} 0px 0px 0px 1px inset`)
 
   // Narrowed filter bar and wrapped reasons stay inside the sidebar without sideways scroll.
   await countButton.click()

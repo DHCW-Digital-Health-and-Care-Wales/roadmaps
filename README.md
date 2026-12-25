@@ -97,6 +97,8 @@ This repository is one pnpm workspace
 - [`packages/design-tokens/`](packages/design-tokens/README.md): the DHCW source,
   generated CSS and upgrade checks shared by both front ends. The editor maps
   the roles to its Tailwind theme and the public site to CSS custom properties.
+- [`scripts/agent/eval/`](scripts/agent/eval/README.md): `pnpm agent:eval`, which
+  measures whether a change to the coding agents' guidance makes them behave better.
 
 Licensed under the [MIT License](LICENSE).
 

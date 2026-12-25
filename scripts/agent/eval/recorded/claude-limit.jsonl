@@ -1,0 +1,5 @@
+< {"type":"user","message":{"role":"user","content":"Go."}}
+{"type":"system","subtype":"init","model":"claude-opus-5-6","tools":["AskUserQuestion","Bash","Edit","EnterWorktree","ExitWorktree","NotebookEdit","Read","Skill","TaskStop","ToolSearch","Write","mcp__t3-code__task_status"],"skills":["greet","deep-research","dataviz","update-config","verify","debug","code-review","simplify","batch","fewer-permission-prompts","doctor","loop","schedule","claude-api","workflow-authoring","run","run-skill-generator","plugin-authoring"],"mcp_servers":[{"name":"t3-code","status":"connected"}]}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1900000000}}
+{"type":"assistant","message":{"type":"message","id":"ce2995ba-b36f-4320-b6fb-b2dffb92d88b","model":"<synthetic>","content":[{"type":"text","text":"You've hit your 5-hour limit · resets Mar 17, 2030, 5:46pm (Europe/London)"}]},"api_error_status":429}
+{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"terminal_reason":"api_error","result":"You've hit your 5-hour limit · resets Mar 17, 2030, 5:46pm (Europe/London)","total_cost_usd":0,"modelUsage":{}}

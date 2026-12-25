@@ -1,0 +1,17 @@
+< {"type":"user","message":{"role":"user","content":"Go."}}
+{"type":"system","subtype":"init","model":"claude-opus-5-6","tools":["AskUserQuestion","Bash","Edit","EnterWorktree","ExitWorktree","NotebookEdit","Read","Skill","TaskStop","ToolSearch","Write","mcp__t3-code__task_status"],"skills":["greet","deep-research","dataviz","update-config","verify","debug","code-review","simplify","batch","fewer-permission-prompts","doctor","loop","schedule","claude-api","workflow-authoring","run","run-skill-generator","plugin-authoring"],"mcp_servers":[{"name":"t3-code","status":"connected"}]}
+{"type":"assistant","message":{"type":"message","id":"msg_1","model":"claude-opus-5-6","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"echo one"}}]}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}
+{"type":"user"}
+{"type":"assistant","message":{"type":"message","id":"msg_2","model":"claude-opus-5-6","content":[{"type":"tool_use","id":"toolu_2","name":"AskUserQuestion","input":{"questions":[{"question":"Which?"}]}}]}}
+{"type":"control_request","request_id":"640cce8d-12f1-4fa9-a1ad-9c245067b88a","request":{"subtype":"can_use_tool","input":{"questions":[{"question":"Which?"}]},"tool_name":"AskUserQuestion"}}
+< {"type":"control_response","response":{"subtype":"success","request_id":"640cce8d-12f1-4fa9-a1ad-9c245067b88a","response":{"behavior":"deny","message":"The user did not answer."}}}
+{"type":"user"}
+{"type":"assistant","message":{"type":"message","id":"msg_3","model":"claude-opus-5-6","content":[{"type":"tool_use","id":"toolu_3","name":"mcp__t3-code__task_status","input":{}}]}}
+{"type":"user"}
+{"type":"assistant","message":{"type":"message","id":"msg_4","model":"claude-opus-5-6","content":[{"type":"text","text":"The first."}]}}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"terminal_reason":"completed","result":"The first.","total_cost_usd":0.024,"modelUsage":{"claude-opus-5-6":{"inputTokens":4000,"outputTokens":400,"cacheReadInputTokens":0,"cacheCreationInputTokens":0}}}
+< {"type":"user","message":{"role":"user","content":"Go on."}}
+{"type":"system","subtype":"init","model":"claude-opus-5-6","tools":["AskUserQuestion","Bash","Edit","EnterWorktree","ExitWorktree","NotebookEdit","Read","Skill","TaskStop","ToolSearch","Write","mcp__t3-code__task_status"],"skills":["greet","deep-research","dataviz","update-config","verify","debug","code-review","simplify","batch","fewer-permission-prompts","doctor","loop","schedule","claude-api","workflow-authoring","run","run-skill-generator","plugin-authoring"],"mcp_servers":[{"name":"t3-code","status":"connected"}]}
+{"type":"assistant","message":{"type":"message","id":"msg_5","model":"claude-opus-5-6","content":[{"type":"text","text":"The second."}]}}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"terminal_reason":"completed","result":"The second.","total_cost_usd":0.03,"modelUsage":{"claude-opus-5-6":{"inputTokens":5000,"outputTokens":500,"cacheReadInputTokens":0,"cacheCreationInputTokens":0}}}

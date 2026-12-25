@@ -1,7 +1,9 @@
 # Babysit a PR to green, then merge
 
 Read this only when the user asked for a PR to be babysat or merged
-(`../SKILL.md`, _PR policy_).
+(`../SKILL.md`, _PR policy_), or to follow a PR's CI. To follow CI alone, act
+only on failed checks and skip _Merge_ and the Done conditions: remove the watch
+once every check has reported.
 
 Babysitting begins once a real PR is confirmed. Record its URL, branch, current
 head, UTC start and the user's merge instruction in the task handoff. It ends
@@ -61,10 +63,9 @@ watch a PR.
 3. If required work still waits on checks or reviews and the runtime can
    notify you of PR events, register for them and end the turn; on
    notification, reconcile the current head and act per the sections below.
-   Without PR notifications, a top-level session the user asked to babysit
-   or merge may wait once per head with a bounded CLI wait,
-   `timeout <seconds> gh pr checks <n> --watch --fail-fast` (`gtimeout` on
-   macOS), the bound within its command time limit, then reconcile as on a
+   Without PR notifications, a top-level session may wait once per head with a
+   bounded CLI wait, `timeout <seconds> gh pr checks <n> --watch` (`gtimeout`
+   on macOS), the bound within its command time limit, then reconcile as on a
    notification. A wait that ends at once with no checks reported leaves the
    head pending and may be repeated once, after the head's CI run exists
    (_Read current PR state_). When checks are still pending after that wait,

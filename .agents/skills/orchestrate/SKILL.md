@@ -10,10 +10,9 @@ You own the queue, briefs, progress reporting and integration. Each item has
 one fresh delivery agent following `.agents/skills/implement-story/SKILL.md`.
 Read `.agents/skills/implement-story/references/delegation.md` before
 dispatching workers, and
-`.agents/skills/implement-story/references/pr-watch.md` before handling a PR
-when the user authorized babysitting or merging. Every PR follows the PR
-policy in `.agents/skills/implement-story/SKILL.md` (stop policies govern
-primary and retrospective PRs alike).
+`.agents/skills/implement-story/references/pr-watch.md` before handling a PR.
+Every PR follows the PR policy in `.agents/skills/implement-story/SKILL.md`
+(stop policies govern primary and retrospective PRs alike).
 
 ## 1. Establish or resume the queue
 
@@ -167,10 +166,11 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    If the runtime can link a PR to the session, link every PR created, taken
    over or pushed to right after the write, per the PR reference; children
    link their own PR writes too.
-4. By default the item's PR stays open for the owner: report it ready for
-   review and record its URL and head. Only when the user authorized
-   babysitting or merging does the top-level orchestrator own PR event
-   triage, readiness decisions and merge (implement-story step 5): handle
+4. By default the item's PR stays open for the owner: the top-level
+   orchestrator follows its CI until it reports (implement-story step 5), then
+   reports it ready for review and records its URL and head. Only when the user
+   authorized babysitting or merging does it also own reviews, comments,
+   conflicts, readiness decisions and merge. In either case, handle
    routine status updates directly; delegate substantive investigation/fixes
    with `pr-watch.md`'s bounded handoff, giving each fix worker the fallback
    wake of item 2. Forward actionable evidence, not every notification.
@@ -260,9 +260,8 @@ For each item report:
 - delivery/reviewer identity and model, measured duration, tokens and cost
   when available, with absent usage marked partial;
 - the delivery's elapsed time and stage timings, from the progress log's and
-  the PR's timestamps, review rounds, findings fixed or excepted, and, where
-  the PR was babysat, CI wait and fix pushes, including findings first caught
-  by CI or bots.
+  the PR's timestamps, review rounds, findings fixed or excepted, CI wait
+  and fix pushes, including findings first caught by CI or bots.
 
 Update and prune `brief-common.md` (`references/brief.md`) before the next item
 starts. Update `run-handoff.md` with queue, task IDs, PR heads, policy, outcomes
@@ -303,10 +302,10 @@ When justified, create one separate PR from the latest default branch using an
 available authorized checkout/branch. Preserve any open primary PR and follow
 the retro skill's independence rules; defer if safe separation is unavailable.
 Run applicable checks, review it in the lanes `delegation.md` sets, link the PR
-where the runtime can, and leave it for the owner: orchestration retrospective
-PRs are not babysat or merged. At intermediate handoffs, keep the run summary as
-a checkpoint in the shared handoff saved before launch; publish no separate
-partial summary per item. The final orchestrator includes the queue's run
+where the runtime can, follow its CI and leave it for the owner: orchestration
+retrospective PRs are neither babysat nor merged. At intermediate handoffs, keep
+the run summary as a checkpoint in the shared handoff saved before launch;
+publish no separate partial summary per item. The final orchestrator includes the queue's run
 summary in its retro PR, or publishes a report-only PR when that retro is a
 no-op or skipped, following `references/run-summary.md`. Intermediate retro
 findings/PRs remain in the outgoing session's report for the final orchestrator

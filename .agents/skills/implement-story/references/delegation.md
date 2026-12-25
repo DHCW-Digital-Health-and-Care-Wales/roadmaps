@@ -237,8 +237,8 @@ each PR to the session immediately after creating or pushing it when the
 runtime supports that, and returns the URL, head, checks/reviews snapshot and
 remaining work in its handoff. Its last line is
 `PR <full URL>, head <SHA>, checks and reviews <state>`. Delegated children
-never watch a PR; when babysitting was requested, the top-level session follows
-`pr-watch.md`.
+never watch a PR: the top-level session follows its CI and, when babysitting
+was requested, `pr-watch.md`.
 
 ## Handoff and compaction
 

@@ -25,7 +25,7 @@ skill, and `playwright-cli` comes from `@playwright/cli`'s own distribution
 ## Local adaptations
 
 - `grilling` asks each round as numbered chat questions rather than through a
-  structured question tool.
+  structured question tool, and settles engineering choices with Opus instead of asking.
 - Domain modeling and architecture review use `docs/GLOSSARY.md` and the
   documentation conventions in `docs/AGENTS.md`.
 - The ADR helper describes this repository's three-digit ADRs (`ADR-001`) and their

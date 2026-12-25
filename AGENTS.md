@@ -75,6 +75,9 @@ writes_).
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
+- Start a framework, tooling or whole-app conversion, or a prompt for one, as a trial: agree
+  with the user the question it must answer and a time limit, convert one screen or component
+  family, then stop for their decision.
 - Follow `docs/operations/testing-standards-slim.md` for what earns a test and where
   it lives; each app's guide names its seams and what earns an E2E test.
 

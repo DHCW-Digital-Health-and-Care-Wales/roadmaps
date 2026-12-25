@@ -4,7 +4,7 @@
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
   `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`, `STY-277` and `CHO-143` done, with defects
-  (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
+  (`DEF-046`, `DEF-058`, `DEF-071`, `DEF-074` and standalone `DEF-044`).
   `DEF-056` needs grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 46 of 49 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
@@ -355,8 +355,8 @@ ahead.
   the Members page `Show all` and `Show fewer` toggle looks like another roadmap link ✅
 - [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md):
   Welsh publish disclosure uses masculine demonstrative for `fersiwn` (`Needs triage`)
-- [DEF-074](../defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md):
-  self-unassignment freshness check drops a re-read that finishes within the same millisecond (`Needs triage`)
+- [DEF-074](../_archive/defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md):
+  self-unassignment freshness check drops a re-read that finishes within the same millisecond ✅
 
 ## Related
 

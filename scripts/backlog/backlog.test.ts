@@ -127,6 +127,15 @@ describe("indexBacklog", () => {
       "belongs in _archive/",
     ],
     [
+      "a story in a misspelt epic folder",
+      record(
+        "EPC-001-list/STY-003-a.md",
+        "STY-003: A",
+        "- **Status**: Proposed",
+      ),
+      "the folder of EPC-001 is EPC-001-lists",
+    ],
+    [
       "a chore with no epic field",
       record("chores/CHO-003-a.md", "CHO-003: A", "- **Status**: Proposed"),
       "its Epic",

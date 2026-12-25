@@ -76,8 +76,7 @@ Parent `NS` delegation is live, the `pre-prod`/`prod` organisation-policy prefli
 completed on 2026-12-23 (Step 3), PAM prerequisites are verified privately by the owner
 (`STY-268` D6), and formal Phase 1 DPIA sign-off
 (`CHO-149`) gates `prod`
-go-live (`STY-122`), not `pre-prod`'s temporary test tenant (`STY-267` D5); `STY-265` Q1
-(webhook API key policy) remains open until `STY-265` is grilled.
+go-live (`STY-122`), not `pre-prod`'s temporary test tenant (`STY-267` D5).
 
 Hosting records follow `infra/AGENTS.md`,
 [EPC-023's delivery notes](../EPC-023-hosting-and-infrastructure-security/delivery-notes.md)

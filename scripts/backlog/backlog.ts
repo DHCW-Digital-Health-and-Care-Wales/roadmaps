@@ -107,6 +107,11 @@ function readRecord({
   }
 }
 
+/** The epic folder a path is in, whether live or archived. */
+function epicFolder(path: string): string | undefined {
+  return /EPC-\d{3}-[^/]+(?=\/)/.exec(path)?.[0]
+}
+
 /** Why a record's epic cannot be the one it names, if it cannot. */
 function epicProblem(
   { path, epic, closed }: BacklogRecord,
@@ -115,6 +120,10 @@ function epicProblem(
   if (!epic) return undefined
   const found = byId.get(epic)
   if (!found) return `${path}: no epic is ${epic}`
+  const folder = epicFolder(found.path) ?? ""
+  if ((epicFolder(path) ?? folder) !== folder) {
+    return `${path}: the folder of ${epic} is ${folder}`
+  }
   return found.closed && !closed
     ? `${path}: it is live, but its epic ${epic} is closed`
     : undefined

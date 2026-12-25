@@ -99,18 +99,13 @@ describe("FamilyColourField (STY-277)", () => {
   it("says which families have a colour or one like it, which can still be chosen (S2)", async () => {
     const user = renderField("")
     expect(
-      screen.getByText("Another family uses this colour or a similar one"),
+      screen.getByText(
+        "Another family uses this colour or a similar one. Choose it to see which family.",
+      ),
     ).toBeInTheDocument()
     expect(dotted("Plum, Used by Citizen Services")).toBe(true)
     expect(dotted("NHS blue, Similar to Core Platform")).toBe(true)
     expect(dotted("Violet")).toBe(false)
-    await user.hover(tile("Plum, Used by Citizen Services"))
-    expect(
-      await screen.findByText("Used by Citizen Services", {
-        selector: "[data-slot=tooltip-content] *",
-      }),
-    ).toBeInTheDocument()
-
     await user.click(radio("Plum, Used by Citizen Services"))
     expect(ticked("Plum, Used by Citizen Services")).toBe(true)
     expect(dotted("Plum, Used by Citizen Services")).toBe(false)
@@ -124,6 +119,13 @@ describe("FamilyColourField (STY-277)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Similar to Core Platform",
     )
+  })
+
+  it("shows nothing more when a colour is pointed at, which would cover its neighbours (D8)", async () => {
+    const user = renderField("")
+    const shown = document.body.textContent
+    await user.hover(tile("Plum, Used by Citizen Services"))
+    expect(document.body.textContent).toBe(shown)
   })
 
   it("explains no dot when there is no other family", () => {

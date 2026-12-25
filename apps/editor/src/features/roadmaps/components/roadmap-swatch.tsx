@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 const stripClasses =
   "w-1.5 shrink-0 self-stretch rounded-full ring-1 ring-inset"
 
-const swatchVariants = cva("", {
+const swatchVariants = cva("forced-color-adjust-none", {
   variants: {
     variant: {
       /** Beside a name on a page, card or form, outlined so a pale colour stays distinct. */
@@ -36,8 +36,9 @@ export interface RoadmapSwatchProps extends Pick<
 /**
  * A roadmap's or family's colour, as decoration: never text, never behind text, and never
  * the only thing that says something, so a colour from the data cannot break contrast in
- * either theme (ADR-009); a `tile` may lie behind a tick or a dot (ADR-010, STY-277). The
- * value is checked here as well, since it is data and goes into a style.
+ * either theme (ADR-009); a `tile` may lie behind a tick or a dot (ADR-010, STY-277). It
+ * keeps its colour in forced colours, being nothing without it. The value is checked here
+ * as well, since it is data and goes into a style.
  */
 export function RoadmapSwatch({ colour, variant }: RoadmapSwatchProps) {
   const own = colour !== null && isHexColour(colour)

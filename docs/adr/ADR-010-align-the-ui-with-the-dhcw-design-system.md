@@ -182,8 +182,8 @@ families page and EPC-005's editor.
 - **The data-colour exception covers a family's colour, and those offered for one:** the
   offered colours (`family-palette.ts`) are data a family keeps, not part of the theme, so
   they are written as literals outside the token tiers. Only the roadmap swatch component
-  paints them, still never behind text. A tick or a dot may lie on one, at 3:1 or more
-  (`family-palette.test.ts`).
+  paints them, still never behind text, and keeps them in forced colours. A tick or a dot
+  may lie on one, at 3:1 or more (`family-palette.test.ts`).
 
 ## Consequences
 

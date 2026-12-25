@@ -58,7 +58,7 @@ export const FAMILY_PALETTE = [
   },
 ] as const
 
-export type PaletteColour = (typeof FAMILY_PALETTE)[number]["colours"][number]
+type PaletteColour = (typeof FAMILY_PALETTE)[number]["colours"][number]
 
 /** The offered colour that `colour` is, or `undefined` for a custom one. */
 export function paletteColour(colour: string): PaletteColour | undefined {

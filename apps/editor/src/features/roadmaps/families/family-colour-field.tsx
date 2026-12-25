@@ -4,11 +4,6 @@ import { useTranslation } from "react-i18next"
 import { DisclosureTrigger } from "@/components/layout/disclosure-trigger"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-} from "@/components/ui/tooltip"
 import { isHexColour } from "@/domain/roadmap/colour"
 import { colourUse } from "@/domain/roadmap/colour-use"
 import type { Family } from "@/domain/roadmap/family"
@@ -19,7 +14,7 @@ import { FormField } from "../components/form-field"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { ColourUseText } from "./colour-use-text"
 import { FAMILY_PALETTE, paletteColour } from "./family-palette"
-import { FamilyPaletteGroup, type PaletteTooltip } from "./family-palette-group"
+import { FamilyPaletteGroup } from "./family-palette-group"
 
 export interface FamilyColourFieldProps {
   /** The colour as chosen or typed, so not always a colour. */
@@ -98,50 +93,28 @@ export function FamilyColourField({
           </p>
         </div>
       </div>
-      <TooltipProvider>
-        {/* It lies over the colour above, which can be pressed through it. */}
-        <Tooltip<PaletteTooltip> disableHoverablePopup>
-          {({ payload }) => (
-            <>
-              {FAMILY_PALETTE.map((palette) => (
-                <FamilyPaletteGroup
-                  key={palette.group}
-                  palette={palette}
-                  name={id}
-                  chosen={colour}
-                  others={others}
-                  firstRef={
-                    palette === FAMILY_PALETTE[0] && problem !== "invalid"
-                      ? ref
-                      : undefined
-                  }
-                  readOnly={readOnly}
-                  onChoose={onChange}
-                />
-              ))}
-              <TooltipContent>
-                {payload && (
-                  <>
-                    <p className="font-bold">
-                      {t(`roadmaps.families.form.colours.${payload.name}`)}
-                    </p>
-                    {payload.use && (
-                      <p className="wrap-anywhere">
-                        <ColourUseText use={payload.use} />
-                      </p>
-                    )}
-                  </>
-                )}
-              </TooltipContent>
-            </>
-          )}
-        </Tooltip>
-      </TooltipProvider>
+      {FAMILY_PALETTE.map((palette) => (
+        <FamilyPaletteGroup
+          key={palette.group}
+          palette={palette}
+          name={id}
+          chosen={colour}
+          others={others}
+          firstRef={
+            palette === FAMILY_PALETTE[0] && problem !== "invalid"
+              ? ref
+              : undefined
+          }
+          readOnly={readOnly}
+          onChoose={onChange}
+        />
+      ))}
       {others.length > 0 && (
-        <p className="flex items-center gap-2 text-body-xs text-muted-foreground">
+        <p className="flex items-baseline gap-2 text-body-xs text-muted-foreground">
+          {/* All border, since forced colours drop a background. */}
           <span
             aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-foreground"
+            className="size-2 shrink-0 rounded-full border-4 border-foreground"
           />
           {t("roadmaps.families.form.dotMeans")}
         </p>

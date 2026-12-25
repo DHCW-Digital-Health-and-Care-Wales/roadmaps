@@ -2530,7 +2530,8 @@ export const cy = {
           lilac: "Lelog",
           rose: "Rhosyn",
         },
-        dotMeans: "Mae teulu arall yn defnyddio'r lliw hwn neu un tebyg",
+        dotMeans:
+          "Mae teulu arall yn defnyddio'r lliw hwn neu un tebyg. Dewiswch y lliw i weld pa deulu.",
         useCustomColour: "Defnyddio lliw personol",
         hexColour: "Lliw hecs",
         hexColourHint: "Er enghraifft, #00796b",

@@ -31,15 +31,15 @@ and English and Welsh copy, the colours' names included.
 **When** they add or change a family
 **Then** the form offers 40 named colours as radio buttons, in two groups: "DHCW colours" (16) and "More colours" (24)
 **And** the chosen one has a tick, with its name and a strip of the colour above the groups
-**And** pointing at a colour shows its name, and the arrow keys move through both groups
+**And** pointing at a colour shows nothing more, and the arrow keys move through both groups
 **And** saving writes the colour as `#rrggbb`, as before
 
 ### S2: Colours other families have are marked, and can still be chosen
 
 **Given** other families with colours
 **When** the form is shown
-**Then** a dot marks each offered colour that another family has, or that looks like one another family has, with a line saying what the dot means
-**And** its tooltip, its name to a screen reader and, once chosen, the line under its name say which: "Used by …", or "Similar to …" when none has exactly that colour
+**Then** a dot marks each offered colour that another family has, or that looks like one another family has, with a line saying what the dot means, and to choose the colour to see which family
+**And** its name to a screen reader and, once chosen, the line under its name say which: "Used by …", or "Similar to …" when none has exactly that colour
 **And** the family's own colour never marks anything
 **And** a marked colour can be chosen and saved
 
@@ -78,6 +78,7 @@ and English and Welsh copy, the colours' names included.
 **When** it is used by pointer, keyboard or screen reader
 **Then** every name and message is in the interface's language, a family's English name marked as English in Welsh
 **And** nothing scrolls sideways, the focused colour shows the focus ring, and axe finds nothing
+**And** in high-contrast mode (forced colours) the colours and the dots still show
 
 ## Decisions
 
@@ -88,7 +89,7 @@ and English and Welsh copy, the colours' names included.
 - **D5** (owner, 2026-12-25): the hex box is an advanced option, hidden by default → "Use a custom colour".
 - **D6** (agent, 2026-12-25): "similar" is a CIEDE2000 difference under 8, which marks what looked alike in the mock-up with the four real families. A plain distance in OKLab, simpler to compute, could not be set to mark the same ones.
 - **D7** (agent, 2026-12-25): leave out the focus yellow (`#ffeb3b`), which marks keyboard focus and the current page, white and DHCW's pale tints, and near-duplicates such as its link blue. DHCW navy and DHCW blue are both kept, though alike, as its two best-known colours.
-- **D8** (agent, 2026-12-25): a colour's tooltip lets the pointer through and closes as it leaves the colour, unlike the editor's other tooltips, because it lies over the colour above, which it would otherwise stop being pressed. What it says is also in the colour's name to a screen reader, and under the chosen colour.
+- **D8** (owner, 2026-12-25): pointing at a colour shows nothing; choosing it shows its name, and who uses it or one like it. This replaces the tooltip of the mock-ups. Beside its colour a tooltip covers another, which then can't be pressed unless the pointer passes through it, and further off it can only be reached across colours whose own replace it. WCAG 2.2 SC 1.4.13 asks that it can be pointed at, and also closed without moving the pointer, where Escape closed the whole panel.
 
 ## Out of scope
 
@@ -111,6 +112,8 @@ mode or in Google Sheets mode. A family's colour is still sent and stored as low
 - **The line that says what the dot means is left out when there are no other families.**
 - **The chosen colour shows its tick in place of its dot** (S2), as the approved mock-up
   did, since the two would overlap. The line under its name still says who uses it.
+- **Every roadmap's and family's strip of colour now shows in high-contrast mode** (S7), not
+  only this field's, since one component paints them all.
 
 ### Contract for dependents
 
@@ -131,12 +134,12 @@ Paths are from `apps/editor/src/`.
 
 Paths are from `apps/editor/`.
 
-| Scenario | Held by                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `src/features/roadmaps/families/family-colour-field.test.tsx`; `tests/e2e/families.spec.ts` (a colour chosen, and written); `focus-indicator.spec.ts` (the arrow keys)                     |
-| S2 ✅    | `src/domain/roadmap/colour-use.test.ts` and `colour.test.ts`; `family-colour-field.test.tsx`; `src/features/roadmaps/pages/families-page.test.tsx` (never the family's own)                |
-| S3 ✅    | `family-colour-field.test.tsx`                                                                                                                                                             |
-| S4 ✅    | `family-colour-field.test.tsx`; `tests/e2e/families.spec.ts`                                                                                                                               |
-| S5 ✅    | `src/domain/roadmap/family-changes.test.ts`; `families-page.test.tsx`                                                                                                                      |
-| S6 ✅    | `tests/e2e/api/navigation-cues.spec.ts` (the dark theme); `src/styles/contrast.test.ts` (the outline on navy)                                                                              |
-| S7 ✅    | `family-colour-field.test.tsx` (Welsh); `tests/e2e/families.spec.ts` (375px), `accessibility.spec.ts` (axe, both themes) and `focus-indicator.spec.ts`; before/after screenshots in the PR |
+| Scenario | Held by                                                                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `src/features/roadmaps/families/family-colour-field.test.tsx`; `tests/e2e/families.spec.ts` (a colour chosen, and written); `focus-indicator.spec.ts` (the arrow keys)                                         |
+| S2 ✅    | `src/domain/roadmap/colour-use.test.ts` and `colour.test.ts`; `family-colour-field.test.tsx`; `src/features/roadmaps/pages/families-page.test.tsx` (never the family's own)                                    |
+| S3 ✅    | `family-colour-field.test.tsx`                                                                                                                                                                                 |
+| S4 ✅    | `family-colour-field.test.tsx`; `tests/e2e/families.spec.ts`                                                                                                                                                   |
+| S5 ✅    | `src/domain/roadmap/family-changes.test.ts`; `families-page.test.tsx`                                                                                                                                          |
+| S6 ✅    | `tests/e2e/api/navigation-cues.spec.ts` (the dark theme); `src/styles/contrast.test.ts` (the outline on navy)                                                                                                  |
+| S7 ✅    | `family-colour-field.test.tsx` (Welsh); `tests/e2e/families.spec.ts` (375px, and forced colours), `accessibility.spec.ts` (axe, both themes) and `focus-indicator.spec.ts`; before/after screenshots in the PR |

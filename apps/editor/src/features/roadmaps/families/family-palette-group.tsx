@@ -2,29 +2,22 @@ import { CheckIcon } from "lucide-react"
 import { useId, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
-import { TooltipTrigger } from "@/components/ui/tooltip"
 import { isLightColour } from "@/domain/roadmap/colour"
-import { colourUse, type ColourUse } from "@/domain/roadmap/colour-use"
+import { colourUse } from "@/domain/roadmap/colour-use"
 import type { Family } from "@/domain/roadmap/family"
 import { cn } from "@/lib/utils"
 
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { PART_SEPARATOR } from "../shown-content"
 import { ColourUseText } from "./colour-use-text"
-import type { FAMILY_PALETTE, PaletteColour } from "./family-palette"
-
-/** What a colour's tooltip says of it. */
-export interface PaletteTooltip {
-  name: PaletteColour["name"]
-  use: ColourUse | null
-}
+import type { FAMILY_PALETTE } from "./family-palette"
 
 export interface FamilyPaletteGroupProps {
   palette: (typeof FAMILY_PALETTE)[number]
   /** The radio buttons' name, one for every group. */
   name: string
   chosen: string
-  /** The families whose colours are marked as used, in the tooltips as on the tiles. */
+  /** The families whose colours are marked as used. */
   others: readonly Family[]
   /** Its first radio button. */
   firstRef: Ref<HTMLInputElement> | undefined
@@ -33,9 +26,10 @@ export interface FamilyPaletteGroupProps {
 }
 
 /**
- * One group of the colours a family is offered, as radio buttons in a `Tooltip` that shows
- * the name of the one under the pointer. A tick marks the chosen one, and a dot those that
- * another family has, or has one like.
+ * One group of the colours a family is offered, as radio buttons. A tick marks the chosen
+ * one, and a dot those that another family has, or has one like. Pointing at one shows
+ * nothing more: a tooltip would cover its neighbours, or be out of the pointer's reach
+ * (STY-277 D8).
  */
 export function FamilyPaletteGroup({
   palette: { group, colours },
@@ -62,60 +56,55 @@ export function FamilyPaletteGroup({
           const use = colourUse(colour, others)
           const checked = colour === chosen
           return (
-            <TooltipTrigger
+            <label
               key={colour}
-              payload={{ name: colourName, use } satisfies PaletteTooltip}
-              render={
-                <label
-                  className={cn(
-                    "relative flex aspect-square items-center justify-center forced-color-adjust-none",
-                    readOnly ? "cursor-not-allowed" : "cursor-pointer",
-                    // The marks' inks are the same in both themes, as the colours are.
-                    isLightColour(colour)
-                      ? "text-focus-foreground"
-                      : "text-header-foreground",
-                  )}
-                >
-                  <input
-                    ref={index === 0 ? firstRef : undefined}
-                    type="radio"
-                    name={name}
-                    value={colour}
-                    checked={checked}
-                    aria-disabled={readOnly || undefined}
-                    onChange={() => {
-                      if (!readOnly) onChoose(colour)
-                    }}
-                    className="peer sr-only"
+              className={cn(
+                "relative flex aspect-square items-center justify-center forced-color-adjust-none",
+                readOnly ? "cursor-not-allowed" : "cursor-pointer",
+                // The marks' inks are the same in both themes, as the colours are.
+                isLightColour(colour)
+                  ? "text-focus-foreground"
+                  : "text-header-foreground",
+              )}
+            >
+              <input
+                ref={index === 0 ? firstRef : undefined}
+                type="radio"
+                name={name}
+                value={colour}
+                checked={checked}
+                aria-disabled={readOnly || undefined}
+                onChange={() => {
+                  if (!readOnly) onChoose(colour)
+                }}
+                className="peer sr-only"
+              />
+              <span className="sr-only">
+                {t(`roadmaps.families.form.colours.${colourName}`)}
+                {use && (
+                  <>
+                    {PART_SEPARATOR}
+                    <ColourUseText use={use} />
+                  </>
+                )}
+              </span>
+              <RoadmapSwatch colour={colour} variant="tile" />
+              {checked ? (
+                <CheckIcon
+                  aria-hidden="true"
+                  strokeWidth={3}
+                  className="relative size-5"
+                />
+              ) : (
+                use && (
+                  <span
+                    aria-hidden="true"
+                    data-slot="used-colour-dot"
+                    className="absolute top-1 right-1 size-2 rounded-full bg-current"
                   />
-                  <span className="sr-only">
-                    {t(`roadmaps.families.form.colours.${colourName}`)}
-                    {use && (
-                      <>
-                        {PART_SEPARATOR}
-                        <ColourUseText use={use} />
-                      </>
-                    )}
-                  </span>
-                  <RoadmapSwatch colour={colour} variant="tile" />
-                  {checked ? (
-                    <CheckIcon
-                      aria-hidden="true"
-                      strokeWidth={3}
-                      className="relative size-5"
-                    />
-                  ) : (
-                    use && (
-                      <span
-                        aria-hidden="true"
-                        data-slot="used-colour-dot"
-                        className="absolute top-1 right-1 size-2 rounded-full bg-current"
-                      />
-                    )
-                  )}
-                </label>
-              }
-            />
+                )
+              )}
+            </label>
           )
         })}
       </div>

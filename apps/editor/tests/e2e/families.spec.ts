@@ -77,16 +77,11 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByRole("textbox", { name: "Name" }).fill("Screening")
-  // The tooltip of the colour below lies over the one chosen, and doesn't stop the click.
-  const offered = (name: string) =>
-    add.locator("label", {
-      has: page.getByRole("radio", { name, exact: true }),
+  await add
+    .locator("label", {
+      has: page.getByRole("radio", { name: "Teal", exact: true }),
     })
-  await offered("Turquoise").hover()
-  await expect(
-    page.locator("[data-slot=tooltip-content]", { hasText: "Turquoise" }),
-  ).toBeVisible()
-  await offered("Teal").click()
+    .click()
   await add.getByRole("button", { name: "Add family" }).click()
 
   await expect(main.getByRole("status")).toHaveText("Screening added")
@@ -153,6 +148,25 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   expect(indexCell(sheets, "ProductB", "Family")).toBe(
     "Medicines & Diagnostics",
   )
+})
+
+test("keeps the chosen colour's strip, and the dot its line explains, in forced colours (STY-277 S7)", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" })
+  const main = await openPage(page)
+  await main.getByRole("button", { name: "Change Single Record" }).click()
+  const form = page.getByRole("form", { name: "Change Single Record" })
+
+  await expect
+    .soft(form.locator("fieldset > div [data-slot=roadmap-swatch]").first())
+    .toHaveCSS("background-color", "rgb(18, 163, 201)")
+  // All border, in the colour of the text beside it.
+  const line = form.getByText(/^Another family uses/)
+  const ink = await line.evaluate((element) => getComputedStyle(element).color)
+  await expect
+    .soft(line.locator("span"))
+    .toHaveCSS("border-top", `4px solid ${ink}`)
 })
 
 test("keeps one-word family names inside the page and the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({

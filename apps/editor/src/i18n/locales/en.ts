@@ -2545,7 +2545,7 @@ export const en = {
         /** Where the chosen colour's name goes, before one is chosen. */
         noColour: "No colour chosen",
         customColour: "Custom colour {{colour}}",
-        /** Under the chosen colour, in its tooltip, and after its name to a screen reader. */
+        /** Under the chosen colour, and after its name to a screen reader. */
         colourUse: {
           same: "Used by <names/>",
           similar: "Similar to <names/>",
@@ -2597,7 +2597,8 @@ export const en = {
           rose: "Rose",
         },
         /** Beside a dot like the ones it explains. */
-        dotMeans: "Another family uses this colour or a similar one",
+        dotMeans:
+          "Another family uses this colour or a similar one. Choose it to see which family.",
         useCustomColour: "Use a custom colour",
         hexColour: "Hex colour",
         hexColourHint: "For example, #00796b",

@@ -8,10 +8,8 @@ stopping point, or resume from the handoff. Invoking this skill requests a fresh
 top-level thread per item. In each, delegate delivery to a fresh agent using
 `implement-story-slim` and `docs/operations/delegation-slim.md`.
 
-When an item gets its own worktree, launch it with `t3_thread_launch` and
-`workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",
-startFromOrigin: true }`. To stack, set `baseRef` to the prerequisite's local branch and
-`startFromOrigin: false`.
+Before your first T3 call, read `docs/operations/t3-tools.md`: it has the launch for an
+item with its own worktree, stacked or not.
 
 Keep each item to its own independently reviewed PR. Leave PRs open for me by default.
 Only monitor, merge or stack when I authorise it. For monitoring or merging, follow

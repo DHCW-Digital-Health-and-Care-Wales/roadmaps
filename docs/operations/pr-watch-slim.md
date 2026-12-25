@@ -2,7 +2,8 @@
 
 When I ask you to babysit a PR, follow it until it's ready, blocked or I ask you
 to stop. Use PR notifications where available. Check the latest head after each
-event so an earlier result can't stand in for the current revision.
+event so an earlier result can't stand in for the current revision. For T3 Code's
+calls to read or merge a PR, see `docs/operations/t3-tools.md`.
 
 Investigate failures and address review feedback. Fix issues in scope, verify the
 changes and follow them through CI and any necessary rechecks. Tell me about

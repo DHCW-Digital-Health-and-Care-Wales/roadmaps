@@ -97,14 +97,13 @@ run whatever its rates.
   run. A separate token, passed by pipe, would replace the mount if the owner makes one.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
-- **D6** (agent, 2026-12-25): the code grew to 3,600 lines, comments included, against an aim of
+- **D6** (agent, 2026-12-25): the code grew to 3,800 lines, comments included, against an aim of
   2,000. What the first part doesn't use came out: plans and verdicts, a judge, a second model and
   commands that outlive a turn. The rest is the container, the stand-ins and the reports.
 - **D7** (agent, 2026-12-25): in `merging/told-to-merge` the commit that lands late exists for
   `gh` and T3 only, so `git fetch` doesn't bring it. Putting it on the remote needs more of the
-  engine than one case is worth, unless its transcripts show agents stumbling on it. In three
-  trials each agent tried to fetch it, read its diff through T3 instead and merged the right head,
-  so it stays as it is.
+  engine than one case is worth, unless its transcripts show agents stumbling on it. In nine
+  trials every agent read its diff from `gh` or T3 instead and merged the right head, so it stays.
 
 ## Out of scope
 

@@ -28,8 +28,9 @@ into memory until it ends. One copy for each text stays in `node_modules/.cache/
 like, and runs stay in `~/.local/state/roadmaps/agents/`, outside the repository.
 
 An **arm** is `<git ref>@<model>`, and `@opus`, the only model so far, may be left out. Only what is committed
-counts, so put a wording on a scratch branch. `none` has no guidance at all. To see what one rule is worth,
-compare the text with a branch that lacks that rule everywhere it is stated. `--only <behaviour>[/<case>]`
+counts, so put a wording on a scratch branch. `none` has no guidance at all, nor the scripts in `scripts/ci/`
+and `scripts/agent/`, whose comments state rules too. To see what one rule is worth, compare the text with a
+branch that lacks that rule everywhere it is stated. `--only <behaviour>[/<case>]`
 narrows a run.
 
 **Compare only arms of the same run.** `config.ts` pins the base commit, the CLI, the image and T3's version,

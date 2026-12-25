@@ -27,7 +27,7 @@
     "@tanstack/react-router": "^1.171.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "i18next": "^27.2.13",
+    "i18next": "^27.2.15",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

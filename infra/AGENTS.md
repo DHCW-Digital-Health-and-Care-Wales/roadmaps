@@ -29,10 +29,8 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   step runs and its pin in `infra/cloudbuild/step-images.compose.yaml` change together.
 - A mocked `terraform test` cannot see Google refuse a configuration; write one only for
   non-trivial expressions, loops, `validation` blocks or cross-resource IAM and policy
-  invariants, never to copy literal resource attributes from `.tf` files. Before building
-  on a Google behaviour its documentation does not state plainly, ask the owner to have it
-  tried once in `dev` with a throwaway resource, logged in the runbook's _Changes made by
-  hand_; make no IAM grant for it unless the owner asks.
+  invariants, never to copy literal resource attributes from `.tf` files. Google's answer
+  comes from a live trial (_Live commands_).
 - A mocked test also passes with a dependency missing. Terraform orders only what one
   resource references in another, so add `depends_on` where one needs another it does not
   reference (an account addressed by a string, the sink that replaces `_Default`), or a first
@@ -44,6 +42,24 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
 - Prove a new property of the production image or the `dev` stack by extending
   `scripts/container/verify-image.sh` or `scripts/container/verify-dev-stack.sh`, which
   both CI and Cloud Build run, never a parallel check.
+
+## Live commands
+
+- In `pre-prod` and `prod`, run a live command only as the runbook's _Let an agent run set-up
+  steps_ allows: a step it lists, in an environment that has never held real data, with access
+  the owner opened for that session. The owner runs everything else.
+- Give the owner a command to run as one script, not as a block with placeholders to fill in.
+  It finds its own values, checks that it has the intended project and account, shows what it
+  will change and asks before changing it. Test its decisions, and try it live in a
+  development project before handing it over.
+- For new cloud resources, first try the smallest live version (one service with its
+  sidecars, one trigger, one image pull) in an empty development project the owner provides.
+  Fix what fails, remove the trial and its access, and check that both are gone. Then write
+  and review the full code. `dev` is not empty: `policy-check` refuses any service or trigger
+  there but the pipeline's.
+- Before building on a single Google behaviour its documentation does not state plainly, ask
+  the owner to have it tried once in `dev` with a throwaway resource, logged in the runbook's
+  _Changes made by hand_; make no IAM grant for it unless the owner asks.
 
 ## Cloud Build, Cloud Deploy and Terraform (ADR-021)
 

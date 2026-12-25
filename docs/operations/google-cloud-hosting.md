@@ -752,8 +752,9 @@ governance record. Only that the check was done, and when, may be public.
 
 Each project runs only images from its own repository, so none reads `dev`'s. Until a
 promotion pipeline exists (`STY-265` for `pre-prod`, `STY-121` for `prod`), an operator
-copies one by hand under the same host and account rules. The copy deploys nothing: the
-first deployment still waits for Phase 1 sign-off.
+copies one by hand under the same host and account rules, or [an agent
+does](#let-an-agent-run-set-up-steps) while the project may still be set up that way. The copy
+deploys nothing: the first deployment still waits for Phase 1 sign-off.
 
 1. **Grant the operator, each expiring within two hours**: on `$ENV`'s `roadmaps`
    repository alone, `roles/artifactregistry.writer`; on `dev`'s, `roles/artifactregistry.reader`;
@@ -827,13 +828,49 @@ first deployment still waits for Phase 1 sign-off.
 3. **Remove all four grants**, whether or not the copy succeeded, confirm they are gone from
    both projects and both repositories, and revoke both credentials.
 
+## Let an agent run set-up steps
+
+Until `pre-prod` or `prod` first holds real data, an agent may run the steps on the left in it,
+with access the owner opens for one session and closes after it. `STY-121` D17 holds the
+decision, the risk, what counts as real data and the gate to pass before any arrives. **Not in
+use yet**: D17 names what must be done before the first use.
+
+| An agent may run                                                                                                              | Only the owner runs                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-only checks, and plans                                                                                                   | Opening and closing this access, and the access comparison                                                                                                           |
+| [The copy of a verified image](#copy-a-verified-image-into-the-project), with read-only access to `dev`'s images and builds   | `infra/bootstrap-env/` and `infra/dns/`                                                                                                                              |
+| An apply of the environment's own stack (`infra/envs/pre-prod/`), from a saved plan the owner has approved, and `api-migrate` | A plan that changes project-level access, a service account, a custom role, an organisation policy or where logs go, as parts of stages 1, 4 and 5 do                |
+| Live checks of [the edge](#the-edge)                                                                                          | [Setting a secret's value](#set-or-rotate-the-google-sign-in-secret), [a database administrator's session](#set-up-the-database), and restoring or deleting a backup |
+| [Platform operator jobs](#run-a-platform-operator-job), on synthetic data alone                                               | Approving a promotion, and any step not on the left                                                                                                                  |
+
+1. **Open the access.** The owner works from the operator account, on a host no agent session
+   can reach; Cloud Shell is one, in a browser no agent session can reach. Take the baseline as
+   [the DNS comparison](#compare-access-before-and-after-dns) does. Make a service account for
+   this session in this project alone. Grant it only the roles this session's steps need, each
+   expiring within two hours, on a single resource where Google allows it, and with
+   `roles/iam.serviceAccountUser` only on a runtime account it must deploy. Never grant it a
+   role that manages project-level access, service accounts, keys, organisation policies or
+   audit logs. Hand over one access token for it, lasting at most an hour, in a file only the
+   agent's user can read: never in chat, never a key, and never the owner's own sign-in.
+2. **Do the work.** The agent shows each saved plan and applies that plan only once the owner
+   approves it in the session. It prints no token or private value, and stops when a step needs
+   a role it was not given: the owner runs that step.
+3. **Close the access, even on failure.** The owner disables the service account, checks that
+   Google now refuses its token, removes its grants in every project, deletes it and has the
+   token's file deleted. The owner then repeats the baseline and explains every difference.
+   Until that is done the session is open, and no other starts. Log what the session changed under
+   [Changes made by hand](#changes-made-by-hand), and have [its audit
+   logs](#review-an-operator-sessions-audit-logs) reviewed within 30 days, for the service
+   account and for the owner.
+
 ## Set up `pre-prod`'s network, database and services
 
 [`infra/envs/pre-prod/`](../../infra/envs/pre-prod/) holds the network, PostgreSQL, the
 secrets, the audit logs, the migration's job, the two services, the load balancer in front
 of them and the platform operator jobs. An operator applies it by hand, under the host,
 account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod), whose policy
-check and stack come first. It goes in five stages, each finished before the next:
+check and stack come first. [An agent may run some of it](#let-an-agent-run-set-up-steps) until
+`pre-prod` first holds real data. It goes in five stages, each finished before the next:
 
 | Stage                                                                          | Private variables it adds                                                                                          | Waits for                    |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |

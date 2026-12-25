@@ -39,7 +39,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 
 1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
    D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
-   review), and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
+   review), `STY-121` D17's gate has passed since the last session in which an agent held
+   set-up access, and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
    (formal Phase 1 DPIA sign-off in
    [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gates `prod`
    go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).
@@ -90,6 +91,9 @@ agent session can reach (`STY-121` D2).
   (`STY-122`), not this temporary test tenant; `audit-logs` alone is the lasting record
   across the reset (no open incident); step 7 retires the reset entitlement, standing
   `projectIamAdmin` (into PAM) and its temporary `policy-check` exception.
+- **D6** (agent, 2026-12-25, `STY-121` D17, on the same terms): this story's first real
+  sign-in ends agents' set-up access to `pre-prod` for good, so step 1 checks D17's gate, and
+  no agent session holds access there from step 1 on.
 
 ## Out of scope
 

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test"
 
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { boxesOf, scrollsSideways } from "../fixtures/layout"
+import { switchLanguage } from "../fixtures/look"
 import {
   editStatus,
   main,
@@ -317,8 +318,7 @@ test("keeps Read only stamp beside the heading when it fits, wraps it on narrow 
 
   // Switch to Welsh (`cy`) and verify tablet 768px (side-by-side) and phone 375px (wraps below unstuck, hides while stuck).
   await backToTop(page)
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
 
   const welshHeader = {
     expectedHeading: "Fersiwn a gyhoeddwyd",
@@ -395,8 +395,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await expect(reopened).toBeHidden()
 
   // Welsh 375px phone bottom sheet: fits viewport with zero horizontal overflow.
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
   await main(page).getByRole("button", { name: "Hanes" }).click()
   const welshSheet = page.getByRole("dialog", { name: "Hanes fersiynau" })
@@ -406,8 +405,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await expect(welshSheet).toBeHidden()
 
   // Return to shared draft restores keyboard focus to the draft header's History trigger.
-  await page.getByRole("button", { name: "Iaith Cymraeg" }).click()
-  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await switchLanguage(page, "en")
   await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
   await expect(

@@ -63,7 +63,8 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   `docs/backlog/README.md` (and in its epic's `## Defects`, if it belongs to one).
   Where the right outcome is a product choice rather than a fault against a
   written scenario, its Open questions say so. The owner triages it before
-  anyone works on it.
+  anyone works on it, except a flaky test that
+  `docs/operations/testing-standards-slim.md` has you fix.
 - A declined finding that has caused harm, or that its delivery recommends
   fixing later, becomes a chore with Status `Proposed`; a gap nothing has hit
   stays in the comment or PR body that names it. An unshaped product or UX

@@ -27,21 +27,22 @@ changes ──┤                            │
 ```
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
-  app's jobs skip only when every changed file is Markdown, `osv-scanner.toml`,
-  `.github/dependabot.yml`, `.jscpd.json`, `.jscpd-baseline.json`, a file
-  under `docs/`, `.agents/`, `.claude/`, `build/` or `scripts/agent/`, in another app's
-  directory, or a shared fixture that app does not read; any other file, a push to `main`
-  or a manual run runs them.
-  `site-api` runs when the public site's or the API's would (the `site-api` output):
-  it seeds PostgreSQL in Docker, serves the API in public mode on `127.0.0.1`, syncs
-  with `ROADMAPS_SOURCE=api` and checks that build, with no credential and no hosted
-  environment (STY-158).
-  `container-verify` runs when the editor's or the API's would (the `full-stack`
-  output), since the production image holds both (STY-118): it runs the editor's
-  full-stack Playwright suite against the image under `ROADMAPS_ENV=test`, with
-  PostgreSQL in Docker Compose and the local mock provider, after its production smoke
-  (CHO-070). Its Trivy scan of the images runs only on a pull request or manual run
-  whose files can change an image (the `image-deps` output, which fails closed).
+  app's jobs skip only when the script maps every changed file to other jobs, or to none
+  because only `repository` or no job reads it. For the root `package.json`, it compares
+  the file with the base: scripts with an app's prefix run that app's jobs, and any other
+  difference runs every job. So does a file it does not map, a push to `main` or a manual
+  run.
+  `site-api` runs when the public site's or the API's would, or when its own install check
+  changes (the `site-api` output): it seeds PostgreSQL in Docker, serves the API in public
+  mode on `127.0.0.1`, syncs with `ROADMAPS_SOURCE=api` and checks that build, with no
+  credential and no hosted environment (STY-158).
+  `container-verify` runs when the editor's or the API's would, since the production image
+  holds both (STY-118), or when a script or scan setting of its own changes (the
+  `full-stack` output): it runs the editor's full-stack Playwright suite against the image
+  under `ROADMAPS_ENV=test`, with PostgreSQL in Docker Compose and the local mock provider,
+  after its production smoke (CHO-070). Its Trivy scan of the images runs only on a pull
+  request or manual run whose files can change an image or the scan (the `image-deps`
+  output, which fails closed).
 - `repository` runs on every run, whatever changed.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a

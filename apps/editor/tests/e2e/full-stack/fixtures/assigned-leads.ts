@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
+import { openMenu } from "../../fixtures/menus"
 import { main } from "./roadmap-journey"
 import { expect } from "./test"
 
@@ -8,8 +9,10 @@ import { expect } from "./test"
 /** Opens the panel from More's "Assigned leads", once focus is inside it. */
 export async function openAssignedLeads(page: Page): Promise<Locator> {
   await expect(main(page).getByText(/Assigned leads:/)).toBeVisible()
-  await main(page).getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Assigned leads/ }).click()
+  const menu = await openMenu(
+    main(page).getByRole("button", { name: "More", exact: true }),
+  )
+  await menu.getByRole("menuitem", { name: /^Assigned leads/ }).click()
   const panel = page.getByRole("dialog", { name: "Assigned leads" })
   await expect(panel).toBeVisible()
   await expect(panel.locator(":focus")).toHaveCount(1)

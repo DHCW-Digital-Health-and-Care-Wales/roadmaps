@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
   ADR-012
-- Date: 2026-11-12 (last amended 2026-12-24, STY-245)
+- Date: 2026-11-12 (last amended 2026-12-25, STY-277)
 
 ## Context
 
@@ -73,6 +73,12 @@ English one (ADR-008, _STY-274 amendments_). Google Sheets mode still never does
 only reads. In API mode a tenant's admins add categories, rename them in English and
 Welsh, and retire or reinstate them (`STY-247`, ADR-019). Both modes list and offer
 categories by name in the reader's language, no longer in the tab's order.
+
+### STY-277 amendment
+
+"A colour is `#rrggbb`, typed" becomes: chosen from the colours the editor offers
+(`family-palette.ts`), or typed. The offered ones are not reserved, and what is stored is
+still the `#rrggbb` alone.
 
 ## Consequences
 

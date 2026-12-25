@@ -1,11 +1,12 @@
 import type { Locator, Page } from "@playwright/test"
 
 import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
+import { openMenu } from "../../fixtures/menus"
 import { roadmapFacts } from "../../fixtures/product-details"
 import { expect } from "./test"
 
 // What the full-stack specs do on a roadmap's page beside the shared helpers in
-// `tests/e2e/fixtures/` that load no Sheets fake (`form-dialogs.ts`,
+// `tests/e2e/fixtures/` that load no Sheets fake (`form-dialogs.ts`, `menus.ts`,
 // `product-details.ts`, `item-locators.ts`, `published-state.ts`): its items' quick add
 // and moves, and sending its changes.
 
@@ -62,9 +63,9 @@ export async function move(
     exact: true,
   })
   await expect(button).not.toHaveAttribute("aria-disabled", "true")
-  await button.click()
-  await page.getByRole("menuitem", { name: choice, exact: true }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
+  const menu = await openMenu(button)
+  await menu.getByRole("menuitem", { name: choice, exact: true }).click()
+  await expect(menu).toBeHidden()
 }
 
 /** Ticks "Mark as updated today" in the save dialog `dialog`. */
@@ -119,8 +120,10 @@ export async function saveAndPublish(
     readonly note?: string
   } = {},
 ): Promise<Locator> {
-  await main(page).getByRole("button", { name: "More save options" }).click()
-  await page.getByRole("menuitem", { name: "Save and publish…" }).click()
+  const menu = await openMenu(
+    main(page).getByRole("button", { name: "More save options" }),
+  )
+  await menu.getByRole("menuitem", { name: "Save and publish…" }).click()
 
   const step2 = page.getByRole("dialog", { name: `Save and publish ${title}?` })
   await expect(step2).toBeVisible()
@@ -214,8 +217,10 @@ export async function unpublishRoadmap(
   title: string,
 ): Promise<void> {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+  const menu = await openMenu(
+    main(page).getByRole("button", { name: "More", exact: true }),
+  )
+  await menu.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
   const dialog = page.getByRole("dialog", { name: `Unpublish ${title}?` })
   await expect(
     dialog.getByText(

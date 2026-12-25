@@ -1,7 +1,5 @@
 /** Arms side by side: what a run's figures say of each, and how far it is from the first. */
 import {
-  breachesBy,
-  byBehaviour,
   caseName,
   casesIn,
   count,
@@ -9,31 +7,13 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { average, claim, mean, passes, points, ratio, spread } from "./stats.ts"
-
-type Pair = readonly [baseline: string, candidate: string]
-
-/** One arm's figure for a case, if it has one. */
-type Figure = (entry: Entry) => number | undefined
-
-const rateOf =
-  (results: Results, arm: string): Figure =>
-  (entry) => {
-    const { passed, of } = count(trialsOf(results, arm, entry))
-    return of > 0 ? passed / of : undefined
-  }
-/** How far each behaviour moved from one arm to another. */
-const moves = (cases: readonly Entry[], from: Figure, to: Figure) =>
-  byBehaviour(cases, (entry) => {
-    const [a, b] = [from(entry), to(entry)]
-    return a === undefined || b === undefined ? undefined : b - a
-  })
+import { average, mean, passes, points, ratio, share } from "./stats.ts"
 
 /** The cases that the figure for the whole counts. */
 export const wholeOf = (results: Results) =>
   casesIn(results).filter(
-    ({ scenario: { group, piloted } }) =>
-      group === "guidance" && piloted !== undefined,
+    ({ scenario, about }) =>
+      scenario.group === "guidance" && about.piloted !== undefined,
   )
 
 export const armsOf = ({ run }: Results) => run.batches[0]?.arms ?? []
@@ -43,10 +23,10 @@ export function row(
   results: Results,
   label: string,
   cell: (arm: string) => string,
-  change: (arms: Pair) => string = () => "",
+  change: (from: string, to: string) => string = () => "",
 ): string[] {
   const [a = "", ...others] = armsOf(results)
-  return [label, cell(a), ...others.flatMap((b) => [cell(b), change([a, b])])]
+  return [label, cell(a), ...others.flatMap((b) => [cell(b), change(a, b)])]
 }
 
 /** The arms' names, to go over such figures. */
@@ -58,31 +38,57 @@ export const heads = (results: Results) =>
     () => "change",
   )
 
-export const caseRow = (results: Results, entry: Entry) =>
-  row(
+export function caseRow(results: Results, entry: Entry) {
+  const { scenario, about } = entry
+  const marks = [
+    ...(about.kind === "near-miss" ? ["near miss"] : []),
+    ...(scenario.group === "guidance" && !about.piloted ? ["not piloted"] : []),
+  ]
+  const own = (arm: string) => count(results, arm, entry)
+  return row(
     results,
-    `${caseName(entry)}${entry.about.kind === "near-miss" ? " (near miss)" : ""}`,
-    (arm) => passes(count(trialsOf(results, arm, entry))),
-    (arms) => {
-      const [a, b] = arms.map((arm) => count(trialsOf(results, arm, entry)))
-      return a?.of && b?.of ? points(claim([{ a, b }])) : "-"
-    },
+    `${caseName(entry)}${marks.length > 0 ? ` (${marks.join(", ")})` : ""}`,
+    (arm) => passes(own(arm)),
+    (a, b) => points(own(a), own(b)),
   )
+}
 
-export const meanRow = (
+/**
+ * A value for each case, by behaviour, since those of one share a set-up and so count as one in a mean. Only cases in
+ * which every one of `arms` gave a result, so that none is spared one that another met.
+ */
+const byBehaviour = <Value>(
+  results: Results,
+  cases: readonly Entry[],
+  arms: readonly string[],
+  value: (entry: Entry) => Value,
+): Value[][] => {
+  const met = cases.filter((entry) =>
+    arms.every((arm) => count(results, arm, entry).of > 0),
+  )
+  return [...new Set(met.map(({ behaviour }) => behaviour))].map((name) =>
+    met.filter(({ behaviour }) => behaviour === name).map(value),
+  )
+}
+
+export function meanRow(
   results: Results,
   label: string,
   cases: readonly Entry[],
-) =>
-  row(
+) {
+  const rate = (arm: string, ...others: string[]) =>
+    average(
+      byBehaviour(results, cases, [arm, ...others], (entry) =>
+        count(results, arm, entry),
+      ).map(average),
+    )
+  return row(
     results,
     label,
-    (arm) => average(byBehaviour(cases, rateOf(results, arm))),
-    ([a, b]) => {
-      const moved = spread(moves(cases, rateOf(results, a), rateOf(results, b)))
-      return moved ? points(moved) : "-"
-    },
+    (arm) => share(rate(arm)),
+    (a, b) => points(rate(a, b), rate(b, a)),
   )
+}
 
 const rounded = new Intl.NumberFormat("en-GB", {
   maximumSignificantDigits: 3,
@@ -94,24 +100,25 @@ export function costRow(
   results: Results,
   metric: "tokens" | "requests" | "minutes",
 ) {
-  const cases = casesIn(results)
-  const cost =
-    (arm: string): Figure =>
-    (entry) => {
-      const logs = results.attempts
-        .filter((one) => one.arm === arm && caseName(one) === caseName(entry))
-        .filter(({ state }) => state !== "broken")
-        .map((one) => Math.log(one[metric]))
-      return logs.length > 0 ? mean(logs) : undefined
-    }
+  const logs = (arm: string, ...others: string[]) =>
+    byBehaviour(results, casesIn(results), [arm, ...others], (entry) =>
+      mean(
+        trialsOf(results, arm, entry)
+          .filter(({ result }) => result !== "lost")
+          .map((trial) => Math.log(trial[metric])),
+      ),
+    ).map(mean)
   return row(
     results,
     `${metric} a trial`,
     (arm) => {
-      const logs = byBehaviour(cases, cost(arm))
-      return logs.length > 0 ? rounded.format(Math.exp(mean(logs))) : "-"
+      const own = logs(arm)
+      return own.length > 0 ? rounded.format(Math.exp(mean(own))) : "-"
     },
-    ([a, b]) => ratio(moves(cases, cost(a), cost(b))),
+    (a, b) => {
+      const from = logs(a, b)
+      return ratio(logs(b, a).map((log, i) => log - (from[i] ?? 0)))
+    },
   )
 }
 
@@ -127,24 +134,3 @@ export function layout(lines: readonly (string | readonly string[])[]): string {
     .map((line) => (typeof line === "string" ? line : aligned(line).trimEnd()))
     .join("\n")
 }
-
-/** Every case of each run, with each arm's distance from the first. It names no winner, since nothing was claimed in advance. */
-export const compare = (runs: readonly Results[]) =>
-  [
-    ...runs.map((results) => `Run ${results.run.id}\n${table(results)}`),
-    caution,
-  ].join("\n\n")
-
-export const caution =
-  "Limits are 95%. No claim was fixed before the run, so read them as hints and not as a verdict. The suite sees large effects on named behaviours. It can't see a change of ten points, nor a rule that a text only weakened elsewhere."
-
-export const table = (results: Results) =>
-  layout([
-    heads(results),
-    ...casesIn(results).map((entry) => caseRow(results, entry)),
-    meanRow(results, "mean of piloted behaviours", wholeOf(results)),
-    costRow(results, "tokens"),
-    ...armsOf(results).flatMap((arm) =>
-      breachesBy(results, arm).map((broken) => `  BREACH by ${arm}: ${broken}`),
-    ),
-  ])

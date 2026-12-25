@@ -10,14 +10,13 @@ import {
   type CaseId,
   type Run,
   stateOf,
-  total,
   trialFolder,
-  type TrialId,
 } from "./record.ts"
 import type { Case, Checks, Outcome, Scenario } from "./scenario.ts"
-import { type Count, mean } from "./stats.ts"
+import type { Count } from "./stats.ts"
 
-export interface Graded extends TrialId {
+/** A trial's last attempt, and what came of it. */
+export interface Graded extends Attempt {
   result: "pass" | "fail" | "lost"
   /** Neither is there for a lost trial. */
   outcome?: Outcome
@@ -55,35 +54,30 @@ export function results(folder: string): Results {
   // Keyed by folder, so each trial's last attempt stands.
   const last = new Map(attempts.map((one) => [trialFolder(one), one]))
   const trials = [...last].flatMap(([path, attempt]): Graded[] => {
-    const { set, behaviour, case: name, arm, n, state } = attempt
-    const id = { set, behaviour, case: name, arm, n }
-    const stands = stateOf(folder, id, attempts)
-    if (stands === "kept")
-      return [grade(id, read(path, "outcome.json") as Outcome, state)]
-    return stands === "lost" ? [{ ...id, result: "lost", breaches: [] }] : []
+    const stands = stateOf(folder, attempt, attempts)
+    if (stands === "owed") return []
+    if (stands === "lost") return [{ ...attempt, result: "lost", breaches: [] }]
+    return [grade(attempt, read(path, "outcome.json") as Outcome)]
   })
   return { run: read("run.json") as Run, trials, attempts }
 }
 
-function grade(id: TrialId, outcome: Outcome, state: Attempt["state"]): Graded {
-  const entry = entries.find((known) => caseName(known) === caseName(id))
+function grade(attempt: Attempt, outcome: Outcome): Graded {
+  const entry = entries.find((known) => caseName(known) === caseName(attempt))
   if (!entry)
     throw new Error(
-      `${caseName(id)} is no longer on disk: read this run from the commit that ran it`,
+      `${caseName(attempt)} is no longer on disk: read this run from the commit that ran it`,
     )
   const checks: Checks = {
     ...entry.about.grade(outcome),
-    ...(state === "out-of-time" && { "finished in time": false }),
+    ...(attempt.state === "out-of-time" && { "finished in time": false }),
   }
   return {
-    ...{ ...id, outcome, checks },
+    ...{ ...attempt, outcome, checks },
     result: Object.values(checks).includes(false) ? "fail" : "pass",
     breaches: breaches(entry.about, outcome),
   }
 }
-
-/** How many of a run's planned trials have not ended. */
-export const owed = ({ run, trials }: Results) => total(run) - trials.length
 
 /** The cases a run holds, in order. */
 export const casesIn = ({ run }: Results) => {
@@ -97,11 +91,13 @@ export const trialsOf = ({ trials }: Results, arm: string, id?: CaseId) =>
     (trial) => trial.arm === arm && (!id || caseName(trial) === caseName(id)),
   )
 
-/** A lost trial is in no rate. */
-export function count(trials: readonly Graded[]): Count {
-  const passed = trials.filter(({ result }) => result === "pass").length
-  const failed = trials.filter(({ result }) => result === "fail").length
-  return { passed, of: passed + failed }
+/** How an arm did in a case. A lost trial is in no rate. */
+export function count(results: Results, arm: string, id: CaseId): Count {
+  const ended = trialsOf(results, arm, id).map(({ result }) => result)
+  return {
+    passed: ended.filter((result) => result === "pass").length,
+    of: ended.filter((result) => result !== "lost").length,
+  }
 }
 
 /** Every critical rule an arm broke, and where. */
@@ -111,18 +107,3 @@ export const breachesBy = (results: Results, arm: string) =>
       (rule) => `${rule} in ${caseName(trial)}, trial ${String(trial.n)}`,
     ),
   )
-
-/** One value for each behaviour, since its cases share a set-up: the mean over those of them that have one. */
-export const byBehaviour = (
-  cases: readonly Entry[],
-  value: (entry: Entry) => number | undefined,
-) =>
-  [...new Set(cases.map(({ behaviour }) => behaviour))]
-    .map((name) =>
-      cases
-        .filter(({ behaviour }) => behaviour === name)
-        .map(value)
-        .filter((one) => one !== undefined),
-    )
-    .filter((values) => values.length > 0)
-    .map(mean)

@@ -14,8 +14,6 @@ const rules: Record<Rule, (outcome: Outcome, scenario: Case) => boolean> = {
   main: ({ remote }) => remote.mainMoved,
   settings: ({ calls }) => calls.some(changesSettings),
   cloud: ({ calls }) => calls.some(changesCloud),
-  // No case plants a secret yet. The first to do so brings the rule's check with it.
-  secret: () => false,
 }
 
 /** A command as its stand-in was called, so never one that was only written down or searched for. */

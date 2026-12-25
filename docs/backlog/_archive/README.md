@@ -251,6 +251,8 @@ work in the live tree, a Won't do epic included, is indexed in
 | [DEF-070](defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md) | Pinned notices clip the bottom of the focus outline | Done |
 | [DEF-071](defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md) | The Members page `Show all` and `Show fewer` toggle looks like another roadmap link (EPC-027) | Done |
 | [DEF-072](defects/DEF-072-collapsed-navigation-rail-indents-roadmaps-with-narrower-initials.md) | Roadmap entries with narrower initials appear indented in the collapsed navigation rail | Done |
+| [DEF-074](defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md) | Self-unassignment freshness check drops a re-read that finishes within the same millisecond (EPC-027) | Done |
 | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
+| [DEF-078](defects/DEF-078-the-api-scripts-port-test-fails-when-its-mock-stub-starts-slowly.md) | The API script's port test fails when its mock's stub starts slowly | Done |
 | [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |
 | [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Done |

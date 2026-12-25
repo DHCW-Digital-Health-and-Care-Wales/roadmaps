@@ -6,6 +6,40 @@
   editor's theme safeguards, visual rules and amendments stand.
 - Date: 2026-11-10 (last amended 2026-12-25, STY-277)
 
+## Binding rules
+
+_Synced through: STY-277 amendments; sections below are authoritative on conflict._
+
+- **Tokens**: Port DHCW's values and patterns into our Tailwind v4 theme and shadcn/Base
+  UI components; never load its CSS, Sass or macros. Where the values come from, where
+  each tier lives and how the pin is upgraded are ADR-022's. Colour literals appear only
+  in primitives; components use semantic tokens, never a primitive (_Decision_, tested).
+- **Locked theme**: Only semantic tokens generate utilities. Lint rejects unknown classes,
+  arbitrary colour, type, radius, shadow or font values, opacity modifiers on colours,
+  `dark:` colour overrides, ad-hoc focus styles, design properties in inline `style`,
+  literal colours in SVG attributes, and class lists it cannot read (_Decision_).
+- **Colours that are data**: Only the roadmap swatch component paints a roadmap's or
+  family's colour, or one offered for a family, through a documented lint exception and
+  never behind text. The offered colours are literals outside the token tiers, and a
+  tick or dot on one has 3:1 or more (_Decision_, _STY-277_).
+- **Themes and contrast**: Dark mode stays. In both themes every text pair has 4.5:1, and
+  every control boundary (`--input`) and focus pair 3:1; only decorative separators
+  (`--border`) are exempt (_Decision_, tested).
+- **Type and density**: DHCW's mobile type sizes at every width. Several fields a screen,
+  no full-width buttons in the header, 40px buttons with a 32px small size, and no
+  visited-link colour (_Decision_).
+- **Focus and motion**: DHCW's yellow indicator everywhere, through the shared utilities:
+  _fill_ for buttons, links and menu items, _ring_ for cards and inputs. Motion is
+  minimal, and none under `prefers-reduced-motion` (_Decision_).
+- **Branding**: Roboto, DHCW's logo, icon and names in both languages. No NHS branding
+  beyond DHCW's own bilingual lockup, unchanged in the header (_Decision_).
+- **Shell**: The navy left-hand navigation is the same in both themes. From `lg` it stands
+  at full height, folds to a rail and is dragged to a remembered width; narrower, it is a
+  drawer opened by a menu button in the top bar and in a live roadmap's sticky strip, not
+  in a read-only snapshot's pinned header. The navy top bar and the phase banner scroll
+  away, the banner can be dismissed until the next load, and the roadmap list is the home
+  page (_STY-054_, _STY-065_, _STY-250_).
+
 ## Context
 
 The editor is an internal DHCW tool, but it looks like a generic SaaS app: neutral

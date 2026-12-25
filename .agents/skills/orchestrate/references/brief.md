@@ -23,8 +23,8 @@ The delivery child owns `.agents/skills/implement-story/SKILL.md` steps 1–4
 and link the PR, and mark its handoff record as handed back). The top-level
 orchestrator owns everything after (following its CI, reporting the PR, any
 authorized babysitting/merge per
-`.agents/skills/implement-story/references/pr-watch.md`, and the per-item and orchestration retro checks); children never watch PRs or
-launch successor sessions, and end their report with
+`.agents/skills/implement-story/references/pr-watch.md`, and the per-item and
+orchestration retro checks); children never watch PRs or launch successor sessions, and end their report with
 `PR <full URL>, head <SHA>, checks and reviews <state>` when a PR exists.
 
 Carry into `brief-common.md` "Use the full workflow" (so delegated sessions and

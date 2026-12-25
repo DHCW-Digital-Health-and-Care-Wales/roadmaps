@@ -31,8 +31,8 @@
    (`gh pr view <n> --json headRefOid`) equals the reviewed local head
    (`git rev-parse HEAD`). A mismatch means the push sent another commit: a
    commit made on a detached HEAD reaches no branch.
-5. Follow its CI and stop, per the PR policy (`../SKILL.md`); merge only through
-   `pr-watch.md`. If required checks or independent reviews are unavailable,
+5. A delegated child hands the PR back. Otherwise follow its CI and stop, per the
+   PR policy (`../SKILL.md`); merge only through `pr-watch.md`. If required checks or independent reviews are unavailable,
    report them and create only a draft PR (`--draft`) with accurate
    limitations; a draft is never merged.
 

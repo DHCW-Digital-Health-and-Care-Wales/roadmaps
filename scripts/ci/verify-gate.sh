@@ -88,15 +88,15 @@ gate() {
   marked "$outputs" "$1" && { [ -z "$since" ] || marked "$since_outputs" "$1"; }
 }
 
-# What only the real stack proves, so --skip-e2e keeps full-stack for it: sign-in and
-# sessions, migrations and the roles they run under, the containers and what starts them,
-# and the full-stack and container suites.
+# What only the real stack proves, so --skip-e2e keeps full-stack for it: sign-in,
+# sessions and permissions, migrations and the roles they run under, the containers and
+# what starts them, and the full-stack and container suites.
 real_stack='^apps/.*[/_.-](auth|authentication|authori[sz]ation|authz|identity|oidc|sessions?|sign[-_]in|me)[/_.-]
 ^apps/api/src/roadmaps_api/(app|middleware|server|settings)\.py$
 ^apps/api/.*[/_](bootstrap|migrate|migrations)[/_.]
 (^|/)(compose\.yaml|[^/]*Dockerfile[^/]*|\.dockerignore|\.trivyignore\.yaml)$
 ^(scripts/container|infra/envs/dev/containers|apps/api/db|apps/api/scripts)/
-^apps/api/tools/dev_
+^apps/api/tools/(dev_|hosted_dev|readiness)
 ^apps/editor/.*[/.](container|full-stack)[/.]'
 # For the whole change, even on a delta run, so the plan and outside_gate agree.
 keep_full_stack=true

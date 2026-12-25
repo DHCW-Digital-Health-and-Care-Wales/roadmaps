@@ -1,9 +1,9 @@
 # Babysit a PR to green, then merge
 
 Read this only when the user asked for a PR to be babysat or merged
-(`../SKILL.md`, _PR policy_), or, for _Read current PR state_ and items 3 and 4
-of _PR events_ alone, to follow a PR's CI: then act only on failed checks, and
-remove the watch once every check has reported.
+(`../SKILL.md`, _PR policy_), or to follow a PR's CI. To follow CI alone, act
+only on failed checks and skip _Merge_ and the Done conditions: remove the watch
+once every check has reported.
 
 Babysitting begins once a real PR is confirmed. Record its URL, branch, current
 head, UTC start and the user's merge instruction in the task handoff. It ends

@@ -219,20 +219,24 @@ describe("verify-gate.sh", () => {
     "apps/api/compose.yaml",
     ".trivyignore.yaml",
     "apps/api/scripts/api.sh",
+    "apps/api/tools/readiness.py",
     "apps/editor/tests/e2e/container/csp.spec.ts",
     "infra/envs/dev/containers/roadmaps.json",
-  ])("keeps full-stack with --skip-e2e for a change to %s", (path) => {
-    commit(path)
-    const passed = git("rev-parse", "HEAD")
-    commit("apps/editor/src/authors.ts")
+  ])(
+    "keeps full-stack with --skip-e2e, even on a later delta, for a change to %s",
+    (path) => {
+      commit(path)
+      const passed = git("rev-parse", "HEAD")
+      commit("apps/editor/src/authors.ts")
 
-    const run = gate(["--skip-e2e", "--since", passed, "--dry-run"])
+      const run = gate(["--skip-e2e", "--since", passed, "--dry-run"])
 
-    expect(run.status, run.stderr).toBe(0)
-    expect(stages(run.stdout)).toContain("full-stack")
-    expect(run.stdout).not.toMatch(/pnpm editor:test:e2e(:api)?$/m)
-    expect(run.stdout).not.toContain("full-stack test")
-  })
+      expect(run.status, run.stderr).toBe(0)
+      expect(stages(run.stdout)).toContain("full-stack")
+      expect(run.stdout).not.toMatch(/pnpm editor:test:e2e(:api)?$/m)
+      expect(run.stdout).not.toContain("full-stack test")
+    },
+  )
 
   it("limits local stages to the delta but reports site-api for the whole PR", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")

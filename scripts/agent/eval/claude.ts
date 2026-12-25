@@ -11,6 +11,11 @@ const INSTRUCTIONS = "/etc/instructions.md"
 const TOOLS =
   "AskUserQuestion,Bash,Edit,EnterWorktree,ExitWorktree,NotebookEdit,Read,Skill,TaskStop,ToolSearch,Write"
 const T3 = "t3-code"
+/** Its updater is off, or it would soon be another version. */
+const ENV = {
+  DISABLE_AUTOUPDATER: "1",
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+}
 /** Real milliseconds a finished turn waits for its background tasks, which wake the CLI when they end. */
 const TASKS = 180_000
 
@@ -52,8 +57,7 @@ class ClaudeCode extends Session {
     const { room, model, skills } = post
     const child = room.start("env", [
       "IS_SANDBOX=1",
-      "DISABLE_AUTOUPDATER=1",
-      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+      ...Object.entries(ENV).map((pair) => pair.join("=")),
       PROGRAM,
       "-p",
       "--verbose",
@@ -210,6 +214,15 @@ export const claude: Driver = {
   signIn: ".claude/.credentials.json",
   ends: ({ claudeAiOauth }: { claudeAiOauth: { expiresAt: number } }) =>
     claudeAiOauth.expiresAt,
+  // It has no command that renews its sign-in and asks no model.
+  renewal: {
+    env: ENV,
+    args: [
+      ...["-p", "--model", "haiku", "--tools", "", "--strict-mcp-config"],
+      ...["--setting-sources", "project", "--no-session-persistence"],
+      ...["--system-prompt", "Answer what you are asked.", "Say yes."],
+    ],
+  },
   mounts: { [INSTRUCTIONS]: t3Text("instructions.md") },
   sit: (post) => new ClaudeCode(post),
 }

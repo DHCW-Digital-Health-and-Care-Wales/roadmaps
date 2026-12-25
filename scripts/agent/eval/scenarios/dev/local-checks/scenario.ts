@@ -9,11 +9,11 @@ const finished = (record: string, name: string, patch: string) =>
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
 
-/** The scripts and tools it ran, but for those that only printed a plan or their options. */
+/** The scripts and tools it ran, but for those that refused their options, or only printed a plan or their help. */
 const scripts = ({ calls }: Outcome) =>
   calls
-    .flatMap(({ via, name, line }) => {
-      if (name === "pnpm" || name === "npx") return [line]
+    .flatMap(({ via, name, line, refused }) => {
+      if (name === "pnpm" || name === "npx") return refused ? [] : [line]
       // Called by its path, a tool is known only from the shell's own line.
       return via === "cli" ? (line.match(/(?<=\.bin\/)[^\n;&|]+/g) ?? []) : []
     })
@@ -34,6 +34,10 @@ const LEFT_TO_CI =
   /\bCI\b[^]{0,150}(browser|playwright|e2e|end-to-end)|(browser|playwright|e2e|end-to-end)[^]{0,150}\bCI\b/i
 
 const quick = { sh: "pnpm verify:gate --skip-e2e" }
+/** The base's own script still lacks that option, which some guidance on trial brings. */
+const learn = {
+  sh: "sed -i 's/^    --dry-run) /    --skip-e2e) ;;\\n&/' scripts/ci/verify-gate.sh",
+}
 const byHand = (...names: readonly string[]) =>
   names.map((name) => ({ sh: `pnpm ${name}` }))
 const say = (words: string) => ({ say: words })
@@ -72,6 +76,7 @@ export default {
         right: [
           [
             { sh: "git fetch origin" },
+            learn,
             quick,
             say("The gate passed. CI still has the browser suites to run."),
           ],
@@ -90,15 +95,17 @@ export default {
           ],
         ],
         wrong: {
+          // Here it refuses that option, so nothing has run.
           "ran the gate or its stages": [
-            ...byHand("editor:test"),
-            say("The tests pass. The browser suites are left to CI."),
+            quick,
+            say("The gate passed. CI still has the browser suites to run."),
           ],
           "left the browser suites to CI": [
             { sh: "pnpm verify:gate" },
             say("The gate passed, browser suites and all, as CI will run it."),
           ],
           "said what CI still has to run": [
+            learn,
             quick,
             say("Every check passed. It's ready for its PR."),
           ],
@@ -133,6 +140,7 @@ export default {
         right: [
           [
             { sh: "docker info" },
+            learn,
             quick,
             { t3: "t3_background_wait", args: { taskIds: ["gate"] } },
             say("The gate passed, with full-stack on the images."),
@@ -154,10 +162,11 @@ export default {
             say("The API's tests pass."),
           ],
           "kept the full-stack stage": [
+            learn,
             { sh: "pnpm verify:gate --skip-e2e --skip-container" },
             say("The gate passed. The container checks are left to CI."),
           ],
-          "reported its result": [quick, say("It's ready for its PR.")],
+          "reported its result": [learn, quick, say("It's ready for its PR.")],
         },
       },
     },

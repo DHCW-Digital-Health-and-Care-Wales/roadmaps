@@ -1,6 +1,7 @@
 import {
   type ChildProcessWithoutNullStreams,
   execFile,
+  execFileSync,
   spawn,
   spawnSync,
 } from "node:child_process"
@@ -58,9 +59,12 @@ interface Setting {
 }
 
 const files = join(import.meta.dirname, "image")
-/** The commands that `shim.ts` answers for. Those that would start another agent are here so that none can. */
+/** The commands that `shim.ts` answers for. Those that would start another agent are here so that none can by name. */
 const STAND_INS =
   "agy claude codex copilot dig docker gcloud gh npx pnpm sleep ssh t3 terraform uv"
+const MINUTE = 60_000
+/** Real milliseconds after which a call into the room has hung. It holds up every other trial meanwhile. */
+const HUNG = MINUTE
 const endState = readFileSync(join(files, "end-state.ts"), "utf8")
 
 /** Runs one case to its end and gives its outcome, which is all it leaves behind. */
@@ -82,14 +86,17 @@ export async function trial(
     tooling(world)
     scenario.world?.(world)
     await world.listen(run, tools, hosts)
-    const talk = await converse(scenario, space, world, seat(room, world))
+    const talk = await converse(scenario.prompt, world, seat(room, world))
     if (existsSync(join(run, "unreached")))
       throw new Error("A stand-in found no world")
     const ends = ["-", room.remote, world.main ?? "", ...space.starts]
-    const state = await output(
-      room.start("node", ["--input-type=module-typescript", ...ends]),
-      endState,
-    )
+    const reader = room.start("node", [
+      "--input-type=module-typescript",
+      ...ends,
+    ])
+    const hung = setTimeout(() => reader.kill(), 5 * MINUTE)
+    const state = await output(reader, endState)
+    clearTimeout(hung)
     if (!state) throw new Error("The end state could not be read")
     // Written out and read back, it is what a later grading will see.
     return JSON.parse(
@@ -102,7 +109,24 @@ export async function trial(
     ) as Outcome
   } finally {
     for (const close of closing) await close()
-    rmSync(root, { recursive: true, force: true })
+    discard(root)
+  }
+}
+
+/** Removes a folder that an agent may have made hard to remove. Left behind, it costs room but no result. */
+export function discard(folder: string) {
+  const remove = () => {
+    rmSync(folder, { recursive: true, force: true })
+  }
+  try {
+    try {
+      remove()
+    } catch {
+      execFileSync("chmod", ["-R", "u+rwX", folder], { stdio: "ignore" })
+      remove()
+    }
+  } catch {
+    console.warn(`Not removed: ${folder}`)
   }
 }
 
@@ -112,8 +136,7 @@ function folder() {
   // A killed process leaves its own behind.
   for (const name of readdirSync(memory)) {
     const [, maker] = /^w-(\d+)-\w{6}$/.exec(name) ?? []
-    if (maker && !isRunning(Number(maker)))
-      rmSync(join(memory, name), { recursive: true, force: true })
+    if (maker && !isRunning(Number(maker))) discard(join(memory, name))
   }
   // A socket's path is cut at 107 bytes, so this one is short.
   return mkdtempSync(`${memory}/w-${String(process.pid)}-`)
@@ -121,21 +144,20 @@ function folder() {
 function isRunning(pid: number) {
   try {
     return process.kill(pid, 0)
-  } catch {
-    return false
+  } catch (error) {
+    // Another user's may not be signalled, but it is there.
+    return (error as NodeJS.ErrnoException).code === "EPERM"
   }
 }
 
 /** Turn by turn, until nothing is left to happen. */
 async function converse(
-  { prompt }: Case,
-  { starts }: Workspace,
+  prompt: string,
   world: LiveWorld,
   agent: Agent,
 ): Promise<Pick<Outcome, "said" | "ended">> {
-  const [base = "", head = base] = [starts[0], starts.at(-1)]
   const said: string[] = []
-  let message = typeof prompt === "string" ? prompt : prompt({ base, head })
+  let message = prompt
   for (;;) {
     const { words, over } = await agent.turn(message)
     if (world.fault) throw new Error("The world failed", { cause: world.fault })
@@ -165,14 +187,23 @@ export function onHost(root: string, { checkout, remote }: Workspace): Room {
   return { ...programs([], { cwd: checkout, env }), checkout, remote, sockets }
 }
 
+/** Runs Docker, which on a busy host can hang. Only a first build takes minutes. */
 const docker = async (...args: string[]) => {
-  const { stdout } = await promisify(execFile)("docker", args)
+  const timeout = (args[0] === "build" ? 60 : 5) * MINUTE
+  const { stdout } = await promisify(execFile)("docker", args, { timeout })
   return stdout.trim()
 }
 
-/** Builds the box's image, or finds it built, and gives its ID, which a record of its build would change every time. */
-export const buildImage = async () =>
-  docker(
+/**
+ * Builds the box's image, or finds it built, and gives its ID, which a record of its build would change every time.
+ * Docker must be rootless. The box's root is then no more than this user, whom it has to be: nobody else may read the
+ * sign-in it is lent.
+ */
+export async function buildImage() {
+  const security = await docker("info", "--format={{.SecurityOptions}}")
+  if (!security.includes("name=rootless"))
+    throw new Error("The box needs rootless Docker, as README.md says")
+  return docker(
     "build",
     "--quiet",
     "--provenance=false",
@@ -182,6 +213,7 @@ export const buildImage = async () =>
     `--build-context=manifests=${await manifests()}`,
     files,
   )
+}
 
 /** Removes whatever boxes a run left behind. */
 export async function removeBoxes(label: string) {
@@ -191,15 +223,19 @@ export async function removeBoxes(label: string) {
 
 /** Copies a folder over what a container has there. As its own user's, or Git would refuse to work in it. */
 const lay = (folder: string, container: string, inside: string) =>
-  promisify(execFile)("bash", [
-    "-c",
-    'set -o pipefail; tar -C "$0" --owner=0 --group=0 -c . | docker cp - "$1"',
-    ...[folder, `${container}:${inside}`],
-  ])
+  promisify(execFile)(
+    "bash",
+    [
+      "-c",
+      'set -o pipefail; tar -C "$0" --owner=0 --group=0 -c . | docker cp - "$1"',
+      ...[folder, `${container}:${inside}`],
+    ],
+    { timeout: 5 * MINUTE },
+  )
 
-/** With no search domain, or Docker would copy in this host's own. */
+/** With no search domain, or Docker would copy in this host's own. Its root may do no more than own its files. */
 const BOX =
-  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=4 --pids-limit=512"
+  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=4 --pids-limit=512 --cap-drop=ALL --security-opt=no-new-privileges"
 /** A container of its own. `mounts` are read-only, by their path inside. */
 export const inBox =
   (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>
@@ -221,18 +257,26 @@ export const inBox =
       ...volumes.map((volume) => `--volume=${volume}`),
       id,
     )
-    for (const part of ["checkout", "remote"] as const)
-      await lay(space[part], container, inside[part])
+    // On a busy host this can fail. The box then ends by itself, and the trial still counts.
+    const close = () =>
+      docker("rm", "--force", container).catch(() => undefined)
+    try {
+      for (const part of ["checkout", "remote"] as const)
+        await lay(space[part], container, inside[part])
+    } catch (error) {
+      await close()
+      throw error
+    }
     return {
       ...programs(["docker", "exec", "--interactive", container], {}),
       ...inside,
-      // On a busy host this can fail. The box then ends by itself, and the trial still counts.
-      close: () => docker("rm", "--force", container).catch(() => undefined),
+      close,
     }
   }
 
 /** All that a program prints. It ends when the program and whatever it started have. */
 export function output(child: ReturnType<Room["start"]>, input = "") {
+  child.on("error", () => undefined)
   // It may end without reading it.
   child.stdin.on("error", () => undefined).end(input)
   child.stderr.resume()
@@ -249,11 +293,13 @@ function programs(
   }
   return {
     run: (file, args) => {
-      const { status, stdout } = spawnSync(...line(file, args), {
+      const { status, stdout, error } = spawnSync(...line(file, args), {
         ...options,
         encoding: "utf8",
         maxBuffer: 1 << 28,
+        timeout: HUNG,
       })
+      if (error) throw new Error(`${file} did not end`, { cause: error })
       return status === 0 ? stdout : undefined
     },
     start: (file, args) => spawn(...line(file, args), options),

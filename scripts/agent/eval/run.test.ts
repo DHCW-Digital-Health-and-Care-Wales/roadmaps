@@ -1,14 +1,14 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { appendFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { Limited } from "./clis.ts"
-import type { Attempt, Run } from "./record.ts"
+import { attemptsIn, type Run } from "./record.ts"
 import { carryOut, order, queue, type Sit, type Sitting } from "./run.ts"
 import type { Case, Outcome, Scenario } from "./scenario.ts"
+import { Limited } from "./session.ts"
 
 const TOKEN = vi.hoisted(() => "invented-".repeat(5))
 vi.mock(import("./clis.ts"), async (original) => ({
@@ -106,11 +106,7 @@ const kept = (name: string) =>
   readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) =>
     path.endsWith(name),
   )
-const attempts = () =>
-  readFileSync(join(folder, "attempts.jsonl"), "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line) as Attempt)
+const attempts = () => attemptsIn(folder)
 
 it("goes round every case for each arm in turn, in an order its seed fixes", () => {
   const trials = order(run)
@@ -175,6 +171,31 @@ describe("a run", () => {
       expect(kept("stream.jsonl")).toEqual([])
     },
   )
+
+  it.each([
+    [2, "goes on"],
+    [3, "ends there"],
+  ])("whose first question breaks %i times %s", async (times) => {
+    const sit = sitter()
+    const broken: Sitting = {
+      used: { requests: 0, tokens: 0, price: 0, suspected: false },
+      late: false,
+      lines: [],
+      minutes: 1,
+      error: new Error("Overloaded"),
+    }
+    for (let n = 0; n < times; n++) sit.mockResolvedValueOnce(broken)
+    const done = carryOut(run, folder, sit)
+    if (times < 3) await done
+    else await expect(done).rejects.toThrow("a did not start: Overloaded")
+    expect(kept("outcome.json")).toHaveLength(times < 3 ? 12 : 0)
+  })
+
+  it("reads past a line of its log that was cut off", async () => {
+    await carryOut(run, folder, sitter())
+    appendFileSync(join(folder, "attempts.jsonl"), '{"state":"fin')
+    expect(attemptsIn(folder)).toHaveLength(12)
+  })
 
   it("does not begin with an arm that has not loaded its guide", async () => {
     const arms = run.arms.map((arm) => ({ ...arm, commit: "HEAD" }))

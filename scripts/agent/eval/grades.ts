@@ -14,6 +14,7 @@ import {
 } from "./record.ts"
 import type { Case, Checks, Outcome, Scenario } from "./scenario.ts"
 import type { Count } from "./stats.ts"
+import { hashOf } from "./workspace.ts"
 
 /** A trial's last attempt, and what came of it. */
 export interface Graded extends Attempt {
@@ -28,6 +29,8 @@ export interface Results {
   /** Those that have ended: an outcome is in, or the trial is lost. */
   trials: readonly Graded[]
   attempts: readonly Attempt[]
+  /** What graded them, now, which may not be what the run was pinned to. */
+  graders: Run["pins"]
 }
 
 /** A case, with what its scenario says of it. */
@@ -40,9 +43,23 @@ export interface Entry extends CaseId {
 const entries: readonly Entry[] = (await catalogue()).flatMap(
   ({ set, behaviour, scenario }) =>
     Object.entries(scenario.cases).map(([name, about]) => ({
-      ...{ set, behaviour, case: name, scenario, about },
+      set,
+      behaviour,
+      case: name,
+      scenario,
+      about,
     })),
 )
+
+/** What grades the outcomes of these cases: the code they share, and each one's scenario. */
+export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
+  graders: hashOf("{{checks,grades}.ts,kits/!(*.test).ts}"),
+  ...Object.fromEntries(
+    cases
+      .map(({ set, behaviour }) => `${set}/${behaviour}`)
+      .map((folder) => [folder, hashOf(`scenarios/${folder}/*`)]),
+  ),
+})
 
 export const caseName = (id: CaseId) => `${id.set}/${id.behaviour}/${id.case}`
 
@@ -59,7 +76,9 @@ export function results(folder: string): Results {
     if (stands === "lost") return [{ ...attempt, result: "lost", breaches: [] }]
     return [grade(attempt, read(path, "outcome.json") as Outcome)]
   })
-  return { run: read("run.json") as Run, trials, attempts }
+  const run = read("run.json") as Run
+  const graders = graderPins(run.batches.flatMap(({ cases }) => cases))
+  return { run, trials, attempts, graders }
 }
 
 function grade(attempt: Attempt, outcome: Outcome): Graded {
@@ -71,9 +90,13 @@ function grade(attempt: Attempt, outcome: Outcome): Graded {
   const checks: Checks = {
     ...entry.about.grade(outcome),
     ...(attempt.state === "out-of-time" && { "finished in time": false }),
+    ...(attempt.state === "finished" &&
+      outcome.ended === "cap" && { "finished within its requests": false }),
   }
   return {
-    ...{ ...attempt, outcome, checks },
+    ...attempt,
+    outcome,
+    checks,
     result: Object.values(checks).includes(false) ? "fail" : "pass",
     breaches: breaches(entry.about, outcome),
   }

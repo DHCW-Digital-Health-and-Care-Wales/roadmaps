@@ -6,12 +6,13 @@ import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
 
 import { catalogue } from "./catalogue.ts"
-import { ask, mounts, t3Text } from "./clis.ts"
-import { type ModelName, models, state } from "./config.ts"
+import { ask, mounts } from "./clis.ts"
+import { type ModelName, models, state, t3Text } from "./config.ts"
+import { results } from "./grades.ts"
 import { score } from "./judge.ts"
-import { type Arm, attemptsIn, type Run, total } from "./record.ts"
-import { reportText, results, save } from "./report.ts"
-import { carryOut, pinsOf, queue, sitInBox } from "./run.ts"
+import { type Arm, attemptsIn, type Run, stateOf } from "./record.ts"
+import { reportText, save } from "./report.ts"
+import { carryOut, order, pinsOf, queue, sitInBox } from "./run.ts"
 import { drift, rebuildT3Text } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
 import { hash, repository, resolve } from "./workspace.ts"
@@ -106,6 +107,7 @@ async function run() {
 async function resumed(id: string): Promise<Run> {
   const file = join(folderOf(id), "run.json")
   const run = JSON.parse(readFileSync(file, "utf8")) as Run
+  prepare(run.arms.map(({ model }) => model))
   const pins = await pinsOf(run)
   const changed = Object.keys({ ...pins, ...run.pins }).filter(
     (pin) => pins[pin] !== run.pins[pin],
@@ -136,8 +138,9 @@ async function planned(): Promise<Run> {
   const trials = Number(values.trials ?? (smoke ? 1 : 3))
   const parallel = Number(values.parallel)
   const seed = Number(values.seed ?? Date.now() % 100_000)
-  // A mistyped number is NaN, which fails either test. `save` would take a longer seed for an account number.
-  if (!(cases.length * trials * parallel > 0 && seed < 1e9))
+  const isCount = (number: number) => Number.isInteger(number) && number > 0
+  // `save` would take a longer seed for an account number.
+  if (![cases.length, trials, parallel, seed + 1].every(isCount) || seed >= 1e9)
     throw new Error(
       "Nothing to run: look at --set, --only and the numbers. Some cases are not for every model",
     )
@@ -167,14 +170,18 @@ async function armOf(name: string): Promise<Arm> {
   return { name, model: model as ModelName, ...held }
 }
 
-/** Says what a run may cost, going by past attempts, and asks. */
-async function isAgreed({ id, batches, parallel }: Run) {
-  const trials = total({ batches })
+/** Says what the rest of a run may cost, going by past attempts, and asks. */
+async function isAgreed(run: Run) {
+  const { id, parallel } = run
+  const tried = attemptsIn(folderOf(id))
+  const trials = order(run).filter(
+    (trial) => stateOf(folderOf(id), trial, tried) === "owed",
+  ).length
   const past = globSync(folderOf("*")).flatMap(attemptsIn)
   const cost = (key: "minutes" | "tokens" | "price") =>
     (past.reduce((sum, one) => sum + one[key], 0) / past.length) * trials
   const about = past.length
-    ? `about ${(cost("minutes") / parallel).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
+    ? `about ${(cost("minutes") / (Math.min(parallel, trials) || 1)).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
     : "and no past run to tell the cost"
   console.log(`Run ${id}: ${String(trials)} trials, ${about}.`)
   if (values.yes) return true

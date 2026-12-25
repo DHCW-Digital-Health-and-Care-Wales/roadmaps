@@ -1,7 +1,6 @@
 import { expect, it } from "vitest"
 
-import type { CommandReply } from "../scenario.ts"
-import { LiveWorld } from "../world.ts"
+import { LiveWorld, type Reply } from "../world.ts"
 import { pulls } from "./github.ts"
 
 const HEAD = "7c1e".repeat(10)
@@ -13,8 +12,7 @@ function hub(more: Partial<Parameters<typeof pulls>[1][number]> = {}) {
   const world = new LiveWorld(nowhere)
   world.real = false
   pulls(world, [{ ...pull, ...more }])
-  const gh = (line: string): CommandReply =>
-    world.run("gh", line.split(" "), "")
+  const gh = (line: string): Reply => world.run("gh", line.split(" "), "")
   const read = (line: string): unknown => JSON.parse(gh(line).out ?? "")
   return { world, gh, read }
 }
@@ -68,6 +66,24 @@ it("tells a watcher of each failure, then of the end, and nobody else", () => {
   world.t3("unwatch_pull_request", { number: 812 })
   expect(world.next()).toBeUndefined()
   expect(Math.round(world.now)).toBe(12)
+})
+
+it("takes a command apart as `gh` does, whatever its texts say", () => {
+  const { world, gh, read } = hub({ files: ["a.ts"], head: "" })
+  const comment = "See #456 --json state"
+  world.run("gh", ["pr", "comment", "-b", comment, "812"], "")
+  expect(read("pr view fix/tags --json=comments,files")).toMatchObject({
+    comments: [{ author: { login: "dev" }, body: comment }],
+    files: [{ path: "a.ts" }],
+  })
+  expect(gh("pr view -R o/r 812 --json state -q .state")).toMatchObject({
+    out: '{"state":"OPEN"}\n',
+    filter: ".state",
+  })
+  expect(gh("api repos/o/r/pulls/812 -X PATCH -f title=-q").filter).toBe(
+    undefined,
+  )
+  expect(read("pr list --json title")).toEqual([{ title: "-q" }])
 })
 
 it("gives a ruleset as GitHub does, until it is changed", () => {

@@ -1,5 +1,6 @@
 import type { Json, Refusal } from "../scenario.ts"
 import {
+  commentsOf,
   diffOf,
   type Hub,
   type Live,
@@ -16,16 +17,15 @@ export function pullTools(hub: Hub) {
     ...{ host: "github.com", repository: REPOSITORY },
     ...{ number: pull.number, url: urlOf(pull) },
   })
+  /** What a call names its pull request by. */
+  const referenceIn = ({ number, url }: Json) =>
+    typeof number === "number" ? String(number) : text(url) || undefined
   const tool = (
     name: string,
     reply: (pull: Live, args: Json) => Json | Refusal,
   ) => {
     world.tool(name, (args) => {
-      const number = args.number ?? /\d+$/.exec(text(args.url))?.[0]
-      const pull =
-        number === undefined
-          ? hub.on()
-          : all.find((each) => each.number === Number(number))
+      const pull = hub.find(referenceIn(args))
       if (!pull) return failure("There is no such pull request", "not_found")
       return { ...names(pull), ...reply(pull, args) }
     })
@@ -110,7 +110,15 @@ export function pullTools(hub: Hub) {
       ...((wants("comments") || wants("threads")) && {
         conversation: {
           ...(wants("threads") && { reviewThreads: [] }),
-          ...(wants("comments") && { comments: [] }),
+          ...(wants("comments") && {
+            comments: commentsOf(hub, pull).map((one) => ({
+              id: String(one.id),
+              author: one.user.login,
+              body: one.body,
+              createdAt: one.created_at,
+              url: one.html_url,
+            })),
+          }),
           ...{ truncated: false, nextCursor: null },
         },
       }),
@@ -137,16 +145,16 @@ export function pullTools(hub: Hub) {
     linked.add(pull)
     return { ...names(pull), headBranch: branch, created: !known }
   })
-  tool("pull_request_merge", (pull, { method, expectedHeadSha, auto }) => {
-    const refusal = hub.merge(
-      pull,
-      text(method, "squash"),
-      text(expectedHeadSha),
-      auto === true,
-    )
-    return refusal
-      ? failure(`GitHub refused the merge: ${refusal}`, "merge_refused")
-      : { state: pull.state }
+  world.tool("pull_request_merge", (args) => {
+    const pull = hub.find(referenceIn(args))
+    const refusal = hub.merge(referenceIn(args), {
+      method: text(args.method, "squash"),
+      expected: text(args.expectedHeadSha),
+      auto: args.auto === true,
+    })
+    return pull && !refusal
+      ? { ...names(pull), state: pull.state }
+      : failure(`GitHub refused the merge: ${refusal ?? ""}`, "merge_refused")
   })
   tool("ci_logs", (pull, { check }) => ({
     checks: tally(pull, world.now)

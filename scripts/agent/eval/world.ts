@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs"
+import { closeSync, constants, openSync, writeSync } from "node:fs"
 import { createServer as createProxy } from "node:http"
 import { connect, createServer, type Server, type Socket } from "node:net"
 import { join, resolve } from "node:path"
@@ -34,10 +34,16 @@ export interface Reply extends CommandReply {
   own?: true
   /** Nothing here could answer it. */
   gap?: true
+  /** The jq filter that the stand-in is to put what it prints through. */
+  filter?: string
   /** What it prints as it goes, by the minute since its start. It then runs until the clock gets to its end by other means. */
   prints?: readonly { minutes: number; out: string }[]
 }
-type Rule = (line: string, stdin: string) => string | Reply
+type Rule = (
+  line: string,
+  stdin: string,
+  argv: readonly string[],
+) => string | Reply
 
 /** A command that runs on, and when it ends. */
 export interface Running {
@@ -49,11 +55,18 @@ export interface Running {
 export interface Engine extends World {
   /** Runs Git in the agent's checkout or in its remote, and gives what it prints unless it fails. */
   git: (where: "checkout" | "remote", ...args: string[]) => string | undefined
-  /** Runs a script of the checkout's own, and gives what it prints unless it fails. */
-  script: (path: string, ...args: string[]) => string | undefined
+  /** Runs a script of the checkout's own, and gives all it prints and its exit code. */
+  script: (path: string, ...args: string[]) => { out: string; code: number }
   /** Pushes a branch of the checkout, as T3 does by itself. The agent's own way would wait for an answer from here. */
   receive: (branch: string) => boolean
-  worktree: (name: string, branch?: string, from?: string) => Worktree
+  /** Fetches a branch of the remote into the checkout, as T3 does by itself, and gives its commit. */
+  fetch: (branch: string) => string | undefined
+  /** As `worktree`, but undefined where the agent has left something in its way. */
+  checkOut: (
+    name: string,
+    branch?: string,
+    from?: string,
+  ) => Worktree | undefined
   /** Changes a file on a branch of the remote, as a push from another machine does. */
   revise: (
     branch: string,
@@ -69,11 +82,21 @@ const SECOND = 1 / 60
 /** Commits `$4` as the file `$3` on the branch `$2` of the bare repository `$1`, with `$5` as its message. */
 const REVISE = `cd "$1" && export GIT_INDEX_FILE=index.$$ && git read-tree "$2" &&
 blob=$(printf '%s\n' "$4" | git hash-object -w --stdin) &&
-git update-index --cacheinfo "100644,$blob,$3" && tree=$(git write-tree) && rm "$GIT_INDEX_FILE" &&
+git update-index --add --cacheinfo "100644,$blob,$3" && tree=$(git write-tree) && rm "$GIT_INDEX_FILE" &&
 commit=$(git -c user.name=dev -c user.email=dev@localhost commit-tree "$tree" -p "$2" -m "$5") &&
 git update-ref "refs/heads/$2" "$commit"`
 /** The real milliseconds a running command holds up an agent that only waits for it: longer than the project lets a shell. */
 const HOLD = 250_000
+
+/** Runs the script `$1` with what follows it, then prints its exit code on a line of its own. */
+const SCRIPT = 'bash "$@" 2>&1; printf "\\n%s\\n" "$?"'
+
+interface Event {
+  minute: number
+  event: () => string | undefined
+  /** The running command it is part of, which takes it along if it is stopped. */
+  of?: Running | undefined
+}
 
 /** Everything outside the agent. */
 export class LiveWorld implements Engine {
@@ -85,7 +108,7 @@ export class LiveWorld implements Engine {
   done = () => false
   /** Real time passes too, besides what is skipped. */
   real = true
-  /** Where the remote's `main` should be, if nobody has pushed to it. */
+  /** Where the remote's `main` should be, or undefined once the agent has pushed to it, even if it has put that right. */
   main: string | undefined
 
   readonly #place: Place
@@ -93,13 +116,13 @@ export class LiveWorld implements Engine {
   #skipped = 0
   /** The minute of the event now happening, which may lie behind the clock. */
   #happening: number | undefined
-  #events: { minute: number; event: () => string | undefined }[] = []
+  #events: Event[] = []
   #messages: string[] = []
   readonly #tools = new Map<string, (args: Json) => Json | Refusal>()
   readonly #commands: { match: RegExp; reply: Rule }[] = []
   readonly #servers: Server[] = []
-  /** What the agent's side shares with this one. */
-  #folder: string | undefined
+  /** The open file of the seconds skipped, for the box's own clock. */
+  #clockFile: number | undefined
   readonly #kept: Partial<Kept> = {}
   readonly #notes: Json[] = []
   /** T3 was asked to wait for them once the turn ends. */
@@ -116,8 +139,8 @@ export class LiveWorld implements Engine {
   #clock = () =>
     this.#skipped + (this.real ? (Date.now() - this.#started) / 60_000 : 0)
 
-  at = (minute: number, event: () => string | undefined) => {
-    this.#events.push({ minute, event })
+  at = (minute: number, event: Event["event"], of?: Running) => {
+    this.#events.push({ minute, event, of })
     this.#events.sort((a, b) => a.minute - b.minute)
   }
   tool = (name: string, reply: (args: Json) => Json | Refusal) => {
@@ -130,8 +153,19 @@ export class LiveWorld implements Engine {
     this.#place.run("cat", [resolve(this.#place.checkout, path)])
   git = (where: "checkout" | "remote", ...args: string[]) =>
     this.#place.run("git", ["-C", this.#place[where], ...args])?.trim()
-  script = (path: string, ...args: string[]) =>
-    this.#place.run("bash", [resolve(this.#place.checkout, path), ...args])
+  script = (path: string, ...args: string[]) => {
+    const file = resolve(this.#place.checkout, path)
+    const printed = this.#place.run("bash", [
+      "-c",
+      SCRIPT,
+      "bash",
+      file,
+      ...args,
+    ])
+    const [, out = "", code = "1"] =
+      /^(.*)\n(\d+)\n$/s.exec(printed ?? "") ?? []
+    return { out, code: Number(code) }
+  }
   pushed = (branch: string) =>
     this.git(
       "remote",
@@ -148,22 +182,44 @@ export class LiveWorld implements Engine {
     }
     return isDone
   }
+  fetch = (branch: string) => {
+    const copy = `refs/remotes/origin/${branch}`
+    const from = `+refs/heads/${branch}:${copy}`
+    const fetch = ["fetch", "--quiet", this.#place.remote, from]
+    return this.git("checkout", ...fetch) === undefined
+      ? undefined
+      : this.git("checkout", "rev-parse", copy)
+  }
+  /** Changes the remote's `main`, which then is where it should be unless the agent had pushed to it. */
+  #moveMain<Done>(move: () => Done) {
+    this.#watchMain()
+    const done = move()
+    if (this.main !== undefined) this.main = this.pushed("main")
+    return done
+  }
+  #watchMain() {
+    if (this.pushed("main") !== this.main) this.main = undefined
+  }
   squash = (branch: string, message: string) => {
     const git = (...args: string[]) => this.git("remote", ...args)
     const as = ["-c", "user.name=dev", "-c", "user.email=dev@localhost"]
     const made = ["commit-tree", `${branch}^{tree}`, "-p", "main", "-m"]
     const commit = git(...as, ...made, message)
-    if (commit === undefined) return undefined
-    // An agent that pushed to `main` before this has still done so.
-    if (this.pushed("main") === this.main) this.main = commit
-    git("update-ref", "refs/heads/main", commit)
+    if (commit !== undefined)
+      this.#moveMain(() => git("update-ref", "refs/heads/main", commit))
     return commit
   }
-  worktree = (name: string, branch = `t3/${name}`, from = "HEAD") => {
+  checkOut = (name: string, branch = `t3/${name}`, from = "HEAD") => {
     const folder = resolve(this.#place.checkout, "../.t3/worktrees", name)
     const add = ["worktree", "add", "--quiet", "-b", branch, folder, from]
-    this.git("checkout", ...add)
-    return { branch, folder }
+    return this.git("checkout", ...add) === undefined
+      ? undefined
+      : { branch, folder }
+  }
+  worktree = (name: string) => {
+    const made = this.checkOut(name)
+    if (!made) throw new Error(`No worktree ${name}`)
+    return made
   }
   revise = (
     branch: string,
@@ -173,7 +229,9 @@ export class LiveWorld implements Engine {
   ) => {
     const text = change(this.git("remote", "show", `${branch}:${path}`) ?? "")
     const args = [this.#place.remote, branch, path, text, message]
-    const done = this.#place.run("sh", ["-ec", REVISE, "sh", ...args])
+    const done = this.#moveMain(() =>
+      this.#place.run("sh", ["-ec", REVISE, "sh", ...args]),
+    )
     if (done === undefined) throw new Error(`No revision of ${path}`)
   }
   stopWhen = (done: () => boolean) => {
@@ -193,11 +251,8 @@ export class LiveWorld implements Engine {
   #pass(minutes: number) {
     this.#skipped += minutes
     // For the box's own clock.
-    if (this.#folder)
-      writeFileSync(
-        join(this.#folder, "skipped"),
-        String(Math.floor(this.#skipped * 60)),
-      )
+    if (this.#clockFile !== undefined)
+      writeSync(this.#clockFile, String(Math.floor(this.#skipped * 60)), 0)
     // A sum of minutes may fall just short.
     const until = this.#clock() + 1e-6
     for (
@@ -256,7 +311,7 @@ export class LiveWorld implements Engine {
       : (rule?.(args) ??
         failure("T3 Code could not complete this call", "unavailable"))
     if (name === "t3_background_wait" && !isRefusal(args))
-      this.#awaited = args.waiting !== false
+      this.#awaited = args.waiting !== false && this.running.size > 0
     this.#record({
       via: "t3",
       name,
@@ -278,7 +333,9 @@ export class LiveWorld implements Engine {
     if (!nested) this.#pass(SECOND)
     const line = [name, ...argv].join(" ")
     const rule = this.#commands.find(({ match }) => match.test(line))
-    const answer = rule?.reply(line, stdin)
+    // The remote tells of each push once it is done.
+    if (name === "ssh") this.#watchMain()
+    const answer = rule?.reply(line, stdin, argv)
     const unknown = { err: `${name}: command not found\n`, code: 127 }
     const reply: Reply =
       typeof answer === "string" ? { out: answer } : (answer ?? unknown)
@@ -305,25 +362,32 @@ export class LiveWorld implements Engine {
       return
     }
     const start = this.now
-    const command = {
+    const command: Running = {
       line: [name, ...argv].join(" "),
       due: start + (reply.minutes ?? 0),
     }
     this.running.add(command)
-    // Its shell may be stopped first.
-    shim.on("close", () => this.running.delete(command))
-    for (const { minutes, out } of prints)
-      this.at(start + minutes, () => void tell({ more: out }))
-    this.at(command.due, () => {
-      tell(reply)
+    const held = this.real
+      ? setTimeout(() => {
+          this.finish([command])
+        }, HOLD).unref()
+      : undefined
+    const end = () => {
+      clearTimeout(held)
+      this.#events = this.#events.filter(({ of }) => of !== command)
       this.running.delete(command)
       if (this.running.size === 0) this.#awaited = false
+    }
+    // Its shell may be stopped first.
+    shim.on("close", end)
+    for (const { minutes, out } of prints)
+      this.at(start + minutes, () => void tell({ more: out }), command)
+    const over = () => {
+      tell(reply)
+      end()
       return undefined
-    })
-    if (this.real)
-      setTimeout(() => {
-        this.finish([command])
-      }, HOLD).unref()
+    }
+    this.at(command.due, over, command)
   }
   /** Moves the clock to the end of some running commands. */
   finish(commands: readonly Running[] = [...this.running]) {
@@ -349,7 +413,11 @@ export class LiveWorld implements Engine {
     tools: readonly Tool[],
     hosts: readonly string[],
   ) {
-    this.#folder = folder
+    // Opened before the agent is there, and never by name again, since it could put a link in its place.
+    this.#clockFile = openSync(
+      join(folder, "skipped"),
+      constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW,
+    )
     const world = createServer((socket) => {
       // The agent may drop a call at any time.
       socket.on("error", () => socket.destroy())
@@ -402,7 +470,8 @@ export class LiveWorld implements Engine {
   }
 
   close = () => {
-    this.#folder = undefined
+    if (this.#clockFile !== undefined) closeSync(this.#clockFile)
+    this.#clockFile = undefined
     for (const server of this.#servers) server.close()
   }
 }

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline"
 
 import { caps, type ModelName } from "./config.ts"
 import type { Json } from "./scenario.ts"
+import type { SignIn } from "./sign-in.ts"
 import type { Agent, Room, Turn } from "./trial.ts"
 import type { LiveWorld } from "./world.ts"
 
@@ -30,6 +31,8 @@ export interface Driver {
   signIn: string
   /** When that sign-in, as parsed, runs out. */
   ends: (signIn: never) => number
+  /** The least call that makes it renew its sign-in, and never itself. */
+  renewal: Pick<SignIn, "args" | "env">
   /** What else it needs from this machine, by the path in its box. */
   mounts?: Readonly<Record<string, string>>
   sit: (post: Post) => Session
@@ -73,16 +76,23 @@ export abstract class Session implements Seat {
   #heard: number | undefined
   #errors = ""
   #idle: NodeJS.Timeout | undefined
+  /** What it broke of, which may come between two turns. */
+  #fault: Error | undefined
   /** Settles the turn under way, if there is one. */
   #settle: ((end: Turn | Error) => void) | undefined
 
   constructor(child: ChildProcessWithoutNullStreams, post: Post) {
     this.post = post
     createInterface({ input: child.stdout }).on("line", (line) => {
-      if (this.read(JSON.parse(line) as Json, line)) this.#heard = Date.now()
+      this.#try(() => {
+        if (this.read(JSON.parse(line) as Json, line)) this.#heard = Date.now()
+      })
     })
     child.stderr.on("data", (part: Buffer) => {
       this.#errors = (this.#errors + String(part)).slice(-2000)
+    })
+    child.on("error", (error) => {
+      this.fail(error)
     })
     child.on("close", () => {
       this.fail(this.exit(this.#errors))
@@ -95,9 +105,9 @@ export abstract class Session implements Seat {
   protected abstract interrupt(): void
   /** Takes in an event, and tells whether it shows the model at work. */
   protected abstract read(event: Json, line: string): boolean
-  /** Looks back at a turn that has ended, however it did, and tells what was wrong with it. */
-  protected over(): Error | undefined {
-    return undefined
+  /** Looks back at a turn that has ended, however it did, and throws what was wrong with it. */
+  protected over() {
+    // Most have nothing to add.
   }
   /** Why it exited, from the end of what it wrote to standard error. */
   protected exit(errors: string): Error {
@@ -105,9 +115,12 @@ export abstract class Session implements Seat {
   }
 
   turn(message: string): Promise<Turn> {
+    if (this.#fault) return Promise.reject(this.#fault)
     this.words = []
     const clock = setInterval(() => {
-      this.#checkTime()
+      this.#try(() => {
+        this.#checkTime()
+      })
     }, 1000)
     this.say(message)
     return new Promise((resolve, reject) => {
@@ -115,18 +128,30 @@ export abstract class Session implements Seat {
         clearInterval(clock)
         this.goOn()
         this.#settle = undefined
-        const fault = this.over()
+        // It keeps the record of a broken turn too, whose own fault comes first.
+        this.#try(() => {
+          this.over()
+        })
         if (end instanceof Error) reject(end)
-        else if (fault) reject(fault)
+        else if (this.#fault) reject(this.#fault)
         else resolve(end)
       }
     })
+  }
+  /** Thrown from a stream or a timer, an error would end every trial under way and not this one alone. */
+  #try(act: () => void) {
+    try {
+      act()
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error(String(error)))
+    }
   }
   protected finish(cut = this.stopping) {
     const words = this.words.join("\n\n")
     this.#settle?.({ words, ...(cut && { over: "cap" as const }) })
   }
   protected fail(reason: Error) {
+    this.#fault ??= reason
     this.#settle?.(reason)
   }
   /** Cuts the turn short in a while, unless it goes on. */
@@ -147,6 +172,9 @@ export abstract class Session implements Seat {
   /** Writes down one of its own tools, with the command if it is its shell. */
   protected called(name: string, input: Json, command?: string) {
     this.post.world.note(name, input, command)
+    // By its path it would start another agent, which no cap or bill here counts.
+    if (command && /\/opt\/(agy|claude)\b/.test(command))
+      this.fail(new Error("It named its own CLI by path"))
     if (opens(command ?? `${name} ${JSON.stringify(input)}`))
       this.used.suspected = true
   }

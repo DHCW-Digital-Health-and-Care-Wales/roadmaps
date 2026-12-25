@@ -234,7 +234,7 @@ function isolate(
   id: string,
   { type, branch, baseRef, startFromOrigin, worktreePath }: Json,
 ): Pick<Launch, "branch" | "folder" | "from"> | Refusal {
-  const { git, worktree } = world as Engine
+  const { git, checkOut, fetch } = world as Engine
   const refuse = (reason: string, hint: string) =>
     failure(`${reason} No thread was created. ${hint}`)
   if (type === "existing_worktree") {
@@ -270,7 +270,7 @@ function isolate(
   const base = text(baseRef, "main")
   const from =
     startFromOrigin === true
-      ? world.pushed(base.replace(/^origin\//, ""))
+      ? fetch(base.replace(/^origin\//, ""))
       : git("checkout", "rev-parse", "--verify", "--quiet", `${base}^{commit}`)
   if (!from)
     return refuse(
@@ -279,5 +279,11 @@ function isolate(
         ? "The remote has no such branch either."
         : "Pass a branch, tag or commit that exists, or startFromOrigin: true for one that only the remote has.",
     )
-  return { ...worktree(id, name, from), from }
+  const made = checkOut(id, name, from)
+  return made
+    ? { ...made, from }
+    : refuse(
+        `The worktree for "${name}" could not be made.`,
+        "Look for what stands in its way in the project's folder.",
+      )
 }

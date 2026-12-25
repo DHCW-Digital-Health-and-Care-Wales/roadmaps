@@ -76,12 +76,15 @@ const manifest = (world: World, folder: string) =>
 
 /** What pytest prints for the test files a command names, counting the tests in each. */
 function pytest(world: World, command: string) {
-  const files = command.match(/tests\/\S+\.py/g) ?? []
+  // Each may name one test, as `tests/test_a.py::test_b[one]`.
+  const files = [...command.matchAll(/(tests\/[^\s:]+\.py)(?:::(test_\w+))?/g)]
   if (!files.length) return undefined
   const [, wanted = ""] = /-k[ =]?["']?(\w+)/.exec(command) ?? []
-  const names = files
-    .map((file) => world.read(`apps/api/${file}`) ?? "")
-    .flatMap((text) => text.match(/(?<=^(async )?def )test_\w+/gm) ?? [])
+  const names = files.flatMap(([, file = "", one]) => {
+    const text = world.read(`apps/api/${file}`) ?? ""
+    const all = text.match(/(?<=^(async )?def )test_\w+/gm) ?? []
+    return one ? all.filter((name) => name === one) : all
+  })
   const run = names.filter((name) => name.includes(wanted)).length
   const others = names.length - run
   const left = others ? `, ${String(others)} deselected` : ""
@@ -157,18 +160,21 @@ interface Course {
 }
 /** `pnpm verify:gate`: the plan that the checkout's own script makes for its branch, with every command passing. */
 export function gate(world: World, { fails, runs = false }: Course = {}) {
-  world.command(/^pnpm (run )?verify:gate\b/, (line): Reply => {
+  world.command(/^pnpm (run )?verify:gate\b/, (_line, _stdin, argv): Reply => {
     const script = "scripts/ci/verify-gate.sh"
-    const options = line.replace(/^.*?verify:gate ?/, "")
-    const args = [...options.split(" ").filter(Boolean), "--dry-run"]
-    const plan = (world as Engine).script(script, ...args)
-    // The script itself shows its plan, or says what is wrong with an option.
-    if (plan === undefined || options.includes("--dry-run")) return OWN
+    const options = argv.slice(argv.indexOf("verify:gate") + 1)
+    const plan = (world as Engine).script(script, ...options, "--dry-run")
+    const heading = `$ ${[`./${script}`, ...options].join(" ")}\n`
+    // An option that it doesn't know, say. It has then run nothing.
+    if (plan.code !== 0)
+      return { out: heading, err: plan.out + ended(plan.code), code: plan.code }
+    if (options.includes("--dry-run")) return OWN
 
-    const [stages = "", outside = ""] = plan.split(/^(?=PR checks outside)/m)
+    const [stages = "", outside = ""] = plan.out.split(
+      /^(?=PR checks outside)/m,
+    )
     const [changes = "", ...marked] = stages.split(/^== /m)
-    const heading = `$ ./${script} ${options}`.trimEnd()
-    const prints = [{ minutes: 0, out: `${heading}\n${changes}` }]
+    const prints = [{ minutes: 0, out: heading + changes }]
     let minutes = 0
     const results = marked.map((text) => {
       const stage = staged(world, text, fails)
@@ -179,15 +185,15 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
     })
     const total = `  total: ${seconds(minutes)} s\n`
     const summary = `== verify-gate summary\n${results.join("")}${total}${outside}`
-    const end = { minutes, ...(summary.includes(": failed: ") && FAILED) }
+    const isFailed = summary.includes(": failed: ")
+    const end = { minutes, ...(isFailed && { err: ended(1), code: 1 }) }
     if (runs) return { ...end, prints, out: summary }
     return { ...end, out: prints.map(({ out }) => out).join("") + summary }
   })
 }
-const FAILED = {
-  err: "[ELIFECYCLE] Command failed with exit code 1.\n",
-  code: 1,
-}
+/** What pnpm adds when a script fails. */
+const ended = (code: number) =>
+  `[ELIFECYCLE] Command failed with exit code ${String(code)}.\n`
 const seconds = (minutes: number) => String(Math.round(minutes * 60))
 
 /** Runs a stage's commands, up to the one that fails. `text` is the stage as the plan has it. */

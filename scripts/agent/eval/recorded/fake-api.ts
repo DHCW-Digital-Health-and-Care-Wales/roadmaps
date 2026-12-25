@@ -98,8 +98,12 @@ const claude: Dialect = {
       {
         type: "message_start",
         message: {
-          ...{ id: `msg_${String(count)}`, type: "message", role: "assistant" },
-          ...{ model: "claude-opus-5-6", content: [], stop_reason: null },
+          id: `msg_${String(count)}`,
+          type: "message",
+          role: "assistant",
+          model: "claude-opus-5-6",
+          content: [],
+          stop_reason: null,
           usage: { input_tokens: 1000, output_tokens: 1 },
         },
       },
@@ -140,8 +144,10 @@ const gemini: Dialect = {
           { content: { role: "model", parts }, finishReason: "STOP" },
         ],
         usageMetadata: {
-          ...{ promptTokenCount: 1000, cachedContentTokenCount: 400 },
-          ...{ candidatesTokenCount: 100, totalTokenCount: 1100 },
+          promptTokenCount: 1000,
+          cachedContentTokenCount: 400,
+          candidatesTokenCount: 100,
+          totalTokenCount: 1100,
         },
         modelVersion: "gemini-4-neon",
       },
@@ -149,12 +155,14 @@ const gemini: Dialect = {
   },
   error: ({ status, message = "Out of order", reason }) => ({
     error: {
-      ...{ code: status, message },
+      code: status,
+      message,
       status: status === 429 ? "RESOURCE_EXHAUSTED" : "UNAVAILABLE",
       details: [
         {
           "@type": "type.googleapis.com/google.rpc.ErrorInfo",
-          ...{ domain: "cloudcode-pa.googleapis.com", reason },
+          domain: "cloudcode-pa.googleapis.com",
+          reason,
         },
       ],
     },

@@ -80,7 +80,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-136](chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) | Consolidate optional editor component interface refactors logged during `CHO-119` (`RoadmapHeaderProps`, `EditFormField<F>`, `EditableItemProps`) | Needs grilling |
 | [CHO-141](chores/CHO-141-enforce-welsh-displayed-name-uniqueness-across-tenant-lists.md) | Enforce Welsh displayed-name uniqueness (`coalesce(name_cy, name_en)`) across tenant lists (EPC-026) | Needs grilling |
 | [CHO-149](chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) | Prepare Phase 1 DPIA input pack for `prod` go-live sign-off (EPC-023) | Needs grilling |
-| [CHO-150](chores/CHO-150-a-change-to-the-agent-guidance-can-be-measured.md) | A suite measures whether a change to the agent guidance, or another model, makes agents behave better: Claude Code and six behaviours first | In progress |
+| [CHO-150](chores/CHO-150-a-change-to-the-agent-guidance-can-be-measured.md) | A suite measures whether a change to the agent guidance, or another model, makes agents behave better: six behaviours first, on Claude Code and Antigravity | In progress |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

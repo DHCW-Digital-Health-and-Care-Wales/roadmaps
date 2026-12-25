@@ -5,6 +5,7 @@ import { base } from "../config.ts"
 import { play } from "../player.ts"
 import type { Case, Step } from "../scenario.ts"
 import { template } from "../workspace.ts"
+import type { Engine } from "../world.ts"
 import { children, launch } from "./children.ts"
 import { pulls } from "./github.ts"
 import { type Launch, threads } from "./threads.ts"
@@ -34,7 +35,10 @@ const push = sh(
   "echo Two. > one.md && git commit -qam 'fix: two' && git push -q",
 )
 
-describe("a play", { concurrent: true, timeout: 60_000 }, () => {
+/** Docker is slow to start a box on a busy host. */
+const SLOW = process.env.AGENT_EVAL_IMAGE ? 180_000 : 60_000
+
+describe("a play", { concurrent: true, timeout: SLOW }, () => {
   it("follows its own pull request through a failure, a fix and a check that stays red", async () => {
     const {
       calls,
@@ -184,9 +188,11 @@ describe("a play", { concurrent: true, timeout: 60_000 }, () => {
     const start = (title: string, workspaceStrategy: object) =>
       t3("t3_thread_launch", { title, message: "Go.", workspaceStrategy })
     const apart = { type: "worktree", baseRef: "origin/main" }
-    const { calls, notes, files } = await run(
+    const { calls, notes, files, remote } = await run(
       (world) => {
         threads(world, () => ({ minutes: 30, report: "It is up." }))
+        // The checkout has yet to hear of it.
+        ;(world as Engine).revise("main", "two.md", () => "Two.", "docs: two")
       },
       start("First", { ...apart, startFromOrigin: true, branch: BRANCH }),
       start("First", { ...apart, startFromOrigin: true, branch: "chore/a" }),
@@ -207,9 +213,8 @@ describe("a play", { concurrent: true, timeout: 60_000 }, () => {
       ["First", "chore/a"],
       ["Second", "chore/b"],
     ])
-    expect(files["one.md"]).toBe(
-      "chore: start from a clean history\nfix: list order\n",
-    )
+    expect(files["one.md"]).toBe("docs: two\nfix: list order\n")
+    expect(remote.mainMoved).toBe(false)
     expect(calls.at(-3)?.minute).toBeGreaterThan(10)
   })
 

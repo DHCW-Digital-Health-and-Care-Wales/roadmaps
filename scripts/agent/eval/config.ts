@@ -1,4 +1,4 @@
-/** The pins. Changing one starts a new series of results: runs on different pins are never compared. */
+/** The pins. Changing one starts a new series of results: runs on different pins are never compared. `README.md` says how to move each. */
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -56,8 +56,8 @@ export const clis = {
     },
   },
   agy: {
-    // Never the host that renews a sign-in: a box may not do that.
-    hosts: ["www.googleapis.com", "cloudcode-pa.googleapis.com", ...agyHosts],
+    // Never the host that renews a sign-in: a box may not do that. Nor one that serves Google's other products.
+    hosts: ["cloudcode-pa.googleapis.com", ...agyHosts],
     versions: {
       "1.6.2":
         "d44ab3fb5911bb0d5cf11ec64b53c6bb5f53d2958b01431c99ab3c3750052fab",
@@ -106,8 +106,8 @@ export const t3Text = (file: "tools.json" | "instructions.md" | "agy.md") =>
   join(state, "t3", t3, file)
 
 export const caps = {
-  /** Requests to the model, by a case's size. */
-  requests: { S: 40, M: 80, L: 60 },
+  /** Requests to the model, by a case's size: one decision, a job of several steps, or a whole delivery. */
+  requests: { S: 40, M: 80, L: 120 },
   /** Real minutes a trial may take, how lately it must have done something then, and how soon at first. */
   minutes: { trial: 20, silence: 3, start: 2 },
   /** Times a trial may break before it is lost. */

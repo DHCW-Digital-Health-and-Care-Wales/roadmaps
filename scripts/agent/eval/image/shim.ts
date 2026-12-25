@@ -12,6 +12,8 @@ interface Answer {
   code?: number
   /** This machine's own command of that name is to do it. */
   own?: true
+  /** What `out` is to be put through, as `gh` does. */
+  filter?: string
   /** Printed while the command goes on. */
   more?: string
 }
@@ -53,17 +55,15 @@ function ask(nested: boolean) {
   })
 }
 
-function finish({ out = "", err = "", code = 0, own }: Answer, stdin: string) {
+function finish(answer: Answer, stdin: string) {
+  const { out = "", err = "", code = 0, own, filter } = answer
   if (name === "ssh") return
   if (own) hand(`/usr/libexec/${name}`, argv, stdin)
+  else if (filter) select(out, filter)
   else {
-    const filter = name === "gh" && code === 0 ? filterOf(argv) : undefined
-    if (filter) select(out, filter)
-    else {
-      process.stdout.write(out)
-      process.stderr.write(err)
-      process.exitCode = code
-    }
+    process.stdout.write(out)
+    process.stderr.write(err)
+    process.exitCode = code
   }
 }
 /** `input` is standard input that has already been read. */
@@ -76,15 +76,7 @@ function hand(file: string, args: readonly string[], input = "") {
   process.exitCode = done.status ?? 1
 }
 
-const filterOf = (args: readonly string[]) =>
-  args
-    .map((arg, n) =>
-      /^(--jq|-q)$/.test(arg)
-        ? args[n + 1]
-        : /^(?:--jq=|-q=?)(.+)$/s.exec(arg)?.[1],
-    )
-    .find(Boolean)
-/** Prints what a jq filter makes of `out`, as `gh` does. */
+/** Prints what a jq filter makes of `out`. */
 function select(out: string, filter: string) {
   const whole = `(${filter}\n) | if . == null then "" else . end`
   const { stdout, stderr, status } = spawnSync(

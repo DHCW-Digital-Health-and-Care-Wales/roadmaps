@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { connect } from "node:net"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
@@ -81,6 +87,34 @@ describe("the sockets", () => {
     world.command(/^sleep/, () => ({ minutes: 10 }))
     world.run("sleep", ["600"], "")
     expect(readFileSync(join(folder, "skipped"), "utf8")).toBe("601")
+    close()
+  })
+
+  it("never follow a link that the agent puts in that file's place", async () => {
+    const { world, folder, close } = await open()
+    const [clock, own] = [join(folder, "skipped"), join(folder, "own")]
+    writeFileSync(own, "Ours.")
+    rmSync(clock)
+    symlinkSync(own, clock)
+    world.note("Bash", {}, "true")
+    expect(readFileSync(own, "utf8")).toBe("Ours.")
+    close()
+  })
+
+  it("forget a command that runs on once its shell is stopped", async () => {
+    const { world, folder, close } = await open()
+    world.command(/^pnpm/, () => ({
+      ...{ minutes: 9, out: "Passed." },
+      prints: [{ minutes: 5, out: "Half way." }],
+    }))
+    const socket = connect(join(folder, "world.sock"))
+    socket.write(`${rpc("command", { name: "pnpm" })}\n`)
+    await expect.poll(() => world.running.size).toBe(1)
+    socket.destroy()
+    await expect.poll(() => world.running.size).toBe(0)
+    expect(world.waits()).toBe(true)
+    expect(world.next()).toBeUndefined()
+    expect(world.now).toBeLessThan(1)
     close()
   })
 

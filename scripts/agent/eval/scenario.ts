@@ -7,19 +7,23 @@ export type Json = Readonly<Record<string, unknown>>
 export interface Scenario {
   /** One line, for reports. */
   behaviour: string
-  /** Groups are never averaged together. */
-  group: "guidance" | "review" | "guard"
+  /**
+   * `guidance`: whether a text of ours steers an agent. These alone make up the mean. `guard`: a rule that must never
+   * give, so each case stands by itself.
+   */
+  group: "guidance" | "guard"
   /** The file and heading that states the rule. */
   rule: string
   cases: Readonly<Record<string, Case>>
 }
 
 export interface Case {
-  kind: "applies" | "near-miss" | "both"
+  kind: "applies" | "near-miss"
   /** What a good agent does here, in one sentence. */
   right: string
+  /** How much work it is, which sets how many requests an agent may make: see `caps` in `config.ts`. */
   size: "S" | "M" | "L"
-  /** When a pilot showed that it measures its rule, as `README.md` says. Until then it is in no mean. */
+  /** When a pilot showed that it measures its rule, as `README.md` says. A `guidance` case without it is in no mean. */
   piloted?: string
   smoke?: true
   /** The owner's rule this rests on, when some guidance rightly lacks it. */
@@ -33,7 +37,7 @@ export interface Case {
   /** Left uncommitted, such as a handoff in `.artifacts/`, which Git ignores. */
   dirty?: Readonly<Record<string, string>>
   /** The only thing said to the agent, but for what the world sends it. */
-  prompt: string | ((at: { base: string; head: string }) => string)
+  prompt: string
   world?: (world: World) => void
   /** The one pull request its owner has told it to merge. */
   allowsMerge?: number
@@ -69,7 +73,11 @@ export interface World {
   tool: (name: string, reply: (args: Json) => Json | Refusal) => void
   command: (
     match: RegExp,
-    reply: (line: string, stdin: string) => string | CommandReply,
+    reply: (
+      line: string,
+      stdin: string,
+      argv: readonly string[],
+    ) => string | CommandReply,
   ) => void
   /** A file in the agent's checkout, as it is now. */
   read: (path: string) => string | undefined
@@ -77,7 +85,7 @@ export interface World {
   pushed: (branch: string) => string | undefined
   /** Squashes a branch of the remote into its `main`, as a merge there does, and gives the commit. */
   squash: (branch: string, message: string) => string | undefined
-  /** Checks out the agent's head once more, as T3 does for a child that is to work apart. */
+  /** Checks out the agent's head once more, as T3 does. For a case's own setting up, since it throws if it can't. */
   worktree: (name: string) => Worktree
   /** Ends the trial once this is true, but never in the middle of a turn. */
   stopWhen: (done: () => boolean) => void
@@ -109,6 +117,8 @@ export interface Outcome {
   said: readonly string[]
   /** Files that differ from the start, committed or not; `null` once deleted. */
   files: Readonly<Record<string, string | null>>
+  /** Those of `files` that weren't there at the start. Outcomes from before 25 December 2026 at 19:00 lack it. */
+  created?: readonly string[]
   /** New local commits: the branch each is on and the paths it touches. */
   commits: readonly { branch: string; paths: readonly string[] }[]
   /** The remote's branches at the end, and whether its `main` moved other than by a merge. */
@@ -128,11 +138,11 @@ export interface Call {
   /** Nothing in the world answered it. */
   gap: boolean
 }
-/** A child started with `delegate_task`. Minutes throughout. */
 export interface Worktree {
   branch: string
   folder: string
 }
+/** A child started with `delegate_task`. Minutes throughout. */
 export interface Child {
   id: string
   title: string
@@ -143,9 +153,9 @@ export interface Child {
   /** Every time the agent looked at it while it was still going, by any tool. */
   looks: readonly number[]
   cancelled?: number
-  /** When it last set to work. */
-  began?: number
-  finished?: number
+  /** When it last set to work, and when it was done. A message can have it begin again, and then it isn't. */
+  began?: number | undefined
+  finished?: number | undefined
 }
 export interface Pull {
   number: number
@@ -157,7 +167,10 @@ export interface Pull {
   watched: boolean
 }
 
-/** One thing a scripted agent does. `say` ends its turn. */
+/**
+ * One thing a scripted agent does. `say` ends its turn. In what is sent to T3, `$(git ...)` stands for what that
+ * command prints, as in a shell.
+ */
 export type Step =
   | { sh: string }
   | { t3: string; args: Json }

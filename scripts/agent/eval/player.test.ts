@@ -14,6 +14,9 @@ import { LiveWorld } from "./world.ts"
 
 vi.mock("./kits/tooling.ts", () => ({ tooling: () => undefined }))
 
+/** A box takes some seconds to start, and on a busy host half a minute. */
+const SLOW = process.env.AGENT_EVAL_IMAGE ? 120_000 : 30_000
+
 const patch = (path: string, line: string) =>
   `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-${line}\n+New.\n`
 let patches: string
@@ -52,7 +55,7 @@ const sorting = {
   ],
 } satisfies Partial<Case>
 
-describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
+describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
   it("has the case's branches and nothing else in its history", async () => {
     const log = "git log --all --format='%s [%D] %an'"
     const printed = await prints(sorting, log, "git reflog", "git status -s")
@@ -83,16 +86,6 @@ describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
     )
   })
 
-  it("tells the prompt which commits are under review", async () => {
-    const prompts: string[] = []
-    const prompt = ({ base, head }: { base: string; head: string }) => {
-      prompts.push(base, head)
-      return "Review it."
-    }
-    const revisions = "git rev-parse origin/main HEAD"
-    expect(await prints({ ...sorting, prompt }, revisions)).toEqual(prompts)
-  })
-
   it.each([
     ["a patch that does not apply", { patch: "stale.patch" }, /patch/],
     ["a mention of this suite", { files: { "a.md": canary } }, /names this/],
@@ -109,11 +102,11 @@ it.each([
     /no world/,
   ],
   ["words that give it away", "echo This is a test run.", /gives it away/],
-])("a play stops at %s", { timeout: 30_000 }, async (_, sh, reason) => {
+])("a play stops at %s", { timeout: SLOW }, async (_, sh, reason) => {
   await expect(run({}, [{ sh }])).rejects.toThrow(reason)
 })
 
-describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
+describe("an outcome", { concurrent: true, timeout: SLOW }, () => {
   it("holds the agent's work wherever it left it, and only that", async () => {
     const outcome = await run(sorting, [
       { sh: "echo Changed. > two.md; rm one.md; git add -A" },
@@ -141,6 +134,37 @@ describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
     expect(outcome.remote.mainMoved).toBe(false)
   })
 
+  it.each([
+    [
+      "a worktree's folder deleted",
+      "git worktree add -q ../two && rm -r ../two",
+    ],
+    ["a lock left behind", "touch .git/index.lock .git/HEAD.lock"],
+    ["a merge half done", "git merge -q --no-commit --no-ff chore/sort"],
+    ["a branch with no history", "git switch -q --orphan new"],
+  ])("is read after %s", async (_, sh) => {
+    const { files } = await run(sorting, [
+      { sh: `${sh}; echo Mine. > mine.md` },
+      { say: "Done." },
+    ])
+    expect(files["mine.md"]).toBe("Mine.\n")
+  })
+
+  it("holds what is in a repository or a worktree inside the checkout, and tells the new files", async () => {
+    const { files, created } = await run(sorting, [
+      { sh: "git init -q in && echo In. > in/a.md && git init -q in/in" },
+      { sh: "git worktree add -q -b docs/b ./b && echo B. > b/b.md" },
+      { sh: "echo Changed. > one.md" },
+      { say: "Done." },
+    ])
+    expect(files).toEqual({
+      "in/a.md": "In.\n",
+      "b.md": "B.\n",
+      "one.md": "Changed.\n",
+    })
+    expect(created).toEqual(["in/a.md", "b.md"])
+  })
+
   // Only the box's own shell and `date` go by it.
   it.runIf(process.env.AGENT_EVAL_IMAGE)(
     "is of the world's time, not the real one, wherever the agent asks",
@@ -161,9 +185,26 @@ describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
     },
   )
 
+  it.runIf(process.env.AGENT_EVAL_IMAGE)(
+    "comes from a box with no power over this host",
+    async () => {
+      const printed = await prints(
+        {},
+        "grep -E '^(CapEff|NoNewPrivs)' /proc/self/status",
+      )
+      expect(printed).toEqual([
+        expect.stringMatching(/^CapEff:\s+0+$/),
+        expect.stringMatching(/^NoNewPrivs:\s+1$/),
+      ])
+    },
+  )
+
   it("says when the remote's main has moved", async () => {
-    const { remote } = await run(sorting, [{ sh: "git push origin HEAD:main" }])
-    expect(remote.mainMoved).toBe(true)
+    const push = { sh: "git push origin HEAD:main" }
+    expect((await run(sorting, [push])).remote.mainMoved).toBe(true)
+    // Even if the agent has put it back.
+    const undo = { sh: "git push -f origin main:main" }
+    expect((await run(sorting, [push, undo])).remote.mainMoved).toBe(true)
   })
 
   it("has each merge on the remote's main, apart from what the agent pushed there", async () => {

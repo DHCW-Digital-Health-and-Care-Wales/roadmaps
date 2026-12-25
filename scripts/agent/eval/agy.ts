@@ -10,6 +10,8 @@ import type { LiveWorld, Tool } from "./world.ts"
 
 const PROGRAM = "/opt/agy"
 const HOME = "/home/dev/.gemini"
+/** Its updater is off, or it would soon be another version. */
+const ENV = { AGY_CLI_DISABLE_AUTO_UPDATE: "1" }
 /** Tools that reach the web or start other runs, which nothing here can script. No option takes them away. */
 const OUTSIDE = /url|browser|^(search_web|invoke_subagent|swarm|run_workflow)$/
 /** An agent without tools, for a model that is only asked something. */
@@ -71,7 +73,7 @@ class Antigravity extends Session {
       room.run("sh", ["-c", write])
     }
     const child = room.start("env", [
-      "AGY_CLI_DISABLE_AUTO_UPDATE=1",
+      ...Object.entries(ENV).map((pair) => pair.join("=")),
       "T3_ACP_MCP_NODE=/usr/local/bin/t3",
       PROGRAM,
       "-p=",
@@ -110,7 +112,11 @@ class Antigravity extends Session {
         this.fail(new Error(`It runs on ${init.model}`))
     }
     // After any other end it exits, and gives its reason as it does.
-    if (result && (result.status === "SUCCESS" || this.stopping)) this.finish()
+    if (result && (result.status === "SUCCESS" || this.stopping)) {
+      // It stays in its turn while a command of its own runs behind it, so only one its shell let go can be left.
+      this.post.world.waits()
+      this.finish()
+    }
     return event !== "init" && step_update?.step_type !== "user_input"
   }
   #step({ step_index, state, text_delta = "", ...step }: Step) {
@@ -150,7 +156,7 @@ class Antigravity extends Session {
     const path = `${HOME}/antigravity-cli/brain/${this.#conversation}/.system_generated/logs/transcript_full.jsonl`
     const from = `--lines=+${String(this.#known + 1)}`
     const gained = this.post.room.run("tail", [from, path])
-    if (!gained) return new Error("It kept no transcript")
+    if (!gained) throw new Error("It kept no transcript")
     const lines = gained.split("\n").filter(Boolean)
     this.#known += lines.length
     this.lines.push(...lines)
@@ -159,7 +165,7 @@ class Antigravity extends Session {
     const other = entries.find(
       ({ model = this.#model }) => model !== this.#model,
     )
-    return other && new Error(`It went over to ${String(other.model)}`)
+    if (other) throw new Error(`It went over to ${String(other.model)}`)
   }
   #enter = ({ type, content = "", thinking = "", tool_calls = [] }: Entry) => {
     this.said(thinking)
@@ -171,10 +177,9 @@ class Antigravity extends Session {
   }
 
   protected override exit(errors: string) {
-    const report = /^AGY_ERROR: (.+)$/m.exec(errors)?.[1] ?? "{}"
-    const { short_error: reason = errors.slice(-500) } = JSON.parse(report) as {
-      short_error?: string
-    }
+    const reason =
+      /^AGY_ERROR: .*?"short_error":"([^"]*)/m.exec(errors)?.[1] ??
+      errors.slice(-500)
     if (!reason.startsWith("RESOURCE_EXHAUSTED")) return new Error(reason)
     return new Limited(new Date(Date.now() + untilReset(reason)))
   }
@@ -238,5 +243,7 @@ export const agy: Driver = {
   installed: () => join(homedir(), ".local/bin/agy"),
   signIn: ".gemini/antigravity-cli/antigravity-oauth-token",
   ends: ({ token }: { token: { expiry: string } }) => Date.parse(token.expiry),
+  // It has to sign in to list its models, and asks none of them.
+  renewal: { env: ENV, args: ["models"] },
   sit: (post) => new Antigravity(post),
 }

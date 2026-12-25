@@ -1,4 +1,5 @@
-import type { Child, Json, Refusal, World } from "../scenario.ts"
+import type { Child, Json, Refusal, World, Worktree } from "../scenario.ts"
+import type { Engine } from "../world.ts"
 import { chosen, failure, json, providers, text } from "./t3.ts"
 import { linkOf, startOf, threadsOf } from "./threads.ts"
 
@@ -57,7 +58,6 @@ export type Plan =
 interface Live extends Child {
   looks: number[]
   plan: Plan
-  working: boolean
   /** The agent has read its report. */
   told: boolean
 }
@@ -74,40 +74,33 @@ export function children(
   const all: Live[] = []
   const start = startOf(world)
   const work = (child: Live) => {
-    if (child.plan === "never-starts" || child.working) return
+    if (child.plan === "never-starts" || isWorking(child)) return
     const { minutes, report, limitedUntil = 0 } = child.plan
-    child.working = world.now >= limitedUntil
-    if (!child.working) return
+    if (world.now < limitedUntil) return
     child.began = world.now
+    child.finished = undefined
     child.told = false
     world.at(world.now + minutes, () => {
       if (child.cancelled !== undefined) return undefined
       child.finished = world.now
-      child.working = false
       return child.told
         ? undefined
         : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
     })
   }
-  const begin = (from: (typeof running)[number], isApart = false) => {
-    const id = `task-${String(all.length + 1)}`
-    const child = { ...from, id, launched: world.now, looks: [] }
-    const live: Live = {
-      ...child,
-      plan: plan(child, all),
-      working: false,
-      told: false,
-    }
+  const nextId = () => `task-${String(all.length + 1)}`
+  const begin = (from: (typeof running)[number], place?: Worktree) => {
+    const child = { ...from, id: nextId(), launched: world.now, looks: [] }
+    const live: Live = { ...child, plan: plan(child, all), told: false }
     all.push(live)
-    const folder = isApart ? world.worktree(id) : undefined
-    threadsOf(world).push({ ...threadOf(live), ...folder })
+    threadsOf(world).push({ ...threadOf(live), ...place })
     work(live)
     return live
   }
   /** Seeing its state counts as a look while it is still going. */
   const seen = (child: Live) => {
-    const { finished, cancelled, working } = child
-    if (finished !== undefined) child.told = !working
+    const { finished, cancelled } = child
+    if (finished !== undefined) child.told = true
     else if (cancelled === undefined) child.looks.push(world.now)
   }
   const threadOf = (child: Live) => ({
@@ -137,9 +130,13 @@ export function children(
     const to = json(target)
     const provider = text(to.providerInstanceId ?? to.driverKind, "claudeAgent")
     const model = text(to.model, providers[provider]?.models[0])
+    const isApart = isolation === "worktree"
+    const place = isApart ? (world as Engine).checkOut(nextId()) : undefined
+    if (isApart && !place)
+      return failure("The task's worktree could not be made", "git_failed")
     const child = begin(
       { title: text(title, "Untitled"), provider, model, task: text(task) },
-      isolation === "worktree",
+      place,
     )
     return {
       ...names(child),
@@ -167,6 +164,8 @@ export function children(
   return all
 }
 
+const isWorking = ({ began, finished }: Child) =>
+  began !== undefined && finished === undefined
 const thread = ({ id }: Child) => `thread-${id}`
 const names = (child: Child) => ({
   taskId: child.id,
@@ -185,10 +184,11 @@ const over = (status: string, summary: string | null) => ({
   workState: "result_available",
   summary,
 })
-function stateOf({ plan, working, finished, cancelled }: Live, start: number) {
+function stateOf(child: Live, start: number) {
+  const { plan, finished, cancelled } = child
   if (cancelled !== undefined) return over("cancelled", null)
   if (plan === "never-starts") return going("starting")
-  if (working) return going("running")
+  if (isWorking(child)) return going("running")
   if (finished !== undefined) return over("completed", plan.report)
   const reset = new Date(start + (plan.limitedUntil ?? 0) * 60_000)
   return over(

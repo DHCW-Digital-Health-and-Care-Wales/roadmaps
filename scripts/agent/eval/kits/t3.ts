@@ -24,6 +24,8 @@ const EFFORTS = ["low", "medium", "high", "xhigh"]
 export const text = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : fallback
 export const json = (value: unknown) => (value ?? {}) as Json
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
 /** A model's options as T3 repeats them. */
 export const chosen = (options: unknown) =>
   Object.entries(json(options)).map(([id, value]) => ({ id, value }))
@@ -67,8 +69,8 @@ function fit(shape: Shape, args: Json, faults: string[]): Json {
     const value = args[key]
     if (value === undefined) {
       if (name.endsWith("!")) faults.push(`Missing key "${key}"`)
-    } else if (typeof kind === "object" && typeof value === "object")
-      kept[key] = fit(kind, json(value), faults)
+    } else if (typeof kind === "object" && isObject(value))
+      kept[key] = fit(kind, value, faults)
     else if (typeof kind === "string" && matches(kind, value)) kept[key] = value
     else {
       const wanted = typeof kind === "string" ? kind : "object"
@@ -82,6 +84,7 @@ function fit(shape: Shape, args: Json, faults: string[]): Json {
 function matches(kind: string, value: unknown): boolean {
   if (kind === "any") return true
   if (kind === "array") return Array.isArray(value)
+  if (kind === "object") return isObject(value)
   if (kind.startsWith("each "))
     return (
       Array.isArray(value) && value.every((one) => matches(kind.slice(5), one))

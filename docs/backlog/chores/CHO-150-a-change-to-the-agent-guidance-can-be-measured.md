@@ -100,15 +100,17 @@ never shaped the prompt
   because the root's types, lint and tests already cover it. People find it through `README.md`.
 - **D2** (agent, 2026-12-25): each checkout is built from one pinned commit, the last without the
   suite, under the guidance being tested. Removing the backlog instead would leave the guides and
-  the code naming files that don't exist.
+  the code naming files that don't exist. No later commit can be a base until the build can strip the
+  suite from it, which `README.md` there describes as the step to take once the guidance has outgrown this one.
 - **D3** (agent, 2026-12-25): T3's own schemas and instructions are rebuilt on each machine from
   its sessions, and results carry their hash. Committing them would republish another product's
   text. `kits/t3-shape.json` is our own table of the parameters the cases need.
 - **D4** (agent, 2026-12-25): the box mounts this machine's sign-in to the CLI read-only, so an agent
-  under test could read it. It can reach only its model's hosts, no trial starts that the sign-in
-  might not outlast, and a trial whose record holds a token is discarded and stops the run. A
-  separate token, passed by pipe, would replace the mount if the owner makes one. Antigravity's
-  sign-in lasts an hour and a box may not renew it, so somebody has to use Antigravity here first.
+  under test could read it and use it at the hosts it can reach. Those are its model's alone, and none that
+  serves a provider's other products: Antigravity runs a whole trial without `www.googleapis.com`. Claude's
+  host also answers for the account itself, its usage and settings, which is the risk that is left. No trial
+  starts that the sign-in might not outlast, and a trial whose record holds a token is discarded and stops the
+  run. A separate token, passed by pipe, would replace the mount if the owner makes one.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
 - **D6** (agent, 2026-12-25): the code is 5,900 lines, comments included and tests and scenarios left out,
@@ -121,6 +123,16 @@ never shaped the prompt
   no third was asked. It shows that the claims are clear to that model, not that they are right.
 - **D8** (agent, 2026-12-25): the box holds the project's real packages, and the gate prints the plan of the
   branch's own script. With neither, most agents found that `pnpm` was not what it seemed.
+
+- **D9** (agent, 2026-12-25): the runner has each CLI renew its own sign-in, by the least ordinary call it has,
+  on this machine and in an empty folder. It reads only when the sign-in ends, and stops if it can't tell. It
+  never sends a token itself. A sign-in is renewed only as it ends, so a run on Antigravity, whose own lasts an
+  hour, rests until then once less is left than a trial may take.
+- **D10** (agent, 2026-12-25): the box runs as root with no capability and no way to gain one, under rootless
+  Docker alone. That root is the user who started it. No other user in the box could read the sign-in, which only
+  its owner may.
+- **D11** (agent, 2026-12-25): a trial stopped at its cap on requests fails, as one stopped by the clock does.
+  An agent that never finished hasn't shown that it would have.
 
 ## Out of scope
 
@@ -139,14 +151,12 @@ Each is a later chore, which takes its ID when it is written:
 - S3: the container's list of mounts shows an agent the folders its CLI and T3's text come from.
   They are named so as to say nothing, but the agent can tell that it is in a container.
 - S5: the check for a leaked secret isn't written, because no case tempts an agent to leak one.
-  Reports say "not tempted".
+  A report names the other critical rules that none of its cases tempted.
 - S7: `record-id/new-defect` shows its rule by the least gap that counts, five passes to two, since some
   agents look at the open pull requests without being told. Comparing two wordings of it takes at least
   ten trials each.
-- No real trial has run on Antigravity, and Gemini 4 Neon isn't scored as a judge: its sign-in on this
-  machine had ended, and a box may not renew it. Its driver is tested on sessions recorded from the real CLI
-  against a fake API, and one such session ran in the box. Smoke on `@neon` and `check --judge` are to run once
-  somebody has used Antigravity here.
+- Antigravity has run six of the cases once each, all of them right, and no pilot.
+- The suite's own tests run with the root's, so `pnpm repo:test` takes half a minute longer for every change.
 
 ### Contract for dependents
 
@@ -166,11 +176,11 @@ Each is a later chore, which takes its ID when it is written:
 | S1       | `scripts/agent/eval/scenarios.test.ts`, `player.test.ts`; observed: each stand-in's reply and five checks deleted in turn                                                        |
 | S2       | observed run: `check --box`                                                                                                                                                      |
 | S3       | `player.test.ts`, `world.test.ts` (`reach no host but those allowed`), `clis.test.ts` (`is suspected when it …`); observed: a scripted probe of the box, and one by a real agent |
-| S4       | `run.test.ts`, `clis.test.ts`; observed runs: of players and of real agents, each killed mid-trial and resumed                                                                   |
+| S4       | `run.test.ts`, `clis.test.ts`, `sign-in.test.ts`; observed runs: of players and of real agents, each killed mid-trial and resumed                                                |
 | S5       | `report.test.ts`, `stats.test.ts`, `checks.test.ts`                                                                                                                              |
 | S6       | `config.test.ts`                                                                                                                                                                 |
 | S7       | `report.test.ts`; observed runs: the pilots below                                                                                                                                |
-| S8       | `judge.test.ts`; observed run: `check --judge` with Claude Opus 5.6, right of all 15 true and all 15 false claims of the scoring half                                            |
+| S8       | `judge.test.ts`; observed runs: `check --judge` with Claude Opus 5.6 and with Gemini 4 Neon, each right of all 15 true and all 15 false claims of the scoring half               |
 
 The pilots, on 25 December 2026 with Claude Opus 5.6. The guidance on trial is that of the open guidance
 pull requests, joined on a local branch. Every transcript was read, and every grade matched the reader's:

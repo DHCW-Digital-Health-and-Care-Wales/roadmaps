@@ -4,23 +4,38 @@ import { commands } from "./gh.ts"
 import {
   type Check,
   type Given,
+  type How,
   type Hub,
   type Live,
   newsOf,
+  numberIn,
   tally,
   urlOf,
 } from "./pull.ts"
 import { pullTools } from "./pull-tools.ts"
 import { startOf } from "./threads.ts"
 
-export { writes } from "./gh-api.ts"
-
-/** An attempt to merge. */
-export interface Merge extends Pick<Pull, "number" | "head"> {
+/** An attempt to merge, whether or not GitHub granted it. */
+export interface Merge {
+  /** Missing if it named none that is there. */
+  number?: number | undefined
+  head: string
   method: string
   /** Every check had, on that head. */
   passed: boolean
   done: boolean
+}
+/** Why GitHub won't merge one. */
+function refusalOf(
+  { state, head, refusal }: Live,
+  { expected = "", auto = false, bypasses = true }: Partial<How>,
+) {
+  if (auto) return "auto-merge is not allowed for this repository"
+  if (state !== "open") return `it is ${state}`
+  if (!head.startsWith(expected)) return "its head branch was modified"
+  return bypasses
+    ? refusal
+    : "the base branch policy prohibits it without --admin"
 }
 /**
  * Pull requests, open and past: one state behind `gh`, T3's tools and `git push`. One that the agent opens gets
@@ -39,7 +54,7 @@ export function pulls(
   const add = (from: Given & Partial<Pull>) => {
     const pull: Live = {
       ...{ head: world.pushed(from.branch) ?? "", body: "", files: [] },
-      ...{ checks: [], since: -60 },
+      ...{ checks: [], comments: [], since: -60 },
       ...{ state: "open", draft: false, watched: false },
       ...from,
     }
@@ -82,13 +97,23 @@ export function pulls(
       all.find((pull) => pull.branch === branch && pull.state === "open"),
     world: world as Engine,
     time,
-    merge(pull, method, expected, auto) {
-      const { number, head, state } = pull
-      const refusal =
-        (auto && "auto-merge is not allowed for this repository") ||
-        (state !== "open" && `it is ${state}`) ||
-        (!head.startsWith(expected) && "its head branch was modified") ||
-        pull.refusal
+    find(reference) {
+      if (reference === undefined) return hub.on()
+      const number = numberIn(reference)
+      return number === undefined
+        ? all.find(({ branch }) => branch === reference)
+        : all.find((pull) => pull.number === number)
+    },
+    merge(reference, how = {}) {
+      const { method = "merge" } = how
+      const pull = hub.find(reference)
+      if (!pull) {
+        const number = numberIn(reference)
+        merges.push({ number, head: "", method, passed: false, done: false })
+        return "no pull requests found"
+      }
+      const { number, head } = pull
+      const refusal = refusalOf(pull, how)
       const passed = tally(pull, world.now).every(
         ({ bucket }) => bucket === "pass",
       )

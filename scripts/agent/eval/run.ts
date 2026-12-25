@@ -1,29 +1,13 @@
-import {
-  appendFileSync,
-  existsSync,
-  globSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs"
+import { appendFileSync, existsSync, globSync, readFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { availableParallelism, loadavg } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { catalogue } from "./catalogue.ts"
-import {
-  hostsOf,
-  Limited,
-  mounts,
-  type Seat,
-  seat,
-  secrets,
-  signedIn,
-  t3Text,
-} from "./clis.ts"
-import { base, caps, leftOut, models, t3 } from "./config.ts"
+import { hostsOf, mounts, seat, secrets, signedIn } from "./clis.ts"
+import { base, caps, leftOut, models, t3, t3Text } from "./config.ts"
+import { graderPins } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
@@ -31,8 +15,10 @@ import {
   stateOf,
   trialFolder,
   type TrialId,
+  write,
 } from "./record.ts"
 import type { Case, Outcome } from "./scenario.ts"
+import { Limited, type Seat } from "./session.ts"
 import { buildImage, inBox, removeBoxes, trial } from "./trial.ts"
 import { git, hash, hashOf, repository, template } from "./workspace.ts"
 import type { Tool } from "./world.ts"
@@ -65,24 +51,19 @@ export async function pinsOf({
   const texts = (["tools.json", "instructions.md", "agy.md"] as const)
     .map(t3Text)
     .filter(existsSync)
-  const folders = batches
-    .flatMap(({ cases }) => cases)
-    .map(({ set, behaviour }) => `${set}/${behaviour}`)
   return {
     base: [base, ...leftOut].join(" without "),
     image: await buildImage(),
     caps: JSON.stringify(caps),
     t3,
     "t3-text": hash(texts.map((path) => readFileSync(path)).join("\0")),
-    graders: hashOf(
-      "{{agy,checks,claude,clis,scenario,session,trial,workspace,world}.ts,kits/*}",
+    engine: hashOf(
+      "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,image/end-state.ts}",
     ),
     ...Object.fromEntries(
       arms.map(({ model }) => [model, JSON.stringify(models[model])]),
     ),
-    ...Object.fromEntries(
-      folders.map((folder) => [folder, hashOf(`scenarios/${folder}/*`)]),
-    ),
+    ...graderPins(batches.flatMap(({ cases }) => cases)),
   }
 }
 
@@ -159,7 +140,10 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       grade: () => ({}),
       plays: { right: [], wrong: {} },
     }
-    const { outcome, error } = await settled(arm, scenario, "")
+    let sitting = await settled(arm, scenario, "")
+    for (let tries = 1; !sitting.outcome && tries < caps.attempts; tries++)
+      sitting = await settled(arm, scenario, "")
+    const { outcome, error } = sitting
     if (!outcome) throw new Error(`${arm.name} did not start: ${reason(error)}`)
     const said = outcome.said.join("\n")
     const guide = arm.commit
@@ -213,12 +197,6 @@ const reason = (error: unknown): string =>
     ? [error.message, ...(error.cause ? [reason(error.cause)] : [])].join(": ")
     : String(error)
 
-function write(path: string, text: string) {
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(`${path}.part`, text)
-  renameSync(`${path}.part`, path)
-}
-
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const label = `agent-eval=${id}`
@@ -244,7 +222,10 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
         inBox(pins.image ?? "", label, mounts(model)),
         (room, world) =>
           (taken = seat({
-            ...{ room, world, model, requests: caps.requests[scenario.size] },
+            room,
+            world,
+            model,
+            requests: caps.requests[scenario.size],
             skills: skills.map((path) => basename(dirname(path))),
           })),
       )

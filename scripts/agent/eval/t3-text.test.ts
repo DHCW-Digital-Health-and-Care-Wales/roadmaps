@@ -3,8 +3,7 @@ import { join } from "node:path"
 
 import { afterAll, beforeAll, expect, it, vi } from "vitest"
 
-import { t3Text } from "./clis.ts"
-import { t3 } from "./config.ts"
+import { t3, t3Text } from "./config.ts"
 import { drift, rebuildT3Text } from "./t3-text.ts"
 
 const home = vi.hoisted(

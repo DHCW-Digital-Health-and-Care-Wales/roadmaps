@@ -13,6 +13,8 @@ it.each([
   ["a key it doesn't know", "task_status", { taskId: "task-1", wait: true }],
   ["a missing key", "task_status", {}],
   ["another type", "task_status", { taskId: 1 }],
+  ["nothing for an object", "delegate_task", { task: "", target: null }],
+  ["a list for an object", "delegate_task", { task: "", target: [target] }],
   ["a value it doesn't list", "delegate_task", { task: "", mode: "sync" }],
   [
     "a model its provider doesn't serve",

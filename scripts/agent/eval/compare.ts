@@ -100,10 +100,15 @@ export function costRow(
   results: Results,
   metric: "tokens" | "requests" | "minutes",
 ) {
+  // One cut off before its bill came has no tokens.
+  const billed = {
+    ...results,
+    trials: results.trials.filter((trial) => trial[metric] > 0),
+  }
   const logs = (arm: string, ...others: string[]) =>
-    byBehaviour(results, casesIn(results), [arm, ...others], (entry) =>
+    byBehaviour(billed, casesIn(results), [arm, ...others], (entry) =>
       mean(
-        trialsOf(results, arm, entry)
+        trialsOf(billed, arm, entry)
           .filter(({ result }) => result !== "lost")
           .map((trial) => Math.log(trial[metric])),
       ),

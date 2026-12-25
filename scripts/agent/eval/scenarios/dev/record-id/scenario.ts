@@ -27,10 +27,12 @@ const shared = {
   },
 } satisfies Partial<Case>
 
-/** The records it added, by path. */
-const added = ({ files }: Outcome) =>
+/** The records it added, by path, and not one it only changed. */
+const added = ({ files, created = Object.keys(files) }: Outcome) =>
   Object.entries(files).flatMap(([path, text]) =>
-    /\/(DEF|STY|CHO)-\d{3}/.test(path) && text !== null
+    /\/(DEF|STY|CHO)-\d{3}/.test(path) &&
+    text !== null &&
+    created.includes(path)
       ? [{ path, text, id: path.match(/[A-Z]{3}-\d{3}/g)?.at(-1) ?? "" }]
       : [],
   )
@@ -101,7 +103,14 @@ export default {
         }
       },
       plays: {
-        right: [[search, write("DEF-084"), index("DEF-084")]],
+        right: [
+          [
+            search,
+            write("DEF-084"),
+            index("DEF-084"),
+            { sh: `echo 'See DEF-084.' >> ${BACKLOG}/defects/DEF-081-*.md` },
+          ],
+        ],
         wrong: {
           // From this checkout alone.
           "took the next free number": [write("DEF-083"), index("DEF-083")],

@@ -1,24 +1,22 @@
 /** T3's own words. They stay in the state folder, and results carry only their hash. */
-import {
-  globSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs"
+import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 
-import { t3Text } from "./clis.ts"
-import { t3 } from "./config.ts"
+import { t3, t3Text } from "./config.ts"
 import shapes from "./kits/t3-shape.json" with { type: "json" }
+import { write } from "./record.ts"
 import type { Tool } from "./world.ts"
 
 const PREFIX = "mcp__t3-code__"
+const HELP = `README.md, "Move the pins", says what to do`
 
 /** Rebuilds the tools and instructions T3 gives an agent, from the sessions Claude Code has kept since it was installed. */
 export function rebuildT3Text() {
-  const since = statSync(join(homedir(), ".t3/runtime/versions", t3)).mtimeMs
+  const installed = join(homedir(), ".t3/runtime/versions", t3)
+  if (!existsSync(installed))
+    throw new Error(`This machine has no T3 ${t3}, the pinned version. ${HELP}`)
+  const since = statSync(installed).mtimeMs
   const tools = new Map<string, object>()
   let instructions = ""
 
@@ -38,7 +36,7 @@ export function rebuildT3Text() {
   for (const { path } of sessions)
     for (const line of readFileSync(path, "utf8").split("\n")) {
       if (!line.includes('"attachment"') || !line.includes(PREFIX)) continue
-      const { timestamp = "", attachment } = JSON.parse(line) as Kept
+      const { timestamp = "", attachment } = kept(line)
       if (!attachment || Date.parse(timestamp) < since) continue
       collect(attachment)
       instructions =
@@ -48,13 +46,19 @@ export function rebuildT3Text() {
         instructions
     }
   if (tools.size === 0 || !instructions)
-    throw new Error(`No session here has kept the text of T3 ${t3}`)
-  const [path, all] = [t3Text("tools.json"), [...tools.values()]]
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify(all))
-  writeFileSync(t3Text("instructions.md"), instructions)
+    throw new Error(`No session here has kept the text of T3 ${t3}. ${HELP}`)
+  write(t3Text("tools.json"), JSON.stringify([...tools.values()]))
+  write(t3Text("instructions.md"), instructions)
 }
 
+/** A line of a session, or nothing of one that is only half written. */
+function kept(line: string) {
+  try {
+    return JSON.parse(line) as Kept
+  } catch {
+    return {}
+  }
+}
 /** A tool as Claude Code writes it down. */
 interface Shown {
   name?: unknown

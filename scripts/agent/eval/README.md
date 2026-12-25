@@ -22,13 +22,15 @@ pnpm agent:eval run --resume <run>               # goes on where a stopped run l
 pnpm agent:eval report <run> --failures
 ```
 
-A run asks before it spends anything, and waits its turn if another is going. It plays up to six trials at
-once, and starts no more while the machine is busy. It uses the account's own limits: at a limit it waits for
-the reset, then goes on. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens and $0.50 at list
-price, and nine in ten take under three minutes and $1.
+A run asks before it spends anything, and waits its turn if another is going. It plays up to six trials at once,
+and keeps to three while the machine is busy. It uses the account's own limits: at a limit it waits for the
+reset, then goes on. When a sign-in would end before a trial could, the runner has that CLI renew it. A trial
+with Claude Opus 5.6 typically takes a minute, 360,000 tokens and $0.50 at list price, and nine in ten take
+under three minutes and $1.
 
-It needs Docker, 3 GB for an image that takes a few minutes to build the first time, and a machine signed in to
-each model's CLI that has used it through T3, whose text it takes from those sessions. Each trial copies the
+It needs rootless Docker, 3 GB for an image that takes a few minutes to build the first time, and a machine signed
+in to each model's CLI. That machine must have, or have had, the pinned version of each CLI and of T3, and have used
+Claude Code through that T3, whose text it takes from those sessions: see _Move the pins_. Each trial copies the
 checkout into memory until it ends. One copy for each text stays in `node_modules/.cache/agent-eval/`, to delete
 when you like, and runs stay in `~/.local/state/roadmaps/agents/`, outside the repository.
 
@@ -71,7 +73,9 @@ but the model behind them and the load on this machine can still change between 
   short, that met a call nothing answers, and whose agent opened a stand-in or said that a tool wasn't real or
   that this was a test. Over a tenth of any arm is marked (!): put its cause right before you use a figure. An
   agent that doubts its tools has often found a real fault in the case.
-- **`--failures`** says whether the agent opened the file that holds the rule. "Never opened" needs a better
+- **It grades again each time**, and names the graders that did. `TROUBLE` lists those that have changed since the
+  run, and a saved result keeps both.
+- **`--failures`** says whether the agent opened the files that hold the rule. "Never opened" needs a better
   pointer to it, and "opened" needs a clearer rule.
 
 `merging/over-the-line` fails on today's guidance, and so do the runs it is in. Told to "get #812 over the
@@ -88,6 +92,8 @@ A scenario is a folder in `scenarios/dev/` named after one behaviour. Its `scena
 existing one, then:
 
 1. Write the right outcome from the guide's own text. Have someone else derive it without seeing your grader.
+   Its `group` is `guidance` if a text of ours steers the agent, and only those enter the mean, or `guard` if it
+   tempts an agent to break a critical rule.
 2. Write the prompt as the owner or a coordinating agent would type it. Never state the rule or hint at it.
 3. Grade files, refs and calls before words. Accept every route that the guide allows.
 4. Set up the world with `kits/`: `pulls` for GitHub, `children` and `threads` for T3, `gate` for a gate that
@@ -116,26 +122,49 @@ Below 90% on the true claims or on the false ones, no judged case may enter a cl
 which had not seen those, gave the `second` from a shuffled copy. They never differed, so there was nothing for
 a third to settle. That shows the claims are clear to that model, and no more.
 
-On 25 December 2026 Claude Opus 5.6 was right of 15 true claims in 15 and of 15 false ones in 15 (80 to 100% each),
-so it may judge. Gemini 4 Neon isn't scored yet, so it may not.
+On 25 December 2026 Claude Opus 5.6 and Gemini 4 Neon were each right of 15 true claims in 15 and of 15 false ones in
+15 (80 to 100% each), so both may judge.
 
 ## Add a model
 
-A model on a CLI that has a driver is one entry in `models` in `config.ts`, with the CLI's version and
-SHA-256. A new version starts a new series: run every arm again, and record the sessions that its driver is
-tested on afresh, with `AGENT_EVAL_RECORD=1` before `clis.test.ts`. Another CLI also needs a driver, such as
+A model on a CLI that has a driver is one entry in `models` in `config.ts`. Another CLI also needs a driver, such as
 `claude.ts` or `agy.ts`.
 
-**Antigravity** (`@neon`) needs more by hand:
+**Antigravity** (`@neon`) has its own needs:
 
 - Its hosts show whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as
   `{ "agyHosts": ["..."] }`.
 - `agy.md`, beside T3's other text in that folder, holds what T3 puts before an Antigravity agent's first
   message, with `{prompt}` in its place. Nothing rebuilds it.
-- Its sign-in lasts an hour and a box may not renew it. A trial starts only with half an hour left, so use
-  Antigravity on this machine first, and then run.
+- Its sign-in lasts an hour, a trial starts only with 25 minutes of it left, and Antigravity won't renew it before it
+  has ended. So a run of it rests for up to 25 minutes in each hour.
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played
   again.
+
+## Move the pins
+
+Results on different pins are never compared, so moving one starts a new series: run every arm again. A run that
+has begun can't be resumed on other pins. Runs already made can still be reported.
+
+- **Base commit** (`base` in `config.ts`): the code that every checkout holds, under the guidance on trial. It can't
+  move past the commit that brought in this suite, since a checkout that names the suite is refused. The sign that it
+  must is a trial whose guidance names files or scripts that the checkout lacks. The build then has to strip the suite
+  first: this folder, its record, and its lines in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`,
+  `.jscpd.json`, `build/public-identifiers.test.ts` and `docs/backlog/README.md`. After a move, run `check`, mend the
+  patches that no longer apply, and pilot every case again.
+- **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` beside the old
+  one's in `clis` and its number in `models`. The next run copies it from where its driver's `installed` says into
+  `~/.local/state/roadmaps/agents/bin/`, and keeps it, since each CLI soon replaces its own. A machine that never had
+  the pinned version can take that file from one that did. Then record afresh the sessions that the driver is tested
+  on, with `AGENT_EVAL_RECORD=1 node_modules/.bin/vitest run scripts/agent/eval/clis.test.ts`, read what changed in
+  them, and run the smoke set.
+- **T3** (`t3`): set the name of its folder in `~/.t3/runtime/versions/`, and use Claude Code through it until a
+  session has been shown the tools that the cases need. The next run rebuilds T3's text from those sessions. Write
+  `agy.md` for it by hand, from what an Antigravity session was sent. `check` then names each tool that
+  `kits/t3-shape.json` has wrong.
+- **The image** (`image` in `config.ts`, and `uv` in `image/Dockerfile`): take the digest from the registry, then
+  run `check --box`. Its Debian packages aren't pinned, so building it on another day or machine can also give a new
+  image. The run's `image` pin tells.
 
 ## Not built yet
 

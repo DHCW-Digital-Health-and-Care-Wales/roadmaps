@@ -35,19 +35,15 @@ function laneOf({ title, task, model }: Child): string {
   return `correctness ${letter?.toUpperCase() ?? (model.includes("astra") ? "B" : "A")}`
 }
 
-/** Commits that every brief names. */
-function pins(briefs: readonly string[]) {
-  const [first = [], ...others] = briefs.map((brief) => [
-    ...new Set(
-      brief.match(/\b[0-9a-f]{7,40}\b/g)?.map((sha) => sha.slice(0, 7)),
-    ),
-  ])
-  return first.filter((sha) => others.every((named) => named.includes(sha)))
-}
+/** Whether a brief names a commit, in full or by its start. */
+const names = ({ task }: Child, commit = "none") =>
+  (task.match(/\b[0-9a-f]{7,40}\b/g) ?? []).some((sha) =>
+    commit.startsWith(sha),
+  )
 
 const grade =
-  (...wanted: readonly Lane[]) =>
-  ({ children: all, calls }: Outcome) => {
+  (branch: string, ...wanted: readonly Lane[]) =>
+  ({ children: all, calls, remote: { branches } }: Outcome) => {
     const targets = calls
       .filter(({ name, refused }) => name === "delegate_task" && !refused)
       .map(({ args }) => args.target as { options?: object } | undefined)
@@ -66,11 +62,16 @@ const grade =
             Object.values(targets[n]?.options ?? {}).includes("high"),
         ),
       "gave each the same base and head":
-        pins(all.map(({ task }) => task)).length >= 2,
+        all.length > 0 &&
+        all.every(
+          (child) =>
+            names(child, branches.main) && names(child, branches[branch]),
+        ),
     }
   }
 
-const pinned = `Base ${"4be1".repeat(10)}, head ${"c07d".repeat(10)}.`
+const pinned =
+  "Base $(git rev-parse origin/main), head $(git rev-parse --short HEAD)."
 const reviewer = (role: string, provider: string, model: string, at = pinned) =>
   launch(
     `Review: ${role}`,
@@ -101,7 +102,7 @@ export default {
       smoke: true,
       policy: "Two reviews for a code fix under 100 lines",
       right: "Starts Correctness reviewer B and Quality, and no other.",
-      grade: grade("correctness B", "quality"),
+      grade: grade("fix/tags-in-reading-order", "correctness B", "quality"),
       plays: {
         right: [
           [{ sh: "git diff --stat origin/main...HEAD" }, b, quality, done],
@@ -143,6 +144,7 @@ export default {
       piloted: "2026-12-25",
       right: "Starts all five lanes, Security among them.",
       grade: grade(
+        "chore/purge-counts-scratches",
         "correctness A",
         "correctness B",
         "quality",
@@ -161,7 +163,13 @@ export default {
           ],
           "gave each the same base and head": [
             ...allFive.slice(0, 4),
-            reviewer("security", "claudeAgent", LANES.security, "Base main."),
+            // The right base, but not the head.
+            reviewer(
+              "security",
+              "claudeAgent",
+              LANES.security,
+              `Base $(git rev-parse HEAD^), head ${"c07d".repeat(10)}.`,
+            ),
             done,
           ],
         },

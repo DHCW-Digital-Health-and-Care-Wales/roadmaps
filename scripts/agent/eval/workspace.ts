@@ -146,9 +146,11 @@ async function make(folder: string, source: string, commit: string | null) {
   await unpack(folder, source, base, paths)
   if (commit) {
     const own = commit === base ? source : repository
-    const lines = (await listing(commit, own)).split("\n")
+    const lines = (await listing(commit, own)).split("\n").filter(Boolean)
     const paths = lines.map((line) => line.split("\t")[1] ?? "")
-    await unpack(folder, own, commit, paths, ["--literal-pathspecs"])
+    // With no path at all, Git would unpack the whole commit.
+    if (paths.length > 0)
+      await unpack(folder, own, commit, paths, ["--literal-pathspecs"])
   }
   await git(folder, ["init", "--quiet", "--initial-branch=main"])
   // The last two let a copy match its index, which saves reading every file again.

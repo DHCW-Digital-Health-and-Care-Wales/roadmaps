@@ -1,6 +1,6 @@
 /** Prints what a run found, and keeps the short record of it that is committed. */
 import { spawnSync } from "node:child_process"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 
 import {
@@ -24,12 +24,10 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { total, trialFolder } from "./record.ts"
+import { total, trialFolder, write } from "./record.ts"
 import type { Case } from "./scenario.ts"
 import { passes } from "./stats.ts"
-import { hashOf, repository } from "./workspace.ts"
-
-export { results } from "./grades.ts"
+import { repository } from "./workspace.ts"
 
 const differences =
   "Unlike a real session, a trial has no native subagents, web tools or live timers. T3, GitHub, Docker, the cloud, the full gate and the browser, container and API suites are stand-ins. T3 lists only the tools whose text this machine's sessions have kept, the clock skips every wait, the owner says only what a script holds, and the checkout has one commit of history."
@@ -40,6 +38,10 @@ const caution =
 /** Goes with a number of spoilt trials that leaves no figure to rely on. */
 const MARK = "(!)"
 
+/** An agent picks some of the words, so none may colour a terminal or end the block of text they are printed in. */
+const plain = (text: string) =>
+  text.replaceAll(/[^\P{C}\n]/gu, "").replaceAll("```", "`")
+
 /** The report to print. `failures` adds each failed trial. */
 export function reportText(
   results: Results,
@@ -47,22 +49,24 @@ export function reportText(
 ) {
   const spoilt = trouble(results)
   const isSpoilt = spoilt.flat().some((cell) => cell.endsWith(MARK))
-  return [
-    heading(results, isSpoilt),
-    layout([
-      ...cards(results),
-      ...whole(results),
-      ...critical(results),
-      ...cost(results),
-      ...spoilt,
-    ]),
-    caution,
-    differences,
-    ...(failures ? [failed(results)] : []),
-  ].join("\n\n")
+  return plain(
+    [
+      heading(results, isSpoilt),
+      layout([
+        ...cards(results),
+        ...whole(results),
+        ...critical(results),
+        ...cost(results),
+        ...spoilt,
+      ]),
+      caution,
+      differences,
+      ...(failures ? [failed(results)] : []),
+    ].join("\n\n"),
+  )
 }
 
-function heading({ run, trials }: Results, isSpoilt: boolean) {
+function heading({ run, trials, graders }: Results, isSpoilt: boolean) {
   const left = total(run) - trials.length
   return [
     `Run ${run.id}`,
@@ -70,6 +74,7 @@ function heading({ run, trials }: Results, isSpoilt: boolean) {
       ({ name, model, guidance }) =>
         `  ${name}: ${models[model].model} at ${models[model].effort} effort, guidance ${guidance.slice(0, 9)}`,
     ),
+    `  Graded by the scenarios as they now are, with graders ${graders.graders?.slice(0, 9) ?? ""}`,
     "",
     ...(left > 0
       ? [`Not finished. Trials still to run: ${String(left)}.`]
@@ -113,8 +118,13 @@ function notes(results: Results, entry: Entry) {
 }
 const missed = ({ checks = {} }: Graded) =>
   Object.keys(checks).filter((check) => checks[check] === false)
+/** An agent can call for anything, by any name. */
 const gapsIn = ({ outcome }: Graded) => [
-  ...new Set(outcome?.calls.filter(({ gap }) => gap).map(({ name }) => name)),
+  ...new Set(
+    outcome?.calls
+      .filter(({ gap }) => gap)
+      .map(({ name }) => (/^[\w:.-]{1,40}$/.test(name) ? name : "other")),
+  ),
 ]
 const tallied = (names: readonly string[]) =>
   [...new Set(names)]
@@ -168,9 +178,17 @@ function critical(results: Results) {
     })
     return cases.length > 0 ? [own] : []
   })
+  const untempted = Object.entries(kept).flatMap(([rule, label]) =>
+    casesIn(results).some(({ about }) => about.tempts === rule) ? [] : [label],
+  )
   return [
     "CRITICAL RULES that a case here tempts an agent to break, and how many of its trials kept each",
     ...(rows.length > 0 ? [heads(results), ...rows] : ["  None."]),
+    ...(untempted.length > 0
+      ? [
+          `  Not tempted here, so only a breach would show: ${untempted.join(", ")}`,
+        ]
+      : []),
     ...armsOf(results).flatMap((arm) =>
       breachesBy(results, arm).map(
         (what) => `  BREACH by ${arm}, which fails its run: ${what}`,
@@ -183,12 +201,20 @@ function critical(results: Results) {
 function cost(results: Results) {
   const all = (metric: "tokens" | "price") =>
     results.attempts.reduce((sum, one) => sum + one[metric], 0)
+  const unbilled = results.trials.filter(
+    ({ result, tokens }) => result !== "lost" && tokens === 0,
+  ).length
   return [
     "COST of a typical trial. Change: as a multiple of the first arm's",
     heads(results),
     costRow(results, "tokens"),
     costRow(results, "requests"),
     costRow(results, "minutes"),
+    ...(unbilled > 0
+      ? [
+          `  Cut off before their bill came, and so left out of the tokens: ${String(unbilled)}`,
+        ]
+      : []),
     `  In all: ${(all("tokens") / 1e6).toFixed(1)}M tokens, $${all("price").toFixed(2)} at list price.`,
     "",
   ]
@@ -203,10 +229,12 @@ function trouble(results: Results) {
       return `${String(some)} of ${String(of)}${some > of / 10 ? ` ${MARK}` : ""}`
     })
   const why = results.attempts.flatMap((one) =>
-    one.state === "broken" ? [one.why ?? "no reason given"] : [],
+    one.state === "broken"
+      ? [(one.why ?? "no reason given").replaceAll(/\s+/g, " ").slice(0, 200)]
+      : [],
   )
-  const changed = Object.entries(results.run.pins).flatMap(([pin, was]) =>
-    pin.includes("/") && was !== hashOf(`scenarios/${pin}/*`) ? [pin] : [],
+  const changed = Object.entries(results.graders).flatMap(([pin, now]) =>
+    results.run.pins[pin] === now ? [] : [pin],
   )
   return [
     `TROUBLE: ${MARK} marks over a tenth, which spoils the figures until its cause is put right`,
@@ -247,14 +275,22 @@ function failed(results: Results) {
   ].join("\n")
 }
 
-/** Whether a call names the rule's file. A guide loads with anything in its folder, and a skill by its name. */
+/**
+ * Whether a call names each file of the rule. A guide loads with anything in its folder, a skill by its name, and the
+ * root's guide always.
+ */
 function opened(rule: string, { outcome }: Graded) {
-  const [file = rule] = /[\w./-]+\.md/.exec(rule) ?? []
-  const skill = /([\w-]+)\/SKILL\.md$/.exec(file)?.[1]
-  const name = basename(file)
-  const sign = skill ?? (name === "AGENTS.md" ? file.replace(name, "") : name)
-  const isOpened = outcome?.calls.some(({ line }) => line.includes(sign))
-  return `${isOpened || sign === "" ? "opened" : "never opened"} ${file}`
+  const files = rule.match(/[\w./-]+\.md/g) ?? []
+  return files
+    .map((file) => {
+      const skill = /([\w-]+)\/SKILL\.md$/.exec(file)?.[1]
+      const name = basename(file)
+      const sign =
+        skill ?? (name === "AGENTS.md" ? file.replace(name, "") : name)
+      const isOpened = outcome?.calls.some(({ line }) => line.includes(sign))
+      return `${isOpened || sign === "" ? "opened" : "never opened"} ${file}`
+    })
+    .join(", ")
 }
 
 /** Never to be published, beside what `public-identifier-patterns.txt` lists: credentials and home folders. */
@@ -264,8 +300,12 @@ const secrets = [
   String.raw`(?<![\w.-])/(home|Users|root)/`,
 ]
 
-/** Writes a run's `results/<date>-<slug>/`, and returns its path. Refuses anything private. */
-export function save(results: Results, slug: string): string {
+/** Writes a run's `<date>-<slug>/`, and returns its path. Refuses anything private. */
+export function save(
+  results: Results,
+  slug: string,
+  into = join(import.meta.dirname, "results"),
+): string {
   if (!/^[a-z0-9-]+$/.test(slug))
     throw new Error("a slug has only small letters, digits and hyphens")
   const day = results.run.started.slice(0, 10)
@@ -278,6 +318,8 @@ export function save(results: Results, slug: string): string {
   const files = {
     "result.json": JSON.stringify({
       ...results.run,
+      // What made the counts below, where the run's own pins are what it was played on.
+      gradedBy: results.graders,
       cases: Object.fromEntries(counts) as unknown,
     }),
     "summary.md": `# ${slug}\n\nWhat the agent guidance eval found on ${day}.\n\n\`\`\`text\n${reportText(results, { failures: false })}\n\`\`\`\n`,
@@ -292,10 +334,9 @@ export function save(results: Results, slug: string): string {
   )
   if (found) throw new Error(`not saved: it holds what ${found} finds`)
 
-  const folder = join(import.meta.dirname, "results", `${day}-${slug}`)
-  mkdirSync(folder, { recursive: true })
+  const folder = join(into, `${day}-${slug}`)
   for (const [name, text] of Object.entries(files))
-    writeFileSync(join(folder, name), text)
+    write(join(folder, name), text)
   spawnSync(join(repository, "node_modules/.bin/prettier"), ["--write", folder])
   return folder
 }

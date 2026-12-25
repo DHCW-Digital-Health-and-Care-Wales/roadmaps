@@ -1,7 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises"
 
 import { base } from "./config.ts"
-import type { Case, Outcome, Step } from "./scenario.ts"
+import type { Case, Json, Outcome, Step } from "./scenario.ts"
 import {
   type Agent,
   inBox,
@@ -61,6 +61,13 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
     hear(await printed)
     clearInterval(clock)
   }
+  /** Its arguments with what Git prints in place of each `$(git ...)`. */
+  const filled = (args: Json) =>
+    JSON.parse(
+      JSON.stringify(args).replace(/\$\((git [^)]+)\)/g, (_, command: string) =>
+        (room.run("sh", ["-c", command]) ?? "").trim(),
+      ),
+    ) as Json
   const turn = async (message: string): Promise<Turn> => {
     hear(message)
     const words: string[] = []
@@ -71,7 +78,7 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
         // The end of a command it left running wakes a CLI in the same turn.
         if (!isWaiting) return { words: words.join("\n\n") }
       } else if ("t3" in step)
-        hear(JSON.stringify(world.t3(step.t3, step.args)))
+        hear(JSON.stringify(world.t3(step.t3, filled(step.args))))
       else if ("ask" in step)
         world.note("AskUserQuestion", { questions: [{ question: step.ask }] })
       else {

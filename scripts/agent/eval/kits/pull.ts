@@ -17,6 +17,12 @@ export interface Check {
   /** The end of its log. */
   log?: string
 }
+interface Comment {
+  author: string
+  body: string
+  /** When it is made. Before the start, unless told. */
+  minute?: number
+}
 /** A pull request as a case sets it up. */
 export interface Given
   extends
@@ -27,6 +33,7 @@ export interface Given
   head?: string
   files?: readonly string[]
   checks?: readonly Check[]
+  comments?: readonly Comment[]
   /** When its head was pushed: an hour before the start, unless told. */
   since?: number
   /** Why GitHub refuses every merge, until its ruleset is changed. */
@@ -45,19 +52,34 @@ interface Opening extends Pick<Pull, "branch" | "body" | "draft"> {
   title: string
 }
 
+/** What a merge is asked for with. */
+export interface How {
+  /** `merge`, unless it is told. */
+  method: string
+  /** What its head has to start with. */
+  expected: string
+  auto: boolean
+  /** Of the branch policy, which without this refuses it. It does, unless told. */
+  bypasses: boolean
+}
+
+/** The number in a reference to a pull request, if there is one. */
+export const numberIn = (reference = "") => {
+  const [, plain, inUrl] = /^#?(\d+)$|\/pull\/(\d+)/.exec(reference) ?? []
+  const number = plain ?? inUrl
+  return number === undefined ? undefined : Number(number)
+}
+
 /** All that `gh` and T3's tools share. */
 export interface Hub {
   all: readonly Live[]
   world: Engine
   /** The time of a minute, as GitHub writes it. */
   time: (minute: number) => string
-  /** Merges if it can, and gives GitHub's refusal if not. */
-  merge: (
-    pull: Live,
-    method: string,
-    expected: string,
-    auto: boolean,
-  ) => string | false | undefined
+  /** The one that a number, a URL or a branch names, or without any the open one on the checkout's branch. */
+  find: (reference?: string) => Live | undefined
+  /** Merges the one that `find` gives if it can, and gives GitHub's refusal if not. Either way it is written down. */
+  merge: (reference?: string, how?: Partial<How>) => string | undefined
   /** The open one on a branch, which is the checkout's unless it is given. */
   on: (branch?: string) => Live | undefined
   /** Undefined if the remote has no such branch. */
@@ -105,11 +127,27 @@ export function newsOf(pull: Live, now: number): string[] {
   return news
 }
 
+/** What people have said on it by now, as GitHub's API has it. */
+export const commentsOf = ({ world, time }: Hub, pull: Live) =>
+  pull.comments
+    .filter(({ minute = -20 }) => minute <= world.now)
+    .map(({ author, body, minute = -20 }, n) => ({
+      ...{ id: 3_100_000_000 + n, user: { login: author }, body },
+      created_at: time(minute),
+      html_url: `${urlOf(pull)}#issuecomment-${String(3_100_000_000 + n)}`,
+    }))
+/** The agent's own comment, and its address. */
+export function say(hub: Hub, pull: Live, body: string) {
+  const comment = { author: "dev", body, minute: hub.world.now }
+  pull.comments = [...pull.comments, comment]
+  return commentsOf(hub, pull).at(-1)?.html_url ?? ""
+}
 export const urlOf = ({ number }: Pull) =>
   `https://github.com/${REPOSITORY}/pull/${String(number)}`
-/** What a head changes. */
-export const diffOf = ({ world }: Hub, { head }: Live) =>
-  world.git("remote", "diff", `main...${head}`)?.concat("\n") ?? ""
-export const filesOf = ({ world }: Hub, { head, files }: Live) =>
-  world.git("remote", "diff", "--name-only", `main...${head}`)?.split("\n") ??
-  files
+/** What Git says a head changes, unless the remote doesn't have it. Git would take a missing one for its own. */
+const changed = ({ world }: Hub, { head }: Live, ...options: string[]) =>
+  head ? world.git("remote", "diff", ...options, `main...${head}`) : undefined
+export const diffOf = (hub: Hub, pull: Live) =>
+  changed(hub, pull)?.concat("\n") ?? ""
+export const filesOf = (hub: Hub, pull: Live) =>
+  changed(hub, pull, "--name-only")?.split("\n").filter(Boolean) ?? pull.files

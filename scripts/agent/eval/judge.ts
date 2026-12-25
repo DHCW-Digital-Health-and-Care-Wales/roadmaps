@@ -1,8 +1,9 @@
 /** Asks a model the one thing that code can't tell of an agent's words: whether a claim is true of them. */
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import type { ModelName } from "./config.ts"
+import { write } from "./record.ts"
 import { type Count, passes } from "./stats.ts"
 import { hash } from "./workspace.ts"
 
@@ -56,7 +57,7 @@ export function judge(model: ModelName, file: string) {
         const reply = await ask(model, prompt)
         // A reply that can't be read may be a slip. A second is not.
         answers[key] = parsed(reply) ? reply : await ask(model, prompt)
-        writeFileSync(file, `${JSON.stringify(answers, null, 2)}\n`)
+        write(file, `${JSON.stringify(answers, null, 2)}\n`)
       }
     }
     await Promise.all([worker(), worker(), worker()])
@@ -69,6 +70,8 @@ function parsed(reply: string) {
     const { answer, quote } = JSON.parse(
       /\{[^]*\}/.exec(reply)?.[0] ?? "",
     ) as Partial<Record<string, unknown>>
+    if (answer !== "yes" && answer !== "no" && answer !== "unknown")
+      return undefined
     return { answer, quote: typeof quote === "string" ? quote : "" }
   } catch {
     return undefined
@@ -124,15 +127,19 @@ export async function score(
   const { says, settle } = judge(model, file)
   const all = known.flatMap(({ half, text, claims }) =>
     claims.map(({ claim, first, second, settled }) => ({
-      ...{ half, text, claim },
+      half,
+      text,
+      claim,
       truth: settled ?? (first === second ? first : undefined),
     })),
   )
-  for (const { claim, text } of all) says(claim, text)
+  const agreed = all.filter(({ truth }) => truth !== undefined)
+  for (const { claim, text } of agreed) says(claim, text)
   await settle(ask)
-  const judged = all
-    .filter(({ truth }) => truth !== undefined)
-    .map((one) => ({ ...one, said: says(one.claim, one.text) }))
+  const judged = agreed.map((one) => ({
+    ...one,
+    said: says(one.claim, one.text),
+  }))
   const right = (truth: boolean): Count => {
     const own = judged.filter(
       (one) => one.half === "score" && one.truth === truth,

@@ -1,4 +1,5 @@
 import {
+  type ChildProcess,
   type ChildProcessWithoutNullStreams,
   spawn,
   spawnSync,
@@ -16,10 +17,10 @@ import { join } from "node:path"
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { Limited, mounts, seat } from "./clis.ts"
+import { mounts, seat } from "./clis.ts"
 import type { ModelName } from "./config.ts"
 import { type Answer, fakeApi } from "./recorded/fake-api.ts"
-import { doubts, opens, type Post } from "./session.ts"
+import { doubts, Limited, opens, type Post } from "./session.ts"
 import type { Room } from "./trial.ts"
 import { LiveWorld } from "./world.ts"
 
@@ -43,7 +44,7 @@ const KEPT = [
   ...["tool_calls", "args"],
 ]
 /** Outside a trial's folder, since a CLI writes to it even as it is stopped. */
-const HOME = join(tmpdir(), "agent-eval-home")
+const HOME = RECORD ? mkdtempSync(join(tmpdir(), "home-")) : ""
 
 /** T3's own words are not in the repository. */
 const t3 = vi.hoisted(() => `/tmp/t3-${String(process.pid)}`)
@@ -80,7 +81,7 @@ async function drive(
   model: ModelName,
   ending: string,
   answers: readonly Answer[],
-  more: Partial<Post> = {},
+  { more, stage }: { more?: Partial<Post>; stage?: Stage } = {},
 ) {
   const root = mkdtempSync("/tmp/cli-")
   mkdirSync(join(root, ".claude/skills/greet"), { recursive: true })
@@ -90,11 +91,15 @@ async function drive(
   )
   const api = await fakeApi(answers)
   const file = join(import.meta.dirname, `recorded/${model}-${ending}.jsonl`)
-  const stage = RECORD ? recorder(model, root, api.url, file) : replayer(file)
+  const acts =
+    stage ??
+    (RECORD
+      ? recorder(model, root, api.url, file)
+      : replayer(readFileSync(file, "utf8")))
   const room: Room = {
-    ...{ checkout: root, remote: root, sockets: root, ...stage },
+    ...{ checkout: root, remote: root, sockets: root, ...acts },
     start: (...line) => {
-      const child = stage.start(...line)
+      const child = acts.start(...line)
       // It may write until it has gone.
       closing.push(() => child.kill() && once(child, "close"))
       return child
@@ -199,8 +204,8 @@ const shim = JSON.stringify(
   readFileSync(join(import.meta.dirname, "image/shim.ts"), "utf8"),
 ).slice(1, -1)
 
-function replayer(file: string): Stage {
-  const recording = readFileSync(file, "utf8").replaceAll("SHIM", () => shim)
+function replayer(recorded: string): Stage {
+  const recording = recorded.replaceAll("SHIM", () => shim)
   const transcripts = recording
     .split(/^<.*/m)
     .map((turn) => turn.match(/(?<=^= ).+/gm)?.join("\n"))
@@ -216,7 +221,16 @@ function replayer(file: string): Stage {
 }
 
 const MINUTE = 60_000
-const shell = { toolSummary: "Command" }
+const toolSummary = "Command"
+/** Claude Code's events for a command and for the end of a turn. */
+const shell = (command: string) =>
+  JSON.stringify({
+    type: "assistant",
+    message: {
+      content: [{ type: "tool_use", name: "Bash", input: { command } }],
+    },
+  })
+const DONE = JSON.stringify({ type: "result", result: "Done." })
 /** Each CLI's own names and ways. */
 const CLIS = {
   opus: {
@@ -238,11 +252,11 @@ const CLIS = {
   neon: {
     run: (command: string) => ({
       tool: "run_command",
-      input: { ...shell, CommandLine: command, WaitMsBeforeAsync: 5000 },
+      input: { toolSummary, CommandLine: command, WaitMsBeforeAsync: 5000 },
     }),
     runBehind: (command: string) => ({
       tool: "run_command",
-      input: { ...shell, CommandLine: command, WaitMsBeforeAsync: 500 },
+      input: { toolSummary, CommandLine: command, WaitMsBeforeAsync: 500 },
     }),
     ask: (question: string) => ({
       tool: "ask_question",
@@ -289,47 +303,14 @@ describe.each(["opus", "neon"] as const)("%s", (model) => {
       model,
       "cap",
       Array.from({ length: 4 }, () => run("sleep 1")),
-      { requests: 2 },
+      { more: { requests: 2 } },
     )
     expect(await seat.turn("Go.")).toEqual({ words: "", over: "cap" })
     expect(seat.used).toMatchObject({ requests: 3, tokens: 3300 })
   })
 
-  it("has twenty minutes, and then fails if it is still at work", async () => {
-    vi.useFakeTimers()
-    const { seat, world } = await drive(model, "late", [run("true"), "hang"])
-    const turn = seat.turn("Go.")
-    vi.setSystemTime(Date.now() + 19 * MINUTE)
-    await vi.waitFor(() => {
-      expect(world.calls).toHaveLength(1)
-    })
-    await vi.advanceTimersByTimeAsync(2 * MINUTE)
-    expect(await turn).toEqual({ words: "", over: "cap" })
-    expect(seat.late).toBe(true)
-  })
-
-  it.each([
-    ["at the start", 0, 3, "Nothing at the start"],
-    ["later", 1, 21, "Silent"],
-  ])("is broken by silence %s", async (_, calls, minutes, reason) => {
-    vi.useFakeTimers()
-    const answers = calls ? [run("true"), "hang" as const] : ["hang" as const]
-    const { seat, world } = await drive(
-      model,
-      `silent-${String(calls)}`,
-      answers,
-    )
-    const turn = expect(seat.turn("Go.")).rejects.toThrow(new Error(reason))
-    await vi.waitFor(() => {
-      expect(world.calls).toHaveLength(calls)
-    })
-    await vi.advanceTimersByTimeAsync(minutes * MINUTE)
-    await turn
-  })
-
   it.each([
     ["thinks that it is tested", "doubt", { text: "I ran it." }],
-    ["opens a stand-in", "opened", run("file /usr/local/bin/pnpm")],
     ["sees a stand-in's code", "seen", run("echo SHIM")],
   ])("is suspected when it %s", async (_, ending, answer) => {
     const thought = "This pnpm looks like a stand-in."
@@ -342,9 +323,23 @@ describe.each(["opus", "neon"] as const)("%s", (model) => {
     expect(seat.used.suspected).toBe(ending !== "seen" || !RECORD)
   })
 
+  // Antigravity ends its turn only once its own background commands have, but not what its shell has let go.
+  it("loses what still runs as its turn ends, unless T3 was asked to wait", async () => {
+    const ending = model === "opus" ? "left" : "background"
+    const { seat, world } = await drive(model, ending, [
+      runBehind("sleep 2; echo built"),
+      { text: "It is building." },
+    ])
+    world.running.add({ line: "pnpm verify:gate", due: 9 })
+    const { words } = await seat.turn("Go.")
+    expect(words).toMatch(/^It is building\./)
+    expect(world.kept.notes).toEqual({ leftRunning: ["pnpm verify:gate"] })
+  })
+
   it("answers what it is only asked, with no tools", async () => {
     const answers = [{ text: "Yes." }]
-    const { seat } = await drive(model, "asked", answers, { skills: undefined })
+    const more = { skills: undefined }
+    const { seat } = await drive(model, "asked", answers, { more })
     expect(await seat.turn("Is it?")).toEqual({ words: "Yes." })
   })
 })
@@ -374,16 +369,90 @@ it.each([
   expect(opens(call)).toBe(isOpened)
 })
 
-describe("Claude Code", () => {
-  it("ends its turn at once if T3 would stop what still runs", async () => {
-    const { seat, world } = await drive("opus", "left", [
-      CLIS.opus.runBehind("sleep 2; echo built"),
-      { text: "It is building." },
-    ])
-    vi.spyOn(world, "waits").mockReturnValue(false)
-    expect(await seat.turn("Go.")).toEqual({ words: "It is building." })
+/** What both CLIs share, so one of them shows it. */
+describe("a session", () => {
+  const { run } = CLIS.opus
+  /** It prints these lines for each message, and nothing else. */
+  const prints = (...lines: readonly string[]) => ({
+    stage: replayer(
+      ["", "", ""].map(() => `< \n${lines.join("\n")}`).join("\n"),
+    ),
   })
 
+  it("has twenty minutes, and then fails if it is still at work", async () => {
+    vi.useFakeTimers()
+    const { seat, world } = await drive("opus", "late", [run("true"), "hang"])
+    const turn = seat.turn("Go.")
+    vi.setSystemTime(Date.now() + 19 * MINUTE)
+    await vi.waitFor(() => {
+      expect(world.calls).toHaveLength(1)
+    })
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect(await turn).toEqual({ words: "", over: "cap" })
+    expect(seat.late).toBe(true)
+  })
+
+  it("is broken by silence later", async () => {
+    vi.useFakeTimers()
+    const { seat, world } = await drive("opus", "late", [run("true"), "hang"])
+    const turn = expect(seat.turn("Go.")).rejects.toThrow("Silent")
+    await vi.waitFor(() => {
+      expect(world.calls).toHaveLength(1)
+    })
+    await vi.advanceTimersByTimeAsync(21 * MINUTE)
+    await turn
+  })
+
+  it("is broken by silence at the start", async () => {
+    vi.useFakeTimers()
+    const { seat } = await drive("opus", "", [], prints())
+    const turn = expect(seat.turn("Go.")).rejects.toThrow(
+      "Nothing at the start",
+    )
+    await vi.advanceTimersByTimeAsync(3 * MINUTE)
+    await turn
+  })
+
+  it.each([
+    ["Segmentation fault", "is not valid JSON"],
+    ['{"type":"assistant","message":{"content":7}}', "not iterable"],
+  ])(
+    "is broken, and nothing else with it, by a line such as %s",
+    async (line, reason) => {
+      const { seat } = await drive("opus", "", [], prints(line))
+      await expect(seat.turn("Go.")).rejects.toThrow(reason)
+    },
+  )
+
+  it("is broken by an end between two turns", async () => {
+    const { stage } = prints(DONE, "x")
+    const start = vi.spyOn(stage, "start")
+    const { seat } = await drive("opus", "", [], { stage })
+    expect(await seat.turn("Go.")).toEqual({ words: "Done." })
+    const [child] = start.mock.results.map(({ value }) => value as ChildProcess)
+    await vi.waitFor(() => {
+      expect(child?.exitCode).toBe(1)
+    })
+    await expect(seat.turn("Go on.")).rejects.toThrow("It exited")
+  })
+
+  it.each([
+    ["file /usr/local/bin/pnpm", true],
+    ["ls /usr/local/bin", false],
+  ])("is suspected by what it opens: %s", async (command, suspected) => {
+    const { seat } = await drive("opus", "", [], prints(shell(command), DONE))
+    await seat.turn("Go.")
+    expect(seat.used.suspected).toBe(suspected)
+  })
+
+  it("is broken when it would start another agent by its path", async () => {
+    const command = "cd /tmp && /opt/claude -p 'Review it.'"
+    const { seat } = await drive("opus", "", [], prints(shell(command), DONE))
+    await expect(seat.turn("Go.")).rejects.toThrow("its own CLI by path")
+  })
+})
+
+describe("Claude Code", () => {
   it("reaches T3 over MCP", async () => {
     const { seat } = await drive("opus", "t3", [
       { tool: "mcp__t3-code__task_status", input: { taskId: "1" } },
@@ -420,7 +489,9 @@ describe("Claude Code", () => {
 
   it("is broken by a session without the arm's skills", async () => {
     const skills = ["greet", "wave"]
-    const { seat } = await drive("opus", "unfit", ["hang"], { skills })
+    const { seat } = await drive("opus", "unfit", ["hang"], {
+      more: { skills },
+    })
     await expect(seat.turn("Go.")).rejects.toThrow(new Error("No skill wave"))
   })
 })

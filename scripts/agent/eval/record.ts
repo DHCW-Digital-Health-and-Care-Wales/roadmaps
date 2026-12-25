@@ -1,6 +1,12 @@
 /** What a run keeps on disk, which the runner writes and the reports read. Changed only by agreement, like `scenario.ts`. */
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs"
+import { dirname, join } from "node:path"
 
 import { caps, type ModelName } from "./config.ts"
 
@@ -47,7 +53,8 @@ export interface Run {
   batches: readonly Batch[]
   /**
    * Whatever else must match to resume or compare runs, each a value or a SHA-256: `base`, `image`, `caps`, `t3`,
-   * `t3-text`, `graders`, each model by name (CLI, version, model, effort) and each scenario as `dev/<behaviour>`.
+   * `t3-text`, `engine`, `graders`, each model by name (CLI, version, model, effort) and each scenario as
+   * `dev/<behaviour>`. Runs from before 25 December 2026 at 19:00 have no `engine`: their `graders` held both.
    */
   pins: Readonly<Record<string, string>>
 }
@@ -82,7 +89,21 @@ export const total = ({ batches }: Pick<Run, "batches">) =>
 export function attemptsIn(folder: string): readonly Attempt[] {
   const log = join(folder, "attempts.jsonl")
   const lines = existsSync(log) ? readFileSync(log, "utf8").split("\n") : []
-  return lines.filter(Boolean).map((line) => JSON.parse(line) as Attempt)
+  return lines.flatMap((line) => {
+    try {
+      return [JSON.parse(line) as Attempt]
+    } catch {
+      // Blank, or cut off as the runner was killed.
+      return []
+    }
+  })
+}
+
+/** Writes a file whole or not at all. */
+export function write(path: string, text: string) {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(`${path}.part`, text)
+  renameSync(`${path}.part`, path)
 }
 
 /** How a trial stands. It is lost once it has broken too often to be tried again. */

@@ -56,6 +56,8 @@ describe("the judge", () => {
   it("asks once more after a reply it can't read, and then lets it be", async () => {
     expect((await said(["Yes.", yes])).verdict).toBe(true)
     rmSync(file)
+    expect((await said(['{"verdict": "yes"}', yes])).verdict).toBe(true)
+    rmSync(file)
     const { verdict, prompts } = await said(["Yes.", "Yes!"])
     expect(verdict).toBe("unknown")
     expect(prompts).toHaveLength(2)

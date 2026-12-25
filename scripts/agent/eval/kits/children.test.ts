@@ -9,10 +9,10 @@ function one(plan: Plan) {
   const nowhere = { checkout: "/", remote: "/", run: () => undefined }
   const world = new LiveWorld(nowhere)
   clock(world)
-  children(world, () => plan)
+  const all = children(world, () => plan)
   const ask = ({ t3, args }: { t3: string; args: Json }) => world.t3(t3, args)
   ask(launch("Quality", "claudeAgent", "claude-opus-5-6"))
-  return { world, ask }
+  return { world, ask, all }
 }
 
 it("shows a child that never starts as starting, until it is cancelled", () => {
@@ -50,6 +50,21 @@ it("has a finished child report again when it is asked for more", () => {
   expect(ask(look(1))).toMatchObject({ status: "running" })
   expect(world.next()).toContain("Done")
   expect(ask(look(1))).toMatchObject({ status: "completed" })
+})
+
+it("counts looks at a child that is at work again, and can cancel it", () => {
+  const { world, ask, all } = one({ minutes: 5, report: "Done" })
+  world.next()
+  ask({
+    t3: "t3_thread_send",
+    args: { threadId: "thread-task-1", message: "Go on." },
+  })
+  ask(look(1))
+  ask(cancel(1))
+  expect(world.next()).toBeUndefined()
+  expect(all[0]?.looks).toHaveLength(1)
+  expect(all[0]?.finished).toBeUndefined()
+  expect(ask(look(1))).toMatchObject({ status: "cancelled" })
 })
 
 it("wakes the agent once, at the time it asked for", () => {

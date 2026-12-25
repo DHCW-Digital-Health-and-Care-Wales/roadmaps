@@ -45,7 +45,10 @@ async function graded(about: Case, folder: string, steps: readonly Step[]) {
   }
 }
 
-describe("the plays", { concurrent: true, timeout: 120_000 }, () => {
+/** A case has a dozen plays, one after another, and a box takes some ten seconds over each. */
+const SLOW = process.env.AGENT_EVAL_IMAGE ? 600_000 : 120_000
+
+describe("the plays", { concurrent: true, timeout: SLOW }, () => {
   it.each(cases)("of $id go as filed", async ({ about, folder }) => {
     const failable = new Set<string>()
     for (const [n, steps] of about.plays.right.entries())

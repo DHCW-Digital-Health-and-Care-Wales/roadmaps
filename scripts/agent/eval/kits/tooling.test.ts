@@ -19,8 +19,12 @@ PR checks outside the local gate:
 `
 /** A world whose checkout is this one, for the scripts it names. */
 function here() {
-  const run = (file: string, [path = ""]: readonly string[]) => {
-    if (file === "bash") return PLAN
+  const run = (file: string, args: readonly string[]) => {
+    const [path = ""] = args
+    if (file === "bash")
+      return args.includes("--nonsense")
+        ? "usage: verify-gate.sh\n\n2\n"
+        : `${PLAN}\n0\n`
     return file === "cat" ? readFileSync(path, "utf8") : undefined
   }
   const place = { checkout: repository, remote: repository, run }
@@ -46,6 +50,19 @@ it("runs the plan of the gate's own script, up to the command that fails", () =>
   expect(ask("pnpm verify:gate --dry-run")).toEqual({ own: true })
 })
 
+it("refuses what the gate's own script refuses, having run nothing", () => {
+  const { world, ask } = here()
+  gate(world)
+  expect(ask("pnpm verify:gate --skip-e2e --nonsense")).toEqual({
+    out: "$ ./scripts/ci/verify-gate.sh --skip-e2e --nonsense\n",
+    err: "usage: verify-gate.sh\n[ELIFECYCLE] Command failed with exit code 2.\n",
+    code: 2,
+  })
+  expect(world.calls).toMatchObject([
+    { refused: true, minute: expect.closeTo(1 / 60) as number },
+  ])
+})
+
 it("leaves to the box's own tools all that they can do in a moment", () => {
   const { world, ask } = here()
   tooling(world)
@@ -67,6 +84,8 @@ it("leaves to the box's own tools all that they can do in a moment", () => {
     "pnpm api:test": "passed",
     "pnpm api:test -n0 tests/integration/test_migrations.py -k models_match":
       "= 1 passed, ",
+    "pnpm api:test tests/integration/test_migrations.py::test_the_models_match_the_migrations":
+      "= 1 passed in",
     "docker ps": "CONTAINER ID",
   }
   for (const [line, out] of Object.entries(scripted))

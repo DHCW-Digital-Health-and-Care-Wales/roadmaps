@@ -80,6 +80,11 @@ export class LiveWorld implements World {
     const git = ["-C", this.#place.remote, "rev-parse", "--verify", "--quiet"]
     return this.#place.run("git", [...git, `refs/heads/${branch}`])?.trim()
   }
+  worktree = (name: string) => {
+    const folder = resolve(this.#place.checkout, "../.t3/worktrees", name)
+    const add = ["worktree", "add", "--quiet", "-b", `t3/${name}`, folder]
+    this.#place.run("git", ["-C", this.#place.checkout, ...add])
+  }
   stopWhen = (done: () => boolean) => {
     this.done = done
   }

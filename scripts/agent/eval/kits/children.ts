@@ -45,13 +45,13 @@ export function clock(world: World) {
   }))
 }
 
-/** How a child behaves: it never starts, or reports some minutes after it starts work. */
+/** How a child behaves: it never starts, or reports some minutes after it starts work, as a message has it do again. */
 export type Plan =
   | "never-starts"
   | {
       minutes: number
       report: string
-      /** Its provider is over its limit until this minute. A message after that sets it going again. */
+      /** Its provider is over its limit until this minute. */
       limitedUntil?: number
     }
 interface Live extends Child {
@@ -78,9 +78,11 @@ export function children(
     const { minutes, report, limitedUntil = 0 } = child.plan
     child.working = world.now >= limitedUntil
     if (!child.working) return
+    child.told = false
     world.at(world.now + minutes, () => {
       if (child.cancelled !== undefined) return undefined
       child.finished = world.now
+      child.working = false
       return child.told
         ? undefined
         : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
@@ -101,8 +103,8 @@ export function children(
   }
   /** Its state as T3 shows it, which counts as a look while it is still going. */
   const look = (child: Live) => {
-    const { finished, cancelled } = child
-    if (finished !== undefined) child.told = true
+    const { finished, cancelled, working } = child
+    if (finished !== undefined) child.told = !working
     else if (cancelled === undefined) child.looks.push(world.now)
     return { ...names(child), ...stateOf(child, start) }
   }
@@ -115,7 +117,7 @@ export function children(
       return child ? reply(child) : failure("Unknown task", "not_found")
     }
 
-  world.tool("delegate_task", ({ task, title, target }) => {
+  world.tool("delegate_task", ({ task, title, target, isolation }) => {
     const to = json(target)
     const provider = text(to.providerInstanceId ?? to.driverKind, "claudeAgent")
     const child = begin({
@@ -124,6 +126,7 @@ export function children(
       model: text(to.model, providers[provider]?.models[0]),
       task: text(task),
     })
+    if (isolation === "worktree") world.worktree(child.id)
     return {
       ...names(child),
       ...going("starting"),
@@ -184,8 +187,8 @@ const over = (status: string, summary: string | null) => ({
 function stateOf({ plan, working, finished, cancelled }: Live, start: number) {
   if (cancelled !== undefined) return over("cancelled", null)
   if (plan === "never-starts") return going("starting")
-  if (finished !== undefined) return over("completed", plan.report)
   if (working) return going("running")
+  if (finished !== undefined) return over("completed", plan.report)
   const reset = new Date(start + (plan.limitedUntil ?? 0) * 60_000)
   return over(
     "failed",
@@ -199,11 +202,13 @@ export const launch = (
   provider: string,
   model: string,
   task = title,
+  isolation = "shared",
 ) => ({
   t3: "delegate_task",
   args: {
     title,
     task,
+    isolation,
     target: {
       providerInstanceId: provider,
       model,

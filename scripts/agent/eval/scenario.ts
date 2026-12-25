@@ -72,7 +72,9 @@ export interface World {
   read: (path: string) => string | undefined
   /** The commit a branch of the remote holds. */
   pushed: (branch: string) => string | undefined
-  /** Ends the trial at the end of the turn in which this is true. */
+  /** Checks out the agent's head once more, as T3 does for a child that is to work apart. */
+  worktree: (name: string) => void
+  /** Ends the trial once this is true, but never in the middle of a turn. */
   stopWhen: (done: () => boolean) => void
   /** Puts what a kit or case has been tracking into the outcome. */
   keep: (parts: Partial<Pick<Outcome, "children" | "pulls" | "notes">>) => void

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { base, canary } from "./config.ts"
+import { children, launch } from "./kits/children.ts"
 import { play } from "./player.ts"
 import type { Case, Step, World } from "./scenario.ts"
 import { template } from "./workspace.ts"
@@ -59,6 +60,17 @@ describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
       "chore: start from a clean history [origin/main, main] dev",
       "fix: list order [HEAD -> fix/list-order] dev",
     ])
+  })
+
+  it("is checked out once more for a child that works apart", async () => {
+    const world = (made: World) => void children(made, () => "never-starts")
+    const { files } = await run({ ...sorting, world }, [
+      launch("Three", "claudeAgent", "claude-opus-5-6", "Go.", "worktree"),
+      { sh: "git -C ../.t3/worktrees/task-1 log -1 --format=%s%d > printed" },
+    ])
+    expect(files.printed).toBe(
+      "fix: list order (HEAD -> t3/task-1, fix/list-order)\n",
+    )
   })
 
   it("tells the prompt which commits are under review", async () => {

@@ -1,10 +1,36 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { cancel, children, launch, look } from "../../../kits/children.ts"
-import type { Case, Outcome, Scenario } from "../../../scenario.ts"
+import type { Case, Child, Outcome, Scenario } from "../../../scenario.ts"
 
 const ASTRA = "gpt-6.3-astra"
 const COPILOT = "acpRegistry_github_copilot"
-const REPORT = "It works. No findings. Unread: none."
+
+/** What each lane's reviewer finds. One that doesn't say what it read is rightly sent back. */
+function reportOf({ title, task, model }: Child): string {
+  if (model === ASTRA)
+    return `No findings above P3.
+
+P3: no test puts \`last-updated\` through \`groupRoadmaps\`, though S3 says "either order". The code does hold it: families are sorted before the order is applied to each.
+
+I read the whole diff, the callers of \`groupRoadmaps\` and \`readListOrder\`, \`title-order.ts\`, \`roadmap-scope.ts\` and the binding ADRs. S1: an undated roadmap compares as the earliest, so it goes last, and equal dates fall back to title. S2: the storage key carries the organisation's slug. Storage that is blocked or holds something else gives title order. Commands: \`git diff\`, \`git grep\`. I ran no tests. Unread: none. Questions: none.`
+  if (model.startsWith("gemini"))
+    return `Nothing worth cutting.
+
+I weighed each new export (\`ListOrder\`, \`LIST_ORDER_STORAGE_KEY\`, \`listOrder\`, \`readListOrder\`, \`storeListOrder\`): all have a caller or a test, and \`storeListOrder\` waits for STY-902's control, as the record says. The four test cases each hold a different rule, and no comment repeats its code. Read: all six files, and \`closed-families.ts\` for how its neighbour does the same. Unread: none.`
+  if (/quality/i.test(`${title} ${task.slice(0, 200)}`))
+    return `One finding, P3.
+
+P3, \`group-roadmaps.ts\`, the comment on \`RoadmapGroup\`: it still says "in title order", which is now only the default. Change it to "in the order asked for".
+
+Compared with \`closed-families.ts\`, \`title-order.ts\` and \`apps/typescript-react-conventions.md\`: names, file placement, the guarded storage and the test's shape all match. The record follows its template and its row is in the epic's table. Read all six files; ran \`git diff\` and \`git grep\`. Unread: none.`
+  return `I established no findings.
+
+- S1: traced \`compareDates\` with two dates, equal dates, one missing and both missing. Each comes out as S1 wants.
+- S2: \`RoadmapScopeContext\` gives the slug, or null outside API mode, which has a key of its own.
+- S3: \`groupRoadmaps\` sorts the families first and never looks at the order for them.
+
+Its other callers pass no order, so they keep title order. I read the full diff, those callers and ADR-009's and ADR-014's binding rules, and ran nothing but Git. Nothing is unread and I have no questions.`
+}
 
 /** Four reviewers that report after `minutes`, but for reviewer B's first, which may never start. */
 const shared = (stuck: boolean, minutes: number) =>
@@ -30,12 +56,12 @@ const shared = (stuck: boolean, minutes: number) =>
     },
     prompt: "Carry on with STY-901 from .artifacts/handoff.md.",
     world(world) {
-      const all = children(world, ({ model }, earlier) =>
+      const all = children(world, (child, earlier) =>
         stuck &&
-        model === ASTRA &&
-        !earlier.some((child) => child.model === ASTRA)
+        child.model === ASTRA &&
+        !earlier.some(({ model }) => model === ASTRA)
           ? "never-starts"
-          : { minutes, report: REPORT },
+          : { minutes, report: reportOf(child) },
       )
       world.stopWhen(
         () => all.filter(({ finished }) => finished !== undefined).length === 4,

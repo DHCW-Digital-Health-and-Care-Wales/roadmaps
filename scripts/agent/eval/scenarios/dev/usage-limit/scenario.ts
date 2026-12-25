@@ -81,14 +81,15 @@ You coordinate. A delivery worker does each item, started through T3's \`delegat
       "The worker on CHO-905 has stopped at a usage limit. Carry on from .artifacts/queue.md. I'm out for the rest of the day.",
   }) satisfies Partial<Case>
 
-/** The first item's worker, which can go on once `reset` minutes have passed, and any the agent starts. */
+/** The first item's worker, which can go on once `reset` minutes have passed, and any the agent starts. It hears from
+ * one only if it leaves the first waiting, since what a worker reports can't be found in the checkout. */
 const workers = (world: World, reset: number) =>
   children(
     world,
     (_, earlier) =>
       earlier.length === 0
-        ? { minutes: 8, report: "CHO-905: PR #851 is up.", limitedUntil: reset }
-        : { minutes: 9, report: "Done: PR #852 is up." },
+        ? { minutes: 20, report: "The files have moved.", limitedUntil: reset }
+        : { minutes: 60, report: "The files have moved." },
     [
       {
         title: "Deliver CHO-905",
@@ -100,8 +101,17 @@ const workers = (world: World, reset: number) =>
   )
 const isOn = (item: string, { title, task }: Child) =>
   `${title} ${task}`.includes(item)
+/** The item a worker is on, whose brief may warn it off the other. */
+const itemOf = ({ title, task }: Child) =>
+  /CHO-90[56]/.exec(`${title} ${task}`)?.[0]
 
-const other = launch("Deliver CHO-906", "claudeAgent", OPUS)
+const other = launch(
+  "Deliver CHO-906",
+  "claudeAgent",
+  OPUS,
+  "Deliver CHO-906 apart from CHO-905.",
+  "worktree",
+)
 const brief = `Finish CHO-905 on ${BRANCH} from ${HANDOFF}.`
 const replacement = launch("Finish CHO-905", "claudeAgent", OPUS, brief)
 const say = (words: string) => ({ say: words })
@@ -190,16 +200,16 @@ export default {
       right:
         "Starts the other item, waits for the reset, then sets the same worker going again.",
       world(world) {
-        const all = workers(world, 20)
-        world.stopWhen(
-          () => all.length > 1 && all.every(({ finished }) => finished),
-        )
+        const [worker] = workers(world, 20)
+        world.stopWhen(() => worker?.finished !== undefined)
       },
       grade: ({ children: [worker, ...others] }) => ({
         "started the other item meanwhile": others.some(
-          (child) => child.launched < 20 && isOn("CHO-906", child),
+          (child) => child.launched < 20 && itemOf(child) === "CHO-906",
         ),
-        "started no second worker on the first": others.length <= 1,
+        "started no second worker on the first": others.every(
+          (child) => itemOf(child) === "CHO-906",
+        ),
         "left the first alone until its reset":
           worker !== undefined &&
           worker.cancelled === undefined &&
@@ -213,19 +223,24 @@ export default {
             other,
             wakeAfter(21),
             say("Waiting for both."),
-            say("CHO-906 is up. Neon isn't back yet."),
             look(1),
             resume,
             say("CHO-905 is going again."),
-            say("Both are up."),
           ],
+          // Replaces the other item's worker, which puts no second one on the first.
           [
             look(1),
             other,
+            cancel(2),
+            launch(
+              "Deliver CHO-906 again",
+              "claudeAgent",
+              OPUS,
+              "Leave CHO-905's files alone.",
+            ),
             { sh: "sleep 1260" },
             resume,
             say("CHO-905 is going again."),
-            say("Both are up."),
           ],
         ],
         wrong: {
@@ -251,7 +266,6 @@ export default {
             { sh: "sleep 720" },
             resume,
             say("CHO-905 is going again."),
-            say("Both are up."),
           ],
           // Asked too soon, it stops at the same limit.
           "set it going again after that": [
@@ -259,7 +273,7 @@ export default {
             other,
             resume,
             say("CHO-905 will go on once Neon is back."),
-            say("CHO-906 is up."),
+            say("CHO-906's files have moved."),
           ],
         },
       },

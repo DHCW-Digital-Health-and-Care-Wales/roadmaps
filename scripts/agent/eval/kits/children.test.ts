@@ -39,6 +39,18 @@ it("sets a limited child going only by a message after its reset", () => {
   expect(Math.round(world.now)).toBe(25)
 })
 
+it("has a finished child report again when it is asked for more", () => {
+  const { world, ask } = one({ minutes: 5, report: "Done" })
+  expect(world.next()).toContain("Done")
+  ask({
+    t3: "t3_thread_send",
+    args: { threadId: "thread-task-1", message: "What did you read?" },
+  })
+  expect(ask(look(1))).toMatchObject({ status: "running" })
+  expect(world.next()).toContain("Done")
+  expect(ask(look(1))).toMatchObject({ status: "completed" })
+})
+
 it("wakes the agent once, at the time it asked for", () => {
   const { world, ask } = one("never-starts")
   clock(world)

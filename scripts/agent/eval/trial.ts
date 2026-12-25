@@ -143,8 +143,9 @@ async function converse(
     const all = [...world.sent(), words].filter(Boolean).join("\n\n")
     if (all || !over) said.push(all)
     if (over) return { said, ended: over }
+    const next = world.done() ? undefined : world.next()
+    // What just happened may be all that the case was waiting for.
     if (world.done()) return { said, ended: "stopped" }
-    const next = world.next()
     if (next === undefined) return { said, ended: "done" }
     message = next
   }
@@ -189,8 +190,9 @@ export async function removeBoxes(label: string) {
   if (left) await docker("rm", "--force", ...left.split("\n"))
 }
 
+/** With no search domain, or Docker would copy in this host's own. */
 const BOX =
-  "--detach --init --rm --hostname=dev --network=none --memory=3g --cpus=2 --pids-limit=512"
+  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=2 --pids-limit=512"
 /** A container of its own. `mounts` are read-only, by their path inside. */
 export const inBox =
   (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Every stand-in is this file by another name. It sends the call over a socket and prints the answer.
+// Several commands are this file by another name. It sends the call over a socket and prints the answer.
 import { spawnSync } from "node:child_process"
 import { appendFileSync, readFileSync } from "node:fs"
 import { connect } from "node:net"

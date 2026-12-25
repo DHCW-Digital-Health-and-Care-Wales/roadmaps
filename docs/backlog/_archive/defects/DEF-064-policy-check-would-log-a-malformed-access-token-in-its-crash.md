@@ -1,13 +1,13 @@
 # DEF-064: policy-check would log a malformed access token in its crash
 
-- **Status**: Needs triage — found by the DEF-062 delivery's security review
+- **Status**: Done — 2026-12-25; found by the DEF-062 delivery's security review
 - **Severity**: Low — a token printed with a line break inside it would reach the build
   log in policy-check's traceback; gcloud has never been seen to print one
 - **Area**: Infrastructure
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
-- **Delivered**: _(PR link in merge history)_
+- **Delivered**: [#842](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/842)
 
 ## Summary
 
@@ -54,12 +54,26 @@ Verified at `3f1ba6df`:
 **When** policy-check starts
 **Then** it fails on one line that does not contain the token, before any request
 
-## Open questions _(while Needs grilling)_
-
-- Whether to fix this alone or with the next record that touches policy-check is the
-  owner's call; no run has met it.
-- 2026-12-24: `DEF-080` changed the code described above. `policy-check` no longer calls
-  `gcloud`, and its step refuses such a token as S1 asks. Whether that closes this record
-  is the owner's call.
-
 ## Decisions
+
+- **D1** (owner, 2026-12-25, chat): close it, since `DEF-080`'s change to how `policy-check`
+  reads its token does what S1 asks.
+
+## Delivery
+
+Delivered with [DEF-080](DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md),
+and applied to `dev` on 2026-12-25. `policy-check` no longer calls `gcloud`: its build
+step reads the token from the metadata server and refuses an empty one, or one with
+whitespace inside, on one line that does not hold it, before using it for any request.
+
+### Departures
+
+- The check is in the build step, not in `policy_check.py`. Run by hand with a token that
+  has a line break inside, the evaluator would still print it in a traceback, to that
+  person's own terminal; no build reaches that.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
+| S1       | `infra/tests/test_policy_check.py` (`BuildStepTest.test_nothing_is_requested_or_run_without_a_usable_token`) |

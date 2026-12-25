@@ -1328,17 +1328,25 @@ class BuildStepTest(unittest.TestCase):
         self.assertNotIn("ya29", result.stdout + result.stderr)
 
     def test_nothing_is_requested_or_run_without_a_usable_token(self) -> None:
-        for case, answer, metadata_exit in (
-            ("the metadata server fails", '{"access_token":"ya29.token"}', 22),
-            ("no token", "{}", 0),
-            ("an empty token", '{"access_token":""}', 0),
-            ("whitespace inside", '{"access_token":"ya29 token"}', 0),
+        refused = "policy-check: FAIL: the build's access token is empty or malformed\n"
+        for case, answer, metadata_exit, stdout in (
+            ("the metadata server fails", '{"access_token":"ya29.token"}', 22, ""),
+            ("no token", "{}", 0, refused),
+            ("an empty token", '{"access_token":""}', 0, refused),
+            ("a space inside", '{"access_token":"ya29 token"}', 0, refused),
+            (
+                "a line break inside, which sed reads as no token",
+                '{"access_token":"ya29\ntoken"}',
+                0,
+                refused,
+            ),
+            ("a carriage return inside", '{"access_token":"ya29\rtoken"}', 0, refused),
         ):
             with self.subTest(case=case):
                 result, log = self.run_step(answer, metadata_exit)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(len(log), 1, log)  # The metadata server's request alone.
-                self.assertNotIn("ya29", result.stdout + result.stderr)
+                self.assertEqual((result.stdout, result.stderr), (stdout, ""))
 
 
 class MainTest(unittest.TestCase):

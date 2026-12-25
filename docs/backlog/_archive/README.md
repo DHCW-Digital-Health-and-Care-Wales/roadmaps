@@ -245,6 +245,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [DEF-059](defects/DEF-059-two-repository-script-tests-fail-now-and-then-under-host-load.md) | Two repository script tests fail now and then under host load | Won't fix |
 | [DEF-061](defects/DEF-061-the-trivy-scan-s-test-passes-a-scan-step-that-swallows-its-exit-status.md) | The Trivy scan's test passes a scan step that swallows its exit status | Done |
 | [DEF-062](defects/DEF-062-the-infra-tests-stay-green-without-deploy-devs-provenance-refusal-and-three-other-guards.md) | The infra tests stay green without deploy-dev's provenance refusal and three other guards | Done |
+| [DEF-064](defects/DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md) | policy-check would log a malformed access token in its crash | Done |
 | [DEF-065](defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md) | Organisation codes the API admits can fail the public site's sync (immutable `organisations.key`) | Done |
 | [DEF-068](defects/DEF-068-a-database-url-the-driver-refuses-stops-the-api-with-a-traceback.md) | A database URL the driver refuses stops the API with a traceback | Done |
 | [DEF-070](defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md) | Pinned notices clip the bottom of the focus outline | Done |
@@ -252,3 +253,4 @@ work in the live tree, a Won't do epic included, is indexed in
 | [DEF-072](defects/DEF-072-collapsed-navigation-rail-indents-roadmaps-with-narrower-initials.md) | Roadmap entries with narrower initials appear indented in the collapsed navigation rail | Done |
 | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
 | [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |
+| [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Done |

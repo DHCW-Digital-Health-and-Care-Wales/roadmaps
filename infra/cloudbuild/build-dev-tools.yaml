@@ -4,21 +4,21 @@
 # commit, with VERIFIED SLSA provenance (STY-119 D21; STY-124's contract). Every step
 # image is pinned in step-images.compose.yaml.
 steps:
-  - name: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
+  - name: gcr.io/cloud-builders/docker:29@sha256:415ed19c1122c5411012b86da92464dcea1b27c620efd7b8508287652abe2aaf
     id: build-prod-for-the-proof
     args:
       - build
       - --build-arg=GITHUB_SHA=$COMMIT_SHA
       - --tag=roadmaps:proof
       - .
-  - name: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
+  - name: gcr.io/cloud-builders/docker:29@sha256:415ed19c1122c5411012b86da92464dcea1b27c620efd7b8508287652abe2aaf
     id: build
     args:
       - build
       - --file=apps/api/dev-tools.Dockerfile
       - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps-dev-tools/roadmaps-dev-tools:$COMMIT_SHA
       - apps/api
-  - name: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
+  - name: gcr.io/cloud-builders/docker:29@sha256:415ed19c1122c5411012b86da92464dcea1b27c620efd7b8508287652abe2aaf
     id: prove
     entrypoint: bash
     args:

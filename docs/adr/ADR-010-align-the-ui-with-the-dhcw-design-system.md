@@ -17,7 +17,8 @@ _Synced through: STY-277 amendments; sections below are authoritative on conflic
 - **Locked theme**: Only semantic tokens generate utilities. Lint rejects unknown classes,
   arbitrary colour, type, radius, shadow or font values, opacity modifiers on colours,
   `dark:` colour overrides, ad-hoc focus styles, design properties in inline `style`,
-  literal colours in SVG attributes, and class lists it cannot read (_Decision_).
+  literal colours in SVG attributes, and class lists it cannot read. `cn` knows the
+  theme's own text and shadow names, so it never drops a type size (_Decision_, tested).
 - **Colours that are data**: Only the roadmap swatch component paints a roadmap's or
   family's colour, or one offered for a family, through a documented lint exception and
   never behind text. The offered colours are literals outside the token tiers, and a
@@ -33,7 +34,10 @@ _Synced through: STY-277 amendments; sections below are authoritative on conflic
   minimal, and none under `prefers-reduced-motion` (_Decision_).
 - **Branding**: Roboto, DHCW's logo, icon and names in both languages. No NHS branding
   beyond DHCW's own bilingual lockup, unchanged in the header (_Decision_).
-- **Shell**: The navy left-hand navigation is the same in both themes. From `lg` it stands
+- **Shell**: The navy left-hand navigation is the same in both themes. It lists every
+  roadmap by family with its colour, then the families, categories and organisations, and
+  marks the current page. Bars pinned to the screen start after its width, and card grids
+  take their columns from the room they have (container queries). From `lg` it stands
   at full height, folds to a rail and is dragged to a remembered width; narrower, it is a
   drawer opened by a menu button in the top bar and in a live roadmap's sticky strip, not
   in a read-only snapshot's pinned header. The navy top bar and the phase banner scroll

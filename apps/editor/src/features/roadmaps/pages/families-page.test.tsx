@@ -381,7 +381,7 @@ describe("FamiliesPage (STY-029)", () => {
 
     await user.click(form.getByRole("radio", { name: "Plum" }))
     await user.click(save)
-    expect(addFamily).toHaveBeenCalledWith({
+    expect(addFamily).toHaveBeenCalledExactlyOnceWith({
       name: { en: "Dental", cy: "" },
       colour: "#7c2855",
     })

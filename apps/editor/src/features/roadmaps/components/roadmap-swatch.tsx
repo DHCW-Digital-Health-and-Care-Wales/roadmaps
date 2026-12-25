@@ -29,7 +29,7 @@ export interface RoadmapSwatchProps extends Pick<
   VariantProps<typeof swatchVariants>,
   "variant"
 > {
-  /** The roadmap's own colour, `#rrggbb`; `null` shows a theme colour instead. */
+  /** The colour from the data, `#rrggbb`; `null` shows a theme colour instead. */
   colour: string | null
 }
 
@@ -46,7 +46,7 @@ export function RoadmapSwatch({ colour, variant }: RoadmapSwatchProps) {
       aria-hidden="true"
       data-slot="roadmap-swatch"
       className={cn(swatchVariants({ variant, neutral: !own }))}
-      // eslint-disable-next-line no-restricted-syntax -- ADR-010's data-colour exception: the roadmap's own colour (ADR-009), checked above
+      // eslint-disable-next-line no-restricted-syntax -- ADR-010's data-colour exception: a roadmap's or family's colour, or one offered for a family, checked above
       style={own ? { backgroundColor: colour } : undefined}
     />
   )

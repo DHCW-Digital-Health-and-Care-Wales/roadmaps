@@ -160,6 +160,7 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   sheets,
 }) => {
   const name = "DigitalClinicalServicesForThePeopleOfWales"
+  const other = "MedicinesAndDiagnostics".repeat(3)
   const [, productA = []] = EXAMPLE_INDEX_ROWS
   const members = Array.from({ length: 15 }, (_, index) =>
     productA.map((cell, column) => {
@@ -174,6 +175,7 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   ]
   sheets.coLead("Families", "fc29g5b9", "Name", name)
   sheets.coLead("Families", "fc29g5b9", "Name (cy)", name.repeat(2))
+  sheets.coLead("Families", "vdkxj63m", "Name", other)
   const overflowsAcross = (box: Locator) =>
     box.evaluate((element) => element.scrollWidth > element.clientWidth)
 
@@ -188,7 +190,9 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   await change.click()
   const dialog = page.getByRole("dialog")
   const form = page.getByRole("form", { name: `Change ${name}` })
-  await fillCustomColour(form, "#00796b")
+  // The other family's colour, so the form names that family (STY-277 S7).
+  await fillCustomColour(form, "#006747")
+  await expect(form.getByRole("status")).toHaveText(`Used by ${other}`)
   expect.soft(await overflowsAcross(dialog)).toBe(false)
   await form.getByRole("button", { name: "Save changes" }).click()
   await expect(dialog.getByRole("listitem")).toHaveCount(15)

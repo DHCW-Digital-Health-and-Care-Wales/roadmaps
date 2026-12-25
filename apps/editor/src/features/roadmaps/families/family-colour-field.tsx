@@ -90,7 +90,10 @@ export function FamilyColourField({
         <RoadmapSwatch colour={colour} />
         <div className="flex min-w-0 flex-col justify-center">
           <p>{chosenName()}</p>
-          <p role="status" className="text-body-xs text-muted-foreground">
+          <p
+            role="status"
+            className="text-body-xs wrap-anywhere text-muted-foreground"
+          >
             {use && <ColourUseText use={use} />}
           </p>
         </div>
@@ -123,7 +126,7 @@ export function FamilyColourField({
                       {t(`roadmaps.families.form.colours.${payload.name}`)}
                     </p>
                     {payload.use && (
-                      <p>
+                      <p className="wrap-anywhere">
                         <ColourUseText use={payload.use} />
                       </p>
                     )}

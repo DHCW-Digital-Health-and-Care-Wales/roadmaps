@@ -109,7 +109,6 @@ mode or in Google Sheets mode. A family's colour is still sent and stored as low
   mode's navigation already had one, but in the page's border colour, which is a dark slate
   in the dark theme and hardly shows on navy.
 - **The line that says what the dot means is left out when there are no other families.**
-
 - **The chosen colour shows its tick in place of its dot** (S2), as the approved mock-up
   did, since the two would overlap. The line under its name still says who uses it.
 
@@ -134,10 +133,10 @@ Paths are from `apps/editor/`.
 
 | Scenario | Held by                                                                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1 ✅    | `src/features/roadmaps/families/family-colour-field.test.tsx`; `tests/e2e/families.spec.ts` (a colour chosen, and written)                                                                 |
+| S1 ✅    | `src/features/roadmaps/families/family-colour-field.test.tsx`; `tests/e2e/families.spec.ts` (a colour chosen, and written); `focus-indicator.spec.ts` (the arrow keys)                     |
 | S2 ✅    | `src/domain/roadmap/colour-use.test.ts` and `colour.test.ts`; `family-colour-field.test.tsx`; `src/features/roadmaps/pages/families-page.test.tsx` (never the family's own)                |
 | S3 ✅    | `family-colour-field.test.tsx`                                                                                                                                                             |
 | S4 ✅    | `family-colour-field.test.tsx`; `tests/e2e/families.spec.ts`                                                                                                                               |
 | S5 ✅    | `src/domain/roadmap/family-changes.test.ts`; `families-page.test.tsx`                                                                                                                      |
-| S6 ✅    | `tests/e2e/api/navigation-cues.spec.ts`; `src/styles/contrast.test.ts` (the outline on navy)                                                                                               |
+| S6 ✅    | `tests/e2e/api/navigation-cues.spec.ts` (the dark theme); `src/styles/contrast.test.ts` (the outline on navy)                                                                              |
 | S7 ✅    | `family-colour-field.test.tsx` (Welsh); `tests/e2e/families.spec.ts` (375px), `accessibility.spec.ts` (axe, both themes) and `focus-indicator.spec.ts`; before/after screenshots in the PR |

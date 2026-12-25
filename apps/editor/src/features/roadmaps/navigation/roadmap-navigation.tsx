@@ -82,10 +82,11 @@ const FAMILY_CONTAINS_KEYS = {
  * (`docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219`):
  * right-aligned `UserRoundPen` / `FilePenLine` icons on roadmap and closed-family rows,
  * icon-free rail rows with initials, tooltips and accessible names, role-scoped count
- * wording, and spelled-out reasons below roadmap names only in the narrowed changes filter. With one match the count links to its shared
- * draft even while viewing a snapshot (`STY-188` D10, `STY-219` D4); with two or more it
- * toggles the changes filter, and if the focused filter button disappears, focus moves to
- * its replacement one-result link or to All roadmaps (`STY-219` D6).
+ * wording, and spelled-out reasons below roadmap names only in the narrowed changes
+ * filter. With one match the count links to its shared draft even while viewing a snapshot
+ * (`STY-188` D10, `STY-219` D4); with two or more it toggles the changes filter, and if
+ * the focused filter button disappears, focus moves to its replacement one-result link or
+ * to All roadmaps (`STY-219` D6).
  */
 export function RoadmapNavigation({
   form,

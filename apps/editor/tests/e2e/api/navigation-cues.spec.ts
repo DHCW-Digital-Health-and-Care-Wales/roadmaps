@@ -6,6 +6,7 @@ import {
   indicatorOf,
   tokenColour,
   useLanguage,
+  useTheme,
 } from "../fixtures/look"
 import type { FakeApi } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
@@ -34,6 +35,8 @@ test("outlines the navigation's colour bars and keeps narrowed layout free of si
   api,
 }) => {
   seedCues(api)
+  // In the light theme the page's own border colour is the same, so couldn't be told apart.
+  await useTheme(page, "dark")
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto("./#/dhcw/")
 

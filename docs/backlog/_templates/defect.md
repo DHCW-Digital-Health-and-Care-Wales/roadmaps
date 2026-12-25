@@ -12,7 +12,7 @@
 - A defect found during delivery starts as `Needs triage` and is listed under
   Defects in `docs/backlog/README.md` (and in its epic's `## Defects`, if it
   belongs to one). Only the owner moves it out of triage, bar the
-  exception in `docs/AGENTS.md`.
+  flaky tests `status-lifecycle.md` excepts.
 
 ---
 

@@ -32,6 +32,7 @@ stateDiagram-v2
   NeedsTriage --> NeedsGrilling
   NeedsTriage --> Proposed
   NeedsTriage --> WontFix
+  NeedsTriage --> InProgress: flaky test (Rules)
   Placeholder --> NeedsGrilling
   NeedsGrilling --> Proposed
   NeedsGrilling --> WontDo
@@ -50,6 +51,10 @@ stateDiagram-v2
 
 ### Rules
 
+- **A flaky test may skip triage.** Where
+  `docs/operations/testing-standards-slim.md` has an agent fix one, its record
+  goes from Needs triage to In progress without an owner answer, and its D1
+  cites that rule instead.
 - **Won't fix / Won't do need the owner's word.** An agent may recommend one
   (as option (a) of an Open question) but sets it only against an owner
   answer. The record gains a Decisions entry: who, date, source, the reason,

@@ -125,6 +125,7 @@ def _run_script(
         text=True,
         env=env,
         check=False,
+        timeout=60,  # a stub left waiting for a process that never ends would hang the suite
     )
 
 

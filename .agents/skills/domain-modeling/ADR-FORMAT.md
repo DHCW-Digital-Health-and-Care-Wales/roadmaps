@@ -9,7 +9,7 @@ writing the first of a new area.
 - One decision per `docs/adr/ADR-{nnn}-{kebab-title}.md`, three-digit number, with
   a `# ADR-{nnn}: {Title}` heading. The title names the decision
   ("Static deployment to GitHub Pages"), not a topic.
-- Scan `docs/adr/` for the highest number and increment it; never renumber.
+- Take the next free number from `pnpm backlog next`; never renumber one on `main`.
 - Add the ADR to the table in `docs/adr/README.md` (link, title, `Applies to`,
   status) in the same change, and keep that status in step with the file's.
 

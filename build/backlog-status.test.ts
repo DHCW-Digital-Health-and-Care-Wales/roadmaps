@@ -1,5 +1,11 @@
 /**
- * A live record's Status and Progress state delivery and leave merge state to the PR
+ * Status lives in each record alone (docs/AGENTS.md), so `pnpm backlog` must be able to
+ * list every record, and an epic or a slice must not repeat it.
+ * Incident: until December 2026 an index and each epic's README copied every status, so
+ * branches closing different records edited the same lines; parallel branches also took
+ * the same next ID. Review by June 2027 whether epics and slices still conflict.
+ *
+ * A live record's Status states delivery and leaves merge state to the PR
  * (docs/backlog/_templates/status-lifecycle.md, _Done moves with the PR_): a line waiting
  * on a merge goes stale the moment the PR merges.
  * Incident: after that rule was written in November 2026, three deliveries' epic Progress
@@ -12,13 +18,17 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
+import { readBacklog } from "../scripts/backlog/backlog.ts"
 import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
 
 /** Closed records keep the history they were written with. */
 const ARCHIVE = "docs/backlog/_archive/"
 
-/** A Status or Progress field, with the indented lines a long one wraps onto. */
-const STATUS_FIELD = /^- \*\*(?:Status|Progress)\*\*:.*(?:\n[ \t]+\S.*)*/gm
+/** An epic or a slice, which several branches edit at once. */
+const EPIC_OR_SLICE = /^docs\/backlog\/(?:EPC-[^/]+\/README|slices\/[^/]+)\.md$/
+
+/** A Status field, with the indented lines a long one wraps onto. */
+const STATUS_FIELD = /^- \*\*Status\*\*:.*(?:\n[ \t]+\S.*)*/gm
 
 /**
  * The common wordings that wait on or report a merge, the incidents' among them: a
@@ -28,12 +38,57 @@ const STATUS_FIELD = /^- \*\*(?:Status|Progress)\*\*:.*(?:\n[ \t]+\S.*)*/gm
 const MERGE_STATE =
   /\b(?:once|until|after|awaits?|awaiting|pending)\b[^,;.—]*?\bmerg(?:e|es|ed|ing)\b|\bmerged (?:to|into|in)\b/i
 
-/** A record's Status and Progress fields, outside code fences and comments. */
+/** A record's Status field, outside code fences and comments. */
 function statusFields(markdown: string): string[] {
   return markdown.replace(SKIPPED_PROSE, "").match(STATUS_FIELD) ?? []
 }
 
+const liveFiles = listRepositoryFiles("docs/backlog/*.md").filter(
+  (path) => !path.startsWith(ARCHIVE),
+)
+const { records, problems } = readBacklog()
+
 describe("backlog status", () => {
+  it("lists every record from its path, title, Status and Epic", () => {
+    expect(records.length, "the scan reads the records").toBeGreaterThan(0)
+    expect(
+      problems,
+      "`pnpm backlog` cannot list a record: fix its header or place (docs/backlog/_templates/), or give the later record the ID `pnpm backlog next` prints.",
+    ).toEqual([])
+  })
+
+  it("gives each ADR and idea its own number", () => {
+    const numbered = ["docs/adr/ADR-*.md", "docs/ideas/IDA-*.md"].map(
+      (pathspec) =>
+        listRepositoryFiles(pathspec).map(
+          (path) => /(?:ADR|IDA)-\d{3}/.exec(path)?.[0] ?? path,
+        ),
+    )
+
+    for (const ids of numbered) {
+      expect(ids.length, "the scan reads the series").toBeGreaterThan(0)
+      expect(
+        ids.filter((id, index) => ids.indexOf(id) !== index),
+        "Give the later record the ID `pnpm backlog next` prints.",
+      ).toEqual([])
+    }
+  })
+
+  it("keeps records' progress out of an epic's or slice's Status", () => {
+    const paths = liveFiles.filter((path) => EPIC_OR_SLICE.test(path))
+    const repeated = paths.flatMap((path) =>
+      statusFields(readFileSync(join(ROOT, path), "utf8"))
+        .filter((field) => /\b(?:STY|CHO|DEF)-\d{3}\b/.test(field))
+        .map((field) => `${path}: ${field}`),
+    )
+
+    expect(paths.length, "the scan reads epics and slices").toBeGreaterThan(1)
+    expect(
+      repeated,
+      "Say how the epic or slice itself stands and name no record: every delivery would edit the line, and `pnpm backlog` lists the records' statuses (docs/AGENTS.md).",
+    ).toEqual([])
+  })
+
   it.each([
     ["next selectable: `STY-002` once `STY-001` merges", true],
     ["next selectable: STY-002, once STY-001 is merged;", true],
@@ -47,24 +102,18 @@ describe("backlog status", () => {
     expect(MERGE_STATE.test(field)).toBe(stale)
   })
 
-  it("leaves merge state out of every live record's Status and Progress", () => {
-    const files = listRepositoryFiles("docs/backlog/*.md").filter(
-      (path) => !path.startsWith(ARCHIVE),
-    )
-    const fields = files.flatMap((path) =>
+  it("leaves merge state out of every live record's Status", () => {
+    const fields = liveFiles.flatMap((path) =>
       statusFields(readFileSync(join(ROOT, path), "utf8")).map(
         (field) => `${path}: ${field}`,
       ),
     )
     const stale = fields.filter((field) => MERGE_STATE.test(field))
 
-    expect(files, "the scan reads the live backlog").toContain(
-      "docs/backlog/README.md",
-    )
     expect(fields.length, "the scan reads records' fields").toBeGreaterThan(0)
     expect(
       stale,
-      "State delivery (Done, ✅, the next selectable record) and leave merge state to the PR: words about merging go stale the moment it merges (docs/backlog/_templates/status-lifecycle.md).",
+      "State delivery and leave merge state to the PR: words about merging go stale the moment it merges (docs/backlog/_templates/status-lifecycle.md).",
     ).toEqual([])
   })
 })

@@ -9,6 +9,10 @@
  * in two delivery-run records; a README split broke a runbook's link to a section that
  * moved, also caught only in review. Review by February 2027 whether it has caught any
  * since.
+ *
+ * No link leads to a live story, chore or defect: each delivery that closed one had to
+ * edit every document linking it, and so conflicted with the next. The archived records
+ * written before that rule keep such links, which may go stale as those records close.
  */
 import { readFileSync } from "node:fs"
 import { join, posix } from "node:path"
@@ -24,11 +28,26 @@ import {
   SKIPPED_PROSE,
 } from "./markdown-helpers.ts"
 
-/** Templates whose links are placeholders. */
-const EXEMPT_PATHS = new Set([
-  ".github/pull_request_template.md",
-  "docs/backlog/_templates/epic.md",
-])
+/** A template whose links are placeholders. */
+const EXEMPT_PATH = ".github/pull_request_template.md"
+
+/** A live story, chore or defect, which moves to `_archive/` when it closes. */
+const LIVE_RECORD =
+  /^docs\/backlog\/(?:EPC-[^/]+|chores|defects)\/(?:STY|CHO|DEF)-\d{3}-[^/]+\.md$/
+/** Closed records, which are not rewritten. */
+const ARCHIVE = "docs/backlog/_archive/"
+
+/** Whether a link is an archived record's to a record that has since closed too. */
+function wentStaleInArchive(
+  { path, target }: { path: string; target: string },
+  inCheckout: (path: string) => boolean,
+): boolean {
+  return (
+    path.startsWith(ARCHIVE) &&
+    LIVE_RECORD.test(target) &&
+    inCheckout(target.replace("docs/backlog/", ARCHIVE))
+  )
+}
 
 /**
  * What a document shows rather than says, so its links are examples, read in the
@@ -284,10 +303,26 @@ describe("markdown links", () => {
     ])
   })
 
+  it("lets only an archived record keep a link to a record that has closed", () => {
+    const closed = "docs/backlog/EPC-001-lists/STY-002-sort.md"
+    const inCheckout = checkoutMembership([
+      "docs/backlog/_archive/EPC-001-lists/STY-002-sort.md",
+    ])
+    const archived = "docs/backlog/_archive/defects/DEF-001-flicker.md"
+
+    expect(
+      [
+        { path: archived, target: closed },
+        { path: archived, target: closed.replace("002", "003") },
+        { path: "docs/analysis/lists.md", target: closed },
+      ].map((link) => wentStaleInArchive(link, inCheckout)),
+    ).toEqual([true, false, false])
+  })
+
   const files = listRepositoryFiles()
   const inCheckout = checkoutMembership(files)
   const markdownFiles = files.filter((path) => path.endsWith(".md"))
-  const checked = markdownFiles.filter((path) => !EXEMPT_PATHS.has(path))
+  const checked = markdownFiles.filter((path) => path !== EXEMPT_PATH)
   const anchorsOf = new Map<string, Set<string>>()
   const anchors = (path: string): Set<string> => {
     let found = anchorsOf.get(path)
@@ -318,7 +353,10 @@ describe("markdown links", () => {
 
   it("resolves every relative link to a file or directory in the checkout", () => {
     const broken = links
-      .filter(({ target }) => !inCheckout(target))
+      .filter(
+        (entry) =>
+          !inCheckout(entry.target) && !wentStaleInArchive(entry, inCheckout),
+      )
       .map((entry) => shown(entry))
 
     expect(
@@ -344,6 +382,20 @@ describe("markdown links", () => {
       "A moved or renamed section breaks the anchors into it: point each at the heading's " +
         "slug now, as GitHub makes it (lower case, punctuation dropped, spaces as hyphens, " +
         "a repeated heading numbered -1, -2).",
+    ).toEqual([])
+  })
+
+  it("links to no live story, chore or defect", () => {
+    const linked = links
+      .filter(
+        ({ path, target }) =>
+          LIVE_RECORD.test(target) && !path.startsWith(ARCHIVE),
+      )
+      .map((entry) => shown(entry))
+
+    expect(
+      linked,
+      "Name a live record by its ID without a link: it moves when it closes, and its delivery would then edit this line beside another's (docs/AGENTS.md).",
     ).toEqual([])
   })
 })

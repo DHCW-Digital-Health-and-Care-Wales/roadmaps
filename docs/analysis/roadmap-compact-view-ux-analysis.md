@@ -14,7 +14,7 @@
   changed the top of the page. Only documents and one prototype page were added: no
   application code. The skill asks for its stylesheet to be corrected where the app
   has moved on; as in the two analyses before, that was not done here, and
-  [CHO-022](../backlog/chores/CHO-022-the-prototype-stylesheet-draws-todays-shell.md)
+  CHO-022
   records what it lacks. The page carries the shell's styles itself.
 - **Prototypes**: one self-contained page of **frames**,
   [`roadmap-compact-view-ux-prototypes.html`](roadmap-compact-view-ux-analysis/roadmap-compact-view-ux-prototypes.html):

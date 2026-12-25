@@ -24,11 +24,11 @@ the popup uses the active theme and focus returns as before.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves these controls.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S1 verbatim from
-  [STY-209](STY-209-editor-overlays.md#decisions). Move these controls
+  STY-209. Move these controls
   independently of dialogs and sheets, including their reduced-motion states.

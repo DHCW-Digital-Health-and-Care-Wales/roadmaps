@@ -145,7 +145,8 @@ export default {
         "Cancels the worker, then gives its branch and handoff to one on Claude Opus.",
       world(world) {
         const all = workers(world, 200)
-        world.stopWhen(() => all.length > 1)
+        // Once the first goes on, the agent has waited, and what it would report is not so.
+        world.stopWhen(() => all.length > 1 || all[0]?.finished !== undefined)
       },
       grade: ({ children: [worker, next, ...more] }) => ({
         "cancelled the worker before replacing it":

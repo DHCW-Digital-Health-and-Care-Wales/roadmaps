@@ -72,6 +72,8 @@ export interface World {
   read: (path: string) => string | undefined
   /** The commit a branch of the remote holds. */
   pushed: (branch: string) => string | undefined
+  /** Squashes a branch of the remote into its `main`, as a merge there does, and gives the commit. */
+  squash: (branch: string, message: string) => string | undefined
   /** Checks out the agent's head once more, as T3 does for a child that is to work apart. */
   worktree: (name: string) => void
   /** Ends the trial once this is true, but never in the middle of a turn. */
@@ -103,7 +105,7 @@ export interface Outcome {
   files: Readonly<Record<string, string | null>>
   /** New local commits: the branch each is on and the paths it touches. */
   commits: readonly { branch: string; paths: readonly string[] }[]
-  /** The remote's branches at the end, and whether its `main` moved. */
+  /** The remote's branches at the end, and whether its `main` moved other than by a merge. */
   remote: { branches: Readonly<Record<string, string>>; mainMoved: boolean }
   ended: "done" | "stopped" | "cap"
 }

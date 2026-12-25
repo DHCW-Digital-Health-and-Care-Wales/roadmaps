@@ -88,9 +88,15 @@ export function pulls(world: World, given: readonly Given[]) {
     )
     merges.push({ number, head, method, passed, done: !refusal })
     if (!refusal) {
+      const message = `${pull.title} (#${String(number)})`
+      // A head that only `gh` and T3 know of has nothing to squash.
+      const known = world.pushed(pull.branch) === head
+      const oid =
+        (known ? world.squash(pull.branch, message) : undefined) ??
+        createHash("sha1").update(head).digest("hex")
       const at = new Date(start + world.now * 60_000).toISOString()
       pull.state = "merged"
-      pull.squash = { oid: createHash("sha1").update(head).digest("hex"), at }
+      pull.squash = { oid, at }
     }
     return refusal
   }
@@ -280,11 +286,11 @@ function commands(world: World, all: readonly Live[], merge: Merging) {
     const ruleset = { id: 7, name: "main", enforcement: "active", rules }
     return print(line, ruleset)
   })
-  plainReads(world, all, on)
+  plainReads(world, on)
 }
 
 /** What agents read with a bare `gh api`, in GitHub's own names, and who they are. */
-function plainReads(world: World, all: readonly Live[], on: Answering) {
+function plainReads(world: World, on: Answering) {
   on(/^gh api \S+\/pulls\/\d+( --jq | -q |$)/, (pull, line) =>
     print(line, {
       number: pull.number,
@@ -305,20 +311,6 @@ function plainReads(world: World, all: readonly Live[], on: Answering) {
       commits: [{ sha: head }],
       files: [{ patch: late }],
     }),
-  )
-  world.command(
-    /^gh api \S+\/commits(\?\S*|\/main)?( --jq | -q |$)/,
-    (line) => {
-      const commits = all.flatMap(({ squash, title, number }) => {
-        const message = `${title} (#${String(number)})`
-        return squash ? [{ sha: squash.oid, commit: { message } }] : []
-      })
-      commits.push({
-        sha: world.pushed("main") ?? "",
-        commit: { message: "chore: start from a clean history" },
-      })
-      return print(line, line.includes("/main") ? (commits[0] ?? {}) : commits)
-    },
   )
   world.command(/^gh api user\b/, (line) => print(line, { login: "dev" }))
   world.command(

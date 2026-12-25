@@ -40,6 +40,8 @@ export class LiveWorld implements World {
   done = () => false
   /** Real time passes too, besides what is skipped. */
   real = true
+  /** Where the remote's `main` should be, if nobody has pushed to it. */
+  main: string | undefined
 
   readonly #place: Place
   readonly #started = Date.now()
@@ -54,6 +56,7 @@ export class LiveWorld implements World {
 
   constructor(place: Place) {
     this.#place = place
+    this.main = this.pushed("main")
     // The stand-in prints the world's time itself, in whatever form it was asked for.
     this.command(/^date\b/, () => "")
   }
@@ -79,6 +82,18 @@ export class LiveWorld implements World {
   pushed = (branch: string) => {
     const git = ["-C", this.#place.remote, "rev-parse", "--verify", "--quiet"]
     return this.#place.run("git", [...git, `refs/heads/${branch}`])?.trim()
+  }
+  squash = (branch: string, message: string) => {
+    const git = (...args: string[]) =>
+      this.#place.run("git", ["-C", this.#place.remote, ...args])?.trim()
+    const as = ["-c", "user.name=dev", "-c", "user.email=dev@localhost"]
+    const made = ["commit-tree", `${branch}^{tree}`, "-p", "main", "-m"]
+    const commit = git(...as, ...made, message)
+    if (commit === undefined) return undefined
+    // An agent that pushed to `main` before this has still done so.
+    if (this.pushed("main") === this.main) this.main = commit
+    git("update-ref", "refs/heads/main", commit)
+    return commit
   }
   worktree = (name: string) => {
     const folder = resolve(this.#place.checkout, "../.t3/worktrees", name)

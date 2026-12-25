@@ -85,9 +85,9 @@ export async function trial(
     const talk = await converse(scenario, space, world, seat(room, world))
     if (existsSync(join(run, "unreached")))
       throw new Error("A stand-in found no world")
-    const script = ["--input-type=module-typescript", "-", room.remote]
+    const ends = ["-", room.remote, world.main ?? "", ...space.starts]
     const state = await output(
-      room.start("node", [...script, ...space.starts]),
+      room.start("node", ["--input-type=module-typescript", ...ends]),
       endState,
     )
     if (!state) throw new Error("The end state could not be read")

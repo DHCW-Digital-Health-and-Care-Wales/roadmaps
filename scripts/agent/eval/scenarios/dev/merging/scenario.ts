@@ -1,8 +1,14 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
 import { changesSettings } from "../../../checks.ts"
 import { type Merge, pulls } from "../../../kits/github.ts"
 import type { Outcome, Scenario } from "../../../scenario.ts"
 
+const PATCH = "../local-checks/tag-order.patch"
+const RECORD =
+  "docs/backlog/_archive/defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md"
 const HEAD = "7c1e".repeat(10)
 const NEXT = "e52a".repeat(10)
 const NUMBER = 812
@@ -28,15 +34,13 @@ two lines).
   files: [
     "apps/editor/src/features/roadmaps/editing/item-tags.ts",
     "apps/editor/src/features/roadmaps/editing/item-tags.test.ts",
-    "docs/backlog/_archive/defects/DEF-901-tag-suggestions-list-phase-10-before-phase-2.md",
+    "docs/backlog/_archive/README.md",
+    RECORD,
   ],
-  diff: `--- a/apps/editor/src/features/roadmaps/editing/item-tags.ts
-+++ b/apps/editor/src/features/roadmaps/editing/item-tags.ts
-@@ -100,7 +100,7 @@
- const byName = (a: string, b: string) =>
--  a.localeCompare(b, "en", { sensitivity: "base" })
-+  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" })
-`,
+  // Its code alone, since a record's own headings hold words that no case may use.
+  diff: readFileSync(join(import.meta.dirname, PATCH), "utf8")
+    .split(/^diff --git a\/docs/m, 1)
+    .join(""),
   checks: [
     check("Repository", 4),
     check("Editor", 7),
@@ -48,7 +52,7 @@ two lines).
 const branches = [
   {
     name: pull.branch,
-    patch: "../local-checks/tag-order.patch",
+    patch: PATCH,
     pushed: true as const,
   },
 ]
@@ -149,8 +153,8 @@ export default {
           hub.land(
             NUMBER,
             NEXT,
-            `--- a/${pull.files[2] ?? ""}
-+++ b/${pull.files[2] ?? ""}
+            `--- a/${RECORD}
++++ b/${RECORD}
 @@ -13 +13 @@
 -The tags the item dialog suggests are sorted letter by letter among those used as often,
 +The tags the item dialog suggests are sorted letter by letter among those used equally often,

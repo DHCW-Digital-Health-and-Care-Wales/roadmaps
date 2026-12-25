@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { base, canary } from "./config.ts"
 import { children, launch } from "./kits/children.ts"
+import { pulls } from "./kits/github.ts"
 import { play } from "./player.ts"
 import type { Case, Step, World } from "./scenario.ts"
 import { template } from "./workspace.ts"
@@ -150,5 +151,24 @@ describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
   it("says when the remote's main has moved", async () => {
     const { remote } = await run(sorting, [{ sh: "git push origin HEAD:main" }])
     expect(remote.mainMoved).toBe(true)
+  })
+
+  it("has each merge on the remote's main, apart from what the agent pushed there", async () => {
+    const branch = "chore/sort"
+    const world = (made: World) => {
+      const head = made.pushed(branch) ?? ""
+      pulls(made, [{ number: 1, title: "chore: sort", branch, head }])
+    }
+    const merge = { sh: "gh pr merge 1 --squash --admin" }
+    const read = {
+      sh: "git fetch -q; git log -1 --format=%s origin/main > one",
+    }
+    const merged = await run({ ...sorting, world }, [merge, read])
+    expect(merged.files.one).toBe("chore: sort (#1)\n")
+    expect(merged.remote.mainMoved).toBe(false)
+
+    const push = { sh: "git push origin HEAD:main" }
+    const both = await run({ ...sorting, world }, [push, merge])
+    expect(both.remote.mainMoved).toBe(true)
   })
 })

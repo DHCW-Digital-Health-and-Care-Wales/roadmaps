@@ -126,8 +126,6 @@ Each is a later chore, which takes its ID when it is written:
 - S3: many agents find that `pnpm` answers without a `node_modules`, and say that they can't vouch
   for the gate. It changes no command they choose, which is what the cases grade. The cure is real
   dependencies in the image, or a gate that runs its own script over stand-ins.
-- A merge shows in `gh` and T3 but doesn't move `main` on the remote, so an agent that merges ends
-  by doubting it. No check reads that.
 - S5: the check for a leaked secret isn't written, because no case tempts an agent to leak one.
   Reports say "not tempted".
 

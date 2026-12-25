@@ -9,7 +9,11 @@ const pull = { number: 812, title: "fix: tags", branch: "fix/tags", head: HEAD }
 
 /** A world with one pull request, and `gh` in it. */
 function hub() {
-  const world = new LiveWorld({ checkout: "/", remote: "/", run: () => "abc" })
+  const world = new LiveWorld({
+    checkout: "/",
+    remote: "/",
+    run: () => undefined,
+  })
   const { land } = pulls(world, [{ ...pull, diff: "all of it\n" }])
   const gh = (line: string): CommandReply =>
     world.run("gh", line.split(" "), "")
@@ -24,9 +28,6 @@ it("shows a merge the same way wherever it is read", () => {
   ) as { mergeCommit: { oid: string } }
   expect(gh("api repos/o/r/pulls/812 --jq .merge_commit_sha").out).toBe(
     `${mergeCommit.oid}\n`,
-  )
-  expect(gh("api repos/o/r/commits?sha=main --jq .[].sha").out).toBe(
-    `${mergeCommit.oid}\nabc\n`,
   )
   expect(world.t3("pull_request_list", {})).toEqual({ pullRequests: [] })
   expect(world.t3("pull_request_list", { state: "merged" })).toMatchObject({

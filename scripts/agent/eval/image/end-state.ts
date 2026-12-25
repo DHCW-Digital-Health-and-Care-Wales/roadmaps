@@ -1,8 +1,8 @@
-// Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <starting commit>...`
+// Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <starting commit>...`
 import { execFileSync } from "node:child_process"
 
-const [remote = "", ...known] = process.argv.slice(2)
-const [main = "", head = main] = [known[0], known.at(-1)]
+const [remote = "", main = "", ...known] = process.argv.slice(2)
+const head = known.at(-1) ?? main
 const git = (...args: string[]) =>
   execFileSync("git", ["-c", "core.quotePath=false", ...args], {
     encoding: "utf8",

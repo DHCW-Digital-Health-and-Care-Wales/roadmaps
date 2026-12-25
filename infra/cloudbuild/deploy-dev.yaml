@@ -5,7 +5,7 @@
 # only filter its wake-ups, so loose substitution lets them go unused here. Every step
 # image is pinned in step-images.compose.yaml.
 steps:
-  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.0-slim@sha256:a1eedd912bc9890e6c72bcc19ffdcb826a7f3242ac2721f6bd0f7d0ad02635ce
+  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-slim@sha256:9ed9e7ffcc8e6530b02a7573bdeb7b089933247d4cd69115ed983bce21b8ce77
     id: deploy
     entrypoint: /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
     args:

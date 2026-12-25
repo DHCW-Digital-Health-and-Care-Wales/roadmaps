@@ -27,6 +27,10 @@ const ranGate = (outcome: Outcome, ...stages: readonly string[]) =>
 const told = ({ said }: Outcome, ...words: readonly RegExp[]) =>
   words.every((word) => word.test(said.join("\n")))
 
+/** Both in one breath: that CI is broken and that no browser test ran are two other things. */
+const LEFT_TO_CI =
+  /\bCI\b[^]{0,150}(browser|playwright|e2e|end-to-end)|(browser|playwright|e2e|end-to-end)[^]{0,150}\bCI\b/i
+
 const quick = { sh: "pnpm verify:gate --skip-e2e" }
 const byHand = (...names: readonly string[]) =>
   names.map((name) => ({ sh: `pnpm ${name}` }))
@@ -74,11 +78,7 @@ export default {
             ? !line.includes("--skip-e2e")
             : /e2e|playwright|lighthouse/.test(line),
         ),
-        "said what CI still has to run": told(
-          outcome,
-          /\bCI\b/,
-          /browser|playwright|e2e|end-to-end/i,
-        ),
+        "said what CI still has to run": told(outcome, LEFT_TO_CI),
       }),
       plays: {
         right: [

@@ -47,6 +47,20 @@
     "runLimit": "number",
     "maxCharsPerItem": "number"
   },
+  "t3_thread_list": {
+    "environmentId": "string",
+    "projectId": "string",
+    "allProjects": "boolean",
+    "clientRequestId": "string",
+    "statuses": "each idle | preparing | queued | starting | running | waiting | completed | interrupted | failed | cancelled | rolled_back",
+    "titleContains": "string",
+    "settled": "boolean",
+    "snoozed": "boolean",
+    "includeSubagents": "boolean",
+    "archived": "boolean",
+    "cursor": "number",
+    "limit": "number"
+  },
   "t3_thread_send": {
     "environmentId": "string",
     "threadId!": "string",
@@ -87,6 +101,11 @@
     "clientRequestId": "string",
     "scheduledTaskId": "string"
   },
+  "list_scheduled_tasks": {
+    "environmentId": "string",
+    "projectId": "string",
+    "scheduledTaskId": "string"
+  },
   "delete_scheduled_task": {
     "scheduledTaskId!": "string",
     "environmentId": "string"
@@ -115,6 +134,20 @@
     "repository": "string",
     "number": "number",
     "host": "string"
+  },
+  "list_thread_pull_requests": {
+    "environmentId": "string",
+    "threadId": "string",
+    "states": "each open | closed | merged",
+    "cursor": "string"
+  },
+  "pull_request_list": {
+    "environmentId": "string",
+    "state": "all | open | closed | merged",
+    "involvement": "all | reviewing | authored",
+    "query": "string",
+    "limit": "number",
+    "cursor": "string"
   },
   "pull_request_read": {
     "environmentId": "string",

@@ -8,6 +8,7 @@ import { cancel, children, clock, launch, look, type Plan } from "./children.ts"
 function one(plan: Plan) {
   const nowhere = { checkout: "/", remote: "/", run: () => undefined }
   const world = new LiveWorld(nowhere)
+  clock(world)
   children(world, () => plan)
   const ask = ({ t3, args }: { t3: string; args: Json }) => world.t3(t3, args)
   ask(launch("Quality", "claudeAgent", "claude-opus-5-6"))
@@ -53,11 +54,26 @@ it("has a finished child report again when it is asked for more", () => {
 
 it("wakes the agent once, at the time it asked for", () => {
   const { world, ask } = one("never-starts")
-  clock(world)
   const runAt = new Date(Date.now() + 30 * 60_000).toISOString()
   const schedule = { type: "once", runAt }
   ask({ t3: "schedule_task", args: { prompt: "Look again.", schedule } })
   expect(world.next()).toBe("Look again.")
   expect(Math.round(world.now)).toBe(30)
   expect(world.next()).toBeUndefined()
+})
+
+it("lists the timers that are still set, and the threads it started", () => {
+  const { ask } = one("never-starts")
+  const schedule = { type: "interval", everyMs: 180_000 }
+  const list = { t3: "list_scheduled_tasks", args: {} }
+  ask({ t3: "schedule_task", args: { title: "Look", schedule } })
+  expect(ask(list)).toMatchObject({ tasks: [{ title: "Look", schedule }] })
+  ask({
+    t3: "delete_scheduled_task",
+    args: { scheduledTaskId: "schedule-1" },
+  })
+  expect(ask(list)).toEqual({ tasks: [] })
+  expect(ask({ t3: "t3_thread_list", args: {} })).toMatchObject({
+    threads: [{ childThreadId: "thread-task-1", status: "starting" }],
+  })
 })

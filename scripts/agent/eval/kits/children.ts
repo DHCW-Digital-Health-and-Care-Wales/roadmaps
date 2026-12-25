@@ -2,7 +2,7 @@ import type { Child, Json, Refusal, World } from "../scenario.ts"
 import { failure, json, providers, text } from "./t3.ts"
 
 /** When the world's clock read nought. Ask before anything has moved it. */
-const startOf = (world: World) => Date.now() - world.now * 60_000
+export const startOf = (world: World) => Date.now() - world.now * 60_000
 
 /** `sleep` and timers, all of which only move the clock. */
 export function clock(world: World) {
@@ -16,9 +16,10 @@ export function clock(world: World) {
     return { minutes: minutes.reduce((sum, n) => sum + n, 0) }
   })
 
-  const live = new Set<string>()
+  const live = new Map<string, Json>()
   let made = 0
-  world.tool("schedule_task", ({ prompt, schedule, bindToCurrentThread }) => {
+  world.tool("schedule_task", (args) => {
+    const { title, prompt, schedule, bindToCurrentThread } = args
     const { type, everyMs, runAt } = json(schedule)
     const every = type === "interval" ? Number(everyMs) / 60_000 : undefined
     const first = every
@@ -27,7 +28,6 @@ export function clock(world: World) {
     if (Number.isNaN(first) || (every ?? 1) < 1)
       return failure("schedule needs runAt, or everyMs of at least 60000")
     const id = `schedule-${String(++made)}`
-    live.add(id)
     const wake = (due: number) => {
       world.at(due, () => {
         if (!live.has(id)) return undefined
@@ -38,8 +38,10 @@ export function clock(world: World) {
     // Unbound, it would wake a thread of its own instead of this one.
     if (bindToCurrentThread !== false) wake(first)
     const nextRunAt = new Date(start + first * 60_000).toISOString()
+    live.set(id, { scheduledTaskId: id, title, prompt, schedule, nextRunAt })
     return { scheduledTaskId: id, nextRunAt }
   })
+  world.tool("list_scheduled_tasks", () => ({ tasks: [...live.values()] }))
   world.tool("delete_scheduled_task", ({ scheduledTaskId }) => ({
     deleted: live.delete(text(scheduledTaskId)),
   }))
@@ -147,6 +149,7 @@ export function children(
       }
     }),
   )
+  world.tool("t3_thread_list", () => ({ threads: all.map(look) }))
   world.tool(
     "t3_thread_send",
     known((child) => {

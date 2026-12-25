@@ -1,3 +1,4 @@
+import { fillCustomColour } from "../fixtures/family-colour"
 import { IWAN, expect, signInAs, test } from "./fixtures/test"
 
 // An Admin's family writes through the real API (STY-134 S4): adding a family, then
@@ -25,7 +26,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByLabel("English").fill(added)
-  await add.getByLabel("Colour").fill("#a0522d")
+  await fillCustomColour(add, "#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
   await expect(main.getByRole("status")).toHaveText(
     new RegExp(`${added} added`),
@@ -36,7 +37,7 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await main.getByRole("button", { name: `Change ${added}` }).click()
   const change = page.getByRole("form", { name: `Change ${added}` })
   await change.getByLabel("English").fill(renamed)
-  await change.getByLabel("Colour").fill("#5b2d8e")
+  await fillCustomColour(change, "#5b2d8e")
   await change.getByRole("button", { name: "Save changes" }).click()
   await expect(main.getByRole("status")).toHaveText(
     new RegExp(`${renamed} changed`),
@@ -54,11 +55,11 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await otherMain.getByRole("button", { name: "Add a family" }).click()
   const otherAdd = other.getByRole("form", { name: "Add a family" })
   await otherAdd.getByLabel("English").fill(`Clinics ${suffix}`)
-  await otherAdd.getByLabel("Colour").fill("#00796b")
+  await fillCustomColour(otherAdd, "#00796b")
   await otherAdd.getByRole("button", { name: "Add family" }).click()
   await expect(otherMain.getByRole("status")).toHaveText(/added/)
   await late.getByLabel("English").fill(`clinics ${suffix}`)
-  await late.getByLabel("Colour").fill("#00796b")
+  await fillCustomColour(late, "#00796b")
   const refusal = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -85,7 +86,7 @@ test("an Admin gives a family a Welsh name, changes it and clears it, each kept 
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByLabel("English").fill(english)
   await add.getByLabel("Welsh (optional)").fill(`Patholeg ${suffix}`)
-  await add.getByLabel("Colour").fill("#a0522d")
+  await fillCustomColour(add, "#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
   await expect(main.getByRole("status")).toHaveText(`${english} added`)
   await page.reload()
@@ -117,7 +118,7 @@ test("recolouring a family part-way down the list says so in view, where focus g
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByLabel("English").fill(name)
-  await add.getByLabel("Colour").fill("#a0522d")
+  await fillCustomColour(add, "#a0522d")
   await add.getByRole("button", { name: "Add family" }).click()
   const notice = main.getByRole("status")
   const change = main.getByRole("button", { name: `Change ${name}` })
@@ -141,7 +142,7 @@ test("recolouring a family part-way down the list says so in view, where focus g
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
     const before = await top()
     await change.click()
-    await form.getByLabel("Colour").fill(colour)
+    await fillCustomColour(form, colour)
     await form.getByRole("button", { name: "Save changes" }).click()
 
     await expect(notice).toHaveText(`${name} changed`)

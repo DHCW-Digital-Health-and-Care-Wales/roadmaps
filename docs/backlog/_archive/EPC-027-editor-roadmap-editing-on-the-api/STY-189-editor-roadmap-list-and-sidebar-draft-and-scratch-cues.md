@@ -157,6 +157,9 @@ recorded in `docs/GLOSSARY.md`
   `hasScratch` from STY-183, STY-226's delta activated by STY-186 and
   `draftStatus` mapped by STY-227 from STY-222. Only the combined calculation
   and card presentation start here.
+- **D17** (owner, 2026-12-24, [STY-277](STY-277-choose-a-family-colour-from-swatches.md) D3):
+  the navigation's colour bars take a thin light outline, superseding D7's "without
+  outlines", since a family may now have DHCW's navy. The rest of D7 stands.
 
 ## Out of scope
 

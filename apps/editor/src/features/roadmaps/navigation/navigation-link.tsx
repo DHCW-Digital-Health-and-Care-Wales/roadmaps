@@ -249,7 +249,7 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
 
   return (
     <>
-      <RoadmapSwatch colour={mark.colour} solid={changes.kind === "cues"} />
+      <RoadmapSwatch colour={mark.colour} variant="navigation" />
       {rail ? (
         <>
           {/* The initials shown begin its name, so speech input can say them (WCAG 2.5.3). */}

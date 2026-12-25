@@ -94,6 +94,7 @@ export function AddFamilyForm({
         labelledBy={titleId}
         bilingual={bilingual}
         values={values}
+        others={families}
         problems={problems}
         focusRequest={focusRequest}
         submitLabel={t("roadmaps.families.form.add")}

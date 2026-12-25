@@ -7,6 +7,7 @@ import {
   withRoadmapIndex,
   type FakeTab,
 } from "./fixtures/fake-sheets"
+import { fillCustomColour } from "./fixtures/family-colour"
 import { scrollsSideways } from "./fixtures/layout"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -76,7 +77,16 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByRole("textbox", { name: "Name" }).fill("Screening")
-  await add.getByRole("textbox", { name: "Colour" }).fill("#00796B")
+  // The tooltip of the colour below lies over the one chosen, and doesn't stop the click.
+  const offered = (name: string) =>
+    add.locator("label", {
+      has: page.getByRole("radio", { name, exact: true }),
+    })
+  await offered("Turquoise").hover()
+  await expect(
+    page.locator("[data-slot=tooltip-content]", { hasText: "Turquoise" }),
+  ).toBeVisible()
+  await offered("Teal").click()
   await add.getByRole("button", { name: "Add family" }).click()
 
   await expect(main.getByRole("status")).toHaveText("Screening added")
@@ -90,7 +100,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
     expect.stringMatching(/^[a-z0-9]{8}$/),
     "Screening",
     "",
-    "#00796b",
+    "#047c71",
   ])
   expect(tab(sheets, "Roadmaps").rows).toEqual(index)
 
@@ -98,7 +108,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   await main.getByRole("button", { name: "Change Single Record" }).click()
   const form = page.getByRole("form", { name: "Change Single Record" })
   await form.getByRole("textbox", { name: "Name" }).fill("Shared Care Record")
-  await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+  await fillCustomColour(form, "#00796b")
   await form.getByRole("button", { name: "Save changes" }).click()
 
   // The panel asks in place of the form, which "Back to edit" shows again.
@@ -178,7 +188,7 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   await change.click()
   const dialog = page.getByRole("dialog")
   const form = page.getByRole("form", { name: `Change ${name}` })
-  await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+  await fillCustomColour(form, "#00796b")
   expect.soft(await overflowsAcross(dialog)).toBe(false)
   await form.getByRole("button", { name: "Save changes" }).click()
   await expect(dialog.getByRole("listitem")).toHaveCount(15)

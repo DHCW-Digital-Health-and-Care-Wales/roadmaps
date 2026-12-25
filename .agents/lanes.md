@@ -68,9 +68,10 @@ worker. When you meet a limit, append a line, creating the file if needed, with 
 ```
 
 Launch or message nothing on a provider and model before the latest reset among the lines
-that cover them, counting `unknown` as five hours after the time noted. Append `lifted`
-when the owner says the provider is back: it clears the lines before it. Keep limits and
-account details out of the repository, which is public.
+that cover them. Take `unknown` as five hours after the time noted, but ignore it when
+another of those lines gives a reset later than that time. Append `lifted` when the owner
+says the provider is back: it clears the earlier lines for that provider and model. Keep
+limits and account details out of the repository, which is public.
 
 ### Wait or change model
 
@@ -94,11 +95,13 @@ the lane as unavailable.
 
 Whether the lane moves to another provider or to another model:
 
-- Have each worker on those lanes keep its handoff current as it goes, with a link to
-  every worker it starts, since it cannot write one at the limit.
+- Have each orchestrator, delivery agent, prototype author and PR fix worker keep its
+  handoff current as it goes, with a link to every worker it starts, since it cannot write
+  one at the limit.
 - Settle the workers it had started before you cancel it, since cancelling it can stop
   them too. Let any still running finish, unless they are at a limit themselves, and save
-  every report with the handoff.
+  every report with the handoff. Their completion wakes only the limited worker, so read
+  each through its link and, while any is running, set one timer to look again.
 - Cancel the limited worker and confirm it has stopped before starting its replacement. A
   runtime may resume it at the reset, putting two writers in one checkout.
 - Give the replacement the same brief, checkout, branch and handoff. It checks the handoff
@@ -109,7 +112,8 @@ Whether the lane moves to another provider or to another model:
 
 ## Keep the queue moving
 
-A retrospective, or a recheck of wording alone, never holds up the next item, whatever
-delays it. Commit its work to its own branch, list it in the handoff as unfinished and
-start the next item. Only its own PR waits for it. Whoever ends the run finishes it or
-reports it.
+A retrospective, or a recheck of wording alone, never holds up the next item. When
+another item is ready, list the retrospective or recheck in the handoff as unfinished,
+with its evidence, and start that item. Run it alongside only in a checkout of its own;
+otherwise commit any work it has done to its branch and leave it for the end of the run.
+Whoever ends the run finishes it or reports it. Only its own PR waits for it.

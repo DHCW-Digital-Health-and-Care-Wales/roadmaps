@@ -66,9 +66,10 @@ State these policies, using the user's instructions where supplied:
   (the orchestration retro's edits to agent instructions, investigating a
   hard failure) to a delegated agent on the delivery agent lane. Reviews run
   in the delegation reference's lanes, with correctness at least as strong as
-  the delivery agent. Report unavailable selections rather than substituting. A
-  user's model instruction covers the items it named: copy its words into the
-  handoff, and an item added later takes its lane unless the user extends it.
+  the delivery agent. When a lane's model is unavailable, follow
+  `.agents/lanes.md`. A user's model instruction covers the items it named:
+  copy its words into the handoff, and an item added later takes its lane
+  unless the user extends it.
 - **Batching**: unrelated small defects or chores may share one agent/PR with
   separate test-then-fix commits. An item closing several defects, changing a
   domain port or touching `.github/workflows/` runs separately.
@@ -182,10 +183,12 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
 5. After the primary outcome (raised, or merged when authorized), check the
    item against implement-story step 6's triggers, from its handoff, the
    progress log and the PR state, and run one separate retrospective only
-   when one fired; otherwise record its skip line. A retro PR follows the
-   same review lifecycle and PR policy and has no retrospective of its own.
-   It branches from the default branch and stays independent of an unmerged
-   primary PR; otherwise record the finding as deferred per the retro skill.
+   when one fired; otherwise record its skip line. When another item is ready,
+   `.agents/lanes.md` (_Keep the queue moving_) sets when it runs. A retro PR
+   follows the same review lifecycle and PR policy and has no retrospective of
+   its own. It branches from the default branch and stays independent of an
+   unmerged primary PR; otherwise record the finding as deferred per the retro
+   skill.
 
 Use completion reports and compact handoffs instead of reading full
 transcripts. For a specific question or suspected failure, read targeted
@@ -199,8 +202,8 @@ Start the next item only after the primary and retro outcomes are recorded,
 the checkout is clean on the intended base, and the run's merge/branch policy
 allows continuation: a dependant of an unmerged PR waits unless merging or
 stacking was authorized. A retrospective or wording recheck listed in the
-handoff as unfinished counts as recorded (`.agents/lanes.md`, _Keep the queue
-moving_). Before reusing a merged branch, follow `pr-watch.md`.
+handoff as unfinished counts as recorded. Before reusing a merged branch,
+follow `pr-watch.md`.
 A current item's blocked outcome stops the queue as agreed in step 1.
 
 ### Hand off before the orchestration retrospective
@@ -216,8 +219,9 @@ the invocation authorizes the launch (step 1's session-handoff policy):
    evidence separately at `<run-folder>/reports/orchestrator-<ITEM>.md` and
    save that report path in the handoff so the final orchestrator can read it
    without relying on updates to the next item's state.
-2. Finish the current item's child work, stopping any retrospective or wording
-   recheck listed as unfinished, and remove its PR watches and fallback wake.
+2. Finish the current item's child work and remove its PR watches and fallback
+   wake. A retrospective or wording recheck listed as unfinished keeps running,
+   with its wake, in a checkout of its own; stop one that uses this checkout.
    Verify the checkout is clean on the intended base (the default branch, or
    the prerequisite's branch for a stacked dependant); carry other unresolved
    work as a blocker rather than launching a duplicate delivery. Withhold the

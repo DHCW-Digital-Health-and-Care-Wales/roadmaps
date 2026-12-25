@@ -16,7 +16,7 @@ output saves the main agent context or improves verification.
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
 and what to do when its model is unavailable. Its _At a usage limit_ section
 decides whether a limited worker waits or is replaced, ahead of the general
-resume rule in _Dispatch and completion_.
+resume and check-in rules in _Dispatch and completion_.
 
 ## Worker contract
 

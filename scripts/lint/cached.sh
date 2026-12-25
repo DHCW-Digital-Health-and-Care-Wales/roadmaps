@@ -4,8 +4,9 @@
 #
 # CI always checks every file. Locally a result is reused while its file and everything
 # hashed into `key` below are unchanged. That leaves one gap for CI to catch: a lint rule
-# that reads types can newly fail in a file whose imports changed. The reverse, an error
-# that outlives its fix in another file, cannot happen, since only a passing run is kept.
+# that reads other files, such as their types or what a component renders, can newly fail
+# in a file that did not change. The reverse, an error that outlives its fix in another
+# file, cannot happen, since only a passing run is kept.
 set -euo pipefail
 shopt -s nullglob
 
@@ -36,6 +37,7 @@ cp "$cache/$key" "$work/results" 2> /dev/null || true
 "$tool" --cache --cache-strategy content --cache-location "$work/results" "$@"
 
 if [ -f "$work/results" ]; then
-  [ -f "$cache/$key" ] || rm -f "$cache"/* "$cache/$key" # results under an older key
+  # Under a new key, clear the older results; naming $key gives rm an operand when none exist.
+  [ -f "$cache/$key" ] || rm -f "$cache"/* "$cache/$key"
   mv "$work/results" "$cache/$key"
 fi

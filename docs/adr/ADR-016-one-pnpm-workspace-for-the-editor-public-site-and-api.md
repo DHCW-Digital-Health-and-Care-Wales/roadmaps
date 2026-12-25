@@ -320,8 +320,8 @@ From the owner's review of where agents lost time (2026-12-25); the rest of _Wor
 tooling_ stands.
 
 - **Local ESLint and Prettier runs reuse the last results** (`scripts/lint/cached.sh`), so
-  a repeat takes seconds. They can miss a lint error that only another file's types cause,
-  so CI checks every file.
+  a repeat takes seconds. They can miss a lint error that only another file's change
+  causes, so CI checks every file.
 - **The pre-push type checks run only when the push changes a file they read.**
 
 ## Consequences

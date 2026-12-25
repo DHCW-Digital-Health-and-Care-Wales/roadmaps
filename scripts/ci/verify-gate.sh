@@ -217,7 +217,7 @@ run() {
 outside_gate() {
   echo "PR checks outside the local gate:"
   echo "  dependency-review and zizmor"
-  echo "  ESLint on unchanged files, which only another file's types can break (scripts/lint/cached.sh)"
+  echo "  ESLint on unchanged files, which only another file's change can break (scripts/lint/cached.sh)"
   if marked "$outputs" site-api; then
     echo "  site-api: deploy install check and API-built site with Lighthouse (see apps/public-site/README.md)"
   fi

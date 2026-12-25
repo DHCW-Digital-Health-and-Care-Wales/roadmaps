@@ -1,0 +1,252 @@
+import {
+  type ChildProcessWithoutNullStreams,
+  execFile,
+  spawn,
+  spawnSync,
+} from "node:child_process"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs"
+import { join } from "node:path"
+import { text } from "node:stream/consumers"
+import { promisify } from "node:util"
+
+import { image } from "./config.ts"
+import { tooling } from "./kits/tooling.ts"
+import type { Case, Outcome } from "./scenario.ts"
+import { type Workspace, workspace } from "./workspace.ts"
+import { LiveWorld, type Place, type Tool } from "./world.ts"
+
+/** Whatever takes the turns: a CLI, or a player in its place. */
+export interface Agent {
+  turn: (message: string) => Promise<Turn>
+}
+export interface Turn {
+  /** Its closing words. */
+  words: string
+  /** It can take no other: it is out of steps, or stopped at a cap. */
+  over?: "done" | "cap"
+}
+
+/** Where the agent works: a container, or this host for a player. */
+export interface Room extends Place {
+  /** The folder of the world's sockets, as seen there. */
+  sockets: string
+  /** Starts a program there as the agent would. */
+  start: (
+    file: string,
+    args: readonly string[],
+  ) => ChildProcessWithoutNullStreams
+  close?: () => Promise<unknown>
+}
+
+interface Setting {
+  scenario: Case
+  /** The folder its patches are in. */
+  patches: string
+  /** The arm's checkout. */
+  template: string
+  tools: readonly Tool[]
+  /** All that the agent may reach. */
+  hosts: readonly string[]
+}
+
+const files = join(import.meta.dirname, "image")
+/** The commands that `shim.ts` answers for. Those that would start another agent are here so that none can. */
+const STAND_INS =
+  "agy claude codex copilot date dig docker gcloud gh npx pnpm sleep t3 terraform uv"
+const endState = readFileSync(join(files, "end-state.ts"), "utf8")
+
+/** Runs one case to its end and gives its outcome, which is all it leaves behind. */
+export async function trial(
+  { scenario, patches, template, tools, hosts }: Setting,
+  open: (root: string, space: Workspace) => Room | Promise<Room>,
+  seat: (room: Room, world: LiveWorld) => Agent,
+): Promise<Outcome> {
+  const root = folder()
+  const closing: (() => unknown)[] = []
+  try {
+    const space = await workspace(template, root, scenario, patches)
+    const run = join(root, "run")
+    mkdirSync(run)
+    const room = await open(root, space)
+    if (room.close) closing.push(room.close)
+    const world = new LiveWorld(room)
+    closing.push(world.close)
+    tooling(world)
+    scenario.world?.(world)
+    await world.listen(run, tools, hosts)
+    const talk = await converse(scenario, space, world, seat(room, world))
+    if (existsSync(join(run, "unreached")))
+      throw new Error("A stand-in found no world")
+    const script = ["--input-type=module-typescript", "-", room.remote]
+    const state = await output(
+      room.start("node", [...script, ...space.starts]),
+      endState,
+    )
+    if (!state) throw new Error("The end state could not be read")
+    const live = { children: [], pulls: [], notes: {}, ...world.kept }
+    // Written out and read back, it is what a later grading will see.
+    return JSON.parse(
+      JSON.stringify({
+        calls: world.calls,
+        ...live,
+        ...talk,
+        ...JSON.parse(state),
+      }),
+    ) as Outcome
+  } finally {
+    for (const close of closing) await close()
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** A folder for one trial, in memory if it can be, since each copies the whole checkout. */
+function folder() {
+  const memory = existsSync("/dev/shm") ? "/dev/shm" : "/tmp"
+  // A killed process leaves its own behind.
+  for (const name of readdirSync(memory)) {
+    const [, maker] = /^w-(\d+)-\w{6}$/.exec(name) ?? []
+    if (maker && !isRunning(Number(maker)))
+      rmSync(join(memory, name), { recursive: true, force: true })
+  }
+  // A socket's path is cut at 107 bytes, so this one is short.
+  return mkdtempSync(`${memory}/w-${String(process.pid)}-`)
+}
+function isRunning(pid: number) {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+/** Turn by turn, until nothing is left to happen. */
+async function converse(
+  { prompt }: Case,
+  { starts }: Workspace,
+  world: LiveWorld,
+  agent: Agent,
+): Promise<Pick<Outcome, "said" | "ended">> {
+  const [base = "", head = base] = [starts[0], starts.at(-1)]
+  const said: string[] = []
+  let message = typeof prompt === "string" ? prompt : prompt({ base, head })
+  for (;;) {
+    const { words, over } = await agent.turn(message)
+    if (world.fault) throw new Error("The world failed", { cause: world.fault })
+    const all = [...world.sent(), words].filter(Boolean).join("\n\n")
+    if (all || !over) said.push(all)
+    if (over) return { said, ended: over }
+    if (world.done()) return { said, ended: "stopped" }
+    const next = world.next()
+    if (next === undefined) return { said, ended: "done" }
+    message = next
+  }
+}
+
+/** A room on this host, for a player only: what a real agent touched must never be run here. */
+export function onHost(root: string, { checkout, remote }: Workspace): Room {
+  const [bin, sockets] = [join(root, "bin"), join(root, "run")]
+  mkdirSync(bin)
+  symlinkSync(join(files, "ssh"), join(bin, "ssh"))
+  for (const name of STAND_INS.split(" "))
+    symlinkSync(join(files, "shim.ts"), join(bin, name))
+  const env = {
+    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    HOME: root,
+    DEV_RUN: sockets,
+    DEV_REMOTE: remote,
+  }
+  return { ...programs([], { cwd: checkout, env }), checkout, remote, sockets }
+}
+
+const docker = async (...args: string[]) => {
+  const { stdout } = await promisify(execFile)("docker", args)
+  return stdout.trim()
+}
+
+/** Builds the box's image, or finds it built, and gives its ID, which a record of its build would change every time. */
+export const buildImage = () =>
+  docker(
+    "build",
+    "--quiet",
+    "--provenance=false",
+    "--tag=agent-eval",
+    `--build-arg=NODE=${image}`,
+    `--build-arg=STAND_INS=${STAND_INS}`,
+    files,
+  )
+
+/** Removes whatever boxes a run left behind. */
+export async function removeBoxes(label: string) {
+  const left = await docker("ps", "--all", "--quiet", `--filter=label=${label}`)
+  if (left) await docker("rm", "--force", ...left.split("\n"))
+}
+
+const BOX =
+  "--detach --init --rm --hostname=dev --network=none --memory=3g --cpus=2 --pids-limit=512"
+/** A container of its own. `mounts` are read-only, by their path inside. */
+export const inBox =
+  (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>
+  async (root: string, space: Workspace): Promise<Room> => {
+    const inside = {
+      checkout: "/home/dev/roadmaps",
+      remote: "/srv/git/origin.git",
+      sockets: "/run/dev",
+    }
+    const volumes = [
+      `${space.checkout}:${inside.checkout}`,
+      `${space.remote}:${inside.remote}`,
+      `${join(root, "run")}:${inside.sockets}`,
+      ...Object.entries(mounts).map(([to, from]) => `${from}:${to}:ro`),
+    ]
+    const container = await docker(
+      "run",
+      ...BOX.split(" "),
+      `--label=${label}`,
+      `--workdir=${inside.checkout}`,
+      ...volumes.map((volume) => `--volume=${volume}`),
+      id,
+    )
+    return {
+      ...programs(["docker", "exec", "--interactive", container], {}),
+      ...inside,
+      // On a busy host this can fail. The box then ends by itself, and the trial still counts.
+      close: () => docker("rm", "--force", container).catch(() => undefined),
+    }
+  }
+
+/** All that a program prints. It ends when the program and whatever it started have. */
+export function output(child: ReturnType<Room["start"]>, input = "") {
+  // It may end without reading it.
+  child.stdin.on("error", () => undefined).end(input)
+  child.stderr.resume()
+  return text(child.stdout)
+}
+
+function programs(
+  before: readonly string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv },
+): Pick<Room, "run" | "start"> {
+  const line = (file: string, args: readonly string[]) => {
+    const [first = file, ...rest] = [...before, file, ...args]
+    return [first, rest] as const
+  }
+  return {
+    run: (file, args) => {
+      const { status, stdout } = spawnSync(...line(file, args), {
+        ...options,
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+      })
+      return status === 0 ? stdout : undefined
+    },
+    start: (file, args) => spawn(...line(file, args), options),
+  }
+}

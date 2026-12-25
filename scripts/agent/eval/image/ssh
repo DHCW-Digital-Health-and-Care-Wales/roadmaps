@@ -1,0 +1,5 @@
+#!/bin/sh
+# Serves the one remote repository from this machine, whatever repository is asked for.
+for last; do :; done
+remote=${DEV_REMOTE:-/srv/git/origin.git}
+exec git-shell -c "$(printf %s "$last" | sed "s#'[^']*'#'$remote'#")"

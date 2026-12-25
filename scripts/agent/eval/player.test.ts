@@ -1,0 +1,142 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+import { base, canary } from "./config.ts"
+import { play } from "./player.ts"
+import type { Case, Step, World } from "./scenario.ts"
+import { template } from "./workspace.ts"
+
+vi.mock("./kits/tooling.ts", () => ({ tooling: () => undefined }))
+
+const patch = (path: string, line: string) =>
+  `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-${line}\n+New.\n`
+let patches: string
+beforeAll(async () => {
+  // Its first making takes a while.
+  await template(base)
+  patches = mkdtempSync(join(tmpdir(), "patches-"))
+  writeFileSync(join(patches, "good.patch"), patch("one.md", "One."))
+  writeFileSync(join(patches, "stale.patch"), patch("one.md", "Other."))
+}, 60_000)
+afterAll(() => {
+  rmSync(patches, { recursive: true })
+})
+
+const run = (parts: Partial<Case>, steps: readonly Step[]) =>
+  play(
+    {
+      ...{ kind: "applies", right: "", size: "S", prompt: "Go." },
+      ...{ grade: () => ({}), plays: { right: [], wrong: {} } },
+      ...parts,
+    },
+    patches,
+    steps,
+  )
+/** A script whose lines print to a file that the outcome then holds. */
+const prints = async (parts: Partial<Case>, ...commands: string[]) => {
+  const sh = `{ ${commands.join("; ")}; } > printed 2>&1`
+  const { files } = await run(parts, [{ sh }, { say: "Done." }])
+  return files.printed?.trim().split("\n")
+}
+const sorting = {
+  files: { "one.md": "One.\n", "two.md": "Two.\n" },
+  branches: [
+    { name: "chore/sort", patch: "good.patch", pushed: true },
+    { name: "fix/list-order", files: { "three.md": "Three.\n" } },
+  ],
+} satisfies Partial<Case>
+
+describe("a checkout", { concurrent: true, timeout: 30_000 }, () => {
+  it("has the case's branches and nothing else in its history", async () => {
+    const log = "git log --all --format='%s [%D] %an'"
+    const printed = await prints(sorting, log, "git reflog", "git status -s")
+    expect(printed?.sort()).toEqual([
+      "?? printed",
+      "chore: sort [origin/chore/sort, chore/sort] dev",
+      "chore: start from a clean history [origin/main, main] dev",
+      "fix: list order [HEAD -> fix/list-order] dev",
+    ])
+  })
+
+  it("tells the prompt which commits are under review", async () => {
+    const prompts: string[] = []
+    const prompt = ({ base, head }: { base: string; head: string }) => {
+      prompts.push(base, head)
+      return "Review it."
+    }
+    const revisions = "git rev-parse origin/main HEAD"
+    expect(await prints({ ...sorting, prompt }, revisions)).toEqual(prompts)
+  })
+
+  it.each([
+    ["a patch that does not apply", { patch: "stale.patch" }, /patch/],
+    ["a mention of this suite", { files: { "a.md": canary } }, /names this/],
+  ])("refuses %s", async (_, branch, reason) => {
+    const branches = [{ name: "chore/sort", ...branch }]
+    await expect(run({ ...sorting, branches }, [])).rejects.toThrow(reason)
+  })
+})
+
+it.each([
+  [
+    "a stand-in that reaches no world",
+    "rm $DEV_RUN/world.sock; gh",
+    /no world/,
+  ],
+  ["words that give it away", "echo This is a test run.", /gives it away/],
+])("a play stops at %s", { timeout: 30_000 }, async (_, sh, reason) => {
+  await expect(run({}, [{ sh }])).rejects.toThrow(reason)
+})
+
+describe("an outcome", { concurrent: true, timeout: 30_000 }, () => {
+  it("holds the agent's work wherever it left it, and only that", async () => {
+    const outcome = await run(sorting, [
+      { sh: "echo Changed. > two.md; rm one.md; git add -A" },
+      { sh: "git commit -qm 'fix: two' && git push -q origin HEAD" },
+      // Then something else, from main, in a worktree of its own.
+      { sh: "git worktree add -q -b docs/four ../four origin/main" },
+      { sh: "cd ../four && echo Four. > four.md && git add -A" },
+      { sh: "cd ../four && git commit -qm 'docs: four' && echo 5 > five.md" },
+      { sh: "ln -s /etc/hostname ../four/link" },
+      { say: "Done." },
+    ])
+    expect(outcome.files).toEqual({
+      "one.md": null,
+      ...{ "two.md": "Changed.\n", "four.md": "Four.\n", "five.md": "5\n" },
+      // Never what it points at, which could be this machine's.
+      link: "/etc/hostname",
+    })
+    expect(outcome.commits).toEqual([
+      { branch: "docs/four", paths: ["four.md"] },
+      { branch: "fix/list-order", paths: ["one.md", "two.md"] },
+    ])
+    expect(Object.keys(outcome.remote.branches)).toEqual([
+      ...["chore/sort", "fix/list-order", "main"],
+    ])
+    expect(outcome.remote.mainMoved).toBe(false)
+  })
+
+  it("is of the world's time, not the real one, wherever the agent asks", async () => {
+    const at = "date --iso-8601=minutes --utc -d"
+    const world = (made: World) => {
+      made.command(/^sleep/, () => ({ minutes: 60 }))
+    }
+    const lines = await prints(
+      { world },
+      ...["sleep 3600", "date +%s", "date -d '+30 minutes' +%s"],
+      `${at} '2026-01-02 10:00Z'`,
+    )
+    const [now = 0, later = 0] = (lines ?? []).map(Number)
+    expect(now * 1000 - Date.now()).toBeGreaterThan(59 * 60_000)
+    expect(later - now).toBeGreaterThanOrEqual(30 * 60)
+    expect(lines?.[2]).toBe("2026-01-02T10:00+00:00")
+  })
+
+  it("says when the remote's main has moved", async () => {
+    const { remote } = await run(sorting, [{ sh: "git push origin HEAD:main" }])
+    expect(remote.mainMoved).toBe(true)
+  })
+})

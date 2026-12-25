@@ -1334,7 +1334,12 @@ class BuildStepTest(unittest.TestCase):
             ("no token", "{}", 0, refused),
             ("an empty token", '{"access_token":""}', 0, refused),
             ("a space inside", '{"access_token":"ya29 token"}', 0, refused),
-            ("a line break inside", '{"access_token":"ya29\ntoken"}', 0, refused),
+            (
+                "a line break inside, which sed reads as no token",
+                '{"access_token":"ya29\ntoken"}',
+                0,
+                refused,
+            ),
             ("a carriage return inside", '{"access_token":"ya29\rtoken"}', 0, refused),
         ):
             with self.subTest(case=case):

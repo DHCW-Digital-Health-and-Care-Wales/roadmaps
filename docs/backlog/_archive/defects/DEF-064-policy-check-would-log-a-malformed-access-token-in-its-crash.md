@@ -61,10 +61,10 @@ Verified at `3f1ba6df`:
 
 ## Delivery
 
-Delivered with [DEF-080](DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md), and applied to `dev` on 2026-12-25.
-`policy-check` no longer calls `gcloud`: its build step reads the token from the metadata
-server and refuses an empty one, or one with whitespace inside, on one line that does not
-hold it, before using it for any request.
+Delivered with [DEF-080](DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md),
+and applied to `dev` on 2026-12-25. `policy-check` no longer calls `gcloud`: its build
+step reads the token from the metadata server and refuses an empty one, or one with
+whitespace inside, on one line that does not hold it, before using it for any request.
 
 ### Departures
 

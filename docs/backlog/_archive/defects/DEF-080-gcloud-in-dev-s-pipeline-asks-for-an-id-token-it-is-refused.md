@@ -130,6 +130,7 @@ calls no `gcloud`, and its step hands the evaluator the token it fetched the eva
   from that apply. That push's own `policy-check` ran the old step, so the run started by
   hand shows the new one, which both triggers share. The 2026-12-25 rows start at 00:34 to
   leave the old step's refusal out, and so count three of the push's four `deploy-dev` builds.
+  The owner asked for Done (2026-12-25, chat) knowing that the new step's run was by hand.
 - `policy-check`'s step also refuses an empty token, or one with whitespace inside, on one
   line that does not hold it and before the token is used, which is
   [DEF-064](DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md)'s S1.

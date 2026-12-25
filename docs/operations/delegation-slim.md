@@ -18,7 +18,8 @@ diff in the owning lane, plus Security if a security control changed. Allow
 one recheck per pass on the same terms.
 
 After the cap, triage remaining findings on the evidence. No more review rounds.
-Fix a P1 that is in scope and easy to undo, and bring me any other.
+Fix a P1 that is in scope and easy to undo, and bring me any other P1. Fix a lesser
+finding only if that is cheap and local; otherwise decline it with a reason.
 
 A failed review or an unread part of the diff is not a pass: give it to a fresh
 reviewer in the same round, or report the gap.

@@ -12,8 +12,10 @@ the workflow's PR watch guide.
 Once you've confirmed the merge, launch one new top-level thread from the updated
 base to grill me on the next unsettled item in the same epic or slice. Give it the
 item, the relevant records and any decisions it depends on. Use the same version
-of `grilling` we just used. Follow the launch settings and start check in
-`.agents/skills/orchestrate-slim/SKILL.md`, then link me to the new thread.
+of `grilling` we just used. Link me to the new thread.
 
 If the order is unclear, ask me which item is next. If none remain, tell me we're
 done instead of starting another thread.
+
+Follow the thread launch rules in `.agents/skills/orchestrate-slim/SKILL.md`, and link
+me to the new thread only once its first run has started.

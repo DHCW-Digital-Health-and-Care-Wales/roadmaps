@@ -98,6 +98,9 @@ recorded in `docs/GLOSSARY.md`
 - **D7** (owner, 2026-12-16, R2 #20a): retain narrowing between pages and on
   role changes within the same organisation while at least two matches remain.
   Reset it on reload, sign-out or a change of person or organisation.
+- **D8** (owner, 2026-12-24, [STY-277](STY-277-choose-a-family-colour-from-swatches.md) D3):
+  API mode's navigation gives its colour bars a thin light outline again, and
+  `RoadmapSwatch` takes a `variant` in place of `solid`.
 
 ## Starting point
 

@@ -18,17 +18,17 @@ diff in the owning lane, plus Security if a security control changed. Allow
 one recheck per pass on the same terms.
 
 After the cap, triage remaining findings on the evidence, with no more review than that
-final pass. Fix a P1 that is in scope and easy to undo, and bring me any other P1. Fix a lesser
-finding only if that is cheap and local; otherwise decline it with a reason.
+final pass. Fix a P1 that is in scope and easy to undo, and bring me any other. Fix a
+lesser finding only if that is cheap and local; otherwise decline it with a reason.
 
 A failed review or an unread part of the diff is not a pass: give it to a fresh
-reviewer in the same round. If none can take it, open the PR as a draft.
+reviewer in the same round. If none can take it, make the PR a draft.
 
 When you're woken without a result, read the status of every worker you still wait
 for before ending the turn, and message any that stopped short to continue. One waiting
-on workers of its own hasn't stopped. Replace a worker only once it has stopped with no
-run pending or you've cancelled it: one that reports a failure can resume by itself,
-leaving two writers in one checkout.
+on its own workers hasn't stopped. Replace a worker only once its status shows it has
+stopped with no run pending, or you've cancelled it: one that reports a failure can
+resume by itself, leaving two writers in one checkout.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
 hand the PR and its current status back to the coordinating session, which owns any

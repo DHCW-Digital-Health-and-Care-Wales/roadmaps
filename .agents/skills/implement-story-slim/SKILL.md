@@ -4,7 +4,7 @@ description: Deliver a backlog story, defect, chore or next epic item, or take a
 ---
 
 Deliver the item I named, or choose the next ready item from the epic I gave you.
-Check the prerequisites and that no open PR of ours already delivers it, and agree any
+Check the prerequisites and that no open PR from this repository's branches already delivers it, and agree any
 unresolved decisions with me. Implement the whole change, prove it meets the
 requirements and keep the delivery record current.
 

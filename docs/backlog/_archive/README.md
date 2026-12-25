@@ -179,6 +179,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-146](chores/CHO-146-busy-backlog-tables-keep-unpadded-rows.md) | Busy backlog tables keep unpadded rows (live epics, archive index, epic and slice templates, threat model) | Done |
 | [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script with ancestor/bucket discovery across `_AllLogs` views (EPC-023) | Done |
 | [CHO-148](chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | Emit allow-listed `authz.refused` and `platform.person_created` API security events (EPC-023) | Done |
+| [CHO-150](chores/CHO-150-a-change-to-the-agent-guidance-can-be-measured.md) | A suite measures whether a change to the agent guidance, or another model, makes agents behave better: six behaviours first, on Claude Code and Antigravity | Done |
 
 ## Defects
 

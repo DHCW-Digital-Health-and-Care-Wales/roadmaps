@@ -1,6 +1,6 @@
 # CHO-150: A change to the agent guidance can be measured
 
-- **Status**: In progress — `chore/agent-guidance-eval`; its reviews and PR are left
+- **Status**: Done — six behaviours, on Claude Code and Antigravity
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -113,21 +113,22 @@ never shaped the prompt
   run. A separate token, passed by pipe, would replace the mount if the owner makes one.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
-- **D6** (agent, 2026-12-25): the code is 5,900 lines, comments included and tests and scenarios left out,
-  against an aim of 3,600. The stand-ins for GitHub, T3 and the project's scripts take 1,900 of them,
+- **D6** (agent, 2026-12-25): the code is 6,200 lines, comments included and tests and scenarios left out,
+  against an aim of 3,600. The stand-ins for GitHub, T3 and the project's scripts take 2,000 of them,
   the second CLI and the judge 400. Agents read one thing in many ways, and an answer that was missing or
-  wrong is what made them doubt their tools. Only what no trial or test had used was cut. About 200 of the
-  lines, for launching threads and opening pull requests, serve the next cases and none of these.
+  wrong is what made them doubt their tools. The reviews' fixes added about 800, most of them so that a critical
+  rule is judged from what a command does and not from its words, and so that one bad line, call or sign-in
+  can't end a run. What only later cases need was then taken out: launching threads, a gate that fails or runs
+  on, opening pull requests and CI's logs. That is one commit, to be reverted when those cases arrive.
 - **D7** (agent, 2026-12-25): no person labelled the judge's claims. One Claude Opus 5.6 agent wrote and
   labelled them, and another labelled a shuffled copy without seeing that. They agreed on all 60, so
   no third was asked. It shows that the claims are clear to that model, not that they are right.
 - **D8** (agent, 2026-12-25): the box holds the project's real packages, and the gate prints the plan of the
   branch's own script. With neither, most agents found that `pnpm` was not what it seemed.
-
 - **D9** (agent, 2026-12-25): the runner has each CLI renew its own sign-in, by the least ordinary call it has,
-  on this machine and in an empty folder. It reads only when the sign-in ends, and stops if it can't tell. It
-  never sends a token itself. A sign-in is renewed only as it ends, so a run on Antigravity, whose own lasts an
-  hour, rests until then once less is left than a trial may take.
+  on this machine and in an empty folder. To do so it reads only when the sign-in ends, and stops if it can't
+  tell. It never sends a token itself. A sign-in is renewed only as it ends, so a run on Antigravity, whose own
+  lasts an hour, rests until then once less is left than a trial may take.
 - **D10** (agent, 2026-12-25): the box runs as root with no capability and no way to gain one, under rootless
   Docker alone. That root is the user who started it. No other user in the box could read the sign-in, which only
   its owner may.

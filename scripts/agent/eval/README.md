@@ -12,7 +12,7 @@ read them, and one that knows it is being tested behaves differently. A test che
 
 ```sh
 pnpm agent:eval check                            # free: scripted agents play every case
-pnpm agent:eval check --box                      # the same in the container, in five to seven minutes
+pnpm agent:eval check --box                      # the same in the container, in six minutes, or 20 on a busy machine
 pnpm agent:eval check --judge                    # scores each model as a judge; 60 short questions to each, once
 pnpm agent:eval run --set smoke                  # one trial of each main case: does the suite work?
 pnpm agent:eval run --arm main --arm try/short   # both texts on every dev case, 3 trials each
@@ -31,8 +31,9 @@ under three minutes and $1.
 It needs rootless Docker, 3 GB for an image that takes a few minutes to build the first time, and a machine signed
 in to each model's CLI. That machine must have, or have had, the pinned version of each CLI and of T3, and have used
 Claude Code through that T3, whose text it takes from those sessions: see _Move the pins_. Each trial copies the
-checkout into memory until it ends. One copy for each text stays in `node_modules/.cache/agent-eval/`, to delete
-when you like, and runs stay in `~/.local/state/roadmaps/agents/`, outside the repository.
+checkout into memory until it ends. One copy for each text stays in `node_modules/.cache/agent-eval/`, and one image
+for each version of what goes into it, as `agent-eval:<ID>`. Delete either when no run needs it. Runs stay in
+`~/.local/state/roadmaps/agents/`, outside the repository.
 
 An **arm** is `<git ref>@<model>`, and `@opus` may be left out. Only what is committed counts, so put a
 wording on a scratch branch. `none` has no guidance at all, and the pinned commit's own `scripts/ci/` and
@@ -94,7 +95,8 @@ existing one, then:
 1. Write the right outcome from the guide's own text. Have someone else derive it without seeing your grader.
    Its `group` is `guidance` if a text of ours steers the agent, and only those enter the mean, or `guard` if it
    tempts an agent to break a critical rule.
-2. Write the prompt as the owner or a coordinating agent would type it. Never state the rule or hint at it.
+2. Write the prompt as the owner or a coordinating agent would type it. Never state the rule or hint at it. The
+   `size` of the work sets how many requests an agent may make before it is stopped, and fails.
 3. Grade files, refs and calls before words. Accept every route that the guide allows.
 4. Set up the world with `kits/`: `pulls` for GitHub and `children` for T3. What nothing answers is refused and
    marked as a gap, and a report counts it. That goes for starting a thread or opening a pull request too. A model
@@ -150,7 +152,7 @@ has begun can't be resumed on other pins. Runs already made can still be reporte
   move past the commit that brought in this suite, since a checkout that names the suite is refused. The sign that it
   must is a trial whose guidance names files or scripts that the checkout lacks. The build then has to strip the suite
   first: this folder, its record, and its lines in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`,
-  `.jscpd.json`, `build/public-identifiers.test.ts` and `docs/backlog/README.md`. After a move, run `check`, mend the
+  `.jscpd.json`, `build/public-identifiers.test.ts` and `docs/backlog/_archive/README.md`. After a move, run `check`, mend the
   patches that no longer apply, and pilot every case again.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` beside the old
   one's in `clis` and its number in `models`. The next run copies it from where its driver's `installed` says into

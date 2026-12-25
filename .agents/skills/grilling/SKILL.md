@@ -31,6 +31,7 @@ When the plan is an ADR, draft it before the first round: its Options section is
 When the plan adds a state, rule or permission to something that exists, put
 this on the first frontier: list every existing screen, query hook,
 repository call and route that touches the same data (`rg` the type, repository
-and query key), and ask what the new rule means for each. A path the plan does not
-mention is a question, not an assumption: refuse, warn, carry on or change it.
-The session is not done until every such path has an answer.
+and query key), and settle what the new rule means for each. A path the plan does not
+mention is a question, not an assumption: refuse, warn, carry on or change it. Put it to
+the user when the answer is theirs to give, and otherwise settle it as above. The session
+is not done until every such path has an answer.

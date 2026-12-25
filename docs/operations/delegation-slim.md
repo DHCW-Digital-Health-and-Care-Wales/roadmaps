@@ -25,9 +25,10 @@ A failed review or an unread part of the diff is not a pass: give it to a fresh
 reviewer in the same round, or report the gap.
 
 When you're woken without a result, read the status of every worker you still wait
-for before ending the turn, and message any that stopped short to continue. Replace
-a worker only once its status shows it has stopped or you've cancelled it: one that
-reports a failure can resume by itself, leaving two writers in one checkout.
+for before ending the turn, and message any that stopped short to continue. One waiting
+on workers of its own hasn't stopped. Replace a worker only once its status shows it has
+stopped or you've cancelled it: one that reports a failure can resume by itself,
+leaving two writers in one checkout.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
 hand the PR and its current status back to the coordinating session, which owns any

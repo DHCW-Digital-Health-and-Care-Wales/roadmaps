@@ -26,5 +26,5 @@ orchestration itself and publish one run summary following
 A thread launch returns before the worktree exists or the first run starts. Read the
 thread once, when `.agents/lanes.md` has you check that a worker started, and report
 success only if its first run has. If a launch fails or its reply is lost, look for a
-thread it created before launching again. Once a successor starts, it alone changes the
-handoff and any checkout you share.
+thread it created before launching again. From launch, a successor alone changes the
+handoff and any checkout you share, unless that check shows it never started.

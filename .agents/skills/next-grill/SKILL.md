@@ -17,5 +17,4 @@ of `grilling` we just used. Link me to the new thread.
 If the order is unclear, ask me which item is next. If none remain, tell me we're
 done instead of starting another thread.
 
-Follow the thread launch rules in `.agents/skills/orchestrate-slim/SKILL.md`, and link
-me to the new thread only once its first run has started.
+Follow the thread launch rules in `.agents/skills/orchestrate-slim/SKILL.md`.

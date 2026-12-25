@@ -1,6 +1,6 @@
 # DEF-074: Self-unassignment freshness check drops a re-read that finishes within the same millisecond
 
-- **Status**: Needs triage — found by CHO-116 PR #705 CI (`Editor: verify`)
+- **Status**: Done — 2026-12-25; found by CHO-116 PR #705 CI (`Editor: verify`)
 - **Severity**: Low — causes intermittent unit-test failures in CI and can discard a fresh post-unassignment re-read if the client clock stays on the same millisecond or steps backward
 - **Area**: Features/UI
 - **Epic**: EPC-027-editor-roadmap-editing-on-the-api
@@ -53,4 +53,31 @@ Search for every `dataUpdatedAt` site across `apps/editor/src`:
 
 ## Decisions
 
-_(Pending owner triage.)_
+- **D1** (owner, 2026-12-25, chat): fix now.
+
+## Delivery
+
+`readAgainFresh` now tells a fresh read by each entry's update count. Only its comparison
+changed: a read that fails, or that no page makes, still counts as no fresh read.
+
+What a person could have seen, had their device's clock stood still or, more likely,
+stepped back (as when it corrects itself) between the two reads:
+
+- Their own unassignment went through but its answer was lost: they were told it couldn't be
+  confirmed, though the leads just read no longer named them.
+- They left a roadmap they may still edit, as a Product Lead made a Tenant Admin since signing
+  in: their pending edits were cleared from the page and it turned view only, though the
+  roadmap just read said they may edit it. Edits already synced to the server
+  stayed there; one not yet synced was lost.
+- They left a roadmap they may no longer edit, as a Tenant Admin whose role was taken away
+  since signing in: their pending edits were kept, though they could no longer save them.
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/editor/src/features/assignments/use-lead-write.test.tsx`: every test runs on a stopped clock, with no synthetic `updatedAt`; five fail on the old code |

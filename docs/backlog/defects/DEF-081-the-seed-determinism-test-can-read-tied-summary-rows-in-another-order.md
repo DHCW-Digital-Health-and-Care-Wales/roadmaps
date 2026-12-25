@@ -1,6 +1,6 @@
 # DEF-081: The seed determinism test can read tied summary rows in another order
 
-- **Status**: Needs triage — found while combining Dependabot's December 2026 pull requests
+- **Status**: Needs triage — found by PR #862
 - **Severity**: Low — an intermittent failure in the API test suite; a rerun passes, and no
   production code is affected
 - **Area**: CI/CD
@@ -28,8 +28,9 @@ At commit `74859e47c` on the default branch, in
 2. Run `pnpm api:test tests/integration/test_seed.py -k test_repeated_runs` from the root.
 
 **Expected**: the test passes, since both runs wrote the same rows.
-**Actual**: `assert first_snapshot.summaries == second_snapshot.summaries` fails on two rows
-that differ only in `new_value`. Without the settings it fails only now and then.
+**Actual**: `assert first_snapshot.summaries == second_snapshot.summaries` fails, first on a
+row that differs only in `new_value`: 296 of the 1,397 rows are in another position. Without
+the settings it fails only now and then.
 
 ## Cause
 
@@ -38,9 +39,9 @@ Verified. The `summaries` query in `_snapshot_database` orders by the change set
 organisations and tags are each a row with the item's ID and no field, so a change that adds
 two of either leaves them tied: 249 groups of rows in the default seed.
 
-- `rg -n 'ORDER BY' apps/api/tests/integration/test_seed.py`: of the queries
-  `_snapshot_database` compares, only `summaries` orders by columns that do not identify a
-  row.
+- `rg -n 'ORDER BY' apps/api/tests/integration/test_seed.py`: one site,
+  `apps/api/tests/integration/test_seed.py:176-191` (`ORDER BY` at lines 188-189). The other
+  queries `_snapshot_database` compares order by columns that identify a row.
 
 ## Acceptance criteria
 

@@ -96,8 +96,7 @@ export function deriveHistoryPanelView({
         })
       : null
   const isViewingNeverPublished =
-    reconciledCurrent !== null &&
-    reconciledCurrent.lastPublishedAt === null &&
+    reconciledCurrent?.lastPublishedAt === null &&
     !reconciledCurrent.isPublished
 
   const showNeverPublishedNotice =

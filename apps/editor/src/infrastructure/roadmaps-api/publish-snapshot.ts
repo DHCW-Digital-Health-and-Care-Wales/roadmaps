@@ -73,10 +73,7 @@ export async function sendPinnedPublish({
       message: "Publishing a snapshot requires a non-blank snapshotId",
     })
   }
-  if (
-    input.expectedPublishedSnapshotId !== null &&
-    input.expectedPublishedSnapshotId.trim() === ""
-  ) {
+  if (input.expectedPublishedSnapshotId?.trim() === "") {
     throw new AppError("unknown", {
       message:
         "Publishing a snapshot requires a null or non-blank expectedPublishedSnapshotId",

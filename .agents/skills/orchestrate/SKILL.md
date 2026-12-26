@@ -199,9 +199,8 @@ blockers and merge SHAs. Record token usage and cost only where the runtime
 reports them (`references/run-summary.md`); mark what it cannot see, such as
 another provider's sessions, partial rather than estimating it.
 
-When another item is ready, stop any retrospective or wording-only recheck.
-Commit on its own branch and list it in the handoff for the end of the run.
-For this item, count the deferral as a recorded skip and the child as finished.
+For this item, count a deferral under `.agents/lanes.md` (_Orchestrator
+handoff_) as a recorded skip and the deferred child as finished.
 
 Start the next item only after the primary and retro outcomes are recorded,
 the checkout is clean on the intended base, and the run's merge/branch policy

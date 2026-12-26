@@ -78,3 +78,9 @@ Keep worker links in the handoff. Before switching, let unaffected children
 finish, collect their reports, then cancel the worker and confirm it stopped.
 Continue the same brief, checkout, branch and review counts from the handoff.
 Record switches there and in the PR. The owner restarts a limited top-level session.
+
+## Orchestrator handoff
+
+When another item is ready, stop any retrospective or wording-only recheck.
+Commit on its own branch and list it in the handoff for the end of the run.
+Only its own PR waits for it.

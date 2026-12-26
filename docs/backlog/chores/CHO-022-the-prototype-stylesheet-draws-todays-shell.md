@@ -60,6 +60,11 @@ placement links and the pinned foot bar match the captures in size and place
   skill's script tests pass_, has no tests left to run. The owner decides, when this chore
   is next grilled or selected, whether that line is dropped or another check of the
   assembled page takes its place.
+- **D2** (agent, 2026-12-26, full-skill cleanup): removing the full `ux-prototypes`
+  skill deleted `.agents/skills/ux-prototypes/assets/mock.css`,
+  `assets/component-page.html` and `references/frames.md`, leaving only
+  `ux-prototypes-slim`. S1's targets no longer exist; the owner decides whether to close
+  this chore as `Won't do` or re-scope it against `ux-prototypes-slim`.
 
 ## Out of scope
 

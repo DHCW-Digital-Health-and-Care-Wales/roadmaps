@@ -8,7 +8,7 @@
  * without updating those summaries, delivery/review agents still loaded full ADR and
  * prototype histories, and `ADR-015`/`017`/`018` preambles had grown to 416–615 words of
  * chronological amendment prose above `## Binding rules`.
- * Accepted residuals (covered by `code-review` step 4): a stale summary under a bumped
+ * Accepted residuals (covered by `code-review-slim`'s records and ADRs check): a stale summary under a bumped
  * watermark, inline edits inside an existing amendment section, and untagged Date updates
  * with no amendment heading.
  * Review by March 2027 whether this check caught stale summaries without false positives.

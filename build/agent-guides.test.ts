@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { basename, dirname, extname, join, posix } from "node:path"
+import { basename, dirname, join, posix } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse as parseYaml } from "yaml"
@@ -35,7 +35,6 @@ const GUIDE_FILES = new Set([
   ".agents/lanes.md",
 ])
 const GUIDE_NAMES = new Set(["AGENTS.md", "CLAUDE.md"])
-const BINARY_EXTENSIONS = new Set([".png"])
 /** `docs/` defines the record and idea ID formats, so its own guide is exempt, and no other. */
 const RECORDS_GUIDE = "docs/AGENTS.md"
 
@@ -55,7 +54,6 @@ function selectGuides(paths: readonly string[]): string[] {
   return paths.filter(
     (path) =>
       path !== RECORDS_GUIDE &&
-      !BINARY_EXTENSIONS.has(extname(path)) &&
       (GUIDE_NAMES.has(basename(path)) ||
         GUIDE_FILES.has(path) ||
         GUIDE_DIRECTORIES.some((directory) => path.startsWith(directory))),
@@ -67,10 +65,9 @@ function citedRecordOrIdeaIds(path: string): string[] {
 }
 
 /**
- * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them
- * (a skill's scripts and assets are code, whose strings are not citations), name a
- * file or directory in the checkout: tracked or untracked but not ignored, so a path
- * that exists only as a local artifact fails here as it would in CI.
+ * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them,
+ * name a file or directory in the checkout: tracked or untracked but not ignored, so a
+ * path that exists only as a local artifact fails here as it would in CI.
  * `markdown-links.test.ts` checks only Markdown links, which agent guides avoid in
  * favour of plain code spans.
  * Incident: in November 2026 a review found broken/relative `fixtures/…` paths in
@@ -258,9 +255,6 @@ describe("agent guides", () => {
       ]),
     )
     expect(guides).not.toContain(RECORDS_GUIDE)
-    expect(
-      guides.filter((path) => BINARY_EXTENSIONS.has(extname(path))),
-    ).toEqual([])
   })
 
   it.each(guides)("%s cites no backlog record or idea IDs", (path) => {

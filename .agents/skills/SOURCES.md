@@ -29,8 +29,7 @@ repository's own.
 - Backlog work points to the templates and status lifecycle in
   `docs/backlog/_templates/`; their formats are not copied into skills.
 - Delegating skills name the runtime capability they need (a subagent, a
-  cross-provider delegate, PR notifications, a new top-level session), with a
-  sequential fallback where it is unavailable.
+  cross-provider delegate, PR notifications, a new top-level session).
 - `logic-prototype-slim` covers only logic prototypes (UI questions go to
   `ux-prototypes-slim`), built in a scratch directory outside the shared
   checkout.

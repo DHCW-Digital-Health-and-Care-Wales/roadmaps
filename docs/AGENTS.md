@@ -113,9 +113,9 @@ A delivery run summary under `docs/analysis/delivery-runs/` follows
 
 ## ADRs
 
-- Follow `docs/adr/README.md` and existing ADRs for an ADR's naming, shape,
-  status lifecycle, supersession, in-place amendment and `## Binding rules`
-  summary.
+- Follow `docs/adr/README.md` for an ADR's naming, shape, status lifecycle,
+  supersession, in-place amendment, `## Binding rules` summary and when a
+  Proposed one may be built on.
 - Record an ADR as Accepted only on the owner's word: match each decision to an
   answer the owner gave, or to a question the owner explicitly left to the
   agent, and write the ADR from those answers only. Ask the owner about the

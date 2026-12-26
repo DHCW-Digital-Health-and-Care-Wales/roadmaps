@@ -8,7 +8,7 @@ spec or plan outside `docs/`.
 
 | Path                  | What goes in it                                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                                 |
+| `GLOSSARY.md`         | The domain vocabulary (`domain-modeling-slim` skill)                                                        |
 | `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                                   |
 | `backlog/README.md`   | How to list live work, the personas and the live epics; no status, which `pnpm backlog` reads from records  |
 | `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…`            |
@@ -113,9 +113,9 @@ A delivery run summary under `docs/analysis/delivery-runs/` follows
 
 ## ADRs
 
-- Follow `.agents/skills/domain-modeling/ADR-FORMAT.md` for an ADR's naming,
-  shape, status lifecycle, supersession, in-place amendment and when a
-  Proposed one may be built on.
+- Follow `docs/adr/README.md` and existing ADRs for an ADR's naming, shape,
+  status lifecycle, supersession, in-place amendment and `## Binding rules`
+  summary.
 - Record an ADR as Accepted only on the owner's word: match each decision to an
   answer the owner gave, or to a question the owner explicitly left to the
   agent, and write the ADR from those answers only. Ask the owner about the

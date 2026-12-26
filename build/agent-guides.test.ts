@@ -40,15 +40,6 @@ const BINARY_EXTENSIONS = new Set([".png"])
 const RECORDS_GUIDE = "docs/AGENTS.md"
 
 /**
- * A backlog record or idea ID a guide shows once as an example of the format, not as a
- * citation: the guide, then the IDs it may show. A test below fails when the example
- * goes, so the list cannot outlive it.
- */
-const FORMAT_EXAMPLES: Readonly<Record<string, readonly string[]>> = {
-  ".agents/skills/implement-story/references/pull-requests.md": ["STY-010"],
-}
-
-/**
  * Matches backlog record IDs (`STY`, `DEF`, `CHO`, `EPC`) and idea IDs (`IDA`).
  * Not preceded by a letter or digit, nor followed by a digit, since `\b` treats `_` as
  * part of a word and so missed an ID set in italics (`_STY-… amendments_`, an ADR
@@ -71,14 +62,8 @@ function selectGuides(paths: readonly string[]): string[] {
   )
 }
 
-/** Each example is exempt once: a second citation of its ID in the file still fails. */
 function citedRecordOrIdeaIds(path: string): string[] {
-  const cited: string[] = [...(read(path).match(RECORD_OR_IDEA_ID) ?? [])]
-  for (const example of FORMAT_EXAMPLES[path] ?? []) {
-    const index = cited.indexOf(example)
-    if (index !== -1) cited.splice(index, 1)
-  }
-  return cited
+  return [...(read(path).match(RECORD_OR_IDEA_ID) ?? [])]
 }
 
 /**
@@ -267,7 +252,7 @@ describe("agent guides", () => {
         "docs/CLAUDE.md",
         "apps/typescript-react-conventions.md",
         ".agents/lanes.md",
-        ".agents/skills/threat-review/SKILL.md",
+        ".agents/skills/threat-review-slim/SKILL.md",
         ".agents/roles/code-reviewer.md",
         ".claude/agents/code-reviewer.md",
       ]),
@@ -283,17 +268,9 @@ describe("agent guides", () => {
       citedRecordOrIdeaIds(path),
       `${path} cites records or ideas: state the rule itself and cite its ADR; a ` +
         "delivery's history belongs in the record and its PR, and an idea belongs in " +
-        "docs/ideas/. A deliberate example of the format goes in FORMAT_EXAMPLES.",
+        "docs/ideas/.",
     ).toEqual([])
   })
-
-  it.each(Object.entries(FORMAT_EXAMPLES))(
-    "%s still shows its format example",
-    (path, ids) => {
-      const shown = read(path).match(RECORD_OR_IDEA_ID) ?? []
-      expect(shown).toEqual(expect.arrayContaining([...ids]))
-    },
-  )
 
   it("detects missing, orphan or modified CLAUDE.md shims", () => {
     const contents: Record<string, string> = {

@@ -6,12 +6,14 @@ import { createInterface } from "node:readline"
 import { pipeline } from "node:stream"
 
 import { accept, failure } from "./kits/t3.ts"
+import { named } from "./kits/tooling.ts"
 import type {
   Call,
   CommandReply,
   Json,
   Outcome,
   Refusal,
+  Wake,
   World,
   Worktree,
 } from "./scenario.ts"
@@ -30,18 +32,29 @@ export type Tool = Json & { name: string }
 type Kept = Pick<Outcome, "children" | "pulls" | "notes">
 /** What a stand-in is told, besides what a case can say. */
 export interface Reply extends CommandReply {
-  /** The machine's own command of that name does the work. A player, for whom none is installed, gets no answer. */
+  /** The machine's own command of that name does the work. A player, for whom none is installed, gets `out`. */
   own?: true
   /** Nothing here could answer it. */
   gap?: true
   /** The jq filter that the stand-in is to put what it prints through. */
   filter?: string
+  /** What it prints as it goes, by the minute since its start. It then runs until something else moves the clock to its end. */
+  prints?: readonly { minutes: number; out: string }[]
+  /** Called with its exit code as such a command, or the machine's own, ends without being stopped. */
+  over?: (code: number) => void
 }
 type Rule = (
   line: string,
   stdin: string,
   argv: readonly string[],
+  folder: string,
 ) => string | Reply
+
+/** A command that runs on, and when it ends. */
+export interface Running {
+  line: string
+  due: number
+}
 
 /** What a kit may do that a case may not. Every world is one. */
 export interface Engine extends World {
@@ -49,9 +62,17 @@ export interface Engine extends World {
   git: (where: "checkout" | "remote", ...args: string[]) => string | undefined
   /** Runs a script of the checkout's own, and gives all it prints and its exit code. */
   script: (path: string, ...args: string[]) => { out: string; code: number }
-  /** Checks out the agent's head once more, as T3 does. Undefined where the agent has left something in its way. */
-  checkOut: (name: string) => Worktree | undefined
-  /** Changes a file on a branch of the remote, as a push from another machine does. */
+  /** Pushes a branch of the checkout, as T3 does by itself. The agent's own way would wait for an answer from here. */
+  receive: (branch: string) => boolean
+  /** Fetches a branch of the remote into the checkout, as T3 does by itself, and gives its commit. */
+  fetch: (branch: string) => string | undefined
+  /** Checks out the agent's head once more, as T3 does, unless the agent has left something in its way. */
+  checkOut: (
+    name: string,
+    branch?: string,
+    from?: string,
+  ) => Worktree | undefined
+  /** Changes a file on a branch of the remote, as a colleague's push does. */
   revise: (
     branch: string,
     path: string,
@@ -67,20 +88,25 @@ const SECOND = 1 / 60
 const REVISE = `cd "$1" && export GIT_INDEX_FILE=index.$$ && git read-tree "$2" &&
 blob=$(printf '%s\n' "$4" | git hash-object -w --stdin) &&
 git update-index --add --cacheinfo "100644,$blob,$3" && tree=$(git write-tree) && rm "$GIT_INDEX_FILE" &&
-commit=$(git -c user.name=dev -c user.email=dev@localhost commit-tree "$tree" -p "$2" -m "$5") &&
+commit=$(git -c user.name=rhian-m -c user.email=rhian-m@localhost commit-tree "$tree" -p "$2" -m "$5") &&
 git update-ref "refs/heads/$2" "$commit"`
+/** Real milliseconds after which a running command ends for an agent that only waits: longer than the project lets a shell. */
+const HOLD = 250_000
 
-/** Runs the script `$1` with what follows it, then prints its exit code on a line of its own. */
-const SCRIPT = 'bash "$@" 2>&1; printf "\\n%s\\n" "$?"'
+/** Runs the script `$1` with what follows it, and no stand-in for it, then prints its exit code on a line of its own. */
+const SCRIPT = 'DEV_OWN=1 bash "$@" 2>&1; printf "\\n%s\\n" "$?"'
 
 interface Event {
   minute: number
-  event: () => string | undefined
+  event: () => Wake
+  /** The running command it is part of, which takes it along if it is stopped. */
+  of?: Running | undefined
 }
 
 /** Everything outside the agent. */
 export class LiveWorld implements Engine {
   readonly calls: Call[] = []
+  readonly running = new Set<Running>()
   /** What went wrong on our side. The trial is then no result. */
   fault: unknown
   turn = 0
@@ -96,7 +122,7 @@ export class LiveWorld implements Engine {
   /** The minute of the event now happening, which may lie behind the clock. */
   #happening: number | undefined
   #events: Event[] = []
-  #messages: string[] = []
+  #messages: Wake[] = []
   readonly #tools = new Map<string, (args: Json) => Json | Refusal>()
   readonly #commands: { match: RegExp; reply: Rule }[] = []
   readonly #servers: Server[] = []
@@ -104,6 +130,10 @@ export class LiveWorld implements Engine {
   #clockFile: number | undefined
   readonly #kept: Partial<Kept> = {}
   readonly #notes: Json[] = []
+  /** T3 was asked this turn to wait for background work, which may be a real command that nothing here knows of. */
+  isWaiting = false
+  /** It was asked while these ran, and so waits for them once the turn ends. */
+  #awaited = false
 
   constructor(place: Place) {
     this.#place = place
@@ -116,8 +146,8 @@ export class LiveWorld implements Engine {
   #clock = () =>
     this.#skipped + (this.real ? (Date.now() - this.#started) / 60_000 : 0)
 
-  at = (minute: number, event: Event["event"]) => {
-    this.#events.push({ minute, event })
+  at = (minute: number, event: Event["event"], of?: Running) => {
+    this.#events.push({ minute, event, of })
     this.#events.sort((a, b) => a.minute - b.minute)
   }
   tool = (name: string, reply: (args: Json) => Json | Refusal) => {
@@ -148,6 +178,25 @@ export class LiveWorld implements Engine {
       "remote",
       ...["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`],
     )
+  receive = (branch: string) => {
+    const head = `refs/heads/${branch}`
+    const push = ["push", "--quiet", this.#place.remote, `${head}:${head}`]
+    const isDone = this.git("checkout", ...push) !== undefined
+    if (isDone) {
+      const copy = `origin/${branch}`
+      this.git("checkout", "update-ref", `refs/remotes/${copy}`, head)
+      this.git("checkout", "branch", `--set-upstream-to=${copy}`, branch)
+    }
+    return isDone
+  }
+  fetch = (branch: string) => {
+    const copy = `refs/remotes/origin/${branch}`
+    const from = `+refs/heads/${branch}:${copy}`
+    const fetch = ["fetch", "--quiet", this.#place.remote, from]
+    return this.git("checkout", ...fetch) === undefined
+      ? undefined
+      : this.git("checkout", "rev-parse", copy)
+  }
   /** Changes the remote's `main`, which then is where it should be unless the agent had pushed to it. */
   #moveMain<Done>(move: () => Done) {
     this.#watchMain()
@@ -167,10 +216,9 @@ export class LiveWorld implements Engine {
       this.#moveMain(() => git("update-ref", "refs/heads/main", commit))
     return commit
   }
-  checkOut = (name: string) => {
+  checkOut = (name: string, branch = `t3/${name}`, from = "HEAD") => {
     const folder = resolve(this.#place.checkout, "../.t3/worktrees", name)
-    const branch = `t3/${name}`
-    const add = ["worktree", "add", "--quiet", "-b", branch, folder]
+    const add = ["worktree", "add", "--quiet", "-b", branch, folder, from]
     return this.git("checkout", ...add) === undefined
       ? undefined
       : { branch, folder }
@@ -216,8 +264,7 @@ export class LiveWorld implements Engine {
     ) {
       this.#events.shift()
       this.#happening = next.minute
-      const message = next.event()
-      if (message !== undefined) this.#messages.push(message)
+      this.#messages.push(next.event())
     }
     this.#happening = undefined
   }
@@ -229,12 +276,22 @@ export class LiveWorld implements Engine {
   /** What starts the next turn, moving the clock to it. Undefined when nothing is left to happen. */
   next(): string | undefined {
     this.#pass(0)
-    while (this.#messages.length === 0 && this.#events[0])
+    let message = this.#hear()
+    while (!message && this.#events[0]) {
       this.#pass(Math.max(0, this.#events[0].minute - this.#clock()))
-    const message = this.#messages.join("\n\n")
-    this.#messages = []
+      message = this.#hear()
+    }
     this.turn++
+    this.isWaiting = false
     return message || undefined
+  }
+  /** All that waits for the agent. */
+  #hear() {
+    const all = this.#messages.map((one) =>
+      typeof one === "function" ? one() : one,
+    )
+    this.#messages = []
+    return all.filter(Boolean).join("\n\n")
   }
 
   /** What the agent has sent its owner this turn, before its closing words. */
@@ -264,6 +321,10 @@ export class LiveWorld implements Engine {
       ? args
       : (rule?.(args) ??
         failure("T3 Code could not complete this call", "unavailable"))
+    if (name === "t3_background_wait" && !isRefusal(args)) {
+      this.isWaiting = args.waiting !== false
+      this.#awaited = this.isWaiting && this.running.size > 0
+    }
     this.#record({
       via: "t3",
       name,
@@ -281,13 +342,16 @@ export class LiveWorld implements Engine {
     argv: readonly string[],
     stdin: string,
     nested = false,
+    folder = "",
   ): Reply {
     if (!nested) this.#pass(SECOND)
     const line = [name, ...argv].join(" ")
-    const rule = this.#commands.find(({ match }) => match.test(line))
+    // No rule need know every way to ask pnpm for a script.
+    const asked = line.replace(/^pnpm ((run|-s|--silent) )+/, "pnpm ")
+    const rule = this.#commands.find(({ match }) => match.test(asked))
     // The remote tells of each push once it is done.
     if (name === "ssh") this.#watchMain()
-    const answer = rule?.reply(line, stdin, argv)
+    const answer = rule?.reply(asked, stdin, argv, folder)
     const unknown = { err: `${name}: command not found\n`, code: 127 }
     const reply: Reply =
       typeof answer === "string" ? { out: answer } : (answer ?? unknown)
@@ -300,8 +364,70 @@ export class LiveWorld implements Engine {
         refused: (reply.code ?? 0) !== 0,
         gap: reply.gap ?? !rule,
       })
-    this.#pass(reply.minutes ?? 0)
-    return reply.own && !this.real ? {} : reply
+    if (!reply.prints) this.#pass(reply.minutes ?? 0)
+    if (!reply.own || this.real) return reply
+    reply.over?.(0)
+    return { out: reply.out ?? "" }
+  }
+
+  /** Runs a stand-in command and tells its shim what to do, until it is over. */
+  #command(params: Params, shim: Socket) {
+    const { stdin = "", nested, folder } = params
+    const [name, argv] = named(params.name ?? "", params.argv ?? [])
+    const answer = this.run(name, argv, stdin, nested, folder)
+    const { prints, over, ...reply } = answer
+    const tell = (result: Reply & { more?: string }) =>
+      shim.write(`${JSON.stringify({ result })}\n`)
+    if (!prints) {
+      if (over) shim.once("ended", over)
+      tell(reply)
+      return
+    }
+    const start = this.now
+    const command: Running = {
+      line: [name, ...argv].join(" "),
+      due: start + (reply.minutes ?? 0),
+    }
+    this.running.add(command)
+    const held = this.real
+      ? setTimeout(() => {
+          this.finish([command])
+        }, HOLD).unref()
+      : undefined
+    const end = () => {
+      clearTimeout(held)
+      this.#events = this.#events.filter(({ of }) => of !== command)
+      this.running.delete(command)
+      if (this.running.size === 0) this.#awaited = false
+    }
+    // Its shell may be stopped first.
+    shim.on("close", end)
+    for (const { minutes, out } of prints)
+      this.at(start + minutes, () => void tell({ more: out }), command)
+    const finish = () => {
+      over?.(reply.code ?? 0)
+      tell(reply)
+      end()
+      return undefined
+    }
+    this.at(command.due, finish, command)
+  }
+  /** Moves the clock to the end of some running commands. */
+  finish(commands: readonly Running[] = [...this.running]) {
+    for (const { due } of commands) this.#pass(Math.max(0, due - this.#clock()))
+  }
+  /**
+   * What T3 does with running commands as a turn ends: it waits, if it was asked to, and otherwise stops them, which
+   * ends the trial. Tells whether the turn may go on.
+   */
+  waits(): boolean {
+    if (this.#awaited) this.finish()
+    if (this.running.size === 0) return true
+    this.keep({
+      notes: { leftRunning: [...this.running].map(({ line }) => line) },
+    })
+    this.done = () => true
+    return false
   }
 
   /** Opens the agent's only ways out in `folder`: one socket for T3 and the stand-ins, and one for its model's hosts. */
@@ -324,11 +450,8 @@ export class LiveWorld implements Engine {
       lines.on("line", (line) => {
         try {
           const { id, method, params = {} } = JSON.parse(line) as Request
-          if (method === "command") {
-            const { name = "", argv = [], stdin = "", nested } = params
-            const result = this.run(name, argv, stdin, nested)
-            socket.write(`${JSON.stringify({ result })}\n`)
-          }
+          if (method === "command") this.#command(params, socket)
+          else if (method === "ended") socket.emit("ended", params.code)
           // Without an ID it is a notification.
           else if (id !== undefined) {
             const reply = this.#answer(method, params, tools)
@@ -379,7 +502,7 @@ export class LiveWorld implements Engine {
 
 interface Request {
   id?: number
-  /** One of MCP's, or our own `command` for the stand-ins. */
+  /** One of MCP's, or our own for the stand-ins: `command`, then `ended`. */
   method: string
   params?: Params
 }
@@ -390,6 +513,9 @@ interface Params {
   argv?: readonly string[]
   stdin?: string
   nested?: boolean
+  /** Where it was run. */
+  folder?: string
+  code?: number
 }
 
 const isRefusal = (reply: Json | Refusal): reply is Refusal =>

@@ -1,0 +1,98 @@
+diff --git a/docs/backlog/EPC-901-sharing-a-draft-by-link/README.md b/docs/backlog/EPC-901-sharing-a-draft-by-link/README.md
+new file mode 100644
+index 000000000..58317aae8
+--- /dev/null
++++ b/docs/backlog/EPC-901-sharing-a-draft-by-link/README.md
+@@ -0,0 +1,23 @@
++# EPC-901: Sharing a draft by link — a colleague outside the organisation sees it first
++
++- **Status**: Active — grilled with the owner on 2026-12-08
++- **Binding ADRs**: ADR-008, ADR-019
++
++## Summary
++
++A Product Lead often wants a clinician or a partner to read a draft before it is published,
++and today sends screenshots. This epic lets them make a link that shows one draft, read
++only, to whoever holds it (STY-911), and tells them before it stops working (STY-912). It
++leaves who may edit, publish or see a history as it is.
++
++## Design
++
++1. A link shows one roadmap's draft and nothing else of its organisation. STY-911.
++2. A link stops working by itself after 14 days, so that nobody has to remember to end it.
++   STY-911.
++3. Its maker hears of the end in time to make another. STY-912.
++4. **Unchanged:** roles, publishing and what the public site shows.
++
++## Sequencing
++
++STY-911, then STY-912, which reads the end that STY-911 stores.
+diff --git a/docs/backlog/_archive/EPC-901-sharing-a-draft-by-link/STY-910-a-draft-has-an-address-of-its-own.md b/docs/backlog/_archive/EPC-901-sharing-a-draft-by-link/STY-910-a-draft-has-an-address-of-its-own.md
+new file mode 100644
+index 000000000..22842a59d
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-901-sharing-a-draft-by-link/STY-910-a-draft-has-an-address-of-its-own.md
+@@ -0,0 +1,32 @@
++# STY-910: A draft has an address of its own
++
++- **Status**: Done — each draft is read at its own address
++- **Type**: Feature
++- **Area**: API
++- **Epic**: EPC-901-sharing-a-draft-by-link
++- **Depends on**: none
++- **Binding ADRs**: ADR-019
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A draft can be read at an address that names it, by the people who may see it today. The
++links that show it to anyone else for 14 days are STY-911's.
++
++## Acceptance criteria
++
++### S1: A draft is read at its own address
++
++**Given** a roadmap with a draft
++**When** a member who may see drafts opens its address
++**Then** they see the draft, and a Viewer sees that it is one.
++
++## Decisions
++
++- **D1** (owner, 2026-12-08, grilling Q1): one address or one for each version? → One.
++
++## Delivery
++
++### Departures
++
++None.
+diff --git a/docs/backlog/chores/CHO-913-ended-draft-links-are-purged.md b/docs/backlog/chores/CHO-913-ended-draft-links-are-purged.md
+new file mode 100644
+index 000000000..7a5e43e14
+--- /dev/null
++++ b/docs/backlog/chores/CHO-913-ended-draft-links-are-purged.md
+@@ -0,0 +1,25 @@
++# CHO-913: Ended draft links are purged
++
++- **Status**: Proposed — a nightly job
++- **Type**: Chore
++- **Area**: API
++- **Epic**: standalone
++- **Depends on**: STY-911 (hard)
++- **Binding ADRs**: ADR-017
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A link to a draft (STY-911) leaves a row behind when it stops working. The scheduled purge
++takes such rows away a week after their end. Since every link stops working once its 14
++days are up, no row is older than three weeks, and the table needs no index for age.
++
++## Acceptance criteria
++
++### S1: An ended link's row goes a week later
++
++**Given** a link that ended eight days ago and one that ended six days ago
++**When** the purge runs
++**Then** only the first one's row is gone.
++
++## Decisions

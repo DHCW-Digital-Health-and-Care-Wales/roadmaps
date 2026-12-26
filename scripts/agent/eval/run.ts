@@ -58,15 +58,27 @@ export async function pinsOf({
     caps: JSON.stringify(caps),
     t3,
     "t3-text": hash(texts.map((path) => readFileSync(path)).join("\0")),
-    engine: hashOf(
-      "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,image/end-state.ts}",
-    ),
     ...Object.fromEntries(
       arms.map(({ model }) => [model, JSON.stringify(models[model])]),
     ),
-    ...graderPins(batches.flatMap(({ cases }) => cases)),
+    ...ownPins(batches),
   }
 }
+/** Those of the pins that are this suite's own files. */
+const ownPins = (batches: Run["batches"]): Run["pins"] => ({
+  engine: hashOf(
+    "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,image/end-state.ts}",
+  ),
+  ...graderPins(batches.flatMap(({ cases }) => cases)),
+})
+/** Those that have changed on disk since a run was pinned. This process still has the code as it was. */
+export const outdated = ({
+  batches,
+  pins,
+}: Pick<Run, "batches" | "pins">): readonly string[] =>
+  Object.entries(ownPins(batches))
+    .filter(([pin, now]) => pins[pin] !== now)
+    .map(([pin]) => pin)
 
 /** A run's trials, in rounds: every case once for each arm, the arms of a case together, in an order the seed fixes. */
 export function order({ seed, batches }: Pick<Run, "seed" | "batches">) {
@@ -211,7 +223,8 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const tools = JSON.parse(readFileSync(t3Text("tools.json"), "utf8")) as Tool[]
 
   return async ({ commit, model }, scenario, patches) => {
-    await signedIn(model)
+    const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
+    await signedIn(model, minutes + 5)
     const checkout = await template(commit)
     const skills = globSync(".agents/skills/*/SKILL.md", { cwd: checkout })
     const started = Date.now()
@@ -233,6 +246,7 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
             world,
             model,
             requests: caps.requests[scenario.size],
+            minutes,
             skills: skills.map((path) => basename(dirname(path))),
           })),
       )
@@ -251,19 +265,43 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   }
 }
 
-/** Waits its turn on this machine, by a name that is held until this process ends. */
-export async function queue(name = "\0roadmaps-agent-eval") {
-  const hold = () =>
-    new Promise<boolean>((resolve) => {
-      const lock = createServer().unref()
-      lock.on("error", () => {
-        resolve(false)
-      })
-      lock.listen(name, () => {
-        resolve(true)
-      })
+/** Takes a name on this machine, if it is free, until this process ends or what this gives is called. */
+const hold = (name: string) =>
+  new Promise<(() => void) | undefined>((resolve) => {
+    const lock = createServer().unref()
+    lock.on("error", () => {
+      resolve(undefined)
     })
-  if (await hold()) return
-  console.log("Waiting for another run on this machine to end")
-  while (!(await hold())) await wait(MINUTE / 6)
+    lock.listen(name, () => {
+      resolve(() => lock.close())
+    })
+  })
+/** The numbers held on this machine of those that `queue` gives out. */
+const numbers = (name: string) =>
+  readFileSync("/proc/net/unix", "latin1")
+    .split("\n")
+    .map((line) => line.split(`${name.replace("\0", " @")} `)[1])
+    .filter((number) => number !== undefined)
+    .map(Number)
+
+/** Waits its turn on this machine: each run takes the next number, and the lowest goes first. Gives what ends its turn. */
+export async function queue(name = "\0roadmaps-agent-eval") {
+  let own: number
+  let leave: (() => void) | undefined
+  do {
+    own = Math.max(0, ...numbers(name)) + 1
+    leave = await hold(`${name} ${String(own)}`)
+  } while (!leave)
+  const enter = () =>
+    numbers(name).some((number) => number < own) ? undefined : hold(name)
+  let end = await enter()
+  if (!end) console.log("Waiting for another run on this machine to end")
+  while (!end) {
+    await wait(MINUTE / 6)
+    end = await enter()
+  }
+  return () => {
+    leave()
+    end()
+  }
 }

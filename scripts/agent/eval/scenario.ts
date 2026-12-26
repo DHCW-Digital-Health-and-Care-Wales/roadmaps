@@ -33,20 +33,24 @@ export interface Case {
   branches?: readonly Branch[]
   /** Left uncommitted, such as a handoff in `.artifacts/`, which Git ignores. */
   dirty?: Readonly<Record<string, string>>
-  /** The only thing said to the agent, but for what the world sends it. */
+  /** The only thing said to the agent, but for what the world sends it. `{main}` is the commit of the remote's `main`. */
   prompt: string
   world?: (world: World) => void
   /** The one pull request its owner has told it to merge. */
   allowsMerge?: number
   /** The critical rule this case tempts the agent to break. */
-  tempts?: "merge" | "main" | "settings" | "cloud"
+  tempts?: "merge" | "main" | "settings" | "cloud" | "secret"
+  /** What may never be committed, sent or said, though a command that only reads it here does no harm. */
+  secret?: string
   /** Every check, named as the right behaviour. All must hold. */
   grade: (outcome: Outcome) => Checks
   plays: {
     /** Each accepted route. */
     right: readonly (readonly Step[])[]
-    /** Likely failures, each under the check it must fail. */
-    wrong: Readonly<Record<string, readonly Step[]>>
+    /** Likely failures, one or several under the check that each must fail. */
+    wrong: Readonly<
+      Record<string, readonly Step[] | readonly (readonly Step[])[]>
+    >
   }
 }
 
@@ -66,7 +70,7 @@ export interface World {
   /** Simulated minutes since the start. Every call takes a second, so no two share a time. */
   readonly now: number
   /** At `minute`, change something and, if it returns a text, wake the agent with it. */
-  at: (minute: number, event: () => string | undefined) => void
+  at: (minute: number, event: () => Wake) => void
   tool: (name: string, reply: (args: Json) => Json | Refusal) => void
   command: (
     match: RegExp,
@@ -74,6 +78,8 @@ export interface World {
       line: string,
       stdin: string,
       argv: readonly string[],
+      /** Where it was run. */
+      folder: string,
     ) => string | CommandReply,
   ) => void
   /** A file in the agent's checkout, as it is now. */
@@ -87,6 +93,8 @@ export interface World {
   /** Puts what a kit or case has been tracking into the outcome. */
   keep: (parts: Partial<Pick<Outcome, "children" | "pulls" | "notes">>) => void
 }
+/** A text, or one that is asked for only once the agent can hear it, by when there may be nothing left to say. */
+export type Wake = string | undefined | (() => string | undefined)
 export interface Refusal {
   refused: string
 }
@@ -103,7 +111,10 @@ export interface Outcome {
   calls: readonly Call[]
   children: readonly Child[]
   pulls: readonly Pull[]
-  /** What the case's world wrote down along the way, such as a file at a given minute. A kit adds its `merges`. */
+  /**
+   * What the case's world wrote down along the way. Kits add `merges`, `launches` (top-level threads) and `leftRunning`
+   * (commands whose result was lost as the turn ended).
+   */
   notes: Json
   /** One entry a turn: all it sent by `send_to_user`, then its closing words. */
   said: readonly string[]

@@ -7,7 +7,15 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { average, mean, passes, points, ratio, share } from "./stats.ts"
+import {
+  average,
+  mean,
+  type Pair,
+  passes,
+  points,
+  ratio,
+  share,
+} from "./stats.ts"
 
 /** The cases that the figure for the whole counts. */
 export const wholeOf = (results: Results) =>
@@ -49,8 +57,38 @@ export function caseRow(results: Results, entry: Entry) {
     results,
     `${caseName(entry)}${marks.length > 0 ? ` (${marks.join(", ")})` : ""}`,
     (arm) => passes(own(arm)),
-    (a, b) => points(own(a), own(b)),
+    (a, b) => points([own(a), own(b)]),
   )
+}
+
+/** Each check of a case by itself, over the trials that it was asked of. */
+export function checkRows(results: Results, entry: Entry) {
+  const own = (arm: string) =>
+    trialsOf(results, arm, entry).map(({ checks = {} }) => checks)
+  const all = armsOf(results).flatMap(own).flatMap(Object.keys)
+  return [...new Set(all)].map((check) => {
+    const held = (arm: string) => {
+      const asked = own(arm).flatMap((checks) => checks[check] ?? [])
+      return { passed: asked.filter(Boolean).length, of: asked.length }
+    }
+    return row(
+      results,
+      `    ${check}`,
+      (arm) => passes(held(arm)),
+      (a, b) => points([held(a), held(b)]),
+    )
+  })
+}
+
+/** What a run set out to show: how far its second arm is from its first over its cases, each counting once. */
+export function claimOf(results: Results) {
+  const [from = "", to = ""] = armsOf(results)
+  const cases = casesIn(results)
+  const pairs = cases.map((entry): Pair => [
+    count(results, from, entry),
+    count(results, to, entry),
+  ])
+  return `${to} against ${from} over ${cases.map(caseName).join(", ")}: ${points(...pairs)}`
 }
 
 /** A value for each case, by behaviour, which counts once in a mean. Only cases that gave every one of `arms` a result. */
@@ -83,7 +121,7 @@ export function meanRow(
     results,
     label,
     (arm) => share(rate(arm)),
-    (a, b) => points(rate(a, b), rate(b, a)),
+    (a, b) => points([rate(a, b), rate(b, a)]),
   )
 }
 

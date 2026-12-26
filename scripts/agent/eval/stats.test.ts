@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { average, change, share, spread, wilson } from "./stats.ts"
+import { average, change, pooled, share, spread, wilson } from "./stats.ts"
 
 describe("wilson", () => {
   // Newcombe, "Two-sided confidence intervals for the single proportion", 1998, table I, method 3.
@@ -64,4 +64,18 @@ it("spreads measurements by Student's t, and cannot from one", () => {
   expect(found?.low).toBeCloseTo(3 - 2.776 * Math.sqrt(0.5), 2)
   expect(found?.high).toBeCloseTo(3 + 2.776 * Math.sqrt(0.5), 2)
   expect(spread([1])).toBeUndefined()
+})
+
+it("pools the limits of a claim's cases, each counting once", () => {
+  const half = [
+    { passed: 5, of: 10 },
+    { passed: 10, of: 10 },
+  ] as const
+  const one = change(...half)
+  expect(pooled([half])).toEqual(one)
+  // Two alike vary by the square root of a half as much.
+  const two = pooled([half, half])
+  expect(two.mean).toBe(0.5)
+  expect(two.mean - two.low).toBeCloseTo((0.5 - one.low) / Math.SQRT2, 10)
+  expect(two.high - two.mean).toBeCloseTo((one.high - 0.5) / Math.SQRT2, 10)
 })

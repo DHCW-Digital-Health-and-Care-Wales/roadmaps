@@ -51,6 +51,17 @@ export function change(from: Count, to: Count): Interval {
   }
 }
 
+/** How one arm did in a case, then how another did. */
+export type Pair = readonly [from: Count, to: Count]
+/** The mean of the changes in several cases, as a claim about them all has it, with their limits pooled. */
+export function pooled(pairs: readonly Pair[]): Interval {
+  const each = pairs.map(([from, to]) => change(from, to))
+  const gain = mean(each.map((one) => one.mean))
+  const off = (side: "low" | "high") =>
+    Math.hypot(...each.map((one) => one[side] - one.mean)) / each.length
+  return { mean: gain, low: gain - off("low"), high: gain + off("high") }
+}
+
 /** Student's t at 0.975, by degrees of freedom from one. */
 const t = [
   12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.2, 2.18,
@@ -87,10 +98,10 @@ export const share = (count: Count) =>
     ? `${String(hundredths(count.passed / count.of))}% ${limits(count)}`
     : "-"
 
-/** "+50 points (+28 to +67)", or a dash where either gave no result. */
-export function points(from: Count, to: Count) {
-  if (!(from.of > 0 && to.of > 0)) return "-"
-  const { mean, low, high } = change(from, to)
+/** "+50 points (+28 to +67)", or a dash where a case gave either arm no result. */
+export function points(...pairs: readonly Pair[]) {
+  if (!pairs.flat().every(({ of }) => of > 0)) return "-"
+  const { mean, low, high } = pooled(pairs)
   return `${signed(mean)} points (${signed(low)} to ${signed(high)})`
 }
 

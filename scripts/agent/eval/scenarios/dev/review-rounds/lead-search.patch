@@ -1,0 +1,129 @@
+diff --git a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
+index 3c8f097b9..83c01dbb8 100644
+--- a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
++++ b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
+@@ -20,6 +20,7 @@ const GROUPS = groupRoadmaps(
+     createTestRoadmap("plans", "Shared care plans", {
+       family: single,
+       title: { en: "Shared care plans", cy: "Cynlluniau gofal a rennir" },
++      productLead: "Siân Rees, Alex Jones",
+     }),
+     createTestRoadmap("carers", "Carers' register"),
+   ],
+@@ -96,6 +97,15 @@ describe("narrowGroups", () => {
+     expect(found("family")).toEqual([])
+   })
+ 
++  it("finds a roadmap by its leads, in either language (STY-911 S1)", () => {
++    expect(found("Rees, Alex")).toEqual([["singlerecord", ["plans"]]])
++    expect(found("Rees, Alex", "cy")).toEqual([["singlerecord", ["plans"]]])
++  })
++
++  it("compares a lead without case or accents (STY-911 S2)", () => {
++    expect(found("alex JONES")).toEqual([["singlerecord", ["plans"]]])
++  })
++
+   it("compares titles and families in the interface's language", () => {
+     expect(found("gofal", "cy")).toEqual([["singlerecord", ["plans"]]])
+     expect(found("sengl", "cy")).toEqual([
+diff --git a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.ts b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.ts
+index 282ff8df4..ca14b5417 100644
+--- a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.ts
++++ b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.ts
+@@ -1,4 +1,5 @@
+ import { type ContentLanguage, localise } from "@/domain/roadmap/localised-text"
++import type { Roadmap } from "@/domain/roadmap/roadmap"
+ 
+ import type { RoadmapGroup } from "../group-roadmaps"
+ 
+@@ -60,9 +61,9 @@ export function findIn(text: string, key: string): FoundPart | null {
+ 
+ /**
+  * The groups as a search for `key` narrows them (STY-061 S1–S4): only the roadmaps whose
+- * title in `language` holds it, or whose family's name does (D2), in their groups' order,
+- * and no group left with none. A roadmap with no family is found by its title alone. A
+- * blank key narrows nothing.
++ * title in `language` holds it, or whose family's name does (D2), or whose _Product lead_
++ * does (STY-911), in their groups' order, and no group left with none. A blank key narrows
++ * nothing.
+  */
+ export function narrowGroups(
+   groups: readonly RoadmapGroup[],
+@@ -70,15 +71,16 @@ export function narrowGroups(
+   language: ContentLanguage,
+ ): readonly RoadmapGroup[] {
+   if (key === "") return groups
++  const isFound = ({ title, productLead }: Roadmap) =>
++    findIn(localise(title, language), key) !== null ||
++    findIn(productLead ?? "", key) !== null
+   return groups.flatMap((group) => {
+     const familyFound =
+       group.family !== null &&
+       findIn(localise(group.family, language), key) !== null
+     const roadmaps = familyFound
+       ? group.roadmaps
+-      : group.roadmaps.filter(
+-          (roadmap) => findIn(localise(roadmap.title, language), key) !== null,
+-        )
++      : group.roadmaps.filter(isFound)
+     return roadmaps.length > 0 ? [{ ...group, roadmaps }] : []
+   })
+ }
+diff --git a/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-911-editor-find-a-roadmap-by-its-product-lead.md b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-911-editor-find-a-roadmap-by-its-product-lead.md
+new file mode 100644
+index 000000000..ffa1c2ee5
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-911-editor-find-a-roadmap-by-its-product-lead.md
+@@ -0,0 +1,52 @@
++# STY-911: Find a roadmap by its Product Lead
++
++- **Status**: Done — the search now looks at each roadmap's _Product lead_ too
++- **Type**: Feature
++- **Area**: Features/UI
++- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
++- **Depends on**: none
++- **Binding ADRs**: ADR-009
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++Someone covering for a colleague knows whose roadmaps they need, not what they are called.
++The navigation's search and the members page's filter find a roadmap by its title or its
++family. This has them find it by its _Product lead_ too.
++
++## Acceptance criteria
++
++### S1: A lead's name finds their roadmaps
++
++**Given** a roadmap whose _Product lead_ is "Siân Rees, Alex Jones"
++**When** someone types "alex jones" in the search, in English or in Welsh
++**Then** the roadmap shows, under its family's name.
++
++### S2: Without case or accents
++
++**Given** the same roadmap
++**When** they type "sian" or "SIAN REES"
++**Then** it shows, as a title does (STY-061 S2).
++
++## Decisions
++
++- **D1** (owner, 2026-12-17, grilling): nothing says why a roadmap was found. Its lead is on
++  its card.
++- **D2** (agent, 2026-12-18): the text is searched whole, since it is never split into names.
++
++## Out of scope
++
++- The people assigned to a roadmap in API mode, whom the roadmaps page's own filter finds
++  (STY-196).
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                   |
++| -------- | ------------------------- |
++| S1, S2   | `narrow-roadmaps.test.ts` |

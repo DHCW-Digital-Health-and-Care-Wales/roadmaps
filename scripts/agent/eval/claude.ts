@@ -16,7 +16,7 @@ const ENV = {
   DISABLE_AUTOUPDATER: "1",
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 }
-/** Real milliseconds a finished turn waits for its background tasks, which wake the CLI when they end. */
+/** Real milliseconds a finished turn waits for background tasks that T3 was not asked to wait for. Their end wakes the CLI. */
 const TASKS = 180_000
 /** And for the CLI to wake after one that ended during the turn, too late for the model to hear of it. */
 const WAKE = 5_000
@@ -142,7 +142,9 @@ class ClaudeCode extends Session {
         return
       }
       if (event.result) this.words.push(event.result)
-      if (this.stopping) this.finish()
+      const { world } = this.post
+      if (this.stopping || !world.waits()) this.finish()
+      else if (this.#tasks > 0 && world.isWaiting) this.wait()
       else if (this.#tasks > 0) this.finishIn(TASKS)
       else if (this.#isWoken) this.finishIn(WAKE, false)
       else this.finish()

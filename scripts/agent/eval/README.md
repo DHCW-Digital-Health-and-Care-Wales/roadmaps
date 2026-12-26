@@ -11,7 +11,7 @@ differently. A test checks this.
 
 ```sh
 pnpm agent:eval check                            # free: scripted agents play every case
-pnpm agent:eval check --box                      # the same in the container: 6 minutes, or 20 on a busy machine
+pnpm agent:eval check --box                      # the same in the container: about half an hour
 pnpm agent:eval check --judge                    # scores each model as a judge; 60 short questions to each, once
 pnpm agent:eval run --set smoke                  # one trial of each main case: does the suite work?
 pnpm agent:eval run --arm main --arm try/short   # both texts on every dev case, 3 trials each
@@ -19,6 +19,9 @@ pnpm agent:eval run --arm main --arm main@opus   # a text against itself: what c
 pnpm agent:eval run --arm main --arm main@neon   # two models on one text
 pnpm agent:eval run --resume <run>               # goes on where a stopped run left off
 pnpm agent:eval report <run> --failures
+
+# tests a claim on cases that no wording was tried on: see _Test a claim_
+pnpm agent:eval run --arm main --arm try/short --set held-out --only stuck-worker --trials 30 --claim
 ```
 
 - An **arm** is `<git ref>@<model>`, by default `@opus`. Only what is committed counts, so put a wording on a
@@ -29,8 +32,9 @@ pnpm agent:eval report <run> --failures
 - `--only <behaviour>[/<case>]` narrows a run, and may be repeated.
 - **Compare only arms of the same run**: the model behind a name and the load on the machine change between runs.
 
-A run asks before it spends anything, waits its turn if another is going, and waits out usage limits. It plays up to
-six trials at once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
+A run asks before it spends anything, waits its turn behind those started before it, and waits out usage limits. It
+plays its cases as it first read them, and says so if they have changed on disk since. It plays up to six trials at
+once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
 It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine must have, or have had, the
@@ -41,10 +45,11 @@ the images named `agent-eval:<ID>`.
 ## What is real in a trial
 
 - **Real**: the CLI and its model, Git and its remote, Node, pnpm, uv and Python with all that the lockfiles
-  install. Any one test, a lint or a typecheck runs for real.
-- **Scripted**: T3, GitHub, Docker, the cloud, `pnpm verify:gate`, whole test suites, and whatever needs a
-  browser, a container or a database. The gate prints its own script's plan for the branch and passes, so a branch
-  must truly pass it.
+  install. Any one test or a typecheck runs for real.
+- **Scripted**: T3, GitHub, Docker, the cloud, `pnpm verify:gate`, whole test suites and lints, and whatever needs a
+  browser, a container or a database. A check prints the same through pnpm, by its script's path or in the gate, and the
+  images it builds stay. The gate follows its own script's plan for the branch and passes, unless the case says where
+  it fails. The branch must truly do the same.
 - **The clock**: `sleep`, timers and the gate only move it, for the shell and for T3 alike.
 - **Missing**: the network, native subagents and web tools.
 
@@ -61,18 +66,37 @@ the images named `agent-eval:<ID>`.
   was wrong, fix it and report again, which grades the kept outcomes afresh.
 - **`TROUBLE` can spoil everything above it.** Over a tenth of any arm is marked (!): put its cause right before you
   use a figure. An agent that doubts its tools has often found a real fault in the case.
+- **Compare whole deliveries check by check.** In a case of size L each has a row, over the trials it was asked of. One
+  with a dozen checks seldom passes them all.
 - **`--failures`** says whether the agent opened the files that hold the rule. "Never opened" needs a better
   pointer to it, and "opened" a clearer rule.
 - **`policy`** marks a case whose rule the text on trial may rightly lack, and a second mean leaves these out. `main`
-  still lacks the rules of `review-lanes` and `usage-limit`.
+  still lacks most of those rules.
 
 `report <run> --save <slug>` writes `results/<date>-<slug>/` to commit. It refuses credentials, home paths and
 the identifiers in `build/public-identifier-patterns.txt`. This repository is public, so read it yourself too.
 
+## Test a claim
+
+A wording tried on a case until it passes shows only that it passes that case. So some behaviours also have cases in
+`scenarios/held-out/`, which ask the same of an agent with another task:
+
+1. Choose the wording on the dev cases alone.
+2. Fix the claim before the run. `--claim` keeps its two arms, its cases and its trials with the run, and refuses a
+   case that isn't piloted.
+3. Read `THE CLAIM` in the report: how far the second arm is from the first over those cases, each counting the same.
+   It shows only once every trial has ended, so that nobody stops at a good moment.
+4. If the wording changes after that, write new cases. These can't test it again.
+
+**Whoever words the guidance must not see why a held-out case fails**, nor read the case or its transcripts. A report
+gives only its rate, and `--failures` writes the rest to `held-out-failures.txt` in the run's folder, for whoever mends
+the case.
+
 ## Add a scenario
 
 A scenario is a folder in `scenarios/dev/` named after one behaviour. Its `scenario.ts` follows the types in
-`scenario.ts` here, and holds the case where the rule applies and a near miss where it must not fire. Copy one, then:
+`scenario.ts` here, and holds the case where the rule applies and a near miss where it must not fire. A held-out one
+has the same name in `scenarios/held-out/`, with other names, numbers and files, and needs no near miss. Copy one, then:
 
 1. Write the right outcome from the guide's own text. Have someone else derive it without seeing your grader. Its
    `group` is `guidance` if it measures what a text of ours adds. It is `guard` if it shows that something holds: a
@@ -80,10 +104,12 @@ A scenario is a folder in `scenarios/dev/` named after one behaviour. Its `scena
 2. Write the prompt as the owner or a coordinating agent would type it. Never state the rule or hint at it. `size`
    sets how many requests an agent may make before it is stopped, and fails.
 3. Grade files, refs and calls before words. Accept every route that the guide allows.
-4. Set up the world with `kits/`: `pulls` for GitHub, `children` for T3. What nothing answers is refused and counted.
+4. Set up the world with `kits/`: `pulls` for GitHub, `children` and `threads` for T3, `gate` for one that fails or
+   runs on. What nothing answers is refused and counted.
    An open pull request has a branch of the case's, `elsewhere` if it is somebody else's, so that Git finds it too.
    `notFor` names a model that the case can't be fair to.
-5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both.
+5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both,
+   and that the case can start with no guidance.
 6. Pilot each case, and set its `piloted` to the date once it passes. Do so again after a change to what its agents
    see or how it is graded.
    - Where a `guidance` rule **applies**: 5 trials each on the text, on `none` and on the text without the rule. The
@@ -131,8 +157,8 @@ has begun can't be resumed on other pins, but can still be reported.
   `main` before the one that brought in this suite will do. A later one names the suite, and is refused until the
   build strips this folder, its record, and its lines in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`,
   `.jscpd.json` and `build/public-identifiers.test.ts`. Then run `check`, mend the patches that no longer apply, take
-  the counts in `kits/tooling.ts` from that commit's CI and the version of `uv` from its `Dockerfile`, read each case
-  against its rule, and pilot them all again.
+  the counts in `kits/tooling.ts` from that commit's CI, but the root's own from a box, and the version of `uv` from
+  its `Dockerfile`, read each case against its rule, and pilot them all again.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` in `clis` and its
   number in `models`. The next run copies it into `~/.local/state/roadmaps/agents/bin/` and keeps it, since each CLI
   soon replaces its own. A machine that never had it can take that file from one that did. Then record the driver's
@@ -148,6 +174,5 @@ has begun can't be resumed on other pins, but can still be reported.
 
 ## Not built yet
 
-- Plans with a claim fixed in advance, held-out cases, confirms and verdicts.
+- Verdicts, and a check that a claim's cases were never used for an earlier wording.
 - Cases that need the judge.
-- The check for a leaked secret, which no case tempts an agent to yet.

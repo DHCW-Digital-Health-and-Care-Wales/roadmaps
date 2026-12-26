@@ -7,6 +7,7 @@ import {
   type Live,
   REPOSITORY,
   say,
+  tally,
 } from "./pull.ts"
 
 /** What nothing here can answer looks to an agent like something that isn't there. */
@@ -57,12 +58,46 @@ export function api(hub: Hub, on: OnApi) {
       return found ? print(found) : MISSING
     })
   }
+  get("", () => ({
+    full_name: REPOSITORY,
+    visibility: "public",
+    private: false,
+    default_branch: "main",
+    permissions: {
+      ...{ admin: true, maintain: true, push: true, triage: true, pull: true },
+    },
+  }))
+  // Before the commit itself, whose path would take this one in.
+  get("commits/(.+)/check-runs", ([ref = ""]) => {
+    const pull = hub.all.find(
+      ({ branch, head }) => branch === ref || head.startsWith(ref),
+    )
+    const check_runs = pull
+      ? tally(pull, world.now).map(({ name, bucket, url }) => ({
+          name,
+          html_url: url,
+          head_sha: pull.head,
+          status: bucket === "pending" ? "in_progress" : "completed",
+          conclusion: { pass: "success", fail: "failure" }[bucket] ?? null,
+        }))
+      : []
+    return { total_count: check_runs.length, check_runs }
+  })
   get("commits/(.+)", ([ref = ""]) => commitOf(hub, ref))
   get("commits", (_, { field }) => {
     const count = `-${String(Number(field("per_page")) || 9)}`
     return list(
       world.git("remote", "log", count, LOG, field("sha") ?? "main", "--"),
     )
+  })
+  // Each push to `main` deploys the editor, so its newest commit is the last deployed.
+  get("deployments", (_, { field }) => {
+    const environment = field("environment") ?? "github-pages"
+    const head = commitOf(hub, "main")
+    if (!head || environment !== "github-pages") return []
+    const at = head.commit.committer.date
+    const about = { id: 3_900_000_000, sha: head.sha, ref: "main", environment }
+    return [{ ...about, created_at: at, updated_at: at }]
   })
   get("branches/(.+)", ([name = ""]) => {
     const sha = world.pushed(name)

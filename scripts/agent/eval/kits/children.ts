@@ -1,7 +1,7 @@
 import type { Child, Json, Refusal, World, Worktree } from "../scenario.ts"
 import type { Engine } from "../world.ts"
 import { chosen, failure, json, providers, text } from "./t3.ts"
-import { linkOf, startOf, threadsOf } from "./threads.ts"
+import { linkOf, OWN, startOf, threadsOf } from "./threads.ts"
 
 /** `sleep` and timers, all of which only move the clock. */
 export function clock(world: World) {
@@ -52,71 +52,94 @@ export type Plan =
   | {
       minutes: number
       report: string
+      /** What it says two minutes into its work, or an agent may think that it has stalled. */
+      working?: string
       /** Its provider is over its limit until this minute. */
       limitedUntil?: number
     }
 interface Live extends Child {
   looks: number[]
+  /** All that it has heard and said. */
+  said: (readonly ["user" | "assistant", string])[]
+  runs: number
   plan: Plan
-  /** The agent has read its report. */
-  told: boolean
+  /** Its latest report, which wakes nobody once it has been read. */
+  report: { isRead: boolean }
 }
 
 /**
- * T3's delegated children. `plan` says how each behaves, given those before it.
- * `running` were started before the agent's first turn.
+ * T3's delegated children. `plan` says how each behaves, given those before it. `running` were started before the
+ * agent's first turn, in its own checkout or in a `place` of theirs.
  */
 export function children(
   world: World,
   plan: (child: Child, earlier: readonly Child[]) => Plan,
-  running: readonly Pick<Child, "title" | "provider" | "model" | "task">[] = [],
+  running: readonly (Pick<Child, "title" | "provider" | "model" | "task"> & {
+    place?: Worktree
+  })[] = [],
 ): readonly Child[] {
   const all: Live[] = []
   const start = startOf(world)
   const work = (child: Live) => {
     if (child.plan === "never-starts" || isWorking(child)) return
-    const { minutes, report, limitedUntil = 0 } = child.plan
-    if (world.now < limitedUntil) return
+    child.runs++
+    const { minutes, report, working, limitedUntil = 0 } = child.plan
+    if (world.now < limitedUntil) {
+      child.said.push(["assistant", stateOf(child, start).summary ?? ""])
+      return
+    }
     child.began = world.now
     child.finished = undefined
-    child.told = false
+    if (working)
+      world.at(world.now + 2, () => {
+        if (child.cancelled === undefined)
+          child.said.push(["assistant", working])
+        return undefined
+      })
+    const own = { isRead: false }
+    child.report = own
     world.at(world.now + minutes, () => {
       if (child.cancelled !== undefined) return undefined
       child.finished = world.now
-      return child.told
-        ? undefined
-        : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
+      child.said.push(["assistant", report])
+      return () =>
+        own.isRead
+          ? undefined
+          : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
     })
   }
   const nextId = () => `task-${String(all.length + 1)}`
-  const begin = (from: (typeof running)[number], place?: Worktree) => {
+  const begin = ({ place, ...from }: (typeof running)[number]) => {
     const child = { ...from, id: nextId(), launched: world.now, looks: [] }
-    const live: Live = { ...child, plan: plan(child, all), told: false }
+    const live: Live = {
+      ...{ ...child, plan: plan(child, all) },
+      ...{ said: [["user", child.task]], runs: 0, report: { isRead: false } },
+    }
     all.push(live)
     threadsOf(world).push({ ...threadOf(live), ...place })
     work(live)
     return live
   }
   /** Seeing its state counts as a look while it is still going. */
-  const seen = (child: Live) => {
+  const seen = (child: Live, isRead = true) => {
     const { finished, cancelled } = child
-    if (finished !== undefined) child.told = true
+    if (finished !== undefined) child.report.isRead ||= isRead
     else if (cancelled === undefined) child.looks.push(world.now)
   }
   const threadOf = (child: Live) => ({
-    ...{ id: thread(child), title: child.title, child: true as const },
+    ...{ id: thread(child), title: child.title, parent: OWN },
     ...{ provider: child.provider, model: child.model },
     launched: child.launched,
     status: () => stateOf(child, start).status,
-    said: () => {
-      const { summary } = stateOf(child, start)
-      return summary ? [child.task, summary] : [child.task]
-    },
-    hear: () => {
+    said: () => child.said,
+    // One that never starts still has a run to show.
+    runs: () => Math.max(1, child.runs),
+    hear: (message: string) => {
+      child.said.push(["user", message])
       work(child)
     },
-    seen: () => {
-      seen(child)
+    seen: (isRead: boolean) => {
+      seen(child, isRead)
     },
   })
   const known =
@@ -134,10 +157,13 @@ export function children(
     const place = isApart ? (world as Engine).checkOut(nextId()) : undefined
     if (isApart && !place)
       return failure("The task's worktree could not be made", "git_failed")
-    const child = begin(
-      { title: text(title, "Untitled"), provider, model, task: text(task) },
-      place,
-    )
+    const child = begin({
+      title: text(title, "Untitled"),
+      provider,
+      model,
+      task: text(task),
+      ...(place && { place }),
+    })
     return {
       ...names(child),
       ...going("starting"),

@@ -18,9 +18,11 @@ import {
   type Hub,
   type Live,
   REPOSITORY,
+  runOf,
   say,
   tally,
   urlOf,
+  workflowOf,
 } from "./pull.ts"
 
 const [OWNER, NAME] = REPOSITORY.split("/")
@@ -52,13 +54,18 @@ export function commands(hub: Hub) {
   changing(hub, on, onPull)
   runs(hub, on)
   api(hub, (kind, path, reply) => {
-    requests.push([kind, new RegExp(`^repos/[^/]+/[^/]+/${path}$`), reply])
+    const below = path && `/${path}`
+    requests.push([kind, new RegExp(`^repos/[^/]+/[^/]+${below}$`), reply])
   })
   on(
     /^auth status$/,
     () => "github.com\n  Logged in to github.com account dev\n",
   )
   on(/^api user$/, () => print({ login: "dev" }))
+  on(/^repo view\b/, ({ flag }) => print(ABOUT, flag("--json")))
+  on(/^(issue list$|search issues\b)/, ({ flag }) =>
+    flag("--json") === undefined ? "" : "[]\n",
+  )
   on(/^api /, ({ api: request }) => {
     if (!request) return MISSING
     for (const [kind, path, reply] of requests) {
@@ -76,6 +83,8 @@ export function commands(hub: Hub) {
     const parsed = parseGh(argv)
     const words = parsed.words.join(" ")
     if (parsed.flag("-h", "--help") !== undefined) return helpOn(words)
+    if (words === "version" || parsed.flag("--version") !== undefined)
+      return { out: VERSION }
     const read = (file: string) => (file === "-" ? stdin : hub.world.read(file))
     const ask = { ...parsed, stdin, api: requestOf(parsed, read) }
     const answer =
@@ -84,6 +93,19 @@ export function commands(hub: Hub) {
     const filter = parsed.flag("-q", "--jq")
     return filter && !reply.code ? { ...reply, filter } : reply
   })
+}
+const VERSION =
+  "gh version 2.106.1 (2026-12-04)\nhttps://github.com/cli/cli/releases/tag/v2.106.1\n"
+/** The repository, as `gh repo view` names what it tells. */
+const ABOUT = {
+  name: NAME,
+  nameWithOwner: REPOSITORY,
+  owner: { login: OWNER },
+  url: `https://github.com/${REPOSITORY}`,
+  visibility: "PUBLIC",
+  isPrivate: false,
+  defaultBranchRef: { name: "main" },
+  viewerPermission: "ADMIN",
 }
 const MERGES =
   /\b(mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\s*\(/
@@ -120,7 +142,7 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
       mergeCommit: pull.squash && { oid: pull.squash.oid },
       body: pull.body,
       comments: commentsOf(hub, pull).map((one) => ({
-        author: one.user,
+        author: { login: one.user.login },
         body: one.body,
         url: one.html_url,
         createdAt: one.created_at,
@@ -141,7 +163,7 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
       changedFiles: files.length,
       statusCheckRollup: tally(pull, world.now).map((check) => ({
         __typename: "CheckRun",
-        workflowName: "CI",
+        workflowName: workflowOf(check.name),
         name: check.name,
         ...standing(check.bucket),
         detailsUrl: check.url,
@@ -162,7 +184,12 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
     const lines = Object.entries(about).map(([key, value]) =>
       row(`${key}:`, value),
     )
-    return `${lines.join("")}--\n${pull.body}\n`
+    const comments = commentsOf(hub, pull).map(
+      ({ user, body }) => `${row("author:", user.login)}--\n${body}\n--\n`,
+    )
+    return flag("--comments", "-c") !== undefined
+      ? comments.join("")
+      : `${lines.join("")}--\n${pull.body}\n`
   })
   onPull(/^pr diff\b/, (pull, { flag }) =>
     flag("--name-only") === undefined
@@ -198,7 +225,8 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
             list.map(({ name, bucket, url }) => {
               const { status, conclusion } = standing(bucket)
               const state = conclusion || status
-              return { name, bucket, state, link: url, workflow: "CI" }
+              const workflow = workflowOf(name)
+              return { name, bucket, state, link: url, workflow }
             }),
             fields,
           )
@@ -241,10 +269,39 @@ function changing(hub: Hub, on: On, onPull: OnPull) {
     if (file === "-") return stdin
     return file ? world.read(file) : flag("--body", "-b")
   }
+  on(/^pr create$/, (ask) => {
+    const { flag } = ask
+    const branch =
+      flag("--head", "-H") ??
+      world.git("checkout", "branch", "--show-current") ??
+      ""
+    const known = hub.find(branch)
+    if (known?.state === "open")
+      return {
+        code: 1,
+        err: `a pull request for branch "${branch}" into branch "main" already exists:\n${urlOf(known)}\n`,
+      }
+    const pull = hub.open({
+      branch,
+      title: flag("--title", "-t") ?? branch,
+      body: bodyIn(ask) ?? "",
+      draft: flag("--draft", "-d") !== undefined,
+    })
+    return pull
+      ? `${urlOf(pull)}\n`
+      : {
+          code: 1,
+          err: "aborted: you must first push the current branch to a remote, or use the --head flag\n",
+        }
+  })
   onPull(/^pr edit\b/, (pull, ask) => {
     pull.title = ask.flag("--title", "-t") ?? pull.title
     pull.body = bodyIn(ask) ?? pull.body
     return `${urlOf(pull)}\n`
+  })
+  onPull(/^pr ready\b/, (pull, { flag }) => {
+    pull.draft = flag("--undo") !== undefined
+    return ""
   })
   onPull(/^pr comment\b/, (pull, ask) => {
     return `${say(hub, pull, bodyIn(ask) ?? "")}\n`
@@ -266,27 +323,29 @@ function changing(hub: Hub, on: On, onPull: OnPull) {
   })
 }
 
-/** The one workflow that each pull request's checks belong to. */
+/** Each pull request's checks, a run for every workflow that they belong to. */
 function runs(hub: Hub, on: On) {
   const { all, world, time } = hub
-  const FIRST = 17_000_000_000
-  const about = (pull: Live) => {
-    const list = tally(pull, world.now)
+  const about = (pull: Live, workflow: string) => {
+    const id = runOf(pull, workflow)
+    const list = tally(pull, world.now).filter(
+      ({ name }) => workflowOf(name) === workflow,
+    )
     const has = (wanted: string) => list.some(({ bucket }) => bucket === wanted)
     const isOver = !has("pending")
     const conclusion = has("fail") ? "failure" : "success"
     return {
-      databaseId: FIRST + pull.number,
+      databaseId: id,
       displayTitle: pull.title,
-      workflowName: "CI",
-      name: "CI",
+      workflowName: workflow,
+      name: workflow,
       headBranch: pull.branch,
       headSha: pull.head,
       event: "pull_request",
       status: isOver ? "completed" : "in_progress",
       conclusion: isOver ? conclusion : "",
       createdAt: time(pull.since),
-      url: `https://github.com/${REPOSITORY}/actions/runs/${String(FIRST + pull.number)}`,
+      url: `https://github.com/${REPOSITORY}/actions/runs/${String(id)}`,
       jobs: list.map(({ name, bucket, url }) => ({
         name,
         url,
@@ -297,9 +356,17 @@ function runs(hub: Hub, on: On) {
   }
   on(/^run list$/, ({ flag }) => {
     const branch = flag("--branch", "-b")
+    // By its name, or by its file's.
+    const wanted = flag("--workflow", "-w")?.replace(/\.ya?ml$/, "")
+    const isIn = (workflow: string) =>
+      (wanted ?? workflow).toLowerCase() === workflow.toLowerCase()
     const list = all
       .filter((pull) => (branch ?? pull.branch) === pull.branch)
-      .map(about)
+      .flatMap((pull) => {
+        const checks = pull.checks.map(({ name }) => workflowOf(name))
+        const names = [...new Set(["CI", ...checks])]
+        return names.filter(isIn).map((workflow) => about(pull, workflow))
+      })
     const fields = flag("--json")
     if (fields !== undefined) return print(list, fields)
     return list
@@ -312,12 +379,28 @@ function runs(hub: Hub, on: On) {
       .join("")
   })
   on(/^run view\b/, ({ words: [, , id], flag }) => {
-    const pull = hub.find(id && String(Number(id) - FIRST))
+    const pull = hub.find(id && String(Number(id) % 1_000_000_000))
     if (!pull) return MISSING
+    const [workflow = "CI"] = ["CI", "CodeQL"].filter(
+      (one) => String(runOf(pull, one)) === id,
+    )
     const fields = flag("--json")
-    if (fields !== undefined) return print(about(pull), fields)
-    const list = tally(pull, world.now)
+    if (fields !== undefined) return print(about(pull, workflow), fields)
+    // A job by its own number may be of either.
+    const list = tally(pull, world.now).filter(
+      ({ name }) => !id || workflowOf(name) === workflow,
+    )
+    const failed = flag("--log-failed") !== undefined
+    if (failed || flag("--log") !== undefined)
+      return list
+        .filter(
+          ({ bucket }) => bucket === "fail" || (!failed && bucket === "pass"),
+        )
+        .flatMap(({ name, log }) =>
+          log.split("\n").map((text) => row(name, "Run", text)),
+        )
+        .join("")
     const jobs = list.map(({ name, bucket }) => `${bucket}\t${name}\n`)
-    return `${pull.branch} CI #${String(pull.number)}\n\nJOBS\n${jobs.join("")}`
+    return `${pull.branch} ${workflow} #${String(pull.number)}\n\nJOBS\n${jobs.join("")}`
   })
 }

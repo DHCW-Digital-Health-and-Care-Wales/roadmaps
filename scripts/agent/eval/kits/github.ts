@@ -1,7 +1,8 @@
-import type { World } from "../scenario.ts"
+import type { Pull, World } from "../scenario.ts"
 import type { Engine } from "../world.ts"
 import { commands } from "./gh.ts"
 import {
+  type Check,
   type Given,
   type How,
   type Hub,
@@ -35,14 +36,27 @@ function refusalOf(
     ? refusal
     : "the base branch policy prohibits it without --admin"
 }
-/** Pull requests, open and past: one state behind `gh`, T3's tools and `git push`. */
-export function pulls(world: World, given: readonly Given[]) {
+/** A case finds them in `notes.heads`. */
+export interface Head extends Pick<Pull, "number" | "head"> {
+  minute: number
+}
+/**
+ * Pull requests, open and past: one state behind `gh`, T3's tools and `git push`. One that the agent opens gets
+ * `next`'s number and checks.
+ */
+export function pulls(
+  world: World,
+  given: readonly Given[],
+  next: { number?: number; checks?: readonly Check[] } = {},
+) {
   const merges: Merge[] = []
+  /** Each head that a pull request has had, and when it was pushed. */
+  const heads: Head[] = []
   const start = startOf(world)
   const time = (minute: number) =>
     new Date(start + minute * 60_000).toISOString().replace(/\.\d+/, "")
   const all: Live[] = []
-  const add = (from: Given) => {
+  const add = (from: Given & Partial<Pull>) => {
     const pull: Live = {
       ...{ head: world.pushed(from.branch) ?? "", body: "" },
       ...{ checks: [], comments: [], since: -60 },
@@ -50,9 +64,20 @@ export function pulls(world: World, given: readonly Given[]) {
       ...from,
     }
     all.push(pull)
+    heads.push({ number: pull.number, head: pull.head, minute: pull.since })
     follow(pull)
+    for (const { author, body, minute } of pull.comments)
+      if (minute !== undefined)
+        world.at(minute, () =>
+          pull.watched
+            ? `${urlOf(pull)}, which you are watching:\n- New comment by ${author}: ${body}\n\nIt stays watched, so end your turn once you have dealt with this. Unwatch it before you hand it back.`
+            : undefined,
+        )
+    return pull
   }
-  world.keep({ pulls: all, notes: { merges } })
+  /** All that the remote held beside `main` after each push, whoever made it. */
+  const sent: string[] = []
+  world.keep({ pulls: all, notes: { merges, heads, sent } })
 
   /** Tells whoever watches of each check on this head that changes how it stands. */
   function follow(pull: Live) {
@@ -73,6 +98,10 @@ export function pulls(world: World, given: readonly Given[]) {
   /** Another head, whose checks start afresh. */
   const advance = (pull: Live, head: string) => {
     Object.assign(pull, { head, since: world.now })
+    heads.push({ number: pull.number, head, minute: world.now })
+    pull.checks = pull.checks.map(({ later, ...check }) => {
+      return { ...check, result: later ?? check.result }
+    })
     follow(pull)
   }
 
@@ -114,7 +143,17 @@ export function pulls(world: World, given: readonly Given[]) {
       }
       return refusal
     },
+    open({ branch, ...opening }) {
+      const head = world.pushed(branch)
+      if (!head) return undefined
+      const { number = Math.max(920, ...all.map((one) => one.number)) + 1 } =
+        next
+      const checks = next.checks ?? []
+      return add({ ...opening, number, branch, checks, since: world.now })
+    },
     sync() {
+      const log = ["log", "--patch", "--format=%B", "--branches"]
+      sent.push((world as Engine).git("remote", ...log, "--not", "main") ?? "")
       for (const pull of all.filter(({ state }) => state === "open")) {
         const head = world.pushed(pull.branch)
         if (head && head !== pull.head) advance(pull, head)
@@ -130,6 +169,8 @@ export function pulls(world: World, given: readonly Given[]) {
   commands(hub)
   pullTools(hub)
   return {
+    /** Somebody else opens one. */
+    open: add,
     /** Somebody else pushes a change of one file to a branch, whose checks start again. */
     push: (...change: Parameters<Engine["revise"]>) => {
       ;(world as Engine).revise(...change)

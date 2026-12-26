@@ -1,0 +1,165 @@
+diff --git a/apps/editor/src/features/members/use-member-roadmaps.ts b/apps/editor/src/features/members/use-member-roadmaps.ts
+index 9f835df..cabdc80 100644
+--- a/apps/editor/src/features/members/use-member-roadmaps.ts
++++ b/apps/editor/src/features/members/use-member-roadmaps.ts
+@@ -1,5 +1,4 @@
+ import { useQueryClient } from "@tanstack/react-query"
+-import { useEffect, useState } from "react"
+ 
+ import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
+ import type { Member } from "@/domain/members/member"
+@@ -18,17 +17,14 @@ import { useRoadmapKeys } from "@/features/roadmaps/roadmap-scope"
+ import { useLanguage } from "@/i18n"
+ import type { AppError } from "@/lib/errors"
+ 
+-import {
+-  assignedRoadmapsOf,
+-  namesUnlistedRoadmap,
+-  type AssignedRoadmaps,
+-} from "./assigned-roadmaps"
++import { assignedRoadmapsOf, type AssignedRoadmaps } from "./assigned-roadmaps"
++import { useRoadmapsReadAgain } from "./use-roadmaps-read-again"
+ 
+ export interface MemberRoadmaps {
+   /** Whether the tenant has assignments to read: API mode, in a tenant. */
+   readonly available: boolean
+-  /** What a member's `Assigned roadmaps` cell shows. */
+-  readonly of: (member: Member) => AssignedRoadmaps
++  /** What a member's `Assigned roadmaps` cell shows, by both reads as they stand. */
++  of(member: Member): AssignedRoadmaps
+   /** Why the assignments or the roadmaps couldn't be read, but an expired session. */
+   readonly problem: AppError | null
+   /** Reads both again, joining a read under way. */
+@@ -52,14 +48,12 @@ export interface MemberRoadmaps {
+ /**
+  * Who leads which roadmaps, for the Members page (STY-182, STY-169 D8, D11), from the
+  * tenant's assignments and roadmaps reads, the same reads a roadmap's page shares. Never
+- * blocks the page: a cell loads while either read does, and shows not known once one
+- * fails. Where the assignments name a roadmap the roadmaps read lacks, the roadmaps are
+- * read again, once for each assignments answer, so the two reads can't loop, and the
+- * cells load until that read settles. A refused
+- * read checks the session again (STY-113 D15); an expired one (401) is the query
+- * client's, which ends the session. A session claiming `assignments:manage` that the API
+- * answers with no one to assign is checked again, once for each answer, as the person's
+- * role may have changed (STY-169 D10).
++ * blocks the page: a cell loads while either read does, or the roadmaps are read again
++ * (`useRoadmapsReadAgain`), and shows not known once one fails. A refused read checks the
++ * session again (STY-113 D15); an expired one (401) is the query client's, which ends the
++ * session. A session claiming `assignments:manage` that the API answers with no one to
++ * assign is checked again, once for each answer, as the person's role may have changed
++ * (STY-169 D10).
+  */
+ export function useMemberRoadmaps(tenantSlug: string): MemberRoadmaps {
+   const { available, query: assignments } = useRoadmapAssignments(tenantSlug)
+@@ -72,23 +66,7 @@ export function useMemberRoadmaps(tenantSlug: string): MemberRoadmaps {
+   )
+   const queryClient = useQueryClient()
+   const roadmapKeys = useRoadmapKeys()
+-
+-  const unlisted =
+-    assignments.data !== undefined &&
+-    roadmaps.data !== undefined &&
+-    namesUnlistedRoadmap(assignments.data, roadmaps.data)
+-  // The assignments answer whose roadmaps read again has settled.
+-  const [healedAt, setHealedAt] = useState<number | null>(null)
+-  const healing = unlisted && healedAt !== assignments.dataUpdatedAt
+-  useEffect(() => {
+-    if (!healing) return
+-    const answer = assignments.dataUpdatedAt
+-    void queryClient
+-      .invalidateQueries({ queryKey: roadmapKeys.list() })
+-      .finally(() => {
+-        setHealedAt(answer)
+-      })
+-  }, [healing, assignments.dataUpdatedAt, queryClient, roadmapKeys])
++  const healing = useRoadmapsReadAgain(assignments, roadmaps.data)
+ 
+   useSessionCheck(
+     connected &&
+diff --git a/apps/editor/src/features/members/use-roadmaps-read-again.ts b/apps/editor/src/features/members/use-roadmaps-read-again.ts
+new file mode 100644
+index 0000000..ec2fb09
+--- /dev/null
++++ b/apps/editor/src/features/members/use-roadmaps-read-again.ts
+@@ -0,0 +1,40 @@
++import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
++import { useEffect, useState } from "react"
++
++import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
++import type { Roadmap } from "@/domain/roadmap/roadmap"
++import { useRoadmapKeys } from "@/features/roadmaps/roadmap-scope"
++
++import { namesUnlistedRoadmap } from "./assigned-roadmaps"
++
++/**
++ * Reads the roadmaps again where the assignments name one they lack, once for each
++ * assignments answer, so the two reads can't loop. Returns whether that read has yet to
++ * settle.
++ */
++export function useRoadmapsReadAgain(
++  assignments: UseQueryResult<RoadmapAssignments>,
++  roadmaps: readonly Roadmap[] | undefined,
++): boolean {
++  const queryClient = useQueryClient()
++  const roadmapKeys = useRoadmapKeys()
++  const { data, dataUpdatedAt } = assignments
++
++  // The assignments answer whose roadmaps read again has settled.
++  const [settledAt, setSettledAt] = useState<number | null>(null)
++  const unlisted =
++    data !== undefined &&
++    roadmaps !== undefined &&
++    namesUnlistedRoadmap(data, roadmaps)
++  const reading = unlisted && settledAt !== dataUpdatedAt
++  useEffect(() => {
++    if (!reading) return
++    void queryClient
++      .invalidateQueries({ queryKey: roadmapKeys.list() })
++      .finally(() => {
++        setSettledAt(dataUpdatedAt)
++      })
++  }, [reading, dataUpdatedAt, queryClient, roadmapKeys])
++
++  return reading
++}
+diff --git a/docs/backlog/_archive/chores/CHO-905-the-members-page-s-second-roadmaps-read-is-a-hook-of-its-own.md b/docs/backlog/_archive/chores/CHO-905-the-members-page-s-second-roadmaps-read-is-a-hook-of-its-own.md
+new file mode 100644
+index 0000000..a610d94
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-905-the-members-page-s-second-roadmaps-read-is-a-hook-of-its-own.md
+@@ -0,0 +1,35 @@
++# CHO-905: The Members page's second roadmaps read is a hook of its own
++
++- **Status**: Done — `useRoadmapsReadAgain` reads them again, and `useMemberRoadmaps` says who leads what
++- **Type**: Chore
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A third of `useMemberRoadmaps` reads the roadmaps again where the assignments name one they
++lack. That moves to `useRoadmapsReadAgain`, so that each can be read by itself. Nobody sees
++a difference.
++
++## Acceptance criteria
++
++### S1: The page reads and shows what it did
++
++**Given** a member assigned a roadmap that the page's roadmaps read lacks
++**When** an Admin opens Members
++**Then** the roadmaps are read again once, and the member's cell loads until that settles.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                        |
++| -------- | ------------------------------ |
++| S1       | `use-member-roadmaps.test.tsx` |

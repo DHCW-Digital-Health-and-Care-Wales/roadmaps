@@ -1,0 +1,43 @@
+diff --git a/docs/backlog/chores/CHO-906-one-tie-break-for-sorts-by-name.md b/docs/backlog/chores/CHO-906-one-tie-break-for-sorts-by-name.md
+new file mode 100644
+index 000000000..e88025f65
+--- /dev/null
++++ b/docs/backlog/chores/CHO-906-one-tie-break-for-sorts-by-name.md
+@@ -0,0 +1,37 @@
++# CHO-906: Sorts that end a tie by ID do so in one place
++
++- **Status**: Proposed — ready to build
++- **Type**: Refactor
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++Categories and organisations are each sorted by name and then by ID, so that two of one
++name never swap places. Each sort writes the last step out for itself. A third list is on
++its way, and would copy it again. Done is one helper that both use, with nothing a user
++sees changed.
++
++## Measurement
++
++At commit `1f351cf3`:
++
++| Search                                 | Sites                                         |
++| -------------------------------------- | --------------------------------------------- |
++| `rg -n 'id < \w+\.id' apps/editor/src` | `sort-categories.ts`, `sort-organisations.ts` |
++
++## Acceptance criteria
++
++### S1: One helper ends the tie
++
++**Given** two categories, or two organisations, whose shown names sort alike
++**When** either list is sorted
++**Then** the one with the lower ID comes first, by the same helper for both
++
++## Decisions
++
++- **D1** (owner, 2026-11-30, chores round 4): the helper takes any two things with an `id`.
++  The third list isn't part of this.

@@ -1,0 +1,416 @@
+diff --git a/apps/api/openapi.json b/apps/api/openapi.json
+index 336f9b258..2deffdde3 100644
+--- a/apps/api/openapi.json
++++ b/apps/api/openapi.json
+@@ -4510,6 +4510,24 @@
+         "title": "TagNameRequest",
+         "type": "object"
+       },
++      "TaggedRoadmapsResponse": {
++        "description": "The roadmaps not retired whose shared draft uses a tag, in id order.",
++        "properties": {
++          "roadmapIds": {
++            "items": {
++              "format": "uuid",
++              "type": "string"
++            },
++            "title": "Roadmapids",
++            "type": "array"
++          }
++        },
++        "required": [
++          "roadmapIds"
++        ],
++        "title": "TaggedRoadmapsResponse",
++        "type": "object"
++      },
+       "TagsResponse": {
+         "properties": {
+           "tags": {
+@@ -7074,6 +7092,55 @@
+         },
+         "summary": "Match Or Add Tag"
+       }
++    },
++    "/api/v1/tenants/{tenantSlug}/tags/{tagId}/roadmaps": {
++      "get": {
++        "description": "The roadmaps whose shared draft uses the tag, active or retired (STY-921 S1).",
++        "operationId": "list_roadmaps_with_tag_api_v1_tenants__tenantSlug__tags__tagId__roadmaps_get",
++        "parameters": [
++          {
++            "in": "path",
++            "name": "tenantSlug",
++            "required": true,
++            "schema": {
++              "type": "string"
++            }
++          },
++          {
++            "in": "path",
++            "name": "tagId",
++            "required": true,
++            "schema": {
++              "format": "uuid",
++              "title": "Tagid",
++              "type": "string"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/TaggedRoadmapsResponse"
++                }
++              }
++            },
++            "description": "Successful Response"
++          },
++          "422": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorResponse"
++                }
++              }
++            },
++            "description": "Validation Error"
++          }
++        },
++        "summary": "List Roadmaps With Tag"
++      }
+     }
+   }
+ }
+diff --git a/apps/api/src/roadmaps_api/repositories/lists.py b/apps/api/src/roadmaps_api/repositories/lists.py
+index 31b54eee7..e41f927e5 100644
+--- a/apps/api/src/roadmaps_api/repositories/lists.py
++++ b/apps/api/src/roadmaps_api/repositories/lists.py
+@@ -247,6 +247,23 @@ class TenantListsRepository:
+         )
+         return self._session.scalars(statement).all()
+ 
++    def roadmaps_with_tag(self, tag_id: UUID) -> Sequence[UUID]:
++        """The roadmaps not retired with the tag on an item of their shared draft, in id order."""
++        return self._session.scalars(
++            select(Roadmap.id)
++            .join(
++                ItemTag,
++                (ItemTag.tenant_id == Roadmap.tenant_id) & (ItemTag.roadmap_id == Roadmap.id),
++            )
++            .where(
++                Roadmap.tenant_id == self._tenant_id,
++                Roadmap.retired_at.is_(None),
++                ItemTag.tag_id == tag_id,
++            )
++            .distinct()
++            .order_by(Roadmap.id)
++        ).all()
++
+     def tag_named(self, name_en: str) -> Tag | None:
+         """The tag, active or retired, whose English name folds as `name_en` does.
+ 
+diff --git a/apps/api/src/roadmaps_api/routes/api_v1.py b/apps/api/src/roadmaps_api/routes/api_v1.py
+index 038684c8c..f4d703e01 100644
+--- a/apps/api/src/roadmaps_api/routes/api_v1.py
++++ b/apps/api/src/roadmaps_api/routes/api_v1.py
+@@ -15,6 +15,7 @@ from roadmaps_api.routes import (
+     roadmap_assignments,
+     roadmap_snapshots,
+     roadmaps,
++    tag_usage,
+     tags,
+ )
+ 
+@@ -26,6 +27,7 @@ router.include_router(families.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(categories.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(organisations.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(tags.router, prefix="/tenants/{tenantSlug}")
++router.include_router(tag_usage.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(roadmaps.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(roadmap_snapshots.router, prefix="/tenants/{tenantSlug}")
+ router.include_router(roadmap_assignments.router, prefix="/tenants/{tenantSlug}")
+diff --git a/apps/api/src/roadmaps_api/services/tags.py b/apps/api/src/roadmaps_api/services/tags.py
+index d00ad81de..dc736a42c 100644
+--- a/apps/api/src/roadmaps_api/services/tags.py
++++ b/apps/api/src/roadmaps_api/services/tags.py
+@@ -8,8 +8,11 @@ opens and signs off a `'lists'` change set, whose change summary is the tag's hi
+ snapshot holds a tag (ADR-015 _CHO-134 amendments_). A tenant at its limit of tags adds
+ no more (CHO-082). The tenant's lists share one change-set slot, so a request's hash names
+ its operation: a key replays only the request that used it (D3).
++
++Also reads which roadmaps use a tag (STY-921).
+ """
+ 
++from collections.abc import Sequence
+ from dataclasses import dataclass
+ from typing import Annotated, Final
+ from uuid import UUID
+@@ -17,6 +20,7 @@ from uuid import UUID
+ from fastapi import Depends
+ 
+ from roadmaps_api.authz import TenantContext
++from roadmaps_api.database import begin_one_snapshot
+ from roadmaps_api.errors import ApiError, ErrorCode
+ from roadmaps_api.list_limits import MAX_TAGS
+ from roadmaps_api.localised_text import LocalisedText
+@@ -116,6 +120,18 @@ class TagsService:
+             session.commit()
+             return ListedTag(tag=RoadmapTag(id=tag.id, name=tag.name), added=True)
+ 
++    def roadmaps_with_tag(self, tenant: TenantContext, tag_id: UUID) -> Sequence[UUID]:
++        """The roadmaps whose shared draft uses the tenant's tag, active or retired (STY-921 S1).
++
++        Advisory: read in one snapshot that takes no lock, so a save may change it at once.
++        """
++        with tenant.open_session() as session:
++            begin_one_snapshot(session)
++            lists = TenantListsRepository(session, tenant.tenant_id)
++            if lists.tag(tag_id) is None:
++                raise ApiError(ErrorCode.NOT_FOUND)
++            return lists.roadmaps_with_tag(tag_id)
++
+ 
+ def get_tags_service() -> TagsService:
+     return TagsService()
+diff --git a/apps/api/tests/integration/test_authorisation.py b/apps/api/tests/integration/test_authorisation.py
+index d005a8033..b2cfd52a5 100644
+--- a/apps/api/tests/integration/test_authorisation.py
++++ b/apps/api/tests/integration/test_authorisation.py
+@@ -39,7 +39,7 @@ from roadmaps_api.authz import (
+     signed_in,
+     tenant_member,
+ )
+-from roadmaps_api.models import RoadmapScratch, RolePermission
++from roadmaps_api.models import RoadmapScratch, RolePermission, Tag
+ from roadmaps_api.repositories.change_set import AccessChangeSetRepository
+ from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
+ from tests import harness, seeding
+@@ -64,6 +64,7 @@ from tools.seed.factories import (
+ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
+ # Tenant A's one family, which the matrix changes (STY-132).
+ FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
++TAG_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000da")
+ FAMILY_A_COLOUR: Final = "#12a3c9"
+ # Tenant A's one category, "Category A", which the matrix renames (STY-242).
+ CATEGORY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000ca")
+@@ -287,6 +288,7 @@ def authz_data(
+             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
+             seeding.category(session, tenant_a_id, "Category A", category_id=CATEGORY_A_ID)
+             seeding.organisation(session, tenant_a_id, "ORGA", organisation_id=ORGANISATION_A_ID)
++            session.add(Tag(id=TAG_A_ID, tenant_id=tenant_a_id, name_en="Tag A"))
+         with seeding.lists_change_set(session, tenant_b_id, "lists-b"):
+             tag_b_id = seeding.tag(session, tenant_b_id, "Secret Tenant B Tag").id
+         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
+@@ -636,6 +638,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
+         success_status=201,
+         new_request=_new_tag,
+     ),
++    ("GET", "/api/v1/tenants/{tenantSlug}/tags/{tagId}/roadmaps"): CallSpec(
++        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
++        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/tags/{TAG_A_ID}/roadmaps",
++    ),
+     ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
+         RoutePolicy(PolicyKind.TENANT_MEMBER),
+         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories",
+diff --git a/apps/api/tests/integration/test_tenant_tags_read.py b/apps/api/tests/integration/test_tenant_tags_read.py
+index d0b27ccf8..79d99fa70 100644
+--- a/apps/api/tests/integration/test_tenant_tags_read.py
++++ b/apps/api/tests/integration/test_tenant_tags_read.py
+@@ -1,5 +1,7 @@
+ """STY-252 S1 and S2: `GET …/tags` lists the active tags on the tenant's shared drafts.
+ 
++And STY-921 S1: `GET …/tags/{tagId}/roadmaps` lists the roadmaps that use one.
++
+ Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's principal
+ injected. Which members reach the route, and that it writes nothing, is
+ `test_authorisation.py`'s.
+@@ -214,3 +216,35 @@ def test_a_member_of_two_tenants_lists_each_one_s_tags_alone(
+             ]
+             for tenant_id in tenants.values()
+         ] == [[], ["Only beta"]]
++
++
++def test_a_tag_s_roadmaps_are_those_not_retired_whose_shared_draft_uses_it(
++    app: FastAPI, worker_database: str
++) -> None:
++    with harness.admin_session(worker_database) as session:
++        lead = seeding.person(session, "Lead")[0].id
++        tenants = {
++            slug: _seed_tenant(session, slug, {lead: ShippedRoleKey.PRODUCT_LEAD})
++            for slug in ("alpha", "beta")
++        }
++        tag, other = _seed_tags(session, tenants["alpha"], "Used", "Other")
++        old = _seed_retired_tag(session, tenants["alpha"])
++        (elsewhere,) = _seed_tags(session, tenants["beta"], "Used")
++        _seed_roadmap(session, tenants["beta"], "elsewhere", [elsewhere])
++        # Twice on one roadmap, which is listed once.
++        uses = _seed_roadmap(session, tenants["alpha"], "uses", [tag, old], [tag]).id
++        _seed_roadmap(session, tenants["alpha"], "does-not", [other])
++        gone = _seed_roadmap(session, tenants["alpha"], "gone", [tag])
++        seeding.retire(session, tenants["alpha"], gone.id, "retire")
++        session.commit()
++
++    with TestClient(app_as(app, lead)) as client:
++
++        def read(tag_id: uuid.UUID) -> tuple[int, Any]:
++            response = client.get(f"/api/v1/tenants/alpha/tags/{tag_id}/roadmaps")
++            return response.status_code, response.json()
++
++        assert read(tag) == read(old) == (200, {"roadmapIds": [str(uses)]})
++        for unknown in (elsewhere, uuid.uuid7()):
++            status, body = read(unknown)
++            assert (status, body["code"]) == (404, "request.not_found")
+diff --git a/docs/backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-921-list-the-roadmaps-that-use-a-tag-api.md b/docs/backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-921-list-the-roadmaps-that-use-a-tag-api.md
+new file mode 100644
+index 000000000..885238971
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-921-list-the-roadmaps-that-use-a-tag-api.md
+@@ -0,0 +1,45 @@
++# STY-921: List the roadmaps that use a tag API
++
++- **Status**: Done
++- **Type**: Feature
++- **Area**: API + Infrastructure
++- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
++- **Depends on**: [STY-252](STY-252-tenant-tags-read-api.md) (hard, Done)
++- **Binding ADRs**: ADR-015, ADR-017, ADR-019
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A Product Lead choosing between two tags alike cannot tell which one the organisation
++uses. This lets anyone who may add tags ask which roadmaps use one. A screen for it
++comes later.
++
++## Acceptance criteria
++
++### S1: A tag's roadmaps are listed
++
++**Given** a member who holds `tags:edit`
++**When** they call `GET /api/v1/tenants/{tenantSlug}/tags/{tagId}/roadmaps`
++**Then** the API answers the ids of the roadmaps not retired whose shared draft has the
++tag, active or retired, on an item, each once
++**And** a tag the tenant does not have answers `404 request.not_found`.
++
++## Decisions
++
++- **D1** (owner, 2026-12-20, grilling R1 #1): shared drafts only, as `GET …/tags` reads.
++- **D2** (owner, 2026-12-20, grilling R1 #2): `tags:edit`, since only those who choose tags
++  need it.
++- **D3** (agent, 2026-12-20): ids alone, as a family's usage gives them. The editor holds
++  the titles.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                                                                                |
++| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
++| S1       | `test_tenant_tags_read.py`: `test_a_tag_s_roadmaps_are_those_not_retired_whose_shared_draft_uses_it`; `test_authorisation.py`'s sweeps |
+diff --git a/packages/api-types/src/generated/index.ts b/packages/api-types/src/generated/index.ts
+index 03812dad5..4450e3639 100644
+--- a/packages/api-types/src/generated/index.ts
++++ b/packages/api-types/src/generated/index.ts
+@@ -1,3 +1,3 @@
+ // This file is auto-generated by @hey-api/openapi-ts
+ 
+-export type { AbbreviationBase, AbbreviationChange, AbbreviationRequest, AddCategoryApiV1TenantsTenantSlugCategoriesPostData, AddCategoryApiV1TenantsTenantSlugCategoriesPostError, AddCategoryApiV1TenantsTenantSlugCategoriesPostErrors, AddCategoryApiV1TenantsTenantSlugCategoriesPostResponse, AddCategoryApiV1TenantsTenantSlugCategoriesPostResponses, AddFamilyApiV1TenantsTenantSlugFamiliesPostData, AddFamilyApiV1TenantsTenantSlugFamiliesPostError, AddFamilyApiV1TenantsTenantSlugFamiliesPostErrors, AddFamilyApiV1TenantsTenantSlugFamiliesPostResponse, AddFamilyApiV1TenantsTenantSlugFamiliesPostResponses, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostData, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostError, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostErrors, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponse, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponses, AssignableMemberResponse, AssignmentWriteResponse, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutData, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutError, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutErrors, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponse, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponses, AuthProviderResponse, AuthProvidersResponse, CategoriesResponse, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchData, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchError, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchErrors, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses, ChangeCategoryRequest, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchData, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchError, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchErrors, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses, ChangeFamilyRequest, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchData, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchError, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchErrors, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponse, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponses, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchData, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchError, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchErrors, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses, ChangeOrganisationRequest, ChangeRoleRequest, ClientOptions, CreateCategoryRequest, CreateFamilyRequest, CreateInvitationApiV1TenantsTenantSlugInvitationsPostData, CreateInvitationApiV1TenantsTenantSlugInvitationsPostError, CreateInvitationApiV1TenantsTenantSlugInvitationsPostErrors, CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponse, CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponses, CreateInvitationRequest, CreateOrganisationRequest, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostData, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostError, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostErrors, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses, CreateRoadmapRequest, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteData, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteError, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteErrors, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses, ErrorCode, ErrorResponse, ExtendSessionApiV1AuthExtendPostData, ExtendSessionApiV1AuthExtendPostResponse, ExtendSessionApiV1AuthExtendPostResponses, ExtendSessionResponse, FamiliesResponse, FamilyColourChange, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetData, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetError, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetErrors, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponse, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponses, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetData, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetError, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetErrors, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponse, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponses, GetMeApiV1MeGetData, GetMeApiV1MeGetResponse, GetMeApiV1MeGetResponses, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetData, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetError, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetErrors, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponse, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponses, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetData, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetError, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetErrors, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponse, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponses, GetRoadmapScratchResponse, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetData, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetError, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetErrors, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses, IdentityProvider, InvitationLookupRequest, InvitationLookupResponse, InvitationProvider, InvitationResponse, InvitationRoleResponse, InvitationsResponse, InvitationTenantResponse, InviterKind, IssuedInvitationResponse, LatestSnapshotResponse, ListAuthProvidersApiV1AuthProvidersGetData, ListAuthProvidersApiV1AuthProvidersGetResponse, ListAuthProvidersApiV1AuthProvidersGetResponses, ListCategoriesApiV1TenantsTenantSlugCategoriesGetData, ListCategoriesApiV1TenantsTenantSlugCategoriesGetError, ListCategoriesApiV1TenantsTenantSlugCategoriesGetErrors, ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse, ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses, ListedInvitationResponse, ListEntryUsageResponse, ListFamiliesApiV1TenantsTenantSlugFamiliesGetData, ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse, ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses, ListInvitationsApiV1TenantsTenantSlugInvitationsGetData, ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponse, ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponses, ListMembersApiV1TenantsTenantSlugMembersGetData, ListMembersApiV1TenantsTenantSlugMembersGetResponse, ListMembersApiV1TenantsTenantSlugMembersGetResponses, ListNameChange, ListNameRequest, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetError, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetErrors, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetData, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponse, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponses, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetData, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetError, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetErrors, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetData, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetError, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetErrors, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses, ListRolesApiV1TenantsTenantSlugRolesGetData, ListRolesApiV1TenantsTenantSlugRolesGetResponse, ListRolesApiV1TenantsTenantSlugRolesGetResponses, ListTagsApiV1TenantsTenantSlugTagsGetData, ListTagsApiV1TenantsTenantSlugTagsGetResponse, ListTagsApiV1TenantsTenantSlugTagsGetResponses, LocalisedTextRequest, LocalisedTextResponse, LookupInvitationApiV1InvitationsLookupPostData, LookupInvitationApiV1InvitationsLookupPostError, LookupInvitationApiV1InvitationsLookupPostErrors, LookupInvitationApiV1InvitationsLookupPostResponse, LookupInvitationApiV1InvitationsLookupPostResponses, MatchOrAddTagApiV1TenantsTenantSlugTagsPostData, MatchOrAddTagApiV1TenantsTenantSlugTagsPostError, MatchOrAddTagApiV1TenantsTenantSlugTagsPostErrors, MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse, MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses, MatchOrAddTagRequest, MeIdentityResponse, MemberManagementResponse, MemberRemovedResponse, MemberResponse, MembersResponse, MeMembershipResponse, MeResponse, MeSessionResponse, NationalChange, OidcProviderId, OrganisationShortNameBase, OrganisationShortNameChange, OrganisationShortNameRequest, OrganisationsResponse, OrganisationUsageResponse, Permission, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostError, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostErrors, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses, PublishRoadmapRequest, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutError, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses, PutRoadmapScratchRequest, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostData, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostError, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostErrors, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponse, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponses, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostData, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostError, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostErrors, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponse, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponses, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostData, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostError, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostErrors, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponse, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponses, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteData, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteError, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteErrors, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponse, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponses, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostData, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostError, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostErrors, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponse, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponses, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostData, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostError, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostErrors, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponse, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponses, RevokedInvitationResponse, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostData, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostError, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostErrors, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses, RoadmapAssignmentResponse, RoadmapAssignmentsResponse, RoadmapCategoryResponse, RoadmapFamilyResponse, RoadmapItemPlacement, RoadmapItemResponse, RoadmapItemsResponse, RoadmapOrganisationResponse, RoadmapPublicationResponse, RoadmapResponse, RoadmapScratchDeletedResponse, RoadmapScratchPayloadResponse, RoadmapScratchResponse, RoadmapSnapshotDetailResponse, RoadmapSnapshotResponse, RoadmapSnapshotsResponse, RoadmapsResponse, RoadmapTagResponse, RoleResponse, RolesResponse, RoleSummaryResponse, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostData, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostError, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostErrors, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses, SaveAndPublishRoadmapRequest, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostData, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostError, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostErrors, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses, SaveRoadmapRequest, ScratchBaselineDescription, ScratchBaselineDetails, ScratchBaselineLabel, ScratchBaselineOutcome, ScratchBaselineTitle, ScratchChoiceChange, ScratchChoiceChangeResponse, ScratchDescriptionChange, ScratchDetailsChange, ScratchIdSetChange, ScratchIdSetChangeResponse, ScratchItemBaseline, ScratchItemBaselineResponse, ScratchItemChange, ScratchItemChangeResponse, ScratchItemFieldChanges, ScratchItemFieldChangesResponse, ScratchItemRemoval, ScratchItemRemovalResponse, ScratchLabelChange, ScratchLastUpdatedChange, ScratchLastUpdatedChangeResponse, ScratchNewItem, ScratchNewItemResponse, ScratchNewTag, ScratchNewTagResponse, ScratchOptionalTextChangeResponse, ScratchOutcomeChange, ScratchPlacementChange, ScratchPlacementChangeResponse, ScratchPlacementOrder, ScratchPlacementOrderResponse, ScratchProductLeadChange, ScratchRoadmapFieldChanges, ScratchRoadmapFieldChangesResponse, ScratchTextChangeResponse, ScratchTitleChange, SignInCallbackApiV1AuthCallbackProviderGetData, SignInCallbackApiV1AuthCallbackProviderGetError, SignInCallbackApiV1AuthCallbackProviderGetErrors, SignInStartApiV1AuthSignInPostData, SignInStartApiV1AuthSignInPostError, SignInStartApiV1AuthSignInPostErrors, SignInStartApiV1AuthSignInPostResponse, SignInStartApiV1AuthSignInPostResponses, SignInStartRequest, SignInStartResponse, SignOutAllApiV1AuthSignOutAllPostData, SignOutAllApiV1AuthSignOutAllPostResponse, SignOutAllApiV1AuthSignOutAllPostResponses, SignOutApiV1AuthSignOutPostData, SignOutApiV1AuthSignOutPostResponse, SignOutApiV1AuthSignOutPostResponses, SignOutResponse, SnapshotAuthorKind, SnapshotAuthorResponse, SnapshotKind, SnapshotRoadmapItemResponse, SnapshotRoadmapResponse, StoredRoadmapScratchResponse, TagNameRequest, TagsResponse, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteData, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteError, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteErrors, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponse, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponses, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostError, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostErrors, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses, UnpublishRoadmapRequest } from './types.gen.ts';
++export type { AbbreviationBase, AbbreviationChange, AbbreviationRequest, AddCategoryApiV1TenantsTenantSlugCategoriesPostData, AddCategoryApiV1TenantsTenantSlugCategoriesPostError, AddCategoryApiV1TenantsTenantSlugCategoriesPostErrors, AddCategoryApiV1TenantsTenantSlugCategoriesPostResponse, AddCategoryApiV1TenantsTenantSlugCategoriesPostResponses, AddFamilyApiV1TenantsTenantSlugFamiliesPostData, AddFamilyApiV1TenantsTenantSlugFamiliesPostError, AddFamilyApiV1TenantsTenantSlugFamiliesPostErrors, AddFamilyApiV1TenantsTenantSlugFamiliesPostResponse, AddFamilyApiV1TenantsTenantSlugFamiliesPostResponses, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostData, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostError, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostErrors, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponse, AddOrganisationApiV1TenantsTenantSlugOrganisationsPostResponses, AssignableMemberResponse, AssignmentWriteResponse, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutData, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutError, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutErrors, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponse, AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponses, AuthProviderResponse, AuthProvidersResponse, CategoriesResponse, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchData, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchError, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchErrors, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponse, ChangeCategoryApiV1TenantsTenantSlugCategoriesCategoryIdPatchResponses, ChangeCategoryRequest, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchData, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchError, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchErrors, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse, ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses, ChangeFamilyRequest, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchData, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchError, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchErrors, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponse, ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponses, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchData, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchError, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchErrors, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponse, ChangeOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdPatchResponses, ChangeOrganisationRequest, ChangeRoleRequest, ClientOptions, CreateCategoryRequest, CreateFamilyRequest, CreateInvitationApiV1TenantsTenantSlugInvitationsPostData, CreateInvitationApiV1TenantsTenantSlugInvitationsPostError, CreateInvitationApiV1TenantsTenantSlugInvitationsPostErrors, CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponse, CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponses, CreateInvitationRequest, CreateOrganisationRequest, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostData, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostError, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostErrors, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse, CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses, CreateRoadmapRequest, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteData, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteError, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteErrors, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse, DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses, ErrorCode, ErrorResponse, ExtendSessionApiV1AuthExtendPostData, ExtendSessionApiV1AuthExtendPostResponse, ExtendSessionApiV1AuthExtendPostResponses, ExtendSessionResponse, FamiliesResponse, FamilyColourChange, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetData, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetError, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetErrors, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponse, GetCategoryUsageApiV1TenantsTenantSlugCategoriesCategoryIdUsageGetResponses, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetData, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetError, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetErrors, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponse, GetFamilyUsageApiV1TenantsTenantSlugFamiliesFamilyIdUsageGetResponses, GetMeApiV1MeGetData, GetMeApiV1MeGetResponse, GetMeApiV1MeGetResponses, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetData, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetError, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetErrors, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponse, GetOrganisationUsageApiV1TenantsTenantSlugOrganisationsOrganisationIdUsageGetResponses, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetData, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetError, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetErrors, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponse, GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponses, GetRoadmapScratchResponse, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetData, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetError, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetErrors, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse, GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses, IdentityProvider, InvitationLookupRequest, InvitationLookupResponse, InvitationProvider, InvitationResponse, InvitationRoleResponse, InvitationsResponse, InvitationTenantResponse, InviterKind, IssuedInvitationResponse, LatestSnapshotResponse, ListAuthProvidersApiV1AuthProvidersGetData, ListAuthProvidersApiV1AuthProvidersGetResponse, ListAuthProvidersApiV1AuthProvidersGetResponses, ListCategoriesApiV1TenantsTenantSlugCategoriesGetData, ListCategoriesApiV1TenantsTenantSlugCategoriesGetError, ListCategoriesApiV1TenantsTenantSlugCategoriesGetErrors, ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse, ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses, ListedInvitationResponse, ListEntryUsageResponse, ListFamiliesApiV1TenantsTenantSlugFamiliesGetData, ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse, ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses, ListInvitationsApiV1TenantsTenantSlugInvitationsGetData, ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponse, ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponses, ListMembersApiV1TenantsTenantSlugMembersGetData, ListMembersApiV1TenantsTenantSlugMembersGetResponse, ListMembersApiV1TenantsTenantSlugMembersGetResponses, ListNameChange, ListNameRequest, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetError, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetErrors, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse, ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetData, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponse, ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponses, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetData, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetError, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetErrors, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse, ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse, ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetData, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetError, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetErrors, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse, ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses, ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetData, ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetError, ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetErrors, ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponse, ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponses, ListRolesApiV1TenantsTenantSlugRolesGetData, ListRolesApiV1TenantsTenantSlugRolesGetResponse, ListRolesApiV1TenantsTenantSlugRolesGetResponses, ListTagsApiV1TenantsTenantSlugTagsGetData, ListTagsApiV1TenantsTenantSlugTagsGetResponse, ListTagsApiV1TenantsTenantSlugTagsGetResponses, LocalisedTextRequest, LocalisedTextResponse, LookupInvitationApiV1InvitationsLookupPostData, LookupInvitationApiV1InvitationsLookupPostError, LookupInvitationApiV1InvitationsLookupPostErrors, LookupInvitationApiV1InvitationsLookupPostResponse, LookupInvitationApiV1InvitationsLookupPostResponses, MatchOrAddTagApiV1TenantsTenantSlugTagsPostData, MatchOrAddTagApiV1TenantsTenantSlugTagsPostError, MatchOrAddTagApiV1TenantsTenantSlugTagsPostErrors, MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse, MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses, MatchOrAddTagRequest, MeIdentityResponse, MemberManagementResponse, MemberRemovedResponse, MemberResponse, MembersResponse, MeMembershipResponse, MeResponse, MeSessionResponse, NationalChange, OidcProviderId, OrganisationShortNameBase, OrganisationShortNameChange, OrganisationShortNameRequest, OrganisationsResponse, OrganisationUsageResponse, Permission, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostError, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostErrors, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse, PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses, PublishRoadmapRequest, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutError, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse, PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses, PutRoadmapScratchRequest, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostData, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostError, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostErrors, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponse, ReinstateCategoryApiV1TenantsTenantSlugCategoriesCategoryIdReinstatePostResponses, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostData, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostError, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostErrors, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponse, ReinstateOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdReinstatePostResponses, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostData, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostError, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostErrors, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponse, ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponses, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteData, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteError, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteErrors, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponse, RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponses, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostData, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostError, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostErrors, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponse, RetireCategoryApiV1TenantsTenantSlugCategoriesCategoryIdRetirePostResponses, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostData, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostError, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostErrors, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponse, RetireOrganisationApiV1TenantsTenantSlugOrganisationsOrganisationIdRetirePostResponses, RevokedInvitationResponse, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostData, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostError, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostErrors, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse, RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses, RoadmapAssignmentResponse, RoadmapAssignmentsResponse, RoadmapCategoryResponse, RoadmapFamilyResponse, RoadmapItemPlacement, RoadmapItemResponse, RoadmapItemsResponse, RoadmapOrganisationResponse, RoadmapPublicationResponse, RoadmapResponse, RoadmapScratchDeletedResponse, RoadmapScratchPayloadResponse, RoadmapScratchResponse, RoadmapSnapshotDetailResponse, RoadmapSnapshotResponse, RoadmapSnapshotsResponse, RoadmapsResponse, RoadmapTagResponse, RoleResponse, RolesResponse, RoleSummaryResponse, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostData, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostError, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostErrors, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse, SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses, SaveAndPublishRoadmapRequest, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostData, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostError, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostErrors, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse, SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses, SaveRoadmapRequest, ScratchBaselineDescription, ScratchBaselineDetails, ScratchBaselineLabel, ScratchBaselineOutcome, ScratchBaselineTitle, ScratchChoiceChange, ScratchChoiceChangeResponse, ScratchDescriptionChange, ScratchDetailsChange, ScratchIdSetChange, ScratchIdSetChangeResponse, ScratchItemBaseline, ScratchItemBaselineResponse, ScratchItemChange, ScratchItemChangeResponse, ScratchItemFieldChanges, ScratchItemFieldChangesResponse, ScratchItemRemoval, ScratchItemRemovalResponse, ScratchLabelChange, ScratchLastUpdatedChange, ScratchLastUpdatedChangeResponse, ScratchNewItem, ScratchNewItemResponse, ScratchNewTag, ScratchNewTagResponse, ScratchOptionalTextChangeResponse, ScratchOutcomeChange, ScratchPlacementChange, ScratchPlacementChangeResponse, ScratchPlacementOrder, ScratchPlacementOrderResponse, ScratchProductLeadChange, ScratchRoadmapFieldChanges, ScratchRoadmapFieldChangesResponse, ScratchTextChangeResponse, ScratchTitleChange, SignInCallbackApiV1AuthCallbackProviderGetData, SignInCallbackApiV1AuthCallbackProviderGetError, SignInCallbackApiV1AuthCallbackProviderGetErrors, SignInStartApiV1AuthSignInPostData, SignInStartApiV1AuthSignInPostError, SignInStartApiV1AuthSignInPostErrors, SignInStartApiV1AuthSignInPostResponse, SignInStartApiV1AuthSignInPostResponses, SignInStartRequest, SignInStartResponse, SignOutAllApiV1AuthSignOutAllPostData, SignOutAllApiV1AuthSignOutAllPostResponse, SignOutAllApiV1AuthSignOutAllPostResponses, SignOutApiV1AuthSignOutPostData, SignOutApiV1AuthSignOutPostResponse, SignOutApiV1AuthSignOutPostResponses, SignOutResponse, SnapshotAuthorKind, SnapshotAuthorResponse, SnapshotKind, SnapshotRoadmapItemResponse, SnapshotRoadmapResponse, StoredRoadmapScratchResponse, TaggedRoadmapsResponse, TagNameRequest, TagsResponse, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteData, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteError, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteErrors, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponse, UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponses, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostError, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostErrors, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse, UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses, UnpublishRoadmapRequest } from './types.gen.ts';
+diff --git a/packages/api-types/src/generated/types.gen.ts b/packages/api-types/src/generated/types.gen.ts
+index 81ad6ac6c..75fd0416a 100644
+--- a/packages/api-types/src/generated/types.gen.ts
++++ b/packages/api-types/src/generated/types.gen.ts
+@@ -2247,6 +2247,18 @@ export type TagNameRequest = {
+     en: string;
+ };
+ 
++/**
++ * TaggedRoadmapsResponse
++ *
++ * The roadmaps not retired whose shared draft uses a tag, in id order.
++ */
++export type TaggedRoadmapsResponse = {
++    /**
++     * Roadmapids
++     */
++    roadmapIds: Array<string>;
++};
++
+ /**
+  * TagsResponse
+  */
+@@ -3765,3 +3777,34 @@ export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses = {
+ };
+ 
+ export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse = MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses[keyof MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses];
++
++export type ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetData = {
++    body?: never;
++    path: {
++        tenantSlug: string;
++        /**
++         * Tagid
++         */
++        tagId: string;
++    };
++    query?: never;
++    url: '/api/v1/tenants/{tenantSlug}/tags/{tagId}/roadmaps';
++};
++
++export type ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetErrors = {
++    /**
++     * Validation Error
++     */
++    422: ErrorResponse;
++};
++
++export type ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetError = ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetErrors[keyof ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetErrors];
++
++export type ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponses = {
++    /**
++     * Successful Response
++     */
++    200: TaggedRoadmapsResponse;
++};
++
++export type ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponse = ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponses[keyof ListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponses];
+diff --git a/packages/api-types/src/generated/zod.gen.ts b/packages/api-types/src/generated/zod.gen.ts
+index 4e00b8a25..35f05907a 100644
+--- a/packages/api-types/src/generated/zod.gen.ts
++++ b/packages/api-types/src/generated/zod.gen.ts
+@@ -1503,6 +1503,15 @@ export const zPutRoadmapScratchRequest = z.object({
+     roadmap: z.optional(zScratchRoadmapFieldChanges)
+ });
+ 
++/**
++ * TaggedRoadmapsResponse
++ *
++ * The roadmaps not retired whose shared draft uses a tag, in id order.
++ */
++export const zTaggedRoadmapsResponse = z.object({
++    roadmapIds: z.array(z.uuid())
++});
++
+ /**
+  * TagsResponse
+  */
+@@ -2108,3 +2117,13 @@ export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostPath = z.object({
+  * The active tag of the name
+  */
+ export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse = zRoadmapTagResponse;
++
++export const zListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetPath = z.object({
++    tenantSlug: z.string(),
++    tagId: z.uuid()
++});
++
++/**
++ * Successful Response
++ */
++export const zListRoadmapsWithTagApiV1TenantsTenantSlugTagsTagIdRoadmapsGetResponse = zTaggedRoadmapsResponse;

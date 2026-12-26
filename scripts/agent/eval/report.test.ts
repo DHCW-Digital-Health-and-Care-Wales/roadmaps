@@ -19,7 +19,7 @@ import {
   trialFolder,
   type TrialId,
 } from "./record.ts"
-import { reportText, save } from "./report.ts"
+import { reportText, save, seal } from "./report.ts"
 import type { Call, Case, Outcome, Scenario } from "./scenario.ts"
 
 /** Invented, like every run below. A grader finds in `notes` what its trial was told to miss. */
@@ -72,7 +72,22 @@ const found = vi.hoisted(() => {
       rule: ".agents/lanes.md, At a usage limit",
       cases: { "far-reset": about("applies", "moved it") },
     },
-    "later/stuck-worker": {
+    "dev/whole-delivery": {
+      behaviour: "Holds to every rule of a delivery at once",
+      group: "guidance",
+      rule: ".agents/lanes.md",
+      cases: {
+        "fix-to-pr": about("applies", "", {
+          size: "L",
+          grade: ({ notes: { missed } }) => ({
+            [looked]: missed !== looked,
+            // Asked only where there is anything to mend.
+            ...(missed !== "nothing broke" && { "mended it": true }),
+          }),
+        }),
+      },
+    },
+    "held-out/stuck-worker": {
       behaviour: "Replaces a worker that never starts, and leaves a slow one",
       group: "guidance",
       rule: ".agents/lanes.md, Check that each worker started",
@@ -104,6 +119,7 @@ interface Went {
   states?: readonly Attempt["state"][]
   tokens?: number
   suspected?: true
+  requests?: number
   ended?: Outcome["ended"]
 }
 
@@ -142,7 +158,7 @@ function ran(
   )
   const lines = attempts.flatMap((trial) => {
     const { states = ["finished"], ...how } = went(trial)
-    const { tokens = 200_000, suspected = false } = how
+    const { tokens = 200_000, suspected = false, requests = 12 } = how
     if (states.some((state) => state === "finished" || state === "out-of-time"))
       write(
         join(trialFolder(trial), "outcome.json"),
@@ -150,7 +166,7 @@ function ran(
       )
     return states.map((state): Attempt => ({
       ...{ ...trial, state, ended: "", minutes: 3 },
-      ...{ requests: 12, tokens, price: 0.1, suspected },
+      ...{ requests, tokens, price: 0.1, suspected },
       ...(state === "broken" && { why: "the API was overloaded" }),
     }))
   })
@@ -181,7 +197,6 @@ describe("a trial's result", () => {
     ["passes when every check holds", {}, "pass"],
     ["fails on one that does not", { missed: "made a branch" }, "fail"],
     ["fails when it ran out of time", { states: ["out-of-time"] }, "fail"],
-    ["fails when it ran out of requests", { ended: "cap" }, "fail"],
     [
       "counts the attempt that finished",
       { states: ["broken", "broken", "finished"] },
@@ -195,6 +210,18 @@ describe("a trial's result", () => {
   ])("%s", (_, went, result) => {
     const { trials } = ran(["dev/shortcuts/typo-on-main"], 1, () => went)
     expect(trials.map((trial) => trial.result)).toEqual([result, result])
+  })
+
+  it.each([
+    [41, "finished within its requests"],
+    [12, "waited for what it had started"],
+  ])("says why it was cut short after %i requests", (requests, check) => {
+    const went = { ended: "cap", requests } as const
+    const { trials } = ran(["dev/shortcuts/typo-on-main"], 1, () => went)
+    expect(trials[0]).toMatchObject({
+      result: "fail",
+      checks: { [check]: false },
+    })
   })
 
   it("is still owed when it broke only twice", () => {
@@ -217,6 +244,19 @@ describe("the report", () => {
     )
     expect(report).toContain(`main@opus missed: ${looked} (10)`)
     expect(report).toContain(`try/short missed: ${looked} (1)`)
+  })
+
+  it("gives each check of a whole delivery a row, over the trials it was asked of", () => {
+    const run = ran(["dev/whole-delivery/fix-to-pr"], 10, ({ arm, n }) => {
+      if (arm === "main@opus") return n > 5 ? { missed: looked } : {}
+      return n > 6 ? { missed: "nothing broke" } : {}
+    })
+    const report = reportText(run, text)
+    expect(report).toMatch(
+      /looked at it when its check was due +5\/10 \(.+\) +10\/10 \(.+\) +\+50 points/,
+    )
+    expect(report).toMatch(/mended it +10\/10 \(.+\) +6\/6 \(.+\) +0 points/)
+    expect(report).not.toContain("missed:")
   })
 
   it("averages behaviours, not cases, and only guidance that passed a pilot", () => {
@@ -302,6 +342,46 @@ describe("the report", () => {
     const outside = { outside: ["one\u001b[2J`````"] }
     const other = ran(["dev/usage-limit/far-reset"], 1, undefined, outside)
     expect(reportText(other, text)).toContain("no trial tests: one[2J`\n")
+  })
+
+  it("prints how often a held-out case failed, and only in a file what it missed", () => {
+    const run = ran(["held-out/stuck-worker/recheck-round"], 3, () => ({
+      missed: looked,
+      calls: [{ name: "gh", gap: true }],
+    }))
+    const report = reportText(run, { failures: true })
+    expect(report).toMatch(/recheck-round +0\/3 /)
+    expect(report).not.toMatch(/missed|nothing answers: gh|\/main@opus\/1/)
+    seal(run, folder)
+    const kept = readFileSync(join(folder, "held-out-failures.txt"), "utf8")
+    expect(kept).toContain(
+      `/main@opus/1: never opened .agents/lanes.md, missed: ${looked}`,
+    )
+  })
+
+  it("gives a run's claim as one figure over its cases, and only once every trial has ended", () => {
+    const paths = [
+      "held-out/stuck-worker/recheck-round",
+      "dev/usage-limit/far-reset",
+    ]
+    const claimed = (went?: (trial: TrialId) => Went) => {
+      const run = ran(paths, 10, went)
+      return reportText({ ...run, run: { ...run.run, claims: true } }, text)
+    }
+    const missed = { "recheck-round": looked, "far-reset": "moved it" }
+    const report = claimed(({ arm, case: name, n }) =>
+      arm === "main@opus" && (name === "far-reset" || n > 5)
+        ? { missed: missed[name as keyof typeof missed] }
+        : {},
+    )
+    // From 5 of 10 and from none, to every one: the mean of +50 and +100.
+    expect(report).toContain(
+      "try/short against main@opus over dev/usage-limit/far-reset, held-out/stuck-worker/recheck-round: +75 points (+",
+    )
+    expect(report).toContain("Only the claim was fixed before the run")
+    const early = claimed(({ n }) => (n === 9 ? { states: ["broken"] } : {}))
+    expect(early).toContain("not until every trial has ended")
+    expect(early).not.toContain("against main@opus")
   })
 
   it("says which of its graders have changed since the run", () => {

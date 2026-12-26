@@ -8,18 +8,24 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state, t3Text } from "./config.ts"
-import { results } from "./grades.ts"
+import { caseName, results } from "./grades.ts"
 import { score } from "./judge.ts"
-import { type Arm, attemptsIn, type Run, stateOf } from "./record.ts"
-import { reportText, save } from "./report.ts"
-import { carryOut, order, pinsOf, queue, sitInBox } from "./run.ts"
+import {
+  type Arm,
+  attemptsIn,
+  type CaseId,
+  type Run,
+  stateOf,
+} from "./record.ts"
+import { reportText, save, seal } from "./report.ts"
+import { carryOut, order, outdated, pinsOf, queue, sitInBox } from "./run.ts"
 import { drift, rebuildT3Text } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
 import { hash, repository, resolve } from "./workspace.ts"
 
 const USAGE = `pnpm agent:eval check [<behaviour>] [--box | --judge]
-pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|smoke] [--only <behaviour>[/<case>]]...
-                    [--trials <n>] [--parallel <n>] [--seed <n>] [--yes]
+pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--only <behaviour>[/<case>]]...
+                    [--trials <n>] [--parallel <n>] [--seed <n>] [--claim] [--yes]
 pnpm agent:eval run --resume <run> [--yes]
 pnpm agent:eval report <run> [--failures] [--save <slug>]`
 
@@ -34,6 +40,7 @@ const { values, positionals } = parseArgs({
     trials: { type: "string" },
     parallel: { type: "string", default: "6" },
     seed: { type: "string" },
+    claim: { type: "boolean", default: false },
     yes: { type: "boolean" },
     resume: { type: "string" },
     failures: { type: "boolean", default: false },
@@ -55,7 +62,9 @@ async function check() {
   if (stale.length > 0)
     throw new Error(`kits/t3-shape.json is out of date on ${stale.join(", ")}`)
   // CI has no box, so what the others show of one is shown here.
-  const files = values.box ? ["scenarios", "player"] : ["scenarios"]
+  const files = values.box
+    ? ["scenarios", "player", "kits/plays"]
+    : ["scenarios"]
   const tests = files.map((file) => `scripts/agent/eval/${file}.test.ts`)
   const pattern = only ? ["--testNamePattern", `/${only}\\b`] : []
   const box = values.box ? { AGENT_EVAL_IMAGE: await buildImage() } : {}
@@ -89,6 +98,11 @@ async function run() {
   const plan = await (values.resume ? resumed(values.resume) : planned())
   if (!(await isAgreed(plan))) return
   await queue()
+  const old = outdated(plan)
+  if (old.length > 0)
+    console.warn(
+      `Changed while this run waited: ${old.join(", ")}. It plays and grades by the code it began with, but reads patches as they now are. To use the new code, stop it and start another.`,
+    )
   const folder = folderOf(plan.id)
   try {
     await carryOut(plan, folder, await sitInBox(plan))
@@ -144,6 +158,7 @@ async function planned(): Promise<Run> {
     )
   if (new Set(values.arm).size < arms.length)
     throw new Error("To run a text against itself, name it main and main@opus")
+  if (values.claim) await checkClaim(arms, cases)
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
   const started = new Date().toISOString()
   return {
@@ -153,8 +168,28 @@ async function planned(): Promise<Run> {
     parallel,
     arms,
     batches,
+    ...(values.claim && { claims: true }),
     pins: await pinsOf({ arms, batches }),
   }
+}
+
+/** A claim is about two arms, and only on cases that are known to measure their rule. */
+async function checkClaim(arms: readonly Arm[], cases: readonly CaseId[]) {
+  if (arms.length !== 2)
+    throw new Error(
+      "A claim needs two arms: the text as it stands, then the other",
+    )
+  const all = await catalogue()
+  const unfit = cases.filter(({ set, behaviour, case: name }) => {
+    const found = all.find(
+      (one) => one.set === set && one.behaviour === behaviour,
+    )
+    return !found?.scenario.cases[name]?.piloted
+  })
+  if (unfit.length > 0)
+    throw new Error(
+      `Not piloted, so no claim can rest on them: ${unfit.map(caseName).join(", ")}`,
+    )
 }
 
 /** Such as "main@neon". `none` has no guidance. */
@@ -197,6 +232,7 @@ function report() {
   }
   const found = results(folderOf(id))
   console.log(reportText(found, { failures: values.failures }))
+  if (values.failures) seal(found)
   if (values.save) console.log(save(found, values.save))
 }
 

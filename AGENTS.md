@@ -71,7 +71,8 @@ writes_).
   session-start hook already ran it or you are a read-only reviewer or worker in
   a shared checkout.
 - Ask the user questions in plain chat text (numbered when there are several, with your
-  recommended answer marked), never through a structured question tool.
+  recommended answer marked), never through a structured question tool (`ask_user`,
+  `AskUserQuestion`, `ask_question` or your runtime's equivalent).
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.

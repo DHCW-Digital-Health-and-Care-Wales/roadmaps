@@ -156,8 +156,8 @@ Each is a later chore, which takes its ID when it is written:
 - S7: `record-id/new-defect` shows its rule by the least gap that counts, five passes to two, since some
   agents look at the open pull requests without being told. Comparing two wordings of it takes at least
   ten trials each.
-- Antigravity has run six of the cases twice each, all of them right, and no pilot. The check first marked one of
-  the twelve wrong, for an agent that only listed the browser tool, and was mended.
+- Antigravity has run six of the cases three times each, all of them right, and no pilot. The check first marked one of
+  the 18 wrong, for an agent that only listed the browser tool, and was mended.
 - The suite's own tests run with the root's, so `pnpm repo:test` takes half a minute longer for every change.
 
 ### Contract for dependents

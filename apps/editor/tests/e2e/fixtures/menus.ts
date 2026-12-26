@@ -4,11 +4,12 @@ import { animationsDone } from "./layout"
 
 /**
  * Opens the menu `trigger` opens and returns it once it has opened: focus inside and its
- * zoom-in ended. Choose from it by pointer only then. A menu opened from the roadmap's
- * header hangs from the strip pinned at the top once stuck: an item clicked as it still
- * zooms in is not stable, Playwright retries with a scroll of the page, and the menu then
- * catches up with its pinned trigger, off the pointer, before the press ends, so no item
- * is chosen (DEF-055).
+ * zoom-in ended. Choose from it by pointer only then: an item clicked as it still zooms
+ * in is not stable, so Playwright retries with a scroll of the page, and on a busy host
+ * the menu places itself again between press and release, off the pointer, so no item is
+ * chosen. One opened from the roadmap's header catches up with its trigger in the strip
+ * pinned at the top (DEF-055); a card's Move menu, left no room by that scroll, flips to
+ * its trigger's other side.
  */
 export async function openMenu(trigger: Locator): Promise<Locator> {
   await trigger.click()

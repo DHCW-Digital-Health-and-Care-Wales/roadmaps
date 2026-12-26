@@ -1,6 +1,6 @@
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { scrollsSideways } from "../fixtures/layout"
-import { useLanguage } from "../fixtures/look"
+import { switchLanguage, useLanguage } from "../fixtures/look"
 import { INVITATION_TOKEN } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 import { leaveUnsyncedEdit } from "./fixtures/unsynced-edit"
@@ -45,8 +45,7 @@ test("the Welsh unsynced-edits discard dialog passes axe and fits 375px without 
   api.invite()
   await leaveUnsyncedEdit(page)
 
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
   await page.evaluate((token) => {
     window.location.hash = `#/invitations/accept?token=${token}`

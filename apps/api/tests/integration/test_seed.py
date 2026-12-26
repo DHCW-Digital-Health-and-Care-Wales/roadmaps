@@ -186,7 +186,9 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         " JOIN public.change_sets AS cs"
         "   ON cs.tenant_id = sm.tenant_id AND cs.id = sm.change_set_id"
         " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision,"
-        "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, '')",
+        "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, ''),"
+        # An item's links share all of those, so their values settle the order.
+        "   sm.old_value::text, sm.new_value::text",
         {"ids": ["snapshot_id", "published_by_change_set_id", "ended_by_change_set_id"]},
     ).fetchall()
 

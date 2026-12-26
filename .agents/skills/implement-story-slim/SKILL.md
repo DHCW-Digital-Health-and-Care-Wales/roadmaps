@@ -15,9 +15,9 @@ Use `docs/operations/validation-slim.md` for evidence and
 `threat-review-slim` as applicable.
 Weigh the findings, fix the causes and verify the result.
 
-Open the PR following `docs/operations/pull-requests-slim.md`. Leave it for me
-unless I explicitly ask you to monitor or merge it, in which case follow
-`docs/operations/pr-watch-slim.md`.
+Open the PR and follow its CI as `docs/operations/pull-requests-slim.md` sets. Then
+leave it for me unless I explicitly ask you to babysit or merge it, in which case
+follow `docs/operations/pr-watch-slim.md`.
 
 If delivery stalled, needed intervention, exposed a missed issue or CI failure, or
 surfaced a lesson for future runs, follow up separately with `retro-slim`. Stop

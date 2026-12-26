@@ -4,6 +4,8 @@ import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
+import { switchLanguage } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import {
   editStatus,
   main,
@@ -441,8 +443,7 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
 
   // Switch to Welsh (cy) at 375px phone viewport (light theme): 3A1/3A2 cues and two-row
   // phone foot bar with SplitButton stay whole in viewport without horizontal overflow.
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
   await backToTop(page)
   await expect(
@@ -462,10 +463,10 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
   expect(await scrollsSideways(page)).toBe(false)
 
   // Open Welsh SplitButton menu -> 2A2 at 375px without horizontal overflow, then Cancel.
-  await main(page)
-    .getByRole("button", { name: "Rhagor o ddewisiadau cadw" })
-    .click()
-  const cyMenuItem = page.getByRole("menuitem", { name: "Cadw a chyhoeddi…" })
+  const cyMenu = await openMenu(
+    main(page).getByRole("button", { name: "Rhagor o ddewisiadau cadw" }),
+  )
+  const cyMenuItem = cyMenu.getByRole("menuitem", { name: "Cadw a chyhoeddi…" })
   await expect(cyMenuItem).toBeInViewport({ ratio: 1 })
   await cyMenuItem.click()
   const cyStep2 = page.getByRole("dialog", {

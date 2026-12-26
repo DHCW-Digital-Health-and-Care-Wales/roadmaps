@@ -12,8 +12,8 @@ its container holds on Docker's default bridge (CHO-097); `test` holds the cover
 floor only on a run given no pytest arguments, as CI's is. CI's `container-verify` job
 runs `image-smoke`, `image-smoke-stop` and `e2e-image` against real Docker; no CI job
 runs `dev` or `e2e`. The stubs here only log, print a fixed line and return a fixed
-status: the waits and the port check are `tools.readiness`'s, held in
-`test_readiness.py` (CHO-071).
+status, or wait out another stub: the waits and the port check are `tools.readiness`'s,
+held in `test_readiness.py` (CHO-071).
 """
 
 import os
@@ -49,8 +49,10 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     database URL its environment holds, if any. `docker` prints `BRIDGE_ADDRESS`, but
     for `ps`, which prints `STUB_DOCKER_PS`, no container unless set. The `uv` stub's
     `coverage report` fails, as a total under the floor would, unless given
-    `--fail-under=0`; each stub fails a call holding `STUB_<NAME>_FAILS`, when set. The
-    slot registry holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
+    `--fail-under=0`, and its `tools.readiness process` returns once the process it names
+    has ended, so a stub started in the background has logged its call before `api.sh`
+    can stop it (DEF-078). Each stub fails a call holding `STUB_<NAME>_FAILS`, when set.
+    The slot registry holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -87,6 +89,9 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             "uv",
             log_call + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
             "  exit 7\n"
+            "fi\n"
+            'if [[ "$*" =~ tools\\.readiness\\ process\\ ([0-9]+) ]]; then\n'
+            '  while kill -0 "${BASH_REMATCH[1]}" 2>/dev/null; do sleep 0.01; done\n'
             "fi\n" + fails("uv"),
         ),
     ):
@@ -120,6 +125,7 @@ def _run_script(
         text=True,
         env=env,
         check=False,
+        timeout=60,  # a stub left waiting for a process that never ends would hang the suite
     )
 
 
@@ -300,7 +306,8 @@ def test_api_script_serves_on_the_slot_s_ports(
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    # The stubbed wait for the mock passes, and the API's stub returns at once.
+    # The stubbed wait for the mock passes once its stub has ended, and the API's stub
+    # returns at once.
     result = _run_script(script, bin_dir, command, stub_log=stub_log)
 
     assert result.returncode == 0, result.stderr

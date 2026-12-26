@@ -21,7 +21,7 @@
 
 # Inside apps/api/pyproject.toml's `uv_build` range, so uv builds the API's package with
 # its own bundled backend, never one fetched from the index outside the lock.
-FROM ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv
 
 # The editor, built for the API (`VITE_DATA_SOURCE=api`) and served from the root.
 FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS editor

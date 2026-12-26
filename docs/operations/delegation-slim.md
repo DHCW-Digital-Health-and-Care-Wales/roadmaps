@@ -1,8 +1,9 @@
 # Delegate work and independent reviews
 
-Give each worker an outcome, context and scope. Use `.agents/lanes.md` for roles
-and models. Name the slim skill or guide in every brief and handoff, including
-rechecks. Keep one writer per file and a shared handoff for successor sessions.
+Give each worker an outcome, context and scope. Use `.agents/lanes.md` for
+roles, models and the start check. Name the slim skill or guide in every brief and
+handoff, including rechecks. Keep one writer per file and a shared handoff for
+successor sessions.
 
 Get the reviews in `docs/operations/review-lanes-slim.md`. Give fresh, read-only
 reviewers requirements, evidence, fixed base and head, and the copy
@@ -31,5 +32,5 @@ stopped with no run pending, or you've cancelled it: one that reports a failure 
 resume by itself, leaving two writers in one checkout.
 
 Have each worker return the outcome, evidence and open questions. Delivery agents
-hand the PR and its current status back to the coordinating session, which owns any
-monitoring or merge I requested.
+hand the PR and its status back to the coordinating session, which follows CI and
+babysits or merges if I asked.

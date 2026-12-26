@@ -21,20 +21,20 @@ The delivery child owns `.agents/skills/implement-story/SKILL.md` steps 1–4
 (implement, verify, spawn fresh independent reviewer grandchildren per
 `.agents/skills/implement-story/references/delegation.md`, fix findings, open
 and link the PR, and mark its handoff record as handed back). The top-level
-orchestrator owns everything after (reporting the PR, any authorized PR
-monitoring/merge per `.agents/skills/implement-story/references/pr-watch.md`,
-and the per-item and orchestration retro checks); children never watch PRs or
-launch successor sessions, and end their report with
+orchestrator owns everything after (following its CI, reporting the PR, any
+authorized babysitting/merge per
+`.agents/skills/implement-story/references/pr-watch.md`, and the per-item and
+orchestration retro checks); children never watch PRs or launch successor sessions, and end their report with
 `PR <full URL>, head <SHA>, checks and reviews <state>` when a PR exists.
 
 Carry into `brief-common.md` "Use the full workflow" (so delegated sessions and
 handoffs stay on the full workflow rather than the slim default), the runtime's
-delegation facts (no inherited
-conversation, reviewers under `.agents/roles/shared-checkout.md`, async
-notifications vs foreground waits, no parent polling) and require a current
-handoff at `<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions,
-reviewer IDs/heads, verification, PR URL/head and remaining work). Fix workers
-and retrospective children follow the same ownership boundary and usage rules
+delegation facts (no inherited conversation, reviewers under
+`.agents/roles/shared-checkout.md`, async notifications vs foreground waits, no
+parent polling beyond the start check) and require a current handoff at
+`<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions, reviewer
+IDs/heads, verification, PR URL/head and remaining work). Fix workers and
+retrospective children follow the same ownership boundary and usage rules
 (`run-summary.md`).
 
 ## Task
@@ -95,7 +95,7 @@ Carry forward what earlier items learned, for example:
   `.agents/skills/implement-story/references/pr-watch.md`).
 - **New defects**: record each problem found outside the named items,
   pre-existing ones included, as a `Needs triage` record under
-  `docs/backlog/defects/`, link it from the owning epic's `## Defects`
+  `docs/backlog/defects/`, name the owning epic in its Epic field
   (`docs/AGENTS.md`) and name it in the report by its ID. Fix none outside
   the named items.
 - **Attribution**: each agent ends its commits, PRs and comments with the
@@ -108,7 +108,7 @@ Carry forward what earlier items learned, for example:
 
 The delivery child owns reading, implementation, verification, its review
 rounds/fixes and PR-open stages, ending with its handoff. The top-level orchestrator
-owns the PR-ready report and, when authorized, CI wait, PR comments and
+owns the CI wait, the PR-ready report and, when authorized, PR comments and
 merge, plus the retrospective stages. A fix worker logs its assigned
 investigation/fix, checks, reviews and push; the parent merges that evidence
 into the run record after completion. Each stage has one writer.
@@ -124,8 +124,8 @@ lane, model, session, cost, findings by severity), `review-fixes`, `pr` (URL),
 `retro-pr` (URL), `retro-merge` (SHA), `handoff` (the delivery agent's last
 line, naming its handoff record) and `report`, plus `owner-question` at any
 stage, logged as a `note` when a decision only the owner can make appears.
-Stages a policy skips (`ci-wait` and `merge` on an unmerged run; `retro-merge`
-unless the user included retro PRs in merging) get no lines; a skipped retro
+Stages a policy skips (`comments` unless babysat, `merge` on an unmerged run,
+`retro-merge` unless the user included retro PRs in merging) get no lines; a skipped retro
 logs `retro done skipped (no triggers observed)`.
 As soon as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the
 root of the checkout (`.agents/skills/implement-story/references/screenshots.md`),
@@ -146,8 +146,8 @@ with the item's ID, full title and a 2–3 sentence summary of the work:
 - the outcome, PR URLs, merge SHAs where merged, and the default branch's
   final state;
 - what was delivered, departures, follow-ups and new defects;
-- a stage-timings table computed from its progress-log timestamps and, where
-  the PR was babysat, the total CI wait and the number of fix pushes;
+- a stage-timings table computed from its progress-log timestamps, with the
+  total CI wait and the number of fix pushes;
 - every reviewer session: purpose, model actually run, duration and cost;
 - review findings by severity: fixed, excepted, and caught later by CI or
   bots;

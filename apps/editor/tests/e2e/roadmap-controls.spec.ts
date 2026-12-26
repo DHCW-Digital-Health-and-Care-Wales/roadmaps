@@ -19,6 +19,7 @@ import {
   scrollsSideways,
 } from "./fixtures/layout"
 import { focusColours, indicatorOf, type Language } from "./fixtures/look"
+import { chooseFromMenu } from "./fixtures/moved-items"
 import {
   focusClearOfBars,
   jumpFromMenu,
@@ -145,10 +146,7 @@ test("counts a change made far down the page at once, focus following the card c
   await scrollToMiddle(page, "Later")
   const main = page.getByRole("main")
 
-  await main
-    .getByRole("button", { name: "Move Planned work 3", exact: true })
-    .click()
-  await page.getByRole("menuitem", { name: "Next" }).click()
+  await chooseFromMenu(page, "Planned work 3", "Next")
 
   await expect(main.getByText("1 unpublished change")).toBeInViewport()
   await expect(

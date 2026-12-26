@@ -127,15 +127,17 @@ async function recheck(deps: LeadWriteDeps, bound: Bound) {
 
 /**
  * Re-reads the tenant's assignments and roadmaps and returns only data updated by this
- * read (never stale pre-read cache entries, STY-198 S3).
+ * read (never stale pre-read cache entries, STY-198 S3), told by each entry's update
+ * count: its time is the device's clock, which can stand still or step back between two
+ * reads (DEF-074).
  */
 async function readAgainFresh(deps: LeadWriteDeps, bound: Bound) {
   const { client } = deps
   const assignmentsKey = assignmentKeysFor(bound.tenantSlug)
   const listKey = roadmapKeysFor(bound.tenantSlug).list()
   const beforeAssignments =
-    client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0
-  const beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
+    client.getQueryState(assignmentsKey)?.dataUpdateCount ?? 0
+  const beforeList = client.getQueryState(listKey)?.dataUpdateCount ?? 0
   await readAgain(deps, bound)
   if (bound.scope.letGo()) return { letGo: true as const }
   const assignmentsState =
@@ -145,11 +147,11 @@ async function readAgainFresh(deps: LeadWriteDeps, bound: Bound) {
     letGo: false as const,
     assignments:
       assignmentsState?.data !== undefined &&
-      assignmentsState.dataUpdatedAt > beforeAssignments
+      assignmentsState.dataUpdateCount > beforeAssignments
         ? assignmentsState.data
         : undefined,
     roadmap:
-      listState?.data !== undefined && listState.dataUpdatedAt > beforeList
+      listState?.data !== undefined && listState.dataUpdateCount > beforeList
         ? listState.data.find((each) => each.id === bound.roadmap.id)
         : undefined,
   }

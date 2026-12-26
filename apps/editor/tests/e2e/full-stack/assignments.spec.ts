@@ -1,3 +1,4 @@
+import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { addItem } from "../fixtures/form-dialogs"
 import {
   assignLead,
@@ -8,14 +9,7 @@ import {
 } from "./fixtures/assigned-leads"
 import { main } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
-import {
-  CARYS,
-  DAFYDD,
-  IWAN,
-  accountTrigger,
-  expect,
-  test,
-} from "./fixtures/test"
+import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 
 // STY-168 D12: each kind of assignment write round trips through the real API from the
 // `Assigned leads` panel, in Cwm Aur, on a roadmap each test adds for itself.
@@ -46,8 +40,7 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
     main(otherPage).getByText(/Saved privately · \d{2}:\d{2}/),
   ).toBeVisible()
 
-  await accountTrigger(page).click()
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await chooseFromAccountMenu(page, "Sign out")
   await openRoadmapAs(page, IWAN, added)
   const panel = await openAssignedLeads(page)
   await unassignLead(page, panel, "Dafydd Owen")

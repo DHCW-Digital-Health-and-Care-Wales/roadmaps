@@ -8,6 +8,7 @@ import { expectNoAxeViolations } from "../fixtures/axe"
 import { openEditItemDialog } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import {
   BETHAN,
   CARYS,
@@ -555,8 +556,10 @@ for (const theme of THEMES) {
       await expect(
         main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
       ).toBeVisible()
-      await main.getByRole("button", { name: "More", exact: true }).click()
-      await page.getByRole("menuitem", { name: "Assigned leads (2)" }).click()
+      const more = await openMenu(
+        main.getByRole("button", { name: "More", exact: true }),
+      )
+      await more.getByRole("menuitem", { name: "Assigned leads (2)" }).click()
       const panel = page.getByRole("dialog", { name: "Assigned leads" })
       await expect(
         panel.getByText("Every product lead is already assigned."),
@@ -922,8 +925,10 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
       const dialog = page.getByRole("dialog")
 
-      await main.getByRole("button", { name: "More", exact: true }).click()
-      await page.getByRole("menuitem", { name: "Edit product details" }).click()
+      const more = await openMenu(
+        main.getByRole("button", { name: "More", exact: true }),
+      )
+      await more.getByRole("menuitem", { name: "Edit product details" }).click()
       await expect(
         dialog.getByRole("combobox", { name: "Category" }),
       ).toHaveAccessibleDescription(/^This category is retired\./)
@@ -988,8 +993,10 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
-      await main.getByRole("button", { name: "More", exact: true }).click()
-      await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+      const more = await openMenu(
+        main.getByRole("button", { name: "More", exact: true }),
+      )
+      await more.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
       const unpublishDialog = page.getByRole("dialog", {
         name: "Unpublish NHS Wales App?",
       })

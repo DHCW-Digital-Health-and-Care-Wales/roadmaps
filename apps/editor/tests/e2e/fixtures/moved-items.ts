@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
 import type { Language } from "./look"
+import { openMenu } from "./menus"
 import { connect } from "./test"
 
 // A roadmap's items as EPC-018 moves them: each with its Move menu, in Cards or the
@@ -51,9 +52,9 @@ export async function chooseFromMenu(
   choice: string,
   language: Language = "en",
 ): Promise<void> {
-  await moveButton(page, title, language).click()
-  await page.getByRole("menuitem", { name: choice, exact: true }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
+  const menu = await openMenu(moveButton(page, title, language))
+  await menu.getByRole("menuitem", { name: choice, exact: true }).click()
+  await expect(menu).toBeHidden()
 }
 
 /** Switches the items to the compact view, by the control the viewport's width shows. */

@@ -8,7 +8,7 @@
 - **Depends on**:
   [STY-257](../_archive/EPC-023-hosting-and-infrastructure-security/STY-257-reusable-edge-module-https-lb-dns01-tls-cloud-armor-cdn-and-restricted-logs.md) (hard),
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
-  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
+  `STY-261` (hard for the
   live half)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
   operators, §STY-102 amendments, §STY-104 / STY-259, §STY-260 / STY-270 & §STY-269
@@ -175,7 +175,7 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   its sink and `_Default` exclusion as separate expressions for this).
 - **D5** (owner, 2026-12-24, grilling R1–R2, with Opus): lock `audit-logs` at 730 days with
   project lien after 30-day proof (accepting any `RunJob` `--email` capture ahead of
-  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)'s `prod` DPIA;
+  `CHO-149`'s `prod` DPIA;
   Phase 1 `TM-58` unchanged); keep `request-logs` 30d unlocked, 6-hourly 1d/30d/90d purges,
   and logs alone across `STY-269`'s reset (no open incident).
 - **D6** (owner, 2026-12-24, grilling R1–R2, with Opus): run `roadmaps-purge-operator-outputs`
@@ -221,5 +221,5 @@ Audited at `c57c05868`:
 - Alert recipients, missed-run/destroyed-output alert policies and the wider alert set
   (`STY-268`).
 - Formal Phase 1 DPIA sign-off for `prod` go-live
-  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) and
+  (`CHO-149`) and
   zero-membership person retention (`EPC-028`).

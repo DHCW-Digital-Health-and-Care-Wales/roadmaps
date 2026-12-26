@@ -8,8 +8,8 @@
 #
 # The repository is public, so the issue holds public advisory IDs and nothing about
 # where they were found. Only an issue GitHub Actions opened counts, since anyone may
-# open one with the same title. GITHUB_REPOSITORY names the repository, and GH_TOKEN
-# needs `issues: write`.
+# open one with the same title. GITHUB_SHA names the scanned commit in GITHUB_REPOSITORY.
+# GH_TOKEN needs `contents: read` and `issues: write`.
 set -euo pipefail
 
 TITLE="Dependency audit: known vulnerabilities to answer"
@@ -24,6 +24,14 @@ found="$(tr -s '[:space:]' '\n' | sed '/^$/d' | sort -u)"
 if [ -n "$found" ] && grep -qvxE "$ID" <<< "$found"; then
   echo "report-advisories.sh: refusing input that is no advisory ID" >&2
   exit 1
+fi
+
+# Check inside the workflow's concurrency group, before even a clean run can close
+# the issue. A queued audit may have been overtaken by a newer push.
+main="$(gh api "repos/$repo/git/ref/heads/main" | jq -er '.object.sha | strings | select(length > 0)')"
+if [ "$main" != "${GITHUB_SHA:?}" ]; then
+  echo "Skipping report: main has moved since this audit started."
+  exit 0
 fi
 
 list() { awk '{ print "- " $0 }' <<< "$1"; }
@@ -42,16 +50,6 @@ issue="$(gh api --method GET --paginate --slurp "$issues" \
   -f 'creator=github-actions[bot]' -f state=all -f per_page=100 |
   jq --arg title "$TITLE" 'add // [] | map(select(.title == $title and .user.login == "github-actions[bot]" and .pull_request == null)) | max_by(.number) // empty')"
 
-if [ -z "$issue" ]; then
-  if [ -z "$found" ]; then
-    echo "Nothing found, and no issue to update."
-    exit 0
-  fi
-  owner="$(awk '$1 == "*" { sub("@", "", $2); print $2 }' "$root/.github/CODEOWNERS")"
-  gh api "$issues" -f title="$TITLE" -f body="$(body)" -f "assignees[]=$owner" --jq '"Opened \(.html_url)"'
-  exit 0
-fi
-
 number="$(jq .number <<< "$issue")"
 state="$(jq -r .state <<< "$issue")"
 
@@ -59,9 +57,32 @@ if [ -z "$found" ]; then
   if [ "$state" = open ]; then
     gh api --method PATCH "$issues/$number" -f state=closed -f state_reason=completed --jq '"Closed \(.html_url)"'
   else
-    echo "Nothing found, and issue $number is closed."
+    echo "Nothing found, and no open issue to close."
   fi
   exit 0
+fi
+
+# GitHub can accept a write while silently dropping the assignment. Check its
+# response and repair an existing issue before relying on comments to notify.
+owner="$(awk '$1 == "*" { sub("@", "", $2); print $2 }' "$root/.github/CODEOWNERS")"
+has_owner() {
+  jq -es --arg owner "$owner" '
+    any(.[].assignees[]; (.login | ascii_downcase) == ($owner | ascii_downcase))
+  ' <<< "$1" > /dev/null
+}
+
+if ! has_owner "$issue"; then
+  if [ -z "$issue" ]; then
+    assigned="$(gh api "$issues" -f title="$TITLE" -f body="$(body)" -f "assignees[]=$owner")"
+  else
+    assigned="$(gh api "$issues/$number/assignees" -f "assignees[]=$owner")"
+  fi
+  if ! has_owner "$assigned"; then
+    echo "FAILED: GitHub did not assign the audit issue to $owner" >&2
+    exit 1
+  fi
+  echo "Assigned the audit issue to $owner."
+  [ -n "$issue" ] || exit 0
 fi
 
 listed=

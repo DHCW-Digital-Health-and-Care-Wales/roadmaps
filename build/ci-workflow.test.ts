@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs"
-import { join, matchesGlob } from "node:path"
+import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
-import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
+import { ROOT } from "./markdown-helpers.ts"
 
 /**
  * main's ruleset requires one check, CI result, which passes unless a job it needs
@@ -32,6 +32,7 @@ interface Step {
   "continue-on-error"?: boolean | string
 }
 interface Job {
+  concurrency?: unknown
   name?: string
   needs?: string | string[]
   if?: string
@@ -44,6 +45,7 @@ interface Job {
   "continue-on-error"?: boolean | string
 }
 interface Workflow {
+  concurrency?: unknown
   on: Record<string, unknown>
   defaults?: Defaults
   env?: Record<string, string>
@@ -421,48 +423,30 @@ describe("the images' Trivy scan", () => {
   })
 })
 
-/**
- * The audit passes whatever it finds, so a finding that never reached the report job, or
- * a lockfile whose change no longer ran it, would go unnoticed.
- */
 describe("dependency-audit.yml", () => {
-  it("runs daily, and on a push to main that changes what it audits or runs", () => {
-    const { schedule, push } = audit.on as {
-      schedule: unknown
-      push: { branches: string[]; paths: string[] }
-    }
-    expect(schedule).toEqual([
+  it("scans daily and on every push to main, including source-only merges", () => {
+    expect(audit.on.schedule).toEqual([
       { cron: expect.stringMatching(/^\d+ \d+ \* \* \*$/) as string },
     ])
-    expect(push.branches).toEqual(["main"])
-
-    const scripts = Object.values(audit.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .flatMap((step) => step.run?.match(/scripts\/\S+\.sh/g) ?? [])
-    const inputs = [
-      ...listRepositoryFiles().filter((path) =>
-        /(?:^|\/)(?:[^/]*[-.]lock(?:\.ya?ml|\.json)?|[^/]*Dockerfile[^/]*|\.dockerignore)$/.test(
-          path,
-        ),
-      ),
-      ...scripts,
-      "scripts/ci/pinned-tools.sh",
-      "osv-scanner.toml",
-      ".trivyignore.yaml",
-      ".github/workflows/dependency-audit.yml",
-    ]
-    expect(
-      inputs.filter(
-        (path) => !push.paths.some((glob) => matchesGlob(path, glob)),
-      ),
-    ).toEqual([])
+    expect(audit.on.push).toEqual({ branches: ["main"] })
+    expect(audit.on.workflow_dispatch).toBeDefined()
+    expect(audit.concurrency).toEqual({
+      group: "${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}",
+      "cancel-in-progress": false,
+    })
   })
 
   it("reports what every scan of main found", () => {
     const { report, ...scans } = audit.jobs
     expect([report?.needs].flat().sort()).toEqual(Object.keys(scans).sort())
-    // GitHub's implicit success(): a scan that could not run reports nothing.
-    expect(report?.if).toBe("github.ref == 'refs/heads/main'")
+    expect(report?.concurrency).toEqual({
+      group: "dependency-audit-report",
+      "cancel-in-progress": false,
+    })
+    // A retry may reuse older results. Implicit success() also requires both scans.
+    expect(report?.if).toBe(
+      "github.ref == 'refs/heads/main' && github.run_attempt == '1'",
+    )
 
     const step = report?.steps?.find((each) =>
       each.run?.includes("scripts/ci/report-advisories.sh"),

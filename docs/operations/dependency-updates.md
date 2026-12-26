@@ -6,7 +6,7 @@ requests.
 ## Answer an audit finding
 
 The **Dependency audit** (`.github/workflows/dependency-audit.yml`) checks every lockfile
-and both images daily, and lists what it finds by public advisory ID on one issue,
+and both images daily and on every push to `main`. It lists public advisory IDs on one issue,
 _Dependency audit: known vulnerabilities to answer_. Answer each on the day it appears:
 
 1. Find where it is. The audit's latest run names the package, as `scripts/ci/osv-scan.sh`
@@ -44,9 +44,13 @@ A pull request's image scan is answered the same way. Pushing the fix or the ent
 never close it by hand. The repository is public: keep an account of how a finding could be
 used against us out of the issue, the entry and the pull request.
 
-The audit's run fails only when it could not scan, or when it found a secret in an image.
-Clear a failed run the same day too: until then the issue gains no new finding from either
-scan.
+A scan failure or a secret in an image stops both scans from reporting. A reporting error
+also fails the run, including when GitHub does not confirm the code owner's assignment.
+The next fresh audit restores a missing assignment even if the findings are unchanged.
+
+Clear a failure the same day. In **Actions → Dependency audit**, select **Run workflow**
+on `main`. Only a fresh run at the current commit updates the issue. **Re-run jobs** can
+reuse older results, so retries skip reporting.
 
 ## Land Dependabot's pull requests
 

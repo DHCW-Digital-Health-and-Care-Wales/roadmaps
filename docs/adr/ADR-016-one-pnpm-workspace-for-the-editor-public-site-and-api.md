@@ -51,7 +51,7 @@ _Synced through: Dependency upkeep amendments; sections below are authoritative 
   plus fail-closed `image-deps` Trivy scans (`trivy-scan.sh`, image-changing PR/manual
   runs only); pushes to `main` and manual runs otherwise run all jobs.
   `dependency-audit.yml` runs OSV lockfile and Trivy production/`dev`-tools image scans
-  daily, and on `main` pushes that change what they read, outside _CI result_; findings go
+  daily and on every push to `main`, outside _CI result_. Findings go
   on one public issue as advisory IDs alone and fail no run (_CI_, _STY-087_, _CHO-031_,
   _STY-092_, _CHO-070_, _STY-158_, _Dependency upkeep amendments_).
 - **Guides and E2E**: root `AGENTS.md` holds cross-repo rules and area routing; shared
@@ -331,17 +331,15 @@ From the owner's review of where agents lost time (2026-12-25). These replace wh
 audit runs and how it reports in the CHO-031 and CHO-070 amendments; it stays a workflow
 of its own, outside _CI result_, that holds back no merge or deploy.
 
-- **`dependency-audit.yml` runs daily**, and on a push to `main` that changes a lockfile,
-  an image's Dockerfile or the audit's own inputs. Most vulnerabilities are disclosed with
-  no change here, so a daily run finds them sooner than a weekly one, and running it on
-  every push only repeated the same result. A merge that changes only source therefore has
-  its image first scanned by the next daily run, no longer on merge as CHO-070 had it.
-  Such a merge can add a secret but no vulnerable package, and GitHub's secret scanning and
-  push protection look for secrets before then.
-- **A finding goes on one issue assigned to the code owner, and fails no run.** A new
-  advisory adds one comment; one already listed says nothing more; an empty list closes
-  the issue. A failed run means the audit could not scan, or found a secret in an image. It
-  leaves the issue as it was, so a scan that did not look never clears a finding.
+- **`dependency-audit.yml` runs daily and on every push to `main`.** The daily run catches
+  new disclosures sooner. The push run keeps image secret scanning on source-only merges.
+- **One public issue lists the findings.** The report checks that GitHub assigned the code
+  owner, restores a missing assignment and fails if it cannot confirm it. A new advisory
+  adds one comment. An empty list closes the issue. A secret or a failed scan prevents
+  either scan from updating the issue.
+- **Only a fresh run on the current `main` commit reports.** Reporting jobs run one at a
+  time and check the commit before writing. A retry can reuse old scan results, so it
+  skips reporting. Start a new manual run on `main` to refresh the issue.
 - **The issue names public advisory IDs only**, never a package, path or analysis, since
   the repository is public. That tells a reader no more than scanning the public lockfiles
   would. GitHub's private alerts were the alternative: Dependabot's do not cover the

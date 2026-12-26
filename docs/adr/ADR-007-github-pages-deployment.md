@@ -49,7 +49,7 @@ _Synced through: CHO-080 amendment, Precise classification amendment, Dependency
   from `.nvmrc` (Active LTS 26+, enforced by root `engines`), and pnpm
   `minimumReleaseAge` (one week, frozen installs included). Dependency review gates PRs
   and manual runs via `ci-result`; `dependency-audit.yml` runs OSV-Scanner daily and on
-  `main` pushes that change its inputs, outside `ci-result`. `container-verify`
+  every push to `main`, outside `ci-result`. `container-verify`
   Trivy-scans production/`dev` images only on PRs or manual runs that can change them, so
   `dependency-audit.yml` reports `main` image findings on its issue instead of blocking
   deploys (_STY-008_, _STY-097_, _CHO-031_, _CHO-070_, _Dependency audit amendment_).
@@ -244,9 +244,9 @@ _Synced through: CHO-080 amendment, Precise classification amendment, Dependency
 
 ### Dependency audit amendment
 
-- **The dependency audit runs daily and reports on an issue** (ADR-016's Dependency upkeep
-  amendments, 2026-12-25), over weekly and on each push to `main` with a failed run for
-  each finding. It still holds back no deploy.
+- **The dependency audit runs daily and on every push to `main`.** It reports findings
+  on one issue (ADR-016's Dependency upkeep amendments, 2026-12-25). It still holds
+  back no deploy.
 
 ## Consequences
 

@@ -27,6 +27,7 @@ interface Issue {
   title?: string
   state: "open" | "closed"
   body: string
+  assignees?: { login: string }[]
   login?: string
 }
 
@@ -36,12 +37,17 @@ interface Write {
   fields: Record<string, string>
 }
 
-async function report(found: string, issues: Issue[] = []): Promise<Write[]> {
+async function report(
+  found: string,
+  issues: Issue[] = [],
+  expectedCode = 0,
+): Promise<Write[]> {
   writeFileSync(
     join(s.dir, "issues.json"),
     JSON.stringify(
       issues.map(
         ({ login = "github-actions[bot]", title = TITLE, ...rest }) => ({
+          assignees: [{ login: "collisdigital" }],
           ...rest,
           title,
           user: { login },
@@ -54,7 +60,7 @@ async function report(found: string, issues: Issue[] = []): Promise<Write[]> {
     env: { ...s.env, GITHUB_REPOSITORY: "owner/repo" },
     input: found,
   })
-  expect(result, result.stderr).toMatchObject({ code: 0 })
+  expect(result, result.stderr).toMatchObject({ code: expectedCode })
   if (!existsSync(writes)) return []
   return readFileSync(writes, "utf8")
     .trim()
@@ -85,12 +91,19 @@ const listed = (text = ""): string[] =>
 beforeEach(() => {
   s = makeScratch("report-advisories-")
   writes = join(s.dir, "writes")
+  s.env.GITHUB_SHA = "current"
+  s.env.MAIN_SHA = "current"
+  s.env.ASSIGNED_TO = "collisdigital"
   writeStub(
     s.bin,
     "gh",
     `case "$*" in
+  *"repos/owner/repo/git/ref/heads/main"*) jq -n --arg sha "$MAIN_SHA" '{object: {sha: $sha}}' ;;
   *"--method GET"*) jq '[.]' "${s.dir}/issues.json" ;;
-  *) jq -cn '$ARGS.positional' --args -- "$@" >> "${writes}" ;;
+  *)
+    jq -cn '$ARGS.positional' --args -- "$@" >> "${writes}"
+    jq -n --arg owner "$ASSIGNED_TO" '{assignees: [{login: $owner}]}'
+    ;;
 esac
 `,
   )
@@ -116,6 +129,42 @@ describe("report-advisories.sh", () => {
       "GHSA-aaaa-bbbb-cccc",
     ])
   })
+
+  it.each(["", "CVE-2026-2"])(
+    "leaves newer findings intact when an older commit reports %j",
+    async (found) => {
+      s.env.GITHUB_SHA = "older"
+      expect(
+        await report(found, [
+          { number: 7, state: "open", body: "- CVE-2026-1" },
+        ]),
+      ).toEqual([])
+    },
+  )
+
+  const unassigned: Issue = {
+    number: 7,
+    state: "open",
+    body: "- CVE-2026-1",
+    assignees: [],
+  }
+
+  it("restores the owner even when the list has not changed", async () => {
+    expect(await report("CVE-2026-1", [unassigned])).toEqual([
+      { path: "/7/assignees", fields: { "assignees[]": "collisdigital" } },
+    ])
+  })
+
+  it.each([
+    ["creating", []],
+    ["repairing", [unassigned]],
+  ] as const)(
+    "fails when GitHub silently omits the owner while %s the issue",
+    async (_, issues) => {
+      s.env.ASSIGNED_TO = "someone-else"
+      await report("CVE-2026-1", [...issues], 1)
+    },
+  )
 
   it.each([
     ["an advisory it already lists", "CVE-2026-1", "open"],

@@ -50,7 +50,7 @@ changes ──┤                            │
   vulnerability disclosed later in a merged dependency is found by the daily
   **Dependency audit** (`.github/workflows/dependency-audit.yml`), an OSV-Scanner run
   over every lockfile and a Trivy scan of the production and `dev` tools images, also
-  on a push to `main` that changes either; it is outside the gate, so a finding goes on
+  on every push to `main`; it is outside the gate, so a finding goes on
   an issue and blocks no merge or deploy
   ([how to answer one](dependency-updates.md#answer-an-audit-finding)).
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published

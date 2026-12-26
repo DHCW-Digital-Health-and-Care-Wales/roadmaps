@@ -1,12 +1,10 @@
 # Audits every lockfile the repository holds against the OSV database, and the
-# production and `dev` tools images with Trivy, daily and when a push to main changes what
-# they are built from or what the audit reads, so a vulnerability disclosed in a dependency
-# or image already merged is found; a pull request's new dependencies are dependency
-# review's, and its image changes the Trivy scan's, in ci.yml. A workflow of its own,
-# outside CI result (ADR-016, Dependency upkeep amendments): a finding goes on one issue
-# and fails nothing, so it notifies once, blocks no merge and holds back no deploy. A
-# failed run means the audit could not look, or found a secret in an image. The runbook,
-# docs/operations/dependency-updates.md, says how to answer a finding.
+# production and `dev` tools images with Trivy, daily and on every push to main. This
+# covers source-only merges and vulnerabilities disclosed after a merge. On pull
+# requests, ci.yml checks new dependencies and scans image changes with Trivy.
+# This audit runs outside CI result (ADR-016, Dependency upkeep amendments).
+# Vulnerabilities go on one issue. A secret or a scan or reporting error fails
+# the run. See docs/operations/dependency-updates.md.
 name: Dependency audit
 
 on:
@@ -14,28 +12,15 @@ on:
     - cron: "23 6 * * *" # daily, 06:23 UTC
   push:
     branches: [main]
-    # build/ci-workflow.test.ts holds this list to the repository's files.
-    paths:
-      - "**/pnpm-lock.yaml"
-      - "**/uv.lock"
-      - "**/*Dockerfile*"
-      - "**/.dockerignore"
-      - osv-scanner.toml
-      - .trivyignore.yaml
-      - scripts/ci/osv-scan.sh
-      - scripts/ci/pinned-tools.sh
-      - scripts/ci/report-advisories.sh
-      - scripts/container/trivy-scan.sh
-      - .github/workflows/dependency-audit.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Never cancelled part-way, so two runs never report at once and none stops between
-# telling the owner and updating the issue.
+# A manual and a scheduled scan of the same commit must not finish out of order.
+# Separate commits can scan in parallel, so a busy main never displaces a push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -88,12 +73,16 @@ jobs:
           advisories="$(paste -sd ' ' "${RUNNER_TEMP}/advisories")"
           echo "advisories=${advisories}" >> "${GITHUB_OUTPUT}"
 
-  # Runs only once both scans have looked, so it never takes a finding off the list
-  # because a scan failed. It handles nothing but their IDs, and alone may write.
+  # Both scans must succeed. A retry can reuse old job outputs even on the same
+  # commit. Start a fresh manual run to update the issue after a failure.
   report:
     name: Report findings
+    # Let every push scan, but only one job at a time compare and update the issue.
+    concurrency:
+      group: dependency-audit-report
+      cancel-in-progress: false
     needs: [osv-scanner, trivy]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

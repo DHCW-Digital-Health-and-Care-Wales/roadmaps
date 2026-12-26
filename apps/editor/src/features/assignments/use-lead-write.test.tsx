@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
-import { expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 
 import type { Lead } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
@@ -44,6 +44,11 @@ const roadmap = createTestRoadmap("producta", "Product A roadmap", {
 })
 const assignments = assignmentKeysFor("dhcw")
 const roadmaps = roadmapKeysFor("dhcw")
+
+beforeEach(() => {
+  // A clock that never moves: whether a read is fresh mustn't depend on it (DEF-074).
+  vi.useFakeTimers({ toFake: ["Date"] })
+})
 
 function setup(
   overrides: Partial<
@@ -324,9 +329,7 @@ it("checks the session before reading whether the person's own unassignment land
     ({ queryKey } = {}) => {
       expect(authClient.refreshSession).toHaveBeenCalledOnce()
       if (queryKey?.includes("roadmap-assignments"))
-        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
-          updatedAt: Date.now() + 10,
-        })
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]))
       return Promise.resolve()
     },
   )
@@ -654,18 +657,9 @@ it("follows the re-read roadmap list when a stale Admin session was demoted befo
   vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
     ({ queryKey } = {}) => {
       if (queryKey?.includes("list")) {
-        queryClient.setQueryData(
-          roadmaps.list(),
-          [
-            {
-              ...roadmap,
-              canEdit: false,
-              canPublish: false,
-              hasScratch: false,
-            },
-          ],
-          { updatedAt: Date.now() + 10 },
-        )
+        queryClient.setQueryData(roadmaps.list(), [
+          { ...roadmap, canEdit: false, canPublish: false, hasScratch: false },
+        ])
       }
       return Promise.resolve()
     },
@@ -728,9 +722,7 @@ it("follows the re-read roadmap list when a stale Product Lead session was promo
   vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
     ({ queryKey } = {}) => {
       if (queryKey?.includes("list")) {
-        queryClient.setQueryData(roadmaps.list(), [kept], {
-          updatedAt: Date.now() + 10,
-        })
+        queryClient.setQueryData(roadmaps.list(), [kept])
       }
       return Promise.resolve()
     },
@@ -783,14 +775,11 @@ it("keeps a promoted member's fresh canEdit on an unconfirmed self-unassignment 
 
   vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
     ({ queryKey } = {}) => {
-      const updatedAt = Date.now() + 10
       if (queryKey?.includes("roadmap-assignments")) {
-        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
-          updatedAt,
-        })
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]))
       }
       if (queryKey?.includes("list")) {
-        queryClient.setQueryData(roadmaps.list(), [kept], { updatedAt })
+        queryClient.setQueryData(roadmaps.list(), [kept])
       }
       return Promise.resolve()
     },

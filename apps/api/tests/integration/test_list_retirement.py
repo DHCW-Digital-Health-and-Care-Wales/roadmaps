@@ -18,9 +18,9 @@ from typing import Final, Literal, Protocol
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import Category, Organisation
 from roadmaps_api.services import categories as categories_service
@@ -35,7 +35,7 @@ from tests.list_writes import (
     write_headers,
     written,
 )
-from tests.support import canonical_hash, iso_utc, make_settings
+from tests.support import canonical_hash, iso_utc
 
 type Action = Literal["retire", "reinstate"]
 
@@ -127,8 +127,7 @@ def env(
 
 
 @pytest.fixture
-def client(database_url: str) -> Iterator[TestClient]:
-    app = create_app(make_settings(database_url))
+def client(app: FastAPI) -> Iterator[TestClient]:
     app.dependency_overrides[get_current_principal] = asserted_principal
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client

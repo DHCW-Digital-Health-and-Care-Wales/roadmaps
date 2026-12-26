@@ -12,7 +12,9 @@ import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
 /**
  * English copy: the source of truth for every message key (ADR-008). Other catalogues
  * are typed against this shape. Keys are camelCase; plural keys carry CLDR suffixes.
- * Placeholder and `<Trans>` tag rules live in `.agents/skills/copywriter/SKILL.md`.
+ * Use `{{key}}` for plain values, `{{n, number}}` for formatted numbers and
+ * `<strong>…</strong>` for inline `<Trans>` emphasis; `apps/editor/src/i18n/catalogue.test.ts`
+ * enforces tag, placeholder, `$t()` and plural parity across catalogues.
  */
 export const en = {
   common: {
@@ -2542,10 +2544,70 @@ export const en = {
       form: {
         name: "Name",
         colour: "Colour",
-        colourHint: "A hex colour, like #00796b.",
+        /** Where the chosen colour's name goes, before one is chosen. */
+        noColour: "No colour chosen",
+        customColour: "Custom colour {{colour}}",
+        /** Under the chosen colour, and after its name to a screen reader. */
+        colourUse: {
+          same: "Used by <names/>",
+          similar: "Similar to <names/>",
+        },
+        palette: {
+          dhcw: "DHCW colours",
+          more: "More colours",
+        },
+        colours: {
+          dhcwNavy: "DHCW navy",
+          dhcwBlue: "DHCW blue",
+          nhsBlue: "NHS blue",
+          brightBlue: "Bright blue",
+          slate: "Slate",
+          grey: "Grey",
+          violet: "Violet",
+          plum: "Plum",
+          darkRed: "Dark red",
+          red: "Red",
+          bronze: "Bronze",
+          gold: "Gold",
+          amber: "Amber",
+          green: "Green",
+          darkGreen: "Dark green",
+          darkTeal: "Dark teal",
+          clay: "Clay",
+          rust: "Rust",
+          olive: "Olive",
+          moss: "Moss",
+          teal: "Teal",
+          petrol: "Petrol",
+          purple: "Purple",
+          mulberry: "Mulberry",
+          coral: "Coral",
+          orange: "Orange",
+          lime: "Lime",
+          leafGreen: "Leaf green",
+          turquoise: "Turquoise",
+          cyan: "Cyan",
+          amethyst: "Amethyst",
+          pink: "Pink",
+          salmon: "Salmon",
+          sand: "Sand",
+          straw: "Straw",
+          paleGreen: "Pale green",
+          aqua: "Aqua",
+          sky: "Sky",
+          lilac: "Lilac",
+          rose: "Rose",
+        },
+        /** Beside a dot like the ones it explains. */
+        dotMeans:
+          "Another family uses this colour or a similar one. Choose it to see which family.",
+        useCustomColour: "Use a custom colour",
+        hexColour: "Hex colour",
+        hexColourHint: "For example, #00796b",
         add: "Add family",
         errors: {
           taken: "Another family has this name",
+          "not-chosen": "Choose a colour",
           invalid: "Enter a colour like #00796b",
         },
       },

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Input } from "@/components/ui/input"
+import type { Family } from "@/domain/roadmap/family"
 import type {
   FamilyFormField,
   FamilyInput,
@@ -10,16 +11,18 @@ import type {
 import { LIST_NAME_MAX_LENGTH } from "@/domain/roadmap/list-entry-name"
 
 import { FormField } from "../components/form-field"
-import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { BilingualFieldset } from "../shared-lists/bilingual-fieldset"
 import { ListEntryForm } from "../shared-lists/list-entry-form"
 import { FamiliesUnavailable } from "./families-unavailable"
+import { FamilyColourField } from "./family-colour-field"
 
 export interface FamilyFormProps {
   labelledBy: string
   /** Whether it asks for a Welsh name too: API mode only (ADR-013, STY-274). */
   bilingual: boolean
   values: FamilyInput
+  /** The other families, whose colours are marked as used (STY-277). */
+  others: readonly Family[]
   /** What the last attempt found wrong, each shown by its control (S6). */
   problems: FamilyInputProblems
   /** A control to move focus to: each new request moves it once. */
@@ -39,14 +42,15 @@ export interface FamilyFormProps {
 }
 
 /**
- * A family's name, in English or in both languages, and its colour in the side panel, with
- * a swatch of the colour as typed, each control's problem linked to it. Checks nothing
- * itself: the caller checks on submit and passes the problems back.
+ * A family's name, in English or in both languages, and its colour in the side panel, each
+ * control's problem linked to it. Checks nothing itself: the caller checks on submit and
+ * passes the problems back.
  */
 export function FamilyForm({
   labelledBy,
   bilingual,
   values,
+  others,
   problems,
   focusRequest,
   submitLabel,
@@ -72,15 +76,14 @@ export function FamilyForm({
     refs[focusRequest.field].current?.focus()
   }, [focusRequest])
 
-  const errorFor = (field: FamilyFormField) => {
+  const nameError = (field: "nameEn" | "nameCy") => {
     const problem = problems[field]
     if (problem === undefined) return undefined
     switch (problem) {
       case "too-long":
         return t("roadmaps.edit.tooLong", { max: LIST_NAME_MAX_LENGTH })
       case "taken":
-      case "invalid":
-        return t(`roadmaps.families.form.errors.${problem}`)
+        return t("roadmaps.families.form.errors.taken")
       default:
         return t(`roadmaps.sharedLists.errors.${problem}`)
     }
@@ -103,7 +106,7 @@ export function FamilyForm({
           id={`${id}-name`}
           legend={t("roadmaps.sharedLists.name")}
           value={values.name}
-          errors={{ en: errorFor("nameEn"), cy: errorFor("nameCy") }}
+          errors={{ en: nameError("nameEn"), cy: nameError("nameCy") }}
           refs={{ en: nameEnRef, cy: nameCyRef }}
           readOnly={saving}
           onChange={(name) => {
@@ -114,7 +117,7 @@ export function FamilyForm({
         <FormField
           id={`${id}-name`}
           label={t("roadmaps.families.form.name")}
-          error={errorFor("nameEn")}
+          error={nameError("nameEn")}
         >
           {(control) => (
             <Input
@@ -134,30 +137,17 @@ export function FamilyForm({
           )}
         </FormField>
       )}
-      <FormField
-        id={`${id}-colour`}
-        label={t("roadmaps.families.form.colour")}
-        hint={t("roadmaps.families.form.colourHint")}
-        error={errorFor("colour")}
-      >
-        {(control) => (
-          <div className="flex items-stretch gap-2.5">
-            <RoadmapSwatch colour={values.colour.trim().toLowerCase()} />
-            <Input
-              ref={colourRef}
-              value={values.colour}
-              autoComplete="off"
-              readOnly={saving}
-              spellCheck={false}
-              className="max-w-40"
-              {...control}
-              onChange={(event) => {
-                onChange({ ...values, colour: event.target.value })
-              }}
-            />
-          </div>
-        )}
-      </FormField>
+      <FamilyColourField
+        value={values.colour}
+        others={others}
+        problem={problems.colour}
+        refusal={focusRequest}
+        ref={colourRef}
+        readOnly={saving}
+        onChange={(colour) => {
+          onChange({ ...values, colour })
+        }}
+      />
     </ListEntryForm>
   )
 }

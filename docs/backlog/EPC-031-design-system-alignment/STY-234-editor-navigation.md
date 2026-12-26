@@ -31,12 +31,12 @@ return focus match the previous behaviour.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves navigation.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S1 and S2 verbatim from
-  [STY-210](STY-210-editor-shell.md#decisions). Move the drawer and roadmap
+  STY-210. Move the drawer and roadmap
   navigation after the search field, sheet and disclosures. Own the pinned
   offsets here, not the controls inside the bars.

@@ -1,12 +1,6 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
-- **Status**: Active — `STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164` and
-  `STY-165` Done; remaining Entra and cut-over scope waits on decisions below
-- **Progress**: 6 of 6 terminal (`STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164`,
-  `STY-165` Done); next selectable: none; remaining Entra and cut-over
-  scope waits on grilling; blocked on: EPC-023
-  (except `STY-162`–`STY-163` and `STY-159`, where `STY-163` and `STY-159` follow
-  `STY-161`), EPC-026 and EPC-027 for later cut-over stories
+- **Status**: Active
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -32,7 +26,7 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   after Entra linking completes
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17;
   Phase 1 input pack tracked in
-  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gating `prod`
+  `CHO-149` gating `prod`
   go-live in `STY-122`, updated here for Phase 2 Entra, Sheets import and zero-membership
   person retention)
 - Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
@@ -40,12 +34,12 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   for `change_sets.note` (`ADR-015` _STY-184_ and _STY-224 amendments_)
 - Before cut-over or any real-data import: after
   [DEF-065](../_archive/defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
-  (immutable `organisations.key`, done) and
+  (immutable `organisations.key`) and
   [STY-272](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-272-organisations-carry-bilingual-short-names-and-abbreviations.md)
   (optional bilingual `abbreviation` and bilingual `shortName`, closing `STY-158` D5's
-  Welsh organisation short-name question, done), deploy
+  Welsh organisation short-name question), deploy
   [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
-  (`'lists'` snapshots `schema_version = 4` without `tags`, done), which `STY-192` and
+  (`'lists'` snapshots `schema_version = 4` without `tags`), which `STY-192` and
   `content:redact`'s v4-only assumption relies on (pre-v4 `'lists'` rows exist only in
   ephemeral or seeded non-production databases)
 
@@ -165,35 +159,15 @@ Production cut-over of real data additionally requires EPC-023's custom domain, 
 balancer, Cloud Armor rate limits, private Cloud SQL, IAM jobs and log export plus the
 independent penetration test (ADR-018).
 
-## Stories
-
-<!-- prettier-ignore -->
-| ID | Story | Area | Depends on | State |
-| --- | --- | --- | --- | --- |
-| STY-157 | [Public-read database role, restrictive RLS and `categories` key/position](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) | API + Docs | `STY-118`, `STY-140`, `STY-148` | ✅ |
-| STY-161 | [Bulk public read endpoint, public headers, split OpenAPI and local public startup](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) | API + Docs | `STY-157` | ✅ |
-| STY-160 | [Canonical public-site data model, independent bilingual details outlines and OGL v3.0 attribution](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Infrastructure + Features/UI + i18n (en + cy) + E2E | none | ✅ |
-| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md) | Infrastructure + CI/CD + E2E + Docs | `STY-161`, `STY-160` | ✅ |
-| STY-164 | [Google Sheets and CSV quarantine validator and `--dry-run` CLI](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) | API | `STY-157`, `STY-161`, `STY-158` | ✅ |
-| STY-165 | [PostgreSQL migration, atomic Sheets import writer, `--access-only` seed and container readiness](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-165-postgresql-sheets-import-writer-and-migration.md) | API + Docs | `STY-164` | ✅ |
-
-Remaining epic scope (Microsoft Entra ID & identity linking,
-Google sign-in retirement, penetration test, production cut-over and Sheets removal) is
-split into stories when grilled.
-
 ## Sequencing
 
 Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
 [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (except `STY-163` and
-`STY-159`, which follow `STY-161`). Within this epic, `STY-157` (public-read DB role,
-restrictive RLS and `categories` key/position), `STY-160` (canonical public-site data model
-and OGL v3.0 attribution), `STY-161` (bulk public read endpoint, headers,
-split OpenAPI and `pnpm api:public`) and `STY-158` (optional build-time API sync and CI
-full-stack proof), `STY-164` (Google Sheets & CSV quarantine validator and
-`--dry-run` CLI) and `STY-165` (PostgreSQL migration, atomic import writer,
-`--access-only` seed and container readiness) are done. Entra and full switch-over
-follow. The Entra spike can run earlier once
+`STY-159`, which follow `STY-161`). Within this epic, `STY-157` comes first, then
+`STY-160`, `STY-161` and `STY-158`, then `STY-164` and `STY-165`. Entra ID and identity
+linking, Google sign-in retirement, the penetration test, production cut-over and Sheets
+removal follow, split into stories when grilled. The Entra spike can run earlier once
 the NHS Wales Entra app registration lead time starts (EPC-023).
 
 ## Out of scope
@@ -202,10 +176,6 @@ the NHS Wales Entra app registration lead time starts (EPC-023).
   static editor serving with ADR-020 document headers:
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (`STY-118`,
   `STY-121`–`STY-126`, `STY-240`, `STY-254`–`STY-258`, `STY-264`–`STY-269`).
-
-## Defects
-
-None.
 
 ## Related
 

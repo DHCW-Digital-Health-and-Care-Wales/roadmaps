@@ -490,6 +490,50 @@ describe("worktree.sh", () => {
 
   it.each([
     {
+      name: "has an old entry timestamp",
+      reflogLine: () => {
+        const oldEpoch = Math.floor(Date.now() / 1000) - 4 * 86400
+        return `0000000000000000000000000000000000000000 1111111111111111111111111111111111111111 Dev <dev@example.com> ${String(oldEpoch)} +0000\tcommit: old\n`
+      },
+    },
+    {
+      name: "is empty after reflog expiry",
+      reflogLine: () => "",
+    },
+  ])(
+    "reclaims an idle live worktree's slot when logs/HEAD has a fresh mtime but $name (e.g. after git gc)",
+    async ({ reflogLine }) => {
+      const old = worktree("old-gc")
+      const runner = worktree("runner-gc")
+      const oldSlot = await setup(old)
+      const runnerSlot = await setup(runner)
+      const gitdir = join(scratch, "old-gc-gitdir")
+      mkdirSync(join(gitdir, "logs"), { recursive: true })
+      writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/old\n")
+      // Fresh mtime on logs/HEAD, as `git gc --auto` (`reflog expire`) leaves behind.
+      writeFileSync(join(gitdir, "logs", "HEAD"), reflogLine())
+      writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
+      for (const file of [
+        join(registry, String(oldSlot)),
+        join(old, ".env.worktree"),
+        join(gitdir, "HEAD"),
+      ]) {
+        ageFile(file, 4 * 86400)
+      }
+      stubDocker()
+
+      const { stdout } = await script(runner, "reap")
+
+      expect(stdout).toContain(
+        `worktree: reclaimed idle slot ${String(oldSlot)} from ${old}`,
+      )
+      expect(slots()).toEqual([String(runnerSlot)])
+      expect(existsSync(join(old, ".env.worktree"))).toBe(false)
+    },
+  )
+
+  it.each([
+    {
       name: "when it is the checkout running reap",
       runFromOld: true,
       prepare: () => {
@@ -497,14 +541,20 @@ describe("worktree.sh", () => {
       },
     },
     {
-      name: "when its linked git logs/HEAD is recent",
+      name: "when its linked git logs/HEAD has a recent entry",
       runFromOld: false,
       prepare: (old: string) => {
         const gitdir = join(scratch, "fresh-gitdir")
         mkdirSync(join(gitdir, "logs"), { recursive: true })
         writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/active\n")
         ageFile(join(gitdir, "HEAD"), 4 * 86400)
-        writeFileSync(join(gitdir, "logs", "HEAD"), "commit\n")
+        const recentEpoch = Math.floor(Date.now() / 1000)
+        writeFileSync(
+          join(gitdir, "logs", "HEAD"),
+          `0000000000000000000000000000000000000000 1111111111111111111111111111111111111111 Dev <dev@example.com> ${String(recentEpoch)} +0000\tcommit: active\n`,
+        )
+        // Age the file's mtime to prove activity comes from the entry timestamp, not mtime.
+        ageFile(join(gitdir, "logs", "HEAD"), 4 * 86400)
         writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
         stubDocker()
       },

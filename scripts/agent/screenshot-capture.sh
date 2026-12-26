@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs a throwaway Playwright capture spec, for the screenshots of a visible change
-# (implement-story's references/screenshots.md), against the current checkout's build or
+# (docs/operations/screenshots-slim.md), against the current checkout's build or
 # a URL already served, without touching the checkout: it wires a scratch directory to
 # the app's node_modules and E2E fixtures, builds the app into that directory and serves
 # it on a free port (or uses --url), then runs the spec under a bounded Playwright with

@@ -35,6 +35,7 @@ import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { typeColour } from "../testing/family-colour"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
@@ -244,7 +245,7 @@ describe("FamiliesPage (STY-029)", () => {
 
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await typeColour(user, form, "#00796B")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
     const notice = await findNotice("status")
@@ -265,7 +266,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ addFamily }))
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await typeColour(user, form, "#00796B")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
     const notice = await screen.findByRole("alert")
@@ -277,7 +278,7 @@ describe("FamiliesPage (STY-029)", () => {
     )
     expect(form.getByLabelText("Name")).toHaveValue("Dental")
     expect(form.getByLabelText("Name")).not.toBeInvalid()
-    expect(form.getByLabelText("Colour")).toHaveValue("#00796B")
+    expect(form.getByLabelText("Hex colour")).toHaveValue("#00796B")
   })
 
   it("holds the app once a family added isn't read back, until a Refresh reads it (DEF-015 S1, S3)", async () => {
@@ -285,7 +286,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repository)
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await typeColour(user, form, "#00796B")
     const reads = vi
       .spyOn(repository, "listFamilies")
       .mockRejectedValue(new AppError("network"))
@@ -308,7 +309,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ addFamily }))
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await typeColour(user, form, "#00796B")
 
     await user.click(form.getByRole("button", { name: "Add family" }))
 
@@ -323,19 +324,18 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ addFamily }))
 
     const form = await openAdd(user)
-    await user.type(form.getByLabelText("Colour"), "teal")
+    await typeColour(user, form, "teal")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
     const name = form.getByLabelText("Name")
     expect(name).toHaveAccessibleDescription("Error: Enter a name")
     expect(name).toHaveFocus()
-    expect(form.getByLabelText("Colour")).toHaveAccessibleDescription(
-      "A hex colour, like #00796b. Error: Enter a colour like #00796b",
+    expect(form.getByLabelText("Hex colour")).toHaveAccessibleDescription(
+      "For example, #00796b Error: Enter a colour like #00796b",
     )
 
     await user.type(name, "  single-record ")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Add family" }))
     expect(name).toHaveAccessibleDescription(
       "Error: Another family has this name",
@@ -350,6 +350,74 @@ describe("FamiliesPage (STY-029)", () => {
     )
     expect(name).toHaveFocus()
     expect(addFamily).not.toHaveBeenCalled()
+  })
+
+  it("asks for a colour when none is chosen, and shows the box a refused one was typed in (STY-277 S5)", async () => {
+    const addFamily = vi
+      .fn<RoadmapRepository["addFamily"]>()
+      .mockResolvedValue({ status: "limit-reached" })
+    const { user } = await renderPage(repositoryWith({ addFamily }))
+    const form = await openAdd(user)
+    await user.type(form.getByLabelText("Name"), "Dental")
+    const save = form.getByRole("button", { name: "Add family" })
+
+    await user.click(save)
+    expect(
+      form.getByRole("group", { name: "Colour" }),
+    ).toHaveAccessibleDescription("Error: Choose a colour")
+    expect(form.getByRole("radio", { name: "DHCW navy" })).toHaveFocus()
+
+    await typeColour(user, form, "teal")
+    await user.click(form.getByRole("button", { name: "Use a custom colour" }))
+    expect(form.queryByLabelText("Hex colour")).toBeNull()
+    await user.click(save)
+    const box = form.getByLabelText("Hex colour")
+    expect(box).toHaveValue("teal")
+    expect(box).toHaveFocus()
+    expect(box).toHaveAccessibleDescription(
+      "For example, #00796b Error: Enter a colour like #00796b",
+    )
+    expect(form.queryByText("Choose a colour")).toBeNull()
+
+    await user.click(form.getByRole("radio", { name: "Plum" }))
+    await user.click(save)
+    expect(addFamily).toHaveBeenCalledExactlyOnceWith({
+      name: { en: "Dental", cy: "" },
+      colour: "#7c2855",
+    })
+  })
+
+  it("marks the colours other families have, never the family's own (STY-277 S2)", async () => {
+    const { user } = await renderPage()
+    const add = await openAdd(user)
+    expect(
+      add.getByRole("radio", { name: "Cyan, Similar to Single Record" }),
+    ).toBeInTheDocument()
+    await user.click(add.getByRole("button", { name: "Cancel" }))
+
+    const change = await openChange(user)
+    expect(change.getByRole("radio", { name: "Cyan" })).toBeInTheDocument()
+  })
+
+  it("doesn't mark a new family's colour as its own while the lists are read again (STY-277 S2)", async () => {
+    const repository = repositoryWith()
+    const { user } = await renderPage(repository)
+    const form = await openAdd(user)
+    await user.type(form.getByLabelText("Name"), "Dental")
+    await user.click(form.getByRole("radio", { name: "Plum" }))
+    const { held, release } = holdCall(repository.listRoadmaps)
+    vi.spyOn(repository, "listRoadmaps").mockImplementation(held)
+    await user.click(form.getByRole("button", { name: "Add family" }))
+
+    // The page behind the panel lists it, and the roadmaps are still being read.
+    expect(
+      await screen.findByText("Dental", { selector: "h3" }),
+    ).toBeInTheDocument()
+    expect(form.getByRole("radio", { name: "Plum" })).toBeChecked()
+    expect(form.getByRole("status")).toBeEmptyDOMElement()
+
+    release()
+    expect(await findNotice("status")).toHaveTextContent("Dental added")
   })
 
   it("names the change and each roadmap, the published ones apart, before it is made (S3, S9, STY-248 D12)", async () => {
@@ -392,7 +460,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user, authClient } = await renderPage({ ...repository, addFamily })
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796B")
+    await typeColour(user, form, "#00796B")
     act(() => {
       authClient.setState({ status: "expired" })
     })
@@ -435,8 +503,7 @@ describe("FamiliesPage (STY-029)", () => {
     const form = await openChange(user)
     await user.clear(form.getByLabelText("Name"))
     await user.type(form.getByLabelText("Name"), "Shared Care Record")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     await user.click(
       await screen.findByRole("button", { name: "Change family" }),
@@ -487,8 +554,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repository)
 
     const form = await openChange(user, en.replace(/\s+/g, " "))
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     await user.click(
       await screen.findByRole("button", { name: "Change family" }),
@@ -523,8 +589,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ changeFamily }))
 
     const form = await openChange(user)
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     await user.click(
       await screen.findByRole("button", { name: "Change family" }),
@@ -543,7 +608,7 @@ describe("FamiliesPage (STY-029)", () => {
       within(review).getByRole("button", { name: "Use theirs Colour" }),
     )
     const again = panelForm("Change Single Record")
-    expect(again.getByLabelText("Colour")).toHaveValue("#ff0000")
+    expect(again.getByLabelText("Hex colour")).toHaveValue("#ff0000")
 
     await user.clear(again.getByLabelText("Name"))
     await user.type(again.getByLabelText("Name"), "Records")
@@ -571,8 +636,7 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ changeFamily }))
 
     const form = await openChange(user)
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     await user.click(
       await screen.findByRole("button", { name: "Change family" }),
@@ -602,7 +666,7 @@ describe("FamiliesPage (STY-029)", () => {
 
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Add family" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -632,14 +696,13 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repository)
 
     const form = await openChange(user, "Medicines & Diagnostics")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     await waitFor(() => {
       expect(familiesReread).toBe(true)
       expect(roadmapsReread.held).toHaveBeenCalled()
     })
-    expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+    expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
     roadmapsReread.release()
 
     const notice = await findNotice("alert")
@@ -673,17 +736,16 @@ describe("FamiliesPage (STY-029)", () => {
     const { user } = await renderPage(repositoryWith({ changeFamily }))
 
     const form = await openChange(user, "Medicines & Diagnostics")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Close" })).toBeDisabled()
     })
     expect(form.getByRole("button", { name: "Cancel" })).toBeDisabled()
-    await user.type(form.getByLabelText("Colour"), "ff")
+    await user.type(form.getByLabelText("Hex colour"), "ff")
     await user.keyboard("{Escape}")
-    expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+    expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
     write.resolve?.({ status: "saved", family: MEDICINES_AND_DIAGNOSTICS })
     expect(await findNotice("status")).toHaveTextContent(
       "Medicines & Diagnostics changed",
@@ -703,15 +765,14 @@ describe("FamiliesPage (STY-029)", () => {
     )
 
     const form = await openChange(user)
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     listGone = true
     await act(() => queryClient.refetchQueries())
 
     expect(await form.findByRole("alert")).toHaveTextContent(
       "Families can't be changed right now",
     )
-    expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+    expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
     expect(form.getByRole("button", { name: "Save changes" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -862,8 +923,7 @@ describe("FamiliesPage's side panel (STY-248)", () => {
     const form = await openChange(user)
     await user.clear(form.getByLabelText("Name"))
     await user.type(form.getByLabelText("Name"), "Shared Care Record")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Save changes" }))
     const confirmation = await findConfirmation()
     const confirm = () =>
@@ -910,7 +970,7 @@ describe("FamiliesPage's side panel (STY-248)", () => {
 
     const form = panelForm("Change One Record")
     expect(form.getByLabelText("Name")).toHaveValue("One Record")
-    expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+    expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
   })
 
   it("closes from the conflicts by its close button", async () => {
@@ -971,7 +1031,7 @@ describe("FamiliesPage's outcome notice (STY-248)", () => {
     const { user } = await renderPage()
     const form = await openAdd(user)
     await user.type(form.getByLabelText("Name"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     await user.click(form.getByRole("button", { name: "Add family" }))
     const notice = await findNotice("status")
     await waitFor(() => {
@@ -1215,7 +1275,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       }),
     )
     const form = await openApiChange(user)
-    await user.type(form.getByLabelText("Colour"), "0")
+    await user.type(form.getByLabelText("Hex colour"), "0")
 
     await act(() =>
       router.navigate({
@@ -1263,7 +1323,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   async function startAddition(user: User) {
     const form = await openApiAdd(user)
     await user.type(form.getByLabelText("English"), "Dental")
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     return {
       form,
       submit: () =>
@@ -1274,8 +1334,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   /** An Admin's change, started from the page. */
   async function startChange(user: User) {
     const form = await openApiChange(user, "Medicines & Diagnostics")
-    await user.clear(form.getByLabelText("Colour"))
-    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await typeColour(user, form, "#00796b")
     return {
       form,
       submit: () =>
@@ -1366,7 +1425,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
           ),
         )
       })
-      expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+      expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
       expect(screen.getByText(READ_ONLY)).toBeInTheDocument()
       await submit()
 
@@ -1375,7 +1434,7 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
           "Your role doesn't let you change families. Ask an admin for access.",
         ),
       ).toBeInTheDocument()
-      expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+      expect(form.getByLabelText("Hex colour")).toHaveValue("#00796b")
       expect(write).toHaveBeenCalledOnce()
     },
   )

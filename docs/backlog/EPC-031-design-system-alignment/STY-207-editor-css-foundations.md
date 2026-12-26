@@ -45,12 +45,12 @@ If equivalent enforcement is missing, stop before converting more components.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) authorises the mixed styling period.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): move S3 verbatim and proof
-  of S4's rules to [STY-232](STY-232-editor-style-checks.md). Replace the
+  of S4's rules to STY-232. Replace the
   single-file assertion only here, with the first button module, and prove
   that the checks cover production styles and callers before proceeding.

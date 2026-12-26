@@ -9,7 +9,7 @@ one or more records under [`docs/backlog/`](../backlog/README.md) (`STY-<nnn>`,
 `CHO-<nnn>` or `EPC-<nnn>`) and update its status here to `Promoted`.
 
 Start new ideas from [`_template.md`](_template.md). Take the next free three-digit
-`IDA-<nnn>` across this folder and open PRs; never reuse an ID or delete an idea.
+`IDA-<nnn>` from `pnpm backlog next`; never reuse an ID or delete an idea.
 
 ## Statuses
 

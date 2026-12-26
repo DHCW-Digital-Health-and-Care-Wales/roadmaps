@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
-import { useTheme } from "../fixtures/look"
+import { switchLanguage, useTheme } from "../fixtures/look"
 import { openAssignedLeads, unassignLead } from "./fixtures/assigned-leads"
 import { main } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
@@ -53,8 +53,7 @@ test("Save to shared draft after unassignment leaves only Discard, with the Wels
   await expect(main(page).getByRole("heading", { name: item })).toBeVisible()
   await expectNoAxeViolations(page, "light")
 
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(
     notice.getByText(/Allwch chi ddim golygu'r map trywydd hwn mwyach/),

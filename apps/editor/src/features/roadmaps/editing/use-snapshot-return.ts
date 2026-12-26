@@ -59,7 +59,7 @@ export interface DraftSnapshotReturnOptions {
 }
 
 function isReturnTargetAvailable(element: HTMLElement | null): boolean {
-  return element !== null && element.closest('[data-stuck="true"]') === null
+  return element?.closest('[data-stuck="true"]') === null
 }
 
 /**

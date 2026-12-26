@@ -11,7 +11,7 @@
     },
     {
       "name": "Start dev server",
-      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm editor:dev",
+      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm editor:dev:api",
       "icon": "play",
       "stopOnSettle": true
     },

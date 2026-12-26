@@ -14,9 +14,10 @@
 # database 15432); in a linked worktree dev-ports.ts stops, naming setup.
 #
 #   --root <dir>  operate on that checkout instead of the one holding this script
-#   setup         claim or confirm a slot (always reaping first), write .env.worktree,
-#                 install dependencies (pnpm's, and the API's with uv), create
-#                 apps/editor/.env.local (idempotent: t3.json runs it on create)
+#   setup         check the machine's tools, claim or confirm a slot (always reaping
+#                 first), write .env.worktree, install dependencies (pnpm's, and the
+#                 API's with uv), create apps/editor/.env.local (idempotent: t3.json
+#                 runs it on create)
 #   claim         confirm an existing slot (refreshing its activity without reaping)
 #                 or claim a fresh slot (reaping first), and write .env.worktree if
 #                 missing or out of step, without installing dependencies; a no-op in
@@ -48,6 +49,7 @@ else
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
 ENV_FILE="$ROOT/.env.worktree"
+MACHINE_SETUP=docs/operations/machine-setup.md
 REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
 LOCK="$REGISTRY/.lock"
 # Below Linux's ephemeral range (32768+), so an outbound connection's source
@@ -658,11 +660,37 @@ claim() {
   [ "$quiet" = true ] || print_ports
 }
 
-setup() {
-  command -v uv >/dev/null 2>&1 || {
-    echo "worktree: uv is required for apps/api; install it (https://docs.astral.sh/uv/getting-started/installation/) and rerun pnpm worktree:setup" >&2
-    exit 1
+# Reports every missing or outdated tool at once, before setup claims a slot or installs
+# anything. pnpm neither needs Node.js itself nor refuses one older than the workspace's.
+# Before 10, it doesn't switch to the version pinned, and calls the lockfile broken.
+check_tools() {
+  local missing=() needed found
+  needed="$(cat "$ROOT/.nvmrc")"
+  found="$(node --version 2>/dev/null || true)"
+  found="${found#v}"
+  [ "${found%%.*}" -ge "$needed" ] 2>/dev/null ||
+    missing+=("Node.js $needed or later is needed; found ${found:-none}")
+
+  needed="$(sed -n 's/^ *"packageManager": "pnpm@\([^"+]*\).*/\1/p' "$ROOT/package.json")"
+  found="$(cd "$ROOT" && pnpm --version 2>/dev/null || true)"
+  [ "$found" = "$needed" ] || missing+=("pnpm $needed is needed; found ${found:-none}")
+
+  # Any uv command in the project refuses a version outside its required-version.
+  (cd "$ROOT/apps/api" && uv version --short) >/dev/null 2>&1 || {
+    needed="$(sed -n 's/^required-version = "\(.*\)"/\1/p' "$ROOT/apps/api/pyproject.toml")"
+    found="$(uv --version 2>/dev/null || echo none)"
+    missing+=("uv $needed is needed; found ${found#uv }")
   }
+
+  docker compose version >/dev/null 2>&1 ||
+    echo "worktree: Docker with Compose is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
+  [ "${#missing[@]}" -eq 0 ] && return
+  printf 'worktree: %s\n' "${missing[@]}" "see $MACHINE_SETUP, then rerun setup" >&2
+  exit 1
+}
+
+setup() {
+  check_tools
   ensure_env --reap
 
   echo "==> dependencies"

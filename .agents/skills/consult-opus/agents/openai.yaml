@@ -1,5 +1,5 @@
 interface:
   display_name: "Consult Opus"
-  short_description: "Get an independent Opus view on open questions, settle yours and re-ask the rest"
+  short_description: "Get a second opinion from Opus on open questions"
 policy:
   allow_implicit_invocation: false

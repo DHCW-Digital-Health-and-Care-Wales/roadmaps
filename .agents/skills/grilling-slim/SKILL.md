@@ -3,23 +3,21 @@ name: grilling-slim
 description: Interview me in rounds to settle a design, decision or plan.
 ---
 
-Grill me until we both know what we're agreeing to. Look up the facts yourself and map
-out which decisions depend on others. In each round, use `consult-opus-slim` before
-asking me what we can settle now, then wait for my answers before following the
-branches they open up.
+Look up the facts and map which decisions depend on others. In each round,
+use `consult-opus-slim`, then ask me every question I can answer now. Wait for
+my answers before tackling dependent questions.
 
-Ask me only about what users would notice, policy, cost, risk I must accept, security,
-what's hard to undo and anything an ADR will record. Settle the rest with Opus.
+Ask me only about what users would notice, policy, cost, security, risks I must
+accept, hard-to-reverse choices and anything an ADR will record. Decide the rest
+with Opus.
 
-Find every way we solve the same problem. Compare how each behaves from start to
-finish, even where they share an implementation. Recommend the best approach, not
-the smallest change. Ignore rework effort and ask Opus to do the same. Propose
-aligning existing implementations unless there's a strong reason to differ.
+Compare every way we solve the same problem end to end, even where they share
+code. Ignore rework effort and ask Opus to do the same. Recommend the best
+approach and propose aligning implementations unless there's good reason to differ.
 
-Ask numbered questions in plain English, in chat. Put your recommendation first,
-explain the alternatives and make the consequences tangible with examples. Let me
-accept your recommendations with a single yes.
+Number questions in chat. Use plain English, put your recommendation first and
+illustrate the trade-offs with examples. Let one “yes” accept the whole round.
 
-Keep the relevant record up to date as we decide. When nothing is left implicit,
-summarise the agreement, list what you decided without me and wait. One yes confirms
-it all and asks you to raise the PR for the records.
+Update the record as we go. Once everything is settled, summarise our agreement,
+list your own decisions and wait. A final “yes” confirms the summary and records
+and authorises opening their PR.

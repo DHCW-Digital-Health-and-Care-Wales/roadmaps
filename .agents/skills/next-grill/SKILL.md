@@ -4,21 +4,19 @@ description: Finish a grilling session, merge the agreed decisions and start the
 disable-model-invocation: true
 ---
 
-When I invoke `next-grill`, I'm confirming what we just agreed. Take the updated
-records through review and raise a PR using the `implement-story` workflow. If their PR
-is already open, use it, and review anything added since its last review. Don't implement
-the decisions. I authorise you to babysit and merge this PR only, following the
-workflow's PR watch guide.
+`next-grill` confirms our agreement and authorises you to babysit and merge only
+the records PR. Use `implement-story` and its PR watch guide. Review the records
+and open the PR, or review any new edits and update the existing PR. Leave
+implementation for later.
 
-Once the reviewed records are on the open PR, launch one new top-level thread to grill me
-on the next unsettled item in the same epic or slice, in its own worktree on a new branch
-from this PR's branch. Give it the item, the relevant records and any decisions it depends on. Use the
-same version of `grilling` we just used. Before its records go through review, it must
-wait for this PR to merge and move only its own commits onto the updated base. Link me to
-the new thread.
+Once the reviewed records are on the open PR, start one new top-level thread for
+the next unsettled item in this epic or slice. Ask me if the order is unclear.
+If none remain, tell me we're done and skip the new thread.
 
-Then see this PR through to a confirmed merge. Tell the new thread when it merges, or if
-a decision changes first.
+Give the thread its own worktree and branch from this PR's head. Pass it the
+item, records, prerequisite decisions and the same version of `grilling`. Link
+me to it. It can start grilling immediately. Before review, it must wait for
+this PR to merge, then move only its own commits onto the updated base.
 
-If the order is unclear, ask me which item is next. If none remain, tell me we're
-done instead of starting another thread.
+Tell the new thread as soon as a decision changes. See this PR through to merge
+and notify the thread once confirmed.

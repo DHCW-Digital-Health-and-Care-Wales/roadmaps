@@ -1,7 +1,6 @@
 # CHO-022: The prototype stylesheet draws a roadmap's page in today's shell
 
-- **Status**: Needs grilling — the full `ux-prototypes` skill and its `mock.css` and
-  `references/frames.md` were deleted; owner to close or re-scope (Q1, D2)
+- **Status**: Won't do — owner, 2026-12-26 (D3); archived
 - **Type**: Chore
 - **Area**: Docs
 - **Epic**: standalone
@@ -54,16 +53,6 @@ placement links and the pinned foot bar match the captures in size and place
 **And** `references/frames.md` names the desktop frame that has the navigation
 **And** the skill's script tests pass
 
-## Open questions
-
-- **Q1**: Should CHO-022 be closed as `Won't do` now that `ux-prototypes`'s `mock.css`,
-  `assets/component-page.html` and `references/frames.md` are deleted?
-  - (a) Close as `Won't do` (recommended) — `ux-prototypes-slim` inspects the running app
-    and uses its actual design tokens and component styles directly, so no shared
-    `mock.css` stylesheet or frame catalogue remains to maintain.
-  - (b) Re-scope against `ux-prototypes-slim` — define a new reusable prototype shell
-    asset or check for slim prototypes.
-
 ## Decisions
 
 - **D1** (agent, 2026-12-08, CHO-081): CHO-081 deleted the `ux-prototypes` skill's
@@ -76,6 +65,11 @@ placement links and the pinned foot bar match the captures in size and place
   `assets/component-page.html` and `references/frames.md`, leaving only
   `ux-prototypes-slim`. S1's targets no longer exist; the owner decides whether to close
   this chore as `Won't do` or re-scope it against `ux-prototypes-slim`.
+- **D3** (owner, 2026-12-26, PR #866): Q1 (a) — Won't do and archived. Deleting the full
+  `ux-prototypes` skill removed `mock.css`, `assets/component-page.html` and
+  `references/frames.md`, and `ux-prototypes-slim` inspects the running app and uses its
+  actual design tokens and component styles directly. Reopen only if a shared prototype
+  stylesheet or frame catalogue is reintroduced and drifts from the app.
 
 ## Out of scope
 

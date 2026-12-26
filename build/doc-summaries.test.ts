@@ -2,16 +2,15 @@
  * ADRs keep concise `Status`/`Date` metadata preambles, long Accepted ADRs lead with a
  * word-budgeted `## Binding rules` block synced with their latest amendment, and settled
  * UX analyses still referenced by live backlog records lead with a word-budgeted
- * `## Settled design` block (`.agents/skills/domain-modeling/ADR-FORMAT.md`,
- * `docs/AGENTS.md`).
+ * `## Settled design` block (`docs/adr/README.md`, `docs/AGENTS.md`).
  * Incident: PR #480 added `## Current summary` to four long ADRs on 2026-12-07; within
  * five days in-place amendments in `ADR-017` (`STY-166`) and `ADR-018` (`STY-112`) landed
  * without updating those summaries, delivery/review agents still loaded full ADR and
  * prototype histories, and `ADR-015`/`017`/`018` preambles had grown to 416–615 words of
  * chronological amendment prose above `## Binding rules`.
- * Accepted residuals (covered by `code-review` step 4): a stale summary under a bumped
- * watermark, inline edits inside an existing amendment section, and untagged Date updates
- * with no amendment heading.
+ * Accepted residuals (covered by `code-review-slim`'s records and ADRs check): a stale
+ * summary under a bumped watermark, inline edits inside an existing amendment section,
+ * and untagged Date updates with no amendment heading.
  * Review by March 2027 whether this check caught stale summaries without false positives.
  */
 import { readFileSync } from "node:fs"
@@ -159,7 +158,7 @@ function checkAdrSummary(path: string, markdown: string): string[] {
   const preambleWords = preambleMetadataWords(preamble)
   if (preambleWords > ADR_PREAMBLE_WORD_BUDGET) {
     issues.push(
-      `${path} preamble metadata is ${String(preambleWords)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)}). Keep Status and Date concise (no amendment prose in the header; ADR-FORMAT.md).`,
+      `${path} preamble metadata is ${String(preambleWords)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)}). Keep Status and Date concise (no amendment prose in the header).`,
     )
   }
 

@@ -2,52 +2,40 @@
 
 Source: https://github.com/mattpocock/skills/tree/49dd158d1076134a641b33efb035946536778336
 
-These skills and their reference files are imported from this revision and
-formatted with the repository's Prettier configuration. The upstream MIT
-license is preserved in `mattpocock-LICENSE`.
+The `-slim` skills below were distilled from copies imported at this revision.
+The upstream MIT license is preserved in `mattpocock-LICENSE`.
 
-| Skill                           | Source directory                                   |
-| ------------------------------- | -------------------------------------------------- |
-| `codebase-design`               | `skills/engineering/codebase-design`               |
-| `domain-modeling`               | `skills/engineering/domain-modeling`               |
-| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` |
-| `retro`                         | `skills/engineering/retro`                         |
-| `writing-for-agents`            | `skills/productivity/writing-for-agents`           |
-| `grilling`                      | `skills/productivity/grilling`                     |
-| `logic-prototype`               | `skills/engineering/prototype` (at `5863806`)      |
+| Skill                                | Source directory                                   |
+| ------------------------------------ | -------------------------------------------------- |
+| `codebase-design-slim`               | `skills/engineering/codebase-design`               |
+| `domain-modeling-slim`               | `skills/engineering/domain-modeling`               |
+| `improve-codebase-architecture-slim` | `skills/engineering/improve-codebase-architecture` |
+| `retro-slim`                         | `skills/engineering/retro`                         |
+| `writing-for-agents-slim`            | `skills/productivity/writing-for-agents`           |
+| `grilling-slim`                      | `skills/productivity/grilling`                     |
+| `logic-prototype-slim`               | `skills/engineering/prototype` (at `5863806`)      |
 
-`shadcn` is a trimmed, repo-specific adaptation of the shadcn CLI's distributed
-skill, and `playwright-cli` comes from `@playwright/cli`'s own distribution
-(revisions unrecorded). `implement-story`, `orchestrate`, `code-review`,
-`quality-review`, `threat-review`, `copywriter`, `ux-prototypes`,
-`consult-opus`, `refine-sizing` and `retro-review` are this repository's own.
+`shadcn-slim` is a repo-specific distillation of the shadcn CLI's distributed
+skill, and `playwright-cli-slim` derives from `@playwright/cli`'s own
+distribution (revisions unrecorded). All other skills in this directory are this
+repository's own.
 
 ## Local adaptations
 
-- `grilling` asks each round as numbered chat questions rather than through a
-  structured question tool.
+- `grilling-slim` asks each round as numbered chat questions rather than through
+  a structured question tool.
 - Domain modeling and architecture review use `docs/GLOSSARY.md` and the
   documentation conventions in `docs/AGENTS.md`.
-- The ADR helper describes this repository's three-digit ADRs (`ADR-001`) and their
-  lifecycle.
 - Backlog work points to the templates and status lifecycle in
   `docs/backlog/_templates/`; their formats are not copied into skills.
 - Delegating skills name the runtime capability they need (a subagent, a
-  cross-provider delegate, PR notifications, a new top-level session), never a
-  specific tool, with a sequential fallback where it is unavailable.
-- `playwright-cli` opens with a local preface: this repository's guides and
-  `pnpm` take precedence over the upstream examples. `shadcn` keeps no upstream
-  examples; it and `playwright-cli` name this repository's paths and commands in
-  their `SKILL.md`, `shadcn`'s rules and `playwright-cli`'s references: sweep them
-  for moved paths or renamed commands.
-- `logic-prototype` is upstream's `prototype` with only its logic branch:
-  `LOGIC.md` is merged into `SKILL.md`, and `UI.md` is dropped, since UI
-  questions go to `ux-prototypes`. Prototypes are built in a scratch directory,
-  not beside the code, and publish to a throwaway branch without touching the
-  shared checkout; the validated logic reaches the real code only when that
-  work is built; labels use `docs/GLOSSARY.md` terms.
-- `retro` keeps the upstream improvement categories inside this repository's
-  delivery flow: after the primary PR is raised, on its own branch and PR.
+  cross-provider delegate, PR notifications, a new top-level session).
+- `logic-prototype-slim` covers only logic prototypes (UI questions go to
+  `ux-prototypes-slim`), built in a scratch directory outside the shared
+  checkout.
+- `retro-slim` keeps the upstream improvement categories inside this
+  repository's delivery flow: after the primary PR is raised, on its own branch
+  and PR.
 
 These are owned copies: adapt them to this repository as practice shows what
 works. Upstream releases are a source of ideas, merged selectively, never

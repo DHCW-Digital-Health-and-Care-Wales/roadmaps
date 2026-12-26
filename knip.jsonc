@@ -16,13 +16,9 @@
   },
   "workspaces": {
     ".": {
+      // The agent guidance eval loads its scenarios by path, and its container runs the
+      // image's scripts.
       "entry": [
-        // The skills' scripts, which their SKILL.md files run from the command line,
-        // and the script one inlines into the pages it makes.
-        ".agents/skills/*/scripts/*.mjs",
-        ".agents/skills/ux-prototypes/assets/review-chrome.js",
-        // The agent guidance eval loads its scenarios by path, and its container runs
-        // the image's scripts.
         "scripts/agent/eval/scenarios/*/*/scenario.ts",
         "scripts/agent/eval/image/*.ts",
       ],

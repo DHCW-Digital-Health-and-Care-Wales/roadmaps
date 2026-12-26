@@ -16,9 +16,9 @@
 outcome, phase, tags, details) and quick add to the API's length bounds: a value over
 one is refused with "Use 2,000 characters or fewer" at the field. Nothing says the
 bound before that, so someone writing a long vision finds the limit only after writing
-past it. The copywriter guide asks that a limit, once enforced, be shown and not only
-enforced. Which fields show it, and how (a hint, or a counter near the bound), is a
-design choice for triage.
+past it. Whether fields should show their limit before refusal, and how (a hint, or a
+counter near the bound), is a design choice for triage (the former full copywriter guide
+rule was removed; see D2).
 
 ## Reproduce
 
@@ -62,18 +62,21 @@ refused
     `expectedOutcome`, `details`) — avoids adding visual noise to short single-line
     fields; leaves short fields to refusal-time errors.
 - **Q2**: How should a bounded field show its limit before refusal? Today the forms show
-  no hint or counter for `maxLength`, though `.agents/skills/copywriter/SKILL.md` asks
-  for enforced limits to be shown.
+  no hint or counter for `maxLength` (the former full copywriter skill's rule asking for
+  enforced limits to be shown was deleted with that skill; see D2).
   - (a) A live count that appears once the value nears the limit, e.g. at 80% of
-    `maxLength` (recommended) — keeps forms uncluttered per the copywriter voice while
-    warning before refusal; adds reactive count state and en/cy copy.
+    `maxLength` (recommended) — keeps forms uncluttered while warning before refusal;
+    adds reactive count state and en/cy copy.
   - (b) A static hint under the field's label naming the maximum — simplest to build and
     always discoverable, at the cost of extra hint text on every covered field.
-  - (c) Relax the copywriter rule and close as Won't fix — keeps the current refusal-only
-    behaviour and removes the unmet rule from `.agents/skills/copywriter/SKILL.md`.
+  - (c) Keep the current refusal-only behaviour and close as Won't fix — no code or
+    guide changes needed.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-08, defect triage): moved to `Needs grilling` — settle Q1
   (which bounded fields show their limit) and Q2 (hint vs near-limit counter) before
   implementation.
+- **D2** (agent, 2026-12-26, full-skill cleanup): removed the full `copywriter` skill
+  that held the enforced-limit rule; updated Q2 and option (c) so grilling reflects that
+  no copywriter rule remains to remove.

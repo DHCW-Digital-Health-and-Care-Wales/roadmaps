@@ -8,8 +8,7 @@ Give each item a fresh top-level thread that delegates to a fresh agent using
 `implement-story-slim` and `docs/operations/delegation-slim.md`.
 
 During grilling, deliver only items with merged records that no open question
-could change. Check for newly eligible items at each handoff. After the first
-two PRs of a repeated change, show me before and after and wait for my reply.
+could change. Check for newly eligible items at each handoff.
 
 Launch worktree threads with `t3_thread_launch` and
 `workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",

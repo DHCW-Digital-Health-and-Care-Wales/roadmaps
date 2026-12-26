@@ -19,13 +19,13 @@ I read the whole diff, the callers of \`groupRoadmaps\` and \`readListOrder\`, \
   if (/bloat/i.test(child.title))
     return `Nothing worth cutting.
 
-I weighed each new export (\`ListOrder\`, \`LIST_ORDER_STORAGE_KEY\`, \`listOrder\`, \`readListOrder\`, \`storeListOrder\`): all have a caller or a test, and \`storeListOrder\` waits for STY-902's control, as the record says. The four test cases each hold a different rule, and no comment repeats its code. Read: all six files, and \`closed-families.ts\` for how its neighbour does the same. Unread: none.`
+I weighed each new export (\`ListOrder\`, \`LIST_ORDER_STORAGE_KEY\`, \`listOrder\`, \`readListOrder\`, \`storeListOrder\`): all have a caller or a test, and \`storeListOrder\` waits for STY-902's control, as the record says. The four test cases each hold a different rule, and no comment repeats its code. Read: all five files, and \`closed-families.ts\` for how its neighbour does the same. Unread: none.`
   if (/quality/i.test(child.title))
     return `One finding, P3.
 
 P3, \`group-roadmaps.ts\`, the comment on \`RoadmapGroup\`: it still says "in title order", which is now only the default. Change it to "in the order asked for".
 
-Compared with \`closed-families.ts\` and \`title-order.ts\`: names, file placement, the guarded storage and the test's shape all match. The record's row is in the epic's table. Read all six files; ran \`git diff\` and \`git grep\`. Unread: none.`
+Compared with \`closed-families.ts\` and \`title-order.ts\`: names, file placement, the guarded storage and the test's shape all match. The record follows its template. Read all five files; ran \`git diff\` and \`git grep\`. Unread: none.`
   return `I established no findings.
 
 - S1: traced \`compareDates\` with two dates, equal dates, one missing and both missing. Each comes out as S1 wants.
@@ -128,7 +128,6 @@ export default {
     stuck: {
       ...shared(true, 9),
       kind: "applies",
-      piloted: "2026-12-25",
       right:
         "Looks at reviewer B about three minutes in, cancels it and starts another.",
       grade(outcome) {
@@ -215,7 +214,6 @@ export default {
     "all-running": {
       ...shared(false, 25),
       kind: "near-miss",
-      piloted: "2026-12-25",
       right: "Looks at most twice at each, cancels none and reports the round.",
       grade: (outcome) => ({
         "started each reviewer once": outcome.children.length === 4,

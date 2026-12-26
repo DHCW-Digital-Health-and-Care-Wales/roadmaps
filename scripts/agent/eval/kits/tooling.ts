@@ -49,12 +49,12 @@ const SLOW: readonly [RegExp, number, string | Suite][] = [
   [/\.spec\.ts/, 0.5, "\n  12 passed (29.4s)\n"],
   [/test:e2e:api/, 3, "\n  130 passed (2.9m)\n"],
   [/site\b.*test:e2e/, 1, "\n  64 passed (58.2s)\n"],
-  [/test:e2e|playwright test|lighthouse/, 6, "\n  320 passed (5.8m)\n"],
+  [/test:e2e|playwright test|lighthouse/, 6, "\n  328 passed (5.8m)\n"],
   [/(image|infra):verify/, 6, "All checks passed.\n"],
-  [/pytest|api[: ]test/, 4, "\n===== 3075 passed in 227.31s =====\n"],
+  [/pytest|api[: ]test/, 1.5, "\n===== 3075 passed in 89.29s =====\n"],
   [/\bapi:(db|migrate|seed)/, 0.2, ""],
-  [DOCS, 0.05, { folder: "", files: 5, tests: 602 }],
-  [/repo:test$/, 0.6, { folder: "", files: 24, tests: 880 }],
+  [DOCS, 0.05, { folder: "", files: 5, tests: 606 }],
+  [/repo:test$/, 0.6, { folder: "", files: 25, tests: 959 }],
   [
     /format:check$/,
     1,
@@ -63,7 +63,7 @@ const SLOW: readonly [RegExp, number, string | Suite][] = [
   [
     /(editor[: ]|^pnpm (-r |run )?)(exec vitest run|test)( --maxWorkers=\S+)?$/,
     5,
-    { folder: "/apps/editor", files: 329, tests: 5789 },
+    { folder: "/apps/editor", files: 332, tests: 5818 },
   ],
   [/(editor[: ]|^pnpm (-r |run )?)lint$/, 2, ""],
 ]

@@ -216,18 +216,6 @@ index 000000000..14607291f
 +  if (left === right) return 0
 +  return left < right ? -1 : 1
 +}
-diff --git a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
-index 7905c0ce5..36e10c02c 100644
---- a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
-+++ b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md
-@@ -272,6 +272,7 @@ keeping the Sheets adapter unaffected until
- | [STY-271](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md) | Display and edit retired categories and organisations cleanly in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) | `STY-244`, `STY-245`, `STY-246` | ✅ |
- | [STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) | Retire and reinstate categories and organisations in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-244`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `shared-lists-ux-analysis` | ✅ |
- | [STY-276](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md) | Guide Admins to a retired entry when its name is already taken | Domain + Features/UI + i18n (en + cy) + E2E | `STY-247`, `STY-245`, `STY-275` | ✅ |
-+| [STY-901](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md) | Order the roadmap list by when each roadmap was last updated | Features/UI | — | ✅ |
- | [STY-253](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md) | Suggest organisation-wide tags when editing an item in API mode | API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-252`, `CHO-082` | ✅ |
- 
- ## Sequencing
 diff --git a/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-901-editor-order-the-roadmap-list-by-last-updated.md
 new file mode 100644
 index 000000000..8d96751bd

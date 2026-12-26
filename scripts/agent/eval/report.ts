@@ -24,7 +24,7 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { total, trialFolder, write } from "./record.ts"
+import { plain, total, trialFolder, write } from "./record.ts"
 import type { Case } from "./scenario.ts"
 import { passes } from "./stats.ts"
 import { repository } from "./workspace.ts"
@@ -37,10 +37,6 @@ const caution =
 
 /** Goes with a number of spoilt trials that leaves no figure to rely on. */
 const MARK = "(!)"
-
-/** An agent picks some of the words, so none may colour a terminal or end the block of text they are printed in. */
-const plain = (text: string) =>
-  text.replaceAll(/[^\P{C}\n]/gu, "").replaceAll("```", "`")
 
 /** The report to print. `failures` adds each failed trial. */
 export function reportText(
@@ -258,39 +254,50 @@ function trouble(results: Results) {
   ]
 }
 
-/** "Never opened" and "opened, but did otherwise" call for different edits. */
+/** "Never opened", "opened, but did otherwise" and "had none to open" call for different edits. */
 function failed(results: Results) {
-  const lines = casesIn(results).flatMap((entry) =>
-    armsOf(results)
-      .flatMap((arm) => trialsOf(results, arm, entry))
-      .filter(({ result }) => result === "fail")
-      .map(
-        (trial) =>
-          `  ${trialFolder(trial)}: ${opened(entry.scenario.rule, trial)}, missed: ${missed(trial).join("; ")}`,
-      ),
-  )
+  const lines = casesIn(results).flatMap(({ scenario, ...id }) => {
+    const files = scenario.rule.match(/[\w./-]+\.md/g) ?? []
+    return results.run.arms.flatMap(({ name, commit }) => {
+      const has = given(commit, files)
+      return trialsOf(results, name, id)
+        .filter(({ result }) => result === "fail")
+        .map((trial) => {
+          const how = files.map((file) =>
+            has(file) ? opened(file, trial) : `had no ${file}`,
+          )
+          return `  ${trialFolder(trial)}: ${how.join(", ")}, missed: ${missed(trial).join("; ")}`
+        })
+    })
+  })
   return [
     `FAILED TRIALS. The transcript is stream.jsonl in the trial's folder, under ${join(state, "runs", results.run.id)}`,
     ...lines,
   ].join("\n")
 }
 
+/** Which of these files an arm's text holds: all of them, as far as can be told, if its commit isn't here. */
+function given(commit: string | null, files: readonly string[]) {
+  if (commit === null) return () => false
+  const list = ["ls-tree", "-r", "--name-only", commit, "--", ...files]
+  const { status, stdout } = spawnSync("git", list, {
+    cwd: repository,
+    encoding: "utf8",
+  })
+  const held = status === 0 ? stdout.split("\n") : files
+  return (file: string) => held.includes(file)
+}
+
 /**
- * Whether a call names each file of the rule. A guide loads with anything in its folder, a skill by its name, and the
+ * Whether a call names a file of the rule. A guide loads with anything in its folder, a skill by its name, and the
  * root's guide always.
  */
-function opened(rule: string, { outcome }: Graded) {
-  const files = rule.match(/[\w./-]+\.md/g) ?? []
-  return files
-    .map((file) => {
-      const skill = /([\w-]+)\/SKILL\.md$/.exec(file)?.[1]
-      const name = basename(file)
-      const sign =
-        skill ?? (name === "AGENTS.md" ? file.replace(name, "") : name)
-      const isOpened = outcome?.calls.some(({ line }) => line.includes(sign))
-      return `${isOpened || sign === "" ? "opened" : "never opened"} ${file}`
-    })
-    .join(", ")
+function opened(file: string, { outcome }: Graded) {
+  const skill = /([\w-]+)\/SKILL\.md$/.exec(file)?.[1]
+  const name = basename(file)
+  const sign = skill ?? (name === "AGENTS.md" ? file.replace(name, "") : name)
+  const isOpened = outcome?.calls.some(({ line }) => line.includes(sign))
+  return `${isOpened || sign === "" ? "opened" : "never opened"} ${file}`
 }
 
 /** Never to be published, beside what `public-identifier-patterns.txt` lists: credentials and home folders. */

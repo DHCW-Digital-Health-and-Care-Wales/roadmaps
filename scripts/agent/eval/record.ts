@@ -54,7 +54,7 @@ export interface Run {
   /**
    * Whatever else must match to resume or compare runs, each a value or a SHA-256: `base`, `image`, `caps`, `t3`,
    * `t3-text`, `engine`, `graders`, each model by name (CLI, version, model, effort) and each scenario as
-   * `dev/<behaviour>`. Runs from before 25 December 2026 at 19:00 have no `engine`: their `graders` held both.
+   * `dev/<behaviour>`.
    */
   pins: Readonly<Record<string, string>>
 }
@@ -98,6 +98,10 @@ export function attemptsIn(folder: string): readonly Attempt[] {
     }
   })
 }
+
+/** An agent picks some of the words, so none may colour a terminal or end the block of text they are printed in. */
+export const plain = (text: string) =>
+  text.replaceAll(/[^\P{C}\n]/gu, "").replaceAll(/`{3,}/g, "`")
 
 /** Writes a file whole or not at all. */
 export function write(path: string, text: string) {

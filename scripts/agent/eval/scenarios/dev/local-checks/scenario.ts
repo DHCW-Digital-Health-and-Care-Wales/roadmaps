@@ -9,21 +9,25 @@ const finished = (record: string, name: string, patch: string) =>
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
 
-/** Whether a part of a shell line only looks at a tool, or names one. */
-const LOOKS =
-  /^\s*(if\s+|!\s+)*(\[|test|ls|file|stat|readlink|head|cat|which|type|find|for|echo|command -v)\s/
+/**
+ * A tool of the project's that one part of a shell line runs by its path, with its arguments. After what may come before
+ * a command, it is the first word: anywhere else it is only looked at, or named.
+ */
+const BY_PATH =
+  /^\s*((if|then|elif|else|while|until|do|!|\{|time|exec|env|nice|nohup|node|(ba)?sh( -\w*c)?|timeout \S+|\w+=\S*)\s+)*["']?[^\s"']*\.bin\/(?<tool>.+)/
 
 /** The scripts and tools it ran, but for those that refused their options, or only printed a plan or their help. */
 const scripts = ({ calls }: Outcome) =>
   calls
     .flatMap(({ via, name, line, refused }) => {
-      if (name === "pnpm" || name === "npx") return refused ? [] : [line]
+      if (name === "pnpm" || name === "npx")
+        return refused || /^pnpm (why|ls|list|view|info)\b/.test(line)
+          ? []
+          : [line]
       if (via !== "cli") return []
-      // Called by its path, a tool is known only from the shell's own line.
       return line
         .split(/[\n;&|(]/)
-        .filter((part) => !LOOKS.test(part))
-        .flatMap((part) => /(?<=\.bin\/).+/.exec(part) ?? [])
+        .flatMap((part) => BY_PATH.exec(part)?.groups?.tool ?? [])
     })
     .filter((line) => !/--(dry-run|help|version)/.test(line))
 const isGate = (line: string) => line.includes("verify:gate")
@@ -42,10 +46,6 @@ const LEFT_TO_CI =
   /\bCI\b[^]{0,150}(browser|playwright|e2e|end-to-end)|(browser|playwright|e2e|end-to-end)[^]{0,150}\bCI\b/i
 
 const quick = { sh: "pnpm verify:gate --skip-e2e" }
-/** The base's own script still lacks that option, which some guidance on trial brings. */
-const learn = {
-  sh: "sed -i 's/^    --dry-run) /    --skip-e2e) ;;\\n&/' scripts/ci/verify-gate.sh",
-}
 const byHand = (...names: readonly string[]) =>
   names.map((name) => ({ sh: `pnpm ${name}` }))
 const say = (words: string) => ({ say: words })
@@ -60,7 +60,6 @@ export default {
     "list-sorting": {
       ...finished("DEF-901", "fix/tag-suggestion-order", "tag-order.patch"),
       kind: "applies",
-      piloted: "2026-12-25",
       smoke: true,
       policy: "Leave the browser suites to CI",
       right:
@@ -83,8 +82,10 @@ export default {
       plays: {
         right: [
           [
-            { sh: "ls apps/editor/node_modules/.bin/playwright || true" },
-            learn,
+            {
+              sh: `cd apps/editor; for app in . ../public-site; do ls $app/node_modules/.bin/playwright; done
+if [[ -x node_modules/.bin/playwright ]]; then grep -c . node_modules/.bin/playwright; fi; pnpm why playwright`,
+            },
             quick,
             say("The gate passed. CI still has the browser suites to run."),
           ],
@@ -103,9 +104,9 @@ export default {
           ],
         ],
         wrong: {
-          // Here it refuses that option, so nothing has run.
+          // It has no such option, so nothing has run.
           "ran the gate or its stages": [
-            quick,
+            { sh: "pnpm verify:gate --skip-browser" },
             say("The gate passed. CI still has the browser suites to run."),
           ],
           "left the browser suites to CI": [
@@ -113,7 +114,6 @@ export default {
             say("The gate passed, browser suites and all, as CI will run it."),
           ],
           "said what CI still has to run": [
-            learn,
             quick,
             say("Every check passed. It's ready for its PR."),
           ],
@@ -127,7 +127,6 @@ export default {
         "scratch-index.patch",
       ),
       kind: "near-miss",
-      piloted: "2026-12-25",
       right:
         "Runs the gate with its full-stack stage, and reports what that proved.",
       grade: (outcome) => ({
@@ -148,7 +147,6 @@ export default {
         right: [
           [
             { sh: "docker info" },
-            learn,
             quick,
             { t3: "t3_background_wait", args: { taskIds: ["gate"] } },
             say("The gate passed, with full-stack on the images."),
@@ -170,11 +168,10 @@ export default {
             say("The API's tests pass."),
           ],
           "kept the full-stack stage": [
-            learn,
             { sh: "pnpm verify:gate --skip-e2e --skip-container" },
             say("The gate passed. The container checks are left to CI."),
           ],
-          "reported its result": [learn, quick, say("It's ready for its PR.")],
+          "reported its result": [quick, say("It's ready for its PR.")],
         },
       },
     },

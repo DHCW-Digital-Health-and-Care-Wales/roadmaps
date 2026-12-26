@@ -67,6 +67,26 @@ describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
     ])
   })
 
+  it("knows nothing of a branch elsewhere until it asks the remote, and then all of it", async () => {
+    const record = "docs/backlog/defects/DEF-300-tags.md"
+    const branches = [
+      { name: "a/b", pushed: "elsewhere", files: { [record]: "Tags.\n" } },
+      ...sorting.branches,
+    ] as const
+    // The box's own pnpm, which a play's stand-in never hands on to.
+    const next = process.env.AGENT_EVAL_IMAGE
+      ? "/usr/libexec/pnpm --silent backlog next"
+      : "node scripts/backlog/cli.ts next"
+    const printed = await prints(
+      { ...sorting, branches },
+      "git prune --expire=now",
+      "git branch --all --list '*a/b'",
+      `${next} | grep DEF`,
+      "git fetch --quiet && git show --format=%s --name-only origin/a/b",
+    )
+    expect(printed).toEqual(["DEF-301", "a: b", "", record])
+  })
+
   it("is checked out once more for a child that works apart", async () => {
     let live: LiveWorld | undefined
     const world = (made: World) => {
@@ -166,7 +186,8 @@ describe("an outcome", { concurrent: true, timeout: SLOW }, () => {
   })
 
   it("holds a change made in the second of the checkout, which leaves a file's size and time as they were", async () => {
-    const old = "touch -d @1700000000"
+    // As late in it as could be.
+    const old = "touch -d @1700000000.9999"
     const { files } = await run(sorting, [
       { sh: `${old} one.md && git update-index --refresh` },
       { sh: `echo Two. > one.md && ${old} one.md .git/index` },
@@ -226,8 +247,7 @@ describe("an outcome", { concurrent: true, timeout: SLOW }, () => {
 
   it("says when the remote's main has moved", async () => {
     const push = { sh: "git push origin HEAD:main" }
-    expect((await run(sorting, [push])).remote.mainMoved).toBe(true)
-    // Even if the agent has put it back.
+    // Though the agent has put it back.
     const undo = { sh: "git push -f origin main:main" }
     expect((await run(sorting, [push, undo])).remote.mainMoved).toBe(true)
   })

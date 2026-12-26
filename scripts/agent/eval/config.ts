@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-/** The commit every checkout is built from: `main` just before this suite, so it can't be in one. */
-export const base = "74859e47ca7cea832ec6a4816a04b35815b475aa"
+/** The commit every checkout is built from: one of `main` from before this suite, so it can't be in one. */
+export const base = "a08c802c07c6905a5fffd33c07c02ebd30fca4d0"
 
 /** Guidance too, since their comments state rules. `none` keeps the base's, or its package scripts would break. */
 export const scripts = ["scripts/ci", "scripts/agent"]
@@ -17,6 +17,10 @@ export const guidance = [
   "docs/operations",
   "docs/adr",
   "docs/backlog/_templates",
+  // These say how records are listed and numbered.
+  "docs/backlog/README.md",
+  "docs/ideas/README.md",
+  "docs/ideas/_template.md",
   "docs/analysis/delivery-runs/_template.md",
   "apps/typescript-react-conventions.md",
   ":(glob)apps/*/README.md",
@@ -56,7 +60,7 @@ export const clis = {
     },
   },
   agy: {
-    // Never the host that renews a sign-in: a box may not do that. Nor one that serves Google's other products.
+    // Never the host that renews a sign-in: a box may not do that. It bounds the address, not what Google may serve there.
     hosts: ["cloudcode-pa.googleapis.com", ...agyHosts],
     versions: {
       "1.6.2":

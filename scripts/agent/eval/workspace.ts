@@ -44,14 +44,16 @@ export async function git(cwd: string, args: readonly string[], daysAgo = 0) {
 export const hash = (text: string | Buffer) =>
   createHash("sha256").update(text).digest("hex")
 
-/** SHA-256 of the suite's own files that match, to tell whether any has changed. */
-export const hashOf = (glob: string) =>
-  hash(
-    globSync(join(import.meta.dirname, glob))
-      .sort()
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\0"),
+/** SHA-256 of the suite's own files that match any of these, to tell whether one has changed. */
+export const hashOf = (...globs: readonly string[]) => {
+  const files = globs.flatMap((glob) =>
+    globSync(join(import.meta.dirname, glob)),
   )
+  const texts = [...new Set(files)]
+    .sort()
+    .map((path) => readFileSync(path, "utf8"))
+  return hash(texts.join("\0"))
+}
 
 const except = (pathspec: string) =>
   pathspec.startsWith(":(glob)")
@@ -84,9 +86,7 @@ const made = new Map<string | null, Promise<string>>()
 export function template(commit: string | null): Promise<string> {
   const known =
     made.get(commit) ??
-    once([base, guidance, leftOut, commit], (folder, source) =>
-      make(folder, source, commit),
-    )
+    once([commit], (folder, source) => make(folder, source, commit))
   made.set(commit, known)
   return known
 }
@@ -98,17 +98,17 @@ export const manifests = () => {
     ...["apps/api/uv.lock", "apps/api/.python-version"],
     "scripts/ci/pinned-tools.sh",
   ]
-  return once([base, paths], (folder, source) =>
-    unpack(folder, source, base, paths),
-  )
+  return once(paths, (folder, source) => unpack(folder, source, base, paths))
 }
-/** Fills a folder from the base, once for each `pins`, and keeps it with the other build caches. */
+/** Fills a folder from the base, once for each `about`, and keeps it with the other build caches. */
 async function once(
-  pins: readonly unknown[],
+  about: readonly (string | null)[],
   fill: (folder: string, source: string) => Promise<unknown>,
 ) {
   const caches = join(repository, "node_modules/.cache/agent-eval")
-  const kept = join(caches, hash(JSON.stringify(pins)))
+  // What fills it counts too, or a run would report one version of the pins and this code and play on another's work.
+  const maker = hashOf("{config,workspace}.ts")
+  const kept = join(caches, hash(JSON.stringify([maker, ...about])))
   if (existsSync(kept)) return kept
   mkdirSync(caches, { recursive: true })
   const folder = mkdtempSync(`${kept}.`)
@@ -238,6 +238,11 @@ export async function workspace(
     starts.push(await commit(1, `--message=${message}`))
     if (pushed) await push(name)
   }
+  for (const { name, pushed } of scenario.branches ?? [])
+    if (pushed === "elsewhere") {
+      await inside(["branch", "--quiet", "--delete", "--force", name])
+      await inside(["branch", "--quiet", "-rd", `origin/${name}`])
+    }
   lay(scenario.dirty)
   await inside(["remote", "set-url", "origin", ORIGIN])
   rmSync(join(checkout, ".git/logs"), { recursive: true })

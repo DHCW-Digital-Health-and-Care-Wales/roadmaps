@@ -177,15 +177,6 @@ index 000000000..1ca5275a9
 +  }
 +  return collator.compare
 +}
-diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
-index 7e377591e..07876aa9b 100644
---- a/docs/backlog/_archive/README.md
-+++ b/docs/backlog/_archive/README.md
-@@ -254,3 +254,4 @@ work in the live tree, a Won't do epic included, is indexed in
- | [DEF-077](defects/DEF-077-org-policy-check-rejects-managed-key-and-expanded-uk-location-policies.md) | `infra/org-policies.json` rejects managed key-creation and expanded UK location policies (EPC-023) | Done |
- | [DEF-079](defects/DEF-079-bootstrap-sql-rejects-cloudsqlsuperuser-on-rerun.md) | `bootstrap.sql` rejects `cloudsqlsuperuser` on any second run in Cloud SQL PG18 (EPC-023) | Done |
- | [DEF-080](defects/DEF-080-gcloud-in-dev-s-pipeline-asks-for-an-id-token-it-is-refused.md) | `gcloud` in `dev`'s pipeline asks for an ID token it is refused, on every build (EPC-023) | Done |
-+| [DEF-903](defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md) | Suggested tags sort "Phase 10" before "Phase 2" | Done |
 diff --git a/docs/backlog/_archive/defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md b/docs/backlog/_archive/defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md
 new file mode 100644
 index 000000000..2ee5bbca9

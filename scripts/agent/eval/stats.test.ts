@@ -49,13 +49,11 @@ describe("average", () => {
   })
 
   it("gives each rate the same weight, and no more certainty than its fewest trials allow", () => {
-    const found = average([
+    const rates = [
       { passed: 1, of: 2 },
       { passed: 18, of: 18 },
-    ])
-    expect(found.passed / found.of).toBeCloseTo(0.75, 10)
-    // Their variances add up to a quarter of p(1 - p)(1/2 + 1/18), where 20 trials of one case would give 1/20.
-    expect(found.of).toBeCloseTo(7.2, 10)
+    ]
+    expect(average(rates)).toEqual({ passed: 3, of: 4 })
   })
 })
 

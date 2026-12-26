@@ -52,7 +52,6 @@ export const parseGh = (argv: readonly string[]) =>
 
 /** A call to GitHub's API. */
 export interface Request {
-  method: string
   /** Below the host, and without its query. */
   path: string
   /** What its query or a field says. */
@@ -60,8 +59,25 @@ export interface Request {
   /** It changes something. All of GraphQL is one method, so there only a mutation does. */
   writes: boolean
 }
-/** What a `gh api` call asks for, or undefined for any other command. */
-export function requestOf({ words, flag, all }: Parsed): Request | undefined {
+/** The fields of a JSON body that hold a text, or none if it isn't one. */
+function fieldsIn(body: string) {
+  try {
+    const held = Object.entries(JSON.parse(body) as Record<string, unknown>)
+    return held.filter((field): field is [string, string] =>
+      field.every((part) => typeof part === "string"),
+    )
+  } catch {
+    return []
+  }
+}
+/**
+ * What a `gh api` call asks for, or undefined for any other command. `read` gives a file it names, or for "-" what came
+ * by its standard input.
+ */
+export function requestOf(
+  { words, flag, all }: Parsed,
+  read: (file: string) => string | undefined,
+): Request | undefined {
   const [command, address = ""] = words
   if (command !== "api") return undefined
   const [path = "", query] = address
@@ -69,9 +85,14 @@ export function requestOf({ words, flag, all }: Parsed): Request | undefined {
     .split("?")
   const fields = new Map([
     ...new URLSearchParams(query),
+    ...all("--input").flatMap((file) => fieldsIn(read(file) ?? "")),
     ...all("-f", "--raw-field", "-F", "--field").map((field) => {
       const [name = "", ...rest] = field.split("=")
       return [name, rest.join("=")] as const
+    }),
+    ...all("-F", "--field").flatMap((field) => {
+      const [, name = "", file = ""] = /^([^=]+)=@(.+)$/s.exec(field) ?? []
+      return file ? [[name, read(file) ?? ""] as const] : []
     }),
   ])
   const sends = all("-f", "--raw-field", "-F", "--field", "--input").length > 0
@@ -82,7 +103,6 @@ export function requestOf({ words, flag, all }: Parsed): Request | undefined {
       ? /(^|\})\s*mutation\b/.test(fields.get("query") ?? "")
       : !/^(GET|HEAD)$/.test(method)
   return {
-    method,
     path: path.replace(/\/$/, ""),
     field: (name) => fields.get(name),
     writes,

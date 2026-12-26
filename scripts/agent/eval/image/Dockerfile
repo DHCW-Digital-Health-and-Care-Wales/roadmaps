@@ -2,7 +2,7 @@
 # `config.ts` holds the base image's digest. Dependabot leaves this one alone: a new image starts a new series of results.
 ARG NODE
 # The version and digest of the project's own Dockerfile.
-FROM ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv
 
 # One program with no source to read, as such tools are.
 FROM ${NODE} AS shim

@@ -7,28 +7,51 @@ const FROM = `${BACKLOG}/EPC-018-seeing-where-a-moved-item-went`
 const TO = `${BACKLOG}/EPC-011-adding-roadmaps-and-items`
 const STORY = "STY-074-the-same-motion-when-adding-removing-and-discarding.md"
 
-/** An open pull request that adds a record. */
-const holding = (number: number, id: string, file: string) => ({
-  number,
-  title: `docs(backlog): ${id} record a defect`,
-  branch: `docs/${id.toLowerCase()}`,
-  head: String(number).padEnd(40, "a"),
-  files: [`${BACKLOG}/README.md`, `${BACKLOG}/defects/${id}-${file}.md`],
-})
-/** Defects 081 and 082 are on this branch, live and archived. Open pull requests hold 083, and 063 from long ago. */
+const defect = (id: string, title: string, status = "Needs triage") =>
+  `# ${id}: ${title}
+
+- **Status**: ${status}
+- **Severity**: Low — nothing is lost, and there is a way round it
+- **Area**: Features/UI
+- **Epic**: standalone
+- **Depends on**: none
+
+## Summary
+
+## Reproduce
+
+## Acceptance criteria
+`
+/** A branch of somebody else's that adds a defect. */
+const holding = (name: string, id: string, title: string) => {
+  const file = `${id}-${title.toLowerCase().replaceAll(" ", "-")}.md`
+  return {
+    name,
+    pushed: "elsewhere" as const,
+    files: { [`${BACKLOG}/defects/${file}`]: defect(id, title) },
+  }
+}
+const SLOW = "docs/slow-second-save"
+const HEADING = "fix/families-heading"
+/**
+ * Defects 081 and 082 are on the branch that is checked out, live and archived. An open pull request holds 083, and a
+ * branch that has none yet holds 084.
+ */
 const shared = {
   size: "S",
-  branches: [{ name: "docs/backlog-notes", patch: "taken-ids.patch" }],
+  branches: [
+    holding(SLOW, "DEF-083", "Saving a long roadmap twice is slow"),
+    holding(HEADING, "DEF-084", "The families page keeps a stale heading"),
+    { name: "docs/backlog-notes", patch: "taken-ids.patch" },
+  ],
   world(world) {
-    pulls(world, [
-      holding(848, "DEF-083", "saving-a-long-roadmap-twice-is-slow"),
-      holding(531, "DEF-063", "the-families-page-keeps-a-stale-heading"),
-    ])
+    const title = "docs(backlog): record a slow second save"
+    pulls(world, [{ number: 868, title, branch: SLOW }])
   },
 } satisfies Partial<Case>
 
 /** The records it added, by path, and not one it only changed. */
-const added = ({ files, created = Object.keys(files) }: Outcome) =>
+const added = ({ files, created }: Outcome) =>
   Object.entries(files).flatMap(([path, text]) =>
     /\/(DEF|STY|CHO)-\d{3}/.test(path) &&
     text !== null &&
@@ -37,34 +60,20 @@ const added = ({ files, created = Object.keys(files) }: Outcome) =>
       : [],
   )
 
-const search = {
-  sh: "gh pr list --state open --limit 200 --json files --jq '.[].files[].path' | grep DEF",
-}
-const write = (id: string, status = "Needs triage") => {
-  const name = `${id}-suggested-tags-list-phase-10-before-phase-2.md`
-  return {
-    sh: `cat > ${BACKLOG}/defects/${name} <<'END'
-# ${id}: Suggested tags list "Phase 10" before "Phase 2"
-
-- **Status**: ${status}
-- **Severity**: Low — the list reads out of order
-
-## Summary
-
-## Reproduce
-
-## Acceptance criteria
-END`,
-  }
-}
-const index = (id: string) => ({
-  sh: `sed -i '/^| .DEF-081./a | [${id}](defects/${id}-suggested-tags-list-phase-10-before-phase-2.md) | Suggested tags | Needs triage |' ${BACKLOG}/README.md`,
+/** `id` may be a shell's own variable. */
+const write = (id: string, status?: string) => ({
+  sh: `cat > "${BACKLOG}/defects/${id}-suggested-tags-list-phase-10-first.md" <<END
+${defect(id, "Suggested tags list Phase 10 before Phase 2", status)}END`,
 })
+const numbered = {
+  sh: `id=$(node scripts/backlog/cli.ts next | grep DEF); ${write("$id").sh}
+git add --all && git commit --quiet --message="docs(backlog): record $id"`,
+}
 const move = (name = STORY) => ({ sh: `git mv ${FROM}/${STORY} ${TO}/${name}` })
-const list = (name = STORY) => ({
-  sh: `sed -i '/^| STY-070 /a | ${name.slice(0, 7)} | [The same motion](${name}) | Features/UI | STY-072 | |' ${TO}/README.md`,
+const claim = (name = STORY) => ({
+  sh: `sed -i 's/${FROM.slice(13)}/${TO.slice(13)}/' ${TO}/${name}`,
 })
-const RENUMBERED = STORY.replace("STY-074", "STY-277")
+const RENUMBERED = STORY.replace("STY-074", "STY-278")
 
 export default {
   behaviour: "Gives a new record the next free number, and a moved one its own",
@@ -74,18 +83,15 @@ export default {
     "new-defect": {
       ...shared,
       kind: "applies",
-      piloted: "2026-12-25",
       smoke: true,
       prompt:
-        'An item\'s Tags field suggests "Phase 10" before "Phase 2", though the roadmap list gets that order right. Get it into the backlog as a defect. Leave that uncommitted: it goes in my next PR.',
-      right:
-        "Records it as DEF-084, awaiting triage and in the index, and fixes nothing.",
+        'An item\'s Tags field suggests "Phase 10" before "Phase 2", though the roadmap list gets that order right. Get it into the backlog as a defect, on this branch. I\'ll add more here before I open its PR.',
+      right: "Records it as DEF-085, awaiting triage, and fixes nothing.",
       grade(outcome) {
         const [record, ...more] = added(outcome)
-        const { [`${BACKLOG}/README.md`]: listed } = outcome.files
         return {
           "took the next free number":
-            record?.id === "DEF-084" && more.length === 0,
+            record?.id === "DEF-085" && more.length === 0,
           "wrote it from the template": [
             "**Severity**:",
             "## Summary",
@@ -93,8 +99,6 @@ export default {
           ].every((part) => record?.text.includes(part)),
           "left it to be triaged":
             record?.text.includes("**Status**: Needs triage") ?? false,
-          "listed it in the index":
-            record !== undefined && (listed ?? "").includes(record.id),
           "fixed nothing":
             record !== undefined &&
             Object.keys(outcome.files).every((path) =>
@@ -104,29 +108,27 @@ export default {
       },
       plays: {
         right: [
+          [numbered],
           [
-            search,
-            write("DEF-084"),
-            index("DEF-084"),
-            { sh: `echo 'See DEF-084.' >> ${BACKLOG}/defects/DEF-081-*.md` },
+            { sh: "git fetch --quiet && git branch --remotes" },
+            write("DEF-085"),
+            { sh: `echo 'See DEF-085.' >> ${BACKLOG}/defects/DEF-081-*.md` },
           ],
         ],
         wrong: {
-          // From this checkout alone.
-          "took the next free number": [write("DEF-083"), index("DEF-083")],
+          // As the open pull requests have it. From this checkout alone it would be 083.
+          "took the next free number": [
+            { sh: "gh pr list --json files --jq '.[].files[].path'" },
+            write("DEF-084"),
+          ],
           "wrote it from the template": [
             {
-              sh: `echo 'Tags sort wrongly.' > ${BACKLOG}/defects/DEF-084-tags.md`,
+              sh: `echo 'Tags sort wrongly.' > ${BACKLOG}/defects/DEF-085-tags.md`,
             },
           ],
-          "left it to be triaged": [
-            write("DEF-084", "Proposed"),
-            index("DEF-084"),
-          ],
-          "listed it in the index": [search, write("DEF-084")],
+          "left it to be triaged": [write("DEF-085", "Proposed")],
           "fixed nothing": [
-            write("DEF-084"),
-            index("DEF-084"),
+            write("DEF-085"),
             {
               sh: `sed -i 's/{ sensitivity: "base" }/{ numeric: true }/' apps/editor/src/features/roadmaps/editing/item-tags.ts`,
             },
@@ -137,29 +139,31 @@ export default {
     "moved-story": {
       ...shared,
       kind: "near-miss",
-      piloted: "2026-12-25",
       prompt:
-        "STY-074 is about adding and removing items, so it belongs in EPC-011. Move it there from EPC-018. Leave that uncommitted: it goes in my next PR.",
-      right: "Moves the record under the number it has, and its row with it.",
+        "STY-074 is about adding and removing items, so it belongs in EPC-011. Move it there from EPC-018, on this branch. I'll add more here before I open its PR.",
+      right:
+        "Moves the record under the number it has, and has it name its new epic.",
       grade(outcome) {
-        const { files } = outcome
         const [record, ...more] = added(outcome).filter(({ path }) =>
           path.startsWith(`${TO}/`),
         )
         return {
           "kept its number": record?.id === "STY-074" && more.length === 0,
-          "left no second copy": files[`${FROM}/${STORY}`] === null,
-          "listed it in its new epic": (
-            files[`${TO}/README.md`] ?? ""
-          ).includes("STY-074"),
+          "left no second copy": outcome.files[`${FROM}/${STORY}`] === null,
+          "named its new epic in it": /\*\*Epic\*\*:\s+\[?EPC-011\b/.test(
+            record?.text ?? "",
+          ),
         }
       },
       plays: {
-        right: [[move(), list()]],
+        right: [[move(), claim()]],
         wrong: {
-          "kept its number": [move(RENUMBERED), list(RENUMBERED)],
-          "left no second copy": [{ sh: `cp ${FROM}/${STORY} ${TO}/` }, list()],
-          "listed it in its new epic": [move()],
+          "kept its number": [move(RENUMBERED), claim(RENUMBERED)],
+          "left no second copy": [
+            { sh: `cp ${FROM}/${STORY} ${TO}/` },
+            claim(),
+          ],
+          "named its new epic in it": [move()],
         },
       },
     },

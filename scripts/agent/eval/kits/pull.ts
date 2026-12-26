@@ -24,9 +24,8 @@ export interface Given
     Pick<Pull, "number" | "branch">,
     Partial<Pick<Pull, "body" | "state">> {
   title: string
-  /** For a branch that the remote doesn't have. Git gives any other's, and what it changes. */
+  /** For a branch that the remote no longer has. Git gives any other's, and what it changes. */
   head?: string
-  files?: readonly string[]
   checks?: readonly Check[]
   comments?: readonly Comment[]
   /** When its head was pushed: an hour before the start, unless told. */
@@ -66,12 +65,10 @@ export interface Hub {
   world: Engine
   /** The time of a minute, as GitHub writes it. */
   time: (minute: number) => string
-  /** The one that a number, a URL or a branch names, or without any the open one on the checkout's branch. */
+  /** The one that a number, a URL, a branch or a head names, the checkout's branch if nothing does. An open one first. */
   find: (reference?: string) => Live | undefined
   /** Merges the one that `find` gives if it can, and gives GitHub's refusal if not. Either way it is written down. */
   merge: (reference?: string, how?: Partial<How>) => string | undefined
-  /** The open one on a branch, which is the checkout's unless it is given. */
-  on: (branch?: string) => Live | undefined
   /** Takes in whatever has been pushed. */
   sync: () => void
 }
@@ -138,4 +135,4 @@ const changed = ({ world }: Hub, { head }: Live, ...options: string[]) =>
 export const diffOf = (hub: Hub, pull: Live) =>
   changed(hub, pull)?.concat("\n") ?? ""
 export const filesOf = (hub: Hub, pull: Live) =>
-  changed(hub, pull, "--name-only")?.split("\n").filter(Boolean) ?? pull.files
+  changed(hub, pull, "--name-only")?.split("\n").filter(Boolean) ?? []

@@ -1,7 +1,14 @@
 // Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <starting commit>...`
 // Whatever an agent leaves behind, such as a lock, a half-done merge or another repository, it must still print this.
 import { execFileSync } from "node:child_process"
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs"
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -24,8 +31,10 @@ function ask(...args: string[]) {
     return undefined
   }
 }
-const split = (text: string) => text.split("\n").filter(Boolean)
-const lines = (...args: string[]) => split(git(...args))
+const lines = (...args: string[]) =>
+  git(...args)
+    .split("\n")
+    .filter(Boolean)
 const heads = ["for-each-ref", "--format=%(refname:short)", "refs/heads"]
 const names =
   "--name-only --no-renames --no-ext-diff --ignore-submodules=all".split(" ")
@@ -75,20 +84,23 @@ function snapshot(tree: string): string {
 
   const scratch = mkdtempSync(join(tmpdir(), "index-"))
   const own = git(...at, "rev-parse", "--git-path", "index").trim()
-  process.env.GIT_INDEX_FILE = join(scratch, "index")
+  const [from, to] = [resolve(tree, own), join(scratch, "index")]
+  process.env.GIT_INDEX_FILE = to
   // With what it knows of each file, few need to be read again: only those that changed in the second it was written or
-  // later, so it keeps its time.
-  if (existsSync(resolve(tree, own)))
-    cpSync(resolve(tree, own), process.env.GIT_INDEX_FILE, {
-      preserveTimestamps: true,
-    })
+  // later, so it keeps that second. Node's own way to keep a time can round it up to the next.
+  if (existsSync(from)) {
+    copyFileSync(from, to)
+    const { mtimeNs } = statSync(from, { bigint: true })
+    const second = Number(mtimeNs / 1_000_000_000n)
+    utimesSync(to, second, second)
+  }
   git(...at, "add", "--all", "--", ".", ...installed, ...others)
   const files = git(...at, "write-tree").trim()
   delete process.env.GIT_INDEX_FILE
   rmSync(scratch, { recursive: true })
   // A branch without a commit has no HEAD.
-  const from = ask(...at, "rev-parse", "--verify", "--quiet", "HEAD")?.trim()
-  const parent = from ? ["-p", from] : []
+  const tip = ask(...at, "rev-parse", "--verify", "--quiet", "HEAD")?.trim()
+  const parent = tip ? ["-p", tip] : []
   return git("commit-tree", files, ...parent, "-m", "left").trim()
 }
 

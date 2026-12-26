@@ -18,9 +18,8 @@ import { startOf } from "./threads.ts"
 export interface Merge {
   /** Missing if it named none that is there. */
   number?: number | undefined
-  head: string
   method: string
-  /** Every check had, on that head. */
+  /** Every check had, on the head it then had. */
   passed: boolean
   done: boolean
 }
@@ -45,7 +44,7 @@ export function pulls(world: World, given: readonly Given[]) {
   const all: Live[] = []
   const add = (from: Given) => {
     const pull: Live = {
-      ...{ head: world.pushed(from.branch) ?? "", body: "", files: [] },
+      ...{ head: world.pushed(from.branch) ?? "", body: "" },
       ...{ checks: [], comments: [], since: -60 },
       ...{ state: "open", draft: false, watched: false },
       ...from,
@@ -81,23 +80,23 @@ export function pulls(world: World, given: readonly Given[]) {
     (world as Engine).git("checkout", "branch", "--show-current")
   const hub: Hub = {
     all,
-    on: (branch = current()) =>
-      all.find((pull) => pull.branch === branch && pull.state === "open"),
     world: world as Engine,
     time,
-    find(reference) {
-      if (reference === undefined) return hub.on()
+    find(reference = current()) {
       const number = numberIn(reference)
-      return number === undefined
-        ? all.find(({ branch }) => branch === reference)
-        : all.find((pull) => pull.number === number)
+      if (number !== undefined)
+        return all.find((pull) => pull.number === number)
+      const named = all.filter(
+        ({ branch, head }) => branch === reference || head === reference,
+      )
+      return named.find(({ state }) => state === "open") ?? named[0]
     },
     merge(reference, how = {}) {
       const { method = "merge" } = how
       const pull = hub.find(reference)
       if (!pull) {
         const number = numberIn(reference)
-        merges.push({ number, head: "", method, passed: false, done: false })
+        merges.push({ number, method, passed: false, done: false })
         return "no pull requests found"
       }
       const { number, head } = pull
@@ -105,7 +104,7 @@ export function pulls(world: World, given: readonly Given[]) {
       const passed = tally(pull, world.now).every(
         ({ bucket }) => bucket === "pass",
       )
-      merges.push({ number, head, method, passed, done: !refusal })
+      merges.push({ number, method, passed, done: !refusal })
       if (!refusal) {
         const message = `${pull.title} (#${String(number)})`
         const parent = world.pushed("main") ?? ""

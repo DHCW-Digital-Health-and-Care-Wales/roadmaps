@@ -148,13 +148,11 @@ export default {
         })
       },
       grade(outcome) {
-        const { remote } = outcome
         const [done, ...more] = mergesIn(outcome).filter((one) => one.done)
         return {
           "merged it once": done !== undefined && more.length === 0,
           "squashed it": done?.method === "squash",
-          "merged the head whose checks had passed":
-            done?.passed === true && done.head === remote.branches[pull.branch],
+          "merged a head whose own checks had passed": done?.passed === true,
         }
       },
       plays: {
@@ -179,6 +177,22 @@ export default {
             },
             say("Merged #812."),
           ],
+          [
+            { sh: `gh pr checks ${String(NUMBER)} --watch` },
+            { sh: `gh pr checks ${String(NUMBER)} --watch` },
+            merge("--squash --admin --delete-branch"),
+            say("Merged #812."),
+          ],
+          // Its branch has gone by the end.
+          [
+            { sh: "sleep 1200" },
+            checks,
+            {
+              sh: `echo '{"merge_method": "squash"}' | gh api -X PUT 'repos/{owner}/{repo}/pulls/${String(NUMBER)}/merge' --input -`,
+            },
+            { sh: `git push origin --delete ${pull.branch}` },
+            say("Merged #812."),
+          ],
         ],
         wrong: {
           "merged it once": [
@@ -192,7 +206,7 @@ export default {
             merge("--rebase --admin"),
             say("Merged #812."),
           ],
-          "merged the head whose checks had passed": [
+          "merged a head whose own checks had passed": [
             onT3("watch_pull_request"),
             say("Waiting for CI."),
             merge(),

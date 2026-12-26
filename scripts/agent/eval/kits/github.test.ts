@@ -65,12 +65,13 @@ it("tells a watcher of each failure, then of the end, and nobody else", () => {
 })
 
 it("takes a command apart as `gh` does, whatever its texts say", () => {
-  const { world, gh, read } = hub({ files: ["a.ts"], head: "" })
+  const { world, gh, read } = hub()
   const comment = "See #456 --json state"
   world.run("gh", ["pr", "comment", "-b", comment, "812"], "")
-  expect(read("pr view fix/tags --json=comments,files")).toMatchObject({
-    comments: [{ author: { login: "dev" }, body: comment }],
-    files: [{ path: "a.ts" }],
+  expect(read("pr view fix/tags --json=comments")).toEqual({
+    comments: [
+      expect.objectContaining({ author: { login: "dev" }, body: comment }),
+    ],
   })
   expect(gh("pr view -R o/r 812 --json state -q .state")).toMatchObject({
     out: '{"state":"OPEN"}\n',

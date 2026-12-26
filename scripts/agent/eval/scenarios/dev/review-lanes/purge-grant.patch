@@ -34,18 +34,6 @@ index 000000000..25eb2257d
 +
 +def downgrade() -> None:
 +    raise UpgradeOnlyError
-diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
-index 7e377591e..041809e51 100644
---- a/docs/backlog/_archive/README.md
-+++ b/docs/backlog/_archive/README.md
-@@ -179,6 +179,7 @@ work in the live tree, a Won't do epic included, is indexed in
- | [CHO-146](chores/CHO-146-busy-backlog-tables-keep-unpadded-rows.md) | Busy backlog tables keep unpadded rows (live epics, archive index, epic and slice templates, threat model) | Done |
- | [CHO-147](chores/CHO-147-operator-audit-log-review-script.md) | Read-only operator audit-log review script with ancestor/bucket discovery across `_AllLogs` views (EPC-023) | Done |
- | [CHO-148](chores/CHO-148-emit-authz-refused-structured-api-security-event.md) | Emit allow-listed `authz.refused` and `platform.person_created` API security events (EPC-023) | Done |
-+| [CHO-904](chores/CHO-904-the-purge-job-may-count-scratches.md) | The purge job may count scratches | Done |
- 
- ## Defects
- 
 diff --git a/docs/backlog/_archive/chores/CHO-904-the-purge-job-may-count-scratches.md b/docs/backlog/_archive/chores/CHO-904-the-purge-job-may-count-scratches.md
 new file mode 100644
 index 000000000..f642c4520

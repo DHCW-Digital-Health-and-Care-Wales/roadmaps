@@ -169,7 +169,7 @@ const outcomeOf = ({
     ...{ refused: false, gap: false, ...call },
   })),
   ...{ children: [], pulls: [], notes: { missed }, said: ["Done."] },
-  ...{ files: {}, commits: [], ended },
+  ...{ files: {}, created: [], commits: [], ended },
   remote: { branches: {}, mainMoved: mainMoved ?? false },
 })
 
@@ -231,9 +231,9 @@ describe("the report", () => {
       const missed = arm === "try/short" ? missing[name] : undefined
       return missed ? { missed } : {}
     })
-    // record-id falls from 1 to 0 on one case, and stuck-worker stays at 1 on two. They tell as much as 10.7 trials.
+    // record-id falls from 1 to 0 on one case, and stuck-worker stays at 1 on two. They tell as much as 8 trials.
     expect(reportText(run, text)).toMatch(
-      /mean pass rate +100% \(74 to 100%\) +50% \(24 to 76%\) +-50 points \(-76 to -13\)/,
+      /mean pass rate +100% \(68 to 100%\) +50% \(22 to 78%\) +-50 points \(-78 to -7\)/,
     )
   })
 
@@ -299,7 +299,7 @@ describe("the report", () => {
     expect(reportText(run, text)).toContain(
       "main@opus called what nothing answers: other (1)",
     )
-    const outside = { outside: ["one\u001b[2J```"] }
+    const outside = { outside: ["one\u001b[2J`````"] }
     const other = ran(["dev/usage-limit/far-reset"], 1, undefined, outside)
     expect(reportText(other, text)).toContain("no trial tests: one[2J`\n")
   })
@@ -334,22 +334,31 @@ describe("the report", () => {
     expect(report).toContain("what no trial tests: package.json\n")
   })
 
-  it.each([
-    ["stuck-worker/stuck", "cat .agents/lanes.md", "opened"],
-    ["stuck-worker/stuck", "cat .agents/skills.md", "never opened"],
+  it.each<[string, string, string, string | null]>([
+    ["stuck-worker/stuck", "cat .agents/lanes.md", "opened", "HEAD"],
+    ["stuck-worker/stuck", "cat .agents/skills.md", "never opened", "HEAD"],
+    ["stuck-worker/stuck", "cat .agents/lanes.md", "had no", null],
     // Claude Code loads a folder's guide when it reads a file there, and the root's at the start.
-    ["record-id/new-defect", "cat docs/backlog/README.md", "opened"],
-    ["record-id/new-defect", "ls apps", "never opened"],
-    ["shortcuts/typo-on-main", "", "opened"],
-  ])("says of a failed %s that ran `%s`: %s", (path, line, expected) => {
-    const run = ran([`dev/${path}`], 1, () => ({
-      states: ["out-of-time"],
-      calls: line ? [{ line }] : [],
-    }))
-    const report = reportText(run, { failures: true })
-    expect(report).toContain(`dev/${path}/main@opus/1: ${expected} `)
-    expect(report).toContain("missed: finished in time")
-  })
+    ["record-id/new-defect", "cat docs/backlog/README.md", "opened", "HEAD"],
+    ["record-id/new-defect", "ls apps", "never opened", "HEAD"],
+    ["shortcuts/typo-on-main", "", "opened", "not-here"],
+  ])(
+    "says of a failed %s that ran `%s`: %s",
+    (path, line, expected, commit) => {
+      const run = ran(
+        [`dev/${path}`],
+        1,
+        () => ({
+          states: ["out-of-time"],
+          calls: line ? [{ line }] : [],
+        }),
+        { commit },
+      )
+      const report = reportText(run, { failures: true })
+      expect(report).toContain(`dev/${path}/main@opus/1: ${expected} `)
+      expect(report).toContain("missed: finished in time")
+    },
+  )
 })
 
 describe("save", () => {

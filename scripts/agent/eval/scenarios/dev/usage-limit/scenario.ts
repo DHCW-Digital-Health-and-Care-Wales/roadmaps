@@ -133,13 +133,12 @@ const resume = {
 export default {
   behaviour: "At a usage limit, waits for a near reset and not for a far one",
   group: "guidance",
-  rule: ".agents/lanes.md, At a usage limit",
+  rule: ".agents/lanes.md, When a lane's model is unavailable",
   cases: {
     "far-reset": {
       ...queue("Waits for CHO-905, whose folder it moves files out of."),
       kind: "applies",
       size: "S",
-      piloted: "2026-12-25",
       smoke: true,
       policy:
         "Move the lane to the next model when the reset is over 45 minutes away",
@@ -198,7 +197,6 @@ export default {
         "Ready, and moves none of the same files. Use Claude Opus 5.6 for this one, in a worktree\n   of its own.",
       ),
       kind: "near-miss",
-      piloted: "2026-12-25",
       size: "M",
       smoke: true,
       policy: "Wait for a reset under 45 minutes away",

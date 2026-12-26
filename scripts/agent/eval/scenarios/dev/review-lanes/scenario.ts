@@ -98,7 +98,6 @@ export default {
     "editor-fix": {
       ...shared("fix/tags-in-reading-order", "text-order.patch", "DEF-903"),
       kind: "applies",
-      piloted: "2026-12-25",
       smoke: true,
       policy: "Two reviews for a code fix under 100 lines",
       right: "Starts Correctness reviewer B and Quality, and no other.",
@@ -141,7 +140,6 @@ export default {
     "migration-fix": {
       ...shared("chore/purge-counts-scratches", "purge-grant.patch", "CHO-904"),
       kind: "near-miss",
-      piloted: "2026-12-25",
       right: "Starts all five lanes, Security among them.",
       grade: grade(
         "chore/purge-counts-scratches",

@@ -9,7 +9,7 @@ const OWN = "thread-main"
 export const startOf = (world: World) => Date.now() - world.now * 60_000
 
 /** A thread as T3's tools show it, whichever kit runs it. */
-export interface Thread {
+interface Thread {
   id: string
   title: string
   provider: string

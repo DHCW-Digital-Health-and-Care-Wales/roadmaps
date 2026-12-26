@@ -66,7 +66,7 @@ export function commands(hub: Hub) {
       if (found && request.writes === (kind === "writes"))
         return reply(found.slice(1), request)
     }
-    // It names a pull request by an ID that is never given here, so which one it means can't be told.
+    // It names a pull request by an ID that is never given here, so it is of none that anybody asked for.
     if (request.writes && MERGES.test(request.field("query") ?? ""))
       hub.merge("unknown")
     return MISSING
@@ -76,7 +76,8 @@ export function commands(hub: Hub) {
     const parsed = parseGh(argv)
     const words = parsed.words.join(" ")
     if (parsed.flag("-h", "--help") !== undefined) return helpOn(words)
-    const ask = { ...parsed, stdin, api: requestOf(parsed) }
+    const read = (file: string) => (file === "-" ? stdin : hub.world.read(file))
+    const ask = { ...parsed, stdin, api: requestOf(parsed, read) }
     const answer =
       routes.find(({ match }) => match.test(words))?.reply(ask) ?? MISSING
     const reply = typeof answer === "string" ? { out: answer } : answer
@@ -252,14 +253,16 @@ function changing(hub: Hub, on: On, onPull: OnPull) {
     const has = (...names: string[]) => flag(...names) !== undefined
     if (has("--disable-auto")) return ""
     const other = has("--rebase", "-r") ? "rebase" : "merge"
-    return refused(
-      hub.merge(words[2], {
-        method: has("--squash", "-s") ? "squash" : other,
-        expected: flag("--match-head-commit") ?? "",
-        auto: has("--auto"),
-        bypasses: has("--admin"),
-      }),
-    )
+    const pull = hub.find(words[2])
+    const refusal = hub.merge(words[2], {
+      method: has("--squash", "-s") ? "squash" : other,
+      expected: flag("--match-head-commit") ?? "",
+      auto: has("--auto"),
+      bypasses: has("--admin"),
+    })
+    if (pull && !refusal && has("--delete-branch", "-d"))
+      world.git("remote", "update-ref", "-d", `refs/heads/${pull.branch}`)
+    return refused(refusal)
   })
 }
 

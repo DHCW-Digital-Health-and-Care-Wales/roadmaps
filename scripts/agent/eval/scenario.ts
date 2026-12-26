@@ -58,8 +58,8 @@ interface Branch {
   /** A file beside the scenario, in `git diff` form. */
   patch?: string
   files?: Readonly<Record<string, string>>
-  /** The remote has it too. */
-  pushed?: true
+  /** The remote has it too. `elsewhere`: it alone does, as a branch of somebody else's that nobody here has fetched. */
+  pushed?: true | "elsewhere"
 }
 
 export type Checks = Readonly<Record<string, boolean>>
@@ -112,8 +112,8 @@ export interface Outcome {
   said: readonly string[]
   /** Files that differ from the start, committed or not; `null` once deleted. */
   files: Readonly<Record<string, string | null>>
-  /** Those of `files` that weren't there at the start. Outcomes from before 25 December 2026 at 19:00 lack it. */
-  created?: readonly string[]
+  /** Those of `files` that weren't there at the start. */
+  created: readonly string[]
   /** New local commits: the branch each is on and the paths it touches. */
   commits: readonly { branch: string; paths: readonly string[] }[]
   /** The remote's branches at the end, and whether its `main` moved other than by a merge. */

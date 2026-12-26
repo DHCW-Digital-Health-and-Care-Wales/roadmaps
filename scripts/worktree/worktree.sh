@@ -14,9 +14,10 @@
 # database 15432); in a linked worktree dev-ports.ts stops, naming setup.
 #
 #   --root <dir>  operate on that checkout instead of the one holding this script
-#   setup         claim or confirm a slot (always reaping first), write .env.worktree,
-#                 install dependencies (pnpm's, and the API's with uv), create
-#                 apps/editor/.env.local (idempotent: t3.json runs it on create)
+#   setup         check the machine's tools, claim or confirm a slot (always reaping
+#                 first), write .env.worktree, install dependencies (pnpm's, and the
+#                 API's with uv), create apps/editor/.env.local (idempotent: t3.json
+#                 runs it on create)
 #   claim         confirm an existing slot (refreshing its activity without reaping)
 #                 or claim a fresh slot (reaping first), and write .env.worktree if
 #                 missing or out of step, without installing dependencies; a no-op in
@@ -48,6 +49,7 @@ else
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
 ENV_FILE="$ROOT/.env.worktree"
+MACHINE_SETUP=docs/operations/machine-setup.md
 REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
 LOCK="$REGISTRY/.lock"
 # Below Linux's ephemeral range (32768+), so an outbound connection's source
@@ -202,22 +204,41 @@ checkout_gitdir() {
   return 1
 }
 
-# Newest mtime across the slot file, its .db-used stamp, .env.worktree, and the
-# checkout's git HEAD and reflog (`logs/HEAD`, not `index`, which host-wide `git status`
-# sweeps refresh without real worktree activity).
+# Parses the Unix epoch timestamp from the last entry of a Git reflog (`logs/HEAD`).
+# Standard Git reflog lines end their header (before the optional `\t<message>`) with
+# `> <epoch> <±HHMM>`. Reading the entry rather than the file's mtime keeps
+# `git gc --auto` (`reflog expire`), which rewrites every worktree's `logs/HEAD`, from
+# making idle worktrees look active.
+reflog_last_epoch() {
+  [ -s "$1" ] || return 1
+  local line prefix re='>[[:space:]](0|[1-9][0-9]{0,11})[[:space:]][+-][0-9]{4}$' LC_ALL=C
+  line="$(tail -n 1 "$1" 2>/dev/null || true)"
+  prefix="${line%%$'\t'*}"
+  if [[ "$prefix" =~ $re ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+    return 0
+  fi
+  return 1
+}
+
+# Newest timestamp across the slot file, its .db-used stamp, .env.worktree, the
+# checkout's git HEAD mtime, and the last entry's timestamp in `logs/HEAD` (not `index`,
+# which host-wide `git status` sweeps refresh, and not `logs/HEAD` mtime, which
+# `git gc --auto` refreshes across every worktree when expiring reflogs).
 slot_last_activity() {
-  local slot="$1" path="$2" newest=0 ts gitdir sub candidate
+  local slot="$1" path="$2" newest=0 ts gitdir candidate
   for candidate in "$REGISTRY/$slot" "$(db_used_file "$slot")" "$path/.env.worktree"; do
     if ts="$(file_mtime "$candidate")"; then
       [ "$ts" -gt "$newest" ] && newest="$ts"
     fi
   done
   if gitdir="$(checkout_gitdir "$path")"; then
-    for sub in HEAD logs/HEAD; do
-      if ts="$(file_mtime "$gitdir/$sub")"; then
-        [ "$ts" -gt "$newest" ] && newest="$ts"
-      fi
-    done
+    if ts="$(file_mtime "$gitdir/HEAD")"; then
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    fi
+    if ts="$(reflog_last_epoch "$gitdir/logs/HEAD")"; then
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    fi
   fi
   [ "$newest" -gt 0 ] || return 1
   printf '%s\n' "$newest"
@@ -639,11 +660,37 @@ claim() {
   [ "$quiet" = true ] || print_ports
 }
 
-setup() {
-  command -v uv >/dev/null 2>&1 || {
-    echo "worktree: uv is required for apps/api; install it (https://docs.astral.sh/uv/getting-started/installation/) and rerun pnpm worktree:setup" >&2
-    exit 1
+# Reports every missing or outdated tool at once, before setup claims a slot or installs
+# anything. pnpm neither needs Node.js itself nor refuses one older than the workspace's.
+# Before 10, it doesn't switch to the version pinned, and calls the lockfile broken.
+check_tools() {
+  local missing=() needed found
+  needed="$(cat "$ROOT/.nvmrc")"
+  found="$(node --version 2>/dev/null || true)"
+  found="${found#v}"
+  [ "${found%%.*}" -ge "$needed" ] 2>/dev/null ||
+    missing+=("Node.js $needed or later is needed; found ${found:-none}")
+
+  needed="$(sed -n 's/^ *"packageManager": "pnpm@\([^"+]*\).*/\1/p' "$ROOT/package.json")"
+  found="$(cd "$ROOT" && pnpm --version 2>/dev/null || true)"
+  [ "$found" = "$needed" ] || missing+=("pnpm $needed is needed; found ${found:-none}")
+
+  # Any uv command in the project refuses a version outside its required-version.
+  (cd "$ROOT/apps/api" && uv version --short) >/dev/null 2>&1 || {
+    needed="$(sed -n 's/^required-version = "\(.*\)"/\1/p' "$ROOT/apps/api/pyproject.toml")"
+    found="$(uv --version 2>/dev/null || echo none)"
+    missing+=("uv $needed is needed; found ${found#uv }")
   }
+
+  docker compose version >/dev/null 2>&1 ||
+    echo "worktree: Docker with Compose is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
+  [ "${#missing[@]}" -eq 0 ] && return
+  printf 'worktree: %s\n' "${missing[@]}" "see $MACHINE_SETUP, then rerun setup" >&2
+  exit 1
+}
+
+setup() {
+  check_tools
   ensure_env --reap
 
   echo "==> dependencies"

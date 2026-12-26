@@ -24,12 +24,12 @@ layout, and a read-only view gains no editing affordance.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves shared-list administration.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S3 verbatim from
-  [STY-212](STY-212-editor-lists.md#decisions). Reuse its swatch and list
+  STY-212. Reuse its swatch and list
   feedback. Family forms and conflict review move here, not with roadmap
   editing or publishing.

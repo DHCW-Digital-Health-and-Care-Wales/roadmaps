@@ -25,12 +25,12 @@ where already permitted, including on a narrow display.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves Account and invitation acceptance.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-211 D1](STY-211-editor-access.md#decisions)):
+- **D1** (owner, 2026-12-16, STY-211 D1):
   share S3 verbatim with STY-236. Cover the recipient's invitation states,
   including those shown at sign-in, and Account here using STY-211's controls.
   The directory and invitation management belong to STY-236.

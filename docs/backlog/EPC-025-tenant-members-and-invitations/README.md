@@ -1,8 +1,6 @@
 # EPC-025: Tenant members and invitations — Tenant Admins onboarding Product Leads across the stack
 
-- **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a); stories
-  start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 11 of 13 terminal. `STY-114` and `STY-094` remain `Placeholder`.
+- **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -17,13 +15,6 @@ who is in the tenant and their roles, while Tenant Admins also see emails and la
 sign-in times, revoke pending invitations, change roles and remove members (protected by
 the last-admin guard). Six-monthly access reviews (`STY-114`) and uninvited access
 requests (`STY-094`) follow at the end of the epic.
-
-## Owner decisions waiting
-
-- [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
-  members workflow
-- [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting
-  the core members workflow and owner decisions on access requests
 
 ## Findings
 
@@ -52,7 +43,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 1. **Core lifecycle first, access review and ask-for-access second** (Q5): deliver
    inviting users, copying links, redeeming invitations, viewing members, changing roles,
    revoking invitations and removing members (with last-admin guard) across API and
-   editor first (the Proposed stories below), then `STY-114` (six-monthly access review) and
+   editor first (`STY-110`–`STY-113` and the stories split from them), then `STY-114` (six-monthly access review) and
    `STY-094` (ask for access).
 2. **Just-in-time UX prototypes before each UI story** (Q4; refined 2026-11-26, `STY-108`
    D2; updated 2026-12-09, `STY-112` D4 & `STY-113` D4): `STY-112` (Invitation acceptance)
@@ -75,25 +66,6 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 - Any request model with collection fields bounds every collection natively in Pydantic per
   `apps/api/AGENTS.md` and ADR-020 (_DEF-043 amendments_). (`STY-103` D3 sets a single
   `NOT NULL role_id` per membership and invitation in v1.)
-
-## Stories
-
-<!-- prettier-ignore -->
-| ID | Story | Area | Depends on | State |
-| --- | --- | --- | --- | --- |
-| STY-171 | [Enabled sign-in providers and invited test accounts](../_archive/EPC-025-tenant-members-and-invitations/STY-171-provider-domains-and-invited-test-accounts.md) | API + Infrastructure | STY-093, STY-102, STY-106 | ✅ |
-| STY-110 | [Tenant invitation administration API](../_archive/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | API + Infrastructure | STY-093, STY-102, STY-106, STY-171, STY-104 soft | ✅ |
-| STY-172 | [Preview an invitation without redeeming it](../_archive/EPC-025-tenant-members-and-invitations/STY-172-public-invitation-lookup.md) | API + Infrastructure | STY-110 | ✅ |
-| STY-173 | [Redeem an invitation through OIDC](../_archive/EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md) | API + Infrastructure | STY-172 | ✅ |
-| STY-174 | [Purge spent and expired invitations after 90 days](../_archive/EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md) | API | STY-173 | ✅ |
-| STY-176 | [Read tenant members and available roles](../_archive/EPC-025-tenant-members-and-invitations/STY-176-tenant-member-and-role-reads.md) | API + Infrastructure | STY-105, STY-106, STY-127 | ✅ |
-| STY-111 | [Change roles and end tenant memberships](../_archive/EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) | API + Infrastructure | STY-110, STY-166, STY-175, STY-176 | ✅ |
-| STY-112 | [Editor invitation acceptance and redemption flow](../_archive/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md) | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1 | ✅ |
-| STY-178 | [Open the tenant Members directory](../_archive/EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md) | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-112, STY-176, Prototype 2 | ✅ |
-| STY-179 | [Invite a member and share or reissue their link](../_archive/EPC-025-tenant-members-and-invitations/STY-179-editor-invite-and-reissue.md) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | STY-110, STY-178, Prototype 2 | ✅ |
-| STY-113 | [Manage members and revoke invitations](../_archive/EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md) | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | STY-111, STY-179, Prototype 2 | ✅ |
-| STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md) | API + Infrastructure + Features/UI + i18n (en + cy) | STY-111, STY-113 | |
-| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md) | API | STY-110, STY-173 | |
 
 ## Sequencing
 
@@ -132,10 +104,6 @@ flowchart LR
 - Email delivery of invitation links (deferred; ADR-018 Option 8 — Admins copy the link).
 - Custom editable tenant roles (`roles:manage`, ADR-019 Option 3).
 - Pending join requests UI for `STY-094` (follows `STY-094` once the API contract settles).
-
-## Defects
-
-None.
 
 ## Related
 

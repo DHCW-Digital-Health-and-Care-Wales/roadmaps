@@ -35,12 +35,12 @@ the invalid state can no longer be expressed. A gap blocks STY-216.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) authorises removal preparation.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): prepare the inventory and
-  wrapper evidence for [STY-216](STY-216-retire-tailwind.md#decisions) after
+  wrapper evidence for STY-216 after
   all five branches finish. Do not retire checks here. STY-216 confirms the
   evidence against the final removal, clean builds and both apps' behaviour.

@@ -37,8 +37,9 @@ done looks like._
 
 _At commit `<sha>`. A table where there is more than one area:_
 
+<!-- prettier-ignore -->
 | Area | Measurement | Verdict |
-| ---- | ----------- | ------- |
+| --- | --- | --- |
 
 _Where the chore adds a lint rule or a test, say what it would have caught and
 how often it recurs; a guard for a one-off needs no rule._

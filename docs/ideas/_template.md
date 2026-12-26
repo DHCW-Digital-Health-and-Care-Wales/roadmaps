@@ -2,9 +2,7 @@
 
 - **File**: `docs/ideas/IDA-{nnn}-{kebab-title}.md`, indexed in `docs/ideas/README.md`.
 - **ID**: `IDA-{nnn}`, three digits, zero-padded, one series across `docs/ideas/`. Take the
-  next free number across `docs/ideas/` and open PRs' files
-  (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`). Never reuse
-  an ID or delete an idea.
+  next free number from `pnpm backlog next`. Never reuse an ID or delete an idea.
 - **Purpose**: Capture a product or UX spark lightly — just enough to remember why it
   mattered and start a conversation later. An idea is not a backlog record, specification or
   commitment, and is never selected for delivery directly. When accepted, promote it into a

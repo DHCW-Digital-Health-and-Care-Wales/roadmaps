@@ -29,6 +29,8 @@ export function listRepositoryFiles(...pathspecs: string[]): string[] {
       "--cached",
       "--others",
       "--exclude-standard",
+      // A file in conflict is otherwise listed once a side.
+      "--deduplicate",
       ...pathspecs,
     ],
     { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },

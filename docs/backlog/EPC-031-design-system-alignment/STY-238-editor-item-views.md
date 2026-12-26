@@ -24,12 +24,12 @@ and text wraps without hiding tags or actions.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves item views.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S2 verbatim from
-  [STY-213](STY-213-editor-roadmap-detail.md#decisions). Preserve its jump
+  STY-213. Preserve its jump
   targets, loading and empty layouts, shared removed-item styling and room
   for actions. STY-214 owns forms and quick add; STY-215 owns movement cues.

@@ -4,9 +4,8 @@ This repository's policy for its **guide files**: each `AGENTS.md` (and the
 `CLAUDE.md` that only imports it), `apps/typescript-react-conventions.md`, the
 skills under `.agents/skills/`, the role briefs under `.agents/roles/`,
 `.agents/lanes.md` and the agent definitions under `.claude/agents/`. How to
-write any document an agent reads (pointers, the two loads, the information
-hierarchy, completion criteria, leading words, pruning) is the
-`writing-for-agents` skill; read it first. This file adds what is particular
+write any document an agent reads is the `writing-for-agents-slim` skill; read
+it first. This file adds what is particular
 to this repository: what earns a line, where it goes, and who may change it.
 `build/agent-guides.test.ts` enforces part of this file (its
 `GUIDE_DIRECTORIES` and `GUIDE_FILES` lists name the files it scans); review
@@ -65,7 +64,7 @@ belongs in a comment at that site, where the next agent to touch it reads it.
   restrictions in `apps/editor/eslint.config.ts`, the `i18next/no-literal-string` rule,
   the type error for a catalogue key missing in `cy`. The failure teaches the
   rule at the moment it applies.
-- **Caches of the environment** (`writing-for-agents`, _Pruning_): directory
+- **Caches of the environment**: directory
   listings, file inventories and `package.json` scripts restated. Name a path
   only when the rule is "use this one, not a local copy", and a command only
   when its invocation is not obvious from the script name.
@@ -139,7 +138,7 @@ something the delivery removes.
 
 ## How to write it
 
-`writing-for-agents` sets how to write; this repository adds:
+`writing-for-agents-slim` sets how to write; this repository adds:
 
 - Imperative, present tense, one rule per bullet; rationale only where the
   rule looks wrong without it, and never more than a sentence
@@ -166,9 +165,10 @@ and why no line can make way; raising the budget is their call.
 Keep one authoritative copy of each skill under `.agents/skills/` (the
 `.claude/skills` link points to it) and of each role brief under
 `.agents/roles/`; a runtime's own agent definition, such as `.claude/agents/`,
-only wraps a role brief with that runtime's metadata. A skill's invocation is
-chosen as `writing-for-agents`' mechanics reference sets, and its
-`agents/openai.yaml` policy states the same choice.
+only wraps a role brief with that runtime's metadata. When a skill should run
+only on explicit invocation, set `disable-model-invocation: true` in `SKILL.md`
+front matter and `allow_implicit_invocation: false` in `agents/openai.yaml`
+(enforced by `build/agent-guides.test.ts`).
 
 ## Review
 

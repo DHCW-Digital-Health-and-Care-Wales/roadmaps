@@ -24,11 +24,11 @@ remain legible and reachable without relying on shell utilities.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves the shell.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): move S1 and S2 verbatim to
-  [STY-234](STY-234-editor-navigation.md). Use its frame and offsets here;
+  STY-234. Use its frame and offsets here;
   check S3 on all shells, including the not-found route and shared text links.

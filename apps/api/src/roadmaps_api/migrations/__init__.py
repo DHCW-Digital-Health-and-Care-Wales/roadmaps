@@ -13,6 +13,7 @@ share, and only revisions import it.
 
 import re
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Final, Self
 
@@ -54,7 +55,9 @@ class Revision:
         return cls(number=int(match["number"]), name=name)
 
 
+@cache
 def scripts() -> ScriptDirectory:
+    """The package's revisions, whose modules Alembic loads once a process."""
     return ScriptDirectory(str(MIGRATIONS_DIR))
 
 

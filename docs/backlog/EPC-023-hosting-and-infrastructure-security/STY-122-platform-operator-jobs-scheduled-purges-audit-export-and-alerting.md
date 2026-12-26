@@ -9,15 +9,15 @@
 - **Depends on**: `STY-104` (hard), `STY-263` (hard), `STY-259` (hard),
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
-  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
+  `STY-261` (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard),
-  [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard),
-  [STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) (hard),
-  [STY-269](STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md) (hard),
-  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) (hard — Phase 1
+  `STY-121` (hard),
+  `STY-267` (hard),
+  `STY-268` (hard),
+  `STY-269` (hard),
+  `CHO-149` (hard — Phase 1
   DPIA sign-off gates `prod` real data and `prod`'s locked export)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
   operators & §STY-102 amendments, ADR-020
@@ -58,7 +58,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   unread-version clean-up (`>12h` threshold, hard gate before real invitations or lookup
   hits).
 - **Retention and export in `prod`**: confirm `prod`'s `audit-logs` retention period under
-  [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)'s signed-off
+  `CHO-149`'s signed-off
   Phase 1 DPIA before locking (`infra/bootstrap-env/` already owns `prod`'s audit configs
   and buckets from `STY-265`, `STY-267` D8 & `STY-268` D5), add `STY-267`'s 6-hourly
   scheduled DB purges and locked export with project lien, with the
@@ -93,7 +93,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D2** (owner, 2026-12-23): `pre-prod` alerts go to the owner and a second person until this
   story adds DHCW security monitoring (`STY-268` D2).
 - **D3** (owner, 2026-12-24, `STY-267` D5 & `STY-268` D5–D7, with Opus): Phase 1 DPIA
-  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) gates `prod`
+  (`CHO-149`) gates `prod`
   real data and confirms `prod`'s `audit-logs` retention before locking; `prod` uses PAM
   (`projectIamAdmin` + `bootstrap-apply`) from day 1 and confirms `approvers` before real
   data.

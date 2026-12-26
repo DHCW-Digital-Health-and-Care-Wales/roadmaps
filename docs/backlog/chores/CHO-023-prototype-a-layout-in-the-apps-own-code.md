@@ -10,13 +10,14 @@
 
 ## Summary
 
-The `ux-prototypes` skill offers two shapes, static frames and a working component, and
-ends in an analysis and a PR. For STY-065 the owner asked for one prototype and
+The former full `ux-prototypes` skill offered two shapes, static frames and a working
+component, and ended in an analysis and a PR (now replaced by `ux-prototypes-slim`; see
+D2). For STY-065 the owner asked for one prototype and
 screenshots to iterate on, so it was built in the app's own code instead, captured with
 Google faked at 375px, 820px and 1280px, and never drawn as frames. The owner settled
 it in three rounds of screenshots, and the delivery started from that code. The frames
 route had drawn the same area earlier that day (design G, four critique rounds); built, the
-owner called the result a jumble. Done: `ux-prototypes` documents the in-code layout
+owner called the result a jumble. Done: `ux-prototypes-slim` documents the in-code layout
 prototype shape only on the owner's explicit request, with D1's guardrails.
 
 ## Measurement
@@ -61,3 +62,7 @@ tests are not updated, and a record and a delivery still follow
   with "never merged or raised as a PR" (kept on a scratch branch or `git diff` patch, with
   owner's request authorising a worktree); and state it is a reference, not the start of
   implementation, so delivery rebuilds test-first or budgets for rewriting existing tests.
+- **D2** (agent, 2026-12-26, full-skill cleanup): the full `ux-prototypes` skill (and its
+  two-shape framing) was deleted in favour of `ux-prototypes-slim`. Delivery now targets
+  `ux-prototypes-slim` within its 1,300-character slim guide budget, or the owner may
+  re-scope or close this chore.

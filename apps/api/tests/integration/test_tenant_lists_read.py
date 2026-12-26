@@ -15,14 +15,14 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from roadmaps_api.app import create_app
-from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.models import Category, Family, Organisation
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, iso_utc, make_principal, make_settings
+from tests.support import RESPONSE_HEADERS, app_as, iso_utc
 
 
 @dataclass(frozen=True)
@@ -129,17 +129,14 @@ def lists_env(
     )
 
 
-def _client(database_url: str, person_id: uuid.UUID) -> TestClient:
-    app = create_app(make_settings(database_url))
-    principal = make_principal(person_id)
-    app.dependency_overrides[get_current_principal] = lambda: principal
-    return TestClient(app)
+def _client(app: FastAPI, person_id: uuid.UUID) -> TestClient:
+    return TestClient(app_as(app, person_id))
 
 
 def test_a_member_lists_the_tenant_s_active_families_by_name(
-    database_url: str, lists_env: ListsFixture
+    app: FastAPI, lists_env: ListsFixture
 ) -> None:
-    with _client(database_url, lists_env.member) as client:
+    with _client(app, lists_env.member) as client:
         response = client.get("/api/v1/tenants/alpha/families")
 
     assert response.status_code == 200
@@ -163,9 +160,9 @@ def test_a_member_lists_the_tenant_s_active_families_by_name(
 
 
 def test_a_member_lists_the_tenant_s_active_categories_by_name(
-    database_url: str, lists_env: ListsFixture
+    app: FastAPI, lists_env: ListsFixture
 ) -> None:
-    with _client(database_url, lists_env.member) as client:
+    with _client(app, lists_env.member) as client:
         response = client.get("/api/v1/tenants/alpha/categories")
 
     assert response.status_code == 200
@@ -183,9 +180,9 @@ def test_a_member_lists_the_tenant_s_active_categories_by_name(
 
 
 def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name(
-    database_url: str, lists_env: ListsFixture
+    app: FastAPI, lists_env: ListsFixture
 ) -> None:
-    with _client(database_url, lists_env.member) as client:
+    with _client(app, lists_env.member) as client:
         response = client.get("/api/v1/tenants/alpha/organisations")
 
     assert response.status_code == 200
@@ -232,7 +229,7 @@ def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name
 
 
 def test_a_member_of_a_tenant_without_organisations_lists_none(
-    database_url: str,
+    app: FastAPI,
     worker_database: str,
 ) -> None:
     with harness.admin_session(worker_database) as session:
@@ -246,7 +243,7 @@ def test_a_member_of_a_tenant_without_organisations_lists_none(
             seeding.organisation(session, other, "OTHER")
         session.commit()
 
-    with _client(database_url, member) as client:
+    with _client(app, member) as client:
         response = client.get("/api/v1/tenants/empty/organisations")
 
     assert response.status_code == 200
@@ -254,7 +251,7 @@ def test_a_member_of_a_tenant_without_organisations_lists_none(
 
 
 def test_any_member_lists_the_retired_too_in_the_same_order_when_asked(
-    database_url: str, lists_env: ListsFixture
+    app: FastAPI, lists_env: ListsFixture
 ) -> None:
     ordered = {
         "categories": ("Aardvark retired", "acute care", "Mental Health"),
@@ -263,7 +260,7 @@ def test_any_member_lists_the_retired_too_in_the_same_order_when_asked(
     ids = {"categories": lists_env.categories, "organisations": lists_env.organisations}
 
     for person_id in (lists_env.member, lists_env.lead):
-        with _client(database_url, person_id) as client:
+        with _client(app, person_id) as client:
 
             def read(path: str, query: str, client: TestClient = client) -> list[dict[str, Any]]:
                 response = client.get(f"/api/v1/tenants/alpha/{path}{query}")
@@ -288,12 +285,12 @@ def test_any_member_lists_the_retired_too_in_the_same_order_when_asked(
 
 @pytest.mark.parametrize("path", ["categories", "organisations"])
 def test_the_retired_are_neither_another_tenant_s_nor_read_by_a_query_out_of_shape(
-    database_url: str, lists_env: ListsFixture, path: str
+    app: FastAPI, lists_env: ListsFixture, path: str
 ) -> None:
     url = f"/api/v1/tenants/alpha/{path}"
-    with _client(database_url, lists_env.outsider) as client:
+    with _client(app, lists_env.outsider) as client:
         outside = client.get(f"{url}?includeRetired=true")
-    with _client(database_url, lists_env.member) as client:
+    with _client(app, lists_env.member) as client:
         refused = [client.get(f"{url}?{query}") for query in ("includeRetired=x", "SENT=true")]
 
     assert (outside.status_code, outside.json()["code"]) == (404, "request.not_found")

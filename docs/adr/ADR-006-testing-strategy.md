@@ -40,7 +40,7 @@ choice in `CHO-079` D1):
   write, and re-implements none of the API's validation, authorisation, idempotency or
   merge rules; any route it does not serve fails the test.
 - A fake that re-implements the rules of a service this repository owns and CI runs
-  is a review finding (`quality-review`).
+  is a review finding (`quality-review-slim`).
 
 ### 2026-12-08 amendments
 

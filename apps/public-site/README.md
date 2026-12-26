@@ -69,8 +69,8 @@ languages, keyboard navigation, focus, 320-pixel layouts and 400% zoom.
 
 `pnpm site:test` runs tests beside the source and sync scripts. For the
 [browser tests](e2e/), install Chromium with
-`apps/public-site/node_modules/.bin/playwright install chromium`. Stop any preview
-server first.
+`apps/public-site/node_modules/.bin/playwright install --with-deps chromium`. Stop any
+preview server first.
 
 `pnpm site:test:e2e` checks navigation and accessibility. `pnpm site:lighthouse`
 checks [performance budgets](lighthouserc.json). Both rebuild with example data.

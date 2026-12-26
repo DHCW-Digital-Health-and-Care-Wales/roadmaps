@@ -6,11 +6,11 @@
 - **Area**: Infrastructure + API + Editor + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard),
-  [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard),
-  [STY-266](STY-266-pre-prod-backups-recovery-and-restore-drill.md) (hard),
-  [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard),
-  [STY-268](STY-268-pre-prod-security-alerts-and-operator-start-rights.md) (hard)
+  `STY-261` (hard),
+  `STY-265` (hard),
+  `STY-266` (hard),
+  `STY-267` (hard),
+  `STY-268` (hard)
 - **Binding ADRs**: ADR-018, ADR-019 §Platform operators, §STY-102 amendments, §STY-104 /
   STY-259 amendments & §STY-269 amendments, ADR-020, ADR-021
 
@@ -41,7 +41,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
    D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
    review), and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
    (formal Phase 1 DPIA sign-off in
-   [CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md) gates `prod`
+   `CHO-149` gates `prod`
    go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
    then check who and what has access. The clean backup is the one `STY-264` recorded, and
@@ -86,7 +86,7 @@ agent session can reach (`STY-121` D2).
   reopen it (`identity-threat-model.md` §7, reopen rule): sign-in and its controls are
   unchanged, and `STY-267`'s locked export keeps the record.
 - **D5** (owner, 2026-12-24, `STY-267` D5 & `STY-268` D7, with Opus): Phase 1 DPIA
-  ([CHO-149](../chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md)) gates `prod`
+  (`CHO-149`) gates `prod`
   (`STY-122`), not this temporary test tenant; `audit-logs` alone is the lasting record
   across the reset (no open incident); step 7 retires the reset entitlement, standing
   `projectIamAdmin` (into PAM) and its temporary `policy-check` exception.

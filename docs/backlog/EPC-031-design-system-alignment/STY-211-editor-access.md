@@ -31,12 +31,12 @@ notice retain their existing prominence, focus and announcement behaviour.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves sign-in and session screens.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): share S3 verbatim between
-  [STY-235](STY-235-editor-account-and-invitations.md) (Account and accepting
-  invitations) and [STY-236](STY-236-editor-members.md) (Members and issuing
+  STY-235 (Account and accepting
+  invitations) and STY-236 (Members and issuing
   invitations). Keep shared sign-in, connection and recovery controls here.

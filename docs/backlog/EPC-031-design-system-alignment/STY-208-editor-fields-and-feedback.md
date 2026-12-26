@@ -38,5 +38,5 @@ text, contrast and announcements without utility styles or required animation.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves the fields and feedback.

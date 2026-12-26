@@ -6,12 +6,12 @@
 - **Area**: Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-261](../EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)
+  `STY-261`
   (hard — supplies live observation of whether Cloud Run `RunJob` audit logs or Execution
   details capture `--email`),
-  [STY-266](../EPC-023-hosting-and-infrastructure-security/STY-266-pre-prod-backups-recovery-and-restore-drill.md)
+  `STY-266`
   (hard for grilling — settles backup and PITR log retention),
-  [STY-269](../EPC-023-hosting-and-infrastructure-security/STY-269-first-live-google-sign-in-to-a-pre-prod-test-tenant.md)
+  `STY-269`
   (preferred — settles test-period backup handling; `STY-267` and `STY-268` are already
   grilled)
 - **Binding ADRs**: ADR-015 §Roles, operation and data protection, ADR-018 §Records and

@@ -17,7 +17,7 @@
   to 1120px, measured in the app). The stories that followed the decision are named in
   the Outcome. The page draws today's shell in its own shared styles, as three earlier
   pages did, since the skill's stylesheet still draws the app before EPC-012
-  ([CHO-022](../backlog/chores/CHO-022-the-prototype-stylesheet-draws-todays-shell.md)).
+  (`CHO-022`).
 - **Sample world**: 20 November 2026. Sam Rees leads Appointments roadmap (family
   Planned care, published, Updated 4 November 2026) with seven items: one in Recently
   delivered, two in Now, one each in Next, Later, Delivered this year and Not doing, and
@@ -149,7 +149,7 @@ often; D's drift between roadmaps makes it the last to take.
 - [STY-046: A Product Lead adds an item](../backlog/_archive/EPC-011-adding-roadmaps-and-items/STY-046-add-an-item.md)
 - [Adding a roadmap and its items: UX analysis](add-a-roadmap-ux-analysis.md), whose
   journey 3 chose the dialog over adding in a horizon and quick add
-- [CHO-022: the prototype stylesheet draws today's shell](../backlog/chores/CHO-022-the-prototype-stylesheet-draws-todays-shell.md)
+- CHO-022: the prototype stylesheet draws today's shell
 
 ## Outcome
 

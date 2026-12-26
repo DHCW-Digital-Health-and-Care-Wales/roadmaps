@@ -8,7 +8,7 @@ routes is `test_authorisation.py`'s.
 """
 
 import uuid
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -16,12 +16,12 @@ from typing import Any, Final
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from roadmaps_api.app import create_app
-from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.models import (
     Category,
     Family,
@@ -33,7 +33,7 @@ from roadmaps_api.models import (
 )
 from tests import harness, seeding
 from tests.list_writes import retire_entry
-from tests.support import make_principal, make_settings
+from tests.support import app_as
 
 type ReadUsage = Callable[[uuid.UUID], httpx2.Response]
 
@@ -142,20 +142,15 @@ def _add_roadmaps_that_do_not_count(
     seeding.retire(session, tenant_id, roadmap("retired", published=True).id, "retired")
 
 
-@contextmanager
-def _reading(database_url: str, person_id: uuid.UUID, path: str) -> Generator[ReadUsage]:
+def _reader(app: FastAPI, client: TestClient, person_id: uuid.UUID, path: str) -> ReadUsage:
     """Reads the usage of an entry of the list at `path`, as the person."""
-    app = create_app(make_settings(database_url))
-    principal = make_principal(person_id)
-    app.dependency_overrides[get_current_principal] = lambda: principal
-    with TestClient(app) as client:
-        yield lambda entry_id: client.get(f"/api/v1/tenants/alpha/{path}/{entry_id}/usage")
+    app_as(app, person_id)
+    return lambda entry_id: client.get(f"/api/v1/tenants/alpha/{path}/{entry_id}/usage")
 
 
 @pytest.fixture
-def read_usage(database_url: str, usage_env: UsageFixture) -> Iterator[ReadUsage]:
-    with _reading(database_url, usage_env.admin, usage_env.of.path) as read:
-        yield read
+def read_usage(app: FastAPI, client: TestClient, usage_env: UsageFixture) -> ReadUsage:
+    return _reader(app, client, usage_env.admin, usage_env.of.path)
 
 
 def test_an_entry_s_usage_is_the_drafts_and_the_publications_that_name_it_now(
@@ -260,7 +255,7 @@ def _misshapen(organisation: str) -> tuple[dict[str, Any], ...]:
 
 
 def test_an_organisation_s_usage_also_counts_the_items_for_it(
-    database_url: str, worker_database: str
+    app: FastAPI, client: TestClient, worker_database: str
 ) -> None:
     in_both, draft_only, taken_off, named_twice = sorted(uuid.uuid7() for _ in range(4))
     with harness.admin_session(worker_database) as session:
@@ -313,21 +308,21 @@ def test_an_organisation_s_usage_also_counts_the_items_for_it(
         }
         session.commit()
 
-    with _reading(database_url, admin, "organisations") as read:
-        response = read(organisation)
+    read = _reader(app, client, admin, "organisations")
+    response = read(organisation)
 
-        assert response.status_code == 200, response.text
-        assert response.headers["Cache-Control"] == "no-store"
-        assert response.json() == {
-            "draftRoadmapIds": [str(in_both), str(draft_only)],
-            "publishedRoadmapIds": [str(in_both), str(taken_off), str(named_twice)],
-            "draftItemCount": 3 + 1,
-            "publishedItemCount": 2 + 3 + 1,
-        }
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json() == {
+        "draftRoadmapIds": [str(in_both), str(draft_only)],
+        "publishedRoadmapIds": [str(in_both), str(taken_off), str(named_twice)],
+        "draftItemCount": 3 + 1,
+        "publishedItemCount": 2 + 3 + 1,
+    }
 
-        retire_entry(worker_database, alpha, Organisation, organisation)
-        retired = read(organisation)
-        unknown = read(uuid.uuid7())
+    retire_entry(worker_database, alpha, Organisation, organisation)
+    retired = read(organisation)
+    unknown = read(uuid.uuid7())
 
     assert (retired.status_code, retired.json()) == (200, response.json())
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")

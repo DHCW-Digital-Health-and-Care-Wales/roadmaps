@@ -697,15 +697,14 @@ D9 and
 D5):
 
 - **Security alert routing**
-  ([EPC-023](../backlog/EPC-023-hosting-and-infrastructure-security/README.md#owner-decisions-waiting)):
-  DHCW security monitoring destination and responder; until then `pre-prod` alerts go to the
-  owner and a second person (`STY-268` D2). (Hosted non-production
+  (`STY-122`): DHCW security monitoring destination and responder; until then
+  `pre-prod` alerts go to the owner and a second person (`STY-268` D2). (Hosted non-production
   authentication is answered: `pre-prod` mirrors `prod` with real staff identities behind
   the load balancer and Cloud Armor,
-  [STY-121](../backlog/EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)
+  `STY-121`
   D3.)
 - **Retention period confirmation**
-  ([CHO-149](../backlog/chores/CHO-149-phase-1-dpia-input-pack-for-prod-go-live.md),
+  (`CHO-149`,
   [EPC-028](../backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md#owner-decisions-waiting)):
   Data protection assessment confirming default retention windows (1-day sign-in
   transactions, 30-day ended sessions, 90-day spent/expired invitations, 2-year exported

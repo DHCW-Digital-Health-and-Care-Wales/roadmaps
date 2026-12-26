@@ -10,7 +10,7 @@ classified is `test_unique_violations.py`'s; what the wire model admits and refu
 import json
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
@@ -21,7 +21,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSummary, Snapshot, Tag, TenantScope
 from roadmaps_api.repositories.lists import TenantListsRepository
@@ -33,7 +32,6 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     canonical_hash,
     make_principal,
-    make_settings,
 )
 
 TAGS: Final = "/api/v1/tenants/alpha/tags"
@@ -77,17 +75,6 @@ def tags_env(
             retired_tag=retired_tag.id,
             other_tenant_tag=other_tenant_tag,
         )
-
-
-@pytest.fixture
-def app(database_url: str) -> FastAPI:
-    return create_app(make_settings(database_url))
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 class Send(Protocol):

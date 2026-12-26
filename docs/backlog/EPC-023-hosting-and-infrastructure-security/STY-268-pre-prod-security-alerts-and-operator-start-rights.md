@@ -10,11 +10,11 @@
   [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
   [CHO-148](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md) (hard —
   emits the `authz.refused` and `platform.person_created` API events alerted on here),
-  [STY-265](STY-265-pre-prod-change-control-and-approved-promotion.md) (hard — its IAM,
+  `STY-265` (hard — its IAM,
   approval and DNS change alerts, plus `prod`'s initial bootstrap stack),
-  [STY-267](STY-267-pre-prod-retention-purges-and-locked-audit-export.md) (hard — its purge
+  `STY-267` (hard — its purge
   and unread-secret alerts and bootstrap log-bucket move),
-  [STY-261](STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md) (hard for the
+  `STY-261` (hard for the
   live half)
 - **Binding ADRs**: ADR-018 §Records and retention, ADR-019 §Platform operators, §STY-102
   amendments, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020, ADR-021

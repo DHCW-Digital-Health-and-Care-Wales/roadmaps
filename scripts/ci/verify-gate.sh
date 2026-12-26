@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs locally the checks CI runs for this checkout's changes: the full gate of
-# .agents/skills/implement-story/references/validation.md.
+# docs/operations/validation-slim.md.
 #
 #   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e]
 #                    [--include-container | --skip-container]

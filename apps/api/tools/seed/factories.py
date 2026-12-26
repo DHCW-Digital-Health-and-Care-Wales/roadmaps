@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from sqlalchemy import TextClause, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -621,15 +621,17 @@ def create_role(
     session.add(role)
     session.flush()
     for permission in sorted(data.permissions):
-        role_permission = RolePermission(
-            tenant_id=data.tenant_id,
-            role_id=role.id,
-            permission=permission.value,
-            created_at=data.created_at,
+        session.add(
+            RolePermission(
+                # Left to the database, the IDs would have SQLAlchemy insert each row in a
+                # statement of its own, to read it back.
+                id=uuid7() if permission_id_for is None else permission_id_for(permission),
+                tenant_id=data.tenant_id,
+                role_id=role.id,
+                permission=permission.value,
+                created_at=data.created_at,
+            )
         )
-        if permission_id_for is not None:
-            role_permission.id = permission_id_for(permission)
-        session.add(role_permission)
     session.flush()
     return role
 

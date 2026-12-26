@@ -34,7 +34,7 @@ Ordered by slice step (with `STY-255` beside Step 1). Times are elapsed minutes 
 - Models: orchestrator Antigravity `gemini-4-neon` high (via `T3_ACP_MCP_NODE` `acp-mcp-call`); delivery `claude-opus-5-6` high; correctness `claude-opus-5-6` high and GitHub Copilot `gpt-6.3-astra` high; quality `claude-opus-5-6` high; bloat Antigravity `gemini-4-neon` high; security `claude-fable-5-2` high; fix worker none.
 - Timing: implementation `~17`; pre-PR reviews, rework and gates `~30`; post-PR CI, flake rerun & merge `~18`; retro `0.0`; total `65.6` (followed a `21.3` min planned run pause after `STY-259` for owner S3 preflight clearance).
 - Reviews: `12` distinct reviewer tasks (`2` full 5-lane rounds + `1` 2-lane recheck by Correctness A and Security). Accepted: `0` blocking, `13` should-fix (`3` Correctness B, `4` Quality, `6` Security — including record wording), `20` nits (`4` Correctness A, `1` Correctness B, `8` Quality, `7` Security). Declined: `3` nits (+ `1` no-change-needed).
-- Escapes: `0` (CI run 1 failed only `Editor: verify` on unrelated pre-existing defect [DEF-074](../../backlog/_archive/defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md); zero `apps/editor/` files touched).
+- Escapes: `0` (CI run 1 failed only `Editor: verify` on unrelated pre-existing defect DEF-074; zero `apps/editor/` files touched).
 - Rework: `0` post-PR fix workers or pushes (`3` pre-PR amended rework rounds).
 - Recovery: `1` `ci_rerun` of `Editor: verify` for `DEF-074`; rerun passed (`17` passed, `1` skipped, `0` failed).
 - Human interventions: `0` during delivery and merge (owner cleared S3 preflight before launch).
@@ -147,13 +147,13 @@ Ordered by slice step (with `STY-255` beside Step 1). Times are elapsed minutes 
 ### Step 10 — STY-258 Live `pre-prod` bootstrap, provenance digest copy and edge proof
 
 - Type / risk: story (`Feature + Live Ops`, `Proposed`); security-relevant (live provenance-verified image copy, OAuth client wiring, `api:migrate`, live HTTPS/DNS-01/Cloud Armor/CDN/request-log edge proof including D9 and D10).
-- PR / assessed head / outcome: not started — **stopped at planned stopping point** ([record](../../backlog/EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md)). Requires a live operator session after `STY-264`, plus owner selection of private rate-limit thresholds. Code prerequisites (`STY-256`, `STY-257`, `STY-104`, `STY-262`, `STY-263`, `STY-259`) are all merged.
+- PR / assessed head / outcome: not started — **stopped at planned stopping point**. Requires a live operator session after `STY-264`, plus owner selection of private rate-limit thresholds. Code prerequisites (`STY-256`, `STY-257`, `STY-104`, `STY-262`, `STY-263`, `STY-259`) are all merged.
 - Models / Timing / Reviews / Escapes / Rework / Recovery / Human interventions / Bot status / Retro / Evidence limits: not started.
 
 ### Step 11 — STY-261 Live `pre-prod` platform CLI proof, CDN proof and clean reset
 
 - Type / risk: story (`Placeholder`); security-relevant (live zero-real-data platform CLI proof on a disposable smoke tenant, live `200` CDN cache-hit & query-string normalisation proof, Cloud Audit Log `execution_id` join, verified `pre-prod`-only clean baseline restore).
-- PR / assessed head / outcome: not started — **stopped at planned stopping point** ([record](../../backlog/EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md)). Requires grilling and a live operator session after `STY-258` and `STY-260`.
+- PR / assessed head / outcome: not started — **stopped at planned stopping point**. Requires grilling and a live operator session after `STY-258` and `STY-260`.
 - Models / Timing / Reviews / Escapes / Rework / Recovery / Human interventions / Bot status / Retro / Evidence limits: not started.
 
 ## Learnings and next evaluation
@@ -166,7 +166,7 @@ Ordered by slice step (with `STY-255` beside Step 1). Times are elapsed minutes 
   - **Evidence limit**: T3 ACP delegation responses did not expose token counts, USD cost or compaction counts across `antigravity`, `claudeAgent` or `acpRegistry_github_copilot`.
 - Follow-up work:
   - Open PRs outside this queue: `#780` (Antigravity-only Gemini Neon lanes), `#781` (reopening `DEF-060` and recording `platform.refused` alerting in `STY-268` / `STY-122`).
-  - Existing defect observed in CI during `STY-255`: [DEF-074](../../backlog/_archive/defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md).
-  - Next slice work at the stopping point: live `pre-prod` session [STY-264](../../backlog/_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md), grilling [STY-260](../../backlog/_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md), then live sessions [STY-258](../../backlog/EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) and [STY-261](../../backlog/EPC-023-hosting-and-infrastructure-security/STY-261-live-pre-prod-platform-cli-cdn-proof-and-clean-reset.md).
+  - Existing defect observed in CI during `STY-255`: DEF-074.
+  - Next slice work at the stopping point: live `pre-prod` session [STY-264](../../backlog/_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md), grilling [STY-260](../../backlog/_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md), then live sessions STY-258 and STY-261.
   - Retrospective candidates (not bundled in this report-only PR): adding a round cap to `docs/operations/delegation-slim.md`, parallelising `pnpm verify:gate`, and moving `EPC-024`'s repo-wide delivery notes into their permanent guide homes.
 - Next comparison: measure median item elapsed time (`67.9` min here; `55.6` min on `STY-257` with E2E in CI) and reviewer-task count (`14.1` mean here) on the next security-relevant slim-workflow run once focused local testing + CI E2E is applied from item 1 (and, if adopted, a `2`-round cap in `delegation-slim.md`), comparing escape rate against this run's `1/8` (`0` functional/security escapes).

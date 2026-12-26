@@ -10,8 +10,9 @@ with example data and a simulated sign-in.
 ## Run locally
 
 [Set up the workspace](../../README.md#getting-started), install
-[uv](https://docs.astral.sh/uv/getting-started/installation/) and start Docker with
-Compose. From the repository root, install the Python dependencies:
+[uv](../../docs/operations/machine-setup.md#uv) and start
+[Docker](../../docs/operations/machine-setup.md#docker) with Compose. From the
+repository root, install the Python dependencies:
 
 ```sh
 (cd apps/api && uv sync --locked)
@@ -33,7 +34,12 @@ worktree, use the API and editor addresses from `pnpm worktree:info` instead.
 `/health` tells you the process is running. If `/ready` returns `503`, check the
 API log for a database connection, migration or role problem.
 
-Stop the API with Ctrl+C. `pnpm api:db:down` stops PostgreSQL and keeps its data.
+Stop the API with Ctrl+C. `pnpm api:db:down` stops PostgreSQL and keeps its data. The local
+database trades durability for speed (`compose.yaml`). If the machine crashes or loses power
+while PostgreSQL runs, its data may be corrupt even if it starts again, so delete it with
+`docker compose --project-name <project> down --volumes`, where `<project>` is
+`API_DB_PROJECT` in `.env.worktree`, or `roadmaps-api` in a main checkout. Then run
+`pnpm api:seed`, which brings back the example data but not your own changes.
 `pnpm worktree:teardown` deletes the worktree’s database. By default, when
 `pnpm worktree:reap` runs, it can stop a worktree database after six idle hours
 and delete it when reclaiming a slot after three idle days.

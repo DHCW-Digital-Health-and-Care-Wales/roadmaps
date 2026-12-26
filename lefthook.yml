@@ -11,9 +11,9 @@ pre-commit:
       stage_fixed: true
 
     # Each package's ESLint, from its own directory, so its config is the one found.
-    # The root's own TypeScript and the skills' scripts.
+    # The root's own TypeScript.
     - name: eslint (root)
-      glob: "*.{ts,mjs,js}"
+      glob: "*.ts"
       exclude:
         - "apps/**"
         - "packages/api-types/**"

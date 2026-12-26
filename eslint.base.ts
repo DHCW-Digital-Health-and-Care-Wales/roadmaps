@@ -6,7 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks"
 import { reactRefresh } from "eslint-plugin-react-refresh"
 import sonarjs from "eslint-plugin-sonarjs"
 import type { Linter, Rule } from "eslint"
-import { defineConfig } from "eslint/config"
+import { defineConfig, globalIgnores } from "eslint/config"
 import globals from "globals"
 import tseslint from "typescript-eslint"
 
@@ -113,6 +113,41 @@ export const complexityRules: Linter.Config = {
     "sonarjs/no-all-duplicated-branches": "error",
     "max-depth": ["error", 4],
   },
+}
+
+interface NodeTypeScriptOptions {
+  /** The package's directory, whose tsconfig files type-check its files. */
+  tsconfigRootDir: string
+  /** Directories or globs excluded from this package's ESLint run. */
+  ignores: string[]
+}
+
+/**
+ * The ESLint config shared by Node TypeScript packages (root tooling and
+ * `@roadmaps/api-types`), with Prettier last.
+ */
+export function nodeTypeScriptConfig({
+  tsconfigRootDir,
+  ignores,
+}: NodeTypeScriptOptions) {
+  return defineConfig(
+    globalIgnores(ignores),
+    {
+      files: ["**/*.ts"],
+      extends: [
+        js.configs.recommended,
+        tseslint.configs.strictTypeChecked,
+        tseslint.configs.stylisticTypeChecked,
+      ],
+      languageOptions: {
+        globals: globals.node,
+        parserOptions: { projectService: true, tsconfigRootDir },
+      },
+    },
+    complexityRules,
+    noFixedPausesInTests,
+    prettier,
+  )
 }
 
 interface ReactAppOptions {

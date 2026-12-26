@@ -6,7 +6,7 @@
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-121](../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)
+  `STY-121`
   (hard — provisions `prod` and settles its bootstrap and `policy-check` topology;
   `pre-prod`'s `policy-check` comes first, in `STY-265`)
 - **Binding ADRs**: ADR-021

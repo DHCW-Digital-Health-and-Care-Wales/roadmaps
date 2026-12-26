@@ -20,9 +20,9 @@ import { promisify } from "node:util"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 /**
- * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `pnpm`,
- * `uv`, `docker`, `lsof` and `fuser` stubbed to record their calls, so nothing real is
- * installed, removed or stopped.
+ * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `node` and
+ * `pnpm` stubbed as the versions asked for, and `uv`, `docker`, `lsof` and `fuser` to
+ * record their calls, so nothing real is installed, removed or stopped.
  */
 const SCRIPT = join(import.meta.dirname, "worktree.sh")
 const PORTS = [
@@ -41,10 +41,10 @@ let bin: string
 let env: NodeJS.ProcessEnv
 
 /** (Re)writes a stub that records `<command> <working directory> <arguments>`. */
-function stub(command: string, exitCode = 0): void {
+function stub(command: string, exitCode = 0, prints = ""): void {
   writeFileSync(
     join(bin, command),
-    `#!/bin/sh\necho "${command} $PWD $*" >> "${calls}"\nexit ${String(exitCode)}\n`,
+    `#!/bin/sh\necho "${command} $PWD $*" >> "${calls}"\necho "${prints}"\nexit ${String(exitCode)}\n`,
   )
   chmodSync(join(bin, command), 0o755)
 }
@@ -55,7 +55,9 @@ beforeEach(() => {
   calls = join(scratch, "calls")
   bin = join(scratch, "bin")
   mkdirSync(bin)
-  for (const command of ["pnpm", "uv", "docker", "lsof", "fuser"]) stub(command)
+  for (const command of ["uv", "docker", "lsof", "fuser"]) stub(command)
+  stub("node", 0, "v26.0.0")
+  stub("pnpm", 0, "12.0.0")
   // Polls the lock fast, keeping the default 60 s budget.
   env = {
     ...process.env,
@@ -70,11 +72,13 @@ afterEach(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
+/** The recorded calls to `command`, but for setup's check that Compose is installed. */
 function called(command: string): string[] {
   if (!existsSync(calls)) return []
   return readFileSync(calls, "utf8")
     .split("\n")
     .filter((line) => line.startsWith(`${command} `))
+    .filter((line) => !line.endsWith(" compose version"))
     .map((line) => line.slice(command.length + 1))
 }
 
@@ -86,6 +90,11 @@ function worktree(name: string): string {
   mkdirSync(join(root, "apps", "editor"), { recursive: true })
   mkdirSync(join(root, "apps", "api"), { recursive: true })
   writeFileSync(join(root, "apps", "editor", ".env.example"), "X=1\n")
+  writeFileSync(join(root, ".nvmrc"), "26\n")
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({ packageManager: "pnpm@12.0.0" }, null, 2),
+  )
   return root
 }
 
@@ -490,6 +499,50 @@ describe("worktree.sh", () => {
 
   it.each([
     {
+      name: "has an old entry timestamp",
+      reflogLine: () => {
+        const oldEpoch = Math.floor(Date.now() / 1000) - 4 * 86400
+        return `0000000000000000000000000000000000000000 1111111111111111111111111111111111111111 Dev <dev@example.com> ${String(oldEpoch)} +0000\tcommit: old\n`
+      },
+    },
+    {
+      name: "is empty after reflog expiry",
+      reflogLine: () => "",
+    },
+  ])(
+    "reclaims an idle live worktree's slot when logs/HEAD has a fresh mtime but $name (e.g. after git gc)",
+    async ({ reflogLine }) => {
+      const old = worktree("old-gc")
+      const runner = worktree("runner-gc")
+      const oldSlot = await setup(old)
+      const runnerSlot = await setup(runner)
+      const gitdir = join(scratch, "old-gc-gitdir")
+      mkdirSync(join(gitdir, "logs"), { recursive: true })
+      writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/old\n")
+      // Fresh mtime on logs/HEAD, as `git gc --auto` (`reflog expire`) leaves behind.
+      writeFileSync(join(gitdir, "logs", "HEAD"), reflogLine())
+      writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
+      for (const file of [
+        join(registry, String(oldSlot)),
+        join(old, ".env.worktree"),
+        join(gitdir, "HEAD"),
+      ]) {
+        ageFile(file, 4 * 86400)
+      }
+      stubDocker()
+
+      const { stdout } = await script(runner, "reap")
+
+      expect(stdout).toContain(
+        `worktree: reclaimed idle slot ${String(oldSlot)} from ${old}`,
+      )
+      expect(slots()).toEqual([String(runnerSlot)])
+      expect(existsSync(join(old, ".env.worktree"))).toBe(false)
+    },
+  )
+
+  it.each([
+    {
       name: "when it is the checkout running reap",
       runFromOld: true,
       prepare: () => {
@@ -497,14 +550,20 @@ describe("worktree.sh", () => {
       },
     },
     {
-      name: "when its linked git logs/HEAD is recent",
+      name: "when its linked git logs/HEAD has a recent entry",
       runFromOld: false,
       prepare: (old: string) => {
         const gitdir = join(scratch, "fresh-gitdir")
         mkdirSync(join(gitdir, "logs"), { recursive: true })
         writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/active\n")
         ageFile(join(gitdir, "HEAD"), 4 * 86400)
-        writeFileSync(join(gitdir, "logs", "HEAD"), "commit\n")
+        const recentEpoch = Math.floor(Date.now() / 1000)
+        writeFileSync(
+          join(gitdir, "logs", "HEAD"),
+          `0000000000000000000000000000000000000000 1111111111111111111111111111111111111111 Dev <dev@example.com> ${String(recentEpoch)} +0000\tcommit: active\n`,
+        )
+        // Age the file's mtime to prove activity comes from the entry timestamp, not mtime.
+        ageFile(join(gitdir, "logs", "HEAD"), 4 * 86400)
         writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
         stubDocker()
       },

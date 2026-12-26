@@ -1,10 +1,7 @@
 # EPC-030: Multi-tenant organisation switching and onboarding UX — supporting members across NHS Wales organisations
 
-- **Status**: Needs grilling — placeholder epic opened from `STY-108` grilling (owner,
-  2026-11-26); designed once additional NHS Wales organisations onboard (alongside or
-  after `EPC-028` Entra ID)
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-025 and
-  multi-organisation onboarding readiness (Entra ID in EPC-028)
+- **Status**: Needs grilling — designed once more NHS Wales organisations onboard (alongside
+  or after `EPC-028`'s Entra ID; owner, 2026-11-26)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
@@ -19,14 +16,14 @@ single-tenant (showing the active organisation such as DHCW with no tenant switc
 additional NHS Wales organisations onboard: the Account menu tenant switcher (ADR-018
 Option 16), multi-tenant `/` landing or organisation picker, multi-tenant memberships
 display on the Account page, and joining a second tenant in the UI, each preceded by
-just-in-time `ux-prototypes`.
+just-in-time `ux-prototypes-slim`.
 
 ## Owner decisions waiting
 
 - Multi-tenant `/` landing behaviour (auto-land in last-used organisation vs dedicated
   "Choose an organisation" picker screen)
 - Joining a second tenant via an invitation link when already signed into another tenant
-- Just-in-time `ux-prototypes` for the tenant switcher, multi-tenant landing and
+- Just-in-time `ux-prototypes-slim` for the tenant switcher, multi-tenant landing and
   multi-tenant Account page membership list
 - Explicit bilingual tenant short names (`{ en, cy }` on the wire per `ADR-017` _STY-116
   amendments_) for the folded sidebar rail chip, replacing `STY-109` D19's slug-or-icon
@@ -48,7 +45,7 @@ Greenfield for multi-tenant editor UX; opened from `STY-108` grilling on 2026-11
 
 ## Design
 
-_Candidate scope, to be grilled and split into stories (with just-in-time `ux-prototypes`
+_Candidate scope, to be grilled and split into stories (with just-in-time `ux-prototypes-slim`
 before each UI story) when this epic is planned:_
 
 1. **Tenant switcher & multi-tenant landing**: add the Account menu / shell tenant
@@ -66,10 +63,6 @@ Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts of
 `STY-109`) and [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–
 `STY-113`), requiring no schema, API or URL breaking changes.
 
-## Stories
-
-None yet: written when the epic is grilled.
-
 ## Sequencing
 
 Follows [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
@@ -83,10 +76,6 @@ after Entra ID onboarding in
   editor routes (`EPC-024`, `EPC-025` and `EPC-026`).
 - Entra ID provider registration and identity linking:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
-
-## Defects
-
-None.
 
 ## Related
 

@@ -9,7 +9,7 @@ reach the routes, their same-origin and person guards and the cross-tenant sweep
 import hashlib
 import json
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -117,12 +117,6 @@ def _settings(database_url: str, *, google: bool = True, local_mock: bool = True
 @pytest.fixture
 def app(database_url: str) -> FastAPI:
     return create_app(_settings(database_url))
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 type Send = Callable[..., httpx2.Response]

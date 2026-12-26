@@ -10,7 +10,6 @@ sweep are `test_authorisation.py`'s.
 """
 
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -21,7 +20,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
 from roadmaps_api.models import NOTE_MAX_LENGTH, ChangeSet, Publication, RoadmapScratch
 from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
@@ -41,7 +39,6 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     Lines,
     make_principal,
-    make_settings,
 )
 
 _OMIT: Final = object()
@@ -167,10 +164,8 @@ class Api:
 
 
 @pytest.fixture
-def api(database_url: str, env: SaveFixture) -> Iterator[Api]:
-    app = create_app(make_settings(database_url))
-    with TestClient(app) as client:
-        yield Api(app, client, env)
+def api(app: FastAPI, client: TestClient, env: SaveFixture) -> Api:
+    return Api(app, client, env)
 
 
 def _scratch_versions(database: str, env: SaveFixture) -> dict[str, uuid.UUID]:

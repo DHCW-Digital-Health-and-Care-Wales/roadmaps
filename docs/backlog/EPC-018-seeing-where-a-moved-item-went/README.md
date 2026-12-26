@@ -2,8 +2,6 @@
 
 - **Status**: Active — design E of the moved item UX analysis (C's slide, then B's
   mark), grilled with the owner on 2026-11-19
-- **Progress**: 4 of 5 terminal (STY-071, STY-072, STY-073, STY-075); next selectable:
-  none; blocked on: STY-074's grilling (an idea, not needed by the others)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010
 
 ## Summary
@@ -20,11 +18,6 @@ written and what the public site shows. The same motion for adding, removing and
 discarding is an idea to grill later (STY-074). Once the mark was in use, the owner
 asked for an item's tags to sit together and keep still as a compact row opens
 (STY-075).
-
-## Owner decisions waiting
-
-- [STY-074](STY-074-the-same-motion-when-adding-removing-and-discarding.md#open-questions)
-  — whether adding, removing and discarding items take the same motion
 
 ## Findings
 
@@ -99,24 +92,13 @@ travel, and the next reaches the page (STY-072 D7).
 ### Copy
 
 Each new string is in both catalogues (ADR-008), in the product's voice, through the
-`copywriter` skill. The analysis's English is draft.
-
-## Stories
-
-<!-- prettier-ignore -->
-| ID | Story | Area | Depends on | State |
-| --- | --- | --- | --- | --- |
-| STY-071 | [A Product Lead sees which item they moved, and where it went](../_archive/EPC-018-seeing-where-a-moved-item-went/STY-071-a-moved-item-is-marked-where-it-lands.md) | Features/UI + i18n (en + cy) + E2E | — | ✅ |
-| STY-072 | [A Product Lead sees a moved item travel to its new place](../_archive/EPC-018-seeing-where-a-moved-item-went/STY-072-a-moved-item-slides-to-its-place.md) | Features/UI + E2E | STY-071, STY-075 (preferred) | ✅ |
-| STY-073 | [A Product Lead sees the items travel back when they undo an order](../_archive/EPC-018-seeing-where-a-moved-item-went/STY-073-undo-order-slides-the-items-back.md) | Features/UI + E2E | STY-072 | ✅ |
-| STY-074 | [The same motion when adding, removing and discarding items](STY-074-the-same-motion-when-adding-removing-and-discarding.md) | Features/UI | STY-072 | |
-| STY-075 | [A Product Lead sees an item's tags together, and still as a row opens](../_archive/EPC-018-seeing-where-a-moved-item-went/STY-075-an-items-tags-sit-together-and-stay-put.md) | Features/UI + E2E | STY-071 | ✅ |
+`copywriter-slim` skill. The analysis's English is draft.
 
 ## Sequencing
 
 STY-071, then STY-072, then STY-073, one at a time: STY-072 plays before the mark
-STY-071 draws, and STY-073 reuses STY-072's transition. STY-074 waits for grilling and
-is not needed to close the others. STY-075 needs only STY-071 and touches no motion, so
+STY-071 draws, and STY-073 reuses STY-072's transition. STY-074 is not
+needed to close the others. STY-075 needs only STY-071 and touches no motion, so
 it can go at any point; before STY-072 is better, so the slide ends on the tags' final
 place.
 
@@ -128,10 +110,6 @@ place.
 - A position on the mark ("2 of 4"): the owner dropped it; the status line still says
   it.
 - Dragging an item: no record asks for it (reorder analysis, design B).
-
-## Defects
-
-None.
 
 ## Related
 

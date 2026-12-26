@@ -17,7 +17,7 @@ from typing import Any, Final, LiteralString
 
 import psycopg
 from psycopg import sql
-from sqlalchemy import ColumnElement, Connection, create_engine, func, select, text
+from sqlalchemy import ColumnElement, Connection, Engine, create_engine, event, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -98,17 +98,50 @@ def admin(database: str | None = None) -> Generator[psycopg.Connection]:
         yield connection
 
 
+# The superuser's engine for each database a test has opened, until `drop_database`.
+_admin_engines: dict[str, Engine] = {}
+
+
+def _admin_engine(database: str) -> Engine:
+    """The superuser's engine for a database, made on its first use.
+
+    A test opens several admin sessions, and a new connection costs far more than what
+    most of them send. A connection goes back to the pool with none of its session's state
+    (`DISCARD ALL`), so each block starts as on a new one, `LOCK_TIMEOUT` its default.
+    """
+    if database in _admin_engines:
+        return _admin_engines[database]
+    engine = create_engine(
+        admin_url(database),
+        hide_parameters=True,
+        # A test may hold any number at once.
+        max_overflow=-1,
+        pool_reset_on_return=None,
+        connect_args={
+            "options": f"-c lock_timeout={LOCK_TIMEOUT}",
+            # `DISCARD ALL` drops the statements psycopg would believe still prepared.
+            "prepare_threshold": None,
+        },
+    )
+
+    def discard_session(connection: psycopg.Connection, *_: object) -> None:
+        if connection.closed:
+            return
+        connection.rollback()
+        connection.autocommit = True
+        connection.execute("DISCARD ALL")
+        connection.autocommit = False
+
+    event.listen(engine, "reset", discard_session)
+    _admin_engines[database] = engine
+    return engine
+
+
 @contextmanager
 def admin_connection(database: str) -> Generator[Connection]:
-    """A SQLAlchemy superuser connection with `LOCK_TIMEOUT` set, disposed on exit."""
-    engine = create_engine(admin_url(database), hide_parameters=True)
-    try:
-        with engine.connect() as connection:
-            connection.execute(text(f"SET lock_timeout = '{LOCK_TIMEOUT}'"))
-            connection.commit()
-            yield connection
-    finally:
-        engine.dispose()
+    """A SQLAlchemy superuser connection with `LOCK_TIMEOUT` set, its session a new one."""
+    with _admin_engine(database).connect() as connection:
+        yield connection
 
 
 @contextmanager
@@ -170,6 +203,8 @@ def create_database(name: str, template: str | None = None) -> None:
 
 
 def drop_database(name: str) -> None:
+    if engine := _admin_engines.pop(name, None):
+        engine.dispose()
     with admin() as connection:
         connection.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))

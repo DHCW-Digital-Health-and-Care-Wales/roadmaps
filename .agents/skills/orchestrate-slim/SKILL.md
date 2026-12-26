@@ -18,8 +18,8 @@ leave it open for me. Only babysit, merge or stack when I authorise it. For
 babysitting or merging, follow `docs/operations/pr-watch-slim.md`. Stop at a blocked
 dependency and explain what would unblock it.
 
-When the next item is ready, stop any retrospective or wording-only recheck,
-save its work and defer it in the handoff until the end of the run.
+When another item is ready, stop any retrospective or wording-only recheck.
+Commit on its own branch and list it in the handoff for the end of the run.
 
 Keep a shared handoff so each successor knows what's done, what's next and what I
 authorised. Report progress as you go. At the end, account for every item, review the

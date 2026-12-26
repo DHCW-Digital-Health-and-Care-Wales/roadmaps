@@ -61,10 +61,11 @@ launches and messages there until reset. Remove recovered entries.
 2. When neither provider can serve Astra for Correctness reviewer B, run that lane on
    Gemini Neon (`gemini-4-neon`), xhigh, on Antigravity with the same brief, and give
    the stand-in and the reason in the PR's Review record.
-3. For a limit or outage, set one timer and resume if reset is under
-   45 minutes away. Otherwise non-reviewers switch for this item to the first
-   available of Gemini Neon (lane effort), Opus 5.6 or Astra (both high). If
-   none is free, tell the owner and retry at the earliest reset.
+3. If a limit or outage ends in under 45 minutes, set one timer for reset
+   and resume only if the runtime hasn't. For longer waits, non-reviewers
+   switch for this item to the first available of Gemini Neon (lane effort),
+   Opus 5.6 or Astra (both high). If none is free, tell the owner and retry
+   at the earliest reset.
 4. Otherwise run every lane you can, report the missing lane
    as unavailable and open the PR as a draft
    (`docs/operations/pull-requests-slim.md`),
@@ -73,7 +74,7 @@ launches and messages there until reset. Remove recovered entries.
 Never substitute another model silently, claim an unavailable model ran, or
 downshift security-sensitive judgement for cost.
 
-Keep worker links in the handoff. Before switching, the launcher collects
-child reports and cancels the worker, confirming it stopped. Continue the same
-brief, checkout, branch and review counts from the handoff. Record switches
-there and in the PR. The owner restarts a limited top-level session.
+Keep worker links in the handoff. Before switching, let unaffected children
+finish, collect their reports, then cancel the worker and confirm it stopped.
+Continue the same brief, checkout, branch and review counts from the handoff.
+Record switches there and in the PR. The owner restarts a limited top-level session.

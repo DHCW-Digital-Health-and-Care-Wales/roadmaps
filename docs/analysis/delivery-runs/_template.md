@@ -19,7 +19,7 @@ Durations are elapsed minutes; parallel stages may overlap.
 - Type / risk: <story, defect, chore or docs; relevant risk flags>
 - PR / assessed head / outcome: <public PR link, SHA, left-open/merged/blocked>
 - Models: <observed delivery, both correctness, quality, bloat, security and fix-worker models; unknown if unavailable>
-- Timing: <delivery, verification, review, CI wait (babysat PRs only), retro and total elapsed minutes; sources/coverage>
+- Timing: <delivery, verification, review, CI wait, retro and total elapsed minutes; sources/coverage>
 - Reviews: <distinct reviewer tasks; rounds per lane; accepted findings by severity; declined count>
 - Escapes: <accepted findings after every required lane passed this head, grouped by CI/bot/human; or unknown>
 - Rework: <fix-worker tasks and observed fix pushes; separate later scope changes>
@@ -32,5 +32,5 @@ Durations are elapsed minutes; parallel stages may overlap.
 ## Learnings and next evaluation
 
 - What helped or caused avoidable cost: <observations with evidence>
-- Follow-up work: <owning backlog record links, or none>
+- Follow-up work: <owning backlog record IDs, or none>
 - Next comparison: <hypothesis to check on comparable items; no policy change implied>

@@ -202,22 +202,41 @@ checkout_gitdir() {
   return 1
 }
 
-# Newest mtime across the slot file, its .db-used stamp, .env.worktree, and the
-# checkout's git HEAD and reflog (`logs/HEAD`, not `index`, which host-wide `git status`
-# sweeps refresh without real worktree activity).
+# Parses the Unix epoch timestamp from the last entry of a Git reflog (`logs/HEAD`).
+# Standard Git reflog lines end their header (before the optional `\t<message>`) with
+# `> <epoch> <±HHMM>`. Reading the entry rather than the file's mtime keeps
+# `git gc --auto` (`reflog expire`), which rewrites every worktree's `logs/HEAD`, from
+# making idle worktrees look active.
+reflog_last_epoch() {
+  [ -s "$1" ] || return 1
+  local line prefix re='>[[:space:]](0|[1-9][0-9]{0,11})[[:space:]][+-][0-9]{4}$' LC_ALL=C
+  line="$(tail -n 1 "$1" 2>/dev/null || true)"
+  prefix="${line%%$'\t'*}"
+  if [[ "$prefix" =~ $re ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+    return 0
+  fi
+  return 1
+}
+
+# Newest timestamp across the slot file, its .db-used stamp, .env.worktree, the
+# checkout's git HEAD mtime, and the last entry's timestamp in `logs/HEAD` (not `index`,
+# which host-wide `git status` sweeps refresh, and not `logs/HEAD` mtime, which
+# `git gc --auto` refreshes across every worktree when expiring reflogs).
 slot_last_activity() {
-  local slot="$1" path="$2" newest=0 ts gitdir sub candidate
+  local slot="$1" path="$2" newest=0 ts gitdir candidate
   for candidate in "$REGISTRY/$slot" "$(db_used_file "$slot")" "$path/.env.worktree"; do
     if ts="$(file_mtime "$candidate")"; then
       [ "$ts" -gt "$newest" ] && newest="$ts"
     fi
   done
   if gitdir="$(checkout_gitdir "$path")"; then
-    for sub in HEAD logs/HEAD; do
-      if ts="$(file_mtime "$gitdir/$sub")"; then
-        [ "$ts" -gt "$newest" ] && newest="$ts"
-      fi
-    done
+    if ts="$(file_mtime "$gitdir/HEAD")"; then
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    fi
+    if ts="$(reflog_last_epoch "$gitdir/logs/HEAD")"; then
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    fi
   fi
   [ "$newest" -gt 0 ] || return 1
   printf '%s\n' "$newest"

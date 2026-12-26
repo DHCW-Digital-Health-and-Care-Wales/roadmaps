@@ -24,6 +24,7 @@ import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { typeColour } from "../testing/family-colour"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
@@ -161,7 +162,7 @@ describe("A family's Welsh name in API mode (STY-274 S2)", () => {
     await expectOpeningFocus(() => dialog().getByLabelText("English"))
     await retype("English", "Dental")
     await retype("Welsh (optional)", "Deintyddol")
-    await retype("Colour", "#00796b")
+    await typeColour(user, dialog(), "#00796b")
     await user.click(dialog().getByRole("button", { name: "Add family" }))
 
     expect(await findNotice("status")).toHaveTextContent("Dental added")

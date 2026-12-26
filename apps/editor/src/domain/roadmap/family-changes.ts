@@ -25,8 +25,8 @@ export interface FamilyInputProblems {
   /** `taken` is another family's name, folded as names match. */
   nameEn?: ListNameProblems<"taken">["en"]
   nameCy?: ListNameProblems["cy"]
-  /** Not `#rrggbb`. */
-  colour?: "invalid"
+  /** `not-chosen` is none at all; `invalid` is one typed that isn't `#rrggbb`. */
+  colour?: "not-chosen" | "invalid"
 }
 
 /** One control of a family's form. */
@@ -107,10 +107,11 @@ export function checkFamilyInput(
   )
   const input = { name: checked.name, colour: colour.trim().toLowerCase() }
   const { en, cy } = checked.problems
+  const colourProblem = input.colour === "" ? "not-chosen" : "invalid"
   const problems: FamilyInputProblems = {
     ...(en && { nameEn: en }),
     ...(cy && { nameCy: cy }),
-    ...(isHexColour(input.colour) ? {} : { colour: "invalid" }),
+    ...(isHexColour(input.colour) ? {} : { colour: colourProblem }),
   }
   return { input, problems }
 }

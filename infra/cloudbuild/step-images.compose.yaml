@@ -10,10 +10,10 @@
 # first apply would stop every deploy until the first.
 services:
   gcloud:
-    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.0-slim@sha256:a1eedd912bc9890e6c72bcc19ffdcb826a7f3242ac2721f6bd0f7d0ad02635ce
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-slim@sha256:9ed9e7ffcc8e6530b02a7573bdeb7b089933247d4cd69115ed983bce21b8ce77
   terraform:
     image: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
   docker:
-    image: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
+    image: gcr.io/cloud-builders/docker:29@sha256:415ed19c1122c5411012b86da92464dcea1b27c620efd7b8508287652abe2aaf
   dev-postgres:
     image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328

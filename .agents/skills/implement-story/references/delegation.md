@@ -101,11 +101,13 @@ notifications, use this lifecycle at every nesting level:
    a reviewer reads them beside the pinned diff, so a fix, or a break made to
    red-check a test, is what it reviews. A child receives its brief, not your history.
 2. Save each worker's task identifier, link, assigned lane, model and pinned
-   head in the task handoff. Follow any instructions the tool returns.
-3. After independent work is exhausted, save pending tasks and end the turn;
-   completion wakes the direct parent, including a delivery agent that is
-   itself a subagent. Ending the turn yields; it does not finish the delivery.
-   Tell the user what is pending and its pinned head; give an expected
+   head in the task handoff. Follow any instructions the tool returns, except one
+   against step 3's start check.
+3. After independent work is exhausted and each worker's start check is made or
+   its timer set (`.agents/lanes.md`, _Check that each worker started_), save
+   pending tasks and end the turn; completion wakes the direct parent, including
+   a delivery agent that is itself a subagent. Ending the turn yields; it does
+   not finish the delivery. Tell the user what is pending and its pinned head; give an expected
    duration only from observed runs.
 4. On notification, consume the result, match it to the saved task and
    reviewed head, and update the handoff. Act on findings. If another required
@@ -116,20 +118,20 @@ notifications, use this lifecycle at every nesting level:
    unresolved work, never a passing review. Surface the exact blocker; route a
    child's question to the user. Give an unread part to a fresh reviewer on the
    same model, in the same round; a generated file read as _Generated files_
-   sets is not unread. On a reported usage limit, follow `.agents/lanes.md`
-   (_When a lane's model is unavailable_); for any other worker, or when no
-   provider can take the lane, save its reset time (or unknown), pending tasks
-   and next action. Once the worker is terminal, resume it by messaging it where
-   the runtime can, since it keeps its context; a message the limit still
-   refuses is sent again after the reset. Replace the worker from that handoff
-   only when the runtime cannot message it. Completion grants no approval
-   rights.
+   sets is not unread. On a usage limit, reported or found by the start check,
+   follow `.agents/lanes.md` (_When a lane's model is unavailable_); for any
+   other worker, or when no provider can take the lane, save its reset time (or
+   unknown), pending tasks and next action. Once a worker that had started is
+   terminal, resume it by messaging it where the runtime can, since it keeps
+   its context; a message the limit still refuses is sent again after the
+   reset. Replace the worker from that handoff only when it never started or
+   the runtime cannot message it. Completion grants no approval rights.
 
 Without asynchronous delegation, run reviewers in the foreground and wait for
 them. Never poll a running delegate, sleep, or set scheduled check-ins as a
-workaround for a missing notification. The fallback wake `orchestrate` defines
-is not a check-in: it guards one stalled wait and is removed once that wait
-ends.
+workaround for a missing notification, apart from the one start check. The
+fallback wake `orchestrate` defines is not a check-in: it guards one stalled
+wait and is removed once that wait ends.
 
 A worker is **terminal** only when the runtime's status for its task shows it
 neither running, nor waiting on children of its own, nor holding a pending
@@ -235,8 +237,8 @@ each PR to the session immediately after creating or pushing it when the
 runtime supports that, and returns the URL, head, checks/reviews snapshot and
 remaining work in its handoff. Its last line is
 `PR <full URL>, head <SHA>, checks and reviews <state>`. Delegated children
-never watch a PR; when babysitting was requested, the top-level session follows
-`pr-watch.md`.
+never watch a PR: the top-level session follows its CI and, when babysitting
+was requested, `pr-watch.md`.
 
 ## Handoff and compaction
 

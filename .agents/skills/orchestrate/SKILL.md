@@ -10,20 +10,20 @@ You own the queue, briefs, progress reporting and integration. Each item has
 one fresh delivery agent following `.agents/skills/implement-story/SKILL.md`.
 Read `.agents/skills/implement-story/references/delegation.md` before
 dispatching workers, and
-`.agents/skills/implement-story/references/pr-watch.md` before handling a PR
-when the user authorized babysitting or merging. Every PR follows the PR
-policy in `.agents/skills/implement-story/SKILL.md` (stop policies govern
-primary and retrospective PRs alike).
+`.agents/skills/implement-story/references/pr-watch.md` before handling a PR.
+Every PR follows the PR policy in `.agents/skills/implement-story/SKILL.md`
+(stop policies govern primary and retrospective PRs alike).
 
 ## 1. Establish or resume the queue
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, the named epics'
-`docs/backlog/<epic-slug>/README.md` (its Stories table, sequencing and
-Defects) and each epic's `delivery-notes.md` when there is one. Read the
+`docs/backlog/<epic-slug>/README.md` (its Sequencing) and each epic's
+`delivery-notes.md` when there is one; `pnpm backlog EPC-<nnn>` lists an
+epic's stories, chores and defects with their status. Read the
 items' top blocks: Status, Depends on and Severity. Live stories sit beside
 their epic's README; chores under `docs/backlog/chores/`, defects under
 `docs/backlog/defects/`; a terminal record is under `docs/backlog/_archive/`.
-Order by dependency, then epic table order. If the requested selection omits
+Order by dependency, then the epic's Sequencing. If the requested selection omits
 a required item, finish independent pre-flight and ask for the queue
 decision.
 
@@ -46,7 +46,7 @@ State these policies, using the user's instructions where supplied:
   dependant, authorize merging, or stack. Independent items need neither.
 
 - **Defects**: record new defects as `Needs triage` under
-  `docs/backlog/defects/`, linked from the owning epic's `## Defects` per
+  `docs/backlog/defects/`, naming the owning epic in the Epic field, per
   `docs/AGENTS.md`, and report them for triage. Work only on named items
   unless the user authorizes fix-first.
 - **Stop**: after the queue, a named item, or a UTC time. At the stop point,
@@ -66,9 +66,10 @@ State these policies, using the user's instructions where supplied:
   (the orchestration retro's edits to agent instructions, investigating a
   hard failure) to a delegated agent on the delivery agent lane. Reviews run
   in the delegation reference's lanes, with correctness at least as strong as
-  the delivery agent. Report unavailable selections rather than substituting. A
-  user's model instruction covers the items it named: copy its words into the
-  handoff, and an item added later takes its lane unless the user extends it.
+  the delivery agent. When a lane's model is unavailable, follow
+  `.agents/lanes.md`. A user's model instruction covers the items it named:
+  copy its words into the handoff, and an item added later takes its lane
+  unless the user extends it.
 - **Batching**: unrelated small defects or chores may share one agent/PR with
   separate test-then-fix commits. An item closing several defects, changing a
   domain port or touching `.github/workflows/` runs separately.
@@ -128,9 +129,11 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    save its ID in `run-handoff.md`. Set one for every child, whatever
    earlier items' notifications did: a final hand-back's notification can
    go missing after the child's interim ones arrived. After independent
-   work is exhausted, end the turn; the child's completion resumes this
-   session. A yielded turn with live descendants is not a completed item;
-   use no other polling, sleep loops or timeout workarounds.
+   work is exhausted and the child's start check is made or its timer set
+   (`.agents/lanes.md`, _Check that each worker started_), end the turn; the
+   child's completion resumes this session. A yielded turn with live
+   descendants is not a completed item; use no other polling, sleep loops or
+   timeout workarounds.
    - On a fallback wake or an interim completion, ask the user each
      `owner-question` in the progress log that `run-handoff.md` does not list
      as asked, then list it there with the time, and later the answer. Send
@@ -164,10 +167,11 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    If the runtime can link a PR to the session, link every PR created, taken
    over or pushed to right after the write, per the PR reference; children
    link their own PR writes too.
-4. By default the item's PR stays open for the owner: report it ready for
-   review and record its URL and head. Only when the user authorized
-   babysitting or merging does the top-level orchestrator own PR event
-   triage, readiness decisions and merge (implement-story step 5): handle
+4. By default the item's PR stays open for the owner: the top-level
+   orchestrator follows its CI until it reports (implement-story step 5), then
+   reports it ready for review and records its URL and head. Only when the user
+   authorized babysitting or merging does it also own reviews, comments,
+   conflicts, readiness decisions and merge. In either case, handle
    routine status updates directly; delegate substantive investigation/fixes
    with `pr-watch.md`'s bounded handoff, giving each fix worker the fallback
    wake of item 2. Forward actionable evidence, not every notification.
@@ -257,9 +261,8 @@ For each item report:
 - delivery/reviewer identity and model, measured duration, tokens and cost
   when available, with absent usage marked partial;
 - the delivery's elapsed time and stage timings, from the progress log's and
-  the PR's timestamps, review rounds, findings fixed or excepted, and, where
-  the PR was babysat, CI wait and fix pushes, including findings first caught
-  by CI or bots.
+  the PR's timestamps, review rounds, findings fixed or excepted, CI wait
+  and fix pushes, including findings first caught by CI or bots.
 
 Update and prune `brief-common.md` (`references/brief.md`) before the next item
 starts. Update `run-handoff.md` with queue, task IDs, PR heads, policy, outcomes
@@ -300,10 +303,10 @@ When justified, create one separate PR from the latest default branch using an
 available authorized checkout/branch. Preserve any open primary PR and follow
 the retro skill's independence rules; defer if safe separation is unavailable.
 Run applicable checks, review it in the lanes `delegation.md` sets, link the PR
-where the runtime can, and leave it for the owner: orchestration retrospective
-PRs are not babysat or merged. At intermediate handoffs, keep the run summary as
-a checkpoint in the shared handoff saved before launch; publish no separate
-partial summary per item. The final orchestrator includes the queue's run
+where the runtime can, follow its CI and leave it for the owner: orchestration
+retrospective PRs are neither babysat nor merged. At intermediate handoffs, keep
+the run summary as a checkpoint in the shared handoff saved before launch;
+publish no separate partial summary per item. The final orchestrator includes the queue's run
 summary in its retro PR, or publishes a report-only PR when that retro is a
 no-op or skipped, following `references/run-summary.md`. Intermediate retro
 findings/PRs remain in the outgoing session's report for the final orchestrator

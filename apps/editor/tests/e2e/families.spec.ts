@@ -7,6 +7,7 @@ import {
   withRoadmapIndex,
   type FakeTab,
 } from "./fixtures/fake-sheets"
+import { fillCustomColour } from "./fixtures/family-colour"
 import { scrollsSideways } from "./fixtures/layout"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -76,7 +77,11 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   await main.getByRole("button", { name: "Add a family" }).click()
   const add = page.getByRole("form", { name: "Add a family" })
   await add.getByRole("textbox", { name: "Name" }).fill("Screening")
-  await add.getByRole("textbox", { name: "Colour" }).fill("#00796B")
+  await add
+    .locator("label", {
+      has: page.getByRole("radio", { name: "Teal", exact: true }),
+    })
+    .click()
   await add.getByRole("button", { name: "Add family" }).click()
 
   await expect(main.getByRole("status")).toHaveText("Screening added")
@@ -90,7 +95,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
     expect.stringMatching(/^[a-z0-9]{8}$/),
     "Screening",
     "",
-    "#00796b",
+    "#047c71",
   ])
   expect(tab(sheets, "Roadmaps").rows).toEqual(index)
 
@@ -98,7 +103,7 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   await main.getByRole("button", { name: "Change Single Record" }).click()
   const form = page.getByRole("form", { name: "Change Single Record" })
   await form.getByRole("textbox", { name: "Name" }).fill("Shared Care Record")
-  await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+  await fillCustomColour(form, "#00796b")
   await form.getByRole("button", { name: "Save changes" }).click()
 
   // The panel asks in place of the form, which "Back to edit" shows again.
@@ -145,11 +150,37 @@ test("adds a family as a new Families row, then confirms a rename naming each ro
   )
 })
 
+test("keeps the colours and the dots in forced colours (STY-277 S7)", async ({
+  page,
+  sheets,
+}) => {
+  sheets.coLead("Families", "vdkxj63m", "Colour", "#7c2855")
+  // On a dark page, where a dot that lost its white would be lost itself.
+  await page.emulateMedia({ colorScheme: "dark", forcedColors: "active" })
+  const main = await openPage(page)
+  await main.getByRole("button", { name: "Change Single Record" }).click()
+  const form = page.getByRole("form", { name: "Change Single Record" })
+
+  await expect
+    .soft(form.locator("fieldset > div [data-slot=roadmap-swatch]").first())
+    .toHaveCSS("background-color", "rgb(18, 163, 201)")
+  await expect
+    .soft(form.locator("[data-slot=used-colour-dot]"))
+    .toHaveCSS("background-color", "rgb(255, 255, 255)")
+  // The dot in the line that explains them: all border, in its text's colour.
+  const line = form.getByText(/^Another family uses/)
+  const ink = await line.evaluate((element) => getComputedStyle(element).color)
+  await expect
+    .soft(line.locator("span"))
+    .toHaveCSS("border-top", `4px solid ${ink}`)
+})
+
 test("keeps one-word family names inside the page and the panel on a phone, and a long confirmation in reach of the keyboard, back at its top when asked again (STY-248)", async ({
   page,
   sheets,
 }) => {
   const name = "DigitalClinicalServicesForThePeopleOfWales"
+  const other = "MedicinesAndDiagnostics".repeat(3)
   const [, productA = []] = EXAMPLE_INDEX_ROWS
   const members = Array.from({ length: 15 }, (_, index) =>
     productA.map((cell, column) => {
@@ -164,6 +195,7 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   ]
   sheets.coLead("Families", "fc29g5b9", "Name", name)
   sheets.coLead("Families", "fc29g5b9", "Name (cy)", name.repeat(2))
+  sheets.coLead("Families", "vdkxj63m", "Name", other)
   const overflowsAcross = (box: Locator) =>
     box.evaluate((element) => element.scrollWidth > element.clientWidth)
 
@@ -178,7 +210,9 @@ test("keeps one-word family names inside the page and the panel on a phone, and 
   await change.click()
   const dialog = page.getByRole("dialog")
   const form = page.getByRole("form", { name: `Change ${name}` })
-  await form.getByRole("textbox", { name: "Colour" }).fill("#00796b")
+  // The other family's colour, so the form names that family (STY-277 S7).
+  await fillCustomColour(form, "#006747")
+  await expect(form.getByRole("status")).toHaveText(`Used by ${other}`)
   expect.soft(await overflowsAcross(dialog)).toBe(false)
   await form.getByRole("button", { name: "Save changes" }).click()
   await expect(dialog.getByRole("listitem")).toHaveCount(15)

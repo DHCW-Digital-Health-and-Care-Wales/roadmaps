@@ -16,3 +16,16 @@
   then import `tailwindcss/theme.css` into `layer(theme)` and
   `tailwindcss/utilities.css` into `layer(utilities)`. Compare only migrated
   surfaces; restore the import afterwards.
+- **Design system comparison, 1.8.0 to 1.9.0** (ADR-022 rule 1; PR #862): start the next
+  review from 1.9.0. `src/tokens`, `src/foundations` and `src/utilities` are the same in
+  both, so no generated value moved. Four stylesheets in `src/components` changed:
+  - `site/_header.scss`, in the secondary navigation only: links take the link-hover colour
+    instead of an underline on hover, and a yellow fill with a 4px inset bar on focus; the
+    menu list's background is transparent.
+  - `forms/_filter.scss`: small checkbox and radio labels in the filter panel use the body
+    font size.
+  - `actions/_back-link.scss` and `navigation/_breadcrumb.scss`: a new `--flush` variant,
+    with no top margin and a 24px bottom margin.
+
+  Neither app loads these styles, and each keeps its own header, filters and back link, so
+  nothing rendered changes and there is nothing to adopt.

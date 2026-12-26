@@ -196,6 +196,48 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).not.toContain("site-api:")
   })
 
+  it("leaves the browser runs to CI with --skip-e2e, and says so", () => {
+    commit("apps/editor/src/authors.ts", "package.json")
+
+    const run = gate(["--skip-e2e"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.calls.join("\n")).not.toMatch(/e2e|lighthouse|image|trivy|fuser/)
+    expect(run.calls).toContain("pnpm editor:build")
+    expect(run.calls).toContain("pnpm site:build")
+    expect(run.stdout).toContain("editor: both Playwright suites (--skip-e2e)")
+    expect(run.stdout).toContain("Playwright suite and Lighthouse (--skip-e2e)")
+    expect(run.stdout).toContain("every full-stack test (--skip-e2e)")
+    expect(run.stdout).toContain("image-deps: Trivy image scans (--skip-e2e)")
+  })
+
+  it.each([
+    "apps/api/src/roadmaps_api/services/sessions.py",
+    "apps/api/src/roadmaps_api/services/me.py",
+    "apps/api/src/roadmaps_api/settings.py",
+    "apps/api/src/roadmaps_api/migrations/versions/0001_first.py",
+    "apps/api/compose.yaml",
+    ".trivyignore.yaml",
+    "apps/api/scripts/api.sh",
+    "apps/api/tools/readiness.py",
+    "apps/editor/tests/e2e/container/csp.spec.ts",
+    "infra/envs/dev/containers/roadmaps.json",
+  ])(
+    "keeps full-stack with --skip-e2e, even on a later delta, for a change to %s",
+    (path) => {
+      commit(path)
+      const passed = git("rev-parse", "HEAD")
+      commit("apps/editor/src/authors.ts")
+
+      const run = gate(["--skip-e2e", "--since", passed, "--dry-run"])
+
+      expect(run.status, run.stderr).toBe(0)
+      expect(stages(run.stdout)).toContain("full-stack")
+      expect(run.stdout).not.toMatch(/pnpm editor:test:e2e(:api)?$/m)
+      expect(run.stdout).not.toContain("full-stack test")
+    },
+  )
+
   it("limits local stages to the delta but reports site-api for the whole PR", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
     const passed = git("rev-parse", "HEAD")
@@ -206,6 +248,41 @@ describe("verify-gate.sh", () => {
     expect(run.status, run.stderr).toBe(0)
     expect(stages(run.stdout)).toEqual(["root", "editor", "full-stack"])
     expect(run.stdout).toMatch(/site-api: .*install.*Lighthouse/)
+  })
+
+  const manifest = (scripts: Record<string, string>): void => {
+    write("package.json", JSON.stringify({ name: "t", scripts }))
+  }
+
+  it("runs only an app's gates for its scripts in the root package.json", () => {
+    manifest({ "site:test": "a" })
+    git("add", "-A")
+    git("commit", "-q", "-m", "manifest")
+    git("branch", "-f", "main")
+    manifest({ "site:test": "b" })
+
+    const run = gate(["--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(["root", "repository", "site"])
+  })
+
+  it("runs an app's gates on a delta that puts its root script back to the base's", () => {
+    manifest({ "site:test": "a", "editor:test": "a" })
+    git("add", "-A")
+    git("commit", "-q", "-m", "manifest")
+    git("branch", "-f", "main")
+    manifest({ "site:test": "b", "editor:test": "a" })
+    commit("apps/public-site/src/a.ts")
+    const passed = git("rev-parse", "HEAD")
+    manifest({ "site:test": "a", "editor:test": "b" })
+
+    const run = gate(["--since", passed, "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(
+      expect.arrayContaining(["editor", "site"]),
+    )
   })
 
   it("stops a stage at its first failure, runs the next and fails with a summary", () => {

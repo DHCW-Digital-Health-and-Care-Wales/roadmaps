@@ -3,21 +3,22 @@
 - **File**: `docs/backlog/{epic}/README.md`, where `{epic}` is
   `EPC-{nnn}-{kebab-title}` (IDs as in `story.md`); its live stories beside it
   (`STY-{nnn}-{kebab-title}.md`), terminal ones in `docs/backlog/_archive/{epic}/`.
-  When every row is terminal the epic's `README.md` moves to `_archive/{epic}/`
-  too, and its row in `docs/backlog/README.md` moves to
+  When every record is terminal the epic's `README.md` moves to
+  `_archive/{epic}/` too, and its line in `docs/backlog/README.md` moves to
   `docs/backlog/_archive/README.md`.
+- **Its records say they belong to it**: a story by its folder, a chore or defect by
+  its Epic field. `pnpm backlog EPC-{nnn}` lists them all with their status, so
+  the epic keeps no list of them and no progress.
 - **Readers**: the owner reads the top block (to `## Owner decisions
-waiting`). Agents read the rest: selection and orchestration read Stories
-  and Sequencing; implementers read Design and Contracts; grilling reads
-  Findings and Design.
+waiting`). Agents read the rest: selection and orchestration read Sequencing;
+  implementers read Design and Contracts; grilling reads Findings and Design.
 - **An epic is an assessment before it is a plan**, and it is the home of
   what its stories share: assumptions, cross-story contracts, invariants.
   A story never restates them.
 - **An epic is not a log.** Owner answers go to the owning story's Decisions;
   a design choice from an analysis goes to the analysis's _Outcome_; the epic
   links them. Delivery evidence stays in the stories.
-- Keep it current: a terminal story is marked in the table in the same PR
-  that archives it; a finding the work proved wrong is corrected.
+- Keep it current: a finding the work proved wrong is corrected.
 - An epic in delivery may keep `delivery-notes.md` beside its `README.md`
   (see `docs/AGENTS.md`).
 
@@ -25,9 +26,8 @@ waiting`). Agents read the rest: selection and orchestration read Stories
 
 # EPC-{nnn}: <name> — <the tension, in a phrase>
 
-- **Status**: Needs grilling | Active | Done | Won't do — <one line>
-- **Progress**: <n> of <m> terminal; next selectable: STY-{nnn}; blocked on:
-  <owner decision or prerequisite>
+- **Status**: Needs grilling | Active | Done | Won't do — <one line on the epic
+  itself, naming no record>
 - **Binding ADRs**: ADR-{nnn}, ADR-{nnn}
 
 ## Summary
@@ -35,14 +35,11 @@ waiting`). Agents read the rest: selection and orchestration read Stories
 _Five to ten lines for the owner: what is right and stays, what is wrong,
 what the epic changes for the user, and what it deliberately leaves._
 
-## Owner decisions waiting
+## Owner decisions waiting _(optional)_
 
-_Every open owner question across the epic and its records, one line each,
-linking the record that holds the options. "None." when empty. This is the
-orchestrator's stop list._
-
-- [STY-{nnn} Q2](STY-{nnn}-x.md#open-questions) — <question in a clause>
-- [DEF-{nnn}](../defects/DEF-{nnn}-x.md) — Needs triage
+_Each open owner question that no record of the epic holds, one line each. The
+rest are in the records that `pnpm backlog EPC-{nnn}` shows as Needs triage,
+Placeholder or Needs grilling._
 
 ## Findings
 
@@ -69,34 +66,18 @@ a cross-story contract on `Roadmap`, `AppError` or `AuthClient`, copy and
 catalogue ownership. A story cites the item rather than copying it. Use stable
 `###` headings: other records link to them._
 
-## Stories
-
-<!-- prettier-ignore -->
-| ID | Story | Area | Depends on | State |
-| --- | --- | --- | --- | --- |
-| STY-{nnn} | [<title>](STY-{nnn}-x.md) | Domain | — | |
-| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-x.md) | Features/UI | STY-{nnn} | ✅ |
-| STY-{nnn} | [<title>](../_archive/{epic}/STY-{nnn}-y.md) | Features/UI | — | ✗ Won't do |
-
-_State is blank for live rows, ✅ for Done, `✗ Won't do` / `✗ Superseded by
-STY-{nnn}` for the others. A story's own `Depends on` is canonical; this column
-mirrors its hard dependencies. Size each story for one agent in one context._
-
 ## Sequencing
 
-_Hard prerequisites, preferred order, what runs in parallel, cross-epic
-dependencies, and the story that must stay one change. A `mermaid` flowchart
-when the graph branches wider than prose carries._
+_The order to deliver the stories in: hard prerequisites, preferred order, what
+runs in parallel, cross-epic dependencies, and the story that must stay one
+change. Write it to stay true as stories close, saying what each needs rather
+than what is done. A `mermaid` flowchart when the graph branches wider than
+prose carries. Size each story for one agent in one context._
 
 ## Out of scope
 
 _The adjacent work a reader will expect, the reason it is not here, and the
 condition that would bring it back._
-
-## Defects
-
-_Links only, grouped by the defect's Status token; each record holds its own
-triage decision._
 
 ## Related
 

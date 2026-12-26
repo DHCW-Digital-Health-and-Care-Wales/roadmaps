@@ -15,7 +15,7 @@ The editor still has one stylesheet until STY-207.
 
 ## Scope
 
-Exercise every CSS and JSX case in [STY-207 S4](STY-207-editor-css-foundations.md#acceptance-criteria)
+Exercise every CSS and JSX case in STY-207 S4
 on fixtures, including stylesheet discovery, central theme ownership and
 unrecognised paths. A second production stylesheet must still fail.
 
@@ -32,11 +32,11 @@ pass. Cover repository-owned rules and their wiring with positive and negative c
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) authorises the replacement checks.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S3 verbatim from
-  [STY-207](STY-207-editor-css-foundations.md#decisions). STY-207 alone
+  STY-207. STY-207 alone
   replaces the single-file restriction and checks the first real module.

@@ -41,10 +41,11 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 - Measure border boxes and read compared boxes in one `boxesOf` call
   (`apps/editor/tests/e2e/fixtures/layout.ts`); add a `reducedMotion: "reduce"` run
   only where an animation moves or hides the measured control.
-- Wait for popup focus/close transitions to settle before acting next: opening helpers
-  (`openDialog`, `openAccountMenu`) return once focus is inside; closing/confirming
-  helpers (`confirmPublish`, `escapeFrom`) return once the popup is gone. Press Escape
-  inside a focused popup with `escapeFrom`.
+- Wait for popup focus/close transitions to settle before acting next: `openDialog`
+  returns once focus is inside, `openMenu` and `openAccountMenu` once the opening
+  animation has ended too, so choose a menu item by pointer only after one of those two;
+  closing/confirming helpers (`confirmPublish`, `escapeFrom`) return once the popup is
+  gone. Press Escape inside a focused popup with `escapeFrom`.
 - Redden a race deterministically by holding what a step waits for (`page.route`,
   `page.clock.pauseAt`, or a paused closing animation like `holdPublishDialogClosing`),
   releasing it, and asserting once when the helper returns — never with a hope-it-collides

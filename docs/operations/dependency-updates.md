@@ -46,11 +46,12 @@ used against us out of the issue, the entry and the pull request.
 
 A scan failure or a secret in an image stops both scans from reporting. A reporting error
 also fails the run, including when GitHub does not confirm the code owner's assignment.
-The next fresh audit restores a missing assignment even if the findings are unchanged.
+The audit still updates an existing list if assignment fails. Each fresh audit tries to
+restore a missing owner even if the findings are unchanged.
 
 Clear a failure the same day. In **Actions → Dependency audit**, select **Run workflow**
 on `main`. Only a fresh run at the current commit updates the issue. **Re-run jobs** can
-reuse older results, so retries skip reporting.
+reuse older results, so retries skip reporting and may pass without updating the issue.
 
 ## Land Dependabot's pull requests
 

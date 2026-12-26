@@ -40,7 +40,7 @@ interface Write {
 async function report(
   found: string,
   issues: Issue[] = [],
-  expectedCode = 0,
+  expectFailure = false,
 ): Promise<Write[]> {
   writeFileSync(
     join(s.dir, "issues.json"),
@@ -60,7 +60,8 @@ async function report(
     env: { ...s.env, GITHUB_REPOSITORY: "owner/repo" },
     input: found,
   })
-  expect(result, result.stderr).toMatchObject({ code: expectedCode })
+  if (expectFailure) expect(result.code).toBeGreaterThan(0)
+  else expect(result.code, result.stderr).toBe(0)
   if (!existsSync(writes)) return []
   return readFileSync(writes, "utf8")
     .trim()
@@ -142,6 +143,11 @@ describe("report-advisories.sh", () => {
     },
   )
 
+  it("fails without writing if it cannot confirm the main commit", async () => {
+    s.env.MAIN_SHA = ""
+    expect(await report("CVE-2026-1", [], true)).toEqual([])
+  })
+
   const unassigned: Issue = {
     number: 7,
     state: "open",
@@ -155,16 +161,21 @@ describe("report-advisories.sh", () => {
     ])
   })
 
-  it.each([
-    ["creating", []],
-    ["repairing", [unassigned]],
-  ] as const)(
-    "fails when GitHub silently omits the owner while %s the issue",
-    async (_, issues) => {
-      s.env.ASSIGNED_TO = "someone-else"
-      await report("CVE-2026-1", [...issues], 1)
-    },
-  )
+  it("fails if GitHub creates the issue without assigning the owner", async () => {
+    s.env.ASSIGNED_TO = "someone-else"
+    await report("CVE-2026-1", [], true)
+  })
+
+  it("still reports new findings when assignment repair fails", async () => {
+    s.env.ASSIGNED_TO = "someone-else"
+    const writes = await report("CVE-2026-2", [unassigned], true)
+    expect(writes.map(({ path }) => path)).toEqual([
+      "/7/assignees",
+      "/7/comments",
+      "/7",
+    ])
+    expect(listed(writes.at(-1)?.fields.body)).toEqual(["CVE-2026-2"])
+  })
 
   it.each([
     ["an advisory it already lists", "CVE-2026-1", "open"],

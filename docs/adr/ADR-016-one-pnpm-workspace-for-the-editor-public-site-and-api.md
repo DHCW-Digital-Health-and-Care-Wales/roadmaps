@@ -337,8 +337,8 @@ of its own, outside _CI result_, that holds back no merge or deploy.
   owner, restores a missing assignment and fails if it cannot confirm it. A new advisory
   adds one comment. An empty list closes the issue. A secret or a failed scan prevents
   either scan from updating the issue.
-- **Only a fresh run on the current `main` commit reports.** Reporting jobs run one at a
-  time and check the commit before writing. A retry can reuse old scan results, so it
+- **Only a fresh run on the current `main` commit reports.** Audits queue per ref and
+  check the commit before writing. A retry can reuse old scan results, so it
   skips reporting. Start a new manual run on `main` to refresh the issue.
 - **The issue names public advisory IDs only**, never a package, path or analysis, since
   the repository is public. That tells a reader no more than scanning the public lockfiles

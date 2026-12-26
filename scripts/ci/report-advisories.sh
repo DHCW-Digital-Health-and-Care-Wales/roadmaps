@@ -71,18 +71,19 @@ has_owner() {
   ' <<< "$1" > /dev/null
 }
 
+# Keep the list current even when assignment fails, but fail the run visibly.
+status=0
 if ! has_owner "$issue"; then
   if [ -z "$issue" ]; then
     assigned="$(gh api "$issues" -f title="$TITLE" -f body="$(body)" -f "assignees[]=$owner")"
   else
-    assigned="$(gh api "$issues/$number/assignees" -f "assignees[]=$owner")"
+    assigned="$(gh api "$issues/$number/assignees" -f "assignees[]=$owner")" || status=1
   fi
-  if ! has_owner "$assigned"; then
+  if [ "$status" -ne 0 ] || ! has_owner "$assigned"; then
     echo "FAILED: GitHub did not assign the audit issue to $owner" >&2
-    exit 1
+    status=1
   fi
-  echo "Assigned the audit issue to $owner."
-  [ -n "$issue" ] || exit 0
+  [ -n "$issue" ] || exit "$status"
 fi
 
 listed=
@@ -91,8 +92,8 @@ if [ "$state" = open ]; then
 fi
 
 if [ "$found" = "$listed" ]; then
-  echo "Issue $number is already right."
-  exit 0
+  echo "Issue $number already lists these findings."
+  exit "$status"
 fi
 
 # The comment first: should the edit after it fail, the next run repeats a notice rather
@@ -104,3 +105,4 @@ if [ -n "$new" ]; then
 $(list "$new")" --jq '"Commented \(.html_url)"'
 fi
 gh api --method PATCH "$issues/$number" -f state=open -f body="$(body)" --jq '"Updated \(.html_url)"'
+exit "$status"

@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 
-# A manual and a scheduled scan of the same commit must not finish out of order.
-# Separate commits can scan in parallel, so a busy main never displaces a push.
+# Serialise the whole audit so results cannot overtake each other. GitHub's
+# default single pending slot would let a later run displace a waiting push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  queue: max
 
 jobs:
   # Each scan reads its list on a line of its own: inside `echo`, a missing file would pass
@@ -77,10 +77,6 @@ jobs:
   # commit. Start a fresh manual run to update the issue after a failure.
   report:
     name: Report findings
-    # Let every push scan, but only one job at a time compare and update the issue.
-    concurrency:
-      group: dependency-audit-report
-      cancel-in-progress: false
     needs: [osv-scanner, trivy]
     if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
     runs-on: ubuntu-latest

@@ -32,7 +32,6 @@ interface Step {
   "continue-on-error"?: boolean | string
 }
 interface Job {
-  concurrency?: unknown
   name?: string
   needs?: string | string[]
   if?: string
@@ -431,18 +430,14 @@ describe("dependency-audit.yml", () => {
     expect(audit.on.push).toEqual({ branches: ["main"] })
     expect(audit.on.workflow_dispatch).toBeDefined()
     expect(audit.concurrency).toEqual({
-      group: "${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}",
-      "cancel-in-progress": false,
+      group: "${{ github.workflow }}-${{ github.ref }}",
+      queue: "max",
     })
   })
 
   it("reports what every scan of main found", () => {
     const { report, ...scans } = audit.jobs
     expect([report?.needs].flat().sort()).toEqual(Object.keys(scans).sort())
-    expect(report?.concurrency).toEqual({
-      group: "dependency-audit-report",
-      "cancel-in-progress": false,
-    })
     // A retry may reuse older results. Implicit success() also requires both scans.
     expect(report?.if).toBe(
       "github.ref == 'refs/heads/main' && github.run_attempt == '1'",

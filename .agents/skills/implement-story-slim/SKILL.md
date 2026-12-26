@@ -18,6 +18,8 @@ Open the PR and follow its CI as `docs/operations/pull-requests-slim.md` sets. T
 leave it for me unless I explicitly ask you to babysit or merge it, in which case
 follow `docs/operations/pr-watch-slim.md`.
 
+Merge it the same way if the root guide's standing authorisation covers it.
+
 If delivery stalled, needed intervention, exposed a missed issue or CI failure, or
 surfaced a lesson for future runs, follow up separately with `retro-slim`. Stop
 after this item.

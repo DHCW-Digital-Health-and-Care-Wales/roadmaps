@@ -6,15 +6,15 @@ import { describe, expect, it } from "vitest"
 import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
 
 /**
- * This repository is public, so what infra/ and the hosting runbook commit must give an
- * attacker nothing: no project number or Google account ID, email address, run.app
- * host, organisation, folder or billing ID, Workspace customer ID, OAuth client secret
- * or private key (EPC-023, Public-repository infrastructure hygiene; STY-119 D13), nor a
- * rate limit (STY-257 S3): a fixture's is one digit, an interval Google never takes. Each
- * line of public-identifier-patterns.txt is one such shape, matched case-insensitively,
- * as the runbook's search of a commit message and a pull request's body matches it too
- * (docs/operations/google-cloud-hosting.md). Project IDs and custom domains have no
- * fixed shape, so a reviewer still looks for the ones they know.
+ * This repository is public, so what infra/, the hosting runbook and the delivery run
+ * summaries commit must give an attacker nothing: no project number or Google account ID,
+ * email address, run.app host, organisation, folder or billing ID, Workspace customer ID,
+ * OAuth client secret or private key (EPC-023, Public-repository infrastructure hygiene;
+ * STY-119 D13), nor a rate limit (STY-257 S3): a fixture's is one digit, an interval
+ * Google never takes. Each line of public-identifier-patterns.txt is one such shape,
+ * matched case-insensitively, as the runbook's search of a commit message and a pull
+ * request's body matches it too (docs/operations/google-cloud-hosting.md). Project
+ * IDs and custom domains have no fixed shape, so a reviewer flags any not plainly public.
  */
 const PATTERNS = readFileSync(
   join(ROOT, "build/public-identifier-patterns.txt"),
@@ -65,18 +65,20 @@ function findIdentifiers(text: string): string[] {
 const SCANNED = listRepositoryFiles(
   "infra",
   "docs/operations/google-cloud-hosting.md",
+  "docs/analysis/delivery-runs",
 )
 
-describe("the public repository's infrastructure files", () => {
-  it("scans infra/ and the hosting runbook", () => {
+describe("the public repository's infrastructure files and run summaries", () => {
+  it("scans infra/, the hosting runbook and the run summaries", () => {
     expect(SCANNED).toContain("docs/operations/google-cloud-hosting.md")
     expect(SCANNED).toContain("infra/envs/dev/service.tf")
+    expect(SCANNED).toContain("docs/analysis/delivery-runs/_template.md")
   })
 
   it.each(SCANNED)("%s holds no internal identifier", (path) => {
     expect(
       findIdentifiers(readFileSync(join(ROOT, path), "utf8")),
-      `Move each of these from ${path} to the private store, or write it as a placeholder (docs/operations/google-cloud-hosting.md, What stays out of this runbook).`,
+      `Move each of these from ${path} to the private store, or write it as a placeholder (docs/operations/google-cloud-hosting.md, What stays out of this runbook). If a match is harmless, such as a package version, a CI run link or a long count, reword it rather than loosening the check.`,
     ).toEqual([])
   })
 })

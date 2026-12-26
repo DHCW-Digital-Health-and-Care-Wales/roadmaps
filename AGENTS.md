@@ -23,6 +23,10 @@ public through it. The data source's format is a contract with the public site: 
 what is written, or how, is stated in its record and its PR (`README.md`, _What the editor
 writes_).
 
+API mode holds no production data until the `dhcw` tenant is created (ADR-017, _Pre-launch
+migration amendments_), so until then propose the clean design there, with no data
+migration, backwards compatibility or staged rollout. The contract above still holds.
+
 | Area                                         | Its guide                                                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                           |
@@ -83,6 +87,9 @@ writes_).
   result_ has passed on the head you inspected (`docs/operations/pr-watch-slim.md`).
 - Rulesets, branch protections and repository settings are owner steps: never change
   them.
+- One authorisation stands, unless the owner says otherwise: the session that raised a PR
+  whose every file is a run summary (`docs/analysis/delivery-runs/YYYY-MM-DD-<slug>.md`)
+  merges it once its reviews and CI pass. No other record or guide qualifies.
 - A change to visible UI publishes before/after screenshots
   (`docs/operations/screenshots-slim.md`).
 - What a delivery learned goes to its narrowest home

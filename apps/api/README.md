@@ -166,8 +166,8 @@ set. Rehearse with `--dry-run` and a private `--report-path` before writing.
 
 - **Database:** `pnpm api:migrate` starts PostgreSQL, [sets up roles](src/roadmaps_api/bootstrap.sql)
   and applies [Alembic revisions](src/roadmaps_api/migrations/versions/). Migrations
-  run separately from the server. Keep them forward-only and compatible with the
-  previous release. See [database and route conventions](AGENTS.md).
+  run separately from the server and only move forward. See
+  [database and route conventions](AGENTS.md).
 - **Tests:** `pnpm api:test` runs [pytest](tests/) against separate databases in
   Docker. Use `pnpm api:lint` and `pnpm api:typecheck` for static checks.
 - **Traces:** run `pnpm api:jaeger` before starting the API. In

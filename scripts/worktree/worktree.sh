@@ -662,20 +662,26 @@ claim() {
 
 # Reports every missing or outdated tool at once, before setup claims a slot or installs
 # anything. pnpm neither needs Node.js itself nor refuses one older than the workspace's.
+# Before 10, it doesn't switch to the version pinned, and calls the lockfile broken.
 check_tools() {
-  local missing=() node_needed node_found uv_error
-  node_needed="$(cat "$ROOT/.nvmrc")"
-  node_found="$(node --version 2>/dev/null || true)"
-  node_found="${node_found#v}"
-  [ "${node_found%%.*}" -ge "$node_needed" ] 2>/dev/null ||
-    missing+=("Node.js $node_needed or later is needed; found ${node_found:-none}")
-  command -v pnpm >/dev/null 2>&1 || missing+=("pnpm is not installed")
-  if ! command -v uv >/dev/null 2>&1; then
-    missing+=("uv is not installed")
+  local missing=() needed found
+  needed="$(cat "$ROOT/.nvmrc")"
+  found="$(node --version 2>/dev/null || true)"
+  found="${found#v}"
+  [ "${found%%.*}" -ge "$needed" ] 2>/dev/null ||
+    missing+=("Node.js $needed or later is needed; found ${found:-none}")
+
+  needed="$(sed -n 's/^ *"packageManager": "pnpm@\([^"+]*\).*/\1/p' "$ROOT/package.json")"
+  found="$(cd "$ROOT" && pnpm --version 2>/dev/null || true)"
+  [ "$found" = "$needed" ] || missing+=("pnpm $needed is needed; found ${found:-none}")
+
   # Any uv command in the project refuses a version outside its required-version.
-  elif ! uv_error="$(cd "$ROOT/apps/api" && uv version --short 2>&1 >/dev/null)"; then
-    missing+=("$uv_error")
-  fi
+  (cd "$ROOT/apps/api" && uv version --short) >/dev/null 2>&1 || {
+    needed="$(sed -n 's/^required-version = "\(.*\)"/\1/p' "$ROOT/apps/api/pyproject.toml")"
+    found="$(uv --version 2>/dev/null || echo none)"
+    missing+=("uv $needed is needed; found ${found#uv }")
+  }
+
   docker compose version >/dev/null 2>&1 ||
     echo "worktree: Docker with Compose is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
   [ "${#missing[@]}" -eq 0 ] && return

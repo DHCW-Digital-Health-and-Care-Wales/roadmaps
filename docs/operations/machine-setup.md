@@ -1,7 +1,7 @@
 # Set up a development machine
 
-What a workstation, or a host that runs agents, needs before
-[Getting started](../../README.md#getting-started).
+What a workstation, or a host that runs agents, needs. Clone the repository first, then
+return to [Getting started](../../README.md#getting-started).
 
 | Tool                        | Version                                         | Needed for                                |
 | --------------------------- | ----------------------------------------------- | ----------------------------------------- |
@@ -11,13 +11,15 @@ What a workstation, or a host that runs agents, needs before
 | [Docker](#docker)           | Engine 28.3.3 or later, with Compose and Buildx | The API's database, its tests, images     |
 | [Chromium](#chromium)       | The one Playwright installs                     | Browser tests                             |
 | `fuser`                     | Any (Ubuntu's `psmisc`)                         | `pnpm verify:gate`                        |
+| `jq`                        | Any                                             | `pnpm repo:test` and `pnpm verify:gate`   |
 
 Test suites use every core. On a small machine (4 threads), run one at a time.
 
 ## Node.js and pnpm
 
 [Install Node.js](https://nodejs.org/en/download): a Linux distribution's own package is
-often too old. It has no Corepack, so install pnpm from the repository root with:
+often too old. Node.js 26 no longer includes Corepack, so install pnpm from the
+repository root with:
 
 ```sh
 npm install --global "$(node -p 'require("./package.json").packageManager')"

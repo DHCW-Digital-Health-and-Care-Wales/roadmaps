@@ -20,8 +20,8 @@ import { promisify } from "node:util"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 /**
- * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `node`
- * stubbed as the version asked for, and `pnpm`, `uv`, `docker`, `lsof` and `fuser` to
+ * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `node` and
+ * `pnpm` stubbed as the versions asked for, and `uv`, `docker`, `lsof` and `fuser` to
  * record their calls, so nothing real is installed, removed or stopped.
  */
 const SCRIPT = join(import.meta.dirname, "worktree.sh")
@@ -41,10 +41,10 @@ let bin: string
 let env: NodeJS.ProcessEnv
 
 /** (Re)writes a stub that records `<command> <working directory> <arguments>`. */
-function stub(command: string, exitCode = 0): void {
+function stub(command: string, exitCode = 0, prints = ""): void {
   writeFileSync(
     join(bin, command),
-    `#!/bin/sh\necho "${command} $PWD $*" >> "${calls}"\nexit ${String(exitCode)}\n`,
+    `#!/bin/sh\necho "${command} $PWD $*" >> "${calls}"\necho "${prints}"\nexit ${String(exitCode)}\n`,
   )
   chmodSync(join(bin, command), 0o755)
 }
@@ -55,8 +55,9 @@ beforeEach(() => {
   calls = join(scratch, "calls")
   bin = join(scratch, "bin")
   mkdirSync(bin)
-  for (const command of ["pnpm", "uv", "docker", "lsof", "fuser"]) stub(command)
-  writeFileSync(join(bin, "node"), "#!/bin/sh\necho v26.0.0\n", { mode: 0o755 })
+  for (const command of ["uv", "docker", "lsof", "fuser"]) stub(command)
+  stub("node", 0, "v26.0.0")
+  stub("pnpm", 0, "12.0.0")
   // Polls the lock fast, keeping the default 60 s budget.
   env = {
     ...process.env,
@@ -90,6 +91,10 @@ function worktree(name: string): string {
   mkdirSync(join(root, "apps", "api"), { recursive: true })
   writeFileSync(join(root, "apps", "editor", ".env.example"), "X=1\n")
   writeFileSync(join(root, ".nvmrc"), "26\n")
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({ packageManager: "pnpm@12.0.0" }, null, 2),
+  )
   return root
 }
 

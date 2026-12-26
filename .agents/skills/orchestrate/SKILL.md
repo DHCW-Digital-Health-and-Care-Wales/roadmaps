@@ -134,6 +134,7 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    child's completion resumes this session. A yielded turn with live
    descendants is not a completed item; use no other polling, sleep loops or
    timeout workarounds.
+   - Handle limits and outages via `.agents/lanes.md` before the checks below.
    - On a fallback wake or an interim completion, ask the user each
      `owner-question` in the progress log that `run-handoff.md` does not list
      as asked, then list it there with the time, and later the answer. Send
@@ -197,6 +198,9 @@ as Markdown images when supplied. Report milestone findings, check outcomes,
 blockers and merge SHAs. Record token usage and cost only where the runtime
 reports them (`references/run-summary.md`); mark what it cannot see, such as
 another provider's sessions, partial rather than estimating it.
+
+For this item, count a deferral under `.agents/lanes.md` (_Orchestrator
+handoff_) as a recorded skip and the deferred child as finished.
 
 Start the next item only after the primary and retro outcomes are recorded,
 the checkout is clean on the intended base, and the run's merge/branch policy

@@ -51,18 +51,36 @@ let completion wake you.
 
 ## When a lane's model is unavailable
 
-1. On a usage limit or a missing provider, rerun the lane with the same brief
-   on the same model through another provider permitted for it (for Astra,
+Track limits and outages in `~/.local/state/roadmaps/provider-limits.txt`,
+one `T3-instance-ID [model] UTC-reset` per limit (default five hours). Skip
+launches and messages there until reset. Remove recovered entries.
+
+1. Try the same brief and model through another permitted provider (for Astra,
    GitHub Copilot or Codex), and name that provider in the PR's Review record.
    Gemini Neon runs on Antigravity only: never fall back to GitHub Copilot.
 2. When neither provider can serve Astra for Correctness reviewer B, run that lane on
    Gemini Neon (`gemini-4-neon`), xhigh, on Antigravity with the same brief, and give
    the stand-in and the reason in the PR's Review record.
-3. When steps 1 and 2 leave a lane without a model, including in a runtime with no
-   cross-provider delegation, run every lane you can, report the missing lane
+3. If a limit or outage ends in under 45 minutes, set one timer for reset
+   and resume only if the runtime hasn't. For longer waits, non-reviewers
+   switch for this item to the first available of Gemini Neon (lane effort),
+   Opus 5.6 or Astra (both high). If none is free, tell the owner and retry
+   at the earliest reset.
+4. Otherwise run every lane you can, report the missing lane
    as unavailable and open the PR as a draft
    (`docs/operations/pull-requests-slim.md`),
    unless the owner accepts a named substitute for that PR.
 
 Never substitute another model silently, claim an unavailable model ran, or
 downshift security-sensitive judgement for cost.
+
+Keep worker links in the handoff. Before switching, let unaffected children
+finish, collect their reports, then cancel the worker and confirm it stopped.
+Continue the same brief, checkout, branch and review counts from the handoff.
+Record switches there and in the PR. The owner restarts a limited top-level session.
+
+## Orchestrator handoff
+
+When another item is ready, stop any retrospective or wording-only recheck.
+Commit on its own branch and list it in the handoff for the end of the run.
+Only its own PR waits for it.

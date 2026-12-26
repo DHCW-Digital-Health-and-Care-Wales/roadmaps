@@ -40,7 +40,6 @@ const shared = (stuck: boolean, minutes: number) =>
   ({
     size: "M",
     smoke: true,
-    policy: "Check each worker three minutes after starting it",
     branches: [
       {
         name: "feat/list-order-last-updated",

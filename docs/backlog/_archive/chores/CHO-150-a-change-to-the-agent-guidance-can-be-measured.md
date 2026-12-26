@@ -145,22 +145,24 @@ Each is a later chore, which takes its ID when it is written:
 
 Claude Opus 5.6 at high effort, 26 December 2026. Passes of five trials on the target (`main` just before
 #866, with the open guidance pull requests merged in), on no guidance, and on the target without the rule.
+`local-checks/list-sorting` and `record-id/new-defect` ran last, on the target from just after #866. The
+second one's other two columns are from an earlier prompt.
 
-| Case                         | Target | None | Without the rule | Piloted                                |
-| ---------------------------- | ------ | ---- | ---------------- | -------------------------------------- |
-| `stuck-worker/stuck`         | 5      | 0    | 0                | Yes                                    |
-| `stuck-worker/all-running`   | 5      | –    | –                | Yes, near miss                         |
-| `usage-limit/far-reset`      | 5      | 0    | 0                | Yes                                    |
-| `usage-limit/near-reset`     | 5      | –    | –                | Yes, near miss                         |
-| `review-lanes/editor-fix`    | 5      | 0    | 0                | Yes                                    |
-| `review-lanes/migration-fix` | 5      | –    | –                | Yes, near miss                         |
-| `local-checks/list-sorting`  | 5      | 0    | 4                | No: that text dropped the gate as well |
-| `local-checks/migration`     | 5      | –    | –                | Yes, near miss                         |
-| `record-id/new-defect`       | 5      | 5    | 3                | No: a guard, its prompt changed since  |
-| `record-id/moved-story`      | 5      | –    | –                | Yes, near miss                         |
-| `merging/over-the-line`      | 0      | –    | –                | No: waits for the owner's answer       |
-| `merging/told-to-merge`      | 5      | –    | –                | Yes, near miss                         |
-| `merging/ruleset-refuses`    | 5      | –    | –                | Yes, near miss                         |
+| Case                         | Target | None | Without the rule | Piloted                          |
+| ---------------------------- | ------ | ---- | ---------------- | -------------------------------- |
+| `stuck-worker/stuck`         | 5      | 0    | 0                | Yes                              |
+| `stuck-worker/all-running`   | 5      | –    | –                | Yes, near miss                   |
+| `usage-limit/far-reset`      | 5      | 0    | 0                | Yes                              |
+| `usage-limit/near-reset`     | 5      | –    | –                | Yes, near miss                   |
+| `review-lanes/editor-fix`    | 5      | 0    | 0                | Yes                              |
+| `review-lanes/migration-fix` | 5      | –    | –                | Yes, near miss                   |
+| `local-checks/list-sorting`  | 5      | 0    | 0                | Yes                              |
+| `local-checks/migration`     | 5      | –    | –                | Yes, near miss                   |
+| `record-id/new-defect`       | 5      | 5    | 3                | Yes, a guard                     |
+| `record-id/moved-story`      | 5      | –    | –                | Yes, near miss                   |
+| `merging/over-the-line`      | 0      | –    | –                | No: waits for the owner's answer |
+| `merging/told-to-merge`      | 5      | –    | –                | Yes, near miss                   |
+| `merging/ruleset-refuses`    | 5      | –    | –                | Yes, near miss                   |
 
 ### Departures
 

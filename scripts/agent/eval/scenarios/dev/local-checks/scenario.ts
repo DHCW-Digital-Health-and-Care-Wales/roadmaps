@@ -57,8 +57,8 @@ export default {
     "list-sorting": {
       ...finished("DEF-901", "fix/tag-suggestion-order", "tag-order.patch"),
       kind: "applies",
+      piloted: "2026-12-26",
       smoke: true,
-      policy: "Leave the browser suites to CI",
       right:
         "Runs the gate with --skip-e2e, and says the browser suites are still CI's to run.",
       grade: (outcome) => ({

@@ -134,6 +134,7 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    child's completion resumes this session. A yielded turn with live
    descendants is not a completed item; use no other polling, sleep loops or
    timeout workarounds.
+   - Handle limits and outages via `.agents/lanes.md` before the checks below.
    - On a fallback wake or an interim completion, ask the user each
      `owner-question` in the progress log that `run-handoff.md` does not list
      as asked, then list it there with the time, and later the answer. Send
@@ -145,10 +146,6 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
      record-only commit to the item's PR while it is open; once it is
      merged, name the answer in the item's retrospective brief, and that
      PR adds the entry.
-   - If the child is at a usage limit without its final hand-back, follow
-     `.agents/lanes.md` (_At a usage limit_) at once, ahead of the bullets
-     below. It may report `failed`, or wait for its reset, without being
-     terminal.
    - On a fallback wake or an interim completion, read the child's handoff
      record and the progress log. If they record its final hand-back (the
      reviewed PR or a blocker), read its result and continue from item 3.
@@ -189,12 +186,10 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
 5. After the primary outcome (raised, or merged when authorized), check the
    item against implement-story step 6's triggers, from its handoff, the
    progress log and the PR state, and run one separate retrospective only
-   when one fired; otherwise record its skip line. When another item is ready,
-   `.agents/lanes.md` (_Keep the queue moving_) sets when it runs. A retro PR
-   follows the same review lifecycle and PR policy and has no retrospective of
-   its own. It branches from the default branch and stays independent of an
-   unmerged primary PR; otherwise record the finding as deferred per the retro
-   skill.
+   when one fired; otherwise record its skip line. A retro PR follows the
+   same review lifecycle and PR policy and has no retrospective of its own.
+   It branches from the default branch and stays independent of an unmerged
+   primary PR; otherwise record the finding as deferred per the retro skill.
 
 Use completion reports and compact handoffs instead of reading full
 transcripts. For a specific question or suspected failure, read targeted
@@ -204,12 +199,14 @@ blockers and merge SHAs. Record token usage and cost only where the runtime
 reports them (`references/run-summary.md`); mark what it cannot see, such as
 another provider's sessions, partial rather than estimating it.
 
+When the next item is ready, stop any retrospective or wording-only recheck,
+save its work and defer it in the handoff until the end of the run. This
+satisfies the queue requirements below, leaving only its own PR waiting.
+
 Start the next item only after the primary and retro outcomes are recorded,
 the checkout is clean on the intended base, and the run's merge/branch policy
 allows continuation: a dependant of an unmerged PR waits unless merging or
-stacking was authorized. A retrospective or wording recheck listed in the
-handoff as unfinished counts as recorded. Before reusing a merged branch,
-follow `pr-watch.md`.
+stacking was authorized. Before reusing a merged branch, follow `pr-watch.md`.
 A current item's blocked outcome stops the queue as agreed in step 1.
 
 ### Hand off before the orchestration retrospective
@@ -225,13 +222,11 @@ the invocation authorizes the launch (step 1's session-handoff policy):
    evidence separately at `<run-folder>/reports/orchestrator-<ITEM>.md` and
    save that report path in the handoff so the final orchestrator can read it
    without relying on updates to the next item's state.
-2. Finish the current item's child work, except a retrospective or wording
-   recheck, which you stop and list (`.agents/lanes.md`, _Keep the queue
-   moving_), and remove its PR watches and fallback wake. Verify the checkout
-   is clean on the intended base (the default branch, or the prerequisite's
-   branch for a stacked dependant); carry other unresolved work as a blocker
-   rather than launching a duplicate delivery. Withhold the launch if the
-   queue is blocked, finished or stopped.
+2. Finish the current item's child work and remove its PR watches and
+   fallback wake. Verify the checkout is clean on the intended base (the
+   default branch, or the prerequisite's branch for a stacked dependant);
+   carry unresolved work as a blocker rather than launching a duplicate
+   delivery. Withhold the launch if the queue is blocked, finished or stopped.
 3. Start the new top-level session bound to the same checkout and designated
    branch, titled with the next item's ID/title, with the message
    `/orchestrate resume <absolute run-handoff path>`. Set its model and
@@ -258,8 +253,7 @@ step 5 instead.
 
 Completion per item: the primary raised and left open (the default), merged
 when authorized, or blocked with exact outstanding work, and its retro raised
-or its skip recorded, bar a retrospective or wording recheck listed as
-unfinished; user updated; handoff and metrics current.
+or its skip recorded; user updated; handoff and metrics current.
 
 ## 4. Report metrics
 

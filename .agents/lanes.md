@@ -51,18 +51,21 @@ let completion wake you.
 
 ## When a lane's model is unavailable
 
-For a usage limit or an outage, start at _At a usage limit_ below, which says when these
-steps apply.
+Track limits and outages in `~/.local/state/roadmaps/provider-limits.txt`,
+one `T3-instance-ID [model] UTC-reset` per limit (default five hours). Skip
+launches and messages there until reset. Remove recovered entries.
 
-1. On a usage limit or a missing provider, rerun the lane with the same brief
-   on the same model through another provider permitted for it (for Astra,
+1. Try the same brief and model through another permitted provider (for Astra,
    GitHub Copilot or Codex), and name that provider in the PR's Review record.
    Gemini Neon runs on Antigravity only: never fall back to GitHub Copilot.
 2. When neither provider can serve Astra for Correctness reviewer B, run that lane on
    Gemini Neon (`gemini-4-neon`), xhigh, on Antigravity with the same brief, and give
    the stand-in and the reason in the PR's Review record.
-3. When steps 1 and 2 leave a lane without a model, including in a runtime with no
-   cross-provider delegation, run every lane you can, report the missing lane
+3. For a limit or outage, set one timer and resume if reset is under
+   45 minutes away. Otherwise non-reviewers switch for this item to the first
+   available of Gemini Neon (lane effort), Opus 5.6 or Astra (both high). If
+   none is free, tell the owner and retry at the earliest reset.
+4. Otherwise run every lane you can, report the missing lane
    as unavailable and open the PR as a draft
    (`docs/operations/pull-requests-slim.md`),
    unless the owner accepts a named substitute for that PR.
@@ -70,63 +73,7 @@ steps apply.
 Never substitute another model silently, claim an unavailable model ran, or
 downshift security-sensitive judgement for cost.
 
-## At a usage limit
-
-Treat a provider outage the same way. A limited agent can do nothing until the reset, so
-whoever launched it acts. For a top-level session, that is the owner or a session the
-owner starts from its handoff.
-
-### Know which providers are limited
-
-Limits belong to the machine's accounts, so its checkouts share one file outside this
-public repository, `~/.local/state/roadmaps/provider-limits.txt`. Each line gives a
-provider's T3 instance ID, the model if only that one is limited, and the UTC time before
-which nobody launches or messages anything there:
-
-```text
-exampleAgent 2027-01-15T13:00Z
-otherAgent example-model-1 2027-01-15T14:30Z
-```
-
-Read it before you launch an agent. When you meet a limit, add its line or correct the
-time. If you don't know the reset, keep a time still to come, or else write five hours
-from now. Delete the line when the provider is back.
-
-### Wait or change model
-
-Unless the owner has said what to do, take the first that fits:
-
-1. Another provider permitted for the lane is free: move the lane there on the same model.
-2. The lane is a review: use only a stand-in the section above allows. If there is none,
-   wait as step 3 does, or treat the lane as unavailable if the reset is further off.
-3. The reset is under 45 minutes away: set one timer for it and get on with other work.
-   Then resume the worker unless the runtime already has, or start a fresh one if it never
-   ran.
-4. Otherwise, move the lane to the first of these whose provider is free, even if the
-   owner named the limited model: Gemini Neon (`gemini-4-neon`) on Antigravity, at the
-   lane's effort in the table; Claude Opus 5.6 (`claude-opus-5-6`), high; Astra
-   (`gpt-6.3-astra`), high, on a provider the table permits. If none is free, tell the
-   owner and take this list again at the earliest reset.
-
-### Take over without losing work
-
-- An orchestrator, delivery agent, prototype author or PR fix worker keeps its handoff
-  current as it goes, with a link to every worker it starts: at the limit it is too late.
-- Before you cancel a limited worker, collect the reports of the workers it started, since
-  cancelling can stop them and their completion wakes only it. Let any that aren't limited
-  finish, reading each through its link and setting one timer while any still runs. Save
-  the reports with the handoff.
-- Cancel the limited worker and confirm it has stopped before you start its replacement.
-  The runtime may otherwise resume it at the reset, putting two writers in one checkout.
-- Give the replacement the same brief, checkout, branch and handoff. It checks the handoff
-  against the branch, uncommitted changes and any PR, counts each review already reported
-  as that reviewer's round, and finishes the item.
-- Name any stand-in model in the handoff and the PR. The next item returns to the lane's
-  own model if that is free.
-
-## Keep the queue moving
-
-An item's retrospective, or a recheck of wording alone, never holds up the next item. When
-another item is ready, stop either one if it is running, commit its work to its own branch
-and list it in the handoff as unfinished, with its evidence. Whoever ends the run finishes
-it or reports it. Only its own PR waits for it.
+Keep worker links in the handoff. Before switching, the launcher collects
+child reports and cancels the worker, confirming it stopped. Continue the same
+brief, checkout, branch and review counts from the handoff. Record switches
+there and in the PR. The owner restarts a limited top-level session.

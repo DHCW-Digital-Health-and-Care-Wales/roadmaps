@@ -14,11 +14,7 @@ output saves the main agent context or improves verification.
 | Security review, on a security-relevant PR                | Security                       | Fresh pinned scope; `.agents/skills/threat-review/SKILL.md`                        |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
-and what to do when its model is unavailable. For a limited worker, its _At a
-usage limit_ section replaces these parts of _Dispatch and completion_: step 5's
-instructions to resume the worker by messaging it, to resend a message the limit
-refuses, and to replace it only when it cannot be messaged. The ban there on
-scheduled check-ins does not cover that section's timers.
+and what to do when its model is unavailable.
 
 ## Worker contract
 
@@ -122,14 +118,9 @@ notifications, use this lifecycle at every nesting level:
    unresolved work, never a passing review. Surface the exact blocker; route a
    child's question to the user. Give an unread part to a fresh reviewer on the
    same model, in the same round; a generated file read as _Generated files_
-   sets is not unread. On a usage limit, reported or found by the start check,
-   follow `.agents/lanes.md` (_When a lane's model is unavailable_); for any
-   other worker, or when no provider can take the lane, save its reset time (or
-   unknown), pending tasks and next action. Once a worker that had started is
-   terminal, resume it by messaging it where the runtime can, since it keeps
-   its context; a message the limit still refuses is sent again after the
-   reset. Replace the worker from that handoff only when it never started or
-   the runtime cannot message it. Completion grants no approval rights.
+   sets is not unread. For limits and outages follow `.agents/lanes.md`.
+   For other interruptions, resume a terminal worker from its handoff or
+   replace it if unreachable. Completion grants no approval rights.
 
 Without asynchronous delegation, run reviewers in the foreground and wait for
 them. Never poll a running delegate, sleep, or set scheduled check-ins as a

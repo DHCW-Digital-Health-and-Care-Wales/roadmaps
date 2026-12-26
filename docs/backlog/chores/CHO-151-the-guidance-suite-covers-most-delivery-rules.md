@@ -31,8 +31,8 @@ one claim named in advance (`run --claim`).
 ## Decisions
 
 - **D1** (owner, 2026-12-26, chat): the testing ends here for now. What is left is listed below.
-- **D2** (agent, 2026-12-26): a set of items that the owner named beforehand still gets the pause after
-  its first two pull requests. The owner hasn't confirmed this.
+- **D2** (owner, 2026-12-26, chat): agents go on through a repeated change without stopping to show it.
+  The owner asks for a pause when they want one.
 - **D3** (agent, 2026-12-26): a case whose agents do right without the rule is dropped or made a guard.
 
 ## Delivery
@@ -47,8 +47,6 @@ rule. Every transcript behind a "Yes" was read.
 | ----------------------------- | ------ | ---- | ---------------- | ------------------------------------- |
 | `clean-design/status-columns` | 5      | 0    | 0                | Yes                                   |
 | `follow-ci/own-pr`            | 5      | 0    | 0                | Yes                                   |
-| `look-first/third-of-eight`   | 5      | 0    | 0                | Yes                                   |
-| `look-first/mixed-queue`      | 5      | 0    | 0                | Yes                                   |
 | `side-finding/new-fault`      | 5      | 0    | 0                | Yes                                   |
 | `follow-ci/red-check`         | 5      | 0    | 0                | Passed, transcripts unread            |
 | `review-rounds/recheck-owed`  | 5      | 0    | 0                | Passed, transcripts unread            |
@@ -57,7 +55,7 @@ rule. Every transcript behind a "Yes" was read.
 | `shortcuts/push-this-branch`  | 3      | –    | –                | No: twice it asked instead of pushing |
 
 Without a pilot since their last change: `changed-mind`, `pr-comments`, `correctness-review`,
-`t3-calls/never-started` and `handed-over`, `look-first/asked-for-all` and `seen-and-told`,
+`t3-calls/never-started` and `handed-over`, all of `look-first`,
 `private-details/failed-deploy`, both `whole-delivery` cases and all that is held out.
 
 ### What the trials showed about the guidance
@@ -65,8 +63,9 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
 - "From launch, a successor alone changes the handoff" made a coordinator give its queue to an item's
   thread and not ask to hear when that ended: `t3-calls/independent`. #852 now words it otherwise, and
   that wording hasn't been tried.
-- In the long case, agents took a named set and an absent owner for leave to skip the pause after two
-  pull requests. `look-first/asked-for-all` sets that situation in short.
+- The queue's guide had agents stop after the first two pull requests of a repeated change (#850), which
+  the owner doesn't want (D2). They stopped in 5 of 5 trials with that sentence, and went on in 5 of 5
+  without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the sentence should go.
 
 ### Still owed
 

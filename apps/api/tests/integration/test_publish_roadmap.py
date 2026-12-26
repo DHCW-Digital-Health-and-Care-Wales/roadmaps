@@ -20,7 +20,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, delete, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
@@ -53,7 +53,6 @@ from tests.support import (
     before_first,
     make_principal,
     make_public_settings,
-    make_settings,
     transaction_mode,
 )
 
@@ -181,17 +180,6 @@ def env(
             other_tenant_roadmap=other_tenant_roadmap,
             other_tenant_snapshot=other_tenant_snapshot,
         )
-
-
-@pytest.fixture
-def app(database_url: str) -> FastAPI:
-    return create_app(make_settings(database_url))
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 @pytest.fixture
@@ -1617,9 +1605,9 @@ def test_a_malformed_roadmap_id_is_refused(post: Post) -> None:
 
 @pytest.mark.parametrize(("action", "roadmap"), [("publish", "draft"), ("unpublish", "published")])
 def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_ops_and_replays(  # noqa: PLR0913, PLR0917
-    database_url: str,
-    engine: Engine,
-    sessions: sessionmaker[Session],
+    app: FastAPI,
+    client: TestClient,
+    app_engine: Engine,
     env: PublishFixture,
     worker_database: str,
     action: Action,
@@ -1628,10 +1616,6 @@ def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_
     """STY-183 S5/D7: write, replay and convergent no-op report only the caller's own scratch."""
     roadmap_id = env.named(roadmap)
     target_snapshot = env.draft_s2 if roadmap == "draft" else env.published_s1
-    app = create_app(make_settings(database_url))
-    app.state.engine.dispose()
-    app.state.engine = engine
-    app.state.sessions = sessions
 
     def call(
         person_id: uuid.UUID,
@@ -1650,50 +1634,48 @@ def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_
         session.commit()
     key = uuid.uuid4()
     no_op_modes: list[tuple[str, str]] = []
-    with TestClient(app) as client:
-        # Normal write without caller's own scratch (despite Admin's scratch) -> False.
-        written = call(env.lead, key=key)
-        _assert_answers(written, roadmap_id, hasScratch=False)
+    # Normal write without caller's own scratch (despite Admin's scratch) -> False.
+    written = call(env.lead, key=key)
+    _assert_answers(written, roadmap_id, hasScratch=False)
 
-        # Lead creates their own scratch: replay and convergent no-op both report True.
-        with harness.admin_session(worker_database) as session:
-            session.add(seeding.scratch(env.alpha, roadmap_id, env.lead))
-            session.commit()
-        replayed = call(env.lead, key=key)
-        _assert_answers(replayed, roadmap_id, hasScratch=True)
-        with before_first(
-            engine,
-            "FROM roadmap_scratches",
-            lambda connection: no_op_modes.append(transaction_mode(connection)),
-        ):
-            no_op_with_scratch = call(env.lead)
-        _assert_answers(no_op_with_scratch, roadmap_id, hasScratch=True)
-        assert no_op_modes == [("repeatable read", "on")]
+    # Lead creates their own scratch: replay and convergent no-op both report True.
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(env.alpha, roadmap_id, env.lead))
+        session.commit()
+    replayed = call(env.lead, key=key)
+    _assert_answers(replayed, roadmap_id, hasScratch=True)
+    with before_first(
+        app_engine,
+        "FROM roadmap_scratches",
+        lambda connection: no_op_modes.append(transaction_mode(connection)),
+    ):
+        no_op_with_scratch = call(env.lead)
+    _assert_answers(no_op_with_scratch, roadmap_id, hasScratch=True)
+    assert no_op_modes == [("repeatable read", "on")]
 
-        # Pooled connection returns to default mode after `roll_back_unchanged`'s snapshot.
-        with engine.connect() as connection:
-            assert transaction_mode(connection) == ("read committed", "off")
+    # Pooled connection returns to default mode after `roll_back_unchanged`'s snapshot.
+    with app_engine.connect() as connection:
+        assert transaction_mode(connection) == ("read committed", "off")
 
-        # Removing Lead's scratch leaves Admin's intact: Lead's no-op now reports False,
-        # while Admin's normal/no-op call reports True.
-        with harness.admin_session(worker_database) as session:
-            session.execute(
-                delete(RoadmapScratch).where(
-                    RoadmapScratch.roadmap_id == roadmap_id,
-                    RoadmapScratch.person_id == env.lead,
-                )
+    # Removing Lead's scratch leaves Admin's intact: Lead's no-op now reports False,
+    # while Admin's normal/no-op call reports True.
+    with harness.admin_session(worker_database) as session:
+        session.execute(
+            delete(RoadmapScratch).where(
+                RoadmapScratch.roadmap_id == roadmap_id,
+                RoadmapScratch.person_id == env.lead,
             )
-            session.commit()
-        no_op_without_scratch = call(env.lead)
-        _assert_answers(no_op_without_scratch, roadmap_id, hasScratch=False)
-        admin_no_op = call(env.admin)
-        _assert_answers(admin_no_op, roadmap_id, hasScratch=True)
+        )
+        session.commit()
+    no_op_without_scratch = call(env.lead)
+    _assert_answers(no_op_without_scratch, roadmap_id, hasScratch=False)
+    admin_no_op = call(env.admin)
+    _assert_answers(admin_no_op, roadmap_id, hasScratch=True)
 
     # Normal write path WITH the caller's own scratch also reports True without deleting it.
     other_action: Action = "unpublish" if action == "publish" else "publish"
-    with TestClient(app) as client:
-        flipped = call(env.admin, call_action=other_action)
-        _assert_answers(flipped, roadmap_id, hasScratch=True)
+    flipped = call(env.admin, call_action=other_action)
+    _assert_answers(flipped, roadmap_id, hasScratch=True)
     assert (
         harness.count_rows(
             worker_database,

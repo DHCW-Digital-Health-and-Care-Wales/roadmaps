@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -189,10 +190,12 @@ def env(
         )
 
 
-def _get(database_url: str, person_id: uuid.UUID, path: str) -> tuple[Any, list[str]]:
+def _get(app: FastAPI, person_id: uuid.UUID, path: str) -> tuple[Any, list[str]]:
     """The answer's body, and every statement the app ran to give it."""
-    app = app_as(database_url, person_id)
-    with TestClient(app) as client, statements_run(app.state.engine) as statements:
+    with (
+        TestClient(app_as(app, person_id)) as client,
+        statements_run(app.state.engine) as statements,
+    ):
         response = client.get(path)
     assert response.status_code == 200, response.text
     assert RESPONSE_HEADERS.items() <= response.headers.items()
@@ -235,10 +238,10 @@ def _expected_names_and_roles(env: MembersFixture) -> list[tuple[str, str, dict[
 
 @pytest.mark.parametrize("caller", ["lead", "viewer"])
 def test_a_member_without_members_manage_reads_names_and_roles_and_never_identities(
-    database_url: str, env: MembersFixture, caller: str
+    app: FastAPI, env: MembersFixture, caller: str
 ) -> None:
     """S1: active members only, by trimmed, case-folded name then id, disabled ones listed."""
-    body, statements = _get(database_url, getattr(env, caller), MEMBERS)
+    body, statements = _get(app, getattr(env, caller), MEMBERS)
 
     assert list(body) == ["members"]
     assert [
@@ -256,10 +259,10 @@ def test_a_member_without_members_manage_reads_names_and_roles_and_never_identit
 
 
 def test_a_member_manager_reads_each_member_s_management_details_in_one_query(
-    database_url: str, env: MembersFixture
+    app: FastAPI, env: MembersFixture
 ) -> None:
     """S1 and STY-111 D5, D8: emails latest sign-in first as stored, ties by identity id."""
-    body, statements = _get(database_url, env.admin, MEMBERS)
+    body, statements = _get(app, env.admin, MEMBERS)
 
     assert [
         (member["personId"], member["displayName"], member["role"]) for member in body["members"]
@@ -300,10 +303,10 @@ def test_a_member_manager_reads_each_member_s_management_details_in_one_query(
 
 
 def test_a_member_manager_reads_the_tenant_s_roles_shipped_first(
-    database_url: str, env: MembersFixture
+    app: FastAPI, env: MembersFixture
 ) -> None:
     """S4 and STY-111 D6: Admin, Product Lead, Viewer, then custom by trimmed name and id."""
-    body, _ = _get(database_url, env.admin, ROLES)
+    body, _ = _get(app, env.admin, ROLES)
 
     assert list(body) == ["roles"]
     assert body["roles"] == [
@@ -347,7 +350,7 @@ def test_a_member_manager_reads_the_tenant_s_roles_shipped_first(
 
 
 def test_an_unknown_permission_on_any_role_refuses_the_roles_list(
-    database_url: str, env: MembersFixture, worker_database: str, lines: Lines
+    app: FastAPI, env: MembersFixture, worker_database: str, lines: Lines
 ) -> None:
     """STY-111 D6, ADR-019 _STY-105 amendments_: fails closed, logging only ids.
 
@@ -366,8 +369,7 @@ def test_an_unknown_permission_on_any_role_refuses_the_roles_list(
             )
         session.commit()
 
-    app = app_as(database_url, env.admin)
-    with TestClient(app) as client:
+    with TestClient(app_as(app, env.admin)) as client:
         response = client.get(ROLES)
         members = client.get(MEMBERS)
 

@@ -105,7 +105,7 @@ note_if_behind_default_branch() {
 
   behind=$(git rev-list --count "HEAD..$default" 2>/dev/null) || return 0
   [ "$behind" -gt 0 ] || return 0
-  echo "==> Note: HEAD is $behind commit(s) behind $default. If this branch's PR has already merged, start new work on a branch from $default. Otherwise rebase onto its base before publishing, even if its PR is open (implement-story's references/pull-requests.md, \"Update a branch\")."
+  echo "==> Note: HEAD is $behind commit(s) behind $default. If this branch's PR has already merged, start new work on a branch from $default. Otherwise rebase onto its base before publishing, even if its PR is open (docs/operations/pull-requests-slim.md)."
 }
 note_if_behind_default_branch
 
@@ -151,7 +151,7 @@ install_quietly pnpm . pnpm install --frozen-lockfile
 if command -v uv >/dev/null 2>&1; then
   install_quietly uv apps/api uv sync --locked
 else
-  echo "==> Warning: uv is not installed, so the API's dependencies are not; API checks (pnpm typecheck, pnpm api:*) need it."
+  echo "==> Warning: uv is not installed, so the API's dependencies are not; API checks (pnpm typecheck, pnpm api:*) need it (docs/operations/machine-setup.md)."
 fi
 
 # `pnpm editor:dev` needs the editor's .env.local: vite dev does not read .env.production.

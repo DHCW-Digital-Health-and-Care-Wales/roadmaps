@@ -16,14 +16,14 @@ single-tenant (showing the active organisation such as DHCW with no tenant switc
 additional NHS Wales organisations onboard: the Account menu tenant switcher (ADR-018
 Option 16), multi-tenant `/` landing or organisation picker, multi-tenant memberships
 display on the Account page, and joining a second tenant in the UI, each preceded by
-just-in-time `ux-prototypes`.
+just-in-time `ux-prototypes-slim`.
 
 ## Owner decisions waiting
 
 - Multi-tenant `/` landing behaviour (auto-land in last-used organisation vs dedicated
   "Choose an organisation" picker screen)
 - Joining a second tenant via an invitation link when already signed into another tenant
-- Just-in-time `ux-prototypes` for the tenant switcher, multi-tenant landing and
+- Just-in-time `ux-prototypes-slim` for the tenant switcher, multi-tenant landing and
   multi-tenant Account page membership list
 - Explicit bilingual tenant short names (`{ en, cy }` on the wire per `ADR-017` _STY-116
   amendments_) for the folded sidebar rail chip, replacing `STY-109` D19's slug-or-icon
@@ -45,7 +45,7 @@ Greenfield for multi-tenant editor UX; opened from `STY-108` grilling on 2026-11
 
 ## Design
 
-_Candidate scope, to be grilled and split into stories (with just-in-time `ux-prototypes`
+_Candidate scope, to be grilled and split into stories (with just-in-time `ux-prototypes-slim`
 before each UI story) when this epic is planned:_
 
 1. **Tenant switcher & multi-tenant landing**: add the Account menu / shell tenant

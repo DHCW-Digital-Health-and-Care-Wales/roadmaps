@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 `next-grill` confirms our agreement and authorises you to babysit and merge only
-the records PR. Use `implement-story` and its PR watch guide. Review the records
+the records PR. Use `implement-story-slim` and its PR watch guide. Review the records
 and open the PR, or review any new edits and update the existing PR. Leave
 implementation for later.
 
@@ -14,7 +14,7 @@ the next unsettled item in this epic or slice. Ask me if the order is unclear.
 If none remain, tell me we're done and skip the new thread.
 
 Give the thread its own worktree and branch from this PR's head. Pass it the
-item, records, prerequisite decisions and the same version of `grilling`. Link
+item, records and prerequisite decisions, and have it use `grilling-slim`. Link
 me to it. It can start grilling immediately. Before review, it must wait for
 this PR to merge, then move only its own commits onto the updated base.
 

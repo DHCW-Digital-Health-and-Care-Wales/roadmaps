@@ -92,7 +92,7 @@ travel, and the next reaches the page (STY-072 D7).
 ### Copy
 
 Each new string is in both catalogues (ADR-008), in the product's voice, through the
-`copywriter` skill. The analysis's English is draft.
+`copywriter-slim` skill. The analysis's English is draft.
 
 ## Sequencing
 

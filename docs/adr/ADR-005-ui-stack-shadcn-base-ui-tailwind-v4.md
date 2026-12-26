@@ -15,8 +15,10 @@
   the shared lists page (amended in STY-248), at the foot of the screen (`PinnedFoot`), in
   view however far down the change was made. A failure stays until the
   next attempt or a dismissal; a confirmation clears itself after a short dwell, paused
-  while it is hovered or focused. The rule for copy is the copywriter skill's "Page
-  notice" pattern.
+  while it is hovered or focused. Write each notice as one concise sentence
+  (around 80 characters), adding a short title or second sentence only when a
+  failure needs its consequence or a publish confirmation says when the public
+  sees the change.
 - Theme: light by default; a small `ThemeProvider` toggles the `dark` class on
   `<html>`, persists the preference (non-sensitive) in `localStorage`, and a blocking
   script, `apps/editor/public/theme-init.js`, which `apps/editor/index.html` loads first,

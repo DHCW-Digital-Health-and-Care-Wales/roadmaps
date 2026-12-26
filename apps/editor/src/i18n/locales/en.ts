@@ -12,7 +12,9 @@ import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
 /**
  * English copy: the source of truth for every message key (ADR-008). Other catalogues
  * are typed against this shape. Keys are camelCase; plural keys carry CLDR suffixes.
- * Placeholder and `<Trans>` tag rules live in `.agents/skills/copywriter/SKILL.md`.
+ * Use `{{key}}` for plain values, `{{n, number}}` for formatted numbers and
+ * `<strong>…</strong>` for inline `<Trans>` emphasis; `apps/editor/src/i18n/catalogue.test.ts`
+ * enforces tag, placeholder, `$t()` and plural parity across catalogues.
  */
 export const en = {
   common: {

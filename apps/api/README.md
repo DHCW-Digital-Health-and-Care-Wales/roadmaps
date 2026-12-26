@@ -10,8 +10,9 @@ with example data and a simulated sign-in.
 ## Run locally
 
 [Set up the workspace](../../README.md#getting-started), install
-[uv](https://docs.astral.sh/uv/getting-started/installation/) and start Docker with
-Compose. From the repository root, install the Python dependencies:
+[uv](../../docs/operations/machine-setup.md#uv) and start
+[Docker](../../docs/operations/machine-setup.md#docker) with Compose. From the
+repository root, install the Python dependencies:
 
 ```sh
 (cd apps/api && uv sync --locked)

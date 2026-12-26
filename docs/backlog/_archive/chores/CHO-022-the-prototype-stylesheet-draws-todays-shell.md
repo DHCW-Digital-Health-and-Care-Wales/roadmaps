@@ -1,7 +1,6 @@
 # CHO-022: The prototype stylesheet draws a roadmap's page in today's shell
 
-- **Status**: Proposed — three prototype pages have redrawn the shell in their own
-  styles; the skill's stylesheet still draws the app before EPC-012
+- **Status**: Won't do — owner, 2026-12-26 (D3); archived
 - **Type**: Chore
 - **Area**: Docs
 - **Epic**: standalone
@@ -10,15 +9,16 @@
 
 ## Summary
 
-`ux-prototypes` tells an author to draw today's screen first with
+The former full `ux-prototypes` skill told an author to draw today's screen first with
 `.agents/skills/ux-prototypes/assets/mock.css` and to correct the stylesheet where the
-app has moved on, so the next prototype starts from the app as it is. Since EPC-012
+app moved on, so the next prototype started from the app as it is (those files were
+deleted with the full skill; see Q1 and D2). Since EPC-012
 the app's desktop has a navigation beside the page, a header that sticks and a foot
-bar that pins, and `mock.css` draws none of them. Each prototype page that shows
+bar that pins, and `mock.css` drew none of them. Each prototype page that shows
 the shell has redrawn it in its own styles instead. Those styles are committed only
 inside each assembled page, mixed with its designs' own, so the next author picks
-them out of a page or starts again from captures. Done looks like: a roadmap's page, at
-the top and once scrolled, drawn from `mock.css` alone and matching captures of the
+them out of a page or starts again from captures. Original done target: a roadmap's page,
+at the top and once scrolled, drawn from `mock.css` alone and matching captures of the
 app at 1280px and 375px, and `references/frames.md` naming the frame that holds it.
 
 ## Measurement
@@ -60,6 +60,16 @@ placement links and the pinned foot bar match the captures in size and place
   skill's script tests pass_, has no tests left to run. The owner decides, when this chore
   is next grilled or selected, whether that line is dropped or another check of the
   assembled page takes its place.
+- **D2** (agent, 2026-12-26, full-skill cleanup): removing the full `ux-prototypes`
+  skill deleted `.agents/skills/ux-prototypes/assets/mock.css`,
+  `assets/component-page.html` and `references/frames.md`, leaving only
+  `ux-prototypes-slim`. S1's targets no longer exist; the owner decides whether to close
+  this chore as `Won't do` or re-scope it against `ux-prototypes-slim`.
+- **D3** (owner, 2026-12-26, PR #866): Q1 (a) — Won't do and archived. Deleting the full
+  `ux-prototypes` skill removed `mock.css`, `assets/component-page.html` and
+  `references/frames.md`, and `ux-prototypes-slim` inspects the running app and uses its
+  actual design tokens and component styles directly. Reopen only if a shared prototype
+  stylesheet or frame catalogue is reintroduced and drifts from the app.
 
 ## Out of scope
 

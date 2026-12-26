@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Prints one read-only snapshot of a pull request's state, for babysitting it
-# (implement-story's references/pr-watch.md, "Read current PR state" and the Done
-# conditions): its head, mergeability and review decision, its checks and the head's
-# workflow runs, its reviews, review comments and issue comments, and the guide files it
-# changes. Any harness, or a person, runs the same command.
+# (docs/operations/pr-watch-slim.md): its head, mergeability and review decision, its
+# checks and the head's workflow runs, its reviews, review comments and issue comments,
+# and the guide files it changes. Any harness, or a person, runs the same command.
 #
 # Every call is a read: `gh pr view`, `gh pr checks`, `gh run list` and `gh api` GETs (no
 # -f, -F, --input or -X), against the repository of the current directory. Comment and

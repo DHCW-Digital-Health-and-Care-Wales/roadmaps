@@ -10,10 +10,8 @@ Give each item a fresh top-level thread that delegates to a fresh agent using
 During grilling, deliver only items with merged records that no open question
 could change. Check for newly eligible items at each handoff.
 
-Launch worktree threads with `t3_thread_launch` and
-`workspaceStrategy: { type: "worktree", baseRef: "origin/main", branch: "<new name>",
-startFromOrigin: true }`. To stack, use the prerequisite's local branch as
-`baseRef` and set `startFromOrigin: false`.
+For a new or stacked worktree, look up `t3_thread_launch` in
+`docs/operations/t3-tools.md`.
 
 Give each item its own independently reviewed PR. Once CI reports, leave it open.
 Only babysit, merge or stack with my authorisation. Follow

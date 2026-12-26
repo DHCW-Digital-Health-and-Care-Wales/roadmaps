@@ -110,7 +110,7 @@ stateDiagram-v2
 
 ## ADRs
 
-`.agents/skills/domain-modeling/ADR-FORMAT.md` owns an ADR's lifecycle.
+`docs/adr/README.md` and `docs/AGENTS.md` own an ADR's lifecycle.
 
 ## Ideas
 

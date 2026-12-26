@@ -92,7 +92,7 @@ in Delivery._
 
 ## Open questions _(while Needs grilling; delete once answered)_
 
-_One entry per decision only the owner can make, in the grilling skill's
+_One entry per decision only the owner can make, in `grilling-slim`'s
 shape so an agent can put it straight to the owner: the question, a short
 example of who sees what, then 2 to 4 options, recommended first, each saying
 what the build does now and what choosing it adds, removes or moves._

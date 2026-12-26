@@ -1,7 +1,7 @@
 # CHO-022: The prototype stylesheet draws a roadmap's page in today's shell
 
-- **Status**: Proposed — three prototype pages have redrawn the shell in their own
-  styles; the skill's stylesheet still draws the app before EPC-012
+- **Status**: Needs grilling — the full `ux-prototypes` skill and its `mock.css` and
+  `references/frames.md` were deleted; owner to close or re-scope (Q1, D2)
 - **Type**: Chore
 - **Area**: Docs
 - **Epic**: standalone
@@ -10,15 +10,16 @@
 
 ## Summary
 
-`ux-prototypes` tells an author to draw today's screen first with
+The former full `ux-prototypes` skill told an author to draw today's screen first with
 `.agents/skills/ux-prototypes/assets/mock.css` and to correct the stylesheet where the
-app has moved on, so the next prototype starts from the app as it is. Since EPC-012
+app moved on, so the next prototype started from the app as it is (those files were
+deleted with the full skill; see Q1 and D2). Since EPC-012
 the app's desktop has a navigation beside the page, a header that sticks and a foot
-bar that pins, and `mock.css` draws none of them. Each prototype page that shows
+bar that pins, and `mock.css` drew none of them. Each prototype page that shows
 the shell has redrawn it in its own styles instead. Those styles are committed only
 inside each assembled page, mixed with its designs' own, so the next author picks
-them out of a page or starts again from captures. Done looks like: a roadmap's page, at
-the top and once scrolled, drawn from `mock.css` alone and matching captures of the
+them out of a page or starts again from captures. Original done target: a roadmap's page,
+at the top and once scrolled, drawn from `mock.css` alone and matching captures of the
 app at 1280px and 375px, and `references/frames.md` naming the frame that holds it.
 
 ## Measurement
@@ -52,6 +53,16 @@ desktop and a phone, with no styles of its own
 placement links and the pinned foot bar match the captures in size and place
 **And** `references/frames.md` names the desktop frame that has the navigation
 **And** the skill's script tests pass
+
+## Open questions
+
+- **Q1**: Should CHO-022 be closed as `Won't do` now that `ux-prototypes`'s `mock.css`,
+  `assets/component-page.html` and `references/frames.md` are deleted?
+  - (a) Close as `Won't do` (recommended) — `ux-prototypes-slim` inspects the running app
+    and uses its actual design tokens and component styles directly, so no shared
+    `mock.css` stylesheet or frame catalogue remains to maintain.
+  - (b) Re-scope against `ux-prototypes-slim` — define a new reusable prototype shell
+    asset or check for slim prototypes.
 
 ## Decisions
 

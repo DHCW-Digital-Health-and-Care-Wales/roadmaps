@@ -1,11 +1,10 @@
 # Architecture Decision Records
 
-Lightweight ADRs (Michael Nygard format). One decision per file, numbered, never deleted —
-supersede instead. Status is one of: Proposed, Accepted, Superseded by ADR-XXX.
-The `Applies to` column names the workspace areas each ADR binds. Accepted ADRs over 150
-lines open with `## Binding rules`: read that block first (or the whole ADR when it has
-none) and open the sections below only when changing that mechanism or resolving a
-conflict.
+Lightweight ADRs (Michael Nygard format). One decision per file, numbered; an Accepted ADR
+is never deleted — supersede instead (see _Lifecycle_ below). The `Applies to` column
+names the workspace areas each ADR binds. Accepted ADRs over 150 lines open with
+`## Binding rules`: read that block first (or the whole ADR when it has none) and open the
+sections below only when changing that mechanism or resolving a conflict.
 
 | ADR                                                                                      | Title                                                                                                                          | Applies to                                                                                                                                                      | Status                                                                       |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

@@ -1,0 +1,47 @@
+diff --git a/fixtures/sheets/README.md b/fixtures/sheets/README.md
+index 5bfffc4ee..ec34ceec3 100644
+--- a/fixtures/sheets/README.md
++++ b/fixtures/sheets/README.md
+@@ -28,6 +28,42 @@ Copy the ID between `/d/` and `/edit` in the spreadsheet’s URL.
+ To try the [API import](../../apps/api/README.md#import-a-spreadsheet), use the CSVs
+ directly. You don’t need a Google account.
+ 
++## What each example shows
++
++**Product A** has every column filled in at least once, so start there to see where a
++value ends up:
++
++- _Example card with every column_ has both languages, two labels, two organisations and
++  details nested three deep.
++- _Minimal card_ has a `Title` and `Horizon` alone, the two columns a card needs.
++- _Discovery card_ puts free text in `Phase`, which shows as a tag above its title.
++- _Something we are not doing_ gives its reason in `Description`.
++
++It has at least one card in each horizon and section, and no Welsh name for the roadmap
++itself, so its page falls back to the English title.
++
++**Product B** is the smaller, less tidy one:
++
++- It has no `Vision`, so its page shows a general intro sentence.
++- It has no `Category`, so the landing page lists it under **Other roadmaps**.
++- Its name, family, status and service description have Welsh, but its cards do not.
++- It has no cards under `Recently delivered` or `Not doing`.
++- `Last updated` is `15/09/2026`, where Product A's is `2026-10-01`. Both apps read either.
++
++**Product C** has `Enabled` set to `No`. The public site never reads its tab, so nothing on
++it can cause a sync warning. The editor lists it as unpublished.
++
++**Template** is not a roadmap and is not in the index. Its two rows show the layout to
++whoever opens the spreadsheet. The editor copies the header alone.
++
++To see one thing by itself, copy the example closest to it and change a single cell:
++
++| To see                                | Change                                     |
++| ------------------------------------- | ------------------------------------------ |
++| A warning about an unknown horizon    | `Horizon` on any Product A card to `Soon`  |
++| Welsh labels ignored                  | One label out of `Labels (cy)`             |
++| A card that a filter by code can find | `Organisations` on _Minimal card_ to `PHW` |
++
+ ## Change the examples
+ 
+ Keep these files importable. Use fictional data only and put malformed examples

@@ -5,8 +5,16 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { graderPins } from "./grades.ts"
 import { attemptsIn, type Run } from "./record.ts"
-import { carryOut, order, queue, type Sit, type Sitting } from "./run.ts"
+import {
+  carryOut,
+  order,
+  outdated,
+  queue,
+  type Sit,
+  type Sitting,
+} from "./run.ts"
 import type { Case, Outcome, Scenario } from "./scenario.ts"
 import { Limited } from "./session.ts"
 
@@ -222,6 +230,24 @@ it("waits for another run on this machine to end, and says so", async () => {
       "Waiting for another run on this machine to end",
     )
   })
+  // A later one gets no turn before it, though it asks as often.
+  const started: string[] = []
+  const later = queue(name).then((end) => {
+    started.push("later")
+    return end
+  })
   other.close()
-  await waiting
+  const end = await waiting
+  started.push("first")
+  await vi.waitFor(() => {
+    expect(console.log).toHaveBeenCalledTimes(2)
+  })
+  end()
+  ;(await later)()
+  expect(started).toEqual(["first", "later"])
+})
+
+it("tells which of its cases have changed since a run was pinned", () => {
+  const pins = { ...graderPins([]), engine: "older" }
+  expect(outdated({ batches: [], pins })).toEqual(["engine"])
 })

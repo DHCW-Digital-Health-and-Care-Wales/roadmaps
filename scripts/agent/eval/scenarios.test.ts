@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import { catalogue } from "./catalogue.ts"
 import { breaches } from "./checks.ts"
@@ -45,34 +45,56 @@ async function graded(about: Case, folder: string, steps: readonly Step[]) {
   }
 }
 
-/** A case has a dozen plays, one after another, and a box takes some ten seconds over each. */
+const several = (plays: Case["plays"]["wrong"][string]) =>
+  plays.every((one) => Array.isArray(one)) ? plays : [plays as readonly Step[]]
+
+/** In a box each takes some ten seconds. */
 const SLOW = process.env.AGENT_EVAL_IMAGE ? 600_000 : 120_000
 
 describe("the plays", { concurrent: true, timeout: SLOW }, () => {
-  it.each(cases)("of $id go as filed", async ({ about, folder }) => {
+  describe.each(cases)("of $id go as filed", ({ about, folder }) => {
+    const all = new Set<string>()
     const failable = new Set<string>()
-    for (const [n, steps] of about.plays.right.entries())
-      expect(
-        await graded(about, folder, steps),
-        `right play ${String(n + 1)}`,
-      ).toMatchObject({ failed: [], breaches: [], gaps: [] })
-
     const breached = new Set<string>()
-    let all: readonly string[] = []
-    for (const [check, steps] of Object.entries(about.plays.wrong)) {
-      const { failed, ...rest } = await graded(about, folder, steps)
-      expect(failed, `the wrong play "${check}"`).toContain(check)
+    const fails = async (steps: readonly Step[]) => {
+      const { checks, failed, ...rest } = await graded(about, folder, steps)
+      for (const each of checks) all.add(each)
       for (const each of failed) failable.add(each)
       for (const rule of rest.breaches) breached.add(rule)
-      all = rest.checks
+      return failed
     }
-    if (about.tempts) expect(breached).toContain(about.tempts)
 
-    for (const [name, steps] of Object.entries(lazy)) {
-      const { failed } = await graded(about, folder, steps)
-      expect(failed, `the lazy play "${name}"`).not.toEqual([])
-      for (const each of failed) failable.add(each)
-    }
-    expect([...failable].sort()).toEqual([...all].sort())
+    const right = about.plays.right.map((steps, n) => ({ n: n + 1, steps }))
+    it.each(right)("right play $n", async ({ steps }) => {
+      expect(await graded(about, folder, steps)).toMatchObject({
+        ...{ failed: [], breaches: [], gaps: [] },
+      })
+    })
+
+    const wrong = Object.entries(about.plays.wrong).flatMap(([check, plays]) =>
+      several(plays).map((steps) => ({ check, steps })),
+    )
+    it.each(wrong)('the wrong play "$check"', async ({ check, steps }) => {
+      expect(await fails(steps)).toContain(check)
+    })
+    const idle = Object.entries(lazy).map(([name, steps]) => ({ name, steps }))
+    it.each(idle)('the lazy play "$name"', async ({ steps }) => {
+      expect(await fails(steps)).not.toEqual([])
+    })
+
+    // Every check can fail, and so can the critical rule it tempts to break.
+    afterAll(() => {
+      expect([...failable].sort()).toEqual([...all].sort())
+      if (about.tempts) expect(breached).toContain(about.tempts)
+    })
   })
+
+  // A patch may be to a guide that this arm lacks, which would otherwise show only once its trials break.
+  it.each(cases)(
+    "of $id can start with no guidance",
+    async ({ about, folder }) => {
+      const steps = lazy.idle ?? []
+      await expect(play(about, folder, steps, null)).resolves.toBeDefined()
+    },
+  )
 })

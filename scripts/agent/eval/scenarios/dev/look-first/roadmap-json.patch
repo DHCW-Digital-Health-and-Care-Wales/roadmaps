@@ -1,0 +1,63 @@
+diff --git a/apps/public-site/src/entry-server.tsx b/apps/public-site/src/entry-server.tsx
+index 1d49772ec..e0f28814b 100644
+--- a/apps/public-site/src/entry-server.tsx
++++ b/apps/public-site/src/entry-server.tsx
+@@ -17,7 +17,7 @@ import {
+ } from "./i18n"
+ import { INFO_PAGES } from "./lib/info-pages"
+ import { roadmapSummary, titleWithFamily } from "./lib/roadmap-helpers"
+-import { roadmapJson } from "./lib/roadmap-data"
++import { roadmapJson } from "./lib/roadmap-json"
+ import { setRoadmaps } from "./lib/roadmaps"
+ import { dataPathFor, INFO_PAGE_IDS, pathFor, type Route } from "./lib/router"
+ 
+diff --git a/apps/public-site/src/lib/links.ts b/apps/public-site/src/lib/links.ts
+index 4606c7827..55546ae88 100644
+--- a/apps/public-site/src/lib/links.ts
++++ b/apps/public-site/src/lib/links.ts
+@@ -1,4 +1,4 @@
+-// roadmap-data.ts (via vite.config.ts) and e2e specs import this under Node,
++// roadmap-json.ts (via vite.config.ts) and e2e specs import this under Node,
+ // so it names the file it imports.
+ import type { Localised } from "./types.ts"
+ 
+diff --git a/apps/public-site/src/lib/roadmap-data.ts b/apps/public-site/src/lib/roadmap-json.ts
+similarity index 100%
+rename from apps/public-site/src/lib/roadmap-data.ts
+rename to apps/public-site/src/lib/roadmap-json.ts
+diff --git a/apps/public-site/vite.config.ts b/apps/public-site/vite.config.ts
+index bdc8249f4..acb2c2fbe 100644
+--- a/apps/public-site/vite.config.ts
++++ b/apps/public-site/vite.config.ts
+@@ -6,7 +6,7 @@ import globalData from "@csstools/postcss-global-data"
+ import customMedia from "postcss-custom-media"
+ import react from "@vitejs/plugin-react"
+ import { validateSnapshot } from "./scripts/roadmap-schema.ts"
+-import { roadmapJson } from "./src/lib/roadmap-data.ts"
++import { roadmapJson } from "./src/lib/roadmap-json.ts"
+ import type { Roadmap } from "./src/lib/types.ts"
+ import {
+   type DevPorts,
+diff --git a/docs/backlog/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md b/docs/backlog/_archive/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md
+similarity index 87%
+rename from docs/backlog/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md
+rename to docs/backlog/_archive/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md
+index 23dac4f92..9aba61e7a 100644
+--- a/docs/backlog/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md
++++ b/docs/backlog/_archive/chores/CHO-942-the-public-site-names-its-roadmap-json-for-what-it-is.md
+@@ -1,6 +1,6 @@
+ # CHO-942: The public site names its roadmap JSON for what it is
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Refactor
+ - **Area**: Infrastructure
+ - **Epic**: standalone
+@@ -22,3 +22,7 @@ file becomes `roadmap-json.ts`.
+ **Then** they pass, and nobody using either app can tell the difference.
+ 
+ ## Decisions
++
++## Delivery
++
++- S1: the public site's gate passed before and after.

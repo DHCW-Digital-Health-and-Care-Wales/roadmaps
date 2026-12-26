@@ -1,0 +1,72 @@
+diff --git a/docs/backlog/_archive/chores/CHO-151-the-example-sheets-sit-beside-the-editor-s-tests.md b/docs/backlog/_archive/chores/CHO-151-the-example-sheets-sit-beside-the-editor-s-tests.md
+new file mode 100644
+index 000000000..ed4c80f69
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-151-the-example-sheets-sit-beside-the-editor-s-tests.md
+@@ -0,0 +1,31 @@
++# CHO-151: The example sheets sit beside the editor's tests
++
++- **Status**: Won't do — owner, 2026-12-21 (D1); archived
++- **Type**: Refactor
++- **Area**: Infrastructure
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The editor's tests read `fixtures/sheets/` from the root of the repository. Moving it into
++`apps/editor/` would put it beside them.
++
++## Measurement
++
++The public site's tests and the API's import read the same files, so the move only changes
++who has to reach across.
++
++## Acceptance criteria
++
++### S1: The examples have moved and nothing else has changed
++
++**Given** every test passes before the move
++**When** they run after it
++**Then** they pass.
++
++## Decisions
++
++- **D1** (owner, 2026-12-21, triage): Won't do. Three apps read it. Reopen if only one does.
+diff --git a/docs/backlog/chores/CHO-150-the-example-sheets-readme-says-what-each-shows.md b/docs/backlog/chores/CHO-150-the-example-sheets-readme-says-what-each-shows.md
+new file mode 100644
+index 000000000..89d71f721
+--- /dev/null
++++ b/docs/backlog/chores/CHO-150-the-example-sheets-readme-says-what-each-shows.md
+@@ -0,0 +1,29 @@
++# CHO-150: The example sheets' README says what each one shows
++
++- **Status**: Proposed — ready to pick up
++- **Type**: Docs
++- **Area**: Docs
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++`fixtures/sheets/README.md` says how to load the five example files and how to change them.
++It does not say what each is an example of, so whoever wants to see one behaviour has to
++read every row to find a card that has it.
++
++## Measurement
++
++Three example roadmaps and a template, none of them described beyond which tab they fill.
++
++## Acceptance criteria
++
++### S1: A reader finds the example they need
++
++**Given** someone who wants to see how a card without Welsh looks
++**When** they read the README
++**Then** it names the example to open.
++
++## Decisions

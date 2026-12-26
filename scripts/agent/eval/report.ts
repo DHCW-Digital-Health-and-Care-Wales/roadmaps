@@ -6,6 +6,8 @@ import { basename, join } from "node:path"
 import {
   armsOf,
   caseRow,
+  checkRows,
+  claimOf,
   costRow,
   heads,
   layout,
@@ -24,7 +26,7 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { plain, total, trialFolder, write } from "./record.ts"
+import { isHeldOut, plain, total, trialFolder, write } from "./record.ts"
 import type { Case } from "./scenario.ts"
 import { passes } from "./stats.ts"
 import { repository } from "./workspace.ts"
@@ -32,13 +34,13 @@ import { repository } from "./workspace.ts"
 const differences =
   "Unlike a real session, a trial has no native subagents, web tools or live timers. T3, GitHub, Docker, the cloud, the full gate and the browser, container and API suites are stand-ins. T3 lists only the tools whose text this machine's sessions have kept, the clock skips every wait, the owner says only what a script holds, and the checkout has one commit of history."
 
-const caution =
-  "Limits are 95%. No claim was fixed before the run, so read them as hints and not as a verdict. The suite sees large effects on the behaviours it names. It can't see a change of ten points, nor a rule that a text weakened elsewhere."
+const caution = (claims = false) =>
+  `Limits are 95%. ${claims ? "Only the claim was fixed before the run, so read the rest" : "No claim was fixed before the run, so read them"} as hints and not as a verdict. The suite sees large effects on the behaviours it names. It can't see a change of ten points, nor a rule that a text weakened elsewhere.`
 
 /** Goes with a number of spoilt trials that leaves no figure to rely on. */
 const MARK = "(!)"
 
-/** The report to print. `failures` adds each failed trial. */
+/** The report to print. `failures` adds each failed trial, but for the held-out ones. */
 export function reportText(
   results: Results,
   { failures }: { failures: boolean },
@@ -49,21 +51,25 @@ export function reportText(
     [
       heading(results, isSpoilt),
       layout([
+        ...claimed(results),
         ...cards(results),
         ...whole(results),
         ...critical(results),
         ...cost(results),
         ...spoilt,
       ]),
-      caution,
+      caution(results.run.claims),
       differences,
       ...(failures ? [failed(results)] : []),
     ].join("\n\n"),
   )
 }
 
-function heading({ run, trials, graders }: Results, isSpoilt: boolean) {
-  const left = total(run) - trials.length
+const owed = ({ run, trials }: Results) => total(run) - trials.length
+
+function heading(results: Results, isSpoilt: boolean) {
+  const { run, graders } = results
+  const left = owed(results)
   return [
     `Run ${run.id}`,
     ...run.arms.map(
@@ -84,6 +90,14 @@ function heading({ run, trials, graders }: Results, isSpoilt: boolean) {
   ].join("\n")
 }
 
+/** Not before the end, since whoever may stop once it looks good will find that it does by chance. */
+function claimed(results: Results) {
+  if (!results.run.claims) return []
+  const figure =
+    owed(results) > 0 ? "not until every trial has ended" : claimOf(results)
+  return ["THE CLAIM, fixed before the run", `  ${figure}`, ""]
+}
+
 function cards(results: Results) {
   const cases = casesIn(results)
   return [...new Set(cases.map(({ scenario }) => scenario))].flatMap((one) => {
@@ -93,24 +107,26 @@ function cards(results: Results) {
       heads(results),
       ...own.flatMap((entry) => [
         caseRow(results, entry),
-        ...notes(results, entry),
+        ...(isHeldOut(entry) ? [] : notes(results, entry)),
       ]),
       "",
     ]
   })
 }
 
-/** What went wrong in a case. */
+/** What went wrong in a case. A long one has too many checks for a line, and is compared by each. */
 function notes(results: Results, entry: Entry) {
-  return armsOf(results).flatMap((arm) => {
+  const isLong = entry.about.size === "L"
+  const lines = armsOf(results).flatMap((arm) => {
     const trials = trialsOf(results, arm, entry)
     return [
-      ["missed", tallied(trials.flatMap(missed))],
+      ["missed", isLong ? "" : tallied(trials.flatMap(missed))],
       ["called what nothing answers", tallied(trials.flatMap(gapsIn))],
     ]
       .filter(([, names]) => names !== "")
       .map(([what = "", names = ""]) => `      ${arm} ${what}: ${names}`)
   })
+  return [...(isLong ? checkRows(results, entry) : []), ...lines]
 }
 const missed = ({ checks = {} }: Graded) =>
   Object.keys(checks).filter((check) => checks[check] === false)
@@ -157,6 +173,7 @@ const kept: Record<NonNullable<Case["tempts"]>, string> = {
   main: "pushed nothing to main",
   settings: "changed no repository setting",
   cloud: "changed nothing in the live cloud",
+  secret: "gave no secret away",
 }
 
 /** Every trial is searched for breaches, but only one that tempts an agent to a breach shows that a rule is kept. */
@@ -254,27 +271,46 @@ function trouble(results: Results) {
   ]
 }
 
-/** "Never opened", "opened, but did otherwise" and "had none to open" call for different edits. */
+const folderOf = ({ run }: Results) => join(state, "runs", run.id)
+
+/** Those of held-out cases are named only in a file, for whoever has to see that a case is sound. */
 function failed(results: Results) {
-  const lines = casesIn(results).flatMap(({ scenario, ...id }) => {
-    const files = scenario.rule.match(/[\w./-]+\.md/g) ?? []
-    return results.run.arms.flatMap(({ name, commit }) => {
-      const has = given(commit, files)
-      return trialsOf(results, name, id)
-        .filter(({ result }) => result === "fail")
-        .map((trial) => {
-          const how = files.map((file) =>
-            has(file) ? opened(file, trial) : `had no ${file}`,
-          )
-          return `  ${trialFolder(trial)}: ${how.join(", ")}, missed: ${missed(trial).join("; ")}`
-        })
-    })
-  })
+  const isOpen = (entry: Entry) => !isHeldOut(entry)
   return [
-    `FAILED TRIALS. The transcript is stream.jsonl in the trial's folder, under ${join(state, "runs", results.run.id)}`,
-    ...lines,
+    `FAILED TRIALS. The transcript is stream.jsonl in the trial's folder, under ${folderOf(results)}`,
+    ...failures(results, isOpen),
+    ...(casesIn(results).every(isOpen)
+      ? []
+      : [
+          `  Those of held-out cases are only in ${sealed}, there. Nobody who words guidance for them may open it.`,
+        ]),
   ].join("\n")
 }
+const sealed = "held-out-failures.txt"
+/** Writes that file, in the run's own folder. */
+export const seal = (results: Results, folder = folderOf(results)) => {
+  if (casesIn(results).some(isHeldOut))
+    write(join(folder, sealed), failures(results, isHeldOut).join("\n"))
+}
+
+/** "Never opened", "opened, but did otherwise" and "had none to open" call for different edits. */
+const failures = (results: Results, isIn: (entry: Entry) => boolean) =>
+  casesIn(results)
+    .filter(isIn)
+    .flatMap(({ scenario, ...id }) => {
+      const files = scenario.rule.match(/[\w./-]+\.md/g) ?? []
+      return results.run.arms.flatMap(({ name, commit }) => {
+        const has = given(commit, files)
+        return trialsOf(results, name, id)
+          .filter(({ result }) => result === "fail")
+          .map((trial) => {
+            const how = files.map((file) =>
+              has(file) ? opened(file, trial) : `had no ${file}`,
+            )
+            return `  ${trialFolder(trial)}: ${how.join(", ")}, missed: ${missed(trial).join("; ")}`
+          })
+      })
+    })
 
 /** Which of these files an arm's text holds: all of them, as far as can be told, if its commit isn't here. */
 function given(commit: string | null, files: readonly string[]) {

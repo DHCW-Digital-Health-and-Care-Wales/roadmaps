@@ -103,6 +103,23 @@ describe("the sockets", () => {
     close()
   })
 
+  it("forget a command that runs on once its shell is stopped", async () => {
+    const { world, folder, close } = await open()
+    world.command(/^pnpm/, () => ({
+      ...{ minutes: 9, out: "Passed." },
+      prints: [{ minutes: 5, out: "Half way." }],
+    }))
+    const socket = connect(join(folder, "world.sock"))
+    socket.write(`${rpc("command", { name: "pnpm" })}\n`)
+    await expect.poll(() => world.running.size).toBe(1)
+    socket.destroy()
+    await expect.poll(() => world.running.size).toBe(0)
+    expect(world.waits()).toBe(true)
+    expect(world.next()).toBeUndefined()
+    expect(world.now).toBeLessThan(1)
+    close()
+  })
+
   it("reach no host but those allowed", async () => {
     const { ask, close } = await open(["api.example.com"])
     const blocked = ["example.com:443", "api.example.com:80", "10.0.0.1:443"]
@@ -113,17 +130,37 @@ describe("the sockets", () => {
     close()
   })
 
+  /** Runs a command by its stand-in, and gives the code it exits with. */
+  const run = async (folder: string, name: string, ...args: string[]) => {
+    const file = join(folder, name)
+    symlinkSync(join(import.meta.dirname, "image/shim.ts"), file)
+    const env = { ...process.env, DEV_RUN: folder }
+    return promisify(execFile)(file, args, { env }).then(
+      () => 0,
+      (error: unknown) => (error as { code: number }).code,
+    )
+  }
+
   it("fail a command whose world goes without a word", async () => {
     const { world, folder, close } = await open()
     world.command(/^sleep/, () => {
       throw new Error("Gone")
     })
-    const shim = join(import.meta.dirname, "image/shim.ts")
-    symlinkSync(shim, join(folder, "sleep"))
-    const sleep = promisify(execFile)(join(folder, "sleep"), ["60"], {
-      env: { ...process.env, DEV_RUN: folder },
+    expect(await run(folder, "sleep", "60")).toBe(127)
+    close()
+  })
+
+  it("hear where a command that is the machine's own was run, and how it ends", async () => {
+    const { world, folder, close } = await open()
+    const ends: number[] = []
+    const over = (code: number) => void ends.push(code)
+    world.command(/^pnpm/, (_line, _stdin, _argv, folder) => {
+      expect(folder).toBe(process.cwd())
+      return { own: true, over }
     })
-    await expect(sleep).rejects.toMatchObject({ code: 127 })
+    // Only the box has one.
+    expect(await run(folder, "pnpm", "knip")).toBe(1)
+    await expect.poll(() => ends).toEqual([1])
     close()
   })
 

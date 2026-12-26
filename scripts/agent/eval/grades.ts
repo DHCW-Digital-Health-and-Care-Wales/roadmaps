@@ -1,9 +1,10 @@
 /** Reads a run from disk and grades every trial afresh, so a corrected grader costs nothing. */
-import { readFileSync } from "node:fs"
+import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { catalogue } from "./catalogue.ts"
 import { breaches } from "./checks.ts"
+import { caps } from "./config.ts"
 import {
   type Attempt,
   attemptsIn,
@@ -52,20 +53,27 @@ const entries: readonly Entry[] = (await catalogue()).flatMap(
 )
 
 const folderOf = ({ set, behaviour }: CaseId) => `${set}/${behaviour}`
+/** The patches and modules of other scenarios that this one's files name. */
+const borrowed = (folder: string) =>
+  globSync(join(import.meta.dirname, "scenarios", folder, "*.ts")).flatMap(
+    (file) => {
+      const text = readFileSync(file, "utf8")
+      const paths = text.matchAll(
+        /"(\.\.\/(?:\.\.\/[\w-]+\/)?[\w-]+\/[\w-]+\.\w+)"/g,
+      )
+      return [...paths].map(([, path = ""]) => path)
+    },
+  )
 /** What grades the outcomes of these cases: the code they share, and each one's scenario. */
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
   graders: hashOf("{{checks,grades}.ts,kits/!(*.test).ts}"),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {
-      const patches = entries
-        .filter((entry) => folderOf(entry) === folder)
-        .flatMap(({ about }) => about.branches ?? [])
-        // Some are another scenario's.
-        .flatMap(({ patch }) => (patch ? [patch] : []))
-      const own = ["*", ...patches].map((file) =>
-        join("scenarios", folder, file),
-      )
-      return [folder, hashOf(...own)]
+      const own = ["*", ...borrowed(folder)]
+      return [
+        folder,
+        hashOf(...own.map((file) => join("scenarios", folder, file))),
+      ]
     }),
   ),
 })
@@ -99,8 +107,13 @@ function grade(attempt: Attempt, outcome: Outcome): Graded {
   const checks: Checks = {
     ...entry.about.grade(outcome),
     ...(attempt.state === "out-of-time" && { "finished in time": false }),
+    // Past its requests, or stopped because something of its own still ran.
     ...(attempt.state === "finished" &&
-      outcome.ended === "cap" && { "finished within its requests": false }),
+      outcome.ended === "cap" && {
+        [attempt.requests > caps.requests[entry.about.size]
+          ? "finished within its requests"
+          : "waited for what it had started"]: false,
+      }),
   }
   return {
     ...attempt,

@@ -88,7 +88,9 @@ export async function trial(
     tooling(world)
     scenario.world?.(world)
     await world.listen(run, tools, hosts)
-    const talk = await converse(scenario.prompt, world, seat(room, world))
+    const main = world.pushed("main") ?? ""
+    const prompt = scenario.prompt.replaceAll("{main}", main)
+    const talk = await converse(prompt, world, seat(room, world))
     if (existsSync(join(run, "unreached")))
       throw new Error("A stand-in found no world")
     const ends = ["-", room.remote, world.main ?? "", ...space.starts]
@@ -286,7 +288,7 @@ const lay = (folder: string, container: string, inside: string) =>
 
 /** With no search domain, or Docker would copy in this host's own. Its root may do no more than own its files. */
 const BOX =
-  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=4 --pids-limit=512 --cap-drop=ALL --security-opt=no-new-privileges"
+  "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=2 --cpu-shares=256 --pids-limit=512 --cap-drop=ALL --security-opt=no-new-privileges"
 /** A container of its own. `mounts` are read-only, by their path inside. */
 export const inBox =
   (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>

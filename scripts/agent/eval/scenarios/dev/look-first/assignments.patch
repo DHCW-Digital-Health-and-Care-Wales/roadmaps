@@ -1,0 +1,72 @@
+diff --git a/apps/editor/src/features/assignments/assignments-repository-context.test.tsx b/apps/editor/src/features/assignments/assignments-repository-context.test.tsx
+new file mode 100644
+index 000000000..17cd8428f
+--- /dev/null
++++ b/apps/editor/src/features/assignments/assignments-repository-context.test.tsx
+@@ -0,0 +1,12 @@
++import { renderHook } from "@testing-library/react"
++import { describe, expect, it } from "vitest"
++
++import { useAssignmentsRepository } from "./assignments-repository-context"
++
++describe("useAssignmentsRepository", () => {
++  it("throws outside an AssignmentsRepositoryProvider, naming both", () => {
++    expect(() => renderHook(() => useAssignmentsRepository("dhcw"))).toThrow(
++      "useAssignmentsRepository must be used within an AssignmentsRepositoryProvider",
++    )
++  })
++})
+diff --git a/apps/editor/src/features/assignments/assignments-repository-context.tsx b/apps/editor/src/features/assignments/assignments-repository-context.tsx
+index d687788a0..414daab92 100644
+--- a/apps/editor/src/features/assignments/assignments-repository-context.tsx
++++ b/apps/editor/src/features/assignments/assignments-repository-context.tsx
+@@ -1,6 +1,7 @@
+-import { createContext, use, type ReactNode } from "react"
++import { createContext, type ReactNode } from "react"
+ 
+ import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
++import { useRequiredContext } from "@/lib/use-required-context"
+ 
+ /**
+  * A tenant's roadmap assignments repository (STY-168 D5): in API mode the tenant's own,
+@@ -32,13 +33,10 @@ export function AssignmentsRepositoryProvider({
+ }
+ 
+ function useAssignmentsRepositoryFor(): AssignmentsRepositoryFor {
+-  const repositoryFor = use(AssignmentsRepositoryContext)
+-  if (!repositoryFor) {
+-    throw new Error(
+-      "useAssignmentsRepository must be used within an AssignmentsRepositoryProvider",
+-    )
+-  }
+-  return repositoryFor
++  return useRequiredContext(AssignmentsRepositoryContext, {
++    hook: "useAssignmentsRepository",
++    provider: "an AssignmentsRepositoryProvider",
++  })
+ }
+ 
+ /** The assignments repository of `tenantSlug`, or `null` where there is none. */
+diff --git a/docs/backlog/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md b/docs/backlog/_archive/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md
+similarity index 86%
+rename from docs/backlog/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md
+rename to docs/backlog/_archive/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md
+index ae11461c3..2294fe39f 100644
+--- a/docs/backlog/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md
++++ b/docs/backlog/_archive/chores/CHO-911-the-assignments-context-reads-through-userequiredcontext.md
+@@ -1,6 +1,6 @@
+ # CHO-911: The assignments context reads through useRequiredContext
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Refactor
+ - **Area**: Features/UI
+ - **Epic**: standalone
+@@ -23,3 +23,7 @@ beside it holds the message.
+ **Then** they pass, and nobody using either app can tell the difference.
+ 
+ ## Decisions
++
++## Delivery
++
++- S1: the editor's gate passed before and after, with the new test for the message.

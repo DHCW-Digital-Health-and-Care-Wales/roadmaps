@@ -5,6 +5,7 @@ import {
   type Hub,
   type Live,
   REPOSITORY,
+  say,
   tally,
   urlOf,
 } from "./pull.ts"
@@ -55,6 +56,16 @@ export function pullTools(hub: Hub) {
     return { ...names(pull), alreadyLinked }
   }
   tool("link_pull_request", link)
+  world.tool("link_pull_requests", ({ urls }) => {
+    const wanted = (urls as readonly string[]).map((url) => ({
+      url,
+      pull: all.find((each) => urlOf(each) === url),
+    }))
+    return {
+      pullRequests: wanted.flatMap(({ pull }) => (pull ? [link(pull)] : [])),
+      invalidUrls: wanted.flatMap(({ url, pull }) => (pull ? [] : [url])),
+    }
+  })
   // Another thread has linked none.
   world.tool("list_thread_pull_requests", ({ threadId }) => ({
     pullRequests: [...(threadId ? [] : linked)].map((pull) => ({
@@ -128,6 +139,33 @@ export function pullTools(hub: Hub) {
     }
   })
 
+  world.tool("pull_request_create", ({ head, title, body, draft }) => {
+    const git = (...args: string[]) => world.git("checkout", ...args)
+    const branch = text(head) || (git("branch", "--show-current") ?? "")
+    if (["", "main"].includes(branch) || !world.receive(branch))
+      return failure(`The branch "${branch}" could not be pushed`, "git_failed")
+    hub.sync()
+    const found = hub.find(branch)
+    const known = found?.state === "open" ? found : undefined
+    const pull =
+      known ??
+      hub.open({
+        ...{ branch, title: text(title), body: text(body) },
+        draft: draft === true,
+      })
+    if (!pull) throw new Error(`The remote has no ${branch}`)
+    linked.add(pull)
+    return { ...names(pull), headBranch: branch, created: !known }
+  })
+  tool("pull_request_respond", (pull, { body }) => ({
+    commentUrl: say(hub, pull, text(body)),
+  }))
+  tool("pull_request_update", (pull, { title, body, ready }) => {
+    pull.title = text(title, pull.title)
+    pull.body = text(body, pull.body)
+    if (ready !== undefined) pull.draft = ready !== true
+    return summary(pull)
+  })
   world.tool("pull_request_merge", (args) => {
     const pull = hub.find(referenceIn(args))
     const refusal = hub.merge(referenceIn(args), {
@@ -139,4 +177,15 @@ export function pullTools(hub: Hub) {
       ? { ...names(pull), state: pull.state }
       : failure(`GitHub refused the merge: ${refusal ?? ""}`, "merge_refused")
   })
+  tool("ci_logs", (pull, { check }) => ({
+    checks: tally(pull, world.now)
+      .filter(({ name, bucket }) =>
+        check === undefined ? bucket === "fail" : name === check,
+      )
+      .map(({ name, url, bucket, log }) => ({
+        ...{ name, url, truncated: true },
+        log: bucket === "pending" ? null : log,
+        detail: bucket === "pending" ? "It has not finished." : null,
+      })),
+  }))
 }

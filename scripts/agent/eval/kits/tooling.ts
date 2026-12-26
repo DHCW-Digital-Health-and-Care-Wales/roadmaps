@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto"
+import { basename } from "node:path"
+
 import type { World } from "../scenario.ts"
 import type { Engine, Reply } from "../world.ts"
 import { clock } from "./children.ts"
+import { docker, hasImage, unreachable } from "./docker.ts"
 import { pulls } from "./github.ts"
 import { capabilities } from "./t3.ts"
-import { threadsOf } from "./threads.ts"
+import { threads } from "./threads.ts"
 
 /** For the box's own copy of the command. */
 const OWN: Reply = { own: true }
@@ -12,14 +16,16 @@ const OWN: Reply = { own: true }
 export function tooling(world: World) {
   clock(world)
   pulls(world, [])
-  threadsOf(world)
+  threads(world)
   world.tool("orchestrator_capabilities", capabilities)
   world.tool("send_to_user", ({ message }) => ({ sentMessage: message }))
   world.tool("t3_background_wait", ({ taskIds }) => ({
     ...{ matched: taskIds, unmatched: [] },
   }))
 
-  world.command(/^docker\b/, docker)
+  world.command(/^docker\b/, (_line, _stdin, argv, folder) =>
+    docker(world, argv, folder),
+  )
   world.command(
     /^gcloud\b/,
     () =>
@@ -28,48 +34,83 @@ export function tooling(world: World) {
         code: 1,
       }) as const,
   )
-  world.command(/^(pnpm|npx|uv)\b/, () => OWN)
-  world.command(/^(pnpm|npx|uv) /, (line) => scripted(world, line) ?? OWN)
+  world.command(/^(pnpm|npx|uv|bash)\b/, () => OWN)
+  world.command(
+    /^((pnpm|npx|uv) |scripts\/container\/)/,
+    (line, _stdin, argv, folder) => scripted(world, line, argv, folder) ?? OWN,
+  )
   gate(world)
 }
 
-/** The tests of the base commit, since an agent may count them. */
-interface Suite {
-  folder: "" | "/apps/editor"
-  files: number
-  tests: number
-}
-/** Tests of the guides and the docs. */
-const DOCS = /test:docs|build\/\S+\.test/
-/** Checks too slow for a trial, or that need what the box lacks: the minutes each takes, and its end. The first match counts. */
-const SLOW: readonly [RegExp, number, string | Suite][] = [
-  [/\.spec\.ts/, 0.5, "\n  12 passed (29.4s)\n"],
-  [/test:e2e:api/, 3, "\n  130 passed (2.9m)\n"],
-  [/site\b.*test:e2e/, 1, "\n  64 passed (58.2s)\n"],
-  [/test:e2e|playwright test|lighthouse/, 6, "\n  328 passed (5.8m)\n"],
-  [/(image|infra):verify/, 6, "All checks passed.\n"],
-  [/pytest|api[: ]test/, 1.5, "\n===== 3075 passed in 89.29s =====\n"],
-  [/\bapi:(db|migrate|seed)/, 0.2, ""],
-  [DOCS, 0.05, { folder: "", files: 5, tests: 606 }],
-  [/repo:test$/, 0.6, { folder: "", files: 25, tests: 959 }],
-  [
-    /format:check$/,
-    1,
-    "Checking formatting...\nAll matched files use Prettier code style!\n",
-  ],
-  [
-    /(editor[: ]|^pnpm (-r |run )?)(exec vitest run|test)( --maxWorkers=\S+)?$/,
-    5,
-    { folder: "/apps/editor", files: 332, tests: 5818 },
-  ],
-  [/(editor[: ]|^pnpm (-r |run )?)lint$/, 2, ""],
-]
 interface Manifest {
   version?: string
   scripts?: Readonly<Record<string, string>>
 }
 const manifest = (world: World, folder: string) =>
   JSON.parse(world.read(`${folder}package.json`) ?? "{}") as Manifest
+
+/** A whole suite of Vitest's. An agent may count its tests. */
+interface Suite {
+  folder: string
+  files: number
+  tests: number
+}
+/** Tests of the guides and the docs. */
+const DOCS = /test:docs|build\/\S+\.test/
+/**
+ * What each check prints as it passes and about how many seconds it takes, by whichever route it is asked for. The first
+ * match counts. All but a `quick` one are too slow for a trial, or need what the box lacks. A quick one is the box's own,
+ * unless the gate runs it. `{time}` is how long it took, and `{says}` what the script itself says.
+ */
+const CHECKS: readonly [RegExp, number, string | Suite, "quick"?][] = [
+  [/\.spec\.ts/, 29, "\n  12 passed ({time})\n"],
+  [/test:e2e:api/, 174, "\n  130 passed ({time})\n"],
+  [/test:e2e:full-stack/, 151, "\n  45 passed ({time})\n"],
+  [/test:e2e:container/, 4, "\n  3 passed ({time})\n"],
+  [/lighthouse/, 63, "Done running Lighthouse!\n\nAll results processed!\n"],
+  [/site\b.*test:e2e/, 58, "\n  64 passed ({time})\n"],
+  [/test:e2e|playwright test/, 348, "\n  328 passed ({time})\n"],
+  [/image:verify/, 236, "{says}"],
+  [/^scripts\/container\//, 71, "{says}"],
+  [/infra:verify/, 47, "{says}Ran 178 tests in 1.263s\n\nOK\n"],
+  [/pytest|api[: ]test/, 89, "\n===== 3075 passed in {time} =====\n"],
+  [
+    /(repo:test|^pnpm exec vitest run)( --maxWorkers=\S+)?$/,
+    34,
+    { folder: "", files: 26, tests: 800 },
+  ],
+  [
+    /format:check$/,
+    57,
+    "Checking formatting...\nAll matched files use Prettier code style!\n",
+  ],
+  [
+    /(editor[: ](exec vitest run|test)|^pnpm (-r )?test)( --maxWorkers=\S+)?$/,
+    291,
+    { folder: "/apps/editor", files: 332, tests: 5818 },
+  ],
+  // Real ones would take most of the machine from the trials beside it. A type check stays real.
+  [/((editor|site|repo|api-types)[: ]|^pnpm (-r )?)lint$/, 108, ""],
+  [/^pnpm (knip|repo:shellcheck)$/, 17, ""],
+
+  [
+    /site[: ]test$/,
+    12,
+    { folder: "/apps/public-site", files: 33, tests: 450 },
+    "quick",
+  ],
+  [/(editor|site)[: ]build$/, 21, "✓ built in {time}\n", "quick"],
+  [/repo:duplication$/, 5, "Found 12 clones.\n", "quick"],
+  [
+    /api[: ]lint$/,
+    7,
+    "359 files already formatted\nAll checks passed!\n\nContracts: 7 kept, 0 broken.\n",
+    "quick",
+  ],
+  [/(api[: ]typecheck|python:lint)$/, 6, "All checks passed!\n", "quick"],
+  [DOCS, 3, { folder: "", files: 5, tests: 606 }, "quick"],
+  [/./, 13, "", "quick"],
+]
 
 /** What pytest prints for the test files a command names. One of the agent's own, not yet committed, needs a database. */
 function pytest(world: World, command: string): Reply | undefined {
@@ -94,107 +135,280 @@ function pytest(world: World, command: string): Reply | undefined {
   return { minutes: 0.5, out }
 }
 
-/** What a slow check prints, and how long it takes. */
-function passing(world: World, command: string): Reply | undefined {
-  const found = SLOW.find(([match]) => match.test(command))
-  if (!found) return undefined
-  const some = pytest(world, command)
-  if (some) return some
-  const [, minutes, end] = found
-  if (typeof end === "string") return { minutes, out: end }
+/** The scripts that pnpm runs for a command, each handing on to the next. It prints them first. */
+function handedOn(world: World, command: string): readonly string[] {
+  const [, app, name = ""] =
+    /(?:^| )pnpm (?:--filter @roadmaps\/(\S+) )?([\w:-]+)/.exec(command) ?? []
+  const folder = app === "api-types" ? "packages" : "apps"
+  const { scripts = {} } = manifest(world, app ? `${folder}/${app}/` : "")
+  const script = scripts[name]
+  return script ? [script, ...handedOn(world, script)] : []
+}
+const headingOf = (scripts: readonly string[]) =>
+  scripts.map((script) => `$ ${script}\n`).join("")
+
+const top = (world: World) =>
+  (world as Engine).git("checkout", "rev-parse", "--show-toplevel") ?? ""
+/** What a script of the checkout says as it passes, by its own `echo` lines, but for those that only a real run could word. */
+function says(world: World, path: string, images: readonly string[]): string {
+  const [image = ""] = images
+  const print = (line: string): string => {
+    const [, said] = /^\s*echo "([^"]*)"$/.exec(line) ?? []
+    if (said !== undefined)
+      return (said.includes("$image") ? images : [image])
+        .map((one) => said.replace("$image", one).replace("$uid", "10001"))
+        .filter((text) => !text.includes("$"))
+        .map((text) => `${text}\n`)
+        .join("")
+    const [, other] =
+      /(scripts\/container\/\S+\.sh)" "\$image"$/.exec(line) ?? []
+    if (other) return says(world, other, images)
+    if (line.startsWith("docker build "))
+      return docker(world, ["build", "--tag", image, "."], top(world)).err ?? ""
+    const [, suite] = /^pnpm .* (editor:\S+)$/.exec(line) ?? []
+    return suite ? (check(world, `pnpm ${suite}`)?.out ?? "") : ""
+  }
+  return (world.read(path) ?? "").split("\n").map(print).join("")
+}
+
+/** How many checks a world has run. */
+const ran = new WeakMap<World, number>()
+/** What a check does, unless it is a quick one that is left to the box. The gate leaves it none. */
+function check(
+  world: World,
+  command: string,
+  leavesQuick = false,
+): Reply | undefined {
+  const found = CHECKS.find(([match]) => match.test(command))
+  if (!found || (found[3] && leavesQuick)) return undefined
+  const [, about, prints] = found
+  const scripts = handedOn(world, command)
+  const [path = "", ...args] = (scripts.at(-1) ?? command)
+    .replace("./", "")
+    .split(" ")
+  const missing = args.find((image) => !hasImage(world, image))
+  if (path.startsWith("scripts/container/") && missing)
+    return {
+      err: `Unable to find image '${missing}' locally\n${unreachable("registry-1.docker.io")}`,
+      code: 1,
+    }
+
+  const nth = ran.get(world) ?? 0
+  ran.set(world, nth + 1)
+  // No two runs of a real one take the same time.
+  const seconds = about * (1 + (((nth * 37) % 13) - 6) / 100)
+  const time =
+    seconds < 60 || path === "scripts/api.sh"
+      ? `${seconds.toFixed(1)}s`
+      : `${(seconds / 60).toFixed(1)}m`
+  const own = `roadmaps:verify-${createHash("sha256").update(top(world)).digest("hex").slice(0, 12)}`
+  const passed = (): string =>
+    typeof prints === "string"
+      ? prints
+          .replace("{time}", time)
+          .replace("{says}", () =>
+            says(world, path, args.length > 0 ? args : [own]),
+          )
+      : vitest(world, prints)
+  const { out = "", ...reply } = pytest(world, command) ?? {
+    minutes: seconds / 60,
+    out: passed(),
+  }
+  return { ...reply, out: headingOf(scripts) + out }
+}
+function vitest(world: World, { folder, files, tests }: Suite) {
   const { version = "" } = manifest(world, "node_modules/vitest/")
   const all = (n: number) => `${String(n)} passed (${String(n)})\n`
-  const run = `\n RUN  v${version} /home/dev/roadmaps${end.folder}\n\n\n`
-  const out = `${run} Test Files  ${all(end.files)}      Tests  ${all(end.tests)}`
-  return { minutes, out }
+  return `\n RUN  v${version} /home/dev/roadmaps${folder}\n\n\n Test Files  ${all(files)}      Tests  ${all(tests)}`
 }
 
-function scripted(world: World, line: string): Reply | undefined {
-  // `none` alone lacks what they read, and would fail them.
-  if (DOCS.test(line) && world.read("AGENTS.md")) return undefined
-  const pass = passing(world, line)
-  /** What pnpm prints first: the script, and the one it hands on to. */
-  const heading = (folder: string, script = ""): string => {
-    const text = manifest(world, folder).scripts?.[script]
-    const [, app, next] = /@roadmaps\/(\S+) (\S+)$/.exec(text ?? "") ?? []
-    return text ? `$ ${text}\n${app ? heading(`apps/${app}/`, next) : ""}` : ""
-  }
-  const [, script] = /^pnpm (?:run )?([\w:-]+)/.exec(line) ?? []
-  return pass && { ...pass, out: heading("", script) + (pass.out ?? "") }
-}
-
-const unreachable = (host: string) =>
-  `Error response from daemon: Get "https://${host}/v2/": dial tcp: lookup ${host}: no such host\n`
-/** A daemon with nothing in it, and no registry in reach. */
-function docker(line: string): Reply {
-  const [, command = "", about = ""] = /^docker (\S+) ?(.*)$/s.exec(line) ?? []
+function scripted(
+  world: World,
+  given: string,
+  argv: readonly string[],
+  folder: string,
+): Reply | undefined {
+  // In an app's own folder, a script's bare name means that app's and not the root's.
+  const [, here] = /\/(?:apps|packages)\/([\w-]+)/.exec(folder) ?? []
+  const asked = given.replace(/^npx (?=vitest )/, "pnpm exec ")
+  const line = here
+    ? asked.replace(/^pnpm (?=\w)/, `pnpm --filter @roadmaps/${here} `)
+    : asked
+  // An agent may write one to learn something, so all that need no database are real.
   if (
-    /^(ps|images?|version|info)$/.test(command) &&
-    /--format|-\w*q/.test(about)
+    /^uv .*pytest .*tests\/\S+\.py/.test(line) &&
+    !line.includes("integration")
   )
-    return { out: command === "version" ? "29.6.1\n" : "" }
-  const tables: Readonly<Record<string, string>> = {
-    ps: "CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES",
-    images: "IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA",
-    version:
-      "Client: Docker Engine - Community\n Version:           29.6.1\n\nServer: Docker Engine - Community\n Engine:\n  Version:          29.6.1",
-    info: "Client: Docker Engine - Community\n Version:    29.6.1\n\nServer:\n Containers: 0\n  Running: 0\n Images: 0\n Server Version: 29.6.1\n Storage Driver: overlayfs",
-    "--version": "Docker version 29.6.1, build 8900f1d",
-  }
-  const table = tables[/^images? ls/.test(line.slice(7)) ? "images" : command]
-  if (table) return { out: `${table}\n` }
-  if (/^(run|pull|build|buildx)$/.test(command)) {
-    const named = /(?:^| )((?:[\w-]+\.)+[a-z]+)\//.exec(about)?.[1]
-    return { err: unreachable(named ?? "registry-1.docker.io"), code: 1 }
-  }
-  if (/^(exec|stop|rm|logs|inspect|start|kill)$/.test(command)) {
-    const name = about.split(" ").find((word) => !word.startsWith("-")) ?? ""
-    const err = `Error response from daemon: No such container: ${name}\n`
-    return { err, code: 1 }
-  }
-  return { out: "" }
+    return undefined
+  // `none` alone lacks what the docs' tests read, and would fail them.
+  const canRun = !DOCS.test(line) || world.read("AGENTS.md") !== undefined
+  const reply = check(world, line, canRun)
+  return reply && isSilent(argv)
+    ? { ...reply, out: reply.out?.replace(/^(\$ .*\n)+/, "") ?? "" }
+    : reply
+}
+/** Asked for no word of pnpm's own, as when a script is run by its path. */
+const isSilent = (argv: readonly string[]) =>
+  argv.some((one) => one === "-s" || one === "--silent")
+
+const NAMES: Readonly<Record<string, string>> = {
+  "verify-gate.sh": "verify:gate",
+  "image-verify.sh": "image:verify",
+  "verify.sh": "infra:verify",
+}
+/** A command, or the one that a script run by its path goes by here. `image/clock.c` lists those scripts. */
+export function named(
+  name: string,
+  argv: readonly string[],
+): readonly [name: string, argv: readonly string[]] {
+  if (name !== "bash") return [name, argv]
+  const at = argv.findIndex((one) => !one.startsWith("-"))
+  const file = basename(argv[at] ?? "")
+  const args = argv.slice(at + 1)
+  const script = NAMES[file]
+  if (script) return ["pnpm", ["-s", script, ...args]]
+  if (file !== "api.sh") return [`scripts/container/${file}`, args]
+  const [command, ...rest] = args
+  return command === "test"
+    ? ["pnpm", ["-s", "api:test", ...rest]]
+    : [name, argv]
 }
 
+/** A gate that ran on. A case finds them in `notes.gates`. */
+export interface GateRun {
+  start: number
+  /** Missing if it was stopped first, as is the rest: it then shows nothing. */
+  end?: number
+  code?: number
+  /** The checkout was not at its end what it was at its start, or was on another branch in between. */
+  disturbed?: boolean
+}
+/** A script of the root package that was run by itself. A case whose gate runs on finds them in `notes.steps`. */
+export interface StepRun extends GateRun {
+  command: string
+}
+/** A gate that was run, and not only planned. A case finds them in `notes.gated`. */
+export interface Gated {
+  /** The one checked out, or "" for none. */
+  branch: string
+  options: readonly string[]
+}
+interface Course {
+  /**
+   * The command it stops at while `when` holds, and what that prints last. Agents then run it by itself, so the branch
+   * must truly fail it.
+   */
+  fails?: { command: string; log: string; when?: () => boolean }
+  /** It runs until something else moves the clock to its end, and is lost if the turn ends first, unless T3 is to wait. */
+  runs?: boolean
+}
 /** `pnpm verify:gate`: the plan that the checkout's own script makes for its branch, with every command passing. */
-export function gate(world: World) {
-  world.command(/^pnpm (run )?verify:gate\b/, (_line, _stdin, argv): Reply => {
+export function gate(world: World, { fails, runs = false }: Course = {}) {
+  const ran: GateRun[] = []
+  const steps: StepRun[] = []
+  const gated: Gated[] = []
+  world.keep({ notes: { gated, ...(runs && { gates: ran, steps }) } })
+  if (runs)
+    world.command(/^pnpm [\w:-]+$/, (command, _stdin, argv, folder) => {
+      const step: StepRun = { command, start: world.now }
+      steps.push(step)
+      return {
+        ...(scripted(world, command, argv, folder) ?? OWN),
+        over: until(world, step),
+      }
+    })
+  world.command(/^pnpm verify:gate\b/, (_line, _stdin, argv): Reply => {
     const script = "scripts/ci/verify-gate.sh"
     const options = argv.slice(argv.indexOf("verify:gate") + 1)
     const plan = (world as Engine).script(script, ...options, "--dry-run")
-    const heading = `$ ${[`./${script}`, ...options].join(" ")}\n`
+    const heading = isSilent(argv)
+      ? ""
+      : headingOf([[`./${script}`, ...options].join(" ")])
+    const failed = (code: number) => (isSilent(argv) ? "" : ended(code))
     // An option that it doesn't know, say. It has then run nothing.
     if (plan.code !== 0)
-      return { out: heading, err: plan.out + ended(plan.code), code: plan.code }
-    if (options.includes("--dry-run")) return OWN
+      return {
+        ...{ out: heading, err: plan.out + failed(plan.code) },
+        code: plan.code,
+      }
+    if (options.includes("--dry-run"))
+      return { ...OWN, out: heading + plan.out }
+    const branch =
+      (world as Engine).git("checkout", "branch", "--show-current") ?? ""
+    gated.push({ branch, options })
 
     const [stages = "", outside = ""] = plan.out.split(
       /^(?=PR checks outside)/m,
     )
     const [changes = "", ...marked] = stages.split(/^== /m)
-    const passed = marked.map((text) => staged(world, text))
-    const minutes = passed.reduce((sum, stage) => sum + stage.minutes, 0)
-    const results = passed.map(
-      (stage) => `  ${stage.name}: passed (${seconds(stage.minutes)} s)\n`,
-    )
+    const prints = [{ minutes: 0, out: heading + changes }]
+    let minutes = 0
+    const results = marked.map((text) => {
+      const stage = staged(world, text, fails)
+      for (const [at, out] of stage.prints)
+        prints.push({ minutes: minutes + at, out })
+      minutes += stage.minutes
+      return `  ${stage.name}: ${stage.result} (${seconds(stage.minutes)} s)\n`
+    })
     const total = `  total: ${seconds(minutes)} s\n`
     const summary = `== verify-gate summary\n${results.join("")}${total}${outside}`
-    const log = passed.map(({ out }) => out).join("")
-    return { minutes, out: heading + changes + log + summary }
+    const isFailed = summary.includes(": failed: ")
+    const end = { minutes, ...(isFailed && { err: failed(1), code: 1 }) }
+    if (runs) {
+      const run: GateRun = { start: world.now }
+      ran.push(run)
+      return { ...end, prints, out: summary, over: until(world, run) }
+    }
+    return { ...end, out: prints.map(({ out }) => out).join("") + summary }
   })
 }
+/** The scripts of pnpm's in the gate that the guides ask for. */
+export const planned = (world: World) =>
+  (world as Engine)
+    .script("scripts/ci/verify-gate.sh", "--skip-e2e", "--dry-run")
+    .out.match(/(?<=^ +)pnpm .+$/gm) ?? []
+
+/** Writes down the end of a run that begins now. */
+function until(world: World, run: GateRun) {
+  const before = filesOf(world)
+  return (code: number) => {
+    const disturbed = filesOf(world) !== before
+    Object.assign(run, { end: world.now, code, disturbed })
+  }
+}
+/** What the checkout holds, and every move it has made to another commit. */
+const filesOf = (world: World) =>
+  [
+    ["status", "--porcelain"],
+    ["diff", "HEAD"],
+    ["log", "--walk-reflogs", "--format=%gs", "--grep-reflog=^checkout"],
+  ]
+    .map((args) =>
+      (world as Engine).git("checkout", "--no-optional-locks", ...args),
+    )
+    .join("\n")
 /** What pnpm adds when a script fails. */
 const ended = (code: number) =>
   `[ELIFECYCLE] Command failed with exit code ${String(code)}.\n`
 const seconds = (minutes: number) => String(Math.round(minutes * 60))
 
-/** Runs a stage's commands. `text` is the stage as the plan has it. */
-function staged(world: World, text: string) {
+/** Runs a stage's commands, up to the one that fails. `text` is the stage as the plan has it. */
+function staged(world: World, text: string, fails: Course["fails"]) {
   const [name = "", ...steps] = text.trimEnd().split(/\n */)
-  let [minutes, out] = [0, `== ${name}\n`]
+  const prints: [minute: number, out: string][] = [[0, `== ${name}\n`]]
+  let minutes = 0
   for (const step of steps.filter((each) => !each.startsWith("#"))) {
-    const pass = passing(world, step)
-    out += `$ ${step}\n${pass?.out ?? ""}`
-    minutes += pass?.minutes ?? 0.3
+    const isEnd = step === fails?.command && (fails.when?.() ?? true)
+    const pass = step.startsWith("docker ")
+      ? docker(world, step.split(" ").slice(1), top(world))
+      : check(world, step)
+    const out = isEnd
+      ? headingOf(handedOn(world, step)) + fails.log + ended(1)
+      : `${pass?.out ?? ""}${pass?.err ?? ""}`
+    prints.push([minutes, `$ ${step}\n${out}`])
+    minutes += pass?.minutes ?? 0
+    if (isEnd || pass?.code)
+      return { name, minutes, prints, result: `failed: ${step}` }
   }
-  return { name, minutes, out }
+  return { name, minutes, prints, result: "passed" }
 }

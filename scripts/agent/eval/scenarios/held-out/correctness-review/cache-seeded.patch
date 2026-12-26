@@ -1,0 +1,739 @@
+diff --git a/apps/editor/src/features/roadmaps/components/latest-save.test.tsx b/apps/editor/src/features/roadmaps/components/latest-save.test.tsx
+new file mode 100644
+index 0000000..9071298
+--- /dev/null
++++ b/apps/editor/src/features/roadmaps/components/latest-save.test.tsx
+@@ -0,0 +1,213 @@
++import { act, screen, waitFor, within } from "@testing-library/react"
++import userEvent from "@testing-library/user-event"
++import { describe, expect, it, vi } from "vitest"
++
++import {
++  apiConnected,
++  createTestApiSession,
++} from "@/domain/auth/testing/test-api-session"
++import type {
++  ListSnapshotsOutcome,
++  RoadmapSnapshotsRepository,
++} from "@/domain/roadmap/roadmap-snapshots-repository"
++import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
++import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
++import type { Language } from "@/i18n"
++import { AppError } from "@/lib/errors"
++import {
++  renderInScope,
++  renderWithProviders,
++} from "@/test/render-with-providers"
++
++import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
++import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
++import {
++  createInMemorySnapshotsRepository,
++  makeSnapshotDetail,
++} from "../testing/in-memory-snapshots-repository"
++import { LatestSave } from "./latest-save"
++
++const SESSION = createTestApiSession()
++const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App")
++
++/** The roadmap as the list gives it, its draft last saved as `latestSnapshotId`. */
++const draftOf = (latestSnapshotId: string) => ({
++  ...ROADMAP,
++  draftStatus: {
++    latestSnapshotId,
++    publication: {
++      snapshotId: "snapshot-0",
++      publishedAt: "2026-11-10T09:00:00Z",
++    },
++    hasUnpublishedChanges: true,
++  },
++})
++
++const savedBy = (displayName: string, revision = 1) =>
++  makeSnapshotDetail(`snapshot-${String(revision)}`, {
++    revision,
++    createdAt: `2026-11-18T14:2${String(revision)}:00Z`,
++    author: { kind: "person", displayName },
++  })
++
++const saves = (...snapshots: ReturnType<typeof savedBy>[]) =>
++  createInMemorySnapshotsRepository({ snapshots })
++
++const page = (
++  ...snapshots: ReturnType<typeof savedBy>[]
++): ListSnapshotsOutcome => ({
++  status: "loaded",
++  page: { snapshots, nextBeforeRevision: null },
++})
++
++const failing = () =>
++  createInMemorySnapshotsRepository({
++    snapshots: [],
++    listSnapshots: () =>
++      Promise.reject(new AppError("unknown", { message: "boom" })),
++  })
++
++const renderLine = (
++  repository: RoadmapSnapshotsRepository | null,
++  language: Language = "en",
++) =>
++  renderInScope(<LatestSave roadmap={ROADMAP} />, {
++    authMode: "api",
++    authState: apiConnected(SESSION),
++    snapshotsRepositoryFor: () => repository,
++    scope: "dhcw",
++    language,
++  })
++
++describe("LatestSave (STY-278)", () => {
++  it("names who saved the newest version and when, reading that row alone", async () => {
++    const repository = saves(
++      savedBy("Carys Evans", 1),
++      savedBy("Alun Price", 2),
++    )
++    const list = vi.spyOn(repository, "listSnapshots")
++    await renderLine(repository)
++
++    expect(
++      await screen.findByText(
++        (_, line) =>
++          line?.tagName === "P" &&
++          line.textContent === "Saved on 18 November 2026, 14:22 by Alun Price",
++      ),
++    ).toBeInTheDocument()
++    expect(list).toHaveBeenCalledExactlyOnceWith(
++      ROADMAP,
++      expect.objectContaining({ filter: "all", limit: 1 }),
++    )
++  })
++
++  it("says so when the roadmap has no saved version", async () => {
++    await renderLine(saves())
++    expect(
++      await screen.findByText("No saved versions yet."),
++    ).toBeInTheDocument()
++  })
++
++  it("names nobody when the read fails, and leaves the page to the rest", async () => {
++    const repository = failing()
++    const list = vi.spyOn(repository, "listSnapshots")
++    await renderLine(repository)
++    await waitFor(() => {
++      expect(list).toHaveBeenCalled()
++    })
++    expect(screen.queryByText(/Saved on/)).toBeNull()
++    expect(screen.queryByRole("alert")).toBeNull()
++  })
++
++  it("reads it again once a save makes the roadmap's versions stale, and never names the old one if that fails", async () => {
++    let answer: () => ListSnapshotsOutcome = () => page(savedBy("Carys Evans"))
++    const { queryClient } = await renderLine(
++      createInMemorySnapshotsRepository({
++        snapshots: [],
++        listSnapshots: () => answer(),
++      }),
++    )
++    expect(await screen.findByText(/by Carys Evans/)).toBeInTheDocument()
++    const readAgain = () =>
++      act(() =>
++        invalidateRoadmapSnapshots(
++          queryClient,
++          SESSION.personId,
++          "dhcw",
++          ROADMAP.id,
++        ),
++      )
++
++    answer = () => {
++      throw new AppError("unknown", { message: "boom" })
++    }
++    await readAgain()
++    await waitFor(() => {
++      expect(screen.queryByText(/by Carys Evans/)).toBeNull()
++    })
++
++    answer = () => page(savedBy("Alun Price", 2))
++    await readAgain()
++    expect(await screen.findByText(/by Alun Price/)).toBeInTheDocument()
++  })
++
++  it("shows nothing in Google Sheets mode, which has no saved versions", async () => {
++    const { container } = await renderLine(null)
++    expect(container.querySelector("p")).toBeNull()
++  })
++
++  describe("on the roadmap's page", () => {
++    const renderPage = (listSnapshots: () => ListSnapshotsOutcome) => {
++      const repository = createInMemoryRoadmapRepository(
++        [draftOf("snapshot-1")],
++        {
++          [ROADMAP.id]: [
++            createTestRoadmapItem("Book GP appointments", { placement: "now" }),
++          ],
++        },
++      )
++      const snapshots = createInMemorySnapshotsRepository({
++        snapshots: [],
++        listSnapshots,
++      })
++      return renderWithProviders({
++        path: `/dhcw/roadmaps/${ROADMAP.id}`,
++        authMode: "api",
++        authState: apiConnected(SESSION),
++        repository,
++        snapshotsRepositoryFor: () => snapshots,
++      }).then(() => repository)
++    }
++
++    it.each([
++      ["another saver", [savedBy("Carys Evans", 1)], /by Carys Evans/],
++      ["no saved version", [], "No saved versions yet."],
++    ])(
++      "follows the draft the page reads again for History, from %s",
++      async (_, before, shown) => {
++        let saved = before
++        const repository = await renderPage(() => page(...saved))
++        const main = within(await screen.findByRole("main"))
++        expect(await main.findByText(shown)).toBeInTheDocument()
++
++        saved = [savedBy("Alun Price", 2)]
++        repository.coLead((roadmaps) => {
++          roadmaps.splice(0, 1, draftOf("snapshot-2"))
++        })
++        await userEvent.click(main.getByRole("button", { name: "History" }))
++        expect(await main.findByText(/by Alun Price/)).toBeInTheDocument()
++      },
++    )
++
++    it("leaves the rest of the page as it was when its read fails", async () => {
++      await renderPage(() => {
++        throw new AppError("unknown", { message: "boom" })
++      })
++      const main = within(await screen.findByRole("main"))
++      expect(
++        await main.findByRole("button", { name: "Edit Book GP appointments" }),
++      ).toBeInTheDocument()
++      expect(main.queryByRole("alert")).toBeNull()
++    })
++  })
++})
+diff --git a/apps/editor/src/features/roadmaps/components/latest-save.tsx b/apps/editor/src/features/roadmaps/components/latest-save.tsx
+new file mode 100644
+index 0000000..98b6407
+--- /dev/null
++++ b/apps/editor/src/features/roadmaps/components/latest-save.tsx
+@@ -0,0 +1,48 @@
++import { useTranslation } from "react-i18next"
++
++import type { Roadmap } from "@/domain/roadmap/roadmap"
++
++import { formatSnapshotAuthor } from "../format-snapshot-author"
++import { formatSnapshotTime } from "../format-snapshot-time"
++import { useLatestSnapshot } from "../hooks/use-latest-snapshot"
++import { SnapshotSavedLine } from "./snapshot-saved-line"
++
++const LINE_CLASSES = "text-body-xs text-muted-foreground"
++
++/**
++ * Who saved the shared draft last, and when, on a roadmap's page in API mode (STY-278).
++ * Google Sheets mode has no saved versions, so shows nothing.
++ */
++export function LatestSave({
++  roadmap,
++}: {
++  roadmap: Pick<Roadmap, "id" | "itemsLocation" | "draftStatus">
++}) {
++  const { t } = useTranslation()
++  const latest = useLatestSnapshot(roadmap)
++
++  if (latest === null) return null
++  if (latest.status !== "loaded") {
++    return (
++      <p className={LINE_CLASSES}>
++        {t(`roadmaps.latestSave.${latest.status}`)}
++      </p>
++    )
++  }
++  const { snapshot } = latest
++  if (snapshot === null) {
++    return (
++      <p className={LINE_CLASSES}>
++        {t("roadmaps.snapshots.history.noneSaved")}
++      </p>
++    )
++  }
++  return (
++    <SnapshotSavedLine
++      createdAt={snapshot.createdAt}
++      savedTime={formatSnapshotTime(snapshot.createdAt, t)}
++      author={formatSnapshotAuthor(snapshot.author, t)}
++      className={LINE_CLASSES}
++    />
++  )
++}
+diff --git a/apps/editor/src/features/roadmaps/components/roadmap-header.tsx b/apps/editor/src/features/roadmaps/components/roadmap-header.tsx
+index 6afce4f..29253a6 100644
+--- a/apps/editor/src/features/roadmaps/components/roadmap-header.tsx
++++ b/apps/editor/src/features/roadmaps/components/roadmap-header.tsx
+@@ -67,6 +67,8 @@ export interface RoadmapHeaderProps {
+    * when up to date (`3A1`), unpublished (`3A4`), read-only, or in Sheets mode.
+    */
+   publishLatestAction?: ReactNode
++  /** Who saved the shared draft last, under `PublicationStatus` in API mode (STY-278). */
++  latestSave?: ReactNode
+   /** Ref for `NotPublishedNotice`'s `Publish roadmap` button (`STY-218` D2 return focus). */
+   publishRoadmapButton?: RefObject<HTMLButtonElement | null> | undefined
+   /**
+@@ -159,8 +161,8 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
+  * actions, "Add an item" (STY-046 S1) and More (STY-052 D6); `details`, one line; the
+  * publication status slot under `access` (in Sheets mode, `NotPublishedNotice` with
+  * "Publish roadmap" while unpublished, S4; in API mode, Design `3A` — quiet published
+- * line, blue unpublished-draft-changes strip or `NotPublishedNotice`, STY-228); then
+- * the jump control.
++ * line, blue unpublished-draft-changes strip or `NotPublishedNotice`, STY-228), with
++ * who saved the draft last under it (STY-278); then the jump control.
+  *
+  * From a tablet's width the actions sit at the end of the title's row, where they stay
+  * once stuck, and the jump control is the row of placement links, the same at the top
+@@ -239,6 +241,7 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
+               hasPrivateEdits={props.hasPrivateEdits}
+               action={statusAction}
+             />
++            {props.latestSave}
+           </div>
+         )
+         return (
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.test.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.test.tsx
+index 30bb820..20fd8e8 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.test.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.test.tsx
+@@ -161,7 +161,8 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
+         [SNAP_NOV_18, { status: "loaded", snapshot: makeDetail(nov18) }],
+       ]),
+       list: (options) => {
+-        calls.push(options ?? {})
++        // The page's header reads the newest row alone (STY-278).
++        if (options?.limit !== 1) calls.push(options ?? {})
+         if (options?.beforeRevision === 15) {
+           return Promise.resolve({
+             status: "loaded",
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-saved-line.tsx b/apps/editor/src/features/roadmaps/components/snapshot-saved-line.tsx
+index 9421e4e..85c0318 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-saved-line.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-saved-line.tsx
+@@ -12,7 +12,8 @@ export interface SnapshotSavedLineProps {
+ 
+ /**
+  * Shared `"Saved on <time> by <author>"` metadata line used across API-mode publication
+- * and unpublish confirmation dialogs (`STY-218` D3, D5).
++ * and unpublish confirmation dialogs (`STY-218` D3, D5) and in the roadmap page's header
++ * (`STY-278`).
+  */
+ export function SnapshotSavedLine({
+   createdAt,
+diff --git a/apps/editor/src/features/roadmaps/hooks/snapshot-queries.test.ts b/apps/editor/src/features/roadmaps/hooks/snapshot-queries.test.ts
+index 5be946f..1c53197 100644
+--- a/apps/editor/src/features/roadmaps/hooks/snapshot-queries.test.ts
++++ b/apps/editor/src/features/roadmaps/hooks/snapshot-queries.test.ts
+@@ -68,6 +68,13 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
+     expect(isKey(allKey, keysA.detail("app", SNAP_1))).toBe(false)
+     expect(roadmapKeyScope(allKey)).toBeUndefined()
+ 
++    const latestKey = keysA.latest("app")
++    expect(isKey(latestKey, keysB.latest("app"))).toBe(false)
++    expect(isKey(latestKey, keysA.latest("other"))).toBe(false)
++    expect(latestKey.slice(0, authScopedQueryKey.length)).toEqual(
++      authScopedQueryKey,
++    )
++
+     const roadmapPrefix = keysA.roadmap("app")
+     expect(allKey.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
+     expect(publishedKey.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
+diff --git a/apps/editor/src/features/roadmaps/hooks/snapshot-queries.ts b/apps/editor/src/features/roadmaps/hooks/snapshot-queries.ts
+index a62ddb7..d02b5ac 100644
+--- a/apps/editor/src/features/roadmaps/hooks/snapshot-queries.ts
++++ b/apps/editor/src/features/roadmaps/hooks/snapshot-queries.ts
+@@ -2,6 +2,7 @@ import {
+   type InfiniteData,
+   infiniteQueryOptions,
+   type QueryClient,
++  type QueryKey,
+   queryOptions,
+ } from "@tanstack/react-query"
+ 
+@@ -41,6 +42,14 @@ export function snapshotKeysFor(
+     lists: (roadmapId: string) => [...prefix, roadmapId, "list"] as const,
+     list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
+       [...prefix, roadmapId, "list", filter] as const,
++    /** Apart from the history, so that opening the panel never reads it again. */
++    latest: (roadmapId: string) =>
++      [
++        ...authScopedQueryKey,
++        "latest-snapshot",
++        personId ?? "",
++        roadmapId,
++      ] as const,
+   }
+ }
+ 
+@@ -115,6 +124,37 @@ export function roadmapSnapshotsInfiniteQueryOptions(
+   })
+ }
+ 
++/**
++ * The newest row of a roadmap's history alone (STY-278): who saved the shared draft last,
++ * and when. A list read, since reading that snapshot by ID brings all its items.
++ */
++export function latestSnapshotQueryOptions(
++  repository: RoadmapSnapshotsRepository | null,
++  keys: SnapshotKeys,
++  roadmap: Pick<Roadmap, "id" | "itemsLocation">,
++) {
++  return queryOptions({
++    queryKey: keys.latest(roadmap.id),
++    queryFn: async ({ signal }): Promise<RoadmapSnapshotMetadata | null> => {
++      if (!repository) return null
++      try {
++        const outcome = await repository.listSnapshots(roadmap, {
++          filter: "all",
++          limit: 1,
++          signal,
++        })
++        return outcome.status === "loaded"
++          ? (outcome.page.snapshots[0] ?? null)
++          : null
++      } catch {
++        // One line of the header: its read must never hold up the page.
++        return null
++      }
++    },
++    refetchInterval: false as const,
++  })
++}
++
+ /**
+  * Looks up metadata for `snapshotId` from already-loaded snapshot detail or history
+  * pages in the query cache without issuing any network fetch (`3R2` unreadable recovery
+@@ -157,15 +197,16 @@ export function invalidateRoadmapSnapshots(
+   tenantSlug: string | null,
+   roadmapId: string,
+ ): Promise<void> {
+-  if (tenantSlug === null || personId === null) return Promise.resolve()
+-  return queryClient.invalidateQueries({
+-    queryKey: snapshotKeysFor(personId, tenantSlug).roadmap(roadmapId),
+-  })
++  return invalidateSnapshotKeys(queryClient, personId, tenantSlug, (keys) => [
++    keys.roadmap(roadmapId),
++    keys.latest(roadmapId),
++  ])
+ }
+ 
+ /**
+- * Invalidates only cached snapshot history list queries (`all` and `published`) for
+- * one roadmap without refetching an already-explicitly-refetched detail query.
++ * Invalidates only cached snapshot history list queries (`all`, `published` and
++ * `latest`) for one roadmap without refetching an already-explicitly-refetched detail
++ * query.
+  */
+ export function invalidateRoadmapSnapshotLists(
+   queryClient: QueryClient,
+@@ -173,10 +214,24 @@ export function invalidateRoadmapSnapshotLists(
+   tenantSlug: string | null,
+   roadmapId: string,
+ ): Promise<void> {
+-  if (tenantSlug === null || personId === null) return Promise.resolve()
+-  return queryClient.invalidateQueries({
+-    queryKey: snapshotKeysFor(personId, tenantSlug).lists(roadmapId),
+-  })
++  return invalidateSnapshotKeys(queryClient, personId, tenantSlug, (keys) => [
++    keys.lists(roadmapId),
++    keys.latest(roadmapId),
++  ])
++}
++
++async function invalidateSnapshotKeys(
++  queryClient: QueryClient,
++  personId: string | null,
++  tenantSlug: string | null,
++  stale: (keys: SnapshotKeys) => readonly QueryKey[],
++): Promise<void> {
++  if (tenantSlug === null || personId === null) return
++  await Promise.all(
++    stale(snapshotKeysFor(personId, tenantSlug)).map((queryKey) =>
++      queryClient.invalidateQueries({ queryKey }),
++    ),
++  )
+ }
+ 
+ /**
+diff --git a/apps/editor/src/features/roadmaps/hooks/use-latest-snapshot.ts b/apps/editor/src/features/roadmaps/hooks/use-latest-snapshot.ts
+new file mode 100644
+index 0000000..b804998
+--- /dev/null
++++ b/apps/editor/src/features/roadmaps/hooks/use-latest-snapshot.ts
+@@ -0,0 +1,60 @@
++import { useQuery } from "@tanstack/react-query"
++import { use, useEffect } from "react"
++
++import { heldApiSessionOf } from "@/domain/auth/auth-client"
++import type { Roadmap } from "@/domain/roadmap/roadmap"
++import type { RoadmapSnapshotMetadata } from "@/domain/roadmap/roadmap-snapshot"
++import { useAuth } from "@/features/auth/use-auth"
++
++import { RoadmapScopeContext } from "../roadmap-scope"
++import { useSnapshotsRepository } from "../snapshots-repository-context"
++import { latestSnapshotQueryOptions, snapshotKeysFor } from "./snapshot-queries"
++
++export type LatestSnapshot =
++  | { readonly status: "loading" }
++  /** `null` when the roadmap has no saved version. */
++  | {
++      readonly status: "loaded"
++      readonly snapshot: RoadmapSnapshotMetadata | null
++    }
++  | { readonly status: "unavailable" }
++
++/**
++ * A roadmap's newest saved version (STY-278), or `null` in Google Sheets mode, which has
++ * none. It is read again when `roadmap` names another latest version, however the page came
++ * to read that (D3).
++ */
++export function useLatestSnapshot(
++  roadmap: Pick<Roadmap, "id" | "itemsLocation" | "draftStatus">,
++): LatestSnapshot | null {
++  const tenantSlug = use(RoadmapScopeContext)
++  const repository = useSnapshotsRepository(tenantSlug)
++  const { state } = useAuth()
++  const personId = heldApiSessionOf(state)?.personId ?? null
++  const connected = state.status === "connected"
++  const query = useQuery({
++    ...latestSnapshotQueryOptions(
++      repository,
++      snapshotKeysFor(personId, tenantSlug),
++      roadmap,
++    ),
++    enabled: connected && repository !== null && personId !== null,
++  })
++
++  const snapshot = query.data
++
++  const newestId = roadmap.draftStatus?.latestSnapshotId
++  // Once for each version the list names, since this read may be ahead of it.
++  const differs =
++    snapshot !== undefined &&
++    newestId !== undefined &&
++    snapshot?.id !== newestId
++  const { refetch } = query
++  useEffect(() => {
++    if (connected && differs) void refetch()
++  }, [connected, differs, newestId, refetch])
++
++  if (repository === null) return null
++  if (snapshot !== undefined) return { status: "loaded", snapshot }
++  return { status: query.isFetching ? "loading" : "unavailable" }
++}
+diff --git a/apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx b/apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx
+index fa97fe5..35360bb 100644
+--- a/apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx
++++ b/apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx
+@@ -18,6 +18,7 @@ import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
+ import { AssignedLeads } from "../components/assigned-leads"
+ import { AssignedLeadsPanel } from "../components/assigned-leads-panel"
+ import { ItemsViewSwitch } from "../components/items-view-switch"
++import { LatestSave } from "../components/latest-save"
+ import { LeftRoadmapNotice } from "../components/left-roadmap-notice"
+ import { MatchListsAction } from "../components/match-lists-action"
+ import { RoadmapHeader } from "../components/roadmap-header"
+@@ -380,6 +381,7 @@ function RoadmapView({
+             historyAction={publicationControls.historyAction}
+             publishLatestAction={publicationControls.publishLatestAction}
+             publishRoadmapButton={publicationControls.publishRoadmapButtonRef}
++            latestSave={<LatestSave roadmap={roadmap} />}
+             assignedLeads={
+               leads.canManageLeads
+                 ? { count: leads.leads?.length, onShow: showLeads }
+diff --git a/apps/editor/src/i18n/locales/cy.ts b/apps/editor/src/i18n/locales/cy.ts
+index b30ec26..4c6155f 100644
+--- a/apps/editor/src/i18n/locales/cy.ts
++++ b/apps/editor/src/i18n/locales/cy.ts
+@@ -2091,6 +2091,10 @@ export const cy = {
+           "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
+       },
+     },
++    latestSave: {
++      loading: "Wrthi'n gwirio pwy wnaeth gadw hwn ddiwethaf…",
++      unavailable: "Doedd dim modd gwirio pwy wnaeth gadw hwn ddiwethaf.",
++    },
+     publication: {
+       savedOnBy: "Cadwyd ar <time /> gan {{author}}",
+       savedByOnly: "Cadwyd gan {{author}}",
+diff --git a/apps/editor/src/i18n/locales/en.ts b/apps/editor/src/i18n/locales/en.ts
+index d264f77..4e9e975 100644
+--- a/apps/editor/src/i18n/locales/en.ts
++++ b/apps/editor/src/i18n/locales/en.ts
+@@ -2217,6 +2217,11 @@ export const en = {
+           "You can't publish this roadmap. Ask an admin if you need permission to publish.",
+       },
+     },
++    /** In place of who saved a roadmap last, in its page's header (STY-278). */
++    latestSave: {
++      loading: "Checking who saved this last…",
++      unavailable: "We couldn't check who saved this last.",
++    },
+     /** Strings shared across API-mode publication and unpublish confirmation and recovery (STY-218 D3, D5, D7). */
+     publication: {
+       savedOnBy: "Saved on <time /> by {{author}}",
+diff --git a/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/README.md b/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/README.md
+new file mode 100644
+index 0000000..fb9cc72
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/README.md
+@@ -0,0 +1,40 @@
++# EPC-032: Seeing who saved a roadmap last — the page doesn't say
++
++- **Status**: Done — one story, grilled by the owner on 2026-12-14, delivered
++- **Binding ADRs**: ADR-002, ADR-008, ADR-015
++
++## Summary
++
++Several leads can share a roadmap's draft. In API mode the roadmap's page says whether that
++draft is ahead of what is public, but not who saved it last, or when, so a lead back from a
++week away opens **History** to find out. This epic puts it in the page's header. Google
++Sheets mode has no saved versions, and stays as it is.
++
++## Findings
++
++Audited on `main` on 2026-12-14.
++
++### F1 — The last save shows only in the history panel
++
++`RoadmapSnapshotMetadata` holds each version's time and author, which `SnapshotHistoryRow`
++shows once **History** is opened. The list of roadmaps gives `draftStatus.latestSnapshotId`
++and nothing more about that version.
++
++## Design
++
++1. The header says who saved last, and when, in the words the publication dialogs already
++   use (F1; STY-278 S1).
++2. It reads one row of the history, as reading a version by its ID brings all its items
++   (STY-278 D2).
++
++## Sequencing
++
++One story, no prerequisite.
++
++## Out of scope
++
++- Telling a lead of a save while the page is open (`STY-191`).
++
++## Related
++
++- [Product Lead](../../personas/product-lead.md): shares a draft with other leads
+diff --git a/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/STY-278-see-who-saved-a-roadmap-last-on-its-page.md b/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/STY-278-see-who-saved-a-roadmap-last-on-its-page.md
+new file mode 100644
+index 0000000..ac4dfaf
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-032-seeing-who-saved-a-roadmap-last/STY-278-see-who-saved-a-roadmap-last-on-its-page.md
+@@ -0,0 +1,76 @@
++# STY-278: See who saved a roadmap last on its page
++
++- **Status**: Done — the page's header says who saved the shared draft last, and when
++- **Type**: Feature
++- **Area**: Features/UI + i18n (en + cy)
++- **Epic**: [EPC-032-seeing-who-saved-a-roadmap-last](README.md)
++- **Depends on**: none
++- **Binding ADRs**: ADR-002, ADR-008, ADR-015
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++In API mode a roadmap's page says who saved its shared draft last, and when, under its
++publication status: "Saved on 18 November 2026, 14:20 by Carys Evans". Whoever may open the
++roadmap sees it, as they already may see its version history.
++
++## Acceptance criteria
++
++### S1: The page says who saved last
++
++**Given** a roadmap with saved versions, in API mode
++**When** a member opens its page
++**Then** the header says when its newest version was saved, and by whom.
++
++### S2: It keeps up
++
++**Given** that line on the page
++**When** the member saves the draft, or uses Refresh after a co-lead has
++**Then** the line names the new save.
++
++### S3: It says when it couldn't check
++
++**Given** the read of the newest version fails
++**When** the page shows
++**Then** the header says that it couldn't check who saved last
++**And** it never says that the roadmap has no saved version, which it says only of one that
++has none
++**And** the rest of the page works as before.
++
++### S4: Google Sheets mode is unchanged
++
++**Given** the editor in Google Sheets mode
++**When** a roadmap's page shows
++**Then** the header has no such line.
++
++## Decisions
++
++- **D1** (owner, 2026-12-14, grilling Q1): should the page say what the save changed? → No:
++  who and when are enough to know whom to ask, and **History** has the save's note.
++- **D2** (agent, 2026-12-15): read the history's newest row, not the version by its ID. The
++  ID is in the list of roadmaps, but that read brings every item of the version.
++- **D3** (agent, 2026-12-15): read it again whenever that list names another version than the
++  line shows, since a save and Refresh are not all that read the draft afresh: so do opening
++  the page, **History** and **Load latest**. Until the answer comes, the line stays.
++
++## Out of scope
++
++- Hearing of a co-lead's save while the page is open, which `STY-191` takes.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                                                                                                             |
++| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| S1       | `latest-save.test.tsx`, on the page too                                                                                                                             |
++| S1       | observed run: the line wraps inside the header at 320 px wide, in both languages                                                                                    |
++| S2       | `latest-save.test.tsx`, on a save's invalidation, which Refresh shares, and on the page once History has the list read again; `snapshot-queries.test.ts` on the key |
++| S3       | `latest-save.test.tsx`: a first read and a later one that fail, and the rest of the page                                                                            |
++| S4       | `latest-save.test.tsx`                                                                                                                                              |
++
++The before and after images are for the PR.
+diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
+index a0d7b7f..0e1deee 100644
+--- a/docs/backlog/_archive/README.md
++++ b/docs/backlog/_archive/README.md
+@@ -81,3 +81,5 @@ holds the closed stories of a live epic.
+   and Account page
+ - [EPC-029 Public site DHCW design tokens](EPC-029-public-site-dhcw-design-tokens/):
+   shared public tokens and the cross-app exception register
++- [EPC-032 Seeing who saved a roadmap last](EPC-032-seeing-who-saved-a-roadmap-last/):
++  a roadmap's page in API mode says who saved its shared draft last, and when
+diff --git a/docs/backlog/chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md b/docs/backlog/chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md
+index 9ad1e74..fdcb790 100644
+--- a/docs/backlog/chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md
++++ b/docs/backlog/chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md
+@@ -40,9 +40,9 @@ rg -n 'multiline:\s*false' apps/editor/src/features/roadmaps/
+ ## Open questions
+ 
+ - **Q1 (`RoadmapHeaderProps`, from [CHO-126](../_archive/chores/CHO-126-deepen-roadmap-detail-page-and-header.md))**: Should `RoadmapHeaderProps` group its publication-status props and header-action props into cohesive `publication` and `actions` objects?
+-  _Example:_ Today `roadmap-detail-page.tsx` passes `22` flat props to `<RoadmapHeader>`, including `6` publication props (`publishedState`, `hasPrivateEdits`, `publicationActions`, `historyAction`, `publishLatestAction`, `publishRoadmapButton`) and `7` action props. The header renders the details directly and passes `header={props}` to its private controls.
++  _Example:_ Today `roadmap-detail-page.tsx` passes `23` flat props to `<RoadmapHeader>`, including `6` publication props (`publishedState`, `hasPrivateEdits`, `publicationActions`, `historyAction`, `publishLatestAction`, `publishRoadmapButton`) and `7` action props. The header renders the details directly and passes `header={props}` to its private controls.
+   - (a) Group related props into `publication` and `actions` objects (recommended). This would let `useRoadmapPublicationControls` return the publication group directly and simplify the call in `roadmap-detail-page.tsx`. The page and `roadmap-header.test.tsx` would both need updating.
+-  - (b) Keep the `22` flat props. Both callers stay unchanged and the header already shares its prop type with the controls.
++  - (b) Keep the `23` flat props. Both callers stay unchanged and the header already shares its prop type with the controls.
+ 
+ - **Q2 (`EditFormField<F>`, from [CHO-128](../_archive/chores/CHO-128-refactor-item-editing-and-form-field-modules.md))**: Should `EditFormField<F>` become a discriminated union by `kind` instead of a flat interface of optional mode flags?
+   _Example:_ Today `item-form.tsx`, `edit-roadmap-form.tsx` and `use-roadmap-choices.tsx` write `multiline: false` on choice, date, tag and details fields and rely on `EditFormFieldRow`'s `if` chain order (`fixed` → `options && many` → `tags` → `details` → `options` → `date` → text) to interpret mutually-exclusive flags.

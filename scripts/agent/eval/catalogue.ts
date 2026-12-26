@@ -13,8 +13,11 @@ interface Found {
   scenario: Scenario
 }
 
-/** Every scenario on disk, in order of set and name. */
-export async function catalogue(): Promise<readonly Found[]> {
+let found: Promise<readonly Found[]> | undefined
+/** Every scenario on disk, in order of set and name. Read once, since a run may wait hours while they are edited. */
+export const catalogue = () => (found ??= read())
+
+async function read(): Promise<readonly Found[]> {
   const root = join(import.meta.dirname, "scenarios")
   const files = globSync("*/*/scenario.ts", { cwd: root }).sort()
   return Promise.all(

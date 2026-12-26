@@ -9,7 +9,7 @@ import { drift, rebuildT3Text } from "./t3-text.ts"
 const home = vi.hoisted(
   () => (process.env.HOME = `/tmp/home-${String(process.pid)}`),
 )
-const tool = (name: string, properties: object, required: string[]) => ({
+const tool = (name: string, properties?: object, required?: string[]) => ({
   name: `mcp__t3-code__${name}`,
   description: "What it does.",
   input_schema: { type: "object", properties, required },
@@ -24,6 +24,8 @@ const attachments = [
     systemPrompt: ["Other words.", { text: "## T3 Code orchestration\nWait." }],
   },
   { type: "deferred_tools_record", entries: [tool("task_cancel", task, [])] },
+  // It takes nothing, so it lists no properties.
+  { type: "deferred_tools_record", entries: [tool("t3_worktree_status")] },
 ]
 
 beforeAll(() => {
@@ -46,6 +48,7 @@ it("rebuilds T3's words from what sessions kept, the latest last", () => {
   expect(JSON.parse(tools)).toMatchObject([
     { name: "task_status", inputSchema: { required: ["taskId"] } },
     { name: "task_cancel" },
+    { name: "t3_worktree_status" },
   ])
   expect(readFileSync(t3Text("instructions.md"), "utf8")).toMatch(/^## T3 Code/)
 })

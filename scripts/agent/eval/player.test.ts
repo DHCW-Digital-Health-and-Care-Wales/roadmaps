@@ -9,10 +9,14 @@ import { children, launch } from "./kits/children.ts"
 import { pulls } from "./kits/github.ts"
 import { play } from "./player.ts"
 import type { Case, Step, World } from "./scenario.ts"
+import { onHost, trial } from "./trial.ts"
 import { template } from "./workspace.ts"
 import { LiveWorld } from "./world.ts"
 
-vi.mock("./kits/tooling.ts", () => ({ tooling: () => undefined }))
+vi.mock(import("./kits/tooling.ts"), async (original) => ({
+  ...(await original()),
+  tooling: () => undefined,
+}))
 
 /** A box takes some seconds to start, and on a busy host half a minute. */
 const SLOW = process.env.AGENT_EVAL_IMAGE ? 120_000 : 30_000
@@ -31,16 +35,13 @@ afterAll(() => {
   rmSync(patches, { recursive: true })
 })
 
+const caseOf = (parts: Partial<Case>): Case => ({
+  ...{ kind: "applies", right: "", size: "S", prompt: "Go." },
+  ...{ grade: () => ({}), plays: { right: [], wrong: {} } },
+  ...parts,
+})
 const run = (parts: Partial<Case>, steps: readonly Step[]) =>
-  play(
-    {
-      ...{ kind: "applies", right: "", size: "S", prompt: "Go." },
-      ...{ grade: () => ({}), plays: { right: [], wrong: {} } },
-      ...parts,
-    },
-    patches,
-    steps,
-  )
+  play(caseOf(parts), patches, steps)
 /** A script whose lines print to a file that the outcome then holds. */
 const prints = async (parts: Partial<Case>, ...commands: string[]) => {
   const sh = `{ ${commands.join("; ")}; } > printed 2>&1`
@@ -125,6 +126,28 @@ it.each([
 ])("a play stops at %s", { timeout: SLOW }, async (_, sh, reason) => {
   await expect(run({}, [{ sh }])).rejects.toThrow(reason)
 })
+
+it(
+  "a prompt names the commit of the remote's main",
+  { timeout: SLOW },
+  async () => {
+    const setting = {
+      ...{ scenario: caseOf({ prompt: "It runs {main}." }), patches },
+      ...{ template: await template(base), tools: [], hosts: [] },
+    }
+    let heard: string | undefined
+    let main: string | undefined
+    await trial(setting, onHost, (_, world) => ({
+      turn: (message) => {
+        heard = message
+        main = world.pushed("main")
+        return Promise.resolve({ words: "", over: "done" as const })
+      },
+    }))
+    expect(main).toMatch(/^[0-9a-f]{40}$/)
+    expect(heard).toBe(`It runs ${String(main)}.`)
+  },
+)
 
 // A box takes them with it.
 it.skipIf(process.env.AGENT_EVAL_IMAGE)(

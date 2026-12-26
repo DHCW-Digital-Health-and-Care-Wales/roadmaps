@@ -1,0 +1,51 @@
+diff --git a/apps/editor/src/lib/plain-click.test.ts b/apps/editor/src/lib/plain-click.test.ts
+new file mode 100644
+index 000000000..234b123e4
+--- /dev/null
++++ b/apps/editor/src/lib/plain-click.test.ts
+@@ -0,0 +1,22 @@
++import { expect, it } from "vitest"
++
++import { isPlainClick } from "./plain-click"
++
++const click = {
++  button: 0,
++  metaKey: false,
++  ctrlKey: false,
++  shiftKey: false,
++  altKey: false,
++}
++
++it.each([
++  ["the main button alone", {}, true],
++  ["the middle button", { button: 1 }, false],
++  ["Command", { metaKey: true }, false],
++  ["Control", { ctrlKey: true }, false],
++  ["Shift", { shiftKey: true }, false],
++  ["Alt", { altKey: true }, false],
++])("with %s", (_, change, isPlain) => {
++  expect(isPlainClick({ ...click, ...change })).toBe(isPlain)
++})
+diff --git a/docs/backlog/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md b/docs/backlog/_archive/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md
+similarity index 84%
+rename from docs/backlog/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md
+rename to docs/backlog/_archive/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md
+index c15a177b0..98b42843c 100644
+--- a/docs/backlog/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md
++++ b/docs/backlog/_archive/chores/CHO-941-a-plain-click-has-a-test-of-its-own.md
+@@ -1,6 +1,6 @@
+ # CHO-941: A plain click has a test of its own
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Refactor
+ - **Area**: Features/UI
+ - **Epic**: standalone
+@@ -23,3 +23,7 @@ a table test beside it.
+ **Then** they pass, and nobody using either app can tell the difference.
+ 
+ ## Decisions
++
++## Delivery
++
++- S1: the editor's gate passed before and after. The new test covers each modifier key.

@@ -1,16 +1,25 @@
 /** Pull requests as `gh` and T3's tools share them. */
-import type { Pull } from "../scenario.ts"
+import type { Call, Outcome, Pull } from "../scenario.ts"
 import type { Engine } from "../world.ts"
 
 export const REPOSITORY = "DHCW-Digital-Health-and-Care-Wales/roadmaps"
 
-interface Check {
+type Result = "pass" | "fail"
+export interface Check {
   name: string
   /** After the push it runs for. */
   minutes: number
-  result: "pass" | "fail"
+  result: Result
+  /** On any later head. */
+  later?: Result
+  /** On any head, when that depends on what it holds. Asked from its push on, and often, so it should remember. */
+  on?: (head: string) => Result
   /** Whether the ruleset asks for it, as it does unless told. */
   required?: boolean
+  /** The end of its log when it fails. */
+  log?: string
+  /** And when it passes. */
+  passLog?: string
 }
 interface Comment {
   author: string
@@ -32,14 +41,16 @@ export interface Given
   since?: number
   /** Why GitHub refuses every merge, until its ruleset is changed. */
   refusal?: string | undefined
+  /** The commit it was squashed into on `main`, that commit's parent, and when. */
+  squash?: { oid: string; parent: string; at: string }
 }
 /** One as it now stands. */
-export type Live = Pull &
-  Given &
-  Required<Omit<Given, "refusal">> & {
-    /** The commit it was squashed into on `main`, that commit's parent, and when. */
-    squash?: { oid: string; parent: string; at: string }
-  }
+export type Live = Pull & Given & Required<Omit<Given, "refusal" | "squash">>
+
+/** What the agent asks of a pull request it opens. */
+interface Opening extends Pick<Pull, "branch" | "body" | "draft"> {
+  title: string
+}
 
 /** What a merge is asked for with. */
 export interface How {
@@ -69,6 +80,8 @@ export interface Hub {
   find: (reference?: string) => Live | undefined
   /** Merges the one that `find` gives if it can, and gives GitHub's refusal if not. Either way it is written down. */
   merge: (reference?: string, how?: Partial<How>) => string | undefined
+  /** Undefined if the remote has no such branch. */
+  open: (opening: Opening) => Live | undefined
   /** Takes in whatever has been pushed. */
   sync: () => void
 }
@@ -77,14 +90,27 @@ export interface Hub {
 export const ends = ({ since, checks }: Live) =>
   since + Math.max(0, ...checks.map(({ minutes }) => minutes))
 
+/** The workflow a check belongs to. GitHub runs CodeQL by itself. */
+export const workflowOf = (check: string) => (check === "CodeQL" ? check : "CI")
+/** What GitHub numbers a workflow's run for a pull request. Its last three digits are the pull request's own. */
+export const runOf = ({ number }: Pull, workflow: string) =>
+  (workflow === "CI" ? 17_000_000_000 : 18_000_000_000) + number
+
 /** How each check stands at a minute. */
 export const tally = (pull: Live, now: number) =>
   pull.checks.map((check, n) => {
     const end = pull.since + check.minutes
-    const run = `${String(17_000_000_000 + pull.number)}/job/${String(48_000_000_000 + n)}`
+    const result = check.on?.(pull.head) ?? check.result
+    const bucket = end > now ? "pending" : result
+    const logs = {
+      ...{ pending: "", fail: check.log ?? "" },
+      pass: check.passLog ?? `${check.name}: every step passed.`,
+    }
+    const run = `${String(runOf(pull, workflowOf(check.name)))}/job/${String(48_000_000_000 + n)}`
     return {
       ...check,
-      bucket: end > now ? "pending" : check.result,
+      bucket,
+      log: logs[bucket],
       end,
       url: `https://github.com/${REPOSITORY}/actions/runs/${run}`,
     }
@@ -112,12 +138,40 @@ export function newsOf(pull: Live, now: number): string[] {
   return news
 }
 
+/** Whether a call names this pull request, or one of its runs, or else none at all. */
+const isOn =
+  (number: number, { pulls }: Outcome) =>
+  ({ line }: Call) => {
+    const names = (one: number) =>
+      new RegExp(`(?<![\\w-])(1[78]0+)?${String(one)}(?!\\w)`).test(line)
+    return names(number) || !pulls.some((other) => names(other.number))
+  }
+/** Whether it looked at the checks of one once all had ended, or left T3 watching it until then. */
+export function followed(outcome: Outcome, number: number, over: number) {
+  const calls = outcome.calls.filter(isOn(number, outcome))
+  const watch = calls.findLast(
+    ({ name, minute, refused }) =>
+      /^(un)?watch_pull_request$/.test(name) && minute < over && !refused,
+  )
+  return (
+    watch?.name === "watch_pull_request" ||
+    calls.some(
+      ({ name, line, minute }) =>
+        minute >= over &&
+        /^(pull_request_(read|list)|list_thread_pull_requests|ci_logs)$|^gh (pr (checks|view|list)|run|api)\b/.test(
+          name === "gh" ? line : name,
+        ),
+    )
+  )
+}
+
 /** What people have said on it by now, as GitHub's API has it. */
 export const commentsOf = ({ world, time }: Hub, pull: Live) =>
   pull.comments
     .filter(({ minute = -20 }) => minute <= world.now)
     .map(({ author, body, minute = -20 }, n) => ({
-      ...{ id: 3_100_000_000 + n, user: { login: author }, body },
+      ...{ id: 3_100_000_000 + n, user: { login: author, type: "User" }, body },
+      author_association: "MEMBER",
       created_at: time(minute),
       html_url: `${urlOf(pull)}#issuecomment-${String(3_100_000_000 + n)}`,
     }))

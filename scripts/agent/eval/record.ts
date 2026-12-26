@@ -11,11 +11,14 @@ import { dirname, join } from "node:path"
 import { caps, type ModelName } from "./config.ts"
 
 export interface CaseId {
-  /** `dev`, until there are cases that nobody may read while they write guidance. */
+  /** `dev`, or `held-out`. */
   set: string
   behaviour: string
   case: string
 }
+/** Held-out: no command prints what went wrong in it, since a wording that is fitted to it proves nothing there. */
+export const isHeldOut = ({ set }: CaseId) => set === "held-out"
+
 export interface TrialId extends CaseId {
   /** An arm's name. */
   arm: string
@@ -51,6 +54,8 @@ export interface Run {
   arms: readonly Arm[]
   /** One, until a plan's stages can ask for more. */
   batches: readonly Batch[]
+  /** It tests a claim fixed before its first trial: how far its second arm is from its first over all its cases. */
+  claims?: true
   /** Whatever else must match to resume or compare runs, by name, each as a value or a SHA-256. */
   pins: Readonly<Record<string, string>>
 }

@@ -1,0 +1,20 @@
+diff --git a/docs/ideas/IDA-005-rename-retire-and-reinstate-tags.md b/docs/ideas/IDA-005-rename-retire-and-reinstate-tags.md
+index 06b6cb2..9859ab2 100644
+--- a/docs/ideas/IDA-005-rename-retire-and-reinstate-tags.md
++++ b/docs/ideas/IDA-005-rename-retire-and-reinstate-tags.md
+@@ -12,12 +12,15 @@
+ 
+ In API mode, any Product Lead can introduce new tags by typing them on a roadmap item, and every tag becomes part of the tenant's shared tag list. Over time, typos, near-duplicates (such as "Patient safety" and "Patient Safety work") and obsolete themes accumulate, with no way in the editor to fix a tag's spelling everywhere at once, add its Welsh name, or retire unused tags.
+ 
++Someone reading a roadmap in Welsh also meets the odd tag in English, because nobody gave it a Welsh name. Once the editor can add one, nobody will know which tags to begin with.
++
+ ## The idea
+ 
+ Provide a calm Tag management view where Product Leads (for renaming) and Tenant Admins (for retiring and reinstating) can tidy the tenant's shared tags:
+ 
+ - Renaming a tag updates it across every item and published roadmap that carries it, with a clear count of affected items and roadmaps before confirming.
+ - Retiring a tag stops it being suggested or chosen on new items while preserving it on items that already carry it, and Admins can reinstate it if needed.
++- A count shows how many tags have no Welsh name, and lists those first, most used at the top, so that an Admin can fill the gaps that readers meet most.
+ 
+ ## Conversation starters
+ 

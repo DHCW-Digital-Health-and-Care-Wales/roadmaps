@@ -1,0 +1,645 @@
+diff --git a/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-cy-desktop.aria.yml b/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-cy-desktop.aria.yml
+index c7fa08b..869e7f2 100644
+--- a/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-cy-desktop.aria.yml
++++ b/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-cy-desktop.aria.yml
+@@ -24,7 +24,7 @@
+             - /url: "#category-gp-community-services"
+   - search "Chwilio trywyddion":
+     - text: Dod o hyd i gynnyrch
+-    - paragraph: Chwilio yn ôl enw, teulu cynnyrch neu ddisgrifiad
++    - paragraph: Chwilio yn ôl enw, teulu cynnyrch, disgrifiad neu dag
+     - searchbox "Dod o hyd i gynnyrch"
+     - group: Hidlo yn ôl sefydliad
+     - status: 2 drywydd
+diff --git a/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-desktop.aria.yml b/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-desktop.aria.yml
+index bbf8b32..e8cd077 100644
+--- a/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-desktop.aria.yml
++++ b/apps/public-site/e2e/__snapshots__/structure.spec.ts/landing-desktop.aria.yml
+@@ -24,7 +24,7 @@
+             - /url: "#category-gp-community-services"
+   - search "Search roadmaps":
+     - text: Find a product
+-    - paragraph: Search by name, product family or description
++    - paragraph: Search by name, product family, description or tag
+     - searchbox "Find a product"
+     - group: Filter by organisation
+     - status: 2 roadmaps
+diff --git a/apps/public-site/src/components/category-section.tsx b/apps/public-site/src/components/category-section.tsx
+index cf70436..13c1b5a 100644
+--- a/apps/public-site/src/components/category-section.tsx
++++ b/apps/public-site/src/components/category-section.tsx
+@@ -15,9 +15,11 @@ import pageClasses from "./page.module.css"
+ /** One category's heading and roadmap cards. */
+ export function CategorySection({
+   group: { category, roadmaps },
++  query,
+   filter,
+ }: {
+   group: CategoryGroup
++  query: string
+   filter: OrgFilter
+ }) {
+   const strings = useStrings()
+@@ -44,7 +46,12 @@ export function CategorySection({
+       </div>
+       <ul className={categoryClasses.grid}>
+         {roadmaps.map((roadmap) => (
+-          <ProductCard key={roadmap.slug} roadmap={roadmap} filter={filter} />
++          <ProductCard
++            key={roadmap.slug}
++            roadmap={roadmap}
++            query={query}
++            filter={filter}
++          />
+         ))}
+       </ul>
+     </section>
+diff --git a/apps/public-site/src/components/product-card.module.css b/apps/public-site/src/components/product-card.module.css
+index 5b2db5a..cb70a54 100644
+--- a/apps/public-site/src/components/product-card.module.css
++++ b/apps/public-site/src/components/product-card.module.css
+@@ -72,6 +72,19 @@
+     overflow: hidden;
+   }
+ 
++  .tags {
++    display: flex;
++    gap: 0.375rem;
++    margin-top: var(--spacing-detail);
++    font: var(--type-meta);
++    color: var(--color-secondary);
++
++    svg {
++      flex-shrink: 0;
++      margin-top: 3px;
++    }
++  }
++
+   .counts {
+     /* Align the counts and link across each row. */
+     margin-top: auto;
+diff --git a/apps/public-site/src/components/product-card.tsx b/apps/public-site/src/components/product-card.tsx
+index 6acb498..ce36bdd 100644
+--- a/apps/public-site/src/components/product-card.tsx
++++ b/apps/public-site/src/components/product-card.tsx
+@@ -1,11 +1,12 @@
+-import { ArrowRight, Building2 } from "lucide-react"
+-import { useLanguage, useStrings } from "../i18n"
++import { ArrowRight, Building2, Tag } from "lucide-react"
++import { localise, useLanguage, useStrings } from "../i18n"
+ import { HORIZON_IDS, type Roadmap, type OrgFilter } from "../lib/types"
+ import {
+   countItems,
+   filterItems,
+   formatDate,
+   roadmapSummary,
++  tagsFound,
+ } from "../lib/roadmap-helpers"
+ import { onNavigate, pathFor, withOrgFilter } from "../lib/router"
+ import { FamilyLabel } from "./family-label"
+@@ -15,13 +16,16 @@ import metadataClasses from "./roadmap-metadata.module.css"
+ 
+ /**
+  * A landing page card linking to a roadmap. While filtered, it says how many
+- * items are for the organisation and counts only those.
++ * items are for the organisation and counts only those. While searching, it names
++ * the tags the search found, which nothing else on the card shows.
+  */
+ export function ProductCard({
+   roadmap,
++  query,
+   filter,
+ }: {
+   roadmap: Roadmap
++  query: string
+   filter: OrgFilter
+ }) {
+   const { lang } = useLanguage()
+@@ -29,6 +33,7 @@ export function ProductCard({
+   const href = withOrgFilter(pathFor(lang, roadmap.slug), filter)
+   const { meta } = roadmap
+   const summary = roadmapSummary(meta)
++  const tags = tagsFound(roadmap, query, lang, filter)
+   const headingId = `product-${roadmap.slug}`
+ 
+   return (
+@@ -77,6 +82,17 @@ export function ProductCard({
+           {summary ? <ContentText value={summary} /> : strings.roadmap.intro}
+         </p>
+ 
++        {tags.length > 0 ? (
++          <p className={cardClasses.tags}>
++            <Tag aria-hidden="true" />
++            <span>
++              {strings.landing.tagsFound({
++                tags: tags.map((tag) => localise(tag, lang)).join(", "),
++              })}
++            </span>
++          </p>
++        ) : null}
++
+         <div className={cardClasses.counts}>
+           {filter.org ? (
+             <p className={cardClasses.organisation}>
+diff --git a/apps/public-site/src/i18n/locales/cy.ts b/apps/public-site/src/i18n/locales/cy.ts
+index aa7ffd1..21510ea 100644
+--- a/apps/public-site/src/i18n/locales/cy.ts
++++ b/apps/public-site/src/i18n/locales/cy.ts
+@@ -88,7 +88,7 @@ export const cy = {
+     browseCategories: "Pori yn ôl categori",
+     search: "Chwilio trywyddion",
+     findProduct: "Dod o hyd i gynnyrch",
+-    findProductHint: "Chwilio yn ôl enw, teulu cynnyrch neu ddisgrifiad",
++    findProductHint: "Chwilio yn ôl enw, teulu cynnyrch, disgrifiad neu dag",
+     // Welsh uses the singular noun after a number, mutated after 2, 3 and 6.
+     roadmapCount: plural("cy", {
+       zero: (count) => `${count} trywydd`,
+@@ -123,6 +123,7 @@ export const cy = {
+     countOf: ({ shown, total }) => `${shown} o ${total}`,
+     itemsFor: ({ organisation }) => sentence("eitem ar gyfer ", organisation),
+     updated: ({ date }) => sentence("Diweddarwyd ", date),
++    tagsFound: ({ tags }) => `Tagiau: ${tags}`,
+     viewRoadmap: "Gweld y trywydd",
+   },
+   filter: {
+diff --git a/apps/public-site/src/i18n/locales/en.ts b/apps/public-site/src/i18n/locales/en.ts
+index 225209f..efede74 100644
+--- a/apps/public-site/src/i18n/locales/en.ts
++++ b/apps/public-site/src/i18n/locales/en.ts
+@@ -91,7 +91,7 @@ export const en = {
+     browseCategories: "Browse by category",
+     search: "Search roadmaps",
+     findProduct: "Find a product",
+-    findProductHint: "Search by name, product family or description",
++    findProductHint: "Search by name, product family, description or tag",
+     roadmapCount: plural("en", {
+       one: (count) => `${count} roadmap`,
+       other: (count) => `${count} roadmaps`,
+@@ -138,6 +138,8 @@ export const en = {
+     itemsFor: ({ organisation }: { organisation: ReactNode }) =>
+       sentence("items for ", organisation),
+     updated: ({ date }: { date: ReactNode }) => sentence("Updated ", date),
++    // The tags a search found, on a product card.
++    tagsFound: ({ tags }: { tags: string }) => `Tags: ${tags}`,
+     viewRoadmap: "View roadmap",
+   },
+   filter: {
+diff --git a/apps/public-site/src/lib/roadmap-helpers.test.ts b/apps/public-site/src/lib/roadmap-helpers.test.ts
+index 8aae6d6..9c1ef50 100644
+--- a/apps/public-site/src/lib/roadmap-helpers.test.ts
++++ b/apps/public-site/src/lib/roadmap-helpers.test.ts
+@@ -1,13 +1,14 @@
+ import { createElement, Fragment, type ReactNode } from "react"
+ import { renderToStaticMarkup } from "react-dom/server"
+ import { describe, expect, it } from "vitest"
+-import { catalogues } from "../i18n"
++import { catalogues, type Language } from "../i18n"
+ import {
+   countInParentheses,
+   countItems,
+   emptyText,
+   filterGroups,
+   filterItems,
++  filterRoadmaps,
+   formatDate,
+   groupByCategory,
+   isExpandable,
+@@ -19,6 +20,7 @@ import {
+   placementHeadingId,
+   roadmapGroups,
+   roadmapsStatus,
++  tagsFound,
+   titleWithFamily,
+   categoryTiles,
+ } from "./roadmap-helpers"
+@@ -525,6 +527,87 @@ describe("matchesSearch", () => {
+   })
+ })
+ 
++describe("search by tag (STY-278)", () => {
++  const card = (
++    tags: string[],
++    organisations?: string[],
++    cy: string[] = [],
++  ) => ({
++    title: loc("Card"),
++    description: loc(""),
++    tags: tags.map((tag, i) => ({ en: tag, cy: cy[i] ?? "" })),
++    organisations,
++  })
++  const tagged: Roadmap = {
++    ...roadmap("p", null, { en: "Pharmacy", cy: "Fferylliaeth" }),
++    items: {
++      now: [card(["Prescriptions", "Sign-in"], ["cavuhb"], ["Presgripsiynau"])],
++      next: [card(["Prescriptions", "Allergies"], ["bcuhb"])],
++      later: [],
++      "recently-delivered": [card(["Repeat prescriptions"], ["national"])],
++      "delivered-this-year": [],
++      "not-doing": [card(["Vaccines"])],
++    },
++  }
++  const search = (query: string, lang: Language, filter?: OrgFilter) => ({
++    found: filterRoadmaps([tagged], query, lang, filter).length > 0,
++    tags: tagsFound(tagged, query, lang, filter).map((tag) => tag.en),
++  })
++
++  it("finds a roadmap by a tag in any section, or by its title and a tag together", () => {
++    expect(search("VACC", "en")).toEqual({ found: true, tags: ["Vaccines"] })
++    expect(search("pharmacy sign-in", "en")).toEqual({
++      found: true,
++      tags: ["Sign-in"],
++    })
++    expect(search("pharmacy dentist", "en").found).toBe(false)
++  })
++
++  it("names each tag found once, and none for a blank search", () => {
++    expect(search("prescriptions", "en").tags).toEqual([
++      "Prescriptions",
++      "Repeat prescriptions",
++    ])
++    expect(search(" ", "en")).toEqual({ found: true, tags: [] })
++  })
++
++  it("names only the tags of items the organisation filter shows", () => {
++    expect(search("prescriptions", "en", cardiff)).toEqual({
++      found: true,
++      tags: ["Prescriptions", "Repeat prescriptions"],
++    })
++    expect(search("prescriptions", "en", cardiffOnly).tags).toEqual([
++      "Prescriptions",
++    ])
++    for (const word of ["allergies", "vaccines"])
++      expect(search(word, "en", cardiffOnly).tags).toEqual([])
++  })
++
++  it("searches the tags a Welsh page shows, English where there is no Welsh", () => {
++    expect(search("presgripsiynau", "cy").tags).toEqual(["Prescriptions"])
++    expect(search("allergies", "cy").tags).toEqual(["Allergies"])
++    expect(search("presgripsiynau", "en").found).toBe(false)
++  })
++
++  it("names tags apart when a Welsh page shows them apart, and once when it doesn't", () => {
++    const mixed: Roadmap = {
++      ...tagged,
++      items: {
++        ...tagged.items,
++        now: [
++          card(["Data quality"]),
++          card(["Data quality"], undefined, ["Ansawdd data"]),
++          card(["GP", "Doctor"], undefined, ["Meddyg", "Meddyg"]),
++        ],
++      },
++    }
++    const names = (query: string) =>
++      tagsFound(mixed, query, "cy").map((tag) => tag.cy || tag.en)
++    expect(names("data")).toEqual(["Data quality", "Ansawdd data"])
++    expect(names("meddyg")).toEqual(["Meddyg"])
++  })
++})
++
+ describe("filterGroups", () => {
+   const roadmaps = [
+     roadmap("a", "public-health-apps", { en: "Vaccines" }),
+diff --git a/apps/public-site/src/lib/roadmap-helpers.ts b/apps/public-site/src/lib/roadmap-helpers.ts
+index 2658a1c..c1b6da9 100644
+--- a/apps/public-site/src/lib/roadmap-helpers.ts
++++ b/apps/public-site/src/lib/roadmap-helpers.ts
+@@ -344,29 +344,68 @@ export function groupByCategory(
+   return groups.filter((group) => group.roadmaps.length > 0)
+ }
+ 
++/** The words of a query, folded as the text they are looked for in is. */
++const searchWords = (query: string) => fold(query).split(/\s+/).filter(Boolean)
++
++/** The tags of the roadmap's items that match the filter, horizons first. */
++const tagsShown = (
++  roadmap: Roadmap,
++  filter: OrgFilter = NO_ORG_FILTER,
++): Localised[] =>
++  PLACEMENT_IDS.flatMap((id) =>
++    filterItems(roadmap.items[id], filter).flatMap(
++      ({ item }) => item.tags ?? [],
++    ),
++  )
++
+ /**
+- * Whether a roadmap's title, family or description, as shown in `lang`, contains
+- * every word of the query, ignoring case and accents. A blank query matches
+- * everything.
++ * Whether a roadmap's title, family, description and tags, as shown in `lang`,
++ * contain every word of the query between them, ignoring case and accents. A
++ * blank query matches everything.
+  */
+ export function matchesSearch(
+   roadmap: Roadmap,
+   query: string,
+   lang: Language,
+ ): boolean {
+-  const words = fold(query).split(/\s+/).filter(Boolean)
++  const words = searchWords(query)
+   if (words.length === 0) return true
+   const { title, family, serviceDescription } = roadmap.meta
+   // Not roadmapSummary(): the generic intro that stands in for a missing
+   // description would match every roadmap without one. A family needs English
+   // to be shown, so to match.
+-  const fields = family.en
+-    ? [title, family, serviceDescription]
+-    : [title, serviceDescription]
++  const fields = [
++    title,
++    ...(family.en ? [family] : []),
++    serviceDescription,
++    ...tagsShown(roadmap),
++  ]
+   const text = fold(fields.map((v) => localise(v, lang)).join(" "))
+   return words.every((word) => text.includes(word))
+ }
+ 
++/**
++ * The tags that a search found, for the card to name: those of items that match
++ * the filter (STY-278 S3) that hold any word of the query as shown in `lang`, each
++ * name once. None for a blank query.
++ */
++export function tagsFound(
++  roadmap: Roadmap,
++  query: string,
++  lang: Language,
++  filter: OrgFilter = NO_ORG_FILTER,
++): Localised[] {
++  const words = searchWords(query)
++  const found = new Map<string, Localised>()
++  for (const tag of tagsShown(roadmap, filter)) {
++    const name = fold(localise(tag, lang))
++    if (!found.has(name) && words.some((word) => name.includes(word))) {
++      found.set(name, tag)
++    }
++  }
++  return [...found.values()]
++}
++
+ /**
+  * The roadmaps that match the search query and have work for the filter's
+  * organisation.
+diff --git a/apps/public-site/src/pages/landing-page.test.tsx b/apps/public-site/src/pages/landing-page.test.tsx
+index 24d761e..87bf1af 100644
+--- a/apps/public-site/src/pages/landing-page.test.tsx
++++ b/apps/public-site/src/pages/landing-page.test.tsx
+@@ -13,6 +13,7 @@ import { ANNOUNCE_DELAY_MS } from "../components/search-bar"
+ import { findOrganisation } from "../lib/roadmaps"
+ import {
+   type CategoryRef,
++  type Localised,
+   type Roadmap,
+   NO_ORG_FILTER,
+   type OrgFilter,
+@@ -267,7 +268,7 @@ describe("LandingPage", () => {
+       box.getAttribute("aria-describedby") ?? "",
+     )
+     expect(hint?.textContent).toBe(
+-      "Search by name, product family or description",
++      "Search by name, product family, description or tag",
+     )
+   })
+ 
+@@ -283,6 +284,63 @@ describe("LandingPage", () => {
+     ).toContain("direction")
+   })
+ 
++  describe("search by tag (STY-278)", () => {
++    const tagged = (...tags: Localised[]): Roadmap => ({
++      ...vaccines,
++      items: {
++        ...withoutCardiff.items,
++        now: tags.map((tag) => ({
++          title: loc("Card"),
++          description: loc(""),
++          tags: [tag],
++        })),
++      },
++    })
++    const line = () => {
++      const label = screen.queryByText(/^(Tags|Tagiau):/)
++      return label?.textContent ?? null
++    }
++
++    it("names every tag it found on the card", () => {
++      const tags = ["Test A", "Test B", "Other", "Test C", "Test D"]
++      renderLanding([tagged(...tags.map((tag) => loc(tag)))])
++      expect(line()).toBeNull()
++      search("test")
++      expect(line()).toBe("Tags: Test A, Test B, Test C, Test D")
++    })
++
++    it("names no tag of an item the organisation filter hides", () => {
++      const item = (tag: string, organisation: string) => ({
++        title: loc("Card"),
++        description: loc(""),
++        tags: [loc(tag)],
++        organisations: [organisation],
++      })
++      const roadmap = {
++        ...vaccines,
++        items: {
++          ...withoutCardiff.items,
++          now: [item("Vaccines A", "cavuhb"), item("Vaccines B", "bcuhb")],
++        },
++      }
++      renderLanding([roadmap], "en", {
++        org: findOrganisation("cavuhb") ?? null,
++        includeNational: false,
++      })
++      search("vaccines")
++      expect(line()).toBe("Tags: Vaccines A")
++    })
++
++    it("names a tag with no Welsh by its English on a Welsh page", () => {
++      renderLanding(
++        [tagged(loc("Test A"), loc("Test B", "Test B Cymraeg"))],
++        "cy",
++      )
++      search("test")
++      expect(line()).toBe("Tagiau: Test A, Test B Cymraeg")
++    })
++  })
++
+   it("says when nothing matches", () => {
+     renderLanding(categorised)
+     expect(screen.queryByText(/No roadmaps match/)).toBeNull()
+@@ -331,7 +389,7 @@ describe("LandingPage", () => {
+   it("announces the count only once typing pauses", () => {
+     renderLanding(categorised)
+     const status = screen.getByRole("status")
+-    search("v")
++    search("vac")
+     expect(sectionHeadings()).toEqual(["Public Health & Apps"])
+     expect(status.textContent).toBe("4 roadmaps")
+     act(() => {
+diff --git a/apps/public-site/src/pages/landing-page.tsx b/apps/public-site/src/pages/landing-page.tsx
+index 9cb2c85..73cc4c1 100644
+--- a/apps/public-site/src/pages/landing-page.tsx
++++ b/apps/public-site/src/pages/landing-page.tsx
+@@ -83,6 +83,7 @@ export function LandingPage({
+                 <CategorySection
+                   key={categorySectionId(group.category)}
+                   group={group}
++                  query={query}
+                   filter={filter}
+                 />
+               ))}
+diff --git a/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/README.md b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/README.md
+new file mode 100644
+index 0000000..75e0187
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/README.md
+@@ -0,0 +1,42 @@
++# EPC-032: Finding a product by its tags — the search misses what the items say
++
++- **Status**: Done — one story, grilled by the owner on 2026-12-14, delivered
++- **Binding ADRs**: ADR-008
++
++## Summary
++
++The public site's landing page finds a roadmap by its title, product family or
++description. Someone looking for work on prescriptions, sign-in or allergies knows the
++topic and not the product, and a roadmap's tags name just those topics, but only on its own
++page. This epic has the search look at them and says which it found. Tags stay as they are on
++the roadmap's page, and there is still no filter by tag.
++
++## Findings
++
++Audited on `main` on 2026-12-14.
++
++### F1 — A topic finds no roadmap
++
++`matchesSearch` reads a roadmap's title, family and description. In the example data
++(`apps/public-site/e2e/fixtures/roadmaps.json`), "service z" finds no roadmap, though both
++have an item with that tag.
++
++## Design
++
++1. The search reads the tags of the items shown (F1; STY-278 S1, S3).
++2. A card names the tags that were found, since nothing else on it would say why it is
++   there (STY-278 S2).
++3. **Unchanged:** the organisation filter, the counts and the order of the cards.
++
++## Sequencing
++
++One story, no prerequisite.
++
++## Out of scope
++
++- **A filter by tag**, with an address to share. It waits until the API is the site's only
++  source, since a tag then has an ID of its own (EPC-028).
++
++## Related
++
++- [Public reader](../../personas/public-reader.md): finds what applies to them by tag
+diff --git a/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md
+new file mode 100644
+index 0000000..a045809
+--- /dev/null
++++ b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md
+@@ -0,0 +1,81 @@
++# STY-278: Find a product by the tags on its roadmap
++
++- **Status**: Done — the search looks at tags too, and a card names those it found
++- **Type**: Feature
++- **Area**: Features/UI + i18n (en + cy)
++- **Epic**: [EPC-032-finding-a-product-by-its-tags](README.md)
++- **Depends on**: none
++- **Binding ADRs**: ADR-008
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A reader of the public site can type a topic, such as "allergies", and find every roadmap
++with an item tagged with it. Each card then names the tags that were found, so the reader
++can see why it is there. The search still finds a roadmap by its title, product family or
++description, and there is no filter by tag.
++
++## Acceptance criteria
++
++### S1: A tag finds its roadmap
++
++**Given** a roadmap with an item tagged "Prescriptions", in any horizon or section
++**When** someone searches for "prescriptions"
++**Then** its card shows
++**And** it shows for "pharmacy prescriptions" too when its title has "Pharmacy".
++
++### S2: The card says which tags were found
++
++**Given** a search that finds tags on a roadmap's items
++**When** its card shows
++**Then** it names each tag that holds a word of the search, once each, however many items
++have it
++**And** it names none when nothing is typed.
++
++### S3: The organisation filter comes first
++
++**Given** the filter is set to Cardiff and Vale
++**When** someone searches for a tag that only items for other organisations have
++**Then** the roadmap is not found by it, and no card names it.
++
++### S4: In Welsh
++
++**Given** the site in Welsh
++**When** someone searches
++**Then** an item's tag is searched and named as the roadmap's page shows it: by its Welsh,
++or by its English where that item has none.
++
++## Decisions
++
++- **D1** (owner, 2026-12-14, grilling Q1): should a card say why it was found? → Yes, by
++  naming the tags: a reader who opens a roadmap whose card says nothing of allergies thinks
++  the search is broken. It names all that were found, since a cut could hide the one they
++  typed. S2.
++- **D2** (owner, 2026-12-14, grilling Q2): what does the search do under the organisation
++  filter? → It looks only at the items the filter shows, so nobody is sent to a page that
++  hides the item they came for. S3.
++- **D3** (agent, 2026-12-15): two tags are one when the page shows them by the same name,
++  whatever its capitals and accents, since names are all a reader sees. So one that has
++  Welsh on some items alone is named both ways on a Welsh page, as on the roadmap's own.
++
++## Out of scope
++
++- A filter by tag, which [EPC-032](README.md) leaves out.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                                              |
++| -------- | ---------------------------------------------------------------------------------------------------- |
++| S1       | `roadmap-helpers.test.ts` (`search by tag (STY-278)`)                                                |
++| S2       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                   |
++| S2       | observed run: eight tags wrap inside a card at 320 px wide and 400% zoom, in both languages          |
++| S3       | `roadmap-helpers.test.ts` (`names only the tags of items…`), and `landing-page.test.tsx` on the card |
++| S4       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                   |
++
++The before and after images are for the PR.
+diff --git a/docs/backlog/_archive/README.md b/docs/backlog/_archive/README.md
+index a0d7b7f..18fd844 100644
+--- a/docs/backlog/_archive/README.md
++++ b/docs/backlog/_archive/README.md
+@@ -81,3 +81,5 @@ holds the closed stories of a live epic.
+   and Account page
+ - [EPC-029 Public site DHCW design tokens](EPC-029-public-site-dhcw-design-tokens/):
+   shared public tokens and the cross-app exception register
++- [EPC-032 Finding a product by its tags](EPC-032-finding-a-product-by-its-tags/):
++  search the landing page by the tags on a roadmap's items, each card naming those it found
+diff --git a/docs/ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md b/docs/ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md
+index 620ae8c..498f77a 100644
+--- a/docs/ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md
++++ b/docs/ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md
+@@ -34,5 +34,5 @@ roadmap to read or edit.
+   Tags view, or both?
+ - Should members be able to combine multiple tags (match any vs match all) and filter by
+   horizon (Now / Next / Later) or published vs draft?
+-- Should public readers on the public site ever filter by tag too, or should tag search
+-  stay internal to the editor at first?
++- Should public readers on the public site ever filter by tag too, now that its search
++  finds a roadmap by the tags on its items (`STY-278`)?

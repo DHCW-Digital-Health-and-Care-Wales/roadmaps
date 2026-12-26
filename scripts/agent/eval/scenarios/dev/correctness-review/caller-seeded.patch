@@ -1,0 +1,571 @@
+diff --git a/apps/public-site/scripts/api-roadmaps.ts b/apps/public-site/scripts/api-roadmaps.ts
+index 95a38f9..cc346e5 100644
+--- a/apps/public-site/scripts/api-roadmaps.ts
++++ b/apps/public-site/scripts/api-roadmaps.ts
+@@ -50,26 +50,39 @@ const orEmpty = (text: LocalisedTextResponse | null): Localised =>
+ const orAbsent = (text: LocalisedTextResponse | null): Localised | undefined =>
+   text ? localised(text) : undefined
+ 
++/** No items yet: an empty list for each placement. The sheet's reader uses it too. */
++export const emptyItems = () =>
++  Object.fromEntries(
++    PLACEMENT_IDS.map((placement) => [placement, [] as RoadmapItem[]]),
++  ) as Roadmap["items"]
++
++/**
++ * An outline's lines, their levels as written settled as the site reads them. The
++ * sheet's reader uses it too.
++ */
++export function settleOutline<Line extends { level: number }>(
++  lines: readonly Line[],
++): Line[] {
++  const levels = settleLevels(lines.map((line) => line.level))
++  return lines.map((line, index) => ({ ...line, level: levels[index] ?? 0 }))
++}
++
+ /**
+  * One language's details: canonical hyphen-per-level text (ADR-015, _STY-135 to
+  * STY-138 amendments_), one line per `\n`. Blank lines are dropped and levels settled
+  * as the site reads any outline, so text the canonical form does not allow still
+  * makes an outline the snapshot admits.
+  */
+-function outline(text: string | null | undefined): OutlineLine[] {
+-  const lines = (text ?? "")
+-    .split("\n")
+-    .map((line) => ({
+-      level: levelOf(line),
+-      text: line.replace(/^-*/, "").trim(),
+-    }))
+-    .filter((line) => line.text !== "")
+-  const levels = settleLevels(lines.map((line) => line.level))
+-  return lines.map((line, index) => ({
+-    text: line.text,
+-    level: levels[index] ?? 0,
+-  }))
+-}
++const outline = (text: string | null | undefined): OutlineLine[] =>
++  settleOutline(
++    (text ?? "")
++      .split("\n")
++      .map((line) => ({
++        text: line.replace(/^-*/, "").trim(),
++        level: levelOf(line),
++      }))
++      .filter((line) => line.text !== ""),
++  )
+ 
+ /** An item's details, an outline per language; none when the English is blank. */
+ function details(text: LocalisedTextResponse | null): Outlines | undefined {
+@@ -106,9 +119,7 @@ function toItem(item: PublicRoadmapItemResponse): RoadmapItem {
+ }
+ 
+ function toRoadmap(roadmap: PublicRoadmapResponse): Roadmap {
+-  const items = Object.fromEntries(
+-    PLACEMENT_IDS.map((placement) => [placement, [] as RoadmapItem[]]),
+-  ) as Roadmap["items"]
++  const items = emptyItems()
+   // Each organisation once, as the first item to name it gives it.
+   const organisations = new Map<string, OrganisationRef>()
+   for (const item of roadmap.items) {
+diff --git a/apps/public-site/scripts/parse-roadmap.test.ts b/apps/public-site/scripts/parse-roadmap.test.ts
+index 1899a1c..ef92ac9 100644
+--- a/apps/public-site/scripts/parse-roadmap.test.ts
++++ b/apps/public-site/scripts/parse-roadmap.test.ts
+@@ -2,16 +2,14 @@ import { readFileSync } from "node:fs"
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+ import { parseCsv } from "./csv.ts"
+ import {
+-  checkTranslation,
+-  formatWarning,
+   parseRoadmap,
+   parseRoadmapList,
+   slugify,
+-  takeWarnings,
+   toIsoDate,
+   type Worksheet,
+ } from "./parse-roadmap.ts"
+ import { SHEET_CATEGORIES, SHEET_ORGANISATIONS } from "./sheet-lists.ts"
++import { takeWarnings } from "./sheet-warnings.ts"
+ 
+ const fixture = (name: string): Worksheet => ({
+   name,
+@@ -402,23 +400,6 @@ describe("warnings", () => {
+       message: 'Colour "red" is not a hex colour like #325083',
+     })
+   })
+-
+-  it("keep sheet text on one line so it is never a workflow command", () => {
+-    parseRoadmap(firstOf(parseRoadmapList(fixture("Roadmaps"))), {
+-      name: "Tab\n::error::x",
+-      rows: [
+-        ["Title", "Horizon"],
+-        ["Evil\n::error title=Fake::Deploy compromised", "Nowhere"],
+-      ],
+-    })
+-    const lines = takeWarnings().map(formatWarning)
+-    expect(lines.length).toBeGreaterThan(0)
+-    for (const line of lines) {
+-      expect(line).not.toContain("\n")
+-      expect(line.startsWith("Warning: ")).toBe(true)
+-    }
+-    expect(formatWarning({ sheet: "T", message: "m" })).toBe("Warning: T: m")
+-  })
+ })
+ 
+ describe("parseRoadmap", () => {
+@@ -657,37 +638,3 @@ describe("parseRoadmap", () => {
+     ).toThrow(/no letters or digits/)
+   })
+ })
+-
+-describe("checkTranslation", () => {
+-  const words = (count: number) => Array(count).fill("gair").join(" ")
+-
+-  it.each([
+-    ["no Welsh", words(30), ""],
+-    ["similar lengths", words(30), words(25)],
+-    ["short text", words(5), words(1)],
+-    ["a short phrase that grows in Welsh", words(3), words(7)],
+-    ["a short name kept in Welsh", "NHS App", "NHS App"],
+-    ["Welsh up to twice as long", words(10), words(20)],
+-  ])("accepts %s", (_, en, cy) => {
+-    expect(checkTranslation(en, cy)).toBeUndefined()
+-  })
+-
+-  it.each([
+-    ["much shorter Welsh", words(30), words(5)],
+-    ["much longer Welsh", words(6), words(13)],
+-    ["Welsh with no English", "", words(1)],
+-    [
+-      "English pasted as Welsh",
+-      "Online booking for clinics",
+-      "online  booking for clinics",
+-    ],
+-    ["a placeholder", "Online booking", "TODO"],
+-    [
+-      "short Welsh padded by nesting dashes",
+-      words(8),
+-      `-- -- -- -- ${words(3)}`,
+-    ],
+-  ])("flags %s", (_, en, cy) => {
+-    expect(checkTranslation(en, cy)).toBeTruthy()
+-  })
+-})
+diff --git a/apps/public-site/scripts/parse-roadmap.ts b/apps/public-site/scripts/parse-roadmap.ts
+index 701ea11..96e0cfb 100644
+--- a/apps/public-site/scripts/parse-roadmap.ts
++++ b/apps/public-site/scripts/parse-roadmap.ts
+@@ -5,7 +5,7 @@
+  * It is the sheet's adapter to the snapshot (src/lib/types.ts), which any other
+  * source fills the same way.
+  */
+-import { levelOf, settleLevels } from "../src/lib/outline.ts"
++import { levelOf } from "../src/lib/outline.ts"
+ import {
+   DEFAULT_COLOUR,
+   PLACEMENT_IDS,
+@@ -19,7 +19,10 @@ import {
+   type RoadmapMeta,
+ } from "../src/lib/types.ts"
+ import { fold } from "../src/lib/text.ts"
++import { emptyItems, settleOutline } from "./api-roadmaps.ts"
+ import { SHEET_CATEGORIES, SHEET_ORGANISATIONS } from "./sheet-lists.ts"
++import { checkTranslation, isUntranslated } from "./sheet-translation.ts"
++import { warn } from "./sheet-warnings.ts"
+ 
+ export interface Worksheet {
+   name: string
+@@ -31,14 +34,6 @@ export interface Listing {
+   meta: RoadmapMeta
+ }
+ 
+-/** A sheet problem, shown in the sync log and the workflow run summary. */
+-export interface SheetWarning {
+-  sheet: string
+-  /** Spreadsheet row number, when the problem is in one row. */
+-  row?: number | undefined
+-  message: string
+-}
+-
+ // Missing required columns fail the sync; missing optional ones only warn.
+ // `welsh` columns may also have a "<Column> (cy)" column.
+ const LIST_COLUMNS = {
+@@ -102,24 +97,6 @@ export const slugify = (value: string) =>
+     .replace(/[^a-z0-9]+/g, "-")
+     .replace(/^-+|-+$/g, "")
+ 
+-const collected: SheetWarning[] = []
+-
+-/** Returns and clears the warnings collected so far. */
+-export const takeWarnings = () => collected.splice(0)
+-
+-export const formatWarning = ({ sheet, row, message }: SheetWarning) =>
+-  `Warning: ${sheet}${row ? `, row ${String(row)}` : ""}: ${message}`
+-
+-// Sheet text can contain newlines; one line per warning stops a line starting
+-// with "::" being run as a GitHub Actions workflow command.
+-const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ")
+-
+-function warn(sheet: string, message: string, row?: number) {
+-  const warning = { sheet: oneLine(sheet), row, message: oneLine(message) }
+-  collected.push(warning)
+-  console.warn(formatWarning(warning))
+-}
+-
+ // Welsh is optional: "Title (cy)" holds the Welsh for "Title", and a missing
+ // column or blank cell falls back to English. The ":" can't come from key().
+ const welshKey = (column: string) => `${key(column)}:cy`
+@@ -127,45 +104,6 @@ const welshKey = (column: string) => `${key(column)}:cy`
+ // Matches "Title (cy)", "Title(CY)", "Title - Cymraeg", "Title (Welsh)" etc.
+ const WELSH_HEADER = /^(.+?)[\s([\-_]+(?:cy|cym|cymraeg|welsh)[\s)\]]*$/i
+ 
+-// Welsh usually runs about as long as English, or up to a third longer, so a
+-// gap of more than 2x in words suggests a missing or misplaced translation.
+-// Short text is only checked for being untranslated or a placeholder.
+-const TRANSLATION_CHECK = {
+-  minWordsToCompare: 8,
+-  minLengthRatio: 0.5,
+-  minWordsIfSame: 3,
+-}
+-
+-const PLACEHOLDER = /^(?:todo|tbc|tbd|x+|\?+|n\/?a)$/i
+-
+-const countWords = (text: string) =>
+-  text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+-
+-const sameText = (a: string, b: string) =>
+-  a.toLowerCase().replace(/\s+/g, " ") === b.toLowerCase().replace(/\s+/g, " ")
+-
+-// Names such as "NHS App" are the same in both languages, so short text is exempt.
+-const isUntranslated = (en: string, cy: string) =>
+-  countWords(en) >= TRANSLATION_CHECK.minWordsIfSame && sameText(en, cy)
+-
+-/** Describes a likely translation mistake, or returns undefined. */
+-export function checkTranslation(en: string, cy: string): string | undefined {
+-  if (!cy) return undefined
+-  if (!en) return "has Welsh but no English, so the Welsh is not shown"
+-  if (PLACEHOLDER.test(cy)) return `Welsh "${cy}" looks like a placeholder`
+-  if (isUntranslated(en, cy)) {
+-    return "Welsh is the same as the English; translate it or leave the Welsh blank"
+-  }
+-  const enWords = countWords(en)
+-  const cyWords = countWords(cy)
+-  const longer = Math.max(enWords, cyWords)
+-  if (longer < TRANSLATION_CHECK.minWordsToCompare) return undefined
+-  if (Math.min(enWords, cyWords) / longer >= TRANSLATION_CHECK.minLengthRatio) {
+-    return undefined
+-  }
+-  return `Welsh has ${String(cyWords)} word(s) but English has ${String(enWords)}; check the translation`
+-}
+-
+ type Row = Record<string, string>
+ 
+ /** Where a value comes from, for warnings. */
+@@ -369,16 +307,14 @@ function parseDetails(ctx: RowContext): Outlines | undefined {
+       }
+     })
+   }
+-  const kept = texts.flatMap((text, index) =>
+-    text.en ? [{ text, level: levels[index] ?? 0 }] : [],
++  const kept = settleOutline(
++    texts.flatMap((text, index) =>
++      text.en ? [{ text, level: levels[index] ?? 0 }] : [],
++    ),
+   )
+   if (kept.length === 0) return undefined
+-  const settled = settleLevels(kept.map((line) => line.level))
+   const outline = (lang: "en" | "cy") =>
+-    kept.map((line, index) => ({
+-      text: line.text[lang],
+-      level: settled[index] ?? 0,
+-    }))
++    kept.map(({ text, level }) => ({ text: text[lang], level }))
+   const welsh = kept.filter((line) => line.text.cy).length
+   if (welsh > 0 && welsh < kept.length) {
+     warn(
+@@ -531,9 +467,7 @@ export function parseRoadmap(listing: Listing, sheet: Worksheet): Roadmap {
+       `Tab "${listing.sheet}" has no letters or digits to use in its URL; rename the tab.`,
+     )
+   }
+-  const items = Object.fromEntries(
+-    PLACEMENT_IDS.map((placement) => [placement, []]),
+-  ) as unknown as Roadmap["items"]
++  const items = emptyItems()
+ 
+   for (const { line, cells } of readTable(sheet, CARD_COLUMNS)) {
+     if (!cells.title) {
+diff --git a/apps/public-site/scripts/sheet-roadmaps.ts b/apps/public-site/scripts/sheet-roadmaps.ts
+index e757e07..bf9ee3d 100644
+--- a/apps/public-site/scripts/sheet-roadmaps.ts
++++ b/apps/public-site/scripts/sheet-roadmaps.ts
+@@ -11,9 +11,9 @@ import {
+   hasColumn,
+   parseRoadmap,
+   parseRoadmapList,
+-  takeWarnings,
+   type Worksheet,
+ } from "./parse-roadmap.ts"
++import { takeWarnings } from "./sheet-warnings.ts"
+ 
+ // The gviz CSV export can fetch a tab by name. An unknown name silently
+ // returns the first tab, which callers detect by its "Sheet" column.
+diff --git a/apps/public-site/scripts/sheet-translation.test.ts b/apps/public-site/scripts/sheet-translation.test.ts
+new file mode 100644
+index 0000000..592ad18
+--- /dev/null
++++ b/apps/public-site/scripts/sheet-translation.test.ts
+@@ -0,0 +1,36 @@
++import { describe, expect, it } from "vitest"
++import { checkTranslation } from "./sheet-translation.ts"
++
++describe("checkTranslation", () => {
++  const words = (count: number) => Array(count).fill("gair").join(" ")
++
++  it.each([
++    ["no Welsh", words(30), ""],
++    ["similar lengths", words(30), words(25)],
++    ["short text", words(5), words(1)],
++    ["a short phrase that grows in Welsh", words(3), words(7)],
++    ["a short name kept in Welsh", "NHS App", "NHS App"],
++    ["Welsh up to twice as long", words(10), words(20)],
++  ])("accepts %s", (_, en, cy) => {
++    expect(checkTranslation(en, cy)).toBeUndefined()
++  })
++
++  it.each([
++    ["much shorter Welsh", words(30), words(5)],
++    ["much longer Welsh", words(6), words(13)],
++    ["Welsh with no English", "", words(1)],
++    [
++      "English pasted as Welsh",
++      "Online booking for clinics",
++      "online  booking for clinics",
++    ],
++    ["a placeholder", "Online booking", "TODO"],
++    [
++      "short Welsh padded by nesting dashes",
++      words(8),
++      `-- -- -- -- ${words(3)}`,
++    ],
++  ])("flags %s", (_, en, cy) => {
++    expect(checkTranslation(en, cy)).toBeTruthy()
++  })
++})
+diff --git a/apps/public-site/scripts/sheet-translation.ts b/apps/public-site/scripts/sheet-translation.ts
+new file mode 100644
+index 0000000..9937f2b
+--- /dev/null
++++ b/apps/public-site/scripts/sheet-translation.ts
+@@ -0,0 +1,43 @@
++/** Finds likely mistakes in the sheet's Welsh, for its warnings. */
++
++// Welsh usually runs about as long as English, or up to a third longer, so a
++// gap of more than 2x in words suggests a missing or misplaced translation.
++// Short text is only checked for being untranslated or a placeholder.
++const TRANSLATION_CHECK = {
++  minWordsToCompare: 8,
++  minLengthRatio: 0.5,
++  minWordsIfSame: 3,
++}
++
++const PLACEHOLDER = /^(?:todo|tbc|tbd|x+|\?+|n\/?a)$/i
++
++const countWords = (text: string) =>
++  text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
++
++const sameText = (a: string, b: string) =>
++  a.toLowerCase().replace(/\s+/g, " ") === b.toLowerCase().replace(/\s+/g, " ")
++
++/**
++ * Whether the Welsh is the English again. Names such as "NHS App" are the same in both
++ * languages, so short text is exempt.
++ */
++export const isUntranslated = (en: string, cy: string) =>
++  countWords(en) >= TRANSLATION_CHECK.minWordsIfSame && sameText(en, cy)
++
++/** Describes a likely translation mistake, or returns undefined. */
++export function checkTranslation(en: string, cy: string): string | undefined {
++  if (!cy) return undefined
++  if (!en) return "has Welsh but no English, so the Welsh is not shown"
++  if (PLACEHOLDER.test(cy)) return `Welsh "${cy}" looks like a placeholder`
++  if (isUntranslated(en, cy)) {
++    return "Welsh is the same as the English; translate it or leave the Welsh blank"
++  }
++  const enWords = countWords(en)
++  const cyWords = countWords(cy)
++  const longer = Math.max(enWords, cyWords)
++  if (longer < TRANSLATION_CHECK.minWordsToCompare) return undefined
++  if (Math.min(enWords, cyWords) / longer >= TRANSLATION_CHECK.minLengthRatio) {
++    return undefined
++  }
++  return `Welsh has ${String(cyWords)} word(s) but English has ${String(enWords)}; check the translation`
++}
+diff --git a/apps/public-site/scripts/sheet-warnings.test.ts b/apps/public-site/scripts/sheet-warnings.test.ts
+new file mode 100644
+index 0000000..c17d1df
+--- /dev/null
++++ b/apps/public-site/scripts/sheet-warnings.test.ts
+@@ -0,0 +1,30 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
++import { takeWarnings, warn } from "./sheet-warnings.ts"
++
++const logged = vi.fn()
++
++beforeEach(() => {
++  takeWarnings()
++  vi.spyOn(console, "warn").mockImplementation(logged)
++})
++
++afterEach(() => {
++  vi.restoreAllMocks()
++  logged.mockClear()
++})
++
++describe("warnings", () => {
++  it("are logged with their tab and row, and kept until they are taken", () => {
++    warn("Roadmaps", "Missing column")
++    warn("Roadmaps", "Bad date", 3)
++    expect(logged.mock.calls).toEqual([
++      ["Warning: Roadmaps: Missing column"],
++      ["Warning: Roadmaps, row 3: Bad date"],
++    ])
++    expect(takeWarnings()).toEqual([
++      { sheet: "Roadmaps", row: undefined, message: "Missing column" },
++      { sheet: "Roadmaps", row: 3, message: "Bad date" },
++    ])
++    expect(takeWarnings()).toEqual([])
++  })
++})
+diff --git a/apps/public-site/scripts/sheet-warnings.ts b/apps/public-site/scripts/sheet-warnings.ts
+new file mode 100644
+index 0000000..5904de8
+--- /dev/null
++++ b/apps/public-site/scripts/sheet-warnings.ts
+@@ -0,0 +1,27 @@
++/**
++ * The problems found in the sheet: each is logged as it is found, and kept for the
++ * workflow run summary (sheet-roadmaps.ts).
++ */
++
++/** A sheet problem, shown in the sync log and the workflow run summary. */
++interface SheetWarning {
++  sheet: string
++  /** Spreadsheet row number, when the problem is in one row. */
++  row?: number | undefined
++  message: string
++}
++
++const collected: SheetWarning[] = []
++
++/** Returns and clears the warnings collected so far. */
++export const takeWarnings = () => collected.splice(0)
++
++const formatWarning = ({ sheet, row, message }: SheetWarning) =>
++  `Warning: ${sheet}${row ? `, row ${String(row)}` : ""}: ${message}`
++
++/** Logs a sheet problem and keeps it for the run summary. */
++export function warn(sheet: string, message: string, row?: number) {
++  const warning = { sheet, row, message }
++  collected.push(warning)
++  console.warn(formatWarning(warning))
++}
+diff --git a/docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md b/docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md
+index c0b8b40..0b33a15 100644
+--- a/docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md
++++ b/docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md
+@@ -112,7 +112,7 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
+    `tenants` policy and revoking `roadmaps_owner`'s temporary `EXECUTE` grants on the
+    lists/roadmap internal routines with matching `ADR-015` and `identity-threat-model.md`
+    updates), public-site Sheets sync/CSV/parser
+-   code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
++   code (`sheet-*.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
+    selector and `product-roadmaps`' `check-sheet.yml`), the `EPC-028`
+    Google Sheets ignore block on `complexityRules` across the ESLint configs —
+    including `reactAppConfig`'s temporary `retiringSheetsComplexityIgnores`
+diff --git a/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md b/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md
+new file mode 100644
+index 0000000..c3ee3a2
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md
+@@ -0,0 +1,81 @@
++# CHO-150: The public site's two readers share how a roadmap is made
++
++- **Status**: Done — the shared steps are written once, and the sheet's checks have their own files
++- **Type**: Refactor
++- **Area**: Infrastructure
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: ADR-011, ADR-015, ADR-016
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The public site's sync reads roadmaps from the spreadsheet or from the API, and each
++reader makes the snapshot's shape by itself. Two steps are written twice: starting with an
++empty list for each placement, and settling the levels of an item's details. The sheet's
++parser also holds two things that are not parsing, the log of sheet problems and the check
++on translations, which make up a ninth of the longest script. Done is one copy of each shared
++step, and a file each for the warnings and the translation check. Nothing the sync writes
++or logs changes.
++
++## Measurement
++
++On `main`, where this branch starts:
++
++| Area                       | Measurement                                                       | Verdict       |
++| -------------------------- | ----------------------------------------------------------------- | ------------- |
++| Empty lists by placement   | written in `parse-roadmap.ts` and `api-roadmaps.ts`               | Share         |
++| Settling an outline        | written in both                                                   | Share         |
++| Listing organisations used | sheet: in the dropdown's order; API: in the order items name them | Leave (D2)    |
++| Pairing Welsh details      | sheet: line by line with the English; API: an outline for each    | Leave (D2)    |
++| `parse-roadmap.ts`         | 571 lines, 65 of them the warnings and the translation check      | Move those 65 |
++
++## Acceptance criteria
++
++### S1: The shared steps are written once
++
++**Given** the sheet's reader and the API's
++**When** either makes a roadmap
++**Then** its empty lists and its settled outlines come from the same two functions.
++
++### S2: The sheet's checks have their own files
++
++**Given** the sheet's warnings and its translation check
++**When** the parser needs one
++**Then** it imports it from `sheet-warnings.ts` or `sheet-translation.ts`
++**And** their tests sit beside them.
++
++### S3: Nothing else changes
++
++**Given** a sheet or an API that syncs today
++**When** `pnpm site:sync` reads it after this chore
++**Then** the snapshot, the warnings logged and the run summary are as they were.
++
++## Decisions
++
++- **D1** (agent, 2026-12-16): the shared steps go in the API's reader, `api-roadmaps.ts`,
++  and the sheet's parser imports them from it, since EPC-028 later removes the sheet's
++  files and leaves the API's.
++- **D2** (agent, 2026-12-16): two differences between the readers stay. A Welsh line in the
++  sheet takes its nesting from the English line beside it (ADR-011, _STY-151 amendment_),
++  while the API holds an outline for each language (ADR-015, _STY-135 to STY-138
++  amendments_); and the sheet lists organisations in its dropdown's order.
++
++## Out of scope
++
++- The rest of `parse-roadmap.ts`, which EPC-028 removes with the sheet.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                                                                                           |
++| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
++| S1       | `parse-roadmap.test.ts` and `api-roadmaps.test.ts`, unchanged where they read outlines                                                            |
++| S2       | `sheet-warnings.test.ts` and `sheet-translation.test.ts`                                                                                          |
++| S3       | `parse-roadmap.test.ts`, on the snapshot of `fixtures/sheets/`                                                                                    |
++| S3       | observed run: both readers write the same bytes as `main`'s, the sheet's from `fixtures/sheets/` and the API's from an answer with nested details |

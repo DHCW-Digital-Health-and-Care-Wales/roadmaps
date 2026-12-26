@@ -39,7 +39,7 @@ export function parse(
 /** After `gh`, its command and a flag: those of its flags that take no value. */
 const GH_SWITCH = new RegExp(
   ` (${[
-    "-[dhw]|(?<=^pr merge )-[mrs]|(?<=^pr create )-[ef]|(?<=^pr review )-[acr]|(?<=^pr view )-c|(?<=^api .*)-i",
+    "-[dh]|(?<!^run list )-w|(?<=^pr merge )-[mrs]|(?<=^pr create )-[ef]|(?<=^pr review )-[acr]|(?<=^pr view )-c|(?<=^api .*)-i",
     "--(admin|auto|disable-auto|delete-branch|merge|rebase|squash|draft|undo|dry-run|editor|fill(-first|-verbose)?)",
     "--(no-maintainer-edit|comments|web|help|version|fail-fast|required|watch|name-only|patch|approve|comment|request-changes)",
     "--(all|exit-status|failed|log|log-failed|verbose|include|paginate|silent|slurp|yes)",

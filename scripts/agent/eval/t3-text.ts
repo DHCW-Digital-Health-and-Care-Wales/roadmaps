@@ -77,7 +77,9 @@ export function drift(): readonly string[] {
     .filter(([name, shape]) => {
       // No session has been shown every tool.
       const tool = tools.find((one) => one.name === name)
-      return tool && !agrees(shape, shapeOf(tool.inputSchema as Schema))
+      // The schema of one that takes nothing has no properties.
+      const schema = { properties: {}, ...(tool?.inputSchema as Schema) }
+      return tool && !agrees(shape, shapeOf(schema))
     })
     .map(([name]) => name)
 }

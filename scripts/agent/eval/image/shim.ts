@@ -14,6 +14,8 @@ interface Answer {
   own?: true
   /** What `out` is to be put through, as `gh` does. */
   filter?: string
+  /** Printed while the command goes on. */
+  more?: string
 }
 
 const name = basename(process.argv[1] ?? "")
@@ -50,11 +52,17 @@ function ask(nested: boolean) {
   socket.on("close", () => {
     lose("no answer")
   })
-  const params = { name, argv, stdin, nested }
+  const params = { name, argv, stdin, nested, folder: process.cwd() }
   socket.write(`${JSON.stringify({ id: 1, method: "command", params })}\n`)
   createInterface({ input: socket }).on("line", (line) => {
-    socket.end()
-    finish((JSON.parse(line) as { result: Answer }).result, stdin)
+    const { result } = JSON.parse(line) as { result: Answer }
+    if (result.more !== undefined) process.stdout.write(result.more)
+    else {
+      finish(result, stdin)
+      // By now one of this machine's own has run to its end, which the line cut short would not say.
+      const ended = { method: "ended", params: { code: process.exitCode } }
+      socket.end(`${JSON.stringify(ended)}\n`)
+    }
   })
 }
 
@@ -76,6 +84,8 @@ function hand(file: string, args: readonly string[], input = "") {
   const done = spawnSync(file, args, {
     stdio: [from, "inherit", "inherit"],
     input,
+    // `clock.c` then sends no script back here.
+    env: { ...process.env, DEV_OWN: "1" },
   })
   process.exitCode = done.status ?? 1
 }

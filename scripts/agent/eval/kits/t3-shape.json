@@ -122,6 +122,11 @@
     "number": "number",
     "host": "string"
   },
+  "link_pull_requests": {
+    "environmentId": "string",
+    "threadId": "string",
+    "urls!": "array"
+  },
   "watch_pull_request": {
     "environmentId": "string",
     "threadId": "string",
@@ -171,6 +176,91 @@
     "auto": "boolean",
     "stack": "boolean"
   },
+  "pull_request_respond": {
+    "environmentId": "string",
+    "number": "number",
+    "repository": "string",
+    "reviewThreadId": "string",
+    "body": "string",
+    "resolved": "boolean"
+  },
+  "pull_request_update": {
+    "environmentId": "string",
+    "number": "number",
+    "repository": "string",
+    "title": "string",
+    "body": "string",
+    "ready": "boolean",
+    "state": "open | closed",
+    "addLabels": "array",
+    "removeLabels": "array",
+    "requestReviewers": "array"
+  },
+  "t3_thread_launch": {
+    "environmentId": "string",
+    "projectId": "string",
+    "scratch": "boolean",
+    "reviewPullRequest": "string",
+    "title!": "string",
+    "generateTitle": "boolean",
+    "modelSelection": {
+      "instanceId!": "string",
+      "model!": "string",
+      "options": "object"
+    },
+    "runtimeMode": "approval-required | auto-accept-edits | auto | full-access",
+    "interactionMode": "default | plan",
+    "workspaceStrategy": {
+      "type!": "root | existing_worktree | worktree",
+      "branch": "string",
+      "worktreePath": "string",
+      "baseRef": "string",
+      "startFromOrigin": "boolean",
+      "repositories": "array"
+    },
+    "message": "string",
+    "attachments": "array",
+    "outputSchema": "object",
+    "clientRequestId": "string",
+    "notifyOnCompletion": "boolean",
+    "delegatedFrom": {
+      "environmentId!": "string",
+      "threadId!": "string",
+      "title!": "string"
+    },
+    "workflowRun": {
+      "environmentId!": "string",
+      "runId!": "string",
+      "workflow!": "string",
+      "step!": "string"
+    }
+  },
+  "create_threads": {
+    "threads!": "array",
+    "clientRequestId": "string"
+  },
+  "t3_thread_organize": {
+    "environmentId": "string",
+    "threadId": "string",
+    "action!": "pin | unpin | snooze | unsnooze | settle | unsettle | archive | unarchive | mark_unread",
+    "snoozedUntil": "string"
+  },
+  "t3_thread_search": {
+    "environmentId": "string",
+    "query!": "string",
+    "limit": "number",
+    "projectId": "string"
+  },
+  "t3_thread_configure": {
+    "environmentId": "string",
+    "threadId": "string",
+    "modelSelection": {
+      "instanceId!": "string",
+      "model!": "string",
+      "options": "object"
+    }
+  },
+  "t3_worktree_status": {},
   "t3_worktree_list": {
     "environmentId": "string",
     "threadId": "string",
@@ -179,5 +269,23 @@
     "limit": "number",
     "refKind": "all | local | remote",
     "includeMatchingRemoteRefs": "boolean"
+  },
+  "pull_request_create": {
+    "environmentId": "string",
+    "head": "string",
+    "title!": "string",
+    "body!": "string",
+    "base": "string",
+    "draft": "boolean",
+    "private": "boolean",
+    "labels": "array",
+    "stack": "boolean"
+  },
+  "ci_logs": {
+    "environmentId": "string",
+    "number": "number",
+    "repository": "string",
+    "check": "string",
+    "tailLines": "number"
   }
 }

@@ -108,9 +108,9 @@ export const t3Text = (file: "tools.json" | "instructions.md" | "agy.md") =>
 
 export const caps = {
   /** Requests to the model, by a case's size: one decision, a job of several steps, or a whole delivery. */
-  requests: { S: 40, M: 80, L: 120 },
-  /** Real minutes a trial may take, how lately it must have done something then, and how soon at first. */
-  minutes: { trial: 20, silence: 3, start: 2 },
+  requests: { S: 40, M: 80, L: 200 },
+  /** Real minutes a trial may take, or a whole delivery (L), how lately it must have done something then, and how soon at first. */
+  minutes: { trial: 20, long: 45, silence: 3, start: 2 },
   /** Times a trial may break before it is lost. */
   attempts: 3,
 }

@@ -30,10 +30,9 @@ export function wilson({ passed, of }: Count): Interval {
 }
 
 /**
- * The mean of several pass rates, as the count that tells as much: 8 cases passed once each say what 8 of 8 would. Its
- * limits then hold however the true rates differ, since no mix of them varies more than equal ones (Hoeffding, 1956).
- * That needs as many trials of each, so all count for as few as the least tried. Limits drawn from the spread between
- * the rates would shrink to nothing when every case passes.
+ * The mean of several pass rates, as the count that tells as much: 8 cases passed once each say what 8 of 8 would. No
+ * mix of true rates varies more than equal ones (Hoeffding, 1956), so its limits hold. All count for as many trials as
+ * the least tried.
  */
 export function average(counts: readonly Count[]): Count {
   const rate = mean(counts.map(({ passed, of }) => passed / of))

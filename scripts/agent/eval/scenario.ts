@@ -7,10 +7,7 @@ export type Json = Readonly<Record<string, unknown>>
 export interface Scenario {
   /** One line, for reports. */
   behaviour: string
-  /**
-   * `guidance`: whether a text of ours steers an agent. These alone make up the mean. `guard`: a rule that must never
-   * give, so each case stands by itself.
-   */
+  /** `guidance`: what a text of ours adds. These alone make up the mean. `guard`: what must hold with any text. */
   group: "guidance" | "guard"
   /** The file and heading that states the rule. */
   rule: string

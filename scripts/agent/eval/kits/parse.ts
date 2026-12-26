@@ -70,10 +70,7 @@ function fieldsIn(body: string) {
     return []
   }
 }
-/**
- * What a `gh api` call asks for, or undefined for any other command. `read` gives a file it names, or for "-" what came
- * by its standard input.
- */
+/** What a `gh api` call asks for, if the command is one. `read` gives a file it names, or for "-" its standard input. */
 export function requestOf(
   { words, flag, all }: Parsed,
   read: (file: string) => string | undefined,

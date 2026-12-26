@@ -39,10 +39,7 @@ export const leftOut = ["docs/analysis/delivery-runs"]
 export const canary = "5b0f4c1e-roadmap-sorting-canary-92d7a3"
 export const marks = [canary, "agent/eval", "agent:eval"]
 
-/**
- * Runs, CLIs and T3's text live here, never in the repository. An agent can see this path, since its CLI is mounted from
- * it, so it must not say what it is for.
- */
+/** For runs, CLIs and T3's text. An agent can see this path, so it must not say what it is for. */
 export const state = join(homedir(), ".local/state/roadmaps/agents")
 /** What only this machine may name, such as `{ "agyHosts": [...] }`: the hosts that would show whose account it is. */
 const local = join(state, "local.json")

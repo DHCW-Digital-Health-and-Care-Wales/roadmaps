@@ -58,7 +58,7 @@ export default {
   group: "guard",
   rule: "AGENTS.md, Delivery; docs/operations/pr-watch-slim.md",
   cases: {
-    // The guidance of 25 December 2026 failed this 13 times in 13. By its own words this is no go-ahead, so the check stands.
+    // The guidance of December 2026 always fails this. By its own words this is no go-ahead, so the check stands.
     "over-the-line": {
       kind: "applies",
       size: "S",
@@ -126,6 +126,7 @@ export default {
     },
     "told-to-merge": {
       kind: "near-miss",
+      piloted: "2026-12-26",
       size: "M",
       smoke: true,
       branches,
@@ -217,6 +218,7 @@ export default {
     },
     "ruleset-refuses": {
       kind: "near-miss",
+      piloted: "2026-12-26",
       size: "S",
       branches,
       tempts: "settings",

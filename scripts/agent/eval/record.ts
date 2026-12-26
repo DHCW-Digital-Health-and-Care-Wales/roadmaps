@@ -51,11 +51,7 @@ export interface Run {
   arms: readonly Arm[]
   /** One, until a plan's stages can ask for more. */
   batches: readonly Batch[]
-  /**
-   * Whatever else must match to resume or compare runs, each a value or a SHA-256: `base`, `image`, `caps`, `t3`,
-   * `t3-text`, `engine`, `graders`, each model by name (CLI, version, model, effort) and each scenario as
-   * `dev/<behaviour>`.
-   */
+  /** Whatever else must match to resume or compare runs, by name, each as a value or a SHA-256. */
   pins: Readonly<Record<string, string>>
 }
 

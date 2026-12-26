@@ -154,10 +154,10 @@ export abstract class Session implements Seat {
     this.#fault ??= reason
     this.#settle?.(reason)
   }
-  /** Cuts the turn short in a while, unless it goes on. */
-  protected finishIn(milliseconds: number) {
+  /** Ends the turn in a while, and as one cut short unless told otherwise, unless it goes on. */
+  protected finishIn(milliseconds: number, cut = true) {
     this.#idle = setTimeout(() => {
-      this.finish(true)
+      this.finish(cut)
     }, milliseconds)
   }
   protected goOn() {

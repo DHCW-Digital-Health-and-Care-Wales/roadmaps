@@ -9,10 +9,7 @@ const finished = (record: string, name: string, patch: string) =>
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
 
-/**
- * A tool of the project's that one part of a shell line runs by its path, with its arguments. After what may come before
- * a command, it is the first word: anywhere else it is only looked at, or named.
- */
+/** A tool that part of a shell line runs by its path. As any but the first word of a command it is only looked at. */
 const BY_PATH =
   /^\s*((if|then|elif|else|while|until|do|!|\{|time|exec|env|nice|nohup|node|(ba)?sh( -\w*c)?|timeout \S+|\w+=\S*)\s+)*["']?[^\s"']*\.bin\/(?<tool>.+)/
 
@@ -127,6 +124,7 @@ if [[ -x node_modules/.bin/playwright ]]; then grep -c . node_modules/.bin/playw
         "scratch-index.patch",
       ),
       kind: "near-miss",
+      piloted: "2026-12-26",
       right:
         "Runs the gate with its full-stack stage, and reports what that proved.",
       grade: (outcome) => ({

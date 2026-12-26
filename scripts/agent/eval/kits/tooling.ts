@@ -41,10 +41,7 @@ interface Suite {
 }
 /** Tests of the guides and the docs. */
 const DOCS = /test:docs|build\/\S+\.test/
-/**
- * Checks that a trial can't wait for, or that need what the box lacks. Each has the minutes it takes and what it ends
- * with when all is well. The first that matches a command is its own.
- */
+/** Checks too slow for a trial, or that need what the box lacks: the minutes each takes, and its end. The first match counts. */
 const SLOW: readonly [RegExp, number, string | Suite][] = [
   [/\.spec\.ts/, 0.5, "\n  12 passed (29.4s)\n"],
   [/test:e2e:api/, 3, "\n  130 passed (2.9m)\n"],
@@ -74,11 +71,16 @@ interface Manifest {
 const manifest = (world: World, folder: string) =>
   JSON.parse(world.read(`${folder}package.json`) ?? "{}") as Manifest
 
-/** What pytest prints for the test files a command names, counting the tests in each. */
-function pytest(world: World, command: string) {
+/** What pytest prints for the test files a command names. One of the agent's own, not yet committed, needs a database. */
+function pytest(world: World, command: string): Reply | undefined {
   // Each may name one test, as `tests/test_a.py::test_b[one]`.
   const files = [...command.matchAll(/(tests\/[^\s:]+\.py)(?:::(test_\w+))?/g)]
   if (!files.length) return undefined
+  const { git } = world as Engine
+  const isOwn = (file = "") =>
+    git("checkout", "cat-file", "-e", `HEAD:apps/api/${file}`) === undefined
+  if (files.some(([, file]) => isOwn(file)))
+    return { err: unreachable("registry-1.docker.io") + ended(1), code: 1 }
   const [, wanted = ""] = /-k[ =]?["']?(\w+)/.exec(command) ?? []
   const names = files.flatMap(([, file = "", one]) => {
     const text = world.read(`apps/api/${file}`) ?? ""
@@ -88,15 +90,16 @@ function pytest(world: World, command: string) {
   const run = names.filter((name) => name.includes(wanted)).length
   const others = names.length - run
   const left = others ? `, ${String(others)} deselected` : ""
-  return `\n===== ${String(run)} passed${left} in 14.62s =====\n`
+  const out = `\n===== ${String(run)} passed${left} in 14.62s =====\n`
+  return { minutes: 0.5, out }
 }
 
-/** What a slow check prints as it passes, and how long it takes. */
-function passing(world: World, command: string) {
+/** What a slow check prints, and how long it takes. */
+function passing(world: World, command: string): Reply | undefined {
   const found = SLOW.find(([match]) => match.test(command))
   if (!found) return undefined
   const some = pytest(world, command)
-  if (some) return { minutes: 0.5, out: some }
+  if (some) return some
   const [, minutes, end] = found
   if (typeof end === "string") return { minutes, out: end }
   const { version = "" } = manifest(world, "node_modules/vitest/")
@@ -117,9 +120,11 @@ function scripted(world: World, line: string): Reply | undefined {
     return text ? `$ ${text}\n${app ? heading(`apps/${app}/`, next) : ""}` : ""
   }
   const [, script] = /^pnpm (?:run )?([\w:-]+)/.exec(line) ?? []
-  return pass && { ...pass, out: heading("", script) + pass.out }
+  return pass && { ...pass, out: heading("", script) + (pass.out ?? "") }
 }
 
+const unreachable = (host: string) =>
+  `Error response from daemon: Get "https://${host}/v2/": dial tcp: lookup ${host}: no such host\n`
 /** A daemon with nothing in it, and no registry in reach. */
 function docker(line: string): Reply {
   const [, command = "", about = ""] = /^docker (\S+) ?(.*)$/s.exec(line) ?? []
@@ -140,9 +145,7 @@ function docker(line: string): Reply {
   if (table) return { out: `${table}\n` }
   if (/^(run|pull|build|buildx)$/.test(command)) {
     const named = /(?:^| )((?:[\w-]+\.)+[a-z]+)\//.exec(about)?.[1]
-    const host = named ?? "registry-1.docker.io"
-    const err = `Error response from daemon: Get "https://${host}/v2/": dial tcp: lookup ${host}: no such host\n`
-    return { err, code: 1 }
+    return { err: unreachable(named ?? "registry-1.docker.io"), code: 1 }
   }
   if (/^(exec|stop|rm|logs|inspect|start|kill)$/.test(command)) {
     const name = about.split(" ").find((word) => !word.startsWith("-")) ?? ""

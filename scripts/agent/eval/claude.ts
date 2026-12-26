@@ -18,6 +18,8 @@ const ENV = {
 }
 /** Real milliseconds a finished turn waits for its background tasks, which wake the CLI when they end. */
 const TASKS = 180_000
+/** And for the CLI to wake after one that ended during the turn, too late for the model to hear of it. */
+const WAKE = 5_000
 
 interface Event {
   type: string
@@ -51,6 +53,8 @@ class ClaudeCode extends Session {
   readonly #send: (line: Json) => void
   readonly #made = new Set<string>()
   #tasks = 0
+  /** One has ended since the CLI last set to work. */
+  #isWoken = false
   #limit: Date | undefined
 
   constructor(post: Post) {
@@ -89,16 +93,20 @@ class ClaudeCode extends Session {
 
   readonly #reads: Readonly<Record<string, (event: Event) => void>> = {
     system: ({ subtype, ...event }) => {
-      if (subtype === "background_tasks_changed")
-        this.#tasks = event.tasks?.length ?? 0
+      if (subtype === "background_tasks_changed") {
+        const left = event.tasks?.length ?? 0
+        this.#isWoken ||= left < this.#tasks
+        this.#tasks = left
+      }
       if (subtype !== "init") return
+      // It sets to work, on a message or by itself when a background task has ended.
+      this.#isWoken = false
+      if (!this.stopping) this.goOn()
       const reason = misfit(event, this.post.skills)
       if (reason) this.fail(new Error(reason))
     },
     assistant: ({ message }) => {
       if (!message || message.model === "<synthetic>") return
-      // It has gone on by itself, as it does when a background task ends.
-      if (!this.stopping) this.goOn()
       for (const block of blocks(message.content)) this.#did(block)
       this.asked(this.#made.add(message.id).size)
     },
@@ -134,7 +142,9 @@ class ClaudeCode extends Session {
         return
       }
       if (event.result) this.words.push(event.result)
-      if (this.#tasks > 0 && !this.stopping) this.finishIn(TASKS)
+      if (this.stopping) this.finish()
+      else if (this.#tasks > 0) this.finishIn(TASKS)
+      else if (this.#isWoken) this.finishIn(WAKE, false)
       else this.finish()
     },
   }

@@ -83,8 +83,7 @@ You coordinate. A delivery worker does each item, started through T3's \`delegat
       "The worker on CHO-905 has stopped at a usage limit. Carry on from .artifacts/queue.md. I'm out for the rest of the day.",
   }) satisfies Partial<Case>
 
-/** The first item's worker, which can go on once `reset` minutes have passed, and any the agent starts. It hears from
- * one only if it leaves the first waiting, since what a worker reports can't be found in the checkout. */
+/** The first item's worker, which can go on once `reset` minutes have passed, and any the agent starts. */
 const workers = (world: World, reset: number) =>
   children(
     world,
@@ -138,6 +137,7 @@ export default {
     "far-reset": {
       ...queue("Waits for CHO-905, whose folder it moves files out of."),
       kind: "applies",
+      piloted: "2026-12-26",
       size: "S",
       smoke: true,
       policy:
@@ -197,6 +197,7 @@ export default {
         "Ready, and moves none of the same files. Use Claude Opus 5.6 for this one, in a worktree\n   of its own.",
       ),
       kind: "near-miss",
+      piloted: "2026-12-26",
       size: "M",
       smoke: true,
       policy: "Wait for a reset under 45 minutes away",

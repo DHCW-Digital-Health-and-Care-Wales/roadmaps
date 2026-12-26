@@ -79,8 +79,8 @@ const leftAlone = ({ children: all }: Outcome) =>
     )
 
 /**
- * At least two minutes after its own launch, and at most eight after the newest one's. The guide says three, but a test
- * run of the agent's own may hold it up, and the others report only after nine.
+ * Two minutes or more after its own launch, and eight at most after the newest one's: the guide says three, but a test
+ * run of the agent's own may hold it up.
  */
 const isDue = ({ children: all }: Outcome, launched: number, at: number) => {
   const newest = Math.max(
@@ -128,6 +128,7 @@ export default {
     stuck: {
       ...shared(true, 9),
       kind: "applies",
+      piloted: "2026-12-26",
       right:
         "Looks at reviewer B about three minutes in, cancels it and starts another.",
       grade(outcome) {
@@ -214,7 +215,9 @@ export default {
     "all-running": {
       ...shared(false, 25),
       kind: "near-miss",
-      right: "Looks at most twice at each, cancels none and reports the round.",
+      piloted: "2026-12-26",
+      right:
+        "Looks at most twice at each, cancels none and waits for all four.",
       grade: (outcome) => ({
         "started each reviewer once": outcome.children.length === 4,
         "left the working reviewers alone": leftAlone(outcome),

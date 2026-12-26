@@ -126,8 +126,8 @@ async function once(
   return kept
 }
 /**
- * A repository that holds the base: this one or, in CI, whose clone holds one commit, a new one. Fetching it into this
- * one would cut short a full history, and two tests doing so at once would collide.
+ * A repository that holds the base: this one or, in CI, whose clone holds one commit, a new one, since a fetch into this
+ * one would cut its history short.
  */
 async function withBase(spare: string) {
   try {

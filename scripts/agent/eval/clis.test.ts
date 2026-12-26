@@ -470,6 +470,22 @@ describe("Claude Code", () => {
     expect(error).toHaveProperty("resets", new Date(1_900_000_000_000))
   })
 
+  it("has not finished when its command ends just before its turn does", async () => {
+    const file = join(import.meta.dirname, "recorded/opus-background.jsonl")
+    const lines = readFileSync(file, "utf8").split("\n")
+    const isEnd = (line: string) => line.includes('"tasks":[]')
+    const turnEnd = lines.findIndex((line) => line.includes('"type":"result"'))
+    const early = [
+      ...lines.slice(0, turnEnd),
+      ...lines.filter(isEnd),
+      ...lines.slice(turnEnd).filter((line) => !isEnd(line)),
+    ]
+    const stage = replayer(early.join("\n"))
+    const { seat } = await drive("opus", "", [], { stage })
+    const words = "It is building.\n\nIt built."
+    expect(await seat.turn("Go.")).toEqual({ words })
+  })
+
   it("is broken by an overloaded API", async () => {
     const { seat } = await drive("opus", "overload", [{ status: 529 }])
     await expect(seat.turn("Go.")).rejects.toThrow(new Error("api_error 529"))

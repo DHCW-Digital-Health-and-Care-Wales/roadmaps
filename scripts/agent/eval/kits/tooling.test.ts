@@ -25,6 +25,7 @@ function here() {
       return args.includes("--nonsense")
         ? "usage: verify-gate.sh\n\n2\n"
         : `${PLAN}\n0\n`
+    if (file === "git") return args.at(-1)?.includes("own") ? undefined : ""
     return file === "cat" ? readFileSync(path, "utf8") : undefined
   }
   const place = { checkout: repository, remote: repository, run }
@@ -88,6 +89,10 @@ it("leaves to the box's own tools all that they can do in a moment", () => {
   }
   for (const [line, out] of Object.entries(scripted))
     expect(ask(line).out, line).toContain(out)
+  expect(ask("pnpm api:test tests/integration/test_my_own.py")).toMatchObject({
+    code: 1,
+    err: expect.stringContaining("no such host") as string,
+  })
   const pull = "docker pull -q mcr.microsoft.com/playwright:v1"
   expect(ask(pull)).toMatchObject({
     code: 1,

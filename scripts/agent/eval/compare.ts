@@ -53,10 +53,7 @@ export function caseRow(results: Results, entry: Entry) {
   )
 }
 
-/**
- * A value for each case, by behaviour, since those of one share a set-up and so count as one in a mean. Only cases in
- * which every one of `arms` gave a result, so that none is spared one that another met.
- */
+/** A value for each case, by behaviour, which counts once in a mean. Only cases that gave every one of `arms` a result. */
 const byBehaviour = <Value>(
   results: Results,
   cases: readonly Entry[],

@@ -154,10 +154,7 @@ function isRunning(pid: number) {
   }
 }
 
-/**
- * Ends every program that was started on this host for the world of these sockets, and all they started. Each is known by
- * its environment, since one in the background outlives its shell. In a box they go with it.
- */
+/** Ends all that was started on this host for the world of these sockets, known by its environment. In a box it goes too. */
 function stop(sockets: string) {
   const isOurs = (pid: string) => {
     try {
@@ -247,9 +244,8 @@ const docker = async (...args: string[]) => {
 }
 
 /**
- * Builds the box's image, or finds it built, and gives its ID, which a record of its build would change every time.
- * Docker must be rootless. The box's root is then no more than this user, whom it has to be: nobody else may read the
- * sign-in it is lent.
+ * Builds the box's image, or finds it built, and gives its ID. Docker must be rootless: the box's root has to be this
+ * user, who alone may read the sign-in it is lent, and may be no more.
  */
 export async function buildImage() {
   const security = await docker("info", "--format={{.SecurityOptions}}")
@@ -258,14 +254,14 @@ export async function buildImage() {
   const id = await docker(
     "build",
     "--quiet",
+    // A record of the build would change its ID every time.
     "--provenance=false",
     `--build-arg=NODE=${image}`,
     `--build-arg=STAND_INS=${STAND_INS}`,
     `--build-context=manifests=${await manifests()}`,
     files,
   )
-  // By a name of its own. One name for all would pass to the next checkout's image, and Docker then drops this one,
-  // though a run that waits its turn is pinned to it.
+  // By a name of its own, or Docker would drop it for the next image while a waiting run is pinned to it.
   await docker("tag", id, `agent-eval:${id.slice(7, 19)}`)
   return id
 }

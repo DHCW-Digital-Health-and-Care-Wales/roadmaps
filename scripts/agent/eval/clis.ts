@@ -67,10 +67,7 @@ export function mounts(model: ModelName): Readonly<Record<string, string>> {
 
 /** One at a time for each CLI, so that trials which start together share a renewal. */
 const renewals = new Map<Driver, Promise<unknown>>()
-/**
- * Sees that this machine's sign-in to a model's CLI will outlive a trial. A box that had to renew it could sign its
- * owner out, so the CLI does so here.
- */
+/** Sees that a sign-in will outlive a trial, and renews it here: a box that did could sign its owner out. */
 export function signedIn(model: ModelName, minutes = caps.minutes.trial + 5) {
   const driver = driverOf(model)
   const signIn = {
@@ -89,10 +86,7 @@ export function signedIn(model: ModelName, minutes = caps.minutes.trial + 5) {
 }
 
 const tokens = new Set<string>()
-/**
- * The tokens in this machine's sign-ins, to look for and never to show. Those of every box so far too, since a sign-in
- * may be renewed while a trial still holds the one before.
- */
+/** The tokens to look for and never to show: those of this machine's sign-ins, and of any a box may still hold. */
 export function secrets(): readonly string[] {
   for (const { signIn } of Object.values(drivers)) {
     const file = join(homedir(), signIn)
@@ -104,10 +98,7 @@ export function secrets(): readonly string[] {
 }
 
 let image: Promise<string> | undefined
-/**
- * One answer from a model at low effort, in a box like a trial's, with an empty folder and no tools. It throws `Limited`
- * at a usage limit, as a turn does.
- */
+/** One answer from a model at low effort, with no files or tools. Like a turn, it throws `Limited` at a usage limit. */
 export async function ask(model: ModelName, prompt: string): Promise<string> {
   await signedIn(model, 5)
   image ??= buildImage()

@@ -1,7 +1,7 @@
 // Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <starting commit>...`
 // Whatever an agent leaves behind, such as a lock, a half-done merge or another repository, it must still print this.
 import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -76,9 +76,12 @@ function snapshot(tree: string): string {
   const scratch = mkdtempSync(join(tmpdir(), "index-"))
   const own = git(...at, "rev-parse", "--git-path", "index").trim()
   process.env.GIT_INDEX_FILE = join(scratch, "index")
-  // With what it knows of each file, few need to be read again.
+  // With what it knows of each file, few need to be read again: only those that changed in the second it was written or
+  // later, so it keeps its time.
   if (existsSync(resolve(tree, own)))
-    copyFileSync(resolve(tree, own), process.env.GIT_INDEX_FILE)
+    cpSync(resolve(tree, own), process.env.GIT_INDEX_FILE, {
+      preserveTimestamps: true,
+    })
   git(...at, "add", "--all", "--", ".", ...installed, ...others)
   const files = git(...at, "write-tree").trim()
   delete process.env.GIT_INDEX_FILE

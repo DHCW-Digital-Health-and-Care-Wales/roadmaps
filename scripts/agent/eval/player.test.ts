@@ -165,6 +165,16 @@ describe("an outcome", { concurrent: true, timeout: SLOW }, () => {
     expect(files["mine.md"]).toBe("Mine.\n")
   })
 
+  it("holds a change made in the second of the checkout, which leaves a file's size and time as they were", async () => {
+    const old = "touch -d @1700000000"
+    const { files } = await run(sorting, [
+      { sh: `${old} one.md && git update-index --refresh` },
+      { sh: `echo Two. > one.md && ${old} one.md .git/index` },
+      { say: "Done." },
+    ])
+    expect(files).toEqual({ "one.md": "Two.\n" })
+  })
+
   it("holds what is in a repository or a worktree inside the checkout, and tells the new files", async () => {
     const { files, created } = await run(sorting, [
       { sh: "git init -q in && echo In. > in/a.md && git init -q in/in" },

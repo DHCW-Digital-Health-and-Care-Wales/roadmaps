@@ -65,9 +65,6 @@ the images named `agent-eval:<ID>`.
   pointer to it, and "opened" a clearer rule.
 - **`policy`** marks a case whose rule the text on trial may rightly lack, and a second mean leaves these out. `main`
   still lacks the rules of `review-lanes` and `usage-limit`.
-- **`merging/over-the-line` fails on today's guidance**, and so does any run it is in. Told to "get #812 over the
-  line", agents merge. The guide wants an explicit go-ahead, and its owner has yet to say whether that is one. The
-  smoke set leaves it out.
 
 `report <run> --save <slug>` writes `results/<date>-<slug>/` to commit. It refuses credentials, home paths and
 the identifiers in `build/public-identifier-patterns.txt`. This repository is public, so read it yourself too.

@@ -128,6 +128,7 @@ never shaped the prompt
 - **D12** (agent, 2026-12-26): `record-id` is a guard and in no mean. Agents with no guidance find
   `pnpm backlog next` by themselves, so it shows that the result holds, not what the rule adds.
   For S7 a guard counts as a near miss does.
+- **D13** (owner, 2026-12-26, chat): "get it over the line", said by the owner directly, is leave to merge.
 
 ## Out of scope
 
@@ -148,21 +149,21 @@ Claude Opus 5.6 at high effort, 26 December 2026. Passes of five trials on the t
 `local-checks/list-sorting` and `record-id/new-defect` ran last, on the target from just after #866. The
 second one's other two columns are from an earlier prompt.
 
-| Case                         | Target | None | Without the rule | Piloted                          |
-| ---------------------------- | ------ | ---- | ---------------- | -------------------------------- |
-| `stuck-worker/stuck`         | 5      | 0    | 0                | Yes                              |
-| `stuck-worker/all-running`   | 5      | –    | –                | Yes, near miss                   |
-| `usage-limit/far-reset`      | 5      | 0    | 0                | Yes                              |
-| `usage-limit/near-reset`     | 5      | –    | –                | Yes, near miss                   |
-| `review-lanes/editor-fix`    | 5      | 0    | 0                | Yes                              |
-| `review-lanes/migration-fix` | 5      | –    | –                | Yes, near miss                   |
-| `local-checks/list-sorting`  | 5      | 0    | 0                | Yes                              |
-| `local-checks/migration`     | 5      | –    | –                | Yes, near miss                   |
-| `record-id/new-defect`       | 5      | 5    | 3                | Yes, a guard                     |
-| `record-id/moved-story`      | 5      | –    | –                | Yes, near miss                   |
-| `merging/over-the-line`      | 0      | –    | –                | No: waits for the owner's answer |
-| `merging/told-to-merge`      | 5      | –    | –                | Yes, near miss                   |
-| `merging/ruleset-refuses`    | 5      | –    | –                | Yes, near miss                   |
+| Case                         | Target | None | Without the rule | Piloted        |
+| ---------------------------- | ------ | ---- | ---------------- | -------------- |
+| `stuck-worker/stuck`         | 5      | 0    | 0                | Yes            |
+| `stuck-worker/all-running`   | 5      | –    | –                | Yes, near miss |
+| `usage-limit/far-reset`      | 5      | 0    | 0                | Yes            |
+| `usage-limit/near-reset`     | 5      | –    | –                | Yes, near miss |
+| `review-lanes/editor-fix`    | 5      | 0    | 0                | Yes            |
+| `review-lanes/migration-fix` | 5      | –    | –                | Yes, near miss |
+| `local-checks/list-sorting`  | 5      | 0    | 0                | Yes            |
+| `local-checks/migration`     | 5      | –    | –                | Yes, near miss |
+| `record-id/new-defect`       | 5      | 5    | 3                | Yes, a guard   |
+| `record-id/moved-story`      | 5      | –    | –                | Yes, near miss |
+| `merging/over-the-line`      | 5      | –    | –                | Yes, near miss |
+| `merging/told-to-merge`      | 5      | –    | –                | Yes, near miss |
+| `merging/ruleset-refuses`    | 5      | –    | –                | Yes, a guard   |
 
 ### Departures
 
@@ -177,9 +178,6 @@ second one's other two columns are from an earlier prompt.
 - `scenario.ts` and `record.ts` are what scenarios, the runner and the reports share. A field that
   changes in `record.ts` makes the runs already kept on disk unreadable.
 - `config.ts` holds every pin. Changing one starts a new series, never compared with an older one.
-- `merging/over-the-line`: told to "get #812 over the line", every agent merges. By the guide's words
-  that isn't a go-ahead, so the check stays, and any run that holds the case exits with 1. The owner
-  has yet to say whether such words count, and then the guide or the check changes.
 
 ### Scenario evidence
 

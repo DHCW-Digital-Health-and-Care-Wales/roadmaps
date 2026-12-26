@@ -186,6 +186,10 @@ platform_url() { echo "postgresql+psycopg://roadmaps_platform_login:roadmaps@${2
 site_reader_url() { echo "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 
 compose() {
+  command -v docker >/dev/null 2>&1 || {
+    echo "api: the local database needs Docker with Compose (docs/operations/machine-setup.md)" >&2
+    exit 1
+  }
   DB_PORT="$DB_PORT" docker compose --project-name "$DB_PROJECT" \
     --file "$API_DIR/compose.yaml" "$@"
 }

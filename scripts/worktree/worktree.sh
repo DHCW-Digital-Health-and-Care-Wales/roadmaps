@@ -48,6 +48,7 @@ else
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
 ENV_FILE="$ROOT/.env.worktree"
+MACHINE_SETUP=docs/operations/machine-setup.md
 REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
 LOCK="$REGISTRY/.lock"
 # Below Linux's ephemeral range (32768+), so an outbound connection's source
@@ -658,11 +659,25 @@ claim() {
   [ "$quiet" = true ] || print_ports
 }
 
+# Reports every missing tool at once, before setup claims a slot or installs anything.
+check_tools() {
+  local missing=() uv_error
+  command -v pnpm >/dev/null 2>&1 || missing+=("pnpm is not installed")
+  if ! command -v uv >/dev/null 2>&1; then
+    missing+=("uv is not installed")
+  # Any uv command in the project refuses a version outside its required-version.
+  elif ! uv_error="$(cd "$ROOT/apps/api" && uv version --short 2>&1 >/dev/null)"; then
+    missing+=("$uv_error")
+  fi
+  command -v docker >/dev/null 2>&1 ||
+    echo "worktree: Docker is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
+  [ "${#missing[@]}" -eq 0 ] && return
+  printf 'worktree: %s\n' "${missing[@]}" "see $MACHINE_SETUP, then rerun setup" >&2
+  exit 1
+}
+
 setup() {
-  command -v uv >/dev/null 2>&1 || {
-    echo "worktree: uv is required for apps/api; install it (https://docs.astral.sh/uv/getting-started/installation/) and rerun pnpm worktree:setup" >&2
-    exit 1
-  }
+  check_tools
   ensure_env --reap
 
   echo "==> dependencies"

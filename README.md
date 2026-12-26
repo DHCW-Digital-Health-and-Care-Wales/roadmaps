@@ -102,7 +102,8 @@ Licensed under the [MIT License](LICENSE).
 
 ## Getting started
 
-Install [Node.js 26](.nvmrc) and [pnpm](https://pnpm.io/installation), then run:
+Install [Node.js 26](.nvmrc) and [pnpm](https://pnpm.io/installation)
+([machine setup](docs/operations/machine-setup.md) covers every tool), then run:
 
 ```sh
 git clone https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps.git
@@ -129,8 +130,8 @@ also covers building from the API.
 ### Run the editor
 
 To try editing without a Google account, use the [local API](apps/api/README.md#run-locally).
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python and
-start Docker with Compose for PostgreSQL.
+Install [uv](docs/operations/machine-setup.md#uv) for Python and start
+[Docker](docs/operations/machine-setup.md#docker) with Compose for PostgreSQL.
 
 ```sh
 (cd apps/api && uv sync --locked)

@@ -10,7 +10,7 @@ return to [Getting started](../../README.md#getting-started).
 | [uv](#uv)                   | `required-version` in `apps/api/pyproject.toml` | The API, `pnpm typecheck` and `pnpm lint` |
 | [Docker](#docker)           | Engine 28.3.3 or later, with Compose and Buildx | The API's database, its tests, images     |
 | [Chromium](#chromium)       | The one Playwright installs                     | Browser tests                             |
-| `fuser`                     | Any (Ubuntu's `psmisc`)                         | `pnpm verify:gate`                        |
+| `fuser`                     | Any (Ubuntu's `psmisc`)                         | `pnpm verify:gate` (Linux x86-64 only)    |
 | `jq`                        | Any                                             | `pnpm repo:test` and `pnpm verify:gate`   |
 
 Test suites use every core. On a small machine (4 threads), run one at a time.

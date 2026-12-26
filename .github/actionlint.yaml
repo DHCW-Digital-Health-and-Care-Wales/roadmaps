@@ -1,4 +1,4 @@
-# actionlint 1.7.12 predates GitHub's queue option (rhysd/actionlint#657).
+# Remove this exception once actionlint supports queue (rhysd/actionlint#657).
 # build/ci-workflow.test.ts checks the exact concurrency block for this workflow.
 paths:
   .github/workflows/dependency-audit.yml:

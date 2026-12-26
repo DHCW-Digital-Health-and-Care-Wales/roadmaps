@@ -103,6 +103,9 @@ beforeEach(() => {
   *"--method GET"*) jq '[.]' "${s.dir}/issues.json" ;;
   *)
     jq -cn '$ARGS.positional' --args -- "$@" >> "${writes}"
+    case "$*" in
+      *"/assignees "*) [ "$ASSIGNMENT_ERROR" != yes ] || exit 1 ;;
+    esac
     jq -n --arg owner "$ASSIGNED_TO" '{assignees: [{login: $owner}]}'
     ;;
 esac
@@ -163,19 +166,23 @@ describe("report-advisories.sh", () => {
 
   it("fails if GitHub creates the issue without assigning the owner", async () => {
     s.env.ASSIGNED_TO = "someone-else"
-    await report("CVE-2026-1", [], true)
+    expect(await report("CVE-2026-1", [], true)).toMatchObject([{ path: "" }])
   })
 
-  it("still reports new findings when assignment repair fails", async () => {
-    s.env.ASSIGNED_TO = "someone-else"
-    const writes = await report("CVE-2026-2", [unassigned], true)
-    expect(writes.map(({ path }) => path)).toEqual([
-      "/7/assignees",
-      "/7/comments",
-      "/7",
-    ])
-    expect(listed(writes.at(-1)?.fields.body)).toEqual(["CVE-2026-2"])
-  })
+  it.each(["omits the owner", "returns an error"])(
+    "still reports new findings when assignment repair %s",
+    async (failure) => {
+      if (failure === "returns an error") s.env.ASSIGNMENT_ERROR = "yes"
+      else s.env.ASSIGNED_TO = "someone-else"
+      const writes = await report("CVE-2026-2", [unassigned], true)
+      expect(writes.map(({ path }) => path)).toEqual([
+        "/7/assignees",
+        "/7/comments",
+        "/7",
+      ])
+      expect(listed(writes.at(-1)?.fields.body)).toEqual(["CVE-2026-2"])
+    },
+  )
 
   it.each([
     ["an advisory it already lists", "CVE-2026-1", "open"],

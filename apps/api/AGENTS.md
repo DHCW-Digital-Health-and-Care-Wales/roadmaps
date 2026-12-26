@@ -42,10 +42,11 @@ the root, unversioned (ADR-017's amendments).
 - A schema change is a revision in `apps/api/src/roadmaps_api/migrations/versions/`,
   numbered next in the line (`NNNN_<slug>.py`, its revision ID the file's name), drafted
   by autogenerate and finished by hand (`[tool.alembic]` in `apps/api/pyproject.toml`).
-  It upgrades only, stays compatible with the version before it, which serves while a
-  deploy migrates, and grants `roadmaps_app` exactly what each object it creates needs,
-  routines included. Give each tenant-owned table forced row-level security with
-  `ddl.force_row_level_security` and `ddl.create_tenant_policy`
+  It upgrades only, runs on a database that already holds rows, and grants `roadmaps_app`
+  exactly what each object it creates needs, routines included. Until API mode holds
+  production data, it may break the version before it and drop values rather than convert
+  them (ADR-017, _Pre-launch migration amendments_). Give each tenant-owned table forced
+  row-level security with `ddl.force_row_level_security` and `ddl.create_tenant_policy`
   (`apps/api/src/roadmaps_api/migrations/ddl.py`); `alembic_version` is the one table
   without it.
 - The engine bounds each database wait on its own (a statement, a lock wait, a stalled

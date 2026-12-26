@@ -47,6 +47,10 @@ confirms:
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
+- **End the no-production-data rule before creating `dhcw`**, whose data is the first that
+  must last: delete the rule from `AGENTS.md` (_What this is_), restore in
+  `apps/api/AGENTS.md` (_The database_) that a revision stays compatible with the version
+  before it, and amend ADR-017 to close its _Pre-launch migration amendments_.
 - **Platform operator Cloud Run Jobs and PAM in `prod`**: instantiate `STY-260`'s reusable
   `infra/modules/platform-operator/` module (seven single-command Cloud Run Jobs with
   tier Resource Manager tag bindings, dedicated subnet + `/30` route +

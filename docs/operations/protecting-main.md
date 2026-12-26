@@ -15,7 +15,8 @@ signed commits, a pull request merged by squash, the approval of a code owner
 (`.github/CODEOWNERS`) on the last push, and the _CI result_ check from GitHub Actions
 on a branch up to date with `main`. The owner is its one bypass actor, through a pull
 request only: nobody pushes straight to `main`, and the owner merges a pull request past
-its conditions with `gh pr merge <n> --squash --admin`.
+its conditions with `gh pr merge <n> --squash --admin`. An agent does so only on the
+owner's authorisation, given for that pull request or standing in the root `AGENTS.md`.
 
 GitHub refuses that command for a pull request in a stack. Merge a stack from the bottom, one
 at a time, with

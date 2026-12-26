@@ -57,7 +57,7 @@ account; `policy-check` refuses any IAP accessor the file does not list. In `pre
 `prod` the bootstrap grants no one that access: operators write under their time-bound
 roles.
 
-CI fails a pull request whose `infra/` or this runbook holds an internal identifier
+CI fails a pull request if `infra/`, this runbook or a run summary holds an internal identifier
 (`build/public-identifiers.test.ts`). Before committing, run the same patterns over the
 commit message and the pull request's body, and move each match that is not a
 placeholder or a public commit trailer (`noreply@…`) to the private store:
@@ -184,8 +184,8 @@ and every later re-apply.
    [access comparison](#compare-access-before-and-after-dns) below — to record the baseline
    inventories. Confirm Cloud DNS is permitted and the intended zones are new. Stop on a
    conflicting zone, an incomplete inventory or any unexpected access.
-2. **Apply to `pre-prod` first.** Set `$PROJECT_ID` to the intended project and `$REGION`
-   to `europe-west2`. For this project alone, grant the operator
+2. **Apply to `pre-prod` first.** Set `$PROJECT_ID` to the intended project, `$ENV` to
+   `pre-prod` and `$REGION` to `europe-west2`. For this project alone, grant the operator
    `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin` and `roles/dns.admin`,
    each with a `request.time` expiry within two hours, never `roles/owner`. Use
    `gcloud auth login` and `gcloud auth application-default login` for that same operator
@@ -213,20 +213,46 @@ and every later re-apply.
      work=$(mktemp -d)
      trap 'rm -r -- "$work"' EXIT
      export TF_DATA_DIR="$work/data"
-     printf 'Copy the private variables to %s/dns.tfvars.json, then press Enter.\n' "$work"
+     vars="$work/dns.tfvars.json"
+     printf 'Copy the private variables to %s, then press Enter.\n' "$vars"
      read -r
+     # The outside domain that delegates to prod; pre-prod's own parent is prod's apex.
+     parent=$(jq -r '.dns_name // ""' "$vars")
+     parent=${parent#*.}
+     # Only prod's file delegates a child, so an $ENV left over from the other project stops.
+     case "$ENV:$(jq '.child_delegations // {} | length' "$vars")" in
+       pre-prod:0) parent=${parent#*.} ;;
+       prod:1) ;;
+       *) printf 'child_delegations does not fit ENV=%s\n' "$ENV" >&2; exit 1 ;;
+     esac
+     # An apex short of a label would leave a top-level domain or the root, which always exist.
+     if ! [[ "$parent" =~ ^([a-z0-9-]+\.){2,}$ ]]; then
+       printf 'Check dns_name: it leaves "%s" as the parent domain\n' "$parent" >&2; exit 1
+     fi
+     # A public resolver, since a network's own can answer for names the public cannot see.
+     dig @8.8.8.8 "$parent" SOA | tee "$work/parent.txt"
+     if ! grep -q 'status: NOERROR' "$work/parent.txt"; then
+       printf 'Public DNS does not confirm that %s exists\n' "$parent" >&2; exit 1
+     fi
      terraform -chdir=infra/dns init -input=false -lockfile=readonly \
        -backend-config="bucket=$PROJECT_ID-bootstrap-state"
-     terraform -chdir=infra/dns plan -input=false -var-file="$work/dns.tfvars.json" \
+     terraform -chdir=infra/dns plan -input=false -var-file="$vars" \
        -out="$work/dns.tfplan"
      terraform -chdir=infra/dns show "$work/dns.tfplan"
+     printf 'Complete names, for the owner to confirm:\n'
+     jq -er '.dns_name, ((.child_delegations // {} | keys[]) + "." + .dns_name)' "$vars"
      read -r -p 'Type apply only after reviewing this plan: ' decision
      test "$decision" = apply
      terraform -chdir=infra/dns apply "$work/dns.tfplan"
    )
    ```
 
-   Before typing `apply`, check the project against the bucket, the apex, and the
+   The lookup stops the run unless the parent domain exists in public DNS. It cannot tell
+   whether that domain is the right one or the rest of the name is spelt correctly. So show
+   the owner, privately and apart from the plan, every complete name and the zone the lookup
+   found, and type `apply` only once they have confirmed each.
+
+   Before typing `apply`, also check the project against the bucket, the apex, and the
    exact changes: Cloud DNS API, one public zone, its apex `CAA` and, **only in
    `prod`**, the child `NS` set below. Refuse deletes, replacements, IAM or any other
    change. The subshell deletes the variables, plan and backend metadata immediately
@@ -245,15 +271,16 @@ and every later re-apply.
    before proceeding. Complete the access comparison and the
    [direct checks](#check-the-assigned-nameservers) below before moving on. On failure,
    clean up first and stop.
-5. **Repeat steps 2–4 for `prod`** with its own project, bucket and apex. Set
-   `child_delegations` to a JSON object whose single key is the `pre-prod` child
+5. **Repeat steps 2–4 for `prod`** with its own project, bucket and apex, and `$ENV` set to
+   `prod`. Set `child_delegations` to a JSON object whose single key is the `pre-prod` child
    label (not the full name) and whose value is the array of four assigned `pre-prod`
    nameservers, each with its trailing dot. Check that joining the label and `prod`
    apex gives exactly the verified `pre-prod` apex. Pass names only, never access to
    either project's state or zone.
-6. **Hand off only after both projects pass.** Give DHCW's DNS team just the four
-   `NS` records at the `prod` apex pointing to its four assigned servers for the
-   external parent delegation. No glue, `CAA` or `DS` at the parent. DNSSEC signing
+6. **Hand off only after both projects pass** and the owner has confirmed the drafted
+   request, with every name in it complete. Give DHCW's DNS team just the four `NS` records
+   at the `prod` apex pointing to its four assigned servers for the external parent
+   delegation. No glue, `CAA` or `DS` at the parent. DNSSEC signing
    stays off until a parent chain of trust is available (`STY-240` D4). Record the
    request privately; `STY-264` verified `pre-prod`'s public propagation with `dig +trace`
    on 2026-12-24, and `STY-121` verifies `prod`'s.
@@ -890,6 +917,7 @@ this project's own repository, and any run while an organisation policy is not e
      terraform -chdir=infra/envs/pre-prod plan -input=false -var-file="$vars" \
        -out="$work/pre-prod.tfplan"
      terraform -chdir=infra/envs/pre-prod show "$work/pre-prod.tfplan"
+     jq -r '.editor_host, .public_host | select(.)' "$vars" # Both host names, from stage 4.
      read -r -p 'Type apply only after reviewing this plan: ' decision
      test "$decision" = apply
      terraform -chdir=infra/envs/pre-prod apply "$work/pre-prod.tfplan"
@@ -907,6 +935,9 @@ this project's own repository, and any run while an organisation policy is not e
    bucket's standing readers, which may be empty. It makes no Cloud Run service or job.
    Stage 3 adds `api-migrate` alone, stage 4 `roadmaps`, `roadmaps-public` and
    [the edge](#the-edge), and stage 5 the platform operator jobs.
+
+   Stage 4 also publishes both host names. Before typing `apply` there, show the owner each
+   complete name, privately and apart from the plan, and wait until they confirm both.
 
 3. **Check that the network has no way to the internet**, after stage 1 and before stage 5.
    This lists nothing:
@@ -1392,8 +1423,10 @@ the public read's cache and the bucket its request logs go to. In `pre-prod` it 
   which may be empty.
 
 Each host becomes public with the first apply: its DNS record can be looked up, and
-certificates are listed in public logs. A host loads no page until its own certificate is
-`ACTIVE`, so wait for both, which also needs the zone's public delegation:
+certificates are listed in public logs. Terraform refuses a host outside the delegated zone
+but not a misspelt one, so [the apply](#apply-infraenvspre-prod) waits for the owner to
+confirm both. A host loads no page until its own certificate is `ACTIVE`, so wait for both,
+which also needs the zone's public delegation:
 
 ```sh
 gcloud certificate-manager certificates list --project="$PROJECT_ID" \

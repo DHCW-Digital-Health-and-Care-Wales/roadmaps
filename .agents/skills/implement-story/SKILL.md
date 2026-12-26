@@ -13,16 +13,16 @@ next logical story from Epic x” as authorization to select and deliver **one**
 eligible story, push its branch and open a PR, then run step 6's
 retrospective check. Do not start the next story automatically.
 
-**PR policy.** By default a PR is raised, linked and left open for the owner:
-do not watch, babysit or merge it. When the user asks for babysitting ("babysit
-it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
-ready for review; only the user's explicit merge approval, given in the session
-("merge when green", "merging approved"), adds the squash-merge. A babysit-only
-request covers a retrospective PR too; merge approval covers primary delivery
-PRs only, leaving retrospective PRs open (unwatched and unmerged) unless the
-user explicitly includes them. When merge approval omits retrospective PRs, ask
-once whether they are included, assume no, and proceed without waiting for a
-reply (only a reply naming retrospective PRs includes them; no reply or an
+**PR policy.** By default a PR is raised, linked, followed until its CI has
+reported (step 5) and left open for the owner: do not babysit or merge it. When
+the user asks for babysitting ("babysit it"), step 5 follows
+`references/pr-watch.md` to green and stops with the PR ready for review; only
+the user's explicit merge approval, given in the session ("merge when green",
+"merging approved"), adds the squash-merge. A babysit-only request covers a
+retrospective PR too; merge approval covers primary delivery PRs only, leaving
+retrospective PRs open (neither babysat nor merged) unless the user explicitly
+includes them. When merge approval omits retrospective PRs, ask once whether
+they are included, assume no, and proceed without waiting for a reply (only a reply naming retrospective PRs includes them; no reply or an
 unrelated reply is no). Explicit user constraints override these defaults,
 except that an agent never approves a PR, deploys, or changes rulesets, branch
 protections or repository settings.
@@ -30,7 +30,8 @@ protections or repository settings.
 ## 1. Establish the task
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, then only the named epic's `README.md`
-(Stories table and sequencing) and the candidate records' top blocks (Status,
+(its Sequencing; `pnpm backlog EPC-<nnn>` lists its records with their status)
+and the candidate records' top blocks (Status,
 Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder
 under `docs/backlog/`, its title or a linked ID; ask only if several matches
 remain plausible. A named record bypasses selection, not prerequisite checks.
@@ -47,17 +48,17 @@ existing open PRs for candidate IDs when the API is available.
 Select in this order:
 
 1. Take only stories whose Status token is `Proposed` and that have no open
-   implementation PR. Read the note after the token and the epic table rather
-   than treating every Proposed file as ready.
+   implementation PR. Read the note after the token and the epic's Sequencing
+   rather than treating every Proposed file as ready.
 2. Require prerequisite stories to be merged on the base branch and binding
-   ADRs to be Accepted. A checked table row alone does not prove a
+   ADRs to be Accepted. A Done status on your branch alone does not prove a
    prerequisite is merged; inspect base-branch contents and GitHub metadata
    when needed. Because PRs stay open by default, a candidate available only
    on another unmerged PR is blocked, unless the user explicitly asks for
    stacked PRs.
 3. Prefer a live defect that the epic explicitly prioritises, then its stated
    sequencing, then work that unblocks other ready stories; break ties by
-   table order. Choose a coherent story, not a convenient subset of its
+   ID order. Choose a coherent story, not a convenient subset of its
    criteria.
 4. Explain the selected ID and dependency evidence in one short update. If no
    eligible story exists, report each concrete blocker; do not invent scope or
@@ -182,8 +183,7 @@ each scenario's evidence) and tick its acceptance criteria. Give each learning
 its narrowest home by the ladder in
 `docs/operations/authoring-agent-instructions.md` (_Where it goes_). When
 implementation and verification are complete, set Status `Done`, move the
-record to `docs/backlog/_archive/<epic>/` and mark its epic row, leaving merge
-state to the PR (`docs/backlog/_templates/status-lifecycle.md`, _Done moves
+record to `docs/backlog/_archive/<epic>/`, leaving merge state to the PR (`docs/backlog/_templates/status-lifecycle.md`, _Done moves
 with the PR_). When this record closes the epic, sweep its `delivery-notes.md`
 as `docs/AGENTS.md` says before archiving the epic. A record delivered in part
 or handed back blocked returns to `Proposed` (or
@@ -243,17 +243,21 @@ with a committed local result and prepared PR body.
 
 ## 5. Hand the PR to the owner (or babysit it when asked)
 
-By default (_PR policy_), read the PR's checks once after opening it and
-report: the PR URL, its head, the checks' current state and that it awaits the
-owner's review. A check that has already failed on the head is diagnosed
-and, when it is an in-scope defect, fixed, re-verified and pushed under the
-review rules in `delegation.md`; otherwise report it.
+By default (_PR policy_), the top-level session follows the PR's CI after
+opening it, reading state and waiting as `references/pr-watch.md` sets (_Read
+current PR state_; _PR events_, items 3 and 4), until every check on the head
+has reported. A failed check is diagnosed and,
+when it is an in-scope defect, fixed, re-verified and pushed under the review
+rules in `delegation.md`, and CI followed on the new head; otherwise report it.
+Then report the PR URL, its head, the checks' results and that it awaits the
+owner's review, and stop: reviews, comments and conflicts are babysitting.
 
 When the user asked for babysitting or merging, read `references/pr-watch.md`
 and follow it instead: watch the PR to done, fix actionable failures and
 findings in scope, and squash-merge when the user authorized merging.
 
-Completion: the PR open and reported with a current-head checks snapshot; or,
+Completion: the PR open and reported with its head's check results, or the
+checks still pending when the wait `pr-watch.md` allows ran out; or,
 when babysitting was requested, merged with its merge SHA recorded, done and
 left unmerged at the user's request, or blocked with its blocker reported.
 Never call an unfinished or blocked PR done.

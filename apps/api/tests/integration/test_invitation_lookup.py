@@ -10,7 +10,7 @@ Its policy, same-origin guard and place in the role-by-route matrix are
 
 import json
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -93,12 +93,6 @@ def env(
 @pytest.fixture
 def app(database_url: str) -> FastAPI:
     return create_app(make_settings(database_url, local_mock_oidc_url=LOCAL_MOCK_URL))
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 type Look = Callable[..., httpx2.Response]

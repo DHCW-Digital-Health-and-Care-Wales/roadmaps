@@ -117,13 +117,14 @@ describe("checkFamilyInput", () => {
   })
 
   // The format's cases are `isHexColour`'s (colour.test.ts).
-  it("refuses a colour that is not #rrggbb", () => {
+  it.each([
+    ["a colour that is not #rrggbb", "teal", "invalid"],
+    ["no colour", " ", "not-chosen"],
+  ])("refuses %s", (_, colour, problem) => {
     expect(
-      checkFamilyInput(
-        { name: named("Screening"), colour: "teal" },
-        TEST_FAMILIES,
-      ).problems,
-    ).toEqual({ colour: "invalid" })
+      checkFamilyInput({ name: named("Screening"), colour }, TEST_FAMILIES)
+        .problems,
+    ).toEqual({ colour: problem })
   })
 })
 

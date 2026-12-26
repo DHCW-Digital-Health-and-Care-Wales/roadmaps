@@ -24,8 +24,10 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/_archive/EPC-027-editor-roadma
   and pen. Use the same layout on closed families.
 - **2C2D:** keep the count, family colours and initials on the folded rail, but
   no change icons. The tooltip and accessible name still describe the changes.
-- **All navigation:** use solid family colour bars without outlines, as in
-  **2C5D**, in both themes. Keep the card colours separate.
+- **All navigation:** use solid family colour bars, as in **2C5D**, in both
+  themes, with a thin light outline
+  ([STY-277 D3](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-277-choose-a-family-colour-from-swatches.md#decisions)).
+  Keep the card colours separate.
 - **2C3–2C5:** leave 12 px between the active filter's yellow bar and its
   text. Show the reasons below each name. The family colour bar spans the
   name and all lines of the explanation.
@@ -204,7 +206,8 @@ record the combined count (Q2), the 1C and 2C layouts (Q1) and the shared
 **Unpublished draft changes** label (Q3a). D6 replaces D5's fixed icon
 columns with a right-aligned group. The folded rail still omits change icons.
 D7 applies 2C5D's solid bars throughout navigation and increases the gap
-between the active filter's yellow bar and its label.
+between the active filter's yellow bar and its label. STY-277 D3 later
+outlined the bars, so a dark family colour shows on navy.
 
 On 16 December the owner split Pass 3. STY-189 D9–D15 cover the shared
 calculation, card wording and recovery boundaries.

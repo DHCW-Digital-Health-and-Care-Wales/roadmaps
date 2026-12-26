@@ -49,6 +49,10 @@ export function AddFamilyForm({
   const [values, setValues] = useState(EMPTY)
   const [error, setError] = useState<AppError | null>(null)
   const [limitReached, setLimitReached] = useState(false)
+  // Held while busy: the list is read again before the panel closes, and with it the
+  // family just added, which would be marked as using its own colour.
+  const [others, setOthers] = useState(families)
+  if (!busy && others !== families) setOthers(families)
 
   const submit = () => {
     const input = check(values)
@@ -94,6 +98,7 @@ export function AddFamilyForm({
         labelledBy={titleId}
         bilingual={bilingual}
         values={values}
+        others={others}
         problems={problems}
         focusRequest={focusRequest}
         submitLabel={t("roadmaps.families.form.add")}

@@ -481,6 +481,47 @@ test.describe("light theme", () => {
     )
   })
 
+  test("a family's offered colours take the ring on their tiles, chosen by the arrow keys (STY-277)", async ({
+    page,
+    sheets,
+  }) => {
+    sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
+    await page.goto("./#/families")
+    await connect(page)
+    const main = page.getByRole("main")
+    await main.getByRole("button", { name: "Add a family" }).click()
+    const form = page.getByRole("form", { name: "Add a family" })
+    await expect(form.getByRole("textbox", { name: "Name" })).toBeFocused()
+
+    const colours = await focusColours(page)
+    const offered = (name: string) => page.getByRole("radio", { name })
+    const tile = (name: string) =>
+      form
+        .locator("label", { has: offered(name) })
+        .locator("[data-slot=roadmap-swatch]")
+    await page.keyboard.press("Tab")
+    await expectIndicator(
+      tile("DHCW navy"),
+      colours,
+      "ring",
+      offered("DHCW navy"),
+    )
+    await page.keyboard.press("ArrowRight")
+    await expectIndicator(
+      tile("DHCW blue"),
+      colours,
+      "ring",
+      offered("DHCW blue"),
+    )
+    await expect(offered("DHCW blue")).toBeChecked()
+
+    // From the last of one group to the first of the next.
+    await offered("Dark teal").focus()
+    await page.keyboard.press("ArrowRight")
+    await expect(offered("Clay")).toBeFocused()
+    await expect(offered("Clay")).toBeChecked()
+  })
+
   test("the navigation's count takes the fill and keeps it once pressed (STY-063 S8)", async ({
     page,
   }) => {

@@ -31,12 +31,12 @@ and expose only existing actions, including assignment actions for authorised us
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves roadmap detail.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): move S2 verbatim to
-  [STY-238](STY-238-editor-item-views.md). Keep the sticky strip and jump
+  STY-238. Keep the sticky strip and jump
   targets here. STY-238 owns the view switch inside the strip and checks
   both item layouts against those targets.

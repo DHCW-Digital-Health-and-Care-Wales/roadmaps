@@ -19,6 +19,7 @@ import {
 import { fieldOf } from "./fixtures/item-locators"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxesOf, scrollsSideways } from "./fixtures/layout"
+import { chooseFromMenu, moveButton } from "./fixtures/moved-items"
 import { goToList, openConflictReview, refusal } from "./fixtures/roadmap-page"
 import { openProductDetails } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
@@ -505,14 +506,6 @@ test.describe("moving an item (STY-031)", () => {
       .getByRole("heading", { level: 3 })
   }
 
-  async function moveWithMenu(page: Page, title: string, to: string) {
-    await page
-      .getByRole("main")
-      .getByRole("button", { name: `Move ${title}`, exact: true })
-      .click()
-    await page.getByRole("menuitem", { name: to, exact: true }).click()
-  }
-
   test("moves an item from its card, last in its new placement, pending, then publishes its Horizon cell and moves its row (S1, S6; STY-051 S1, S3)", async ({
     page,
     sheets,
@@ -522,7 +515,7 @@ test.describe("moving an item (STY-031)", () => {
       tabs.find(({ title }) => title === "ProductA")?.rows ?? []
     const before = tab(sheets.spreadsheet)
 
-    await moveWithMenu(page, "Discovery card", "Recently delivered")
+    await chooseFromMenu(page, "Discovery card", "Recently delivered")
 
     // Its row is above the placement's one item's: it shows last all the same.
     await expect(titlesUnder(page, "Recently delivered")).toHaveText([
@@ -585,7 +578,7 @@ test.describe("moving an item (STY-031)", () => {
   }) => {
     await openRoadmap(page, "producta", ITEM)
     const before = sheets.spreadsheet
-    await moveWithMenu(page, "Discovery card", "Recently delivered")
+    await chooseFromMenu(page, "Discovery card", "Recently delivered")
     sheets.refuseProtected()
 
     await chooseAndConfirm(page, "Publish")
@@ -646,10 +639,6 @@ test.describe("reordering a placement's items (STY-050)", () => {
       .getByRole("list", { name: heading, exact: true })
       .getByRole("heading", { level: 3 })
   }
-  const moveButton = (page: Page, title: string) =>
-    page
-      .getByRole("main")
-      .getByRole("button", { name: `Move ${title}`, exact: true })
   const nowRows = (tabs: readonly FakeTab[]) => {
     const [header = [], ...rows] =
       tabs.find(({ title }) => title === "ProductA")?.rows ?? []
@@ -765,8 +754,7 @@ test.describe("reordering a placement's items (STY-050)", () => {
       await openRoadmap(page, "producta", ITEM)
       await publishOnce(page)
       const main = page.getByRole("main")
-      await moveButton(page, LAST).click()
-      await page.getByRole("menuitem", { name: "To the top" }).click()
+      await chooseFromMenu(page, LAST, "To the top")
       await expect(main.getByText("Order changed")).toBeVisible()
       // A co-lead moves an item into Now meanwhile.
       sheets.coLead("ProductA", "Card being explored", "Horizon", "Now")

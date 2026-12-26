@@ -8,10 +8,8 @@
   (`chore.md`), `EPC-{nnn}` epic (`epic.md`): three digits, one series per
   prefix across the whole backlog. Scenarios (`S1`) and decisions (`D1`) are
   numbered within their record, so they never look like a record ID.
-  Take the next free number across the live tree, `_archive/` and open PRs'
-  files, since a PR's title may not name its records:
-  `gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`.
-  Never reuse an ID or delete a record.
+  Take the next free number from `pnpm backlog next` (`docs/AGENTS.md`). Never
+  reuse an ID or delete a record.
 - **Readers**: the owner reads only the top block, and selection reads it for
   every candidate story. It holds the fixed metadata fields, one line each
   (Status is a token plus a note of at most one sentence, about 25 words), then
@@ -157,8 +155,9 @@ Omit when the change has no dependents._
 _A scenario held by an existing shared lower-seam test plus one wiring test at
 the changed surface may cite both rather than adding a duplicate high-seam test._
 
-| Scenario | Held by                                                |
-| -------- | ------------------------------------------------------ |
-| S1, S3   | `path/to/file.test.tsx` (`test name`)                  |
-| S7       | `apps/editor/tests/e2e/roadmaps.spec.ts` (`test name`) |
-| S9       | observed run: <what was run and seen>                  |
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1, S3 | `path/to/file.test.tsx` (`test name`) |
+| S7 | `apps/editor/tests/e2e/roadmaps.spec.ts` (`test name`) |
+| S9 | observed run: <what was run and seen> |

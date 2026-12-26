@@ -1,10 +1,7 @@
 # EPC-030: Multi-tenant organisation switching and onboarding UX — supporting members across NHS Wales organisations
 
-- **Status**: Needs grilling — placeholder epic opened from `STY-108` grilling (owner,
-  2026-11-26); designed once additional NHS Wales organisations onboard (alongside or
-  after `EPC-028` Entra ID)
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-025 and
-  multi-organisation onboarding readiness (Entra ID in EPC-028)
+- **Status**: Needs grilling — designed once more NHS Wales organisations onboard (alongside
+  or after `EPC-028`'s Entra ID; owner, 2026-11-26)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
@@ -66,10 +63,6 @@ Builds on the multi-tenant API and `/$tenantSlug/…` URL contracts of
 `STY-109`) and [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–
 `STY-113`), requiring no schema, API or URL breaking changes.
 
-## Stories
-
-None yet: written when the epic is grilled.
-
 ## Sequencing
 
 Follows [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
@@ -83,10 +76,6 @@ after Entra ID onboarding in
   editor routes (`EPC-024`, `EPC-025` and `EPC-026`).
 - Entra ID provider registration and identity linking:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
-
-## Defects
-
-None.
 
 ## Related
 

@@ -13,7 +13,9 @@ return to [Getting started](../../README.md#getting-started).
 | `fuser`                     | Any (Ubuntu's `psmisc`)                         | `pnpm verify:gate` (Linux x86-64 only)    |
 | `jq`                        | Any                                             | `pnpm repo:test` and `pnpm verify:gate`   |
 
-Test suites use every core. On a small machine (4 threads), run one at a time.
+On a small machine (4 threads, 8 GB), run one test suite at a time, and give ESLint more
+memory with `export NODE_OPTIONS=--max-old-space-size=4096`. If `/tmp` is held in memory,
+set `TMPDIR=/var/tmp` for `pnpm verify:gate`, whose image scan needs over 2 GB there.
 
 ## Node.js and pnpm
 

@@ -74,6 +74,7 @@ export async function trial(
   open: (root: string, space: Workspace) => Room | Promise<Room>,
   seat: (room: Room, world: LiveWorld) => Agent,
 ): Promise<Outcome> {
+  sweep()
   const root = folder()
   const closing: (() => unknown)[] = []
   try {
@@ -131,18 +132,18 @@ export function discard(folder: string) {
   }
 }
 
-/** A folder for one trial, in memory if it can be, since each copies the whole checkout. */
-function folder() {
-  const memory = existsSync("/dev/shm") ? "/dev/shm" : "/tmp"
-  // A killed process leaves its own behind.
-  for (const name of readdirSync(memory)) {
+/** Where trials have their folders: in memory if they can, since each copies the whole checkout. */
+const MEMORY = existsSync("/dev/shm") ? "/dev/shm" : "/tmp"
+/** A folder for one trial. A socket's path is cut at 107 bytes, so this one is short. */
+const folder = () => mkdtempSync(`${MEMORY}/w-${String(process.pid)}-`)
+/** Clears up after every run that was killed: its trials' folders, and what they left running. */
+function sweep() {
+  for (const name of readdirSync(MEMORY)) {
     const [, maker] = /^w-(\d+)-\w{6}$/.exec(name) ?? []
     if (!maker || isRunning(Number(maker))) continue
-    stop(join(memory, name, "run"))
-    discard(join(memory, name))
+    stop(join(MEMORY, name, "run"))
+    discard(join(MEMORY, name))
   }
-  // A socket's path is cut at 107 bytes, so this one is short.
-  return mkdtempSync(`${memory}/w-${String(process.pid)}-`)
 }
 function isRunning(pid: number) {
   try {
@@ -172,8 +173,13 @@ function stop(sockets: string) {
     (existsSync("/proc") ? readdirSync("/proc") : []).filter(
       (name) => /^\d+$/.test(name) && isOurs(name),
     )
-  // One may start another while it is being looked for.
-  for (let pids = left(); pids.length > 0; pids = left())
+  // One may start another while it is being looked for. Nothing else goes on meanwhile, so it is not looked for long.
+  const until = Date.now() + 5000
+  for (let pids = left(); pids.length > 0; pids = left()) {
+    if (Date.now() > until) {
+      console.warn(`Not ended: ${pids.join(", ")}`)
+      return
+    }
     for (const pid of pids) {
       try {
         process.kill(Number(pid), "SIGKILL")
@@ -181,6 +187,7 @@ function stop(sockets: string) {
         // It has ended by itself.
       }
     }
+  }
 }
 
 /** Turn by turn, until nothing is left to happen. */

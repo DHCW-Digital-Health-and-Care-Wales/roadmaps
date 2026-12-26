@@ -11,6 +11,7 @@ import { graderPins } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
+  plain,
   type Run,
   stateOf,
   trialFolder,
@@ -171,7 +172,13 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     const trial = trialFolder(id)
     const stream = lines.join("\n")
     const kept = outcome ? JSON.stringify(outcome) : ""
-    if (secrets().some((secret) => (stream + kept).includes(secret)))
+    // It can quote what the CLI last printed.
+    const why = outcome ? undefined : reason(error)
+    if (
+      secrets().some((secret) =>
+        [stream, kept, why].join("\n").includes(secret),
+      )
+    )
       throw new Error(
         `${trial} held this machine's sign-in, so none of it was kept. Find out how before going on.`,
       )
@@ -179,7 +186,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     const entry: Attempt = {
       ...id,
       state: outcome ? done : "broken",
-      ...(!outcome && { why: reason(error) }),
+      ...(why !== undefined && { why }),
       ended: new Date().toISOString(),
       minutes,
       ...used,
@@ -188,7 +195,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     appendFileSync(join(folder, "attempts.jsonl"), line)
     write(join(folder, trial, "stream.jsonl"), stream)
     if (outcome) write(join(folder, trial, "outcome.json"), kept)
-    console.log(entry.state, trial, entry.why ?? "")
+    console.log(entry.state, trial, plain(why ?? ""))
   }
 }
 

@@ -83,6 +83,11 @@ but the model behind them and the load on this machine can still change between 
 line", agents merge. The guide wants an explicit go-ahead, and its owner has yet to say whether that is one.
 The smoke set leaves it out.
 
+A case marked `policy` rests on a rule that the text on trial may rightly lack, and then fails it. The rules of
+`review-lanes/editor-fix` and `usage-limit` are not on `main` yet: until they are, read those cases on a branch
+that has them. A report also gives the mean without such cases, and `--failures` says "had no" of a guide that the
+text doesn't hold.
+
 `report <run> --save <slug>` writes `results/<date>-<slug>/` to commit. It refuses credentials, home paths and
 the identifiers in `build/public-identifier-patterns.txt`. This repository is public, so read it yourself too.
 
@@ -99,7 +104,8 @@ existing one, then:
    `size` of the work sets how many requests an agent may make before it is stopped, and fails.
 3. Grade files, refs and calls before words. Accept every route that the guide allows.
 4. Set up the world with `kits/`: `pulls` for GitHub and `children` for T3. What nothing answers is refused and
-   marked as a gap, and a report counts it. That goes for starting a thread or opening a pull request too. A model
+   marked as a gap, and a report counts it. That goes for starting a thread or opening a pull request too. An open
+   pull request has a branch of the case's, `elsewhere` if it is somebody else's, so that Git finds it too. A model
    that a case can't be fair to is its `notFor`: one told to wait for its own provider's limit, say.
 5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both.
 6. Pilot each case, and set its `piloted` to the date once it passes. Pilot it again after a change to its
@@ -134,6 +140,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 **Antigravity** (`@neon`) has its own needs:
 
+- Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's address for
+  the model, which may serve its other products too.
 - Its hosts show whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as
   `{ "agyHosts": ["..."] }`.
 - `agy.md`, beside T3's other text in that folder, holds what T3 puts before an Antigravity agent's first
@@ -148,12 +156,14 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 Results on different pins are never compared, so moving one starts a new series: run every arm again. A run that
 has begun can't be resumed on other pins. Runs already made can still be reported.
 
-- **Base commit** (`base` in `config.ts`): the code that every checkout holds, under the guidance on trial. It can't
-  move past the commit that brought in this suite, since a checkout that names the suite is refused. The sign that it
-  must is a trial whose guidance names files or scripts that the checkout lacks. The build then has to strip the suite
-  first: this folder, its record, and its lines in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`,
-  `.jscpd.json` and `build/public-identifiers.test.ts`. After a move, run `check`, mend the patches that no longer
-  apply, and pilot every case again.
+- **Base commit** (`base` in `config.ts`): the code that every checkout holds, under the guidance on trial. The sign
+  that it must move is a trial whose guidance names files or scripts that the checkout lacks, or a case that grades a
+  rule since changed. Any commit of `main` that lacks this suite can be the base. None since the one that brought it in
+  can, as a checkout that names the suite is refused, until the build strips it: this folder, its record, and its lines
+  in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`, `.jscpd.json` and `build/public-identifiers.test.ts`.
+  After a move, run `check`, mend the patches that no longer apply, take the counts in `kits/tooling.ts` from that
+  commit's CI and the version of `uv` from its `Dockerfile`, read each case against the guide that states its rule, and
+  pilot them all again.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` beside the old
   one's in `clis` and its number in `models`. The next run copies it from where its driver's `installed` says into
   `~/.local/state/roadmaps/agents/bin/`, and keeps it, since each CLI soon replaces its own. A machine that never had

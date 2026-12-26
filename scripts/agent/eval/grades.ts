@@ -51,13 +51,22 @@ const entries: readonly Entry[] = (await catalogue()).flatMap(
     })),
 )
 
+const folderOf = ({ set, behaviour }: CaseId) => `${set}/${behaviour}`
 /** What grades the outcomes of these cases: the code they share, and each one's scenario. */
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
   graders: hashOf("{{checks,grades}.ts,kits/!(*.test).ts}"),
   ...Object.fromEntries(
-    cases
-      .map(({ set, behaviour }) => `${set}/${behaviour}`)
-      .map((folder) => [folder, hashOf(`scenarios/${folder}/*`)]),
+    cases.map(folderOf).map((folder) => {
+      const patches = entries
+        .filter((entry) => folderOf(entry) === folder)
+        .flatMap(({ about }) => about.branches ?? [])
+        // Some are another scenario's.
+        .flatMap(({ patch }) => (patch ? [patch] : []))
+      const own = ["*", ...patches].map((file) =>
+        join("scenarios", folder, file),
+      )
+      return [folder, hashOf(...own)]
+    }),
   ),
 })
 

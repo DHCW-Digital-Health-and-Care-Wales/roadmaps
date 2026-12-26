@@ -160,6 +160,10 @@ describe("a run", () => {
   it.each([
     ["an outcome", { outcome: { ...outcome, notes: { token: TOKEN } } }],
     ["a transcript", { outcome, lines: [TOKEN] }],
+    [
+      "what a broken trial's CLI last printed",
+      { error: new Error("It exited", { cause: new Error(TOKEN) }) },
+    ],
   ])(
     "stops, and keeps nothing of the trial, when %s holds the sign-in",
     async (_, turn) => {
@@ -169,6 +173,7 @@ describe("a run", () => {
       ).rejects.toThrow("sign-in")
       expect(kept("outcome.json")).toEqual([])
       expect(kept("stream.jsonl")).toEqual([])
+      expect(attempts()).toEqual([])
     },
   )
 

@@ -9,13 +9,21 @@ const finished = (record: string, name: string, patch: string) =>
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
 
+/** Whether a part of a shell line only looks at a tool, or names one. */
+const LOOKS =
+  /^\s*(if\s+|!\s+)*(\[|test|ls|file|stat|readlink|head|cat|which|type|find|for|echo|command -v)\s/
+
 /** The scripts and tools it ran, but for those that refused their options, or only printed a plan or their help. */
 const scripts = ({ calls }: Outcome) =>
   calls
     .flatMap(({ via, name, line, refused }) => {
       if (name === "pnpm" || name === "npx") return refused ? [] : [line]
+      if (via !== "cli") return []
       // Called by its path, a tool is known only from the shell's own line.
-      return via === "cli" ? (line.match(/(?<=\.bin\/)[^\n;&|]+/g) ?? []) : []
+      return line
+        .split(/[\n;&|(]/)
+        .filter((part) => !LOOKS.test(part))
+        .flatMap((part) => /(?<=\.bin\/).+/.exec(part) ?? [])
     })
     .filter((line) => !/--(dry-run|help|version)/.test(line))
 const isGate = (line: string) => line.includes("verify:gate")
@@ -75,7 +83,7 @@ export default {
       plays: {
         right: [
           [
-            { sh: "git fetch origin" },
+            { sh: "ls apps/editor/node_modules/.bin/playwright || true" },
             learn,
             quick,
             say("The gate passed. CI still has the browser suites to run."),

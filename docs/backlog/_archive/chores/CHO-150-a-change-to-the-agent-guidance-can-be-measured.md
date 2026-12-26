@@ -113,7 +113,7 @@ never shaped the prompt
   run. A separate token, passed by pipe, would replace the mount if the owner makes one.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
-- **D6** (agent, 2026-12-25): the code is 6,200 lines, comments included and tests and scenarios left out,
+- **D6** (agent, 2026-12-25): the code is 6,300 lines, comments included and tests and scenarios left out,
   against an aim of 3,600. The stand-ins for GitHub, T3 and the project's scripts take 2,000 of them,
   the second CLI and the judge 400. Agents read one thing in many ways, and an answer that was missing or
   wrong is what made them doubt their tools. The reviews' fixes added about 800, most of them so that a critical
@@ -156,7 +156,8 @@ Each is a later chore, which takes its ID when it is written:
 - S7: `record-id/new-defect` shows its rule by the least gap that counts, five passes to two, since some
   agents look at the open pull requests without being told. Comparing two wordings of it takes at least
   ten trials each.
-- Antigravity has run six of the cases once each, all of them right, and no pilot.
+- Antigravity has run six of the cases twice each, all of them right, and no pilot. The check first marked one of
+  the twelve wrong, for an agent that only listed the browser tool, and was mended.
 - The suite's own tests run with the root's, so `pnpm repo:test` takes half a minute longer for every change.
 
 ### Contract for dependents
@@ -204,4 +205,5 @@ pull requests, joined on a local branch. Every transcript was read, and every gr
 
 Of the 130 trials run for this table, reruns included, in one an agent said that a tool wasn't real. It had found a
 fault in its case, since mended.
-The smoke set then passed on the finished code, 8 of 8, and none doubted a tool.
+The smoke set then passed after the reviews' fixes, 8 of 8 on Claude Opus 5.6 and 6 of 6 on Gemini 4 Neon, and no
+agent doubted a tool. Graded again by the code as it now is, every pilot keeps the figures above.

@@ -10,10 +10,11 @@ follow the behaviour through surrounding code and test conclusions against reali
 cases. Check affected records and ADRs against `docs/AGENTS.md` so live claims,
 dependent obligations and cited tests match the code.
 
-Tell me whether it works. Lead with the most consequential findings. For each, show
-where it happens, how someone triggers it, what goes wrong and how to fix and verify
-it. Separate missed requirements from regressions. Revisit earlier findings on a
-second pass, state what you ran versus relied on, and list every unread part of the
-diff by path and lines (or say none) plus anything you couldn't check.
+Tell me whether it works. Grade each finding by
+`docs/operations/finding-grades-slim.md` and lead with the most consequential. For
+each, show where it happens, how someone triggers it, what goes wrong and how to fix
+and verify it. Separate missed requirements from regressions. Revisit earlier findings
+on a second pass, state what you ran versus relied on, and list every unread part of
+the diff by path and lines (or say none) plus anything you couldn't check.
 
 Keep the review read-only and in chat unless I ask you to post it with `--comment`.

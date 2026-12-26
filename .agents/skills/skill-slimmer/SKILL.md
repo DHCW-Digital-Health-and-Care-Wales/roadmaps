@@ -13,6 +13,10 @@ single-file `-slim` skill (removing the old folder and updating any references)
 unless I ask to keep both. Match the front matter name to the folder and keep
 only `SKILL.md` inside. You may reference other skills or repo files.
 
-Unless I specify otherwise, use at most 1,300 characters or half the source
-`SKILL.md` length rounded down, whichever is smaller. Include front matter and
-newlines. Verify and report both counts.
+Keep each rule, limit or stop condition that prevents lost or wrong work, and list
+those you dropped so I can check the choice.
+
+Unless I specify otherwise, use at most the character limit
+`build/agent-guides.test.ts` sets for that skill or half the source `SKILL.md`
+length rounded down, whichever is smaller. Include front matter and newlines.
+Verify and report both counts.

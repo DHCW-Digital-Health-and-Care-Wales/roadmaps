@@ -16,3 +16,5 @@ Link me to the new thread.
 
 If the order is unclear, ask me which item is next. If none remain, tell me we're
 done instead of starting another thread.
+
+Follow the thread launch rules in `.agents/skills/orchestrate-slim/SKILL.md`.

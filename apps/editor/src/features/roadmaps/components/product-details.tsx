@@ -1,15 +1,10 @@
-import { ChevronDownIcon } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+import { DisclosureTrigger } from "@/components/layout/disclosure-trigger"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { cn } from "@/lib/utils"
 
 import { ChangedTag } from "../editing/edit-controls"
 import { useContent } from "../hooks/use-content"
@@ -85,26 +80,9 @@ export function ProductDetails({
         <RoadmapFacts roadmap={roadmap} />
         <li className="flex items-center gap-x-2">
           <h2 id={headingId} className="text-body-xs">
-            <CollapsibleTrigger
-              render={
-                <button
-                  type="button"
-                  // A line of text 32px tall, pressed across 44px.
-                  className="relative flex min-h-8 items-center gap-1 text-left text-link outline-none after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-link-hover focus-visible:focus-link"
-                />
-              }
-            >
-              <span className="underline underline-offset-4">
-                {t("roadmaps.productDetails.title")}
-              </span>
-              <ChevronDownIcon
-                aria-hidden="true"
-                className={cn(
-                  "size-4 shrink-0 transition-transform",
-                  open && "rotate-180",
-                )}
-              />
-            </CollapsibleTrigger>
+            <DisclosureTrigger open={open}>
+              {t("roadmaps.productDetails.title")}
+            </DisclosureTrigger>
           </h2>
           {!open && changed && <ChangedTag />}
         </li>

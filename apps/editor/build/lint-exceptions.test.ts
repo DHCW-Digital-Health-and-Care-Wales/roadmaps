@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest"
 const SWATCH = "/src/features/roadmaps/components/roadmap-swatch.tsx"
 const DIALOGS = "/tests/e2e/fixtures/dialogs.ts"
 const ALLOWED = [
-  // ADR-010's data colour: a roadmap's own colour, set only by `RoadmapSwatch`.
+  // ADR-010's data colour: a roadmap's or family's own, set only by `RoadmapSwatch`.
   { path: SWATCH, directive: "eslint-disable-next-line no-restricted-syntax" },
   // A timer the page runs to end a held closing animation, not a pause a test waits out.
   { path: DIALOGS, directive: "eslint-disable-next-line tests/no-fixed-pause" },

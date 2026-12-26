@@ -8,6 +8,7 @@ from typing import Final
 from uuid import UUID
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection
 
@@ -31,7 +32,7 @@ PATH: Final = "/api/v1/tenants/alpha/roadmap-assignments"
     ],
 )
 def test_members_see_only_current_assignments_and_candidates_by_permission(
-    database_url: str, worker_database: str, caller: str, *, can_assign: bool
+    app: FastAPI, worker_database: str, caller: str, *, can_assign: bool
 ) -> None:
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
@@ -89,9 +90,8 @@ def test_members_see_only_current_assignments_and_candidates_by_permission(
     def record_snapshot(connection: Connection) -> None:
         modes.append(transaction_mode(connection))
 
-    app = app_as(database_url, people[caller])
     with (
-        TestClient(app) as client,
+        TestClient(app_as(app, people[caller])) as client,
         before_first(app.state.engine, "roadmap_assignments", record_snapshot),
         statements_run(app.state.engine) as statements,
     ):
@@ -113,7 +113,7 @@ def test_members_see_only_current_assignments_and_candidates_by_permission(
 
 
 def test_both_lists_order_names_trimmed_and_folded_then_by_id_within_roadmap_slug(
-    database_url: str, worker_database: str
+    app: FastAPI, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
@@ -143,7 +143,7 @@ def test_both_lists_order_names_trimmed_and_folded_then_by_id_within_roadmap_slu
         caller = alys.id
         session.commit()
 
-    with TestClient(app_as(database_url, caller)) as client:
+    with TestClient(app_as(app, caller)) as client:
         response = client.get(PATH)
 
     assert response.status_code == 200, response.text
@@ -156,9 +156,7 @@ def test_both_lists_order_names_trimmed_and_folded_then_by_id_within_roadmap_slu
     }
 
 
-def test_a_removal_between_the_reads_is_not_half_seen(
-    database_url: str, worker_database: str
-) -> None:
+def test_a_removal_between_the_reads_is_not_half_seen(app: FastAPI, worker_database: str) -> None:
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
         roadmap = seeding.roadmap(session, alpha, "active").id
@@ -178,8 +176,7 @@ def test_a_removal_between_the_reads_is_not_half_seen(
                 seeding.end_assignments(session, alpha, lead)
             session.commit()
 
-    app = app_as(database_url, admin)
-    with TestClient(app) as client:
+    with TestClient(app_as(app, admin)) as client:
         # Only the candidates query starts from people. The assignments query joins them.
         with before_first(app.state.engine, "FROM people", remove_lead) as fired:
             during = client.get(PATH)

@@ -10,7 +10,6 @@ them, `test_create_roadmap_request.py`'s; how a unique violation is classified i
 
 import json
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
@@ -22,7 +21,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
     PERSON_ASSERTION_HEADER,
     ShippedRoleKey,
@@ -45,7 +43,6 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     canonical_hash,
     make_principal,
-    make_settings,
     statements_run,
 )
 from tools.seed.factories import RoadmapAssignmentInput, create_roadmap_assignment
@@ -115,17 +112,6 @@ def create_env(
             other_tenant_category=other_tenant_category,
             other_tenant_roadmap=other_tenant_roadmap,
         )
-
-
-@pytest.fixture
-def app(database_url: str) -> FastAPI:
-    return create_app(make_settings(database_url))
-
-
-@pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def _body(env: CreateFixture, **fields: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON values

@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
+import { openMenu } from "./menus"
+
 export type Theme = "light" | "dark"
 export const THEMES = ["light", "dark"] as const satisfies readonly Theme[]
 
@@ -25,6 +27,17 @@ export async function useLanguage(page: Page, language: Language) {
   await page.addInitScript((value) => {
     localStorage.setItem("roadmaps.language", value)
   }, language)
+}
+
+/** Switches the page to `language` from the header's menu, and returns once it has gone. */
+export async function switchLanguage(page: Page, language: Language) {
+  const [trigger, choice] =
+    language === "cy"
+      ? ["Language English", "Cymraeg"]
+      : ["Iaith Cymraeg", "English"]
+  const menu = await openMenu(page.getByRole("button", { name: trigger }))
+  await menu.getByRole("menuitemradio", { name: choice }).click()
+  await expect(menu).toBeHidden()
 }
 
 /**

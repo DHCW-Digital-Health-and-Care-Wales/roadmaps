@@ -31,13 +31,13 @@ without changing group order or filter behaviour.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves the list and card layouts.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): move S3 verbatim to
-  [STY-237](STY-237-editor-shared-lists.md). Keep the shared grid,
+  STY-237. Keep the shared grid,
   roadmap swatch, refresh, error and status treatments here for reuse
   by later screens, including STY-235–STY-237.
 - **D2** (agent, 2026-12-16, sizing review): move the shared assigned-roadmap

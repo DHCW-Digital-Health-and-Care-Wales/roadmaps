@@ -1,6 +1,6 @@
+import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import {
   LOWRI,
-  accountTrigger,
   expect,
   signInAs,
   submitInvitedAccount,
@@ -23,8 +23,7 @@ test("a Product Lead signs in from a deep link, and signing out ends her session
   const session = await context.cookies()
   expect(session, "the API's session cookie").not.toEqual([])
 
-  await accountTrigger(page).click()
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await chooseFromAccountMenu(page, "Sign out")
   await expect(page).toHaveURL(/#\/sign-in/)
 
   // The browser's cookie back again, in a tab that asks the API afresh: the API has

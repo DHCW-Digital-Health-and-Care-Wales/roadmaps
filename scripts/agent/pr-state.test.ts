@@ -35,9 +35,14 @@ const UNSAFE =
 const INVISIBLE =
   "\u200b\u2028\u2060\ufeff\u00ad\u034f\u115f\u3164\uffa0\u180e\u2061\u206a\ufe0f\u{e0001}\u{e0068}\u{e0069}\u{e007f}\u{e0100}"
 
+/**
+ * The file an injected `touch` would make in the script's working directory: a relative
+ * name, since the text cuts a comment's line, which a long temporary path would overrun.
+ */
+const INJECTED = "injected"
+
 let s: Scratch
 let fixtures: string
-let injected: string
 
 function prState(args: string[]) {
   return runScript(SCRIPT, args, { cwd: s.dir, env: s.env })
@@ -65,7 +70,6 @@ function lines(items: unknown[]): string {
 beforeEach(() => {
   s = makeScratch("pr-state-script-")
   fixtures = join(s.dir, "fixtures")
-  injected = join(s.dir, "injected")
   mkdirSync(fixtures)
   writeStub(
     s.bin,
@@ -124,7 +128,7 @@ exit 0
         user: { login: "bob" },
         path: "src/a.ts",
         line: 12,
-        body: `\n\u001b[31mRed\u001b[0m alert $(touch ${injected}) \`touch ${injected}\`\nsecond line`,
+        body: `\n\u001b[31mRed\u001b[0m alert $(touch ${INJECTED}) \`touch ${INJECTED}\`\nsecond line`,
       },
     ]),
   )
@@ -153,12 +157,12 @@ describe("pr-state.sh", () => {
     expect(result.stdout).toMatch(/^ {2}bot: eviltxt\.exedone$/m)
     expect(result.stdout).toMatch(
       new RegExp(
-        `bob on src/a\\.ts:12: Red alert \\$\\(touch ${injected}\\) \`touch ${injected}\`$`,
+        `bob on src/a\\.ts:12: Red alert \\$\\(touch ${INJECTED}\\) \`touch ${INJECTED}\`$`,
         "m",
       ),
     )
     expect(result.stdout).not.toMatch(UNSAFE)
-    expect(existsSync(injected)).toBe(false)
+    expect(existsSync(join(s.dir, INJECTED))).toBe(false)
     expect(result.stdout).toMatch(
       /Guide files changed: 2\n {2}\.agents\/skills\/x\/SKILL\.md\n {2}docs\/AGENTS\.md -> docs\/old-guide\.md\n==> Guide list incomplete: 3 of 4 files/,
     )

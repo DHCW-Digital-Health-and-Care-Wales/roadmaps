@@ -53,12 +53,12 @@ of adding or updating a shadcn wrapper with its local variants intact
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) retires Tailwind from the workspace.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, EPC-031 sizing): [STY-239](STY-239-tailwind-removal-readiness.md)
+- **D1** (owner, 2026-12-16, EPC-031 sizing): STY-239
   prepares S1's inventory and S4's replacement evidence and wrapper exercise.
   Reconcile any changes since that proof here. Remove the last reset and
   tooling together, verify S1–S4 without them and finish the guides here.

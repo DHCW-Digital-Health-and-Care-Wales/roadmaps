@@ -6,8 +6,10 @@ that you can reproduce the failure before proving the fix.
 
 Use the project's testing standards and the affected apps' guides to decide what
 needs a lasting test and what you can demonstrate directly. Run the relevant checks
-as you work and use `pnpm verify:gate` against the current base before submitting
-the change. Understand what the gate leaves unverified and decide what further
+as you work, including each Playwright spec you add or change. Before submitting the
+change, run `pnpm verify:gate --skip-e2e` against the current base. It leaves the
+browser suites to CI, but keeps full-stack for a change to sign-in, a migration or the
+containers. Understand what the gate leaves unverified and decide what further
 evidence the change warrants. Refresh the evidence after fixes.
 
 Investigate failures and explain what they mean for this change. Report what passed,

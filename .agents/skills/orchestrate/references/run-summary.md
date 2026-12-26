@@ -30,9 +30,9 @@ findings, with declined ones explained in the review evidence.
 
 Use UTC timestamps and elapsed minutes from named sources. Parallel stages
 can overlap, so their durations do not sum to total wall time. CI wait is
-only time delivery was waiting on CI, not the sum of job durations; a PR left
-open for the owner has none. Count fix pushes from observed pushes, never
-from commit count. Record zero only when collection established none
+only time delivery was waiting on CI, not the sum of job durations; time a PR
+then stays open for the owner is not CI wait. Count fix pushes from observed
+pushes, never from commit count. Record zero only when collection established none
 occurred; otherwise write `unknown` with the reason and scope of missing
 evidence. Capture tokens/cost only when the runtime reports them (a
 completion notification's usage, a delegated task's status) or this run's own

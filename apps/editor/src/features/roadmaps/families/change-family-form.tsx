@@ -259,6 +259,7 @@ export function ChangeFamilyForm({
           labelledBy={titleId}
           bilingual={bilingual}
           values={values}
+          others={families.filter(({ id }) => id !== family.id)}
           problems={problems}
           focusRequest={focusRequest}
           submitLabel={t("roadmaps.sharedLists.save")}

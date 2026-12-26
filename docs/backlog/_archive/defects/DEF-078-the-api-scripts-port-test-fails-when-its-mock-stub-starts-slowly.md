@@ -1,6 +1,6 @@
 # DEF-078: The API script's port test fails when its mock's stub starts slowly
 
-- **Status**: Needs triage — found by `CHO-144` delivery
+- **Status**: Done — 2026-12-25; found by `CHO-144` delivery
 - **Severity**: Low — an intermittent failure in the API test suite; a rerun passes, and no
   production code is affected
 - **Area**: CI/CD
@@ -48,3 +48,21 @@ the mock's stub before it logs its call.
 **Then** it passes, and still fails if the script gives the mock another slot's port.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-25, chat): fix now.
+
+## Delivery
+
+The `uv` stub's `tools.readiness process` now returns once the process it names has ended,
+as the real one returns once the mock answers. The mock's stub logs its call and then ends,
+so `api.sh` can't stop it before it has. `api.sh` is unchanged.
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_api_script.py` (`test_api_script_serves_on_the_slot_s_ports`); observed runs: with the half-second delay _Reproduce_ gives, it failed for both commands before and passes for both now, and still fails for both when `api.sh` gives the mock another port |

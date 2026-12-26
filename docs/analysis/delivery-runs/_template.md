@@ -32,5 +32,5 @@ Durations are elapsed minutes; parallel stages may overlap.
 ## Learnings and next evaluation
 
 - What helped or caused avoidable cost: <observations with evidence>
-- Follow-up work: <owning backlog record links, or none>
+- Follow-up work: <owning backlog record IDs, or none>
 - Next comparison: <hypothesis to check on comparable items; no policy change implied>

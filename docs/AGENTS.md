@@ -10,12 +10,12 @@ spec or plan outside `docs/`.
 | --------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                                 |
 | `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                                   |
-| `backlog/README.md`   | The live index: epics and slices with status, then standalone chores and defects                            |
+| `backlog/README.md`   | How to list live work, the personas and the live epics; no status, which `pnpm backlog` reads from records  |
 | `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…`            |
 | `backlog/chores/`     | Live chores `CHO-<nnn>-…`: work with no user-facing change                                                  |
 | `backlog/defects/`    | Live defects `DEF-<nnn>-…`                                                                                  |
 | `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add                   |
-| `backlog/_archive/`   | Terminal records, mirroring the live tree, and their index rows in `_archive/README.md`                     |
+| `backlog/_archive/`   | Terminal records, mirroring the live tree; `_archive/README.md` lists the closed epics                      |
 | `backlog/_templates/` | Templates for every record type, and the status lifecycle                                                   |
 | `backlog/personas/`   | Who the product is for, one file per persona; consult on demand for UX, copy or a new story                 |
 | `ideas/`              | Lightweight plain-English product and UX sparks `IDA-<nnn>-…`, indexed in `ideas/README.md`                 |
@@ -28,8 +28,10 @@ three digits: `EPC` epic, `STY` story, `DEF` defect, `CHO` chore (e.g.
 `STY-010`; ADRs match, as `ADR-001`, and ideas as `IDA-001`, each numbered
 within its own folder). Each backlog prefix is one series across the whole
 backlog, never per epic, so a story keeps its ID if it moves epic. Take the
-next free number across the live tree, `docs/backlog/_archive/` and open PRs'
-files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`).
+next free one from `pnpm backlog next`, which reads `main` and every branch
+but not a pull request from a fork, and commit the record straight away so that
+the next agent's run sees it. If `main` gains the same ID first, renumber yours:
+`pnpm test:docs` fails on a repeat.
 
 ## Stories, chores, defects and epics
 
@@ -39,9 +41,14 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   or deleted. Keep the section order, so an agent can reach a section without
   reading the whole file.
 - A record in a terminal status (Done, Won't fix, Won't do, Superseded) moves to
-  `docs/backlog/_archive/` in the same change that sets it. Its row in its epic is
-  marked, not deleted; its row in `docs/backlog/README.md` moves, marked, to
-  `docs/backlog/_archive/README.md`. An epic whose rows are all terminal moves too.
+  `docs/backlog/_archive/` in the same change that sets it. An epic whose records are
+  all terminal moves too, with its line in `docs/backlog/README.md`, and not before
+  (`status-lifecycle.md`, _Epics_).
+- Closing a story, chore or defect edits no line that closing another would. So a record
+  alone holds its status, epic and dependencies: an epic, slice or `delivery-notes.md`
+  never says how far one has got. Name a live story, chore or defect by its ID, not a
+  link, which would break when it moves; `pnpm backlog` and its folder say where it is.
+  Older archived records still link some: leave those links as they are when one closes.
 - A table under `<!-- prettier-ignore -->` is one that many branches edit. Keep the marker,
   and leave its rows unpadded, so that a longer cell changes one row and not the whole table.
 - A record that departs from its claim says so in Delivery; an owner's change
@@ -57,10 +64,10 @@ files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'
   and triage every hit.
 - Record an answer that changes another record's contract in that record's Decisions too;
   when it makes one record depend on another's behaviour, also update its `Depends on`
-  and the epic's table and Sequencing.
+  and the epic's Sequencing.
 - A defect found while delivering anything is recorded in its own file in
-  `docs/backlog/defects/` with Status `Needs triage`, listed under Defects in
-  `docs/backlog/README.md` (and in its epic's `## Defects`, if it belongs to one).
+  `docs/backlog/defects/` with Status `Needs triage`, and its epic, if it belongs to
+  a live one, in its Epic field.
   Where the right outcome is a product choice rather than a fault against a
   written scenario, its Open questions say so. The owner triages it before
   anyone works on it, except a flaky test that

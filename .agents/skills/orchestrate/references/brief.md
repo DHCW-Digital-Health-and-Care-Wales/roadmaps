@@ -95,7 +95,7 @@ Carry forward what earlier items learned, for example:
   `.agents/skills/implement-story/references/pr-watch.md`).
 - **New defects**: record each problem found outside the named items,
   pre-existing ones included, as a `Needs triage` record under
-  `docs/backlog/defects/`, link it from the owning epic's `## Defects`
+  `docs/backlog/defects/`, name the owning epic in its Epic field
   (`docs/AGENTS.md`) and name it in the report by its ID. Fix none outside
   the named items.
 - **Attribution**: each agent ends its commits, PRs and comments with the

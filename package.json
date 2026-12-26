@@ -86,6 +86,7 @@
     "verify:gate": "./scripts/ci/verify-gate.sh",
     "build": "pnpm -r build",
     "postinstall": "node node_modules/lefthook/postinstall.js",
+    "backlog": "node scripts/backlog/cli.ts",
     "agent:preflight": "./scripts/agent/preflight.sh",
     "worktree:setup": "./scripts/worktree/worktree.sh setup",
     "worktree:claim": "./scripts/worktree/worktree.sh claim",

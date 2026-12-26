@@ -38,7 +38,7 @@ section and the same pending or saved state results as before.
 
 ## Open questions
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
+- STY-206 Q1 — only
   (a) moves authoring forms.
 
 ## Decisions

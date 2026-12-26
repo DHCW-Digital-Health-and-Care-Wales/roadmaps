@@ -17,12 +17,13 @@ Every PR follows the PR policy in `.agents/skills/implement-story/SKILL.md`
 ## 1. Establish or resume the queue
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, the named epics'
-`docs/backlog/<epic-slug>/README.md` (its Stories table, sequencing and
-Defects) and each epic's `delivery-notes.md` when there is one. Read the
+`docs/backlog/<epic-slug>/README.md` (its Sequencing) and each epic's
+`delivery-notes.md` when there is one; `pnpm backlog EPC-<nnn>` lists an
+epic's stories, chores and defects with their status. Read the
 items' top blocks: Status, Depends on and Severity. Live stories sit beside
 their epic's README; chores under `docs/backlog/chores/`, defects under
 `docs/backlog/defects/`; a terminal record is under `docs/backlog/_archive/`.
-Order by dependency, then epic table order. If the requested selection omits
+Order by dependency, then the epic's Sequencing. If the requested selection omits
 a required item, finish independent pre-flight and ask for the queue
 decision.
 
@@ -45,7 +46,7 @@ State these policies, using the user's instructions where supplied:
   dependant, authorize merging, or stack. Independent items need neither.
 
 - **Defects**: record new defects as `Needs triage` under
-  `docs/backlog/defects/`, linked from the owning epic's `## Defects` per
+  `docs/backlog/defects/`, naming the owning epic in the Epic field, per
   `docs/AGENTS.md`, and report them for triage. Work only on named items
   unless the user authorizes fix-first.
 - **Stop**: after the queue, a named item, or a UTC time. At the stop point,

@@ -1,14 +1,6 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
-  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
-  `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250`, `STY-251`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`, `STY-276`, `STY-253`, `STY-277` and `CHO-143` done, with defects
-  (`DEF-046`, `DEF-058`, `DEF-071`, `DEF-074` and standalone `DEF-044`).
-  `DEF-056` needs grilling.
-  `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 46 of 49 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); [shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md#settled-design) is settled (2026-12-21) and its prerequisite `CHO-143` and first stories `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247` and `STY-276` done, as are `STY-253` (tenant-wide tag suggestions, with `STY-252`) and `STY-277` (family colour swatches).
+- **Status**: Active
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -35,18 +27,9 @@ stays working until
 
 ## Owner decisions waiting
 
-- Persistent follow-on `Placeholder`s
-  [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) (live
-  polling),
-  [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
-  (side-by-side diff & change-summary history) and
-  [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
-  core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
-- [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
-  — Needs grilling.
-- Remaining unrecorded post-parity UX prototypes and story split for Admin
-  tag management and family retire/reinstate, retired roadmaps view (`STY-048`), content
-  redaction UI and Welsh content editing UI.
+- UX prototypes and story split for the scope no record holds yet: Admin tag management,
+  family retire/reinstate, the retired roadmaps view, content redaction and Welsh content
+  editing
 
 ## Findings
 
@@ -62,8 +45,7 @@ Greenfield for the API-backed editor editing flows; audited on 2026-11-25:
 
 ## Design
 
-_Sheets-mode parity editor scope agreed with owner (2026-12-05, after consulting Opus;
-`STY-117` and `STY-129` are done): map today's `RoadmapRepository` onto the API first —
+_Sheets-mode parity editor scope agreed with owner (2026-12-05, after consulting Opus): map today's `RoadmapRepository` onto the API first —
 exercising `ADR-015`'s scratch-backed save path from day one — while applying `ADR-019`'s
 read-only role/assignment gating:_
 
@@ -143,63 +125,59 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   retire "Snapshots" (`Cipluniau`) from editor copy in favour of **History** (`Hanes`),
   **Version history** (`Hanes fersiynau`), **All versions** | **Published versions** and
   **Load older versions**, keeping `snapshot` as the internal code, API and route term.
-- **Deferred `Placeholder`s**:
-  [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)
-  (background polling while idle),
-  [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
-  (side-by-side snapshot comparison and `change_summaries` history) and
-  [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) (cross-roadmap
-  "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
+- **Deferred**: `STY-191` (background polling while idle), `STY-192`
+  (side-by-side snapshot comparison and `change_summaries` history) and `STY-195`
+  (cross-roadmap "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
   `STY-193` (discard shared draft) and `STY-194` (scratch expiry warning).
 
-_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24; `CHO-143`, `STY-248`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247` and `STY-276` done, following `shared-lists-ux-analysis`):_
+_Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CHO-143`, `STY-248`, `STY-245`, `STY-246`, `STY-271` and `STY-247`, with `STY-274`–`STY-276` split by size 2026-12-24, following `shared-lists-ux-analysis`):_
 
 - **`CHO-143` (unified replay-allowlist lost-answer recovery & mutation `networkMode`)**:
-  done; `settleWrite` is one strict
+  `settleWrite` is one strict
   replay-allowlist helper across all existing idempotent change-set API writes
   (`addRoadmap`, `addFamily`, `changeFamily`, members, invitations, assignments, saves,
   publish/unpublish), API-only `settleLostNewFamily` / `settleLostFamilyChange` are
   deleted, and `defaultOptions.mutations = { networkMode: "always" }` is set once in
   `createQueryClient()`.
-- **`STY-248` (Families side panel, section tabs & outcome notices)**: done;
+- **`STY-248` (Families side panel, section tabs & outcome notices)**:
   `FamiliesSection` adds and changes in the `SidePanel` shell (`STY-078`) across Google
   Sheets and API modes, under top section tabs (`Families | Categories | Organisations`)
   and with `PinnedFoot` outcome notices (`ADR-005` amended), keeping English names and
   cached-roadmaps confirmation.
-- **`STY-274` (Welsh family names & shared list controls)**: done; the API-only
+- **`STY-274` (Welsh family names & shared list controls)**: the API-only
   `TenantListsAdminRepository` port (`getFamilyUsage`), optional Welsh family names and
   usage-backed confirmation in API mode (Sheets Welsh stays read-only per `ADR-013`), and the
   bilingual-fieldset, confirmation and conflict-review controls Categories and Organisations
   reuse (`ADR-008` amended).
-- **`STY-245` (Admin categories)**: done; Tenant Admins add and change categories (English +
+- **`STY-245` (Admin categories)**: Tenant Admins add and change categories (English +
   optional Welsh) in the side panel in API mode, through `STY-274`'s `TenantListsAdminRepository`
   port (`null` in Sheets mode, which stays read-only), with usage-backed confirmation, conflict
   review and tenant-scoped `"category"` write holds. Both modes show a Categories table and sort
   categories by name in the reader's language. The side panel's forms, change steps and notices
   are shared for Organisations to reuse.
-- **`STY-246` (Admin organisations: full details and add)**: done; both modes show each
+- **`STY-246` (Admin organisations: full details and add)**: both modes show each
   organisation's full details, in a table from a tablet's width and as cards on phones, and
   Tenant Admins add one in the side panel in API mode (bilingual full name, short name and
   optional abbreviation, and the national flag), with a display preview and tenant-scoped
   `"organisation"` write holds (`ADR-014` amended; Sheets organisations stay read-only).
-- **`STY-275` (Admin organisations: change)**: done; Tenant Admins change an organisation in
+- **`STY-275` (Admin organisations: change)**: Tenant Admins change an organisation in
   API mode from its row or phone card, seeing first how many items on which published and
   draft roadmaps use it (`GET /organisations/{id}/usage`), and settle a conflict one text at
   a time.
-- **`STY-271` (retired category & organisation references)**: done; in API mode a roadmap or
+- **`STY-271` (retired category & organisation references)**: in API mode a roadmap or
   item keeps showing the retired category or organisations it holds, its form says which can
   be kept and which must go before saving, conflict review names them, and a refused Save
   names the items at fault. New choices, counts and tables leave retired ones out, so
   `STY-247` can ship a Retire button (`STY-244` D2).
-- **`STY-247` (category & organisation retire/reinstate)**: done; in API mode an Admin
+- **`STY-247` (category & organisation retire/reinstate)**: in API mode an Admin
   retires a category or an organisation from its row, asked first with what uses it, and
   reinstates it from the `Active (N) | Retired (N)` views, which every API member may read
   once anything is retired.
-- **`STY-276` (retired-match guidance)**: done; the Add and Change forms say when a retired
+- **`STY-276` (retired-match guidance)**: the Add and Change forms say when a retired
   entry already has the name or abbreviation, Add pointing to `Retired` to reinstate it, the
   list-limit alert says retired entries count, and an entry retired while its form was open
   is announced as retired.
-- **`STY-253` (organisation-wide tag suggestions)**: done; in API mode an item's Tags field
+- **`STY-253` (organisation-wide tag suggestions)**: in API mode an item's Tags field
   offers the organisation's other tags in use, read from `STY-252`'s `GET /tags`, under the
   roadmap's own, and a typed tag takes the spelling already in use. Google Sheets mode still
   offers the roadmap's own alone. `roadmaps-import-sheets` collapses white space inside a
@@ -223,65 +201,10 @@ build-time data-source switch (`VITE_DATA_SOURCE=sheets|api`) and tenant-scoped 
 keeping the Sheets adapter unaffected until
 [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 
-## Stories
-
-<!-- prettier-ignore -->
-| ID | Story | Area | Depends on | State |
-| --- | --- | --- | --- | --- |
-| [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅ |
-| [STY-129](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md) | Editor API-mode family/category reads, add-a-roadmap wiring, tenant store scoping and full-stack journey | Infrastructure + Features/UI + E2E | `STY-128`, `STY-117` | ✅ |
-| [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) | Editor API-mode organisations read, Admin-only Families page gating and read-only E2E | Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-131`, `STY-129` | ✅ |
-| [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) | Editor API-mode family add and change wiring, tenant-scoped holds and Admin E2E | Domain + Infrastructure + Features/UI + E2E | `STY-132`, `STY-133` | ✅ |
-| [STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md) | Independent per-language roadmap item details outlines | Domain + Infrastructure + Features/UI + E2E | none | ✅ |
-| [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) | Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E | Infrastructure + E2E | `STY-151`, `STY-137`, `STY-133` | ✅ |
-| [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) | Role- and assignment-aware read-only gating on the roadmap detail page | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-138` | ✅ |
-| [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) | Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E | Infrastructure + Features/UI + E2E | `STY-141`, `STY-139` | ✅ |
-| [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) | Editor tag IDs, UUIDv7 new-item IDs and shared form field length bounds | Domain + Infrastructure + Features/UI + i18n (en + cy) | `STY-138`, `STY-139` | ✅ |
-| [STY-149](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md) | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-148`, `STY-155`, `STY-142` | ✅ |
-| [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) | Editor API-mode save-and-publish with edits, idempotent lost-answer replay and conflict E2E | Infrastructure + Features/UI + E2E | `STY-149` | ✅ |
-| [STY-156](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md) | Editor FakeApi editing parity and shared repository contract suite | Infrastructure + E2E | `STY-150` | ✅ |
-| [STY-180](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md) | See assigned leads and read-only status on Roadmap detail | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | STY-139, STY-177, Prototype 2 | ✅ |
-| [STY-181](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-181-editor-mid-edit-access-loss.md) | Recover when roadmap access changes mid-edit | Features/UI + i18n (en + cy) + E2E | STY-167, STY-180, Prototype 2 | ✅ |
-| [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md) | Manage assigned leads on Roadmap detail | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | STY-167, STY-181, Prototype 2 | ✅ |
-| [STY-182](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-182-editor-members-assigned-roadmap-links.md) | See assigned roadmaps in the Members directory | Features/UI + i18n (en + cy) + E2E | STY-113, STY-168, Prototype 2 | ✅ |
-| [STY-169](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md) | Assign roadmaps from Manage member | Features/UI + i18n (en + cy) + E2E | STY-182, Prototype 2 | ✅ |
-| [STY-196](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md) | Find assigned roadmaps on the Roadmap list | Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-167`, `STY-168`, `STY-182` | ✅ |
-| [STY-197](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md) | See assigned roadmaps on Account | Features/UI + Routing + i18n (en + cy) + E2E | `STY-167`, `STY-168`, `STY-182` | ✅ |
-| [STY-170](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md) | See assigned leads on roadmap cards | Domain + Features/UI + i18n (en + cy) + E2E | `STY-167`, `STY-168`, `STY-182`, `STY-196`, `STY-197` | ✅ |
-| [STY-225](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md) | Round-trip editor private edits without losing their original values | Domain + Infrastructure | `STY-183` | ✅ |
-| [STY-226](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md) | Serialise private edits, Save and Discard in one controller | Domain + Features/UI | `STY-225`, `STY-181` | ✅ |
-| [STY-186](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md) | Activate live private edits, recovery and discard in the editor | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-183`, `STY-181`, `STY-226`, `scratch-and-draft-save-ux-analysis` | ✅ |
-| [STY-198](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md) | Unsynced-only leave warnings and cross-screen private-edits alignment | Features/UI + i18n (en + cy) + E2E | `STY-186`, `STY-183` | ✅ |
-| [STY-227](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-227-prepare-editor-drafting-and-replay-outcomes.md) | Distinguish draft saves, pinned publication and replay outcomes | Domain + Infrastructure + Features/UI | `STY-184`, `STY-185`, `STY-186` | ✅ |
-| [STY-187](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md) | Save to shared draft, review conflicts and publish the saved version | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-186`, `STY-227`, `scratch-and-draft-save-ux-analysis` | ✅ |
-| [STY-228](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md) | See draft and publication status in the roadmap header | Features/UI + i18n (en + cy) + E2E | `STY-187`, `scratch-and-draft-save-ux-analysis` | ✅ |
-| [STY-217](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) | Save and publish atomically from the dialog or split button | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-187`, `STY-228`, `scratch-and-draft-save-ux-analysis` | ✅ |
-| [STY-229](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md) | Open and share a saved roadmap read-only | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis` | ✅ |
-| [STY-188](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md) | Browse all snapshots or published versions in the history panel | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `STY-229`, `snapshots-and-publication-ux-analysis` | ✅ |
-| [STY-218](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md) | Choose the published roadmap version or unpublish the roadmap | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-185`, `STY-187`, `STY-217`, `STY-229`, `STY-188` | ✅ |
-| [STY-189](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) | See private edits and unpublished draft changes on roadmap cards | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-198` (hard), `STY-218` (hard), `draft-and-scratch-navigation-cues-ux-analysis` (settled design 1C) | ✅ |
-| [STY-219](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) | Find private edits and unpublished drafts in navigation | Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-189` | ✅ |
-| [STY-249](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-249-align-draft-header-publication-banners-and-actions.md) | Align draft header publication banners and actions | Features/UI + i18n (en + cy) + E2E + Docs | none | ✅ |
-| [STY-250](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md) | Unify read-only snapshot framing and slim its pinned header | Features/UI + i18n (en + cy) + E2E + Docs | none | ✅ |
-| [STY-251](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md) | Replace Snapshots with History and Version history in editor copy | Features/UI + i18n (en + cy) + E2E + Docs | `STY-250` (hard) | ✅ |
-| [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) | Background polling and live co-lead draft-update awareness (`Placeholder`) | Features/UI + Infrastructure + API + i18n (en + cy) | `STY-186`, `STY-187` | |
-| [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md) | Side-by-side snapshot comparison and change-summary history (`Placeholder`) | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-184`, `STY-188`, `CHO-134` | |
-| [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) | Cross-roadmap "Save all" sharing a batch reference (`Placeholder`) | API + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-183`, `STY-186`, `STY-187` | |
-| [STY-248](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) | Edit Product Families in the side panel, with section tabs and pinned outcome notices | Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-078`, `STY-134`, `shared-lists-ux-analysis` | ✅ |
-| [STY-274](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-274-editor-api-welsh-family-names-and-shared-list-controls.md) | Edit Welsh family names with usage-backed confirmation, and share the list controls | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `STY-248`, `STY-273`, `CHO-143`, `shared-lists-ux-analysis` | ✅ |
-| [STY-245](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-245-editor-api-category-add-and-change-for-tenant-admins.md) | Add and change categories in API mode as a Tenant Admin | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-242`, `STY-274`, `STY-134`, `shared-lists-ux-analysis` | ✅ |
-| [STY-246](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) | See full organisation details and add an organisation in API mode as a Tenant Admin | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-243`, `STY-274`, `shared-lists-ux-analysis` | ✅ |
-| [STY-275](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-275-editor-api-organisation-change-with-usage-confirmation.md) | Change an organisation in API mode, confirming what it affects | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-246`, `STY-243`, `STY-274`, `CHO-143`, `shared-lists-ux-analysis` | ✅ |
-| [STY-271](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-271-editor-api-retired-category-and-organisation-references.md) | Display and edit retired categories and organisations cleanly in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) | `STY-244`, `STY-245`, `STY-246` | ✅ |
-| [STY-247](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md) | Retire and reinstate categories and organisations in API mode | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | `CHO-143`, `STY-244`, `STY-274`, `STY-245`, `STY-246`, `STY-275`, `STY-271`, `shared-lists-ux-analysis` | ✅ |
-| [STY-276](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-276-editor-api-guide-admins-to-reinstate-a-retired-match.md) | Guide Admins to a retired entry when its name is already taken | Domain + Features/UI + i18n (en + cy) + E2E | `STY-247`, `STY-245`, `STY-275` | ✅ |
-| [STY-253](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md) | Suggest organisation-wide tags when editing an item in API mode | API (importer) + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-252`, `CHO-082` | ✅ |
-| [STY-277](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-277-choose-a-family-colour-from-swatches.md) | Choose a product family's colour from swatches | Domain + Features/UI + i18n (en + cy) + E2E + Docs | `STY-248` | ✅ |
-
 ## Sequencing
 
 `STY-117` depends on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
-and already-delivered `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`
+and `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`
 depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categories` and
 `POST /roadmaps`). The Sheets-mode parity stories interleave with `EPC-026`: `STY-133`–
 `STY-134` wire `/families`, `STY-151` refactors `RoadmapItem.details` ahead of `STY-138`–
@@ -298,30 +221,16 @@ After `STY-167`, `STY-168` and `STY-182`, the Roadmap list filter (`STY-196`) an
 Account links (`STY-197`) can ship independently. `STY-170` follows both so it can
 check filtering when the assignments read fails and complete S9 across both pages.
 
-For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
-`STY-182` and `STY-169` have landed.
-After `STY-183` and `STY-185`, `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`,
-`STY-187`, `STY-228` and `STY-217` are done (Pass 1 complete), as are `STY-229`, `STY-188`
-and `STY-218` (Pass 2 complete) and `STY-189` and `STY-219` (Pass 3 cards and
-navigation complete). All three post-delivery tidy-up stories — `STY-249` (draft header
-publication banners and button sizing), `STY-250` (unified framed-paper
-snapshot views and slimmed pinned header) and `STY-251`
-(History / Version history UI copy taxonomy, after `STY-250`) — are done. Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
-follow the core drafting and publishing stories.
-For Tenant Admin shared-lists management, with
-[shared-lists-ux-analysis](../../analysis/shared-lists-ux-analysis.md) settled
-(2026-12-21) and [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md)
-(unified replay-allowlist `settleWrite` helper and global `mutations: { networkMode: "always" }`),
-`EPC-019`'s `STY-078` (the shared `SidePanel` shell), `STY-248` (`FamiliesSection`
-in the side panel across Sheets and API modes, top section tabs and `PinnedFoot` outcome
-notices) and `STY-274` (Welsh family names and usage on `EPC-026`'s `STY-273`, the API-only
-`TenantListsAdminRepository` port and the reusable list controls), `STY-245` (categories
-on that port, with the shared side-panel forms), `STY-246` (organisations in full, with
-Add), `STY-275` (their `Change`), `STY-271` (retired-reference reads, edit forms, conflict
-review and item-named `not-listed` notices), `STY-247` (`Retire` and `Reinstate`) and
-`STY-276` (guidance to a retired match) are done, as is `STY-253` (organisation-wide tag
-suggestions, on `EPC-026`'s `STY-252`), independent of the shared-lists UI stories, and
-`STY-277` (family colour swatches, on `STY-248`'s side panel).
+For API-mode drafting and publishing, after `EPC-026`'s `STY-183` and `STY-185`: Pass 1 is
+`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228` and `STY-217`;
+Pass 2 is `STY-229`, `STY-188` and `STY-218`; Pass 3 is `STY-189` and `STY-219`. The tidy-up
+stories `STY-249`, `STY-250` and `STY-251` (after `STY-250`) come next, and `STY-191`,
+`STY-192` and `STY-195` follow the core drafting and publishing stories.
+
+For Tenant Admin shared lists, `CHO-143` and `EPC-019`'s `STY-078` come before `STY-248`. Then
+`STY-274` (on `EPC-026`'s `STY-273`), `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`
+and `STY-276` follow in that order. `STY-253` needs only `EPC-026`'s `STY-252`.
+
 Remaining post-parity
 `EPC-027` stories
 continue interleaving with
@@ -334,29 +243,10 @@ ahead.
 
 - Backend schema and endpoints:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) (multi-layer
-  `Placeholder`s `STY-191`, `STY-192` and `STY-195` split into separate `EPC-026` API and
+  stories `STY-191`, `STY-192` and `STY-195` split into separate `EPC-026` API and
   `EPC-027` editor stories when promoted).
 - Retiring the Google Sheets adapter and switching deployed environments:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
-
-## Chores
-
-- [CHO-143](../_archive/chores/CHO-143-unify-api-write-lost-answer-replay-and-mutation-network-mode.md) ✅
-
-## Defects
-
-- [DEF-046](../_archive/defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
-  the API-mode editor names Google and the spreadsheet in its roadmap messages ✅
-- [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md):
-  the editing forms say a length bound only once it is passed (`Needs grilling`)
-- [DEF-058](../_archive/defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md):
-  API mode says the public site shows a publish after its next nightly update ✅
-- [DEF-071](../_archive/defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md):
-  the Members page `Show all` and `Show fewer` toggle looks like another roadmap link ✅
-- [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md):
-  Welsh publish disclosure uses masculine demonstrative for `fersiwn` (`Needs triage`)
-- [DEF-074](../_archive/defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md):
-  self-unassignment freshness check drops a re-read that finishes within the same millisecond ✅
 
 ## Related
 

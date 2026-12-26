@@ -152,8 +152,8 @@ has begun can't be resumed on other pins. Runs already made can still be reporte
   move past the commit that brought in this suite, since a checkout that names the suite is refused. The sign that it
   must is a trial whose guidance names files or scripts that the checkout lacks. The build then has to strip the suite
   first: this folder, its record, and its lines in `package.json`, `README.md`, `knip.jsonc`, `lefthook.yml`,
-  `.jscpd.json`, `build/public-identifiers.test.ts` and `docs/backlog/_archive/README.md`. After a move, run `check`, mend the
-  patches that no longer apply, and pilot every case again.
+  `.jscpd.json` and `build/public-identifiers.test.ts`. After a move, run `check`, mend the patches that no longer
+  apply, and pilot every case again.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` beside the old
   one's in `clis` and its number in `models`. The next run copies it from where its driver's `installed` says into
   `~/.local/state/roadmaps/agents/bin/`, and keeps it, since each CLI soon replaces its own. A machine that never had

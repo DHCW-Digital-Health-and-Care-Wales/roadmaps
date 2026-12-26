@@ -1,14 +1,13 @@
 # Slice template
 
 - **File**: `docs/backlog/slices/{kebab-title}.md`, named after the slice (no numeric ID
-  series). Indexed under `## Slices` in `docs/backlog/README.md`. On a terminal status
-  (`Done`, `Won't do`), move it to `docs/backlog/_archive/slices/` and its index row to
-  `docs/backlog/_archive/README.md`.
+  series). On a terminal status (`Done`, `Won't do`), move it to
+  `docs/backlog/_archive/slices/`.
 - **One-way references only**: a slice points to epics, stories, chores, defects and
   ADRs; never reference a slice from an epic or story.
 - **Keep it concise and non-duplicative**: point to epics, stories and ADRs rather than
-  copying their design, acceptance criteria or contracts. Stories stay in their owning
-  epics.
+  copying their design, acceptance criteria, contracts or status. Stories stay in their
+  owning epics.
 - **Statuses**: see `status-lifecycle.md` (`## Slices`).
 
 Italics are instructions; delete them as you fill each section.
@@ -18,7 +17,7 @@ Italics are instructions; delete them as you fill each section.
 # <Slice title — the observable outcome>
 
 - **Goal**: _One sentence: what a user or caller can do once the slice lands._
-- **Status**: Needs grilling | Active | Done | Won't do — _one-line note_
+- **Status**: Needs grilling | Active | Done | Won't do — _one-line note, naming no record_
 - **Spans**: _links to the epics this slice draws from_
 - **Binding ADRs**: _links to the ADRs that bind the slice_
 
@@ -32,9 +31,9 @@ _One or two lines explaining the ordering and linking shared contracts (delivery
 runbooks)._
 
 <!-- prettier-ignore -->
-| Step | Epic | Story | Scope to cover (or link to existing story) |
+| Step | Epic | Story | Scope to cover |
 | --- | --- | --- | --- |
-| 1 | _link to epic_ | `STY-{nnn}` link / `To add` | _one-line summary of the step_ |
+| 1 | _link to epic_ | `STY-{nnn}` / `To add` | _one-line summary of the step_ |
 
 ## Bypassed by this slice
 

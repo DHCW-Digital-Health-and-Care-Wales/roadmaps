@@ -30,7 +30,8 @@ protections or repository settings.
 ## 1. Establish the task
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, then only the named epic's `README.md`
-(Stories table and sequencing) and the candidate records' top blocks (Status,
+(its Sequencing; `pnpm backlog EPC-<nnn>` lists its records with their status)
+and the candidate records' top blocks (Status,
 Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder
 under `docs/backlog/`, its title or a linked ID; ask only if several matches
 remain plausible. A named record bypasses selection, not prerequisite checks.
@@ -47,17 +48,17 @@ existing open PRs for candidate IDs when the API is available.
 Select in this order:
 
 1. Take only stories whose Status token is `Proposed` and that have no open
-   implementation PR. Read the note after the token and the epic table rather
-   than treating every Proposed file as ready.
+   implementation PR. Read the note after the token and the epic's Sequencing
+   rather than treating every Proposed file as ready.
 2. Require prerequisite stories to be merged on the base branch and binding
-   ADRs to be Accepted. A checked table row alone does not prove a
+   ADRs to be Accepted. A Done status on your branch alone does not prove a
    prerequisite is merged; inspect base-branch contents and GitHub metadata
    when needed. Because PRs stay open by default, a candidate available only
    on another unmerged PR is blocked, unless the user explicitly asks for
    stacked PRs.
 3. Prefer a live defect that the epic explicitly prioritises, then its stated
    sequencing, then work that unblocks other ready stories; break ties by
-   table order. Choose a coherent story, not a convenient subset of its
+   ID order. Choose a coherent story, not a convenient subset of its
    criteria.
 4. Explain the selected ID and dependency evidence in one short update. If no
    eligible story exists, report each concrete blocker; do not invent scope or
@@ -182,8 +183,7 @@ each scenario's evidence) and tick its acceptance criteria. Give each learning
 its narrowest home by the ladder in
 `docs/operations/authoring-agent-instructions.md` (_Where it goes_). When
 implementation and verification are complete, set Status `Done`, move the
-record to `docs/backlog/_archive/<epic>/` and mark its epic row, leaving merge
-state to the PR (`docs/backlog/_templates/status-lifecycle.md`, _Done moves
+record to `docs/backlog/_archive/<epic>/`, leaving merge state to the PR (`docs/backlog/_templates/status-lifecycle.md`, _Done moves
 with the PR_). When this record closes the epic, sweep its `delivery-notes.md`
 as `docs/AGENTS.md` says before archiving the epic. A record delivered in part
 or handed back blocked returns to `Proposed` (or

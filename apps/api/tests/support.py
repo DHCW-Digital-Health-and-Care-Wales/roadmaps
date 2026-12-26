@@ -325,9 +325,8 @@ def make_principal(
     )
 
 
-def app_as(database_url: str, person_id: UUID) -> FastAPI:
-    """The editor API with the principal injected and tenant resolution left intact."""
-    app = create_app(make_settings(database_url))
+def app_as(app: FastAPI, person_id: UUID) -> FastAPI:
+    """The app with the person its caller from now on, and tenant resolution left intact."""
     principal = make_principal(person_id)
     app.dependency_overrides[get_current_principal] = lambda: principal
     return app

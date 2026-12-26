@@ -16,12 +16,6 @@
   },
   "workspaces": {
     ".": {
-      "entry": [
-        // The skills' scripts, which their SKILL.md files run from the command line,
-        // and the script one inlines into the pages it makes.
-        ".agents/skills/*/scripts/*.mjs",
-        ".agents/skills/ux-prototypes/assets/review-chrome.js",
-      ],
       // repo:python:lint runs apps/api's locked ruff through uv, which CI's setup-uv
       // step and the developer install; it is not an npm binary.
       "ignoreBinaries": ["uv"],

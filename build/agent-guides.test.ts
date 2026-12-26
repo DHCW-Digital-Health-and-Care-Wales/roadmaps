@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { basename, dirname, extname, join, posix } from "node:path"
+import { basename, dirname, join, posix } from "node:path"
 
 import { describe, expect, it } from "vitest"
 import { parse as parseYaml } from "yaml"
@@ -46,18 +46,8 @@ const GUIDE_FILES = new Set([
   ".agents/lanes.md",
 ])
 const GUIDE_NAMES = new Set(["AGENTS.md", "CLAUDE.md"])
-const BINARY_EXTENSIONS = new Set([".png"])
 /** `docs/` defines the record and idea ID formats, so its own guide is exempt, and no other. */
 const RECORDS_GUIDE = "docs/AGENTS.md"
-
-/**
- * A backlog record or idea ID a guide shows once as an example of the format, not as a
- * citation: the guide, then the IDs it may show. A test below fails when the example
- * goes, so the list cannot outlive it.
- */
-const FORMAT_EXAMPLES: Readonly<Record<string, readonly string[]>> = {
-  ".agents/skills/implement-story/references/pull-requests.md": ["STY-010"],
-}
 
 /**
  * Matches backlog record IDs (`STY`, `DEF`, `CHO`, `EPC`) and idea IDs (`IDA`).
@@ -75,28 +65,20 @@ function selectGuides(paths: readonly string[]): string[] {
   return paths.filter(
     (path) =>
       path !== RECORDS_GUIDE &&
-      !BINARY_EXTENSIONS.has(extname(path)) &&
       (GUIDE_NAMES.has(basename(path)) ||
         GUIDE_FILES.has(path) ||
         GUIDE_DIRECTORIES.some((directory) => path.startsWith(directory))),
   )
 }
 
-/** Each example is exempt once: a second citation of its ID in the file still fails. */
 function citedRecordOrIdeaIds(path: string): string[] {
-  const cited: string[] = [...(read(path).match(RECORD_OR_IDEA_ID) ?? [])]
-  for (const example of FORMAT_EXAMPLES[path] ?? []) {
-    const index = cited.indexOf(example)
-    if (index !== -1) cited.splice(index, 1)
-  }
-  return cited
+  return [...(read(path).match(RECORD_OR_IDEA_ID) ?? [])]
 }
 
 /**
- * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them
- * (a skill's scripts and assets are code, whose strings are not citations), name a
- * file or directory in the checkout: tracked or untracked but not ignored, so a path
- * that exists only as a local artifact fails here as it would in CI.
+ * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them,
+ * name a file or directory in the checkout: tracked or untracked but not ignored, so a
+ * path that exists only as a local artifact fails here as it would in CI.
  * `markdown-links.test.ts` checks only Markdown links, which agent guides avoid in
  * favour of plain code spans.
  * Incident: in November 2026 a review found broken/relative `fixtures/…` paths in
@@ -283,15 +265,12 @@ describe("agent guides", () => {
         "docs/CLAUDE.md",
         "apps/typescript-react-conventions.md",
         ".agents/lanes.md",
-        ".agents/skills/threat-review/SKILL.md",
+        ".agents/skills/threat-review-slim/SKILL.md",
         ".agents/roles/code-reviewer.md",
         ".claude/agents/code-reviewer.md",
       ]),
     )
     expect(guides).not.toContain(RECORDS_GUIDE)
-    expect(
-      guides.filter((path) => BINARY_EXTENSIONS.has(extname(path))),
-    ).toEqual([])
   })
 
   it.each(guides)("%s cites no backlog record or idea IDs", (path) => {
@@ -299,17 +278,9 @@ describe("agent guides", () => {
       citedRecordOrIdeaIds(path),
       `${path} cites records or ideas: state the rule itself and cite its ADR; a ` +
         "delivery's history belongs in the record and its PR, and an idea belongs in " +
-        "docs/ideas/. A deliberate example of the format goes in FORMAT_EXAMPLES.",
+        "docs/ideas/.",
     ).toEqual([])
   })
-
-  it.each(Object.entries(FORMAT_EXAMPLES))(
-    "%s still shows its format example",
-    (path, ids) => {
-      const shown = read(path).match(RECORD_OR_IDEA_ID) ?? []
-      expect(shown).toEqual(expect.arrayContaining([...ids]))
-    },
-  )
 
   it("detects missing, orphan or modified CLAUDE.md shims", () => {
     const contents: Record<string, string> = {

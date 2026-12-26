@@ -80,8 +80,8 @@ describe("classify-changes.sh", () => {
     [
       "the skills, their scripts included",
       [
-        ".agents/skills/consult-opus/agents/openai.yaml",
-        ".agents/skills/ux-prototypes/scripts/review.mjs",
+        ".agents/skills/merge-it/agents/openai.yaml",
+        ".agents/skills/x/scripts/review.mjs",
       ],
     ],
     [

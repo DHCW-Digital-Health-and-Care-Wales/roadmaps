@@ -1,0 +1,234 @@
+diff --git a/apps/editor/src/features/roadmaps/editing/item-tags.test.ts b/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
+index 20184b38c..821e75544 100644
+--- a/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
++++ b/apps/editor/src/features/roadmaps/editing/item-tags.test.ts
+@@ -36,6 +36,12 @@ describe("tagsInUse", () => {
+     ])
+   })
+ 
++  it("puts numbers in order of value", () => {
++    expect(
++      tagsInUse([["Phase 10"], ["Phase 2"]]).map(({ tag }) => tag),
++    ).toEqual(["Phase 2", "Phase 10"])
++  })
++
+   it("takes spellings that differ only in capitals as one tag, in the most used spelling (S21)", () => {
+     expect(
+       tagsInUse([["patients"], ["Patients"], ["Patients"], ["Carers"]]),
+diff --git a/apps/editor/src/features/roadmaps/editing/item-tags.ts b/apps/editor/src/features/roadmaps/editing/item-tags.ts
+index 56de2d272..64c5ffdab 100644
+--- a/apps/editor/src/features/roadmaps/editing/item-tags.ts
++++ b/apps/editor/src/features/roadmaps/editing/item-tags.ts
+@@ -8,6 +8,7 @@
+ import { TAG_SEPARATOR } from "@/domain/roadmap/roadmap-changes"
+ import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
+ import { collapseWhiteSpace } from "@/lib/text"
++import { textOrder } from "@/lib/text-order"
+ 
+ import { searchKey } from "../navigation/narrow-roadmaps"
+ 
+@@ -99,8 +100,8 @@ export function asOneName(text: string): string {
+   return text.split(TAG_SEPARATOR).join(" ")
+ }
+ 
+-const byName = (a: string, b: string) =>
+-  a.localeCompare(b, "en", { sensitivity: "base" })
++/** Tags are kept in English (ADR-014). */
++const byName = textOrder("en")
+ 
+ /**
+  * The tags carried by items whose tags are `itemTags`, in the roadmap's order: most
+diff --git a/apps/editor/src/features/roadmaps/group-roadmaps.ts b/apps/editor/src/features/roadmaps/group-roadmaps.ts
+index b5f967567..40f40b441 100644
+--- a/apps/editor/src/features/roadmaps/group-roadmaps.ts
++++ b/apps/editor/src/features/roadmaps/group-roadmaps.ts
+@@ -5,8 +5,9 @@ import type {
+ import { localise } from "@/domain/roadmap/localised-text"
+ import type { Roadmap } from "@/domain/roadmap/roadmap"
+ import { nameKey } from "@/lib/text"
++import { textOrder } from "@/lib/text-order"
+ 
+-import { textOrder, titleOrder } from "./title-order"
++import { titleOrder } from "./title-order"
+ 
+ /** Roadmaps of one product family, in title order. */
+ export interface RoadmapGroup {
+diff --git a/apps/editor/src/features/roadmaps/sort-categories.ts b/apps/editor/src/features/roadmaps/sort-categories.ts
+index 6f78ecde4..77047dfbc 100644
+--- a/apps/editor/src/features/roadmaps/sort-categories.ts
++++ b/apps/editor/src/features/roadmaps/sort-categories.ts
+@@ -1,7 +1,6 @@
+ import type { Category } from "@/domain/roadmap/category"
+ import { type ContentLanguage, localise } from "@/domain/roadmap/localised-text"
+-
+-import { textOrder } from "./title-order"
++import { textOrder } from "@/lib/text-order"
+ 
+ /**
+  * The categories in the order every screen shows them: by the name shown in `language`,
+diff --git a/apps/editor/src/features/roadmaps/sort-organisations.ts b/apps/editor/src/features/roadmaps/sort-organisations.ts
+index 27368d22c..1138e543b 100644
+--- a/apps/editor/src/features/roadmaps/sort-organisations.ts
++++ b/apps/editor/src/features/roadmaps/sort-organisations.ts
+@@ -4,8 +4,7 @@ import {
+   type LocalisedText,
+ } from "@/domain/roadmap/localised-text"
+ import type { Organisation } from "@/domain/roadmap/organisation"
+-
+-import { textOrder } from "./title-order"
++import { textOrder } from "@/lib/text-order"
+ 
+ /**
+  * The order every screen shows organisations in (ADR-014): national ones first, then
+diff --git a/apps/editor/src/features/roadmaps/title-order.test.ts b/apps/editor/src/features/roadmaps/title-order.test.ts
+index d56e64e99..0dbc61383 100644
+--- a/apps/editor/src/features/roadmaps/title-order.test.ts
++++ b/apps/editor/src/features/roadmaps/title-order.test.ts
+@@ -33,10 +33,8 @@ describe("titleOrder (STY-182)", () => {
+     vi.resetModules()
+     const made = vi.spyOn(Intl, "Collator")
+     const fresh = await import("./title-order")
+-    for (const language of ["en", "cy", "en", "cy", "en"] as const) {
+-      fresh.textOrder(language)("a", "b")
++    for (const language of ["en", "cy", "en", "cy", "en"] as const)
+       fresh.titleOrder(language)
+-    }
+     expect(made.mock.calls.map(([language]) => language)).toEqual(["en", "cy"])
+   })
+ })
+diff --git a/apps/editor/src/features/roadmaps/title-order.ts b/apps/editor/src/features/roadmaps/title-order.ts
+index ce1869478..567185812 100644
+--- a/apps/editor/src/features/roadmaps/title-order.ts
++++ b/apps/editor/src/features/roadmaps/title-order.ts
+@@ -1,24 +1,7 @@
+ import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+ import { localise } from "@/domain/roadmap/localised-text"
+ import type { Roadmap } from "@/domain/roadmap/roadmap"
+-
+-const collators = new Map<ContentLanguage, Intl.Collator>()
+-
+-/**
+- * Compares text as people read `language`: accents fold in, numbers sort by value. One
+- * collator per language, made the first time it is asked for, so a list sorted on every
+- * render makes none.
+- */
+-export function textOrder(
+-  language: ContentLanguage,
+-): (a: string, b: string) => number {
+-  let collator = collators.get(language)
+-  if (!collator) {
+-    collator = new Intl.Collator(language, { numeric: true })
+-    collators.set(language, collator)
+-  }
+-  return collator.compare
+-}
++import { textOrder } from "@/lib/text-order"
+ 
+ /**
+  * Orders roadmaps by title as people read `language` (`textOrder`), so every list of
+diff --git a/apps/editor/src/lib/text-order.test.ts b/apps/editor/src/lib/text-order.test.ts
+new file mode 100644
+index 000000000..c5694483d
+--- /dev/null
++++ b/apps/editor/src/lib/text-order.test.ts
+@@ -0,0 +1,18 @@
++import { describe, expect, it } from "vitest"
++
++import { textOrder } from "./text-order"
++
++describe("textOrder", () => {
++  it.each([
++    [
++      ["Phase 10", "Phase 2"],
++      ["Phase 2", "Phase 10"],
++    ],
++    [
++      ["zebra", "\u00e9clair"],
++      ["\u00e9clair", "zebra"],
++    ],
++  ])("sorts %j as people read them", (given, sorted) => {
++    expect(given.toSorted(textOrder("en"))).toEqual(sorted)
++  })
++})
+diff --git a/apps/editor/src/lib/text-order.ts b/apps/editor/src/lib/text-order.ts
+new file mode 100644
+index 000000000..1ca5275a9
+--- /dev/null
++++ b/apps/editor/src/lib/text-order.ts
+@@ -0,0 +1,21 @@
++/** The languages the editor sorts in. */
++type Language = "en" | "cy"
++
++const collators = new Map<Language, Intl.Collator>()
++
++/**
++ * Compares text as people read `language`: accents fold in, numbers sort by value, and
++ * capitals decide only between names that are otherwise the same. One collator per
++ * language, made the first time it is asked for, so a list sorted on every render makes
++ * none.
++ */
++export function textOrder(
++  language: Language,
++): (a: string, b: string) => number {
++  let collator = collators.get(language)
++  if (!collator) {
++    collator = new Intl.Collator(language, { numeric: true })
++    collators.set(language, collator)
++  }
++  return collator.compare
++}
+diff --git a/docs/backlog/_archive/defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md b/docs/backlog/_archive/defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md
+new file mode 100644
+index 000000000..2ee5bbca9
+--- /dev/null
++++ b/docs/backlog/_archive/defects/DEF-903-suggested-tags-sort-phase-10-before-phase-2.md
+@@ -0,0 +1,49 @@
++# DEF-903: Suggested tags sort "Phase 10" before "Phase 2"
++
++- **Status**: Done — suggested tags use the order the roadmap list uses
++- **Severity**: Low — the list reads out of order, though nothing is missing from it
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: ADR-014
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The item dialog suggests "Phase 10" before "Phase 2", and "Équipes" after "Zoology".
++Roadmaps, families, categories and organisations sort such names as people read them,
++through one function the tags do not use.
++
++## Reproduce
++
++1. Give one item the tag "Phase 2" and another "Phase 10".
++2. Edit a third item and open its Tags field.
++
++**Expected**: "Phase 2", then "Phase 10"
++**Actual**: "Phase 10", then "Phase 2"
++
++## Acceptance criteria
++
++### S1: Suggested tags sort numbers by value
++
++**Given** "Phase 2" and "Phase 10", each on one item
++**When** a third item's Tags field opens
++**Then** "Phase 2" is suggested first.
++
++## Decisions
++
++- **D1** (owner, 2026-12-16, triage): fix.
++- **D2** (agent, 2026-12-17): the shared order moves to `lib/`, over a second copy of it,
++  so that anything in the editor can sort by it.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                          |
++| -------- | -------------------------------------------------------------------------------- |
++| S1       | `text-order.test.ts`, and `item-tags.test.ts` (`puts numbers in order of value`) |

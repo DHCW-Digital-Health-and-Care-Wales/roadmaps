@@ -16,6 +16,12 @@
   },
   "workspaces": {
     ".": {
+      // The agent guidance eval loads its scenarios by path, and its container runs the
+      // image's scripts.
+      "entry": [
+        "scripts/agent/eval/scenarios/*/*/scenario.ts",
+        "scripts/agent/eval/image/*.ts",
+      ],
       // repo:python:lint runs apps/api's locked ruff through uv, which CI's setup-uv
       // step and the developer install; it is not an npm binary.
       "ignoreBinaries": ["uv"],

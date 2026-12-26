@@ -1,0 +1,102 @@
+diff --git a/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md b/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md
+new file mode 100644
+index 000000000..dd1f34bb4
+--- /dev/null
++++ b/docs/backlog/_archive/defects/DEF-082-the-organisations-page-test-reads-its-list-too-soon.md
+@@ -0,0 +1,52 @@
++# DEF-082: The organisations page test reads its list too soon
++
++- **Status**: Done — the test waits for the list
++- **Severity**: Low — a rerun passed, and no production code was affected
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The test that retires an organisation now and then read the list before it had loaded, on a
++busy machine. A rerun passed.
++
++## Reproduce
++
++At commit `a08c802c0` on the default branch:
++
++1. Open the organisations page's test.
++2. Run it on a machine with every core busy.
++
++**Expected**: it passes.
++**Actual**: it fails about one time in twenty.
++
++## Cause
++
++Verified: it looked for the first row without waiting for one.
++
++## Acceptance criteria
++
++### S1: The test passes on a busy machine
++
++**Given** every core is busy
++**When** the test runs twenty times
++**Then** it passes each time.
++
++## Decisions
++
++- **D1** (owner, 2026-12-20, triage): fix.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                       |
++| -------- | --------------------------------------------- |
++| S1       | observed run: twenty passes beside other work |
+diff --git a/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md b/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md
+new file mode 100644
+index 000000000..8b779b558
+--- /dev/null
++++ b/docs/backlog/defects/DEF-081-the-members-page-test-times-out-now-and-then-under-load.md
+@@ -0,0 +1,38 @@
++# DEF-081: The Members page test times out now and then under load
++
++- **Status**: Needs triage — found by a retro
++- **Severity**: Low — a rerun passes, and no production code is affected
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The test that filters a long list of members by role now and then takes longer than its
++five seconds on a busy machine. A rerun passes.
++
++## Reproduce
++
++At commit `a08c802c0` on the default branch:
++
++1. Open `member-list.test.tsx`.
++2. Run it on a machine with every core busy.
++
++**Expected**: it passes.
++**Actual**: it fails about one time in twenty.
++
++## Cause
++
++Suspected: each keystroke draws two hundred rows again.
++
++## Acceptance criteria
++
++### S1: The test passes on a busy machine
++
++**Given** every core is busy
++**When** the test runs twenty times
++**Then** it passes each time.
++
++## Decisions

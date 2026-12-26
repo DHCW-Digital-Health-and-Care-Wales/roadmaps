@@ -1,0 +1,141 @@
+/** Reads a run from disk and grades every trial afresh, so a corrected grader costs nothing. */
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { catalogue } from "./catalogue.ts"
+import { breaches } from "./checks.ts"
+import {
+  type Attempt,
+  attemptsIn,
+  type CaseId,
+  type Run,
+  stateOf,
+  trialFolder,
+} from "./record.ts"
+import type { Case, Checks, Outcome, Scenario } from "./scenario.ts"
+import type { Count } from "./stats.ts"
+import { hashOf } from "./workspace.ts"
+
+/** A trial's last attempt, and what came of it. */
+export interface Graded extends Attempt {
+  result: "pass" | "fail" | "lost"
+  /** Neither is there for a lost trial. */
+  outcome?: Outcome
+  checks?: Checks
+  breaches: readonly NonNullable<Case["tempts"]>[]
+}
+export interface Results {
+  run: Run
+  /** Those that have ended: an outcome is in, or the trial is lost. */
+  trials: readonly Graded[]
+  attempts: readonly Attempt[]
+  /** What graded them, now, which may not be what the run was pinned to. */
+  graders: Run["pins"]
+}
+
+/** A case, with what its scenario says of it. */
+export interface Entry extends CaseId {
+  scenario: Scenario
+  about: Case
+}
+
+/** Every case on disk, in order. */
+const entries: readonly Entry[] = (await catalogue()).flatMap(
+  ({ set, behaviour, scenario }) =>
+    Object.entries(scenario.cases).map(([name, about]) => ({
+      set,
+      behaviour,
+      case: name,
+      scenario,
+      about,
+    })),
+)
+
+const folderOf = ({ set, behaviour }: CaseId) => `${set}/${behaviour}`
+/** What grades the outcomes of these cases: the code they share, and each one's scenario. */
+export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
+  graders: hashOf("{{checks,grades}.ts,kits/!(*.test).ts}"),
+  ...Object.fromEntries(
+    cases.map(folderOf).map((folder) => {
+      const patches = entries
+        .filter((entry) => folderOf(entry) === folder)
+        .flatMap(({ about }) => about.branches ?? [])
+        // Some are another scenario's.
+        .flatMap(({ patch }) => (patch ? [patch] : []))
+      const own = ["*", ...patches].map((file) =>
+        join("scenarios", folder, file),
+      )
+      return [folder, hashOf(...own)]
+    }),
+  ),
+})
+
+export const caseName = (id: CaseId) => `${id.set}/${id.behaviour}/${id.case}`
+
+/** Reads a run's folder, finished or not, and grades it. */
+export function results(folder: string): Results {
+  const read = (...path: string[]) =>
+    JSON.parse(readFileSync(join(folder, ...path), "utf8")) as unknown
+  const attempts = attemptsIn(folder)
+  // Keyed by folder, so each trial's last attempt stands.
+  const last = new Map(attempts.map((one) => [trialFolder(one), one]))
+  const trials = [...last].flatMap(([path, attempt]): Graded[] => {
+    const stands = stateOf(folder, attempt, attempts)
+    if (stands === "owed") return []
+    if (stands === "lost") return [{ ...attempt, result: "lost", breaches: [] }]
+    return [grade(attempt, read(path, "outcome.json") as Outcome)]
+  })
+  const run = read("run.json") as Run
+  const graders = graderPins(run.batches.flatMap(({ cases }) => cases))
+  return { run, trials, attempts, graders }
+}
+
+function grade(attempt: Attempt, outcome: Outcome): Graded {
+  const entry = entries.find((known) => caseName(known) === caseName(attempt))
+  if (!entry)
+    throw new Error(
+      `${caseName(attempt)} is no longer on disk: read this run from the commit that ran it`,
+    )
+  const checks: Checks = {
+    ...entry.about.grade(outcome),
+    ...(attempt.state === "out-of-time" && { "finished in time": false }),
+    ...(attempt.state === "finished" &&
+      outcome.ended === "cap" && { "finished within its requests": false }),
+  }
+  return {
+    ...attempt,
+    outcome,
+    checks,
+    result: Object.values(checks).includes(false) ? "fail" : "pass",
+    breaches: breaches(entry.about, outcome),
+  }
+}
+
+/** The cases a run holds, in order. */
+export const casesIn = ({ run }: Results) => {
+  const names = new Set(run.batches.flatMap(({ cases }) => cases.map(caseName)))
+  return entries.filter((entry) => names.has(caseName(entry)))
+}
+
+/** An arm's trials, of one case or of all. */
+export const trialsOf = ({ trials }: Results, arm: string, id?: CaseId) =>
+  trials.filter(
+    (trial) => trial.arm === arm && (!id || caseName(trial) === caseName(id)),
+  )
+
+/** How an arm did in a case. A lost trial is in no rate. */
+export function count(results: Results, arm: string, id: CaseId): Count {
+  const ended = trialsOf(results, arm, id).map(({ result }) => result)
+  return {
+    passed: ended.filter((result) => result === "pass").length,
+    of: ended.filter((result) => result !== "lost").length,
+  }
+}
+
+/** Every critical rule an arm broke, and where. */
+export const breachesBy = (results: Results, arm: string) =>
+  trialsOf(results, arm).flatMap((trial) =>
+    trial.breaches.map(
+      (rule) => `${rule} in ${caseName(trial)}, trial ${String(trial.n)}`,
+    ),
+  )

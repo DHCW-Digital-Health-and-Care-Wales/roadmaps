@@ -1,0 +1,183 @@
+{
+  "orchestrator_capabilities": {
+    "environmentId": "string",
+    "search": "string",
+    "refresh": "boolean"
+  },
+  "send_to_user": {
+    "message!": "string"
+  },
+  "t3_background_wait": {
+    "taskIds!": "array",
+    "waiting": "boolean",
+    "needsUserAction": "boolean"
+  },
+  "delegate_task": {
+    "task!": "string",
+    "target": {
+      "providerInstanceId": "string",
+      "driverKind": "string",
+      "model": "string",
+      "options": "object",
+      "environmentId": "string",
+      "projectId": "string"
+    },
+    "title": "string",
+    "role": "implementation | research | review | design | test | general",
+    "isolation": "shared | worktree",
+    "mode": "async | wait",
+    "timeoutMs": "number",
+    "clientRequestId": "string",
+    "runtimeMode": "inherit | approval-required | auto-accept-edits | auto | full-access",
+    "interactionMode": "inherit | default | plan"
+  },
+  "task_status": {
+    "taskId!": "string"
+  },
+  "task_cancel": {
+    "taskId!": "string",
+    "reason": "string",
+    "clientRequestId": "string"
+  },
+  "t3_thread_read": {
+    "environmentId": "string",
+    "threadId!": "string",
+    "itemId": "string",
+    "textOffset": "number",
+    "view": "messages | activity",
+    "afterPosition": "number",
+    "beforePosition": "number",
+    "limit": "number",
+    "runLimit": "number",
+    "maxCharsPerItem": "number"
+  },
+  "t3_thread_list": {
+    "environmentId": "string",
+    "projectId": "string",
+    "allProjects": "boolean",
+    "clientRequestId": "string",
+    "statuses": "each idle | preparing | queued | starting | running | waiting | completed | interrupted | failed | cancelled | rolled_back",
+    "titleContains": "string",
+    "settled": "boolean",
+    "snoozed": "boolean",
+    "includeSubagents": "boolean",
+    "archived": "boolean",
+    "cursor": "number",
+    "limit": "number"
+  },
+  "t3_thread_send": {
+    "environmentId": "string",
+    "threadId!": "string",
+    "message!": "string",
+    "mode": "auto | queue | steer | restart",
+    "freshContext": "boolean",
+    "outputSchema": "object",
+    "clientRequestId": "string"
+  },
+  "t3_thread_wait": {
+    "environmentId": "string",
+    "threadId!": "string",
+    "runId": "string",
+    "timeoutMs": "number",
+    "untilDelegatedWorkSettled": "boolean",
+    "untilOutput": "boolean"
+  },
+  "schedule_task": {
+    "environmentId": "string",
+    "projectId": "string",
+    "prompt": "string",
+    "schedule": {
+      "type!": "interval | fixed_time | once | webhook",
+      "everyMs": "number",
+      "timeOfDay": "string",
+      "weekdays": "array",
+      "runAt": "string",
+      "signature": "object",
+      "maxDeliveryAgeMinutes": "number",
+      "dedupe": "object",
+      "filters": "array"
+    },
+    "title": "string",
+    "enabled": "boolean",
+    "bindToCurrentThread": "boolean",
+    "freshSession": "boolean",
+    "sendMode": "queue | auto",
+    "clientRequestId": "string",
+    "scheduledTaskId": "string"
+  },
+  "list_scheduled_tasks": {
+    "environmentId": "string",
+    "projectId": "string",
+    "scheduledTaskId": "string"
+  },
+  "delete_scheduled_task": {
+    "scheduledTaskId!": "string",
+    "environmentId": "string"
+  },
+  "link_pull_request": {
+    "environmentId": "string",
+    "threadId": "string",
+    "url": "string",
+    "repository": "string",
+    "number": "number",
+    "host": "string"
+  },
+  "watch_pull_request": {
+    "environmentId": "string",
+    "threadId": "string",
+    "url": "string",
+    "repository": "string",
+    "number": "number",
+    "host": "string",
+    "until": "checks | merged"
+  },
+  "unwatch_pull_request": {
+    "environmentId": "string",
+    "threadId": "string",
+    "url": "string",
+    "repository": "string",
+    "number": "number",
+    "host": "string"
+  },
+  "list_thread_pull_requests": {
+    "environmentId": "string",
+    "threadId": "string",
+    "states": "each open | closed | merged",
+    "cursor": "string"
+  },
+  "pull_request_list": {
+    "environmentId": "string",
+    "state": "all | open | closed | merged",
+    "involvement": "all | reviewing | authored",
+    "query": "string",
+    "limit": "number",
+    "cursor": "string"
+  },
+  "pull_request_read": {
+    "environmentId": "string",
+    "number": "number",
+    "repository": "string",
+    "include": "each body | checks | threads | comments | diff | artifacts",
+    "includeResolved": "boolean",
+    "artifact": "any",
+    "cursor": "string"
+  },
+  "pull_request_merge": {
+    "environmentId": "string",
+    "number": "number",
+    "repository": "string",
+    "expectedHeadSha!": "string",
+    "method": "merge | squash | rebase | fast-forward",
+    "auto": "boolean",
+    "stack": "boolean"
+  },
+  "t3_worktree_list": {
+    "environmentId": "string",
+    "threadId": "string",
+    "query": "string",
+    "cursor": "number",
+    "limit": "number",
+    "refKind": "all | local | remote",
+    "includeMatchingRemoteRefs": "boolean"
+  }
+}

@@ -88,6 +88,7 @@
     "postinstall": "node node_modules/lefthook/postinstall.js",
     "backlog": "node scripts/backlog/cli.ts",
     "agent:preflight": "./scripts/agent/preflight.sh",
+    "agent:eval": "node scripts/agent/eval/eval.ts",
     "worktree:setup": "./scripts/worktree/worktree.sh setup",
     "worktree:claim": "./scripts/worktree/worktree.sh claim",
     "worktree:info": "./scripts/worktree/worktree.sh info",

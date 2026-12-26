@@ -6,13 +6,14 @@ import { describe, expect, it } from "vitest"
 import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
 
 /**
- * This repository is public, so what infra/ and the hosting runbook commit must give an
- * attacker nothing: no project number or Google account ID, email address, run.app
- * host, organisation, folder or billing ID, Workspace customer ID, OAuth client secret
- * or private key (EPC-023, Public-repository infrastructure hygiene; STY-119 D13), nor a
- * rate limit (STY-257 S3): a fixture's is one digit, an interval Google never takes. Each
- * line of public-identifier-patterns.txt is one such shape, matched case-insensitively,
- * as the runbook's search of a commit message and a pull request's body matches it too
+ * This repository is public, so what infra/, the hosting runbook and the agent guidance
+ * eval's scenarios and results commit must give an attacker nothing: no project number
+ * or Google account ID, email address, run.app host, organisation, folder or billing
+ * ID, Workspace customer ID, OAuth client secret or private key (EPC-023,
+ * Public-repository infrastructure hygiene; STY-119 D13), nor a rate limit (STY-257
+ * S3): a fixture's is one digit, an interval Google never takes. Each line of
+ * public-identifier-patterns.txt is one such shape, matched case-insensitively, as the
+ * runbook's search of a commit message and a pull request's body matches it too
  * (docs/operations/google-cloud-hosting.md). Project IDs and custom domains have no
  * fixed shape, so a reviewer still looks for the ones they know.
  */
@@ -65,12 +66,17 @@ function findIdentifiers(text: string): string[] {
 const SCANNED = listRepositoryFiles(
   "infra",
   "docs/operations/google-cloud-hosting.md",
+  "scripts/agent/eval/results",
+  "scripts/agent/eval/scenarios",
 )
 
-describe("the public repository's infrastructure files", () => {
-  it("scans infra/ and the hosting runbook", () => {
+describe("the public repository's infrastructure and eval files", () => {
+  it("scans infra/, the hosting runbook and the eval", () => {
     expect(SCANNED).toContain("docs/operations/google-cloud-hosting.md")
     expect(SCANNED).toContain("infra/envs/dev/service.tf")
+    expect(SCANNED).toContain(
+      "scripts/agent/eval/scenarios/dev/merging/scenario.ts",
+    )
   })
 
   it.each(SCANNED)("%s holds no internal identifier", (path) => {

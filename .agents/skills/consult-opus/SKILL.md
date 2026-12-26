@@ -4,19 +4,14 @@ description: Get an independent Claude Opus view on open questions, options or a
 disable-model-invocation: true
 ---
 
-# Consult Opus
+Give one fresh, read-only subagent on the latest Claude Opus the numbered
+questions, options, marked recommendations, settled prerequisites and paths to
+read. If Opus is unavailable, tell me and stop.
 
-## 1. Ask Opus
+Ask Opus to agree or suggest a better option for each question, with brief
+reasons. Favour secure, idiomatic solutions that avoid workarounds and needless
+custom code. Verify new factual claims before relying on them.
 
-Gather the numbered questions and options (marking each current recommendation), any
-settled prerequisite decisions and the paths Opus should read. Start one fresh read-only
-subagent on the latest Claude Opus; if none is available, say so and stop. Ask Opus, per
-item, whether it **agrees** or **prefers a different option** (or a cleaner idiomatic
-alternative), judged on idiomatic standard approaches, clean and secure code, and no
-awkward workarounds or unnecessary custom code, with concise reasons. Verify any new
-factual claim it makes before relying on it.
-
-## 2. Re-ask the user
-
-Re-ask the round, adding on each item whether Opus **agreed** (noting refinements you
-adopted) or **preferred a different option** (and why).
+Decide only what the calling skill delegates to you. List those decisions with
+reasons. Ask me all remaining questions again, noting where Opus agreed, which
+refinements you adopted and why Opus preferred any alternative.

@@ -19,5 +19,5 @@ Number questions in chat. Use plain English, put your recommendation first and
 illustrate the trade-offs with examples. Let one “yes” accept the whole round.
 
 Update the record as we go. Once everything is settled, summarise our agreement,
-list your own decisions and wait. A final “yes” confirms the summary and records
-and authorises opening their PR.
+list your own decisions and wait. A final “yes” confirms the summary and the
+records. Then open the records PR.

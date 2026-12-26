@@ -9,17 +9,17 @@ answer now. Wait for my answers, then revisit what they unlock.
 
 Ask me only about what users would notice, policy, cost, security, risks I must
 accept, hard-to-reverse choices and anything an ADR will record. Decide the rest
-with an independent opinion from `consult-opus`. List your decisions and reasons
-in the next round and the closing summary.
+with an independent opinion from `.agents/skills/consult-opus/SKILL.md`. List
+your decisions and reasons in the next round and the closing summary.
 
 ## Before each round
 
 Look up facts yourself. For research across many files, you can use a fresh,
 read-only subagent. Defer only questions that depend on its findings.
 
-Before recommending an option, measure it against enforced budgets and check
-framework, database and platform defaults for the version in use. Use primary
-documentation or local observations.
+Before presenting options, measure each against enforced budgets. Check framework,
+database and platform defaults for the version in use against primary documentation
+or local observations.
 
 Prefer native features and standard extensions. If a corner case needs
 custom code or private internals, flag it and recommend adjusting the requirement.
@@ -48,4 +48,4 @@ alternative lost and cite my answer in Status
 (`.agents/skills/domain-modeling/ADR-FORMAT.md`).
 
 Once every branch is settled, summarise our agreement and wait. A final “yes”
-confirms the summary and records and authorises opening their PR.
+confirms the summary and the records. Then open the records PR.

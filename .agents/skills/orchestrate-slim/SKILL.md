@@ -4,7 +4,7 @@ description: Coordinate sequential delivery of an epic or several backlog items.
 ---
 
 Work in dependency order to the agreed stopping point, resuming from any handoff.
-Give each item a fresh top-level thread and delegate to a fresh agent using
+Give each item a fresh top-level thread that delegates to a fresh agent using
 `implement-story-slim` and `docs/operations/delegation-slim.md`.
 
 During grilling, deliver only items with merged records that no open question

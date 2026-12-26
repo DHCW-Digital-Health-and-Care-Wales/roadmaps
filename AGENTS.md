@@ -76,8 +76,8 @@ writes_).
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
 - For framework, tooling or whole-app conversions, including prompts for them,
-  agree with the user what to test and for how long. Convert one screen or
-  component family, then pause for their decision.
+  agree with the user what the trial must show and how long it can run.
+  Convert one screen or component family, then pause for their decision.
 - Follow `docs/operations/testing-standards-slim.md` for what earns a test and where
   it lives; each app's guide names its seams and what earns an E2E test.
 

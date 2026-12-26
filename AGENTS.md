@@ -7,22 +7,11 @@ relevant section if absent; `docs/analysis/README.md`). **Consult on demand** (b
 section): `docs/GLOSSARY.md`, personas, pattern catalogues, and full ADR/analysis bodies
 when changing a mechanism or resolving a conflict.
 
-## Choosing a workflow
+## Workflow guides
 
-Use the slim workflow by default. An explicit request for the full workflow or a
-full (non-`-slim`) skill applies to that task and its delegated work. Honour the
-same choice in briefs and handoffs.
-
-In the slim workflow, use the matching `-slim` skill or
-`docs/operations/<name>-slim.md` wherever one exists (including when a guide
-names the full skill or an `implement-story` or `orchestrate` reference), and
-follow only that workflow version (a code comment or guide naming a specific
-format or convention in a full skill may still be consulted for that fact). In a
-full workflow, use the non-`-slim` skill and full guide instead
-(`.agents/skills/<name>/SKILL.md`, `.agents/skills/implement-story/references/`,
-`.agents/skills/orchestrate/references/`, or `docs/operations/<name>.md`;
-`bloat-review-slim` applies in both). Keep all other guidance, model lanes and
-permissions unchanged.
+Use the `-slim` skills and `docs/operations/*-slim.md` guides. Where a full
+`docs/operations/<name>.md` guide also exists, consult it only on an explicit
+request or for a specific convention it records.
 
 ## What this is
 
@@ -85,7 +74,7 @@ writes_).
   `orchestrate-slim`; any other change that ends in a PR follows `implement-story-slim`
   through review and a PR. Read `docs/operations/delegation-slim.md` before delegating
   any work; it sets the review lanes and rounds each PR takes.
-- Invoking `orchestrate-slim` (or `orchestrate`) is the user's request for the new
+- Invoking `orchestrate-slim` is the user's request for the new
   top-level thread it starts per item, overriding runtime guidance to start threads only
   when asked.
 - After raising a PR, the top-level session follows its CI until every check has reported,

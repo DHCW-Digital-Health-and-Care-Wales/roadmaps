@@ -71,7 +71,7 @@ rg -n 'createI18n|locales/(en|cy)|changeLanguage' apps/editor/src
 
 - **Q2 (Failure when switching language offline or mid-deploy)**: What should a user see if fetching the other language's chunk fails when they click `LanguageSwitcher`?
   _Example:_ A staff member loses connectivity or keeps a tab open across a deploy, clicks `Cymraeg`, and the dynamic import rejects.
-  - (a) Keep the current language active, leave the stored preference unchanged, and announce a translated error notice in the current language (recommended) — avoids raw keys or a broken preference on reload, adding one short error string in English and Welsh (reviewed with `copywriter`).
+  - (a) Keep the current language active, leave the stored preference unchanged, and announce a translated error notice in the current language (recommended) — avoids raw keys or a broken preference on reload, adding one short error string in English and Welsh (reviewed with `copywriter-slim`).
   - (b) Keep the current language active silently with no notice — adds no new copy, at the cost of giving no feedback when a switch fails.
 
 ## Decisions

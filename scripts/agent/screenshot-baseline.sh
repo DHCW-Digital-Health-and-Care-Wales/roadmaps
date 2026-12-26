@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Serves one app's UI as it was at a base revision, for the "before" screenshots of a
-# visible change (implement-story's references/screenshots.md, "Before and after"),
+# visible change (docs/operations/screenshots-slim.md),
 # without touching the checkout: it extracts the revision into a scratch directory,
 # installs its dependencies there, builds the app there and serves its preview in the
 # foreground on a free port, printing its URL once it accepts connections, until stopped

@@ -23,7 +23,7 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 `change_summaries` drill-down from the initial API-mode drafting and publishing rollout
 (owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
-(with dedicated `ux-prototypes` and split into `EPC-026` API + `EPC-027` Editor stories)
+(with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
 once `STY-188` has landed.
 
 ## Rough shape of the work

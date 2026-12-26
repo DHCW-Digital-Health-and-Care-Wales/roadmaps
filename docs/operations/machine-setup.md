@@ -57,7 +57,6 @@ As the account, in its own login session (SSH, not `su`):
 
 ```sh
 dockerd-rootless-setuptool.sh install
-systemctl --user enable --now docker
 docker info                 # lists "rootless" under Security Options
 ls /var/run/docker.sock     # no such file: no root daemon to reach
 ```
@@ -71,9 +70,5 @@ apps/editor/node_modules/.bin/playwright install --with-deps chromium
 ```
 
 On Linux its system packages need root. Without it, have an administrator install those
-the first command lists, then run the second:
-
-```sh
-apps/editor/node_modules/.bin/playwright install-deps --dry-run chromium
-apps/editor/node_modules/.bin/playwright install chromium
-```
+that `apps/editor/node_modules/.bin/playwright install-deps --dry-run chromium` lists,
+then run the command above without `--with-deps`.

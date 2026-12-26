@@ -26,10 +26,10 @@ Start each lane on its own model, whatever yours is:
 - through the runtime's native subagent tool when your own provider is
   permitted by the table for the lane (any that serves the model where the
   table names none), with the model and effort set explicitly;
-- otherwise through a cross-provider delegation tool (T3 Code's calls:
-  `docs/operations/t3-tools.md`), with the provider, model and effort set
-  explicitly and the role brief's path in the brief, since the child reads the
-  shared checkout but receives none of your runtime's agent definitions.
+- otherwise through a cross-provider delegation tool, with the provider, model
+  and effort set explicitly and the role brief's path in the brief, since the
+  child reads the shared checkout but receives none of your runtime's agent
+  definitions. For T3 Code, look up `delegate_task` in `docs/operations/t3-tools.md`.
 
 A role name alone does not select a model or its effort. Pass
 provider-specific settings through the delegation tool's supported options.

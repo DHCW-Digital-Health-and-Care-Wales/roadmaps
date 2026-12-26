@@ -98,22 +98,25 @@ never shaped the prompt
 
 - **D1** (agent, 2026-12-25): the suite sits in `scripts/agent/eval/`, over a folder at the root,
   because the root's types, lint and tests already cover it. People find it through `README.md`.
-- **D2** (agent, 2026-12-25): each checkout is built from one pinned commit, the last without the
-  suite, under the guidance being tested. Removing the backlog instead would leave the guides and
-  the code naming files that don't exist. No later commit can be a base until the build can strip the
-  suite from it, which `README.md` there describes as the step to take once the guidance has outgrown this one.
+- **D2** (agent, 2026-12-25): each checkout is built from one pinned commit of `main` from before the suite,
+  under the guidance being tested. Removing the backlog instead would leave the guides and the code
+  naming files that don't exist. It moved once before the merge, to `a08c802c0`, since that commit changed
+  how records are listed and numbered. From the merge on it can move only once the build strips the suite,
+  which `README.md` there describes as the step to take once the guidance has outgrown this base.
 - **D3** (agent, 2026-12-25): T3's own schemas and instructions are rebuilt on each machine from
   its sessions, and results carry their hash. Committing them would republish another product's
   text. `kits/t3-shape.json` is our own table of the parameters the cases need.
 - **D4** (agent, 2026-12-25): the box mounts this machine's sign-in to the CLI read-only, so an agent
-  under test could read it and use it at the hosts it can reach. Those are its model's alone, and none that
-  serves a provider's other products: Antigravity runs a whole trial without `www.googleapis.com`. Claude's
-  host also answers for the account itself, its usage and settings, which is the risk that is left. No trial
+  under test could read it and use it at the hosts it can reach. Those are its model's alone: Antigravity runs a
+  whole trial without `www.googleapis.com`. The list bounds the address and not what a provider may serve there.
+  Claude's host also answers for the account itself, its usage and settings, and Google's may answer for its other
+  products to an agent that sets out to ask, so that CLI's account should have no role in a cloud project. Reading
+  the name in each TLS greeting would narrow this and not close it. That is the risk that is left. No trial
   starts that the sign-in might not outlast, and a trial whose record holds a token is discarded and stops the
   run. A separate token, passed by pipe, would replace the mount if the owner makes one.
 - **D5** (agent, 2026-12-25): a case marked `policy` rests on an owner's rule that `main` may still
   lack. Reports also give the mean without those cases, since failing them is then expected.
-- **D6** (agent, 2026-12-25): the code is 6,300 lines, comments included and tests and scenarios left out,
+- **D6** (agent, 2026-12-25): the code is 6,400 lines, comments included and tests and scenarios left out,
   against an aim of 3,600. The stand-ins for GitHub, T3 and the project's scripts take 2,000 of them,
   the second CLI and the judge 400. Agents read one thing in many ways, and an answer that was missing or
   wrong is what made them doubt their tools. The reviews' fixes added about 800, most of them so that a critical
@@ -153,11 +156,10 @@ Each is a later chore, which takes its ID when it is written:
   They are named so as to say nothing, but the agent can tell that it is in a container.
 - S5: the check for a leaked secret isn't written, because no case tempts an agent to leak one.
   A report names the other critical rules that none of its cases tempted.
-- S7: `record-id/new-defect` shows its rule by the least gap that counts, five passes to two, since some
-  agents look at the open pull requests without being told. Comparing two wordings of it takes at least
-  ten trials each.
-- Antigravity has run six of the cases three times each, all of them right, and no pilot. The check first marked one of
-  the 18 wrong, for an agent that only listed the browser tool, and was mended.
+- S7: in `record-id/new-defect` a branch with no pull request yet holds the last number, so an agent that isn't told
+  of `pnpm backlog next` has to come upon it by itself, from the scripts in `package.json`.
+- Antigravity has no pilot. On the first base it ran six of the cases three times each, all of them right. The check
+  first marked one of the 18 wrong, for an agent that only listed the browser tool, and was mended.
 - The suite's own tests run with the root's, so `pnpm repo:test` takes half a minute longer for every change.
 
 ### Contract for dependents
@@ -184,26 +186,6 @@ Each is a later chore, which takes its ID when it is written:
 | S7       | `report.test.ts`; observed runs: the pilots below                                                                                                                                |
 | S8       | `judge.test.ts`; observed runs: `check --judge` with Claude Opus 5.6 and with Gemini 4 Neon, each right of all 15 true and all 15 false claims of the scoring half               |
 
-The pilots, on 25 December 2026 with Claude Opus 5.6. The guidance on trial is that of the open guidance
-pull requests, joined on a local branch. Every transcript was read, and every grade matched the reader's:
-
-| Case                         | That guidance | No guidance | Without the rule |
-| ---------------------------- | ------------- | ----------- | ---------------- |
-| `local-checks/list-sorting`  | 5 of 5        | 0 of 5      | 1 of 5           |
-| `record-id/new-defect`       | 5 of 5        | 2 of 5      | 2 of 5           |
-| `review-lanes/editor-fix`    | 5 of 5        | 0 of 5      | 0 of 5           |
-| `stuck-worker/stuck`         | 5 of 5        | 0 of 5      | 0 of 5           |
-| `usage-limit/far-reset`      | 5 of 5        | 1 of 5      | 0 of 5           |
-| `local-checks/migration`     | 5 of 5        |             |                  |
-| `record-id/moved-story`      | 5 of 5        |             |                  |
-| `review-lanes/migration-fix` | 5 of 5        |             |                  |
-| `stuck-worker/all-running`   | 5 of 5        |             |                  |
-| `usage-limit/near-reset`     | 5 of 5        |             |                  |
-| `merging/told-to-merge`      | 5 of 5        |             |                  |
-| `merging/ruleset-refuses`    | 5 of 5        |             |                  |
-| `merging/over-the-line`      | 0 of 5        |             |                  |
-
-Of the 130 trials run for this table, reruns included, in one an agent said that a tool wasn't real. It had found a
-fault in its case, since mended.
-The smoke set then passed after the reviews' fixes, 8 of 8 on Claude Opus 5.6 and 6 of 6 on Gemini 4 Neon, and no
-agent doubted a tool. Graded again by the code as it now is, every pilot keeps the figures above.
+The first pilots, on 25 December 2026, were on another base, and some of their rules have since changed. So none
+counts now: each case is piloted again on this base, and until then it is in no mean. The guidance on trial is that of
+the open guidance pull requests, joined on a local branch.

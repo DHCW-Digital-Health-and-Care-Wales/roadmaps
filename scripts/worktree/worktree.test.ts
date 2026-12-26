@@ -20,9 +20,9 @@ import { promisify } from "node:util"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 /**
- * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `pnpm`,
- * `uv`, `docker`, `lsof` and `fuser` stubbed to record their calls, so nothing real is
- * installed, removed or stopped.
+ * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `node`
+ * stubbed as the version asked for, and `pnpm`, `uv`, `docker`, `lsof` and `fuser` to
+ * record their calls, so nothing real is installed, removed or stopped.
  */
 const SCRIPT = join(import.meta.dirname, "worktree.sh")
 const PORTS = [
@@ -56,6 +56,7 @@ beforeEach(() => {
   bin = join(scratch, "bin")
   mkdirSync(bin)
   for (const command of ["pnpm", "uv", "docker", "lsof", "fuser"]) stub(command)
+  writeFileSync(join(bin, "node"), "#!/bin/sh\necho v26.0.0\n", { mode: 0o755 })
   // Polls the lock fast, keeping the default 60 s budget.
   env = {
     ...process.env,
@@ -70,11 +71,13 @@ afterEach(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
+/** The recorded calls to `command`, but for setup's check that Compose is installed. */
 function called(command: string): string[] {
   if (!existsSync(calls)) return []
   return readFileSync(calls, "utf8")
     .split("\n")
     .filter((line) => line.startsWith(`${command} `))
+    .filter((line) => !line.endsWith(" compose version"))
     .map((line) => line.slice(command.length + 1))
 }
 
@@ -86,6 +89,7 @@ function worktree(name: string): string {
   mkdirSync(join(root, "apps", "editor"), { recursive: true })
   mkdirSync(join(root, "apps", "api"), { recursive: true })
   writeFileSync(join(root, "apps", "editor", ".env.example"), "X=1\n")
+  writeFileSync(join(root, ".nvmrc"), "26\n")
   return root
 }
 

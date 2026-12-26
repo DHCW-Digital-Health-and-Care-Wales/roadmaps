@@ -14,9 +14,10 @@
 # database 15432); in a linked worktree dev-ports.ts stops, naming setup.
 #
 #   --root <dir>  operate on that checkout instead of the one holding this script
-#   setup         claim or confirm a slot (always reaping first), write .env.worktree,
-#                 install dependencies (pnpm's, and the API's with uv), create
-#                 apps/editor/.env.local (idempotent: t3.json runs it on create)
+#   setup         check the machine's tools, claim or confirm a slot (always reaping
+#                 first), write .env.worktree, install dependencies (pnpm's, and the
+#                 API's with uv), create apps/editor/.env.local (idempotent: t3.json
+#                 runs it on create)
 #   claim         confirm an existing slot (refreshing its activity without reaping)
 #                 or claim a fresh slot (reaping first), and write .env.worktree if
 #                 missing or out of step, without installing dependencies; a no-op in
@@ -659,9 +660,15 @@ claim() {
   [ "$quiet" = true ] || print_ports
 }
 
-# Reports every missing tool at once, before setup claims a slot or installs anything.
+# Reports every missing or outdated tool at once, before setup claims a slot or installs
+# anything. pnpm neither needs Node.js itself nor refuses one older than the workspace's.
 check_tools() {
-  local missing=() uv_error
+  local missing=() node_needed node_found uv_error
+  node_needed="$(cat "$ROOT/.nvmrc")"
+  node_found="$(node --version 2>/dev/null || true)"
+  node_found="${node_found#v}"
+  [ "${node_found%%.*}" -ge "$node_needed" ] 2>/dev/null ||
+    missing+=("Node.js $node_needed or later is needed; found ${node_found:-none}")
   command -v pnpm >/dev/null 2>&1 || missing+=("pnpm is not installed")
   if ! command -v uv >/dev/null 2>&1; then
     missing+=("uv is not installed")
@@ -669,8 +676,8 @@ check_tools() {
   elif ! uv_error="$(cd "$ROOT/apps/api" && uv version --short 2>&1 >/dev/null)"; then
     missing+=("$uv_error")
   fi
-  command -v docker >/dev/null 2>&1 ||
-    echo "worktree: Docker is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
+  docker compose version >/dev/null 2>&1 ||
+    echo "worktree: Docker with Compose is not installed; the API and its tests need it ($MACHINE_SETUP)" >&2
   [ "${#missing[@]}" -eq 0 ] && return
   printf 'worktree: %s\n' "${missing[@]}" "see $MACHINE_SETUP, then rerun setup" >&2
   exit 1

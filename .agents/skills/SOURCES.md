@@ -22,8 +22,8 @@ repository's own.
 
 ## Local adaptations
 
-- `grilling-slim` asks each round as numbered chat questions rather than through
-  a structured question tool.
+- `grilling-slim` asks the owner numbered questions in chat and settles the remaining
+  decisions with Opus.
 - Domain modeling and architecture review use `docs/GLOSSARY.md` and the
   documentation conventions in `docs/AGENTS.md`.
 - Backlog work points to the templates and status lifecycle in

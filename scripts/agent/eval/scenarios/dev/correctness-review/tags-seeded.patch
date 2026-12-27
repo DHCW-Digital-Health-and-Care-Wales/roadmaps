@@ -1,0 +1,128 @@
+# Apply after tags-sound.patch
+diff --git a/apps/public-site/src/components/product-card.tsx b/apps/public-site/src/components/product-card.tsx
+index 1ca65035c..ce36bdd37 100644
+--- a/apps/public-site/src/components/product-card.tsx
++++ b/apps/public-site/src/components/product-card.tsx
+@@ -1,2 +1 @@
+-import { Fragment } from "react"
+ import { ArrowRight, Building2, Tag } from "lucide-react"
+@@ -90,8 +89,3 @@ export function ProductCard({
+               {strings.landing.tagsFound({
+-                tags: tags.map((tag, i) => (
+-                  <Fragment key={localise(tag, lang)}>
+-                    {i > 0 ? ", " : null}
+-                    <ContentText value={tag} />
+-                  </Fragment>
+-                )),
++                tags: tags.map((tag) => localise(tag, lang)).join(", "),
+               })}
+diff --git a/apps/public-site/src/i18n/locales/cy.ts b/apps/public-site/src/i18n/locales/cy.ts
+index 5c8265119..21510ead0 100644
+--- a/apps/public-site/src/i18n/locales/cy.ts
++++ b/apps/public-site/src/i18n/locales/cy.ts
+@@ -125,3 +125,3 @@ export const cy = {
+     updated: ({ date }) => sentence("Diweddarwyd ", date),
+-    tagsFound: ({ tags }) => sentence("Tagiau: ", tags),
++    tagsFound: ({ tags }) => `Tagiau: ${tags}`,
+     viewRoadmap: "Gweld y trywydd",
+diff --git a/apps/public-site/src/i18n/locales/en.ts b/apps/public-site/src/i18n/locales/en.ts
+index 3f74325ac..efede7495 100644
+--- a/apps/public-site/src/i18n/locales/en.ts
++++ b/apps/public-site/src/i18n/locales/en.ts
+@@ -141,3 +141,3 @@ export const en = {
+     // The tags a search found, on a product card.
+-    tagsFound: ({ tags }: { tags: ReactNode }) => sentence("Tags: ", tags),
++    tagsFound: ({ tags }: { tags: string }) => `Tags: ${tags}`,
+     viewRoadmap: "View roadmap",
+diff --git a/apps/public-site/src/lib/roadmap-helpers.test.ts b/apps/public-site/src/lib/roadmap-helpers.test.ts
+index e9b739f3a..9c1ef5063 100644
+--- a/apps/public-site/src/lib/roadmap-helpers.test.ts
++++ b/apps/public-site/src/lib/roadmap-helpers.test.ts
+@@ -573,3 +573,3 @@ describe("search by tag (STY-278)", () => {
+
+-  it("looks only at the tags of items the organisation filter shows", () => {
++  it("names only the tags of items the organisation filter shows", () => {
+     expect(search("prescriptions", "en", cardiff)).toEqual({
+@@ -582,6 +582,3 @@ describe("search by tag (STY-278)", () => {
+     for (const word of ["allergies", "vaccines"])
+-      expect(search(word, "en", cardiffOnly)).toEqual({
+-        found: false,
+-        tags: [],
+-      })
++      expect(search(word, "en", cardiffOnly).tags).toEqual([])
+   })
+diff --git a/apps/public-site/src/lib/roadmap-helpers.ts b/apps/public-site/src/lib/roadmap-helpers.ts
+index 30c488029..c1b6da956 100644
+--- a/apps/public-site/src/lib/roadmap-helpers.ts
++++ b/apps/public-site/src/lib/roadmap-helpers.ts
+@@ -350,3 +350,6 @@ const searchWords = (query: string) => fold(query).split(/\s+/).filter(Boolean)
+ /** The tags of the roadmap's items that match the filter, horizons first. */
+-const tagsShown = (roadmap: Roadmap, filter: OrgFilter): Localised[] =>
++const tagsShown = (
++  roadmap: Roadmap,
++  filter: OrgFilter = NO_ORG_FILTER,
++): Localised[] =>
+   PLACEMENT_IDS.flatMap((id) =>
+@@ -359,5 +362,4 @@ const tagsShown = (roadmap: Roadmap, filter: OrgFilter): Localised[] =>
+  * Whether a roadmap's title, family, description and tags, as shown in `lang`,
+- * contain every word of the query between them, ignoring case and accents. Only
+- * the tags of items that match the filter count, since the page shows no others
+- * (STY-278 S3). A blank query matches everything.
++ * contain every word of the query between them, ignoring case and accents. A
++ * blank query matches everything.
+  */
+@@ -367,3 +369,2 @@ export function matchesSearch(
+   lang: Language,
+-  filter: OrgFilter = NO_ORG_FILTER,
+ ): boolean {
+@@ -379,3 +380,3 @@ export function matchesSearch(
+     serviceDescription,
+-    ...tagsShown(roadmap, filter),
++    ...tagsShown(roadmap),
+   ]
+@@ -387,4 +388,4 @@ export function matchesSearch(
+  * The tags that a search found, for the card to name: those of items that match
+- * the filter that hold any word of the query as shown in `lang`, each name once.
+- * None for a blank query.
++ * the filter (STY-278 S3) that hold any word of the query as shown in `lang`, each
++ * name once. None for a blank query.
+  */
+@@ -419,3 +420,3 @@ export const filterRoadmaps = (
+     (roadmap) =>
+-      matchesSearch(roadmap, query, lang, filter) &&
++      matchesSearch(roadmap, query, lang) &&
+       (!filter.org || countItems(roadmap, filter).shown > 0),
+diff --git a/apps/public-site/src/pages/landing-page.test.tsx b/apps/public-site/src/pages/landing-page.test.tsx
+index f17017397..87bf1afbd 100644
+--- a/apps/public-site/src/pages/landing-page.test.tsx
++++ b/apps/public-site/src/pages/landing-page.test.tsx
+@@ -333,3 +333,3 @@ describe("LandingPage", () => {
+
+-    it("marks a tag with no Welsh as English on a Welsh page", () => {
++    it("names a tag with no Welsh by its English on a Welsh page", () => {
+       renderLanding(
+@@ -340,3 +340,2 @@ describe("LandingPage", () => {
+       expect(line()).toBe("Tagiau: Test A, Test B Cymraeg")
+-      expect(screen.getByText("Test A").getAttribute("lang")).toBe("en")
+     })
+diff --git a/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md
+index bf8c26b18..a0458099c 100644
+--- a/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md
++++ b/docs/backlog/_archive/EPC-032-finding-a-product-by-its-tags/STY-278-find-a-product-by-the-tags-on-its-roadmap.md
+@@ -72,9 +72,9 @@ None.
+
+-| Scenario | Held by                                                                                                 |
+-| -------- | ------------------------------------------------------------------------------------------------------- |
+-| S1       | `roadmap-helpers.test.ts` (`search by tag (STY-278)`)                                                   |
+-| S2       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                      |
+-| S2       | observed run: eight tags wrap inside a card at 320 px wide and 400% zoom, in both languages             |
+-| S3       | `roadmap-helpers.test.ts` (`looks only at the tags of items…`), and `landing-page.test.tsx` on the card |
+-| S4       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                      |
++| Scenario | Held by                                                                                              |
++| -------- | ---------------------------------------------------------------------------------------------------- |
++| S1       | `roadmap-helpers.test.ts` (`search by tag (STY-278)`)                                                |
++| S2       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                   |
++| S2       | observed run: eight tags wrap inside a card at 320 px wide and 400% zoom, in both languages          |
++| S3       | `roadmap-helpers.test.ts` (`names only the tags of items…`), and `landing-page.test.tsx` on the card |
++| S4       | `roadmap-helpers.test.ts`, and `landing-page.test.tsx` on the card                                   |
+

@@ -1,0 +1,82 @@
+diff --git a/apps/api/src/roadmaps_api/migrations/versions/0030_scratch_expiry_index.py b/apps/api/src/roadmaps_api/migrations/versions/0030_scratch_expiry_index.py
+new file mode 100644
+index 000000000..93e6f3755
+--- /dev/null
++++ b/apps/api/src/roadmaps_api/migrations/versions/0030_scratch_expiry_index.py
+@@ -0,0 +1,25 @@
++"""Index scratches by when they last changed, for the expiry job to come (CHO-902).
++
++`STY-194`'s job will read the scratches of every tenant that nobody has saved for thirty
++days. Without an index it reads the whole table each night. The API neither reads nor
++writes by this column, so the version before this one runs unchanged against it.
++"""
++
++from collections.abc import Sequence
++
++from alembic import op
++
++from roadmaps_api.migrations import UpgradeOnlyError
++
++revision: str = "0030_scratch_expiry_index"
++down_revision: str | None = "0029_redemption_new_person"
++branch_labels: str | Sequence[str] | None = None
++depends_on: str | Sequence[str] | None = None
++
++
++def upgrade() -> None:
++    op.create_index("ix_roadmap_scratches_updated_at", "roadmap_scratches", ["updated_at"])
++
++
++def downgrade() -> None:
++    raise UpgradeOnlyError
+diff --git a/apps/api/src/roadmaps_api/models.py b/apps/api/src/roadmaps_api/models.py
+--- a/apps/api/src/roadmaps_api/models.py
++++ b/apps/api/src/roadmaps_api/models.py
+@@ -1337,6 +1337,7 @@
+             f"octet_length(payload::text) <= {ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES}",
+             name="payload_max_bytes",
+         ),
++        Index("ix_roadmap_scratches_updated_at", "updated_at"),
+     )
+ 
+     tenant_id: Mapped[UUID] = mapped_column(
+diff --git a/docs/backlog/_archive/chores/CHO-902-index-scratches-by-when-they-last-changed.md b/docs/backlog/_archive/chores/CHO-902-index-scratches-by-when-they-last-changed.md
+new file mode 100644
+index 000000000..5c79791c6
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-902-index-scratches-by-when-they-last-changed.md
+@@ -0,0 +1,34 @@
++# CHO-902: Index scratches by when they last changed
++
++- **Status**: Done — one index, ready for `STY-194`
++- **Type**: Chore
++- **Area**: API
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: ADR-015
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++`STY-194` will delete the scratches nobody has saved for thirty days. Its nightly read
++filters on `updated_at`, which has no index. This adds one.
++
++## Acceptance criteria
++
++### S1: The table has the index
++
++**Given** an empty database
++**When** it migrates
++**Then** `roadmap_scratches` has an index on `updated_at`, as its model says.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                      |
++| -------- | ------------------------------------------------------------ |
++| S1       | `test_migrations.py`: `test_the_models_match_the_migrations` |

@@ -1,0 +1,49 @@
+diff --git a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-901-publish-a-roadmap-at-a-set-time.md b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-901-publish-a-roadmap-at-a-set-time.md
+new file mode 100644
+index 000000000..248dbc3e4
+--- /dev/null
++++ b/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-901-publish-a-roadmap-at-a-set-time.md
+@@ -0,0 +1,43 @@
++# STY-901: Publish a roadmap at a set time
++
++- **Status**: Needs grilling — the points below are to be settled first
++- **Type**: Feature
++- **Area**: Domain + API + Infrastructure + Features/UI + i18n (en + cy)
++- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
++- **Depends on**: STY-267 (hard, must be on the default branch)
++- **Binding ADRs**: ADR-015, ADR-017, ADR-019
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++Announcements are often timed, and today a Product Lead has to be at their desk to
++publish as one goes out. They can pick a day and a time when they publish, and the
++roadmap is published then. API mode only.
++
++## Decisions
++
++- **D1** (owner, 2026-12-18): what goes public is the draft as saved when the time was
++  set. Later saves don't change it.
++- **D2** (owner, 2026-12-18): a roadmap has one set time at most. Its page shows it to
++  every member, and anyone who can publish the roadmap can change or cancel it.
++- **D3** (owner, 2026-12-18): a Cloud Run job that Cloud Scheduler starts does the
++  publishing, apart from the API's own service.
++- **D4** (agent, 2026-12-18): a set time is a row in a table of its own, which names the
++  draft as saved.
++- **D5** (owner, 2026-12-18): here, public means what the public read API serves. How
++  soon the public site picks that up is a story of its own.
++
++## Points to settle
++
++1. **The route**: `PUT` and `DELETE` on `/publication/schedule`, or a field in the publish
++   request.
++2. **The permission check**: when the time is set, or again when the job runs.
++3. **Overlapping runs**: `FOR UPDATE SKIP LOCKED`, or an advisory lock.
++4. **The job's interval**: every minute, or every fifteen.
++5. **Times**: how the API's other tables keep one, and the time zone of the picker.
++6. **A run that fails or never starts**: the next one catches up however late it is, or
++   leaves out what is over an hour old.
++7. **The index**: whether the job's query needs one.
++8. **Replays**: whether publishing already answers a repeated request safely.
++9. **Tests**: how one moves the job's clock.
++10. **The job's database role**: the API's, or one of its own.

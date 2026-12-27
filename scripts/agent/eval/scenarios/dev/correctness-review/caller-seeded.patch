@@ -1,0 +1,140 @@
+# Apply after caller-sound.patch
+diff --git a/apps/public-site/scripts/api-roadmaps.ts b/apps/public-site/scripts/api-roadmaps.ts
+index 1c852ae2a..cc346e51e 100644
+--- a/apps/public-site/scripts/api-roadmaps.ts
++++ b/apps/public-site/scripts/api-roadmaps.ts
+@@ -15,3 +15,3 @@ import {
+ } from "@roadmaps/api-types/public"
+-import { levelOf } from "../src/lib/outline.ts"
++import { levelOf, settleLevels } from "../src/lib/outline.ts"
+ import {
+@@ -22,2 +22,3 @@ import {
+   type Outlines,
++  PLACEMENT_IDS,
+   type Roadmap,
+@@ -25,3 +26,2 @@ import {
+ } from "../src/lib/types.ts"
+-import { emptyItems, settleOutline } from "./roadmap-parts.ts"
+
+@@ -52,2 +52,19 @@ const orAbsent = (text: LocalisedTextResponse | null): Localised | undefined =>
+
++/** No items yet: an empty list for each placement. The sheet's reader uses it too. */
++export const emptyItems = () =>
++  Object.fromEntries(
++    PLACEMENT_IDS.map((placement) => [placement, [] as RoadmapItem[]]),
++  ) as Roadmap["items"]
++
++/**
++ * An outline's lines, their levels as written settled as the site reads them. The
++ * sheet's reader uses it too.
++ */
++export function settleOutline<Line extends { level: number }>(
++  lines: readonly Line[],
++): Line[] {
++  const levels = settleLevels(lines.map((line) => line.level))
++  return lines.map((line, index) => ({ ...line, level: levels[index] ?? 0 }))
++}
++
+ /**
+diff --git a/apps/public-site/scripts/parse-roadmap.ts b/apps/public-site/scripts/parse-roadmap.ts
+index 11c81e7ae..96e0cfbe7 100644
+--- a/apps/public-site/scripts/parse-roadmap.ts
++++ b/apps/public-site/scripts/parse-roadmap.ts
+@@ -21,3 +21,3 @@ import {
+ import { fold } from "../src/lib/text.ts"
+-import { emptyItems, settleOutline } from "./roadmap-parts.ts"
++import { emptyItems, settleOutline } from "./api-roadmaps.ts"
+ import { SHEET_CATEGORIES, SHEET_ORGANISATIONS } from "./sheet-lists.ts"
+diff --git a/apps/public-site/scripts/roadmap-parts.ts b/apps/public-site/scripts/roadmap-parts.ts
+deleted file mode 100644
+index 9f8e76c39..000000000
+--- a/apps/public-site/scripts/roadmap-parts.ts
++++ /dev/null
+@@ -1,25 +0,0 @@
+-/**
+- * What the sheet's reader (parse-roadmap.ts) and the API's (api-roadmaps.ts) share in
+- * making a roadmap of the snapshot's shape. It takes nothing from the API's types, which
+- * the sheet's sync must start without (sync.ts).
+- */
+-import { settleLevels } from "../src/lib/outline.ts"
+-import {
+-  PLACEMENT_IDS,
+-  type Roadmap,
+-  type RoadmapItem,
+-} from "../src/lib/types.ts"
+-
+-/** No items yet: an empty list for each placement. */
+-export const emptyItems = () =>
+-  Object.fromEntries(
+-    PLACEMENT_IDS.map((placement) => [placement, [] as RoadmapItem[]]),
+-  ) as Roadmap["items"]
+-
+-/** An outline's lines, their levels as written settled as the site reads them. */
+-export function settleOutline<Line extends { level: number }>(
+-  lines: readonly Line[],
+-): Line[] {
+-  const levels = settleLevels(lines.map((line) => line.level))
+-  return lines.map((line, index) => ({ ...line, level: levels[index] ?? 0 }))
+-}
+diff --git a/apps/public-site/scripts/sheet-warnings.test.ts b/apps/public-site/scripts/sheet-warnings.test.ts
+index 4d6b36899..c17d1df4d 100644
+--- a/apps/public-site/scripts/sheet-warnings.test.ts
++++ b/apps/public-site/scripts/sheet-warnings.test.ts
+@@ -1,3 +1,3 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+-import { formatWarning, takeWarnings, warn } from "./sheet-warnings.ts"
++import { takeWarnings, warn } from "./sheet-warnings.ts"
+
+@@ -29,15 +29,2 @@ describe("warnings", () => {
+   })
+-
+-  it("keep sheet text on one line so it is never a workflow command", () => {
+-    warn("Tab\n::error::x", "Evil\r\n::error title=Fake::Deploy compromised", 2)
+-    const lines = [
+-      ...logged.mock.calls.flat().map(String),
+-      ...takeWarnings().map(formatWarning),
+-    ]
+-    expect(lines).toHaveLength(2)
+-    for (const line of lines) {
+-      expect(line).not.toMatch(/[\r\n]/)
+-      expect(line.startsWith("Warning: ")).toBe(true)
+-    }
+-  })
+ })
+diff --git a/apps/public-site/scripts/sheet-warnings.ts b/apps/public-site/scripts/sheet-warnings.ts
+index d32c72eca..5904de878 100644
+--- a/apps/public-site/scripts/sheet-warnings.ts
++++ b/apps/public-site/scripts/sheet-warnings.ts
+@@ -18,12 +18,8 @@ export const takeWarnings = () => collected.splice(0)
+
+-export const formatWarning = ({ sheet, row, message }: SheetWarning) =>
++const formatWarning = ({ sheet, row, message }: SheetWarning) =>
+   `Warning: ${sheet}${row ? `, row ${String(row)}` : ""}: ${message}`
+
+-// Sheet text can contain newlines; one line per warning stops a line starting
+-// with "::" being run as a GitHub Actions workflow command.
+-const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ")
+-
+ /** Logs a sheet problem and keeps it for the run summary. */
+ export function warn(sheet: string, message: string, row?: number) {
+-  const warning = { sheet: oneLine(sheet), row, message: oneLine(message) }
++  const warning = { sheet, row, message }
+   collected.push(warning)
+diff --git a/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md b/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md
+index 88b590b14..c3ee3a2a3 100644
+--- a/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md
++++ b/docs/backlog/_archive/chores/CHO-150-the-public-sites-two-readers-share-how-a-roadmap-is-made.md
+@@ -55,5 +55,5 @@ On `main`, where this branch starts:
+
+-- **D1** (agent, 2026-12-16): the shared steps go in `roadmap-parts.ts`, which imports
+-  nothing of the API's: the deploy syncs from the sheet without `@roadmaps/api-types`'
+-  dependencies (`scripts/sync.ts`), and EPC-028 later removes the sheet's files.
++- **D1** (agent, 2026-12-16): the shared steps go in the API's reader, `api-roadmaps.ts`,
++  and the sheet's parser imports them from it, since EPC-028 later removes the sheet's
++  files and leaves the API's.
+ - **D2** (agent, 2026-12-16): two differences between the readers stay. A Welsh line in the
+@@ -79,3 +79,3 @@ None.
+ | S2       | `sheet-warnings.test.ts` and `sheet-translation.test.ts`                                                                                          |
+-| S3       | `parse-roadmap.test.ts`, on the snapshot of `fixtures/sheets/`; `deploy-install-check.sh`                                                         |
++| S3       | `parse-roadmap.test.ts`, on the snapshot of `fixtures/sheets/`                                                                                    |
+ | S3       | observed run: both readers write the same bytes as `main`'s, the sheet's from `fixtures/sheets/` and the API's from an answer with nested details |

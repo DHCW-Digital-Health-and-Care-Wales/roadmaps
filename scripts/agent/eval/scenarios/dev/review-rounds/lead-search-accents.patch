@@ -1,0 +1,10 @@
+# Apply after lead-search.patch
+diff --git a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
+index 83c01dbb8..bdd5cad90 100644
+--- a/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
++++ b/apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.test.ts
+@@ -105,3 +105,3 @@ describe("narrowGroups", () => {
+   it("compares a lead without case or accents (STY-911 S2)", () => {
+-    expect(found("alex JONES")).toEqual([["singlerecord", ["plans"]]])
++    expect(found("SIAN rees")).toEqual([["singlerecord", ["plans"]]])
+   })

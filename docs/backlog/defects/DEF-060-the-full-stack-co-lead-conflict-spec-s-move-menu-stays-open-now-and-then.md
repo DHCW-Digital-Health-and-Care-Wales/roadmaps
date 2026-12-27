@@ -53,6 +53,15 @@ cause, in how the test drove the menu: `openMenu`'s docblock
 defect's cause. A recurrence on a commit whose `move` calls `openMenu` rules it out as the
 whole cause: record it here as Q1 asks.
 
+### Related menu failure on 2026-12-27
+
+At `1a4632d75` the co-lead test passed. In the same file the Welsh mobile
+save menu remained open after clicking “Cadw a chyhoeddi…” through `openMenu`.
+The dialog was absent at line 475 after five seconds. This happened once
+in the four-worker suite, at load 12.3 on eight CPUs. All 45 full-stack
+tests passed with two workers on the same images. The failure involved a
+different menu, so a common cause remains unconfirmed.
+
 ## Open questions
 
 - **Q1 — When to diagnose and fix:** (a) **keep open and monitor** (recommended, per D2 —

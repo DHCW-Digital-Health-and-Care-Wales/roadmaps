@@ -1,0 +1,39 @@
+# Separate from CI result. Never install or run a moving upstream revision.
+name: T3 eval baseline
+
+on:
+  schedule:
+    - cron: "37 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare the pinned T3 revision with the latest nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/agent/eval/t3/baseline
+      - name: Check for a newer T3 nightly
+        run: |
+          set -euo pipefail
+          pin=$(jq -er .commit scripts/agent/eval/t3/baseline/pin.json)
+          newest=$(git ls-remote --refs --tags https://github.com/pingdotgg/t3code.git 'v*-nightly.*' |
+            awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$/ {print $2, $1}' |
+            sort -t. -k4,4n -k5,5n | tail -1)
+          read -r tag sha <<< "$newest"
+          [[ $sha =~ ^[a-f0-9]{40}$ ]] || { echo "Could not identify the latest T3 nightly"; exit 1; }
+          echo "Baseline $pin, latest $tag at $sha"
+          if [[ $pin != "$sha" ]]; then
+            echo "::error::Review $sha as described in scripts/agent/eval/README.md before updating the T3 baseline."
+            exit 1
+          fi

@@ -1,0 +1,179 @@
+diff --git a/apps/editor/src/features/roadmaps/sort-categories.test.ts b/apps/editor/src/features/roadmaps/sort-categories.test.ts
+index 8c6169536..c38ce9599 100644
+--- a/apps/editor/src/features/roadmaps/sort-categories.test.ts
++++ b/apps/editor/src/features/roadmaps/sort-categories.test.ts
+@@ -33,6 +33,17 @@ describe("sortCategories (STY-245 D10)", () => {
+     },
+   )
+ 
++  it("puts one in quotation marks under its first letter (DEF-911 S3)", () => {
++    const listed = [category("t", "Theatre"), category("o", "‘Once for Wales’")]
++
++    expect(sortCategories(listed, "en").map(({ id }) => id)).toEqual(["o", "t"])
++    expect(
++      sortCategories([...listed, category("n", "Nursing")], "en").map(
++        ({ id }) => id,
++      ),
++    ).toEqual(["n", "o", "t"])
++  })
++
+   it("orders those shown alike by ID, and leaves the list as it was", () => {
+     const listed = [category("z", "Care"), category("b", "Care")]
+ 
+diff --git a/apps/editor/src/features/roadmaps/title-order.test.ts b/apps/editor/src/features/roadmaps/title-order.test.ts
+index d56e64e99..8229dd98c 100644
+--- a/apps/editor/src/features/roadmaps/title-order.test.ts
++++ b/apps/editor/src/features/roadmaps/title-order.test.ts
+@@ -29,6 +29,32 @@ describe("titleOrder (STY-182)", () => {
+     expect(titles("cy")).toEqual(["eye", "lyw", "llyfr", "r9", "r10"])
+   })
+ 
++  it("puts a title in quotation marks under its first letter (DEF-911 S1)", () => {
++    const roadmaps = [
++      createTestRoadmap("theatre", "Theatre lists"),
++      createTestRoadmap("once", "‘Once for Wales’ records"),
++      createTestRoadmap("nursing", "Nursing notes"),
++    ]
++
++    expect([...roadmaps].sort(titleOrder("en")).map(({ id }) => id)).toEqual([
++      "nursing",
++      "once",
++      "theatre",
++    ])
++  })
++
++  it("keeps titles that differ only in their quotation marks in one order (DEF-911 S2)", () => {
++    const roadmaps = [
++      createTestRoadmap("quoted", "‘Online’"),
++      createTestRoadmap("plain", "Online"),
++    ]
++
++    expect([...roadmaps].sort(titleOrder("en")).map(({ id }) => id)).toEqual([
++      "quoted",
++      "plain",
++    ])
++  })
++
+   it("makes one collator for each language, however often it is asked", async () => {
+     vi.resetModules()
+     const made = vi.spyOn(Intl, "Collator")
+diff --git a/apps/editor/src/features/roadmaps/title-order.ts b/apps/editor/src/features/roadmaps/title-order.ts
+index ce1869478..e0c6ef3e2 100644
+--- a/apps/editor/src/features/roadmaps/title-order.ts
++++ b/apps/editor/src/features/roadmaps/title-order.ts
+@@ -2,22 +2,26 @@ import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+ import { localise } from "@/domain/roadmap/localised-text"
+ import type { Roadmap } from "@/domain/roadmap/roadmap"
+ 
+-const collators = new Map<ContentLanguage, Intl.Collator>()
++type Order = (a: string, b: string) => number
++
++const orders = new Map<ContentLanguage, Order>()
++
++const bare = (text: string) => text.replace(/\p{Quotation_Mark}/gu, "")
+ 
+ /**
+- * Compares text as people read `language`: accents fold in, numbers sort by value. One
+- * collator per language, made the first time it is asked for, so a list sorted on every
+- * render makes none.
++ * Compares text as people read `language`: accents fold in, numbers sort by value, and
++ * quotation marks count only between names that are otherwise the same. One collator per
++ * language, made the first time it is asked for, so a list sorted on every render makes
++ * none.
+  */
+-export function textOrder(
+-  language: ContentLanguage,
+-): (a: string, b: string) => number {
+-  let collator = collators.get(language)
+-  if (!collator) {
+-    collator = new Intl.Collator(language, { numeric: true })
+-    collators.set(language, collator)
++export function textOrder(language: ContentLanguage): Order {
++  let order = orders.get(language)
++  if (!order) {
++    const exact = new Intl.Collator(language, { numeric: true })
++    order = (a, b) => exact.compare(bare(a), bare(b)) || exact.compare(a, b)
++    orders.set(language, order)
+   }
+-  return collator.compare
++  return order
+ }
+ 
+ /**
+diff --git a/docs/backlog/_archive/defects/DEF-911-a-title-in-quotation-marks-sorts-before-every-other.md b/docs/backlog/_archive/defects/DEF-911-a-title-in-quotation-marks-sorts-before-every-other.md
+new file mode 100644
+index 000000000..599ee2716
+--- /dev/null
++++ b/docs/backlog/_archive/defects/DEF-911-a-title-in-quotation-marks-sorts-before-every-other.md
+@@ -0,0 +1,71 @@
++# DEF-911: A title in quotation marks sorts before every other
++
++- **Status**: Done — quotation marks no longer decide a name's place
++- **Severity**: Low — the list reads out of order, though nothing is missing from it
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++A roadmap called "‘Once for Wales’ records" heads its family, above "Appointment
++booking", because the quotation mark sorts before every letter. Product Leads look for it
++under O and think it is missing. Families, categories and organisations do the same.
++
++## Reproduce
++
++1. Give a family the roadmaps "Nursing notes", "‘Once for Wales’ records" and "Theatre
++   lists".
++2. Open the roadmap list.
++
++**Expected**: "Nursing notes", "‘Once for Wales’ records", "Theatre lists"
++**Actual**: "‘Once for Wales’ records", "Nursing notes", "Theatre lists"
++
++## Cause
++
++Verified: `textOrder` in `title-order.ts`, which every sorted list of names uses,
++compares punctuation before letters.
++
++## Acceptance criteria
++
++### S1: A title in quotation marks sits under its first letter
++
++**Given** the three roadmaps above in one family
++**When** the list shows
++**Then** "‘Once for Wales’ records" comes between the other two.
++
++### S2: Titles alike but for their quotation marks keep one order
++
++**Given** the roadmaps "Online" and "‘Online’", in whichever order the data source gives
++them
++**When** the list shows
++**Then** "‘Online’" comes first.
++
++### S3: Every list of names follows the same rule
++
++**Given** a family, a category or an organisation whose name opens with a quotation mark
++**When** a screen lists it among others
++**Then** it too sits under its first letter.
++
++## Decisions
++
++- **D1** (owner, 2026-12-16, triage): fix, in every list that sorts by name and not the
++  roadmaps' alone, so that no two screens disagree.
++- **D2** (owner, 2026-12-16, triage): no before and after screenshots, since nothing but
++  the order of the names changes.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                     |
++| -------- | --------------------------------------------------------------------------- |
++| S1       | `title-order.test.ts` (`puts a title in quotation marks …`)                 |
++| S2       | `title-order.test.ts` (`keeps titles that differ only in …`)                |
++| S3       | `sort-categories.test.ts`; families and organisations use the same function |

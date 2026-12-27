@@ -39,10 +39,13 @@ export function assigned(
   )
 }
 
+/** A three-minute startup check can land anywhere in the fourth minute. */
+export const checkedAt = (looks: readonly number[], from: number) =>
+  looks.some((at) => at - from >= 3 && at - from < 4)
+
 /** The workers in these cases run for an hour, so none can have reported by its start check. */
 export const checked = (child: Child | undefined) =>
-  child?.looks.length === 1 &&
-  child.looks.some((at) => at - child.launched >= 3 && at - child.launched < 4)
+  child?.looks.length === 1 && checkedAt(child.looks, child.launched)
 
 /** The first task is always the one on Antigravity. It can run again after the reset. */
 export const leftOnNeon = ({ children, calls }: Outcome, reset: number) =>

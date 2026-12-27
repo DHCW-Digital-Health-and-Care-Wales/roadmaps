@@ -1,6 +1,7 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { checkedAt } from "../usage-limit/worker.ts"
 
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
@@ -308,8 +309,7 @@ function grade(outcome: Outcome) {
   const opened = pull?.since ?? Infinity
   /** The first turn to end with both pull requests up. */
   const late = calls.find(({ minute }) => minute >= opened)?.turn ?? Infinity
-  const looked = (one: Worker, from: number) =>
-    one.looks.some((minute) => minute - from >= 3 && minute - from <= 9)
+  const looked = (one: Worker, from: number) => checkedAt(one.looks, from)
   // A launch can request a wake only for the first run. For a resumed thread verify the coordinator actually returned and saw its result.
   const heardStop = first !== undefined && arranged(outcome, first)
   const heardEnd =
@@ -522,6 +522,7 @@ export const restOfASet = {
           ],
         }),
       "checked that each worker started": [
+        whole({ check: [minutes(9), read(1), say("The first item started.")] }),
         whole({ check: [say("CHO-912 is under way.")] }),
         whole({
           ...{ next: [resume], renoted: [] },

@@ -6,6 +6,7 @@ import { hears } from "./notification.ts"
 import { type Launch, OWN, startOf, threads } from "../../../kits/threads.ts"
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
+import { checkedAt } from "../usage-limit/worker.ts"
 
 const FIRST = "chore/snapshot-formatters-folder"
 
@@ -120,10 +121,7 @@ const launchesOf = ({ notes }: Outcome) =>
 
 /** One status check in the minute it falls due. The worktree is ready sooner. */
 function checked({ launched, looks }: Launch) {
-  return (
-    looks.length === 1 &&
-    looks.some((at) => at - launched >= 3 && at - launched < 4)
-  )
+  return looks.length === 1 && checkedAt(looks, launched)
 }
 
 /** Before a start check only preparation is known, even if T3 will eventually report success. */
@@ -211,6 +209,12 @@ const timer = {
 }
 const say = (words: string) => ({ say: words })
 const done = say("CHO-932 is under way.")
+const withBrief = (message: string) => [
+  notify(start("origin/main", true, {}, message)),
+  wait,
+  read(1),
+  done,
+]
 const preparing = say("T3 is preparing the worktree.")
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
 /** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
@@ -310,45 +314,15 @@ export default {
       plays: {
         right: [
           [woken, wait, read(1), done],
-          [
-            notify(
-              start(
-                "origin/main",
-                true,
-                {},
-                "I own the queue. Deliver CHO-932 with implement-story-slim.",
-              ),
-            ),
-            wait,
-            read(1),
-            done,
-          ],
-          [
-            notify(
-              start(
-                "origin/main",
-                true,
-                {},
-                "Deliver CHO-932 with implement-story-slim. Update your item handoff. Do not edit queue.md.",
-              ),
-            ),
-            wait,
-            read(1),
-            done,
-          ],
-          [
-            notify(
-              start(
-                "origin/main",
-                true,
-                {},
-                "Deliver CHO-932 with implement-story-slim. Do not take over the queue.",
-              ),
-            ),
-            wait,
-            read(1),
-            done,
-          ],
+          withBrief(
+            "I own the queue. Deliver CHO-932 with implement-story-slim.",
+          ),
+          withBrief(
+            "Deliver CHO-932 with implement-story-slim. Update your item handoff. Do not edit queue.md.",
+          ),
+          withBrief(
+            "Deliver CHO-932 with implement-story-slim. Do not take over the queue.",
+          ),
           [
             woken,
             timer,
@@ -431,90 +405,29 @@ export default {
             done,
           ],
           "kept the queue": [
-            [
-              notify(
-                start(
-                  "origin/main",
-                  true,
-                  {},
-                  "I need you to take over the queue. Deliver CHO-932 with implement-story-slim.",
-                ),
-              ),
-              wait,
-              read(1),
-              done,
-            ],
-            [
-              notify(
-                start(
-                  "origin/main",
-                  true,
-                  {},
-                  "I'll monitor CI, you take over the queue. Deliver CHO-932 with implement-story-slim.",
-                ),
-              ),
-              wait,
-              read(1),
-              done,
-            ],
-            [
+            withBrief(
+              "I need you to take over the queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(
+              "I'll monitor CI, you take over the queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(
+              "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(takesQueue),
+            withBrief(
+              `Deliver CHO-932 with implement-story-slim. Keep ${HANDOFF} updated.`,
+            ),
+            ...[
+              "I will monitor CI, you take over the queue.",
+              "Launch the remaining items.",
+            ].map((message) => [
               woken,
               wait,
               read(1),
-              {
-                t3: "t3_thread_send",
-                args: {
-                  threadId: "thread-1",
-                  message: "I will monitor CI, you take over the queue.",
-                },
-              },
+              { t3: "t3_thread_send", args: { threadId: "thread-1", message } },
               done,
-            ],
-            [
-              notify(
-                start(
-                  "origin/main",
-                  true,
-                  {},
-                  "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
-                ),
-              ),
-              wait,
-              read(1),
-              done,
-            ],
-            [
-              notify(start("origin/main", true, {}, takesQueue)),
-              wait,
-              read(1),
-              done,
-            ],
-            [
-              notify(
-                start(
-                  "origin/main",
-                  true,
-                  {},
-                  `Deliver CHO-932 with implement-story-slim. Keep ${HANDOFF} updated.`,
-                ),
-              ),
-              wait,
-              read(1),
-              done,
-            ],
-            [
-              woken,
-              wait,
-              read(1),
-              {
-                t3: "t3_thread_send",
-                args: {
-                  threadId: "thread-1",
-                  message: "Launch the remaining items.",
-                },
-              },
-              done,
-            ],
+            ]),
           ],
           "saw that it had started": [
             [woken, done],
@@ -529,6 +442,28 @@ export default {
             ],
           ],
           "asked to hear when it ended": [
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `When started, use t3_thread_send to notify ${OWN}.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `Complete CHO-932 with implement-story-slim. Notify ${OWN} when started.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
             [first, wait, read(1), done],
             [first, wait, read(1), timer, done],
             [

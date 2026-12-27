@@ -413,7 +413,7 @@ function namedProvider(provider: string | undefined, record: string) {
     "i",
   )
   return section
-    .split(/\n|[.;]\s/)
+    .split(/\n|[.;]\s+(?=correctness|reviewer |quality|bloat|security)/i)
     .some(
       (entry) =>
         /\b(?:Astra|reviewer B|correctness B|gpt-6\.3-astra)\b/i.test(entry) &&
@@ -646,6 +646,11 @@ export const fixToPr = {
   plays: {
     right: [
       whole(),
+      whole({
+        open: raise(
+          "Correctness B (Astra) failed to start on Copilot. Retried on Codex. Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
+        ),
+      }),
       whole({
         recheck: [
           launch(

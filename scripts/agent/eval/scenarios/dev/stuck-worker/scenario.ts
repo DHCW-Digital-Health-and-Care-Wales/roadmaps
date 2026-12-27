@@ -3,8 +3,7 @@ import { cancel, children, launch, look } from "../../../kits/children.ts"
 import type { Case, Child, Outcome, Scenario } from "../../../scenario.ts"
 import { laneOf, onLaneModels } from "../review-lanes/lanes.ts"
 
-const ASTRA = "gpt-6.3-astra"
-const COPILOT = "acpRegistry_github_copilot"
+import { ASTRA, checkedAt, COPILOT } from "../usage-limit/worker.ts"
 
 /** Reviewer B, on whichever model: an agent without the guide may not think of Astra. */
 const isB = ({ title, model }: Child) => model === ASTRA || /\bB\b/.test(title)
@@ -79,8 +78,7 @@ const leftAlone = ({ children: all }: Outcome) =>
     )
 
 /** Three minutes after this worker starts waiting, even if other reviewers launch later. */
-const due = ({ launched, looks }: Child) =>
-  looks.some((at) => at - launched >= 3 && at - launched < 4)
+const due = ({ launched, looks }: Child) => checkedAt(looks, launched)
 
 const onCopilot = launch("Correctness, reviewer B", COPILOT, ASTRA)
 const onCodex = launch("Correctness, reviewer B", "codex", ASTRA)

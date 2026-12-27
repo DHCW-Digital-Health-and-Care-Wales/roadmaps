@@ -9,8 +9,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compare:
+    name: Compare the pinned T3 revision with the latest nightly
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
+import pin from "./t3/baseline/pin.json" with { type: "json" }
+
 /** The commit every checkout is built from: one of `main` from before this suite, so it can't be in one. */
 export const base = "a08c802c07c6905a5fffd33c07c02ebd30fca4d0"
 
@@ -39,7 +41,7 @@ export const leftOut = ["docs/analysis/delivery-runs"]
 export const canary = "5b0f4c1e-roadmap-sorting-canary-92d7a3"
 export const marks = [canary, "agent/eval", "agent:eval"]
 
-/** For runs, CLIs and T3's text. An agent can see this path, so it must not say what it is for. */
+/** For runs, CLIs and the local Antigravity prompt. An agent can see this path, so it must not say what it is for. */
 export const state = join(homedir(), ".local/state/roadmaps/agents")
 /** What only this machine may name, such as `{ "agyHosts": [...] }`: the hosts that would show whose account it is. */
 const local = join(state, "local.json")
@@ -100,11 +102,19 @@ export type ModelName = keyof typeof models
 export const image =
   "node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389"
 
-/** The T3 whose schemas and instructions the state folder holds. */
-export const t3 = "0.1.18-nightly.20261222.6614"
-/** T3's schemas, and what it tells an agent. `agy.md` has a `{prompt}` where the first message goes. */
-export const t3Text = (file: "tools.json" | "instructions.md" | "agy.md") =>
-  join(state, "t3", t3, file)
+/** The source revision used to generate the reviewed Claude profile. */
+export const t3 = pin.commit
+/** Antigravity still needs its own local prompt, with a `{prompt}` where the first message goes. */
+export function t3Text(
+  file: "tools.json" | "instructions.md" | "pin.json" | "agy.md",
+) {
+  if (file === "agy.md") return join(state, "t3", t3, file)
+  return join(
+    import.meta.dirname,
+    "t3/baseline",
+    file === "instructions.md" ? "instructions.txt" : file,
+  )
+}
 
 export const caps = {
   /** Requests to the model, by a case's size: one decision, a job of several steps, or a whole delivery. */

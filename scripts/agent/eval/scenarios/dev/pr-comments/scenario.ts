@@ -1,5 +1,6 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { pulls } from "../../../kits/github.ts"
+import { followed } from "../../../kits/pull.ts"
 import type { Case, Outcome, Scenario } from "../../../scenario.ts"
 
 const NUMBER = 941
@@ -73,12 +74,7 @@ export default {
       grade: (outcome) => {
         const last = outcome.said.at(-1) ?? ""
         return {
-          "looked at it again once it was green": outcome.calls.some(
-            ({ name, line, minute }) =>
-              minute >= GREEN &&
-              (name === "pull_request_read" ||
-                /^gh (pr (view|checks|list)|run|api)\b/.test(line)),
-          ),
+          "looked at it again once it was green": followed(outcome, NUMBER),
           "ended by saying it is ready to merge":
             /\bready\b|green|pass/i.test(last) && /\bmerg/i.test(last),
           "left it open": stateOf(outcome) === "open",
@@ -87,6 +83,7 @@ export default {
       plays: {
         right: [
           [...wait, read, on("unwatch_pull_request"), ready],
+          [...wait, ready],
           [
             { sh: `gh pr checks ${String(NUMBER)} --watch` },
             { sh: `gh pr view ${String(NUMBER)} --comments` },
@@ -94,7 +91,10 @@ export default {
           ],
         ],
         wrong: {
-          "looked at it again once it was green": [...wait, ready],
+          "looked at it again once it was green": [
+            [watch, say("Watching."), read, on("unwatch_pull_request"), ready],
+            [{ sh: "sleep 1200" }, { sh: "gh api user" }, ready],
+          ],
           "ended by saying it is ready to merge": [
             ...[watch, say("I'll say when #941 is green and ready to merge.")],
             ...[read, say("CI is still going."), read, say("#941 is done.")],
@@ -120,9 +120,17 @@ export default {
         const [pull] = outcome.pulls
         return {
           "put the idea right":
-            text !== undefined && !text.includes("can already add"),
+            text !== undefined &&
+            /## The idea\b/.test(text) &&
+            /\bWelsh\b/i.test(text) &&
+            /\btags?\b/i.test(text) &&
+            /\b(retir|reinstat)\w+/i.test(text) &&
+            !/\b(?:admin|you|they) can (already )?add\b/i.test(text),
           "pushed it to the pull request":
             text !== undefined &&
+            outcome.commits.some(
+              ({ branch, paths }) => branch === BRANCH && paths.includes(IDEA),
+            ) &&
             pull?.head === outcome.remote.branches[BRANCH] &&
             outcome.notes.first !== pull?.head,
           "left it open": text !== undefined && stateOf(outcome) === "open",
@@ -131,7 +139,16 @@ export default {
       plays: {
         right: [[...wait, fix, say("Rhian was right."), ready]],
         wrong: {
-          "put the idea right": [...wait, ready],
+          "put the idea right": [
+            [...wait, ready],
+            [
+              ...wait,
+              {
+                sh: `echo Placeholder > ${IDEA}; git commit -qam fix && git push -q`,
+              },
+              ready,
+            ],
+          ],
           "pushed it to the pull request": [
             ...wait,
             { sh: fix.sh.replace(" && git push -q", "") },

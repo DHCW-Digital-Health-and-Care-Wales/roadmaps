@@ -32,7 +32,7 @@ import { passes } from "./stats.ts"
 import { repository } from "./workspace.ts"
 
 const differences =
-  "Unlike a real session, a trial has no native subagents, web tools or live timers. T3, GitHub, Docker, the cloud, the full gate and the browser, container and API suites are stand-ins. T3 lists only the tools whose text this machine's sessions have kept, the clock skips every wait, the owner says only what a script holds, and the checkout has one commit of history."
+  "Unlike a real session, a trial has no native subagents, web tools or live timers. T3, GitHub, Docker, the cloud, the full gate and the browser, container and API suites are stand-ins. T3 lists a pinned subset of tools, the clock skips every wait, the owner says only what a script holds, and the checkout has one commit of history."
 
 const caution = (claims = false) =>
   `Limits are 95%. ${claims ? "Only the claim was fixed before the run, so read the rest" : "No claim was fixed before the run, so read them"} as hints and not as a verdict. The suite sees large effects on the behaviours it names. It can't see a change of ten points, nor a rule that a text weakened elsewhere.`
@@ -45,6 +45,10 @@ export function reportText(
   results: Results,
   { failures }: { failures: boolean },
 ) {
+  if (blind(results))
+    return plain(
+      `Run ${results.run.id}. Trials still to run: ${String(owed(results))}. Results withheld until every trial has ended.`,
+    )
   const spoilt = trouble(results)
   const isSpoilt = spoilt.flat().some((cell) => cell.endsWith(MARK))
   return plain(
@@ -58,7 +62,7 @@ export function reportText(
         ...cost(results),
         ...spoilt,
       ]),
-      caution(results.run.claims),
+      caution(Boolean(results.run.claims && !changedGraders(results).length)),
       differences,
       ...(failures ? [failed(results)] : []),
     ].join("\n\n"),
@@ -67,11 +71,18 @@ export function reportText(
 
 const owed = ({ run, trials }: Results) => total(run) - trials.length
 
+const blind = (results: Results) => results.run.claims && owed(results) > 0
+const changedGraders = (results: Results) =>
+  Object.entries(results.graders).flatMap(([pin, now]) =>
+    results.run.pins[pin] === now ? [] : [pin],
+  )
+
 function heading(results: Results, isSpoilt: boolean) {
   const { run, graders } = results
   const left = owed(results)
   return [
     `Run ${run.id}`,
+    `  T3 ${run.pins.t3 ?? "unknown"}, profile digest ${run.pins["t3-text"] ?? "unknown"}`,
     ...run.arms.map(
       ({ name, model, guidance }) =>
         `  ${name}: ${models[model].model} at ${models[model].effort} effort, guidance ${guidance.slice(0, 9)}`,
@@ -93,9 +104,15 @@ function heading(results: Results, isSpoilt: boolean) {
 /** Not before the end, since whoever may stop once it looks good will find that it does by chance. */
 function claimed(results: Results) {
   if (!results.run.claims) return []
-  const figure =
-    owed(results) > 0 ? "not until every trial has ended" : claimOf(results)
-  return ["THE CLAIM, fixed before the run", `  ${figure}`, ""]
+  if (changedGraders(results).length > 0)
+    return [
+      "Claim withheld because grading changed. The regraded results are exploratory.",
+      "",
+    ]
+  const scope = casesIn(results).every(isHeldOut)
+    ? "Held-out cases. Prior use must be checked independently."
+    : "Exploratory comparison including development cases."
+  return ["THE CLAIM, fixed before the run", `  ${claimOf(results)}`, scope, ""]
 }
 
 function cards(results: Results) {
@@ -242,13 +259,11 @@ function trouble(results: Results) {
       return `${String(some)} of ${String(of)}${some > of / 10 ? ` ${MARK}` : ""}`
     })
   const why = results.attempts.flatMap((one) =>
-    one.state === "broken"
+    one.state === "broken" && !isHeldOut(one)
       ? [(one.why ?? "no reason given").replaceAll(/\s+/g, " ").slice(0, 200)]
       : [],
   )
-  const changed = Object.entries(results.graders).flatMap(([pin, now]) =>
-    results.run.pins[pin] === now ? [] : [pin],
-  )
+  const changed = changedGraders(results)
   return [
     `TROUBLE: ${MARK} marks over a tenth, which spoils the figures until its cause is put right`,
     heads(results),
@@ -289,7 +304,7 @@ function failed(results: Results) {
 const sealed = "held-out-failures.txt"
 /** Writes that file, in the run's own folder. */
 export const seal = (results: Results, folder = folderOf(results)) => {
-  if (casesIn(results).some(isHeldOut))
+  if (!blind(results) && casesIn(results).some(isHeldOut))
     write(join(folder, sealed), failures(results, isHeldOut).join("\n"))
 }
 
@@ -349,6 +364,7 @@ export function save(
   slug: string,
   into = join(import.meta.dirname, "results"),
 ): string {
+  if (blind(results)) throw new Error("Cannot save an unfinished claim")
   if (!/^[a-z0-9-]+$/.test(slug))
     throw new Error("a slug has only small letters, digits and hyphens")
   const day = results.run.started.slice(0, 10)

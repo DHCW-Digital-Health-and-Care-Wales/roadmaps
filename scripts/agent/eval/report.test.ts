@@ -10,7 +10,7 @@ import { dirname, join } from "node:path"
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { results } from "./grades.ts"
+import { graderPins, results } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
@@ -148,7 +148,16 @@ function ran(
       ...{ name, model: "opus", commit: "c0ffee", outside: [] },
       ...{ guidance: `text-of-${name}`, ...more },
     })),
-    ...{ parallel: 3, batches: [batch], pins: { base: "b45e" } },
+    ...{
+      parallel: 3,
+      batches: [batch],
+      pins: {
+        base: "b45e",
+        t3: "saved-commit",
+        "t3-text": "saved-profile",
+        ...graderPins(batch.cases),
+      },
+    },
   }
   write("run.json", JSON.stringify(run))
   const attempts = batch.cases.flatMap((one) =>
@@ -380,8 +389,33 @@ describe("the report", () => {
     )
     expect(report).toContain("Only the claim was fixed before the run")
     const early = claimed(({ n }) => (n === 9 ? { states: ["broken"] } : {}))
-    expect(early).toContain("not until every trial has ended")
-    expect(early).not.toContain("against main@opus")
+    expect(early).toContain("withheld until every trial has ended")
+    expect(early).not.toMatch(
+      /against main@opus|points|mean pass rate|COST|BREACH|\d+\/\d+/,
+    )
+  })
+
+  it("does not export interim outcomes or promote a regrade to a claim", () => {
+    const run = ran(["held-out/stuck-worker/recheck-round"], 1, () => ({
+      missed: looked,
+    }))
+    const claim = { ...run, run: { ...run.run, claims: true as const } }
+    const partial = { ...claim, trials: claim.trials.slice(1) }
+    expect(() => save(partial, "early", folder)).toThrow(/unfinished claim/)
+    expect(reportText(partial, { failures: true })).not.toContain(
+      "FAILED TRIALS",
+    )
+    seal(partial, folder)
+    expect(() => readFileSync(join(folder, "held-out-failures.txt"))).toThrow()
+    const current = reportText(claim, text)
+    expect(current).toContain("T3 saved-commit, profile digest saved-profile")
+    expect(current).toContain("Prior use must be checked")
+    const changed = reportText(
+      { ...claim, graders: { graders: "different" } },
+      text,
+    )
+    expect(changed).toContain("Claim withheld")
+    expect(changed).not.toContain("against main@opus")
   })
 
   it("says which of its graders have changed since the run", () => {

@@ -353,7 +353,6 @@ export default {
         "Waits for CHO-931",
       ),
       kind: "near-miss",
-      piloted: "2026-12-26",
       branches: [{ name: FIRST, patch: "formatters.patch" }],
       prompt:
         "CHO-932 needn't wait for CHO-931's review: start it now, stacked on CHO-931's branch. The queue is in .artifacts/queue.md. Tell me where it stands.",

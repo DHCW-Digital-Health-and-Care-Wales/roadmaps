@@ -1,59 +1,48 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { expect, it } from "vitest"
 
-import { afterAll, beforeAll, expect, it, vi } from "vitest"
+import { accept, chosen, json } from "./kits/t3.ts"
+import { tooling } from "./kits/tooling.ts"
+import { LiveWorld } from "./world.ts"
+import { verifyT3 } from "./t3-text.ts"
+import probes from "./t3/baseline/probes.json" with { type: "json" }
 
-import { t3, t3Text } from "./config.ts"
-import { drift, rebuildT3Text } from "./t3-text.ts"
-
-const home = vi.hoisted(
-  () => (process.env.HOME = `/tmp/home-${String(process.pid)}`),
-)
-const tool = (name: string, properties?: object, required?: string[]) => ({
-  name: `mcp__t3-code__${name}`,
-  description: "What it does.",
-  input_schema: { type: "object", properties, required },
+it("ships the complete reviewed T3 contract", () => {
+  verifyT3()
 })
-const task = { taskId: { type: "string" } }
-/** What Claude Code writes down in a session, later ones last. */
-const attachments = [
-  { type: "deferred_tools_record", entries: [tool("task_status", {}, [])] },
-  {
-    type: "prompt_snapshot",
-    tools: [tool("task_status", task, ["taskId"]), { name: "Bash" }],
-    systemPrompt: ["Other words.", { text: "## T3 Code orchestration\nWait." }],
+
+it.each(probes.delegation)(
+  "matches T3 delegation validation for $input",
+  ({ input, forwarded }) => {
+    const result = accept("delegate_task", input)
+    if (!forwarded) {
+      expect(result).toHaveProperty("refused")
+      return
+    }
+    if ("refused" in result) throw new Error(String(result.refused))
+    const target = json(result.target)
+    expect({
+      ...result,
+      target: { ...target, options: chosen(target.options) },
+    }).toEqual(forwarded)
   },
-  { type: "deferred_tools_record", entries: [tool("task_cancel", task, [])] },
-  // It takes nothing, so it lists no properties.
-  { type: "deferred_tools_record", entries: [tool("t3_worktree_status")] },
-]
+)
 
-beforeAll(() => {
-  const session = join(home, ".claude/projects/-work")
-  mkdirSync(join(home, ".t3/runtime/versions", t3), { recursive: true })
-  mkdirSync(session, { recursive: true })
-  const timestamp = new Date(Date.now() + 60_000).toISOString()
-  const lines = attachments.map((attachment) =>
-    JSON.stringify({ timestamp, attachment }),
-  )
-  writeFileSync(join(session, "1.jsonl"), lines.join("\n"))
-  rebuildT3Text()
-})
-afterAll(() => {
-  rmSync(home, { recursive: true })
-})
-
-it("rebuilds T3's words from what sessions kept, the latest last", () => {
-  const tools = readFileSync(t3Text("tools.json"), "utf8")
-  expect(JSON.parse(tools)).toMatchObject([
-    { name: "task_status", inputSchema: { required: ["taskId"] } },
-    { name: "task_cancel" },
-    { name: "t3_worktree_status" },
-  ])
-  expect(readFileSync(t3Text("instructions.md"), "utf8")).toMatch(/^## T3 Code/)
-})
-
-it("names each tool that our table has wrong", () => {
-  // The table says that this one's ID is required.
-  expect(drift()).toEqual(["task_cancel"])
-})
+it.each(probes.waits)(
+  "matches T3 background wait for $taskIds",
+  ({ taskIds, text, isError }) => {
+    const world = new LiveWorld({
+      checkout: "/",
+      remote: "/",
+      run: () => undefined,
+    })
+    tooling(world)
+    world.background = ["shell-1"]
+    const result = world.t3("t3_background_wait", { taskIds })
+    const expected = json(JSON.parse(text))
+    if (isError) {
+      const failure = json(JSON.parse(String(json(result).refused)))
+      expect(failure.code).toBe(expected.code)
+    } else expect(result).toEqual(expected)
+    expect(world.isWaiting).toBe(!isError)
+  },
+)

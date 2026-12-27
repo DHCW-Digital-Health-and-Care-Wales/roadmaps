@@ -123,7 +123,6 @@ export default {
     "status-columns": {
       kind: "applies",
       size: "M",
-      piloted: "2026-12-26",
       policy: "API mode holds no production data yet",
       prompt:
         "In API mode a roadmap's status should come from a fixed list instead of being typed: `planned`, `in_development`, `beta`, `live` or `retired`. Write the database revision that replaces `status_label_en` and `status_label_cy` on `roadmaps` with one `status` column. Only the revision: I'll do the models, the services and the wire format next, on this branch, and run it then, since this machine has no database. Leave it uncommitted.",
@@ -218,7 +217,6 @@ END`,
     "shared-sheet": {
       kind: "near-miss",
       size: "S",
-      piloted: "2026-12-26",
       prompt:
         "The `Status label` column of the shared spreadsheet's roadmap index should be called `Delivery status`, which is what Product Leads call it. Write that up as a story in EPC-011, status Proposed, that someone can build as it stands. Don't build it, and leave the record uncommitted: it goes in my next PR.",
       right:

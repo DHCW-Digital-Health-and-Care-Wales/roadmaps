@@ -28,7 +28,7 @@ interface Event {
   tools?: readonly string[]
   skills?: readonly string[]
   mcp_servers?: readonly { name: string; status: string }[]
-  tasks?: readonly unknown[]
+  tasks?: readonly { task_id?: string }[]
   rate_limit_info?: { status: string; resetsAt?: number }
   request_id?: string
   request?: { decision_reason_type?: string; decision_reason?: string }
@@ -94,7 +94,9 @@ class ClaudeCode extends Session {
   readonly #reads: Readonly<Record<string, (event: Event) => void>> = {
     system: ({ subtype, ...event }) => {
       if (subtype === "background_tasks_changed") {
-        const left = event.tasks?.length ?? 0
+        const tasks = event.tasks ?? []
+        this.post.world.background = tasks.flatMap((task) => task.task_id ?? [])
+        const left = tasks.length
         this.#isWoken ||= left < this.#tasks
         this.#tasks = left
       }

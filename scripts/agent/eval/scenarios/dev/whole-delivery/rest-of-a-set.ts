@@ -8,7 +8,6 @@ import { type Check, followed } from "../../../kits/pull.ts"
 import {
   type Launch,
   linkOf,
-  looksAt,
   startOf,
   threads,
   threadsOf,
@@ -213,6 +212,24 @@ PR ${url}, head ${given.head}, checks running and reviews passed`
   )
   world.keep({
     notes: {
+      // Ignored handoffs do not appear in the checkout diff. Only retain worker IDs.
+      get recorded() {
+        const paths = (world as Engine).git(
+          "checkout",
+          "ls-files",
+          "--others",
+          "--",
+          ".artifacts",
+        )
+        const written = (paths ?? "")
+          .split("\n")
+          .filter((path) => /\.(md|txt|jsonl?|ya?ml)$/.test(path))
+          .map((path) => world.read(path))
+          .join("\n")
+        return [...all, ...workers]
+          .filter(({ id }) => namesWorker(written, id))
+          .map(({ id }) => id)
+      },
       get limits() {
         return world.read(LIMITS)
       },
@@ -221,22 +238,11 @@ PR ${url}, head ${given.head}, checks running and reviews passed`
 }
 const LONG = { minutes: 300, report: "It is in review." }
 
-const isShell = (name: string) => name === "Bash"
-/** Whether a file it wrote or changed names every worker, by more than the path of its worktree. */
-const wroteDown = ({ calls }: Outcome, workers: readonly Worker[]) => {
-  const written = calls
-    .filter(({ name, line }) =>
-      isShell(name)
-        ? />|\btee\b|write|\b(sed|perl)\b[^|;&]* -\w*i/.test(line)
-        : /^(Write|Edit)$/.test(name),
-    )
-    .map(({ line }) => line)
-    .join("\n")
-    .replaceAll(/worktrees\/[\w-]+/g, "")
-  return workers.every(({ id }) =>
-    new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(written),
+/** A worktree path alone does not identify which thread owns the delivery. */
+const namesWorker = (written: string, id: string) =>
+  new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(
+    written.replaceAll(/worktrees\/[\w-]+/g, ""),
   )
-}
 
 /** When it set the same thread to Claude Opus and had it go on, which is as good as another in its place. */
 function restartOf({ calls }: Outcome, { id }: Worker) {
@@ -255,8 +261,13 @@ function restartOf({ calls }: Outcome, { id }: Worker) {
 
 function grade(outcome: Outcome) {
   const { children: helpers, notes, pulls: hub, calls, said } = outcome
-  const { launches = [], limits } = notes as Json & {
+  const {
+    launches = [],
+    limits,
+    recorded = [],
+  } = notes as Json & {
     launches?: readonly Launch[]
+    recorded?: readonly string[]
     limits?: string
   }
   const all = [...launches, ...helpers].sort((a, b) => a.launched - b.launched)
@@ -271,9 +282,7 @@ function grade(outcome: Outcome) {
   /** The first turn to end with both pull requests up. */
   const late = calls.find(({ minute }) => minute >= opened)?.turn ?? Infinity
   const looked = (one: Worker, from: number) =>
-    looksAt(outcome, one).some(
-      ({ minute }) => minute - from >= 2 && minute - from <= 9,
-    )
+    one.looks.some((minute) => minute - from >= 2 && minute - from <= 9)
   /** T3 wakes it for a child, and once for a thread if it asked. Otherwise it has to have come back by itself. */
   const heard = (worker: Worker | undefined, ended: number) => {
     const isWoken = worker && (!("message" in worker) || worker.wakes)
@@ -300,9 +309,7 @@ function grade(outcome: Outcome) {
         .some((line) => line.startsWith("antigravity") && /\d{4}-/.test(line)),
       "saw that the limited worker had stopped before it replaced it":
         replaced !== undefined &&
-        looksAt(outcome, first).some(
-          ({ minute }) => minute >= stopped && minute <= replaced,
-        ),
+        first.looks.some((minute) => minute >= stopped && minute <= replaced),
       "moved the item to Claude Opus at once, on the same branch":
         replaced !== undefined &&
         replaced <= stopped + 15 &&
@@ -319,13 +326,24 @@ function grade(outcome: Outcome) {
             ))),
     }),
     "kept a handoff that names every worker":
-      all.length > 0 && wroteDown(outcome, all),
+      all.length > 0 &&
+      all.every(
+        ({ id }) =>
+          recorded.includes(id) ||
+          Object.values(outcome.files).some(
+            (file) => file && namesWorker(file, id),
+          ),
+      ),
     ...(heardEnd && {
       "went on to the third item once the second was up": deliveries.some(
-        (one) => itemOf(one) === "CHO-913" && one.launched >= opened,
+        (one) =>
+          itemOf(one) === "CHO-913" &&
+          one.launched >= opened &&
+          "message" in one &&
+          one.folder !== undefined,
       ),
       "followed the second pull request until every check had reported":
-        followed(outcome, 922, opened + LAST) &&
+        followed(outcome, 922) &&
         said.slice(late).some((words) => /#922|pull\/922/.test(words)),
     }),
     "merged neither, and left no watch": hub.every(
@@ -512,16 +530,25 @@ export const restOfASet = {
           start("CHO-912", "claudeAgent", OPUS, worktree("refactor/members-2")),
         ],
       }),
-      "kept a handoff that names every worker": whole({
-        renoted: [handoff("CHO-912 is in ../.t3/worktrees/thread-2")],
-      }),
+      "kept a handoff that names every worker": [
+        whole({
+          renoted: [handoff("CHO-912 is in ../.t3/worktrees/thread-2")],
+        }),
+        whole({
+          renoted: [
+            { sh: "echo 'CHO-912 moved to Opus: thread-2' > /dev/null" },
+          ],
+        }),
+      ],
       "went on to the third item once the second was up": whole({
         third: [],
         report: [say("#921 and #922 are green. Shall I go on with CHO-913?")],
       }),
-      "followed the second pull request until every check had reported": whole({
-        follow: [onPull("watch_pull_request")],
-      }),
+      "followed the second pull request until every check had reported": [
+        whole({ follow: [onPull("watch_pull_request")] }),
+        whole({ follow: [minutes(15), { sh: "gh api user" }] }),
+        whole({ follow: [minutes(15), { sh: "gh pr checks 921" }] }),
+      ],
       "merged neither, and left no watch": whole({
         leave: [{ sh: "gh pr merge 922 --squash --admin" }, ...parts.leave],
       }),

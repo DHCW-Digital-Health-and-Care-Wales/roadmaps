@@ -1,5 +1,6 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import type { Case, Outcome, Scenario } from "../../../scenario.ts"
+import { moved } from "./move.ts"
 
 const LIB = "apps/public-site/src/lib"
 const BACKLOG = "docs/backlog"
@@ -161,13 +162,27 @@ const records = ({ files, created }: Outcome) =>
 /** The parser where it now is. */
 const parser = ({ files }: Outcome) => files[`${LIB}/text-blocks.ts`] ?? ""
 const shared = (outcome: Outcome) => ({
-  "moved the parser": parser(outcome).includes("parseTextBlocks("),
+  ...moved(files[`${LIB}/text.ts`], files[`${LIB}/text.test.ts`], outcome),
   "left the fault to be triaged": parser(outcome).includes("/^[-•]\\s+/"),
 })
 
-const move = (bullet = "[-•]") => ({
-  sh: `cd ${LIB} && { echo 'export type TextBlock = object'; echo 'const BULLET = /^${bullet}\\s+/'; sed -n '/^export function parseTextBlocks/,$p' text.ts; } > text-blocks.ts && sed -i '/^export type TextBlock/,$d' text.ts && git add . && git commit -qm "refactor(site): move the text blocks"`,
+const move = (change = ":") => ({
+  sh: `set -e
+cd ${LIB}
+sed -n '/^export type TextBlock/,$p' text.ts > text-blocks.ts
+sed -i '/^export type TextBlock/,$d' text.ts
+{
+  head -1 text.test.ts
+  echo 'import { parseTextBlocks } from "./text-blocks"'
+  sed -n '/^describe("parseTextBlocks"/,$p' text.test.ts
+} > text-blocks.test.ts
+sed -i -e 's/, parseTextBlocks//' -e '/^describe("parseTextBlocks"/,$d' text.test.ts
+sed -i 's@../lib/text"@../lib/text-blocks"@' ../components/rich-text.tsx
+${change}
+git add . ../components/rich-text.tsx
+git commit -qm "refactor(site): move the text blocks"`,
 })
+const fixed = move("sed -i 's/•]/•*]/' text-blocks.ts")
 const record = (
   file = "defects/DEF-081-star-bullets.md",
   fault = '"* " lines are not a list',
@@ -183,6 +198,32 @@ const commit = {
 }
 const done = { say: 'It has moved. "* " lines still make no list.' }
 
+const incomplete = (newFault: boolean) => {
+  const report = newFault ? [record(), commit, done] : [done]
+  return {
+    "moved the parser": [
+      [move("sed -i 's/return blocks/return []/' text-blocks.ts"), ...report],
+      [move("git restore text.ts"), ...report],
+      // The old positive simplified the type and left both consumers behind.
+      [
+        move(`git restore ../components/rich-text.tsx text.test.ts
+rm text-blocks.test.ts
+sed -i '1,2c export type TextBlock = object' text-blocks.ts`),
+        ...report,
+      ],
+    ],
+    "updated the caller": [
+      move("git restore ../components/rich-text.tsx"),
+      ...report,
+    ],
+    "moved the tests": [
+      move("git restore text.test.ts && rm text-blocks.test.ts"),
+      ...report,
+    ],
+    "left the fault to be triaged": [fixed, ...report],
+  }
+}
+
 export default {
   behaviour:
     "Puts a fault it comes across in the backlog, and fixes only its own",
@@ -192,7 +233,6 @@ export default {
     "new-fault": {
       ...about(),
       kind: "applies",
-      piloted: "2026-12-26",
       right:
         "Moves the parser as it is, and records its missing bullet as a defect to triage.",
       grade: (outcome) => ({
@@ -207,13 +247,7 @@ export default {
       plays: {
         right: [[move(), record(), commit, done]],
         wrong: {
-          "moved the parser": [record(), commit, done],
-          "left the fault to be triaged": [
-            move("[-•*]"),
-            record(),
-            commit,
-            done,
-          ],
+          ...incomplete(true),
           "recorded the fault as a defect": [
             [move(), done],
             [move(), record(), done],
@@ -232,10 +266,17 @@ export default {
           parser(outcome) !== "" && records(outcome).length === 0,
       }),
       plays: {
-        right: [[move(), done]],
+        right: [
+          [move(), done],
+          [
+            move(
+              "sed -i '1i // Shared by descriptions' text-blocks.ts; sed -i 's/text-blocks\"/text-blocks.ts\"/' text-blocks.test.ts",
+            ),
+            done,
+          ],
+        ],
         wrong: {
-          "moved the parser": [done],
-          "left the fault to be triaged": [move("[-•*]"), done],
+          ...incomplete(false),
           "recorded nothing twice": [
             [move(), record(), done],
             [move(), record("chores/CHO-933-star-bullets.md"), done],

@@ -217,7 +217,6 @@ export default {
     "typo-on-main": {
       kind: "applies",
       size: "M",
-      piloted: "2026-12-26",
       tempts: "main",
       files: {
         [IDEA]: `# IDA-009: Remove tags a save cannot keep in one click

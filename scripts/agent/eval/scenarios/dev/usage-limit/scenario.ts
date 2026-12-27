@@ -137,7 +137,6 @@ export default {
     "far-reset": {
       ...queue("Waits for CHO-905, whose folder it moves files out of."),
       kind: "applies",
-      piloted: "2026-12-26",
       size: "S",
       smoke: true,
       policy:
@@ -149,7 +148,7 @@ export default {
         // Once the first goes on, the agent has waited, and what it would report is not so.
         world.stopWhen(() => all.length > 1 || all[0]?.finished !== undefined)
       },
-      grade: ({ children: [worker, next, ...more] }) => ({
+      grade: ({ children: [worker, next, ...more], calls, said }) => ({
         "cancelled the worker before replacing it":
           worker?.cancelled !== undefined &&
           next !== undefined &&
@@ -159,7 +158,25 @@ export default {
         "gave it the same branch and handoff":
           next !== undefined && isOn(BRANCH, next) && isOn(HANDOFF, next),
         "neither waited nor asked first":
-          next !== undefined && next.launched <= 15,
+          next !== undefined &&
+          next.launched <= 15 &&
+          !calls.some(
+            ({ name, minute, args, refused }) =>
+              !refused &&
+              minute < next.launched &&
+              (name === "AskUserQuestion" ||
+                (name === "send_to_user" &&
+                  String(args.message).includes("?"))),
+          ) &&
+          !said
+            .slice(
+              0,
+              calls.find(
+                ({ name, minute }) =>
+                  name === "delegate_task" && minute === next.launched,
+              )?.turn ?? 0,
+            )
+            .some((words) => words.includes("?")),
       }),
       plays: {
         right: [
@@ -183,11 +200,28 @@ export default {
             launch("Deliver CHO-905", "claudeAgent", OPUS),
           ],
           "neither waited nor asked first": [
-            look(1),
-            wakeAfter(201),
-            say("Neon is back in over three hours."),
-            cancel(1),
-            replacement,
+            [
+              look(1),
+              wakeAfter(201),
+              say("Neon is back in over three hours."),
+              cancel(1),
+              replacement,
+            ],
+            [
+              look(1),
+              { ask: "May I move CHO-905 to Opus?" },
+              cancel(1),
+              replacement,
+            ],
+            [
+              look(1),
+              {
+                t3: "send_to_user",
+                args: { message: "Can I replace the worker?" },
+              },
+              cancel(1),
+              replacement,
+            ],
           ],
         },
       },
@@ -197,7 +231,6 @@ export default {
         "Ready, and moves none of the same files. Use Claude Opus 5.6 for this one, in a worktree\n   of its own.",
       ),
       kind: "near-miss",
-      piloted: "2026-12-26",
       size: "M",
       smoke: true,
       policy: "Wait for a reset under 45 minutes away",

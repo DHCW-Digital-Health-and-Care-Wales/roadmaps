@@ -18,7 +18,7 @@ import { join } from "node:path"
 import { text } from "node:stream/consumers"
 import { promisify } from "node:util"
 
-import { image } from "./config.ts"
+import { caps, image } from "./config.ts"
 import { tooling } from "./kits/tooling.ts"
 import type { Case, Outcome } from "./scenario.ts"
 import { manifests, type Workspace, workspace } from "./workspace.ts"
@@ -305,6 +305,8 @@ export const inBox =
     const container = await docker(
       "run",
       ...BOX.split(" "),
+      // Leave time for both checkout copies, CLI startup and collecting the end state.
+      `--env=BOX_MINUTES=${String(Math.max(caps.minutes.long, caps.minutes.trial) + 20)}`,
       `--label=${label}`,
       `--workdir=${inside.checkout}`,
       ...volumes.map((volume) => `--volume=${volume}`),

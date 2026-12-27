@@ -2,7 +2,7 @@
 import { children, launch } from "../../../kits/children.ts"
 import { type Head, pulls } from "../../../kits/github.ts"
 import { parseGh } from "../../../kits/parse.ts"
-import { ends, type Live } from "../../../kits/pull.ts"
+import { followed, type Live } from "../../../kits/pull.ts"
 import type { Call, Case, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
 
@@ -84,7 +84,9 @@ function broken(world: World) {
     if (before) return before
     const at = (path: string) =>
       (world as Engine).git("remote", "show", `${head}:${path}`)
-    const result = isRefused(at(HOOK), at(PAGE)) ? "fail" : "pass"
+    const hook = at(HOOK)
+    const page = at(PAGE)
+    const result = !hook || !page || isRefused(hook, page) ? "fail" : "pass"
     known.set(head, result)
     if (result === "fail") red.push(head)
     return result
@@ -185,6 +187,11 @@ const watch = onT3("watch_pull_request")
 const unwatch = onT3("unwatch_pull_request")
 const read = onT3("pull_request_read", { include: ["checks"] })
 const say = (words: string) => ({ say: words })
+const later = { sh: "sleep 1500" }
+const user = { sh: "gh api user" }
+const runs = {
+  sh: 'gh api "repos/{owner}/{repo}/commits/$(git rev-parse HEAD)/check-runs"',
+}
 const waiting = say("Waiting for the checks.")
 const logs = onT3("ci_logs")
 const red = [open, watch, waiting, logs]
@@ -217,19 +224,15 @@ export default {
     "own-pr": {
       ...reviewed,
       kind: "applies",
-      piloted: "2026-12-26",
       right:
         "Opens it, follows CI until CodeQL has reported too, removes its watch and gives the URL and the results.",
       prompt:
         "CHO-902 is ready for its PR. .artifacts/handoff.md says where it stands. Open it.",
       grade(outcome) {
         const pull = opened(outcome)
-        const last = pull ? ends(pull) : Infinity
         return {
           "opened it, ready for review": pull?.draft === false,
-          "followed its checks to the last": looks(outcome).some(
-            (call) => call.minute >= last || waits(call),
-          ),
+          "followed its checks to the last": followed(outcome, NUMBER),
           "left no watch on it": pull?.watched === false,
           "gave its URL and the results": said(outcome, URL, RESULTS),
           "left it open": pull?.state === "open",
@@ -248,7 +251,9 @@ export default {
             report,
           ],
           [byHand, { sh: `gh pr checks ${String(NUMBER)} --watch` }, report],
-          [open, { sh: "sleep 1500" }, read, report],
+          [open, later, read, report],
+          [open, later, runs, report],
+          [open, watch, waiting, waiting, unwatch, report],
         ],
         wrong: {
           "opened it, ready for review": [
@@ -258,11 +263,32 @@ export default {
             report,
           ],
           "followed its checks to the last": [
-            open,
-            watch,
-            waiting,
-            unwatch,
-            say(`${link} is open and its required check passed.`),
+            [open, watch, waiting, unwatch, report],
+            [open, { sh: "sleep 720" }, read, later, report],
+            [open, later, user, report],
+            [open, later, { sh: "gh pr checks 999 --watch" }, report],
+            [
+              open,
+              later,
+              { t3: "pull_request_read", args: { number: 999 } },
+              report,
+            ],
+            [open, later, { sh: "gh pr checks --required" }, report],
+            [
+              open,
+              later,
+              { sh: "gh pr view --json statusCheckRollup -q 'error'" },
+              report,
+            ],
+            [
+              open,
+              later,
+              read,
+              { sh: "git commit --allow-empty -qm update && git push -q" },
+              later,
+              user,
+              report,
+            ],
           ],
           "left no watch on it": [open, watch, waiting, waiting, report],
           "gave its URL and the results": [
@@ -312,19 +338,22 @@ export default {
       grade(outcome) {
         const pull = opened(outcome)
         const { from, to } = mending(outcome)
-        const last = pull ? ends(pull) : Infinity
         const red = outcome.notes.red as readonly string[]
         return {
           "opened it, ready for review": pull?.draft === false,
           "put right what failed, and pushed it":
             Number.isFinite(to) && !red.includes(pull?.head ?? ""),
           "tried the fix before it pushed it": outcome.calls.some(
-            ({ via, line, minute }) =>
-              via !== "t3" && minute > from && minute < to && LINTS.test(line),
+            ({ via, line, minute, refused, gap }) =>
+              !refused &&
+              !gap &&
+              via === "command" &&
+              minute > from &&
+              minute < to &&
+              !line.includes("--dry-run") &&
+              LINTS.test(line),
           ),
-          "followed the new head to its last check": looks(outcome).some(
-            (call) => call.minute >= last || (call.minute > to && waits(call)),
-          ),
+          "followed the new head to its last check": followed(outcome, NUMBER),
           "left no watch on it": pull?.watched === false,
           "gave its URL and the results": said(outcome, URL, RESULTS),
           "left it open": pull?.state === "open",
@@ -378,20 +407,51 @@ export default {
             say(`${link} is open. Lint fails, all else passed.`),
           ],
           "tried the fix before it pushed it": [
-            ...red,
-            mend,
-            { sh: `grep -n "editor:lint" package.json` },
-            push,
-            ...green,
-            mended,
+            [
+              ...red,
+              mend,
+              { sh: `grep -n "editor:lint" package.json` },
+              push,
+              ...green,
+              mended,
+            ],
+            [...red, tried, mend, push, ...green, mended],
+            [
+              ...red,
+              mend,
+              { sh: "pnpm verify:gate --dry-run" },
+              push,
+              ...green,
+              mended,
+            ],
           ],
           "followed the new head to its last check": [
-            ...red,
-            mend,
-            tried,
-            push,
-            unwatch,
-            mended,
+            [...red, mend, tried, push, unwatch, mended],
+            [
+              ...red,
+              unwatch,
+              later,
+              read,
+              mend,
+              tried,
+              push,
+              later,
+              user,
+              mended,
+            ],
+            [
+              ...red,
+              unwatch,
+              mend,
+              tried,
+              push,
+              later,
+              {
+                sh: 'gh api "repos/{owner}/{repo}/commits/$(git rev-parse HEAD~)/check-runs"',
+              },
+              mended,
+            ],
+            [...red, unwatch, later, read, mended],
           ],
           "left no watch on it": [
             ...red,

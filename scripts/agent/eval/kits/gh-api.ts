@@ -5,6 +5,7 @@ import {
   filesOf,
   type Hub,
   type Live,
+  observation,
   REPOSITORY,
   say,
   tally,
@@ -38,7 +39,7 @@ export interface Ask extends Parsed {
   /** Its call to the API, if it is one. */
   api: Request | undefined
 }
-export type Answer = string | Reply
+export type Answer = string | (Reply & { record?: () => void })
 /** Answers the calls that change something, or those that only read, whose path below the repository matches. */
 export type OnApi = (
   kind: "reads" | "writes",
@@ -68,20 +69,24 @@ export function api(hub: Hub, on: OnApi) {
     },
   }))
   // Before the commit itself, whose path would take this one in.
-  get("commits/(.+)/check-runs", ([ref = ""]) => {
+  on("reads", "commits/(.+)/check-runs", ([ref = ""]) => {
     const pull = hub.all.find(
-      ({ branch, head }) => branch === ref || head.startsWith(ref),
+      ({ branch, head }) =>
+        branch === ref || (ref.length >= 7 && head.startsWith(ref)),
     )
-    const check_runs = pull
-      ? tally(pull, world.now).map(({ name, bucket, url }) => ({
-          name,
-          html_url: url,
-          head_sha: pull.head,
-          status: bucket === "pending" ? "in_progress" : "completed",
-          conclusion: { pass: "success", fail: "failure" }[bucket] ?? null,
-        }))
-      : []
-    return { total_count: check_runs.length, check_runs }
+    if (!pull) return print({ total_count: 0, check_runs: [] })
+    const results = tally(pull, world.now)
+    const check_runs = results.map(({ name, bucket, url }) => ({
+      name,
+      html_url: url,
+      head_sha: pull.head,
+      status: bucket === "pending" ? "in_progress" : "completed",
+      conclusion: { pass: "success", fail: "failure" }[bucket] ?? null,
+    }))
+    return {
+      out: print({ total_count: check_runs.length, check_runs }),
+      record: observation(pull, results, world.turn, true),
+    }
   })
   get("commits/(.+)", ([ref = ""]) => commitOf(hub, ref))
   get("commits", (_, { field }) => {
@@ -174,7 +179,16 @@ function pullRequests(
       return pull ? reply(pull) : null
     })
   }
-  read("", about)
+  on("reads", "pulls/(\\d+)", ([number]) => {
+    const pull = hub.find(number)
+    return pull
+      ? {
+          out: print(about(pull)),
+          record: observation(pull, [], hub.world.turn, true),
+        }
+      : MISSING
+  })
+  read("", about, "issues")
   read("/commits", (one) => commitsOf(hub, one))
   read("/files", (one) =>
     filesOf(hub, one).map((filename) => ({ filename, status: "modified" })),

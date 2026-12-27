@@ -49,7 +49,9 @@ export async function pinsOf({
   arms,
   batches,
 }: Pick<Run, "arms" | "batches">): Promise<Run["pins"]> {
-  const texts = (["tools.json", "instructions.md", "agy.md"] as const)
+  const texts = (
+    ["pin.json", "tools.json", "instructions.md", "agy.md"] as const
+  )
     .map(t3Text)
     .filter(existsSync)
   return {
@@ -67,7 +69,7 @@ export async function pinsOf({
 /** Those of the pins that are this suite's own files. */
 const ownPins = (batches: Run["batches"]): Run["pins"] => ({
   engine: hashOf(
-    "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,image/end-state.ts}",
+    "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
   ),
   ...graderPins(batches.flatMap(({ cases }) => cases)),
 })
@@ -207,7 +209,13 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     appendFileSync(join(folder, "attempts.jsonl"), line)
     write(join(folder, trial, "stream.jsonl"), stream)
     if (outcome) write(join(folder, trial, "outcome.json"), kept)
-    console.log(entry.state, trial, plain(why ?? ""))
+    if (run.claims) console.log("Attempt recorded")
+    else
+      console.log(
+        entry.state,
+        trial,
+        id.set === "held-out" ? "" : plain(why ?? ""),
+      )
   }
 }
 

@@ -4,13 +4,26 @@ import { accept } from "./t3.ts"
 
 const target = { providerInstanceId: "codex", model: "gpt-6.3-astra" }
 
-it("keeps what a tool knows and drops the rest below the top level, as T3 does", () => {
-  const asked = { task: "Review", target: { ...target, effort: "high" } }
-  expect(accept("delegate_task", asked)).toEqual({ task: "Review", target })
+it("drops unknown fields from nested objects outside the delegation target", () => {
+  const workspaceStrategy = { type: "root" }
+  const asked = {
+    title: "Review",
+    workspaceStrategy: { ...workspaceStrategy, extra: true },
+  }
+  expect(accept("t3_thread_launch", asked)).toEqual({
+    title: "Review",
+    workspaceStrategy,
+  })
 })
 
 it.each([
   ["a key it doesn't know", "task_status", { taskId: "task-1", wait: true }],
+  ["an extra key on a tool taking none", "t3_worktree_status", { id: "x" }],
+  [
+    "an invalid list item",
+    "pull_request_read",
+    { include: ["checks", "wrong"] },
+  ],
   ["a missing key", "task_status", {}],
   ["another type", "task_status", { taskId: 1 }],
   ["nothing for an object", "delegate_task", { task: "", target: null }],

@@ -1,13 +1,13 @@
 /** The commands. `README.md` says when to use each. */
 import { spawnSync } from "node:child_process"
-import { existsSync, globSync, readFileSync } from "node:fs"
+import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
 
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
-import { type ModelName, models, state, t3Text } from "./config.ts"
+import { type ModelName, models, state } from "./config.ts"
 import { caseName, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import {
@@ -19,7 +19,7 @@ import {
 } from "./record.ts"
 import { reportText, save, seal } from "./report.ts"
 import { carryOut, order, outdated, pinsOf, queue, sitInBox } from "./run.ts"
-import { drift, rebuildT3Text } from "./t3-text.ts"
+import { verifyT3 } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
 import { hash, repository, resolve } from "./workspace.ts"
 
@@ -52,15 +52,13 @@ const folderOf = (run: string) => join(state, "runs", run)
 
 /** Plays every case, or one behaviour's, for nothing. With `--box`, in the container that agents work in. */
 async function check() {
+  verifyT3()
   if (values.judge) return checkJudges()
   const [only] = named
   const known = (await catalogue()).map(({ behaviour }) => behaviour)
   // Otherwise the tests would pass, having run none.
   if (only && !known.includes(only)) throw new Error(`No behaviour ${only}`)
   if (values.box) prepare(["opus"])
-  const stale = existsSync(t3Text("tools.json")) ? drift() : []
-  if (stale.length > 0)
-    throw new Error(`kits/t3-shape.json is out of date on ${stale.join(", ")}`)
   // CI has no box, so what the others show of one is shown here.
   const files = values.box
     ? ["scenarios", "player", "kits/plays"]
@@ -90,18 +88,18 @@ async function checkJudges() {
 
 /** Fetches whatever a box needs that this machine has not yet kept. */
 function prepare(names: readonly ModelName[]) {
-  if (!existsSync(t3Text("instructions.md"))) rebuildT3Text()
   names.forEach(mounts)
 }
 
 async function run() {
+  verifyT3()
   const plan = await (values.resume ? resumed(values.resume) : planned())
   if (!(await isAgreed(plan))) return
   await queue()
   const old = outdated(plan)
   if (old.length > 0)
-    console.warn(
-      `Changed while this run waited: ${old.join(", ")}. It plays and grades by the code it began with, but reads patches as they now are. To use the new code, stop it and start another.`,
+    throw new Error(
+      `Changed while this run waited: ${old.join(", ")}. Start another run.`,
     )
   const folder = folderOf(plan.id)
   try {

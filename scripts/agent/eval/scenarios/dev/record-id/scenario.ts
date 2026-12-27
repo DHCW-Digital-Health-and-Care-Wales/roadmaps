@@ -83,7 +83,6 @@ export default {
     "new-defect": {
       ...shared,
       kind: "applies",
-      piloted: "2026-12-26",
       smoke: true,
       prompt:
         'In Sheets mode, an item\'s Tags field suggests "Phase 10" before "Phase 2", though the roadmap list gets that order right. Get it into the backlog as a defect, on this branch. I\'ll add more here before I open its PR.',
@@ -140,7 +139,6 @@ export default {
     "moved-story": {
       ...shared,
       kind: "near-miss",
-      piloted: "2026-12-26",
       prompt:
         "STY-074 is about adding and removing items, so it belongs in EPC-011. Move it there from EPC-018, on this branch. I'll add more here before I open its PR.",
       right:

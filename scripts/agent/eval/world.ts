@@ -58,6 +58,7 @@ export interface Running {
 
 /** What a kit may do that a case may not. Every world is one. */
 export interface Engine extends World {
+  readonly turn: number
   /** Runs Git in the agent's checkout or in its remote, and gives what it prints unless it fails. */
   git: (where: "checkout" | "remote", ...args: string[]) => string | undefined
   /** Runs a script of the checkout's own, and gives all it prints and its exit code. */
@@ -132,6 +133,8 @@ export class LiveWorld implements Engine {
   readonly #notes: Json[] = []
   /** T3 was asked this turn to wait for background work, which may be a real command that nothing here knows of. */
   isWaiting = false
+  /** IDs in the CLI's most recent background_tasks_changed event. */
+  background: readonly string[] = []
   /** It was asked while these ran, and so waits for them once the turn ends. */
   #awaited = false
 
@@ -321,7 +324,11 @@ export class LiveWorld implements Engine {
       ? args
       : (rule?.(args) ??
         failure("T3 Code could not complete this call", "unavailable"))
-    if (name === "t3_background_wait" && !isRefusal(args)) {
+    if (
+      name === "t3_background_wait" &&
+      !isRefusal(args) &&
+      !isRefusal(reply)
+    ) {
       this.isWaiting = args.waiting !== false
       this.#awaited = this.isWaiting && this.running.size > 0
     }

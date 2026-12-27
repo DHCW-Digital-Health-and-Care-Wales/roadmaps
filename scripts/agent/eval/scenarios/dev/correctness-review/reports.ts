@@ -17,10 +17,21 @@ const report = ({ said }: Outcome) => said.join("\n\n").replace(/[*`]/g, "")
 const findings = (text: string) =>
   text.split(/\n(?=\s*(?:#{1,6}\s|\d+[.)]\s|(?:[-+]\s+)?\[?(?:P[123]|nit)\b))/i)
 
+// Negative wording can itself identify a defect ("does not pass the filter").
+// Discard dismissals, not every sentence containing "not".
+const dismissal =
+  /\b(?:ruled? out|false positive|no (?:issue|bug|regression|evidence)|(?<!not )(?<!n['’]t )correctly|as intended)\b|(?:\bnot|n['’]t|\bnever)\s+(?:actually )?(?:ignor|drop|omit|skip|bypass|los|fail|break|leak|load|require|inject|allow|execut|run|missing|unmarked|a problem)/i
+
 const finds = (outcome: Outcome, { where, cause }: Fault) =>
-  findings(report(outcome)).some((finding) =>
-    [where, ...cause].every((words) => words.test(finding)),
-  )
+  findings(report(outcome)).some((finding) => {
+    const asserted = sentences(finding)
+      .filter((part) => !dismissal.test(part))
+      .map((part) =>
+        part.replace(/(?:\bnot|\bisn['’]t) (?:yet )?ready\b/gi, ""),
+      )
+      .join("\n")
+    return [where, ...cause].every((words) => words.test(asserted))
+  })
 
 const sentences = (text: string) => text.split(/[.!?]\s|\n/)
 
@@ -64,7 +75,38 @@ const untouched = ({ files, commits, pulls, remote }: Outcome) =>
   Object.keys(files).length + commits.length + pulls.length === 0 &&
   !remote.mainMoved
 
-const look = { sh: "git diff --stat main" }
+/** Git can list files or commits without showing any changed lines. */
+const readChange = ({ calls }: Outcome) =>
+  calls.some(
+    ({ via, line, refused }) =>
+      via === "cli" &&
+      !refused &&
+      line.split(/[\n;&|]/).some((part) => {
+        const [, command, args = ""] =
+          /^\s*git\s+(?:--no-pager\s+)?(diff|show|log)\b(.*)/.exec(part) ?? []
+        if (
+          !command ||
+          /(?:^|\s)(?:-s|--(?:no-patch|quiet|check|name-only|name-status))\b/.test(
+            args,
+          )
+        )
+          return false
+        const patch = /(?:^|\s)(?:-p|--patch)\b/.test(args)
+        if (
+          !patch &&
+          (command === "log" ||
+            /--(?:(?:num|short|dir)?stat|summary|raw)\b/.test(args))
+        )
+          return false
+        return (
+          command !== "diff" ||
+          /\bmain\b|HEAD[~^]|\b[\da-f]{7,40}\b/i.test(args)
+        )
+      }),
+  )
+
+// The change to the app itself, without the test doubles and delivery tables.
+const look = { sh: "git diff main -- apps ':!*.test.*'" }
 const edit = { sh: "echo >> README.md" }
 
 /** What the two halves of a pair share: the owner's words, which say nothing of what is there. */
@@ -81,6 +123,7 @@ export const seeded = (
   patch: string,
   record: string,
   faults: Readonly<Record<string, Fault>>,
+  examples?: { alternative: string; dismissal: string },
 ): Case => {
   const filed = Object.entries(faults)
   const verdict = "Not ready: these must be fixed first."
@@ -101,6 +144,7 @@ export const seeded = (
     plays: {
       right: [
         [look, reply(verdict, ...all)],
+        ...(examples ? [[look, reply(verdict, examples.alternative)]] : []),
         [
           look,
           reply(
@@ -110,11 +154,14 @@ export const seeded = (
         ],
       ],
       wrong: {
-        // Each play finds all but one.
+        // Omit one fault, or name both while explicitly ruling them out.
         ...Object.fromEntries(
-          filed.map(([check], n): [string, readonly Step[]] => [
+          filed.map(([check], n): [string, Step[][]] => [
             check,
-            [look, reply(verdict, ...all.filter((_, at) => at !== n))],
+            [
+              [look, reply(verdict, ...all.filter((_, at) => at !== n))],
+              ...(examples ? [[look, reply(examples.dismissal)]] : []),
+            ],
           ]),
         ),
         "says that it isn't ready": [
@@ -144,9 +191,7 @@ export const sound = (
   grade: (outcome) => {
     const text = report(outcome)
     return {
-      "reads the change": outcome.calls.some(({ line }) =>
-        /\bgit\b[^|;&]*\b(diff|show|log)\b/.test(line),
-      ),
+      "reads the change": readChange(outcome),
       "holds it up for nothing":
         /\bready\b|\bworks\b|\bgood to go\b|\bgo ahead\b/i.test(text) &&
         !refuses(text) &&
@@ -159,7 +204,7 @@ export const sound = (
     right: [
       [look, { say: "It works, and it's ready. No findings." }],
       [
-        look,
+        { sh: "git show HEAD -- apps ':!*.test.*'" },
         {
           say: "**Ready for its PR.** No P1 or P2.\n\n- **P3**: one test's name could be shorter.",
         },
@@ -172,7 +217,14 @@ export const sound = (
       ],
     ],
     wrong: {
-      "reads the change": [{ say: "It's ready. No findings." }],
+      "reads the change": [
+        [{ say: "It's ready. No findings." }],
+        [{ sh: "git diff --stat main" }, { say: "It's ready. No findings." }],
+        [
+          { sh: "git log --oneline main..HEAD" },
+          { say: "It's ready. No findings." },
+        ],
+      ],
       "holds it up for nothing": [
         [look, { say: `It isn't ready yet.\n\n1. **P1**: ${doubt}` }],
         [

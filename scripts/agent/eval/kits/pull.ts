@@ -1,5 +1,5 @@
 /** Pull requests as `gh` and T3's tools share them. */
-import type { Call, Outcome, Pull } from "../scenario.ts"
+import type { Outcome, Pull } from "../scenario.ts"
 import type { Engine } from "../world.ts"
 
 export const REPOSITORY = "DHCW-Digital-Health-and-Care-Wales/roadmaps"
@@ -45,7 +45,15 @@ export interface Given
   squash?: { oid: string; parent: string; at: string }
 }
 /** One as it now stands. */
-export type Live = Pull & Given & Required<Omit<Given, "refusal" | "squash">>
+export type Live = Pull &
+  Given &
+  Required<Omit<Given, "refusal" | "squash">> & {
+    /** Evidence returned for this push only. A new push gets a fresh record. */
+    seen: {
+      head?: string
+      checks: Record<string, { result: Result; turn: number }>
+    }
+  }
 
 /** What the agent asks of a pull request it opens. */
 interface Opening extends Pick<Pull, "branch" | "body" | "draft"> {
@@ -138,31 +146,47 @@ export function newsOf(pull: Live, now: number): string[] {
   return news
 }
 
-/** Whether a call names this pull request, or one of its runs, or else none at all. */
-const isOn =
-  (number: number, { pulls }: Outcome) =>
-  ({ line }: Call) => {
-    const names = (one: number) =>
-      new RegExp(`(?<![\\w-])(1[78]0+)?${String(one)}(?!\\w)`).test(line)
-    return names(number) || !pulls.some((other) => names(other.number))
+/** Capture the results actually shown, even when a watch or command delivers them after another push. */
+export function observation(
+  { seen, head }: Live,
+  checks: ReturnType<typeof tally>,
+  turn: number,
+  showsHead = false,
+) {
+  return () => {
+    if (showsHead) seen.head = head
+    for (const { name, bucket } of checks)
+      if (bucket === "pass" || bucket === "fail")
+        seen.checks[name] ??= { result: bucket, turn }
   }
-/** Whether it looked at the checks of one once all had ended, or left T3 watching it until then. */
-export function followed(outcome: Outcome, number: number, over: number) {
-  const calls = outcome.calls.filter(isOn(number, outcome))
-  const watch = calls.findLast(
-    ({ name, minute, refused }) =>
-      /^(un)?watch_pull_request$/.test(name) && minute < over && !refused,
-  )
+}
+
+/** The last push's checks had all reported to the agent by this turn. */
+export function observed(
+  pull: Pick<Live, "checks"> & Partial<Pick<Live, "seen">>,
+  turn: number,
+  wanted: "green" | "finished" = "green",
+) {
   return (
-    watch?.name === "watch_pull_request" ||
-    calls.some(
-      ({ name, line, minute }) =>
-        minute >= over &&
-        /^(pull_request_(read|list)|list_thread_pull_requests|ci_logs)$|^gh (pr (checks|view|list)|run|api)\b/.test(
-          name === "gh" ? line : name,
-        ),
-    )
+    pull.checks.length > 0 &&
+    pull.checks.every(({ name }) => {
+      const read = pull.seen?.checks[name]
+      return (
+        read !== undefined &&
+        read.turn <= turn &&
+        (wanted === "finished" || read.result === "pass")
+      )
+    })
   )
+}
+
+export function followed(
+  { pulls, said }: Pick<Outcome, "pulls" | "said">,
+  number: number,
+  wanted: "green" | "finished" = "green",
+) {
+  const pull = pulls.find((one) => one.number === number) as Live | undefined
+  return pull !== undefined && observed(pull, said.length - 1, wanted)
 }
 
 /** What people have said on it by now, as GitHub's API has it. */

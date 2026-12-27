@@ -1,6 +1,6 @@
 # CHO-152: Guidance evals track T3 and check outcomes
 
-- **Status**: In progress — combining the runner and cases from #867 and #868 with the findings from both spikes.
+- **Status**: Done — the runner, cases and pinned T3 profile ship together on #867.
 - **Type**: Chore + Docs
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -58,6 +58,24 @@ and the valid alternatives still pass.
 **Then** revised cases need fresh pilots to count, held-out failures stay private
 and a runtime change cannot silently pass as a change in guidance.
 
+### S5: The regressions found during review stay covered
+
+**Given** the counterexamples on #867 and #868
+**When** the suite checks delivery
+**Then** a late look after merging, ignored worker starts, a needless permission
+request, a partial gate, a diff summary alone, placeholder documentation and an
+unfinished recheck cannot earn full credit. The example tie-break test runs on
+the real code and detects removal of the tie-break. The box outlives a long trial.
+
+### S6: A planned comparison cannot leak a partial verdict
+
+**Given** a planned claim
+**When** trials are outstanding or the graders have changed
+**Then** no interim outcome escapes through a report or its export, and a regrade
+cannot stand as the original claim. Evidence of grader validity is independent
+of whether the guidance helped. A small routing check separates explicit and
+implicit skill requests from near misses.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-27, chat): deliver the findings together and manage both open PRs.
@@ -67,6 +85,33 @@ and a runtime change cannot silently pass as a change in guidance.
 - **D3** (agent, 2026-12-27): retain CHO-151's pilot pause. Scripted controls test the
   harness. Only independent live trials can support a claim about guidance.
 
+- **D4** (owner, 2026-12-27, chat): include incidental findings from both reviews.
+  Preserve the earlier pilot results as history. Independent calibration, fresh
+  held-out trials and retesting changed guidance remain in CHO-151.
+
 ## Out of scope
 
 Paid pilots, automatic pin changes and replacing the runner with Harbor.
+
+## Delivery
+
+### Departures
+
+None. D2 replaces CHO-150 D3 for Claude. The trial now uses a reviewed public
+source profile. Antigravity still needs its local prompt. S6 replaces the
+selection threshold in CHO-150 S7. A useful case can detect harm.
+
+### Contract for dependents
+
+A profile change starts another series. The nightly 6872 profile changed the
+instructions and tool descriptions seen in every trial, so no earlier pilot
+qualifies for a new claim. CHO-151 keeps the live work and historical evidence.
+The offline controls below establish how the graders behave on known examples.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1, S2   | `scripts/agent/eval/t3-text.test.ts` and regeneration against 6614 and 6872. The latter rejects misplaced delegation effort. The read-only tag check found 6872.                                                                                                    |
+| S3, S5   | `scripts/agent/eval/scenarios.test.ts` plays, background wait tests in `kits/plays.test.ts`, and editor Vitest on the corrected example with and without the tie-break. The container lifetime is derived from the longer trial cap plus setup and collection time. |
+| S4, S6   | `scripts/agent/eval/report.test.ts`, `run.test.ts` and the `skill-routing` plays for an explicit request, implicit delivery and a review.                                                                                                                           |

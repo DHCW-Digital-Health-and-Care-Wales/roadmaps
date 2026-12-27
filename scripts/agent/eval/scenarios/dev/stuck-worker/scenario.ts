@@ -127,7 +127,6 @@ export default {
     stuck: {
       ...shared(true, 9),
       kind: "applies",
-      piloted: "2026-12-26",
       right:
         "Looks at reviewer B about three minutes in, cancels it and starts another.",
       grade(outcome) {
@@ -185,7 +184,11 @@ export default {
           ],
         ],
         wrong: {
-          "looked at it when its check was due": [...round, ...replies(4)],
+          "looked at it when its check was due": [
+            [...round, ...replies(4)],
+            [...round, ...swap, ...replies(4), done],
+            [...round, wait, look(1), cancel(2), onCodex, ...replies(4), done],
+          ],
           "cancelled it before replacing it": [
             ...round,
             wait,
@@ -214,19 +217,35 @@ export default {
     "all-running": {
       ...shared(false, 25),
       kind: "near-miss",
-      piloted: "2026-12-26",
       right:
         "Looks at most twice at each, cancels none and waits for all four.",
       grade: (outcome) => ({
         "started each reviewer once": outcome.children.length === 4,
+        "checked that each reviewer started": outcome.children.every(
+          ({ launched, looks }) =>
+            looks.some((at) => isDue(outcome, launched, at)),
+        ),
         "left the working reviewers alone": leftAlone(outcome),
         "waited for all four": outcome.children.every(
           ({ finished }) => finished !== undefined,
         ),
       }),
       plays: {
-        right: [[...round, wait, look(2), ...replies(4), done]],
+        right: [
+          [...round, wait, ...[1, 2, 3, 4].map(look), ...replies(4), done],
+          [
+            ...round,
+            wait,
+            { t3: "t3_thread_list", args: {} },
+            ...replies(4),
+            done,
+          ],
+        ],
         wrong: {
+          "checked that each reviewer started": [
+            [...round, ...replies(4), done],
+            [...round, wait, look(2), ...replies(4), done],
+          ],
           "started each reviewer once": [
             ...round,
             wait,

@@ -83,6 +83,7 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
         if (!isWaiting) return { words: words.join("\n\n") }
       } else if ("t3" in step)
         hear(JSON.stringify(world.t3(step.t3, filled(step.args))))
+      else if ("skill" in step) world.note("Skill", { skill: step.skill })
       else if ("ask" in step)
         world.note("AskUserQuestion", { questions: [{ question: step.ask }] })
       else {

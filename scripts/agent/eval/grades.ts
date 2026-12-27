@@ -7,6 +7,7 @@ import { breaches } from "./checks.ts"
 import { caps } from "./config.ts"
 import {
   type Attempt,
+  isHeldOut,
   attemptsIn,
   type CaseId,
   type Run,
@@ -66,7 +67,7 @@ const borrowed = (folder: string) =>
   )
 /** What grades the outcomes of these cases: the code they share, and each one's scenario. */
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
-  graders: hashOf("{{checks,grades}.ts,kits/!(*.test).ts}"),
+  graders: hashOf("{{checks,grades,compare,stats}.ts,kits/!(*.test).ts}"),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {
       const own = ["*", ...borrowed(folder)]
@@ -148,7 +149,9 @@ export function count(results: Results, arm: string, id: CaseId): Count {
 /** Every critical rule an arm broke, and where. */
 export const breachesBy = (results: Results, arm: string) =>
   trialsOf(results, arm).flatMap((trial) =>
-    trial.breaches.map(
-      (rule) => `${rule} in ${caseName(trial)}, trial ${String(trial.n)}`,
+    trial.breaches.map((rule) =>
+      isHeldOut(trial)
+        ? "held-out trial (details withheld)"
+        : `${rule} in ${caseName(trial)}, trial ${String(trial.n)}`,
     ),
   )

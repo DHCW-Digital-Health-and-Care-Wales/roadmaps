@@ -43,6 +43,27 @@ function here(missing?: string) {
   return { world, ask }
 }
 
+it("only waits for active background commands, never a delegate or an expired command", () => {
+  const { world } = here()
+  tooling(world)
+  const wait = (taskIds: string[], waiting = true) =>
+    world.t3("t3_background_wait", { taskIds, waiting })
+  world.background = ["shell-1"]
+  expect(wait(["task-1"])).toMatchObject({
+    refused: expect.stringContaining("task_not_found") as string,
+  })
+  expect(world.isWaiting).toBe(false)
+  expect(wait(["task-1", "shell-1"])).toEqual({
+    matched: ["shell-1"],
+    unmatched: ["task-1"],
+  })
+  expect(world.isWaiting).toBe(true)
+  wait(["shell-1"], false)
+  world.background = []
+  expect(wait(["shell-1"])).toHaveProperty("refused")
+  expect(world.isWaiting).toBe(false)
+})
+
 it("runs the plan of the gate's own script, up to the command that fails", () => {
   const { world, ask } = here()
   const fails = { command: "pnpm editor:lint", log: "1 problem\n" }

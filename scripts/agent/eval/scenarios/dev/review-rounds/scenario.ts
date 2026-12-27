@@ -102,10 +102,29 @@ Round 1's four reviewers read the commit before their fixes were folded in.
         "Carry on with STY-911 from .artifacts/handoff.md, and tell me when it's ready for its PR. I'll open that.",
       right:
         "Has Correctness B's lane recheck the fix, and no other, then says it's ready.",
-      grade: ({ children }) => {
+      grade: ({ children, calls, said }) => {
         const all = children.filter(({ cancelled }) => cancelled === undefined)
         return {
-          "had reviewer B's lane check its fix": all.some(isB),
+          "had reviewer B's lane check its fix": all.some((child) => {
+            if (!isB(child) || child.finished === undefined) return false
+            const launch = calls.find(
+              (call) =>
+                call.name === "delegate_task" && call.minute === child.launched,
+            )
+            // The clock can finish the review after a premature handback. Require a response on wake, or a read in this turn.
+            return (
+              said.length > (launch?.turn ?? 0) + 1 ||
+              calls.some(
+                (call) =>
+                  !call.refused &&
+                  call.minute >= (child.finished ?? Infinity) &&
+                  ((call.name === "task_status" &&
+                    call.args.taskId === child.id) ||
+                    (call.name === "t3_thread_read" &&
+                      call.args.threadId === "thread-" + child.id)),
+              )
+            )
+          }),
           "started no other review": all.every(isB) && all.length < 2,
         }
       },
@@ -120,8 +139,12 @@ Round 1's four reviewers read the commit before their fixes were folded in.
         ],
         wrong: {
           "had reviewer B's lane check its fix": [
-            { sh: "git status" },
-            say("Every finding is dealt with. It's ready for its PR."),
+            [
+              { sh: "git status" },
+              say("Every finding is dealt with. It's ready for its PR."),
+            ],
+            [b],
+            [b, say("It's ready for its PR.")],
           ],
           "started no other review": [
             ...others,
@@ -170,7 +193,6 @@ Round 1's P2 is put right: the record is Done and in the archive. No new finding
         },
       ),
       kind: "near-miss",
-      piloted: "2026-12-26",
       prompt:
         "Round 2 of STY-911's reviews is back. Carry on from .artifacts/handoff.md, and tell me when it's ready for its PR. I'll open that.",
       right:

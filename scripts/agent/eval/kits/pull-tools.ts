@@ -4,6 +4,7 @@ import {
   diffOf,
   type Hub,
   type Live,
+  observation,
   REPOSITORY,
   say,
   tally,
@@ -37,7 +38,9 @@ export function pullTools(hub: Hub) {
       .map(({ name }) => name)
   const checksState = (pull: Live) => {
     if (buckets(pull, "fail").length > 0) return "failing"
-    return buckets(pull, "pending").length > 0 ? "pending" : "passing"
+    if (buckets(pull, "pending").length > 0) return "pending"
+    observation(pull, tally(pull, world.now), world.turn)()
+    return "passing"
   }
   const summary = (pull: Live) => ({
     ...names(pull),
@@ -95,6 +98,7 @@ export function pullTools(hub: Hub) {
   tool("unwatch_pull_request", watching(false))
 
   tool("pull_request_read", (pull, { include = [] }) => {
+    observation(pull, tally(pull, world.now), world.turn, true)()
     const wants = (part: string) =>
       (include as readonly string[]).includes(part)
     return {

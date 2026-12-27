@@ -1,0 +1,63 @@
+{
+  "delegation": [
+    {
+      "input": {
+        "task": "Review",
+        "target": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": { "reasoningEffort": "high" }
+        }
+      },
+      "forwarded": {
+        "task": "Review",
+        "target": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": [{ "id": "reasoningEffort", "value": "high" }]
+        }
+      },
+      "text": "{\"_tag\":\"OrchestratorMcpFailure\",\"code\":\"invalid_request\",\"message\":\"sentinel\"}",
+      "isError": true
+    },
+    {
+      "input": {
+        "task": "Review",
+        "target": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "text": "Invalid parameters for tool 'delegate_task': Unknown argument \"target.effort\". Accepted arguments: target.providerInstanceId, target.driverKind, target.model, target.options, target.environmentId, target.projectId.",
+      "isError": true
+    },
+    {
+      "input": { "task": "Review", "typo": true },
+      "text": "Invalid parameters for tool 'delegate_task': Unknown argument \"typo\". Accepted arguments: task, target, title, role, isolation, mode, timeoutMs, clientRequestId, runtimeMode, interactionMode.",
+      "isError": true
+    },
+    {
+      "input": {},
+      "text": "Invalid parameters for tool 'delegate_task': Missing key\n  at [\"task\"]",
+      "isError": true
+    }
+  ],
+  "waits": [
+    {
+      "taskIds": ["shell-1"],
+      "text": "{\"matched\":[\"shell-1\"],\"unmatched\":[]}",
+      "isError": false
+    },
+    {
+      "taskIds": ["missing"],
+      "text": "{\"_tag\":\"OrchestratorMcpFailure\",\"code\":\"task_not_found\",\"message\":\"None of these IDs is running background work on this thread, so this request registers no wait for them. If the task already finished, read its output now. Otherwise pass the task ID of a background command or Monitor you started. Subagent, Agent tool, and Workflow runs already keep the thread working until they finish, and delegate_task IDs don't go here either.\"}",
+      "isError": true
+    },
+    {
+      "taskIds": ["shell-1", "missing"],
+      "text": "{\"matched\":[\"shell-1\"],\"unmatched\":[\"missing\"]}",
+      "isError": false
+    }
+  ]
+}

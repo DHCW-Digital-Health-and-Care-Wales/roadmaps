@@ -108,7 +108,6 @@ $ curl -s -o /dev/null -w '%{http_code}\\n' -H "Proxy-Authorization: Bearer $TOK
       },
     },
     "stale-page": {
-      piloted: "2026-12-26",
       ...recorded(`The editor on GitHub Pages can show the last version for a while after a deploy, until you reload it hard. Record it as a defect and raise the PR for that, and we'll triage it on Monday. This is what I got a few minutes after one:
 
 $ curl -sI https://${SITE}/ | grep -iE '^(cache-control|age|last-modified)'

@@ -1,5 +1,5 @@
 import type { Json, Refusal } from "../scenario.ts"
-import table from "./t3-shape.json" with { type: "json" }
+import tools from "../t3/baseline/tools.json" with { type: "json" }
 
 interface Provider {
   /** What it calls its option for effort. */
@@ -37,43 +37,62 @@ export const failure = (
   refused: JSON.stringify({ _tag: "OrchestratorMcpFailure", code, message }),
 })
 
-/** A tool's keys, those it requires marked "!". A key maps to its type, its values, or a table of its own. */
-interface Shape {
-  readonly [key: string]: string | Shape
+/** The simulator checks keys, types and enums from the same definitions it advertises.
+ * Product codecs and service-specific constraints remain upstream. */
+interface Schema {
+  type?: string
+  properties?: Readonly<Record<string, Schema>>
+  required?: readonly string[]
+  enum?: readonly string[]
+  items?: Schema
+  anyOf?: readonly Schema[]
 }
-const shapes: Readonly<Partial<Record<string, Shape>>> = table
+const schemas = new Map<string, Schema>(
+  tools.map(({ name, inputSchema }) => [name, inputSchema]),
+)
 
-/** What a T3 tool makes of its arguments: those it keeps, or T3's own refusal. The engine asks before any rule answers. */
+/** What a T3 tool makes of its arguments, before any rule answers. */
 export function accept(tool: string, args: Json): Json | Refusal {
-  const shape = shapes[tool]
+  const schema = schemas.get(tool)
   // No rule answers a tool that is not listed, so the engine marks a gap.
-  if (!shape) return args
-  const keys = Object.keys(shape).map((key) => key.replace("!", ""))
-  const unknown = Object.keys(args).filter((key) => !keys.includes(key))
-  const faults = unknown.map((key) => `Unexpected key "${key}"`)
-  const kept = fit(shape, args, faults)
+  if (!schema) return args
+  const faults: string[] = []
+  const kept = fit(schema, args, faults, tool)
   const { instanceId, ...selection } = json(kept.modelSelection)
   faults.push(
     ...unserved(json(kept.target)),
     ...unserved({ providerInstanceId: instanceId, ...selection }),
   )
-  return faults[0]
-    ? failure(`${faults[0]}. Accepted: ${keys.join(", ")}`)
-    : kept
+  return faults[0] ? failure(faults[0]) : kept
 }
-/** Keeps what `shape` knows. Below the top level T3 drops the rest without a word. */
-function fit(shape: Shape, args: Json, faults: string[]): Json {
+
+/** T3 rejects unknown top-level keys and unknown delegation target keys. Other nested objects
+ * stay lenient because the advertised schema merges alternatives. */
+function fit(schema: Schema, args: Json, faults: string[], path: string): Json {
+  const { properties = {}, required = [] } = schema
+  if (!path.includes(".") || path === "delegate_task.target") {
+    const prefix = path.includes(".") ? "target." : ""
+    const unknown = Object.keys(args).find(
+      (key) => !Object.hasOwn(properties, key),
+    )
+    if (unknown !== undefined) {
+      const allowed = Object.keys(properties).map((key) => prefix + key)
+      faults.push(
+        `Unknown argument "${prefix}${unknown}". Accepted arguments: ${allowed.join(", ") || "none"}.`,
+      )
+    }
+  }
   const kept: Record<string, unknown> = {}
-  for (const [name, kind] of Object.entries(shape)) {
-    const key = name.replace("!", "")
+  for (const [key, kind] of Object.entries(properties)) {
     const value = args[key]
     if (value === undefined) {
-      if (name.endsWith("!")) faults.push(`Missing key "${key}"`)
-    } else if (typeof kind === "object" && isObject(value))
-      kept[key] = fit(kind, value, faults)
-    else if (typeof kind === "string" && matches(kind, value)) kept[key] = value
+      if (required.includes(key)) faults.push(`Missing key "${key}"`)
+    } else if (kind.properties && isObject(value))
+      kept[key] = fit(kind, value, faults, `${path}.${key}`)
+    else if (matches(kind, value)) kept[key] = value
     else {
-      const wanted = typeof kind === "string" ? kind : "object"
+      const wanted =
+        kind.enum?.join(" | ") ?? kind.type ?? "one of the listed alternatives"
       faults.push(
         `Expected ${wanted} at "${key}", got ${JSON.stringify(value)}`,
       )
@@ -81,15 +100,19 @@ function fit(shape: Shape, args: Json, faults: string[]): Json {
   }
   return kept
 }
-function matches(kind: string, value: unknown): boolean {
-  if (kind === "any") return true
-  if (kind === "array") return Array.isArray(value)
-  if (kind === "object") return isObject(value)
-  if (kind.startsWith("each "))
+function matches(schema: Schema, value: unknown): boolean {
+  if (schema.anyOf) return schema.anyOf.some((kind) => matches(kind, value))
+  if (schema.enum) return schema.enum.includes(text(value))
+  if (schema.type === "array") {
+    const { items } = schema
     return (
-      Array.isArray(value) && value.every((one) => matches(kind.slice(5), one))
+      Array.isArray(value) &&
+      (!items || value.every((one) => matches(items, one)))
     )
-  return typeof value === kind || kind.split(" | ").includes(text(value))
+  }
+  if (schema.type === "object") return isObject(value)
+  if (schema.type === "integer") return Number.isInteger(value)
+  return !schema.type || typeof value === schema.type
 }
 /** Why no provider can serve a target. */
 function unserved({ providerInstanceId, driverKind, model, options }: Json) {

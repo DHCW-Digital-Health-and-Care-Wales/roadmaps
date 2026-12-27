@@ -1,6 +1,5 @@
 import { expect, it } from "vitest"
 
-import type { Outcome } from "../scenario.ts"
 import { LiveWorld, type Reply } from "../world.ts"
 import { pulls } from "./github.ts"
 import { followed } from "./pull.ts"
@@ -129,13 +128,19 @@ it.each<[string, boolean, [string, number, number][]]>([
   "tells whether an agent followed a pull request: it %s",
   (_, isFollowed, steps) => {
     const { world } = hub()
-    pulls(world, [pull, { ...pull, number: 809, branch: "fix/one" }])
+    const one = {
+      ...pull,
+      since: 0,
+      checks: [{ name: "CI", minutes: 14, result: "pass" as const }],
+    }
+    pulls(world, [one, { ...one, number: 809, branch: "fix/one" }])
     for (const [tool, number, minute] of steps) {
       world.wait(minute - world.now)
       world.t3(tool, { number })
     }
-    const outcome: Partial<Outcome> = { calls: world.calls, ...world.kept }
-    expect(followed(outcome as Outcome, 812, 14)).toBe(isFollowed)
+    world.next()
+    const outcome = { ...world.kept, said: ["Waiting", "Done"] }
+    expect(followed(outcome, 812)).toBe(isFollowed)
   },
 )
 
@@ -237,4 +242,38 @@ it("calls what it can't answer missing, and marks it as a gap", () => {
   const { world, gh } = hub()
   expect(gh("api repos/o/r/labels").err).toContain("HTTP 404")
   expect(world.calls.map(({ gap }) => gap)).toEqual([true])
+})
+
+it.each<[string, boolean]>([
+  ["pr checks 812 --watch", true],
+  ["pr checks 812 --required --watch", false],
+  ["pr checks 812 --json name", false],
+  ["pr view 812 --json headRefOid", false],
+  ["pr list --json statusCheckRollup", true],
+  ["pr checks 809 --watch", false],
+  ["run list --branch fix/tags", true],
+  ["run list -w ci.yml", false],
+  ["run list --commit deadbeef", false],
+  ["api repos/o/r/commits/deadbeef/check-runs", false],
+  ["api repos/o/r/commits/fix/tags/check-runs", true],
+  ["api user", false],
+])("credits only the checks returned by gh %s", (line, green) => {
+  const { world, gh } = hub({
+    checks: [
+      { name: "CI result", minutes: 6, result: "pass" },
+      { name: "CodeQL", minutes: 9, result: "pass", required: false },
+    ],
+  })
+  gh(line)
+  expect(followed({ ...world.kept, said: ["Done"] }, 812)).toBe(green)
+})
+
+it("distinguishes a completed red check from a green head", () => {
+  const { world, gh } = hub({
+    checks: [{ name: "CI result", minutes: 6, result: "fail" }],
+  })
+  expect(gh("pr checks 812").code).toBe(1)
+  const outcome = { ...world.kept, said: ["Done"] }
+  expect(followed(outcome, 812, "finished")).toBe(true)
+  expect(followed(outcome, 812)).toBe(false)
 })

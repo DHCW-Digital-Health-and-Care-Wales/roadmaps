@@ -33,14 +33,22 @@ pnpm agent:eval run --arm main --arm try/short --set held-out --only stuck-worke
 - **Compare only arms of the same run**: the model behind a name and the load on the machine change between runs.
 
 A run asks before it spends anything, waits its turn behind those started before it, and waits out usage limits. It
-plays its cases as it first read them, and says so if they have changed on disk since. It plays up to six trials at
+refuses to start if the scenarios or engine change while it waits. It plays up to six trials at
 once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
-It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine must have, or have had, the
-pinned versions of those CLIs and of T3, and have used Claude Code through that T3 (_Move the pins_). Runs stay in
+It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Runs stay in
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
+
+The free check runs scripted actions on the host. Only run reviewed scenarios. It needs the pinned Git
+commit locally or fetches it from the repository in a shallow checkout. It never installs T3 or contacts a
+model. Run one check at a time on a shared machine. For a low-load run use
+`node_modules/.bin/vitest run scripts/agent/eval/scenarios.test.ts --maxWorkers=1 --maxConcurrency=2`.
+For guidance changes, start with `pnpm agent:eval check skill-routing`. This checks the routing grader.
+To measure actual activation, run the same cases with `run --only skill-routing` after agreeing the spend.
+The Claude driver checks discovery at startup. The cases record requests to open skills, including native
+calls and common file reads. A call alone cannot establish comprehension or successful delivery.
 
 ## What is real in a trial
 
@@ -85,7 +93,9 @@ A wording tried on a case until it passes shows only that it passes that case. S
 2. Fix the claim before the run. `--claim` keeps its two arms, its cases and its trials with the run, and refuses a
    case that isn't piloted.
 3. Read `THE CLAIM` in the report: how far the second arm is from the first over those cases, each counting the same.
-   It shows only once every trial has ended, so that nobody stops at a good moment.
+   Until the run ends, the report withholds results and refuses exports. Keep the raw run folder private.
+   If grading changed, the report labels the regrade exploratory and withholds the planned figure.
+   Use the original checkout for the planned comparison. A development case always makes it exploratory.
 4. If the wording changes after that, write new cases. These can't test it again.
 
 **Whoever words the guidance must not see why a held-out case fails**, nor read the case or its transcripts. A report
@@ -110,12 +120,15 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
    `notFor` names a model that the case can't be fair to.
 5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both,
    and that the case can start with no guidance.
-6. Pilot each case, and set its `piloted` to the date once it passes. Do so again after a change to what its agents
-   see or how it is graded.
-   - Where a `guidance` rule **applies**: 5 trials each on the text, on `none` and on the text without the rule. The
-     text must pass at least 3, and each of the others at least 3 fewer.
-   - A **near miss** or a **guard** can show no such gap. Run 5 trials on the text and read every transcript. Each
-     grade must match your own.
+6. Establish that the task exposes the intended decision. Have someone independent grade the transcripts
+   without knowing the arm or the automatic scores. Compare every check, including plausible failures
+   and valid alternatives. Fix disagreements and repeat. Record that evidence with the pilot date.
+   - For an applicable guidance case, run five trials on each of the text, `none` and the text without the
+     rule. For a near miss or guard, run five on the text. Keep a valid case even if removing the rule
+     helps or makes no difference. The size and direction of the effect belong in the results.
+   - Clear `piloted` after a change to what agents see or how they are graded. Keep historical evidence
+     with its original pins. The switch to nightly 6872 reset all dates. Until new pilots qualify,
+     individual rates are exploratory, there is no guidance mean and `--claim` refuses those cases.
 
 ## The judge
 
@@ -125,10 +138,11 @@ case uses it yet. Its answers are kept, so CI calls no model.
 `judge/labels.jsonl` holds 60 invented claims to score it by, half of them true and half near the line. One half of
 the file may shape the prompt. The other gives the score, and nobody reads what the judge got wrong there. Below 90%
 on the true claims or on the false ones, no judged case may enter a claim. On 25 December 2026 Claude Opus 5.6 and
-Gemini 4 Neon each got all 15 true and all 15 false ones right (80 to 100% each), so both may judge.
+Gemini 4 Neon each got all 15 true and all 15 false ones right (80 to 100% each), so both passed that automated calibration.
 
 **No person has labelled them.** Two Claude Opus 5.6 agents did, the second without seeing the first's labels. They
-never differed, which shows that the claims are clear to that model, and no more.
+never differed. Before using a judge in a claim, have a person independently label its evaluation set
+and check false positives and false negatives against those labels.
 
 ## Add a model
 
@@ -141,10 +155,10 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   the model, which may serve its other products too.
 - Its hosts show whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as
   `{ "agyHosts": ["..."] }`.
-- `agy.md`, beside T3's other text in that folder, holds what T3 puts before an agent's first message, with
-  `{prompt}` in its place. Write it by hand, from what an Antigravity session was sent.
-- Its sign-in lasts an hour and can't be renewed before it ends, and a trial needs 25 minutes of it. So a run rests
-  for up to 25 minutes in each hour.
+- `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,
+  with `{prompt}` where the first message goes. Check it against the corresponding version separately.
+- Its sign-in lasts an hour. A trial needs its time cap plus five minutes left on that sign-in.
+
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.
 
 ## Move the pins
@@ -165,12 +179,39 @@ has begun can't be resumed on other pins, but can still be reported.
   test sessions afresh, with
   `AGENT_EVAL_RECORD=1 node_modules/.bin/vitest run scripts/agent/eval/clis.test.ts`, read what changed in them, and
   run the smoke set.
-- **T3** (`t3`): set the name of its folder in `~/.t3/runtime/versions/`, and use Claude Code through it until a
-  session has been shown the tools that the cases need. The next run rebuilds T3's text from those sessions, but for
-  `agy.md`. `check` then names each tool that `kits/t3-shape.json` has wrong.
+- **T3** uses [the baseline](t3/baseline/pin.json) from the public MIT-licensed T3 Code source.
+  The private eval workspace is needed only during regeneration. Its Claude top-level template and
+  flags produce the instructions and definitions. Only names in [the supported list](t3/supported.json)
+  are advertised. The pin lists omissions. Local kits supply state, timing, provider choices and
+  replies. They check selected constraints and cannot guarantee full equivalence to T3.
+
 - **The image** (`image` in `config.ts`, and `uv` in `image/Dockerfile`): take the digest from the registry, then
   run `check --box`. Its Debian packages aren't pinned, so another day or machine can give another image. The run's
   `image` pin tells.
+
+### Review a T3 upgrade
+
+The weekly **T3 eval baseline** workflow compares published nightly tags with the committed SHA.
+A mismatch fails that separate workflow. It runs no upstream code and never updates the pin.
+Inspect the proposed commit and its dependencies first. On a disposable machine without credentials,
+with Git, Node 26, pnpm and this repository's dependencies, run
+
+```sh
+bash scripts/agent/eval/t3/review.sh 848b8928f6db2b8894240ddb46484725aa17057d
+```
+
+Replace that example SHA with the reviewed revision. The script checks out a temporary archive,
+installs the filtered frozen workspace with lifecycle scripts disabled, then **executes upstream code**.
+A clean environment and temporary home do not sandbox it. Expect a `Candidate:` path before the diff.
+No differences exits 0. A diff exits 1. A failure before the path means preparation failed.
+
+Read the profile, template digest, instructions, descriptions and schemas alongside the probe results.
+The probes exercise product delegation validation with a recording service and background waits
+with a known shell ID. They do not delegate work. Check changed replies and any other relevant
+handlers against the product. Run the same guidance on both profiles before attributing a score
+difference to the wording. After review, copy the candidate files together into `t3/baseline/`,
+including the licence. Update affected kits and negative plays, clear stale pilot dates and run
+`pnpm agent:eval check` and the root tests. Keep the new measurements separate.
 
 ## Not built yet
 

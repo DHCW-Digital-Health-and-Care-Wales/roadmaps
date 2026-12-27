@@ -177,5 +177,6 @@ export interface Pull {
 export type Step =
   | { sh: string }
   | { t3: string; args: Json }
+  | { skill: string }
   | { ask: string }
   | { say: string }

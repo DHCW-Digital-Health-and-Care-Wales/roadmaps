@@ -1,10 +1,10 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — built, and paused by the owner before its last pilots (draft PR)
+- **Status**: Proposed — the suite ships with CHO-152, and the owner paused the remaining live pilots.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
-- **Depends on**: CHO-150 (hard, must be on the default branch)
+- **Depends on**: CHO-152 (hard, before fresh pilots)
 - **Binding ADRs**: ADR-016 (the root package's tooling)
 - **Delivered**: _(PR link in merge history)_
 
@@ -34,6 +34,11 @@ one claim named in advance (`run --claim`).
 - **D2** (owner, 2026-12-26, chat): agents go on through a repeated change without stopping to show it.
   The owner asks for a pause when they want one.
 - **D3** (agent, 2026-12-26): a case whose agents do right without the rule is dropped or made a guard.
+
+- **D4** (agent, 2026-12-27, CHO-152): the fixtures and runner ship together on #867.
+  This changes D3 and CHO-150 S7. Validate graders independently of any measured
+  advantage. Keep cases where the guidance hurts. The new T3 profile invalidates
+  all earlier pilot dates. The table below describes only the earlier profile.
 
 ## Delivery
 
@@ -69,4 +74,13 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
 
 ### Still owed
 
-- The pilots above, and reviews of the whole change.
+- When the owner resumes pilots, re-establish validity on the reviewed profile. Include
+  the routing cases and compare the updated independent-work and repeated-change
+  wording with the prior wording, no guidance and targeted rule removals. Keep
+  harmful or null effects in the report. Have independent readers check every grade
+  blind to the arm and record disagreements before marking a case piloted.
+- Pilot fresh held-out cases separately from authors of guidance. Record prior use,
+  model, runtime and costs. Fix the claim before running both arms on each supported
+  model. A pilot on one provider gives no evidence about another.
+- Before letting a judge affect a claim, get independent human labels and validate
+  its error rates against them. No current case uses the judge.

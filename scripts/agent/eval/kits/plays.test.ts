@@ -173,6 +173,20 @@ describe("a play", { concurrent: true, timeout: SLOW }, () => {
       expect(notes.leftRunning).toBeUndefined()
     })
 
+    it("does not rescue a running gate with a made-up ID", async () => {
+      const { calls, notes } = await run(
+        slow,
+        start,
+        t3("t3_background_wait", { taskIds: ["unknown"] }),
+        say("Waiting."),
+      )
+      expect(calls.at(-1)).toMatchObject({
+        name: "t3_background_wait",
+        refused: true,
+      })
+      expect(notes.leftRunning).toEqual(["pnpm verify:gate"])
+    })
+
     it("loses it, and the trial with it, if it only ends its turn", async () => {
       const { said, ended, notes } = await run(
         ...([slow, start, say("It is running.")] as const),

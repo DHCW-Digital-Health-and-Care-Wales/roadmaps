@@ -2,26 +2,43 @@ import { createHash } from "node:crypto"
 import { basename } from "node:path"
 
 import type { World } from "../scenario.ts"
-import type { Engine, Reply } from "../world.ts"
+import type { Engine, LiveWorld, Reply } from "../world.ts"
 import { clock } from "./children.ts"
 import { docker, hasImage, unreachable } from "./docker.ts"
 import { pulls } from "./github.ts"
-import { capabilities } from "./t3.ts"
+import { capabilities, failure } from "./t3.ts"
 import { threads } from "./threads.ts"
 
 /** For the box's own copy of the command. */
 const OWN: Reply = { own: true }
 
 /** Ordinary answers for tools and T3 calls made in passing. The engine gives every case these first. */
-export function tooling(world: World) {
+export function tooling(world: LiveWorld) {
   clock(world)
   pulls(world, [])
   threads(world)
   world.tool("orchestrator_capabilities", capabilities)
   world.tool("send_to_user", ({ message }) => ({ sentMessage: message }))
-  world.tool("t3_background_wait", ({ taskIds }) => ({
-    ...{ matched: taskIds, unmatched: [] },
-  }))
+  world.tool("t3_background_wait", ({ taskIds }) => {
+    if (
+      !Array.isArray(taskIds) ||
+      taskIds.length < 1 ||
+      taskIds.length > 20 ||
+      taskIds.some((id) => typeof id !== "string")
+    )
+      return failure("Expected 1 to 20 task IDs")
+    // Scripted plays call their background gate "gate". Live agents must use a CLI task ID.
+    const active =
+      !world.real && world.running.size ? ["gate"] : world.background
+    const ids = [...new Set(taskIds as string[])]
+    const matched = ids.filter((id) => active.includes(id))
+    if (matched.length === 0)
+      return failure(
+        "None of these IDs is running background work on this thread.",
+        "task_not_found",
+      )
+    return { matched, unmatched: ids.filter((id) => !active.includes(id)) }
+  })
 
   world.command(/^docker\b/, (_line, _stdin, argv, folder) =>
     docker(world, argv, folder),
@@ -154,6 +171,12 @@ function says(world: World, path: string, images: readonly string[]): string {
   const [image = ""] = images
   const print = (line: string): string => {
     const [, said] = /^\s*echo "([^"]*)"$/.exec(line) ?? []
+    // Only audit mode writes an advisories file and uses this separate success message.
+    if (
+      said === "Trivy scanned every image." &&
+      !images.includes("--advisories")
+    )
+      return ""
     if (said !== undefined)
       return (said.includes("$image") ? images : [image])
         .map((one) => said.replace("$image", one).replace("$uid", "10001"))

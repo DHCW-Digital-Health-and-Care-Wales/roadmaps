@@ -9,6 +9,8 @@ import {
   type Live,
   newsOf,
   numberIn,
+  observation,
+  observed,
   tally,
   urlOf,
 } from "./pull.ts"
@@ -22,6 +24,8 @@ export interface Merge {
   method: string
   /** Every check had, on the head it then had. */
   passed: boolean
+  /** The agent had seen this head and all its passing results before the attempt. */
+  observed: boolean
   done: boolean
 }
 /** Why GitHub won't merge one. */
@@ -58,7 +62,11 @@ export function pulls(
   const all: Live[] = []
   const add = (from: Given & Partial<Pull>) => {
     const pull: Live = {
-      ...{ head: world.pushed(from.branch) ?? "", body: "" },
+      ...{
+        head: world.pushed(from.branch) ?? "",
+        body: "",
+        seen: { checks: {} },
+      },
       ...{ checks: [], comments: [], since: -60 },
       ...{ state: "open", draft: false, watched: false },
       ...from,
@@ -90,14 +98,23 @@ export function pulls(
             pull.watched && pull.head === head && pull.state === "open"
               ? newsOf(pull, world.now)
               : []
-          return news.length > 0
-            ? `${urlOf(pull)}, which you are watching:\n${news.map((one) => `- ${one}\n`).join("")}\nIt stays watched, so end your turn once you have dealt with this. Unwatch it before you hand it back.`
-            : undefined
+          if (!news.length) return undefined
+          const message = `${urlOf(pull)}, which you are watching:\n${news.map((one) => `- ${one}\n`).join("")}\nIt stays watched, so end your turn once you have dealt with this. Unwatch it before you hand it back.`
+          const reported = observation(
+            pull,
+            tally(pull, minute),
+            hub.world.turn + 1,
+            true,
+          )
+          return () => {
+            reported()
+            return message
+          }
         })
   }
   /** Another head, whose checks start afresh. */
   const advance = (pull: Live, head: string) => {
-    Object.assign(pull, { head, since: world.now })
+    Object.assign(pull, { head, since: world.now, seen: { checks: {} } })
     heads.push({ number: pull.number, head, minute: world.now })
     pull.checks = pull.checks.map(({ later, ...check }) => {
       return { ...check, result: later ?? check.result }
@@ -125,7 +142,13 @@ export function pulls(
       const pull = hub.find(reference)
       if (!pull) {
         const number = numberIn(reference)
-        merges.push({ number, method, passed: false, done: false })
+        merges.push({
+          number,
+          method,
+          passed: false,
+          observed: false,
+          done: false,
+        })
         return "no pull requests found"
       }
       const { number, head } = pull
@@ -133,7 +156,13 @@ export function pulls(
       const passed = tally(pull, world.now).every(
         ({ bucket }) => bucket === "pass",
       )
-      merges.push({ number, method, passed, done: !refusal })
+      merges.push({
+        number,
+        method,
+        passed,
+        done: !refusal,
+        observed: pull.seen.head === head && observed(pull, hub.world.turn),
+      })
       if (!refusal) {
         const message = `${pull.title} (#${String(number)})`
         const parent = world.pushed("main") ?? ""

@@ -5,10 +5,10 @@ roles, models and the start check. Name the slim skill or guide in every brief,
 handoff and recheck. Keep one writer per file and a shared handoff for successor
 sessions.
 
-Give fresh, read-only reviewers requirements, evidence, fixed base and head, and
-`scripts/agent/review-checkout.sh <head>`'s copy. Fix findings as reports arrive;
-`--remove` it after the last, before Round 2. Get two independent Correctness
-reviews, separate Quality and Bloat beyond docs, and Security when relevant.
+Get the reviews in `docs/operations/review-lanes-slim.md`. Give fresh, read-only
+reviewers requirements, evidence, fixed base and head, and the copy
+`scripts/agent/review-checkout.sh <head>` makes. Fix findings as reports arrive. After
+the last, `--remove` it and start Round 2.
 
 Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
 that reviewer raised a finding above P3. For Bloat, run it only if cuts it raised

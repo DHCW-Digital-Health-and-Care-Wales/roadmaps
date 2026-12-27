@@ -66,7 +66,7 @@ the sorting example. It receives no sign-ins, trial mounts or network access. Th
 observed order and assertions before and after removing the tie-break. This exercises the fixture's
 supported imports and assertions. The check does not run a browser or the full editor suite.
 
-The runner limits individual socket requests to 2 MiB, each direction to 8 MiB per trial and captured
+The runner limits each trial to 64 simultaneous connections, individual socket requests to 2 MiB, each direction to 8 MiB per trial and captured
 command output to 16 MiB. Exceeding these resource limits invalidates the trial. It may clean up
 marked, abandoned trials in its private temporary directory.
 

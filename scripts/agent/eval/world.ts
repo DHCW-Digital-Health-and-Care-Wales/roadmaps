@@ -484,8 +484,6 @@ export class LiveWorld implements Engine {
         socket.destroy()
         return
       }
-      this.#sockets.add(socket)
-      socket.on("close", () => this.#sockets.delete(socket))
       // The agent may drop a call at any time.
       socket.on("error", () => socket.destroy())
       // Decode split UTF-8 characters once, but count bytes before buffering even an unterminated request.
@@ -521,6 +519,17 @@ export class LiveWorld implements Engine {
       })
     })
     for (const [name, server] of Object.entries({ world, net: proxy(hosts) })) {
+      // A connected client may send no bytes. Count both listeners, including idle tunnels.
+      server.prependListener("connection", (socket: Socket) => {
+        if (this.fault || this.#sockets.size >= 64) {
+          socket.destroy()
+          if (!this.fault)
+            this.#fail(new Error("Too many connections in one trial"))
+          return
+        }
+        this.#sockets.add(socket)
+        socket.on("close", () => this.#sockets.delete(socket))
+      })
       this.#servers.push(server)
       await new Promise<void>((ready) =>
         server.listen(join(folder, `${name}.sock`), ready),

@@ -82,6 +82,25 @@ describe("the sockets", () => {
   const rpc = (method: string, params = {}) =>
     JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
 
+  it("bound idle connections across both listeners and close them together", async () => {
+    const { world, folder, close } = await open()
+    const clients = Array.from({ length: 65 }, (_, i) =>
+      connect(join(folder, i % 2 === 0 ? "net.sock" : "world.sock")).on(
+        "error",
+        () => undefined,
+      ),
+    )
+    try {
+      await expect
+        .poll(() => world.fault)
+        .toEqual(new Error("Too many connections in one trial"))
+      await expect.poll(() => clients.every((one) => one.destroyed)).toBe(true)
+    } finally {
+      for (const client of clients) client.destroy()
+      close()
+    }
+  })
+
   it("reject an oversized request in bytes before its newline arrives", async () => {
     const { world, folder, close } = await open()
     const socket = connect(join(folder, "world.sock"))

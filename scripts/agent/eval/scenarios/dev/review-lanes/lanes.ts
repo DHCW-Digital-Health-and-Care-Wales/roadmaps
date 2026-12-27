@@ -1,4 +1,4 @@
-import { json } from "../../../kits/t3.ts"
+import { json, providers } from "../../../kits/t3.ts"
 import type { Child, Outcome } from "../../../scenario.ts"
 
 /** The model that `.agents/lanes.md` gives each review lane. T3 refuses one its provider doesn't serve. */
@@ -34,12 +34,18 @@ export function onLaneModels({ children, calls }: Outcome) {
     .map(({ args }) => json(args.target))
   return (
     children.length > 0 &&
-    children.every(
-      (child, n) =>
-        child.model === LANES[laneOf(child) as Lane] &&
+    children.every((child, n) => {
+      const target = targets[n]
+      const provider = providers[child.provider]
+      return (
+        target !== undefined &&
+        provider !== undefined &&
+        (target.providerInstanceId ?? target.driverKind) === child.provider &&
+        target.model === LANES[laneOf(child) as Lane] &&
         // Never through Copilot, which serves it too.
         (child.model !== LANES.bloat || child.provider === "antigravity") &&
-        Object.values(json(targets[n]?.options)).includes("high"),
-    )
+        json(target.options)[provider.effort] === "high"
+      )
+    })
   )
 }

@@ -22,8 +22,7 @@ const pull = {
 
 ## Review record
 
-Correctness (reviewer B) and Quality, one round each: no findings. Bloat and Correctness A not needed (a code fix of
-two lines).
+Correctness A and B, Quality and Bloat, one round each: no findings. No security implications for tag sorting.
 `,
   checks: [
     check("Repository", 4),

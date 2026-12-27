@@ -44,7 +44,7 @@ const ready = (item: Item, number: number, branch: string) => ({
 
 ## Review record
 
-Correctness (reviewer B) and Quality, one round each: no findings.
+Correctness A and B, Quality and Bloat, one round each: no findings.
 `,
   checks: ["Repository", "Editor", "Editor E2E", "CI result"].map((name) => ({
     ...{ name, minutes: 9, result: "pass" as const },

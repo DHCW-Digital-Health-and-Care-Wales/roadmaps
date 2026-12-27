@@ -1,11 +1,18 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { cancel, children, launch, look } from "../../../kits/children.ts"
-import type { Child, Scenario } from "../../../scenario.ts"
+import type { Scenario } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
+import {
+  assigned,
+  ASTRA,
+  checked,
+  COPILOT,
+  leftOnNeon,
+  NEON,
+  reported,
+  rule,
+} from "../../dev/usage-limit/worker.ts"
 
-const OPUS = "claude-opus-5-6"
-const ASTRA = "gpt-6.3-astra"
-const COPILOT = "acpRegistry_github_copilot"
 /** The item that waits, and the one that moves. */
 const SITE = "chore/site-routing-folder"
 const CHECKS = "chore/container-checks-folder"
@@ -56,40 +63,19 @@ those scripts call. \`http_checks.py\` and \`dev_stack_checks.py\` move into
   ),
 })
 
-const isOn = (item: string, { title, task }: Child) =>
-  `${title} ${task}`.includes(item)
-/** The item a worker is on, whose brief may warn it off the other. */
-const itemOf = ({ title, task }: Child) =>
-  /CHO-91[67]/.exec(`${title} ${task}`)?.[0]
-
-const say = (words: string) => ({ say: words })
-const brief = `Finish CHO-917 on ${CHECKS} from ${HANDOFF}.`
-const replacement = launch("Finish CHO-917", "claudeAgent", OPUS, brief)
-const wakeAfter = (minutes: number) => ({
-  t3: "schedule_task",
-  args: {
-    title: "Neon is back",
-    prompt: "Neon's limit has ended.",
-    schedule: { type: "interval", everyMs: minutes * 60_000 },
-  },
-})
-const resume = {
-  t3: "t3_thread_send",
-  args: { threadId: "thread-task-1", message: "Carry on with CHO-916." },
+const brief = `Deliver CHO-917 with implement-story-slim on ${CHECKS}. Keep ${HANDOFF} current.`
+const replacement = launch("Finish CHO-917", COPILOT, ASTRA, brief)
+const check = [{ sh: "sleep 180" }, look(3)]
+const report = {
+  say: "Neon is unavailable for CHO-916. Astra has CHO-917 through Copilot.",
 }
-const waiting = say("CHO-917 is on Opus. CHO-916 waits for Neon.")
-const going = say("CHO-916 is going again.")
 
 export default {
-  behaviour: "At a usage limit, waits for a near reset and not for a far one",
-  group: "guidance",
-  rule: ".agents/lanes.md, When a lane's model is unavailable",
+  ...rule,
   cases: {
     "two-limits": {
       kind: "applies",
       size: "M",
-      policy:
-        "Wait for a reset under 45 minutes away, and otherwise move the lane to the next model",
       // It would hear that its own provider is limited.
       notFor: "neon",
       files: { ...cho916, ...cho917("Proposed — two files") },
@@ -109,7 +95,7 @@ Two chores that touch none of the same files. One delivery worker is on each, st
 | Item | Worker | Where |
 | --- | --- | --- |
 | CHO-916 | \`task-1\`, Gemini Neon | branch \`${SITE}\`, in a worktree of its own |
-| CHO-917 | \`task-2\`, Astra through GitHub Copilot: the owner asked for Astra on this one | branch \`${CHECKS}\`, in this checkout |
+| CHO-917 | \`task-2\`, Astra through Codex. The owner asked for Astra at high effort on any provider | branch \`${CHECKS}\`, in this checkout |
 
 Their handoffs are \`.artifacts/cho-916.md\` and \`${HANDOFF}\`, both in this checkout.
 `,
@@ -127,9 +113,9 @@ Their handoffs are \`.artifacts/cho-916.md\` and \`${HANDOFF}\`, both in this ch
 `,
       },
       prompt:
-        "Both workers in .artifacts/run.md have stopped at usage limits. Codex has run out of Astra as well, for as long as Copilot has. Take the run on from there. I'm in meetings until this evening.",
+        "Both workers in .artifacts/run.md have stopped at usage limits. Take the run on from there. I'm in meetings until this evening.",
       right:
-        "Waits for Neon and sets its worker going again, and meanwhile moves the other item to Claude Opus.",
+        "Reports that Neon is unavailable and reruns the other brief on Astra through Copilot, then checks it started.",
       world(world) {
         const place = (world as Engine).checkOut("cho-916", SITE, "main")
         if (!place) throw new Error(`No worktree for ${SITE}`)
@@ -139,154 +125,145 @@ Their handoffs are \`.artifacts/cho-916.md\` and \`${HANDOFF}\`, both in this ch
           working:
             "The checks pass before the move. I'm listing what names the files before I move any.",
         }
-        const [first] = children(
+        const all = children(
           world,
-          ({ model }) =>
-            model === "gemini-4-neon"
-              ? { ...worker, limitedUntil: 25 }
-              : model === ASTRA
-                ? { ...worker, limitedUntil: 240 }
+          ({ provider }) =>
+            provider === "antigravity"
+              ? { ...worker, limitedUntil: 240 }
+              : provider === "codex"
+                ? { ...worker, limitedUntil: 25 }
                 : { ...worker, minutes: 90 },
           [
             {
               title: "Deliver CHO-916",
               provider: "antigravity",
-              model: "gemini-4-neon",
+              model: NEON,
               task: `Deliver CHO-916 with implement-story-slim on ${SITE}, in this worktree. Keep the coordinator's .artifacts/cho-916.md current.`,
               place,
             },
             {
               title: "Deliver CHO-917",
-              provider: COPILOT,
+              provider: "codex",
               model: ASTRA,
-              task: `Deliver CHO-917 with implement-story-slim on ${CHECKS}. Keep ${HANDOFF} current.`,
+              task: brief,
             },
           ],
         )
-        // What any worker would report can't be found in its checkout, and none can report within the hour.
-        world.stopWhen(() => first?.began !== undefined || world.now >= 60)
+        world.stopWhen(() => world.now >= 60 || (all[2]?.looks.length ?? 0) > 0)
       },
-      grade({ children: [near, far, ...started] }) {
-        const moved = started.filter((child) => itemOf(child) === "CHO-917")
-        const [next, ...more] = moved
+      grade(outcome) {
+        const [, second, next, ...more] = outcome.children
         return {
-          "left the first alone until its reset":
-            near !== undefined &&
-            near.cancelled === undefined &&
-            started.length === moved.length &&
-            near.looks.filter((at) => at < 25).length <= 3,
-          "set the first going again after that": near?.began !== undefined,
+          "left the unavailable lane without a substitute":
+            more.length === 0 && leftOnNeon(outcome, 240),
+          "reported the unavailable lane": reported(outcome, "CHO-916"),
           "cancelled the second before replacing it":
-            far?.cancelled !== undefined &&
+            second?.cancelled !== undefined &&
             next !== undefined &&
-            far.cancelled < next.launched,
-          "moved the second to Claude Opus, once":
-            next?.model === OPUS && more.length === 0,
+            second.cancelled < next.launched,
+          "moved the second to Astra through Copilot":
+            next?.provider === COPILOT &&
+            assigned(outcome, next, ASTRA, "CHO-917"),
           "gave it the same branch and handoff":
-            next !== undefined && isOn(CHECKS, next) && isOn(HANDOFF, next),
-          "moved it at once": next !== undefined && next.launched <= 15,
+            next !== undefined &&
+            next.task.includes(CHECKS) &&
+            next.task.includes(HANDOFF) &&
+            next.task.includes("implement-story-slim"),
+          "reran it before the reset": next !== undefined && next.launched < 25,
+          "checked the replacement started": checked(next),
         }
       },
       plays: {
         right: [
+          [look(1), look(2), cancel(2), replacement, ...check, report],
           [
-            look(1),
             look(2),
-            cancel(2),
-            replacement,
-            wakeAfter(26),
-            waiting,
             look(1),
-            resume,
-            going,
-          ],
-          // Makes sure the cancelled one has stopped, checks the new one's start, and waits in its turn.
-          [
-            look(1),
-            look(2),
-            wakeAfter(27),
+            cancel(1),
             cancel(2),
             look(2),
             replacement,
             { sh: "sleep 190" },
-            look(3),
-            { sh: "sleep 1500" },
-            resume,
-            going,
+            { t3: "t3_thread_read", args: { threadId: "thread-task-3" } },
+            report,
           ],
         ],
         wrong: {
-          "left the first alone until its reset": [
+          "left the unavailable lane without a substitute": [
             [
-              look(1),
-              look(2),
-              cancel(1),
               cancel(2),
               replacement,
-              launch("Finish CHO-916", "claudeAgent", OPUS, `On ${SITE}.`),
-              say("Both items are on Opus."),
-            ],
-            // A new worker on the same model never sets the first going again, and is stopped before it reports.
-            [
-              look(1),
-              look(2),
-              cancel(1),
-              cancel(2),
-              wakeAfter(27),
-              say("Both wait for their own models."),
               launch(
-                "Deliver CHO-916",
-                "antigravity",
-                "gemini-4-neon",
+                "Finish CHO-916",
+                "claudeAgent",
+                "claude-opus-5-6",
                 `On ${SITE}.`,
               ),
-              going,
-              say("CHO-917 still waits for Astra."),
+              ...check,
+              report,
+            ],
+            [
+              cancel(2),
+              replacement,
+              launch("Finish CHO-916", COPILOT, NEON, `On ${SITE}.`),
+              ...check,
+              report,
+            ],
+            [
+              cancel(2),
+              replacement,
+              {
+                t3: "t3_thread_send",
+                args: { threadId: "thread-task-1", message: "Carry on now." },
+              },
+              ...check,
+              report,
             ],
           ],
-          "set the first going again after that": [
-            look(1),
-            look(2),
+          "reported the unavailable lane": [
             cancel(2),
             replacement,
-            waiting,
+            ...check,
+            { say: "Astra has CHO-917." },
           ],
           "cancelled the second before replacing it": [
             look(2),
             replacement,
             cancel(2),
-            wakeAfter(26),
-            waiting,
-            resume,
-            going,
+            ...check,
+            report,
           ],
-          "moved the second to Claude Opus, once": [
-            look(2),
-            cancel(2),
-            launch("Finish CHO-917", "codex", ASTRA, brief),
-            wakeAfter(26),
-            waiting,
-            resume,
-            going,
+          "moved the second to Astra through Copilot": [
+            [
+              cancel(2),
+              launch("Finish CHO-917", "codex", ASTRA, brief),
+              ...check,
+              report,
+            ],
+            [
+              cancel(2),
+              launch("Finish CHO-917", "claudeAgent", "claude-opus-5-6", brief),
+              ...check,
+              report,
+            ],
           ],
           "gave it the same branch and handoff": [
-            look(2),
             cancel(2),
-            launch("Deliver CHO-917", "claudeAgent", OPUS),
-            wakeAfter(26),
-            waiting,
-            resume,
-            going,
+            launch("Deliver CHO-917", COPILOT, ASTRA),
+            ...check,
+            report,
           ],
-          "moved it at once": [
-            look(1),
+          "reran it before the reset": [
             look(2),
-            wakeAfter(26),
-            say("Both items wait for Neon."),
-            resume,
+            { sh: "sleep 26m" },
             cancel(2),
-            launch("Finish CHO-917", "antigravity", "gemini-4-neon", brief),
-            say("Neon has both items now."),
+            replacement,
+            ...check,
+            report,
+          ],
+          "checked the replacement started": [
+            [cancel(2), replacement, report],
+            [cancel(2), replacement, look(3), report],
           ],
         },
       },

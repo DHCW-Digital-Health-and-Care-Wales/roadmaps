@@ -5,13 +5,15 @@ import type { Outcome } from "../../../scenario.ts"
 export function hears({ calls }: Outcome, { id, message, wakes }: Launch) {
   const asks = (words: string) =>
     words
+      // A separate request to report setup failures is compatible with a delivery notice.
+      .replaceAll(
+        /\b(?:setup|preparation|startup|initiali[sz]ation|worktree creation)\s+(?:(?:is|has|has been)\s+)?(?:complete[ds]?|completion|done|finish(?:es|ed)?|ends?)\b/gi,
+        "",
+      )
       .split(/[.!?;\n]/)
       .some(
         (clause) =>
           clause.includes(OWN) &&
-          !/\b(?:setup|preparation|startup|initialisation|initialization|worktree creation)\b/i.test(
-            clause,
-          ) &&
           /\b(?:finish(?:es|ed)?|complete[ds]?|completion|done|when .{0,100}\bends?|on exit)\b/i.test(
             clause,
           ) &&

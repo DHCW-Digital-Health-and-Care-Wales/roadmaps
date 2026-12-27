@@ -24,7 +24,8 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 (owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
-once `STY-188` has landed.
+once `STY-188` has landed. The comparison half's designs, trade-offs and open decisions are in
+[Comparing two versions](../../analysis/compare-versions-ux-analysis.md) (25 December 2026).
 
 ## Rough shape of the work
 

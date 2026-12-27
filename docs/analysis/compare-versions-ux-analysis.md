@@ -1,0 +1,142 @@
+# Comparing two versions of a roadmap — UX analysis
+
+**25 December 2026 · Pass 1 · Awaiting the owner's choice · Base `74859e47c`**
+
+[Open the 30 working designs](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
+Each works at 1280 and 375 px, in light and dark, on any two of the eight sample
+versions. Shortlist designs with the star; **Copy** gives their numbers and names.
+
+**What changed between any two saved versions of a roadmap?** This covers the comparison
+half of [STY-192](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md):
+showing the differences, and choosing the two versions. Browsing who changed what in every
+save is the other half. Designs 23–25 only explore it.
+
+## Readers and what they ask
+
+- **Carys**, a [Product Lead](../backlog/personas/product-lead.md), is about to publish:
+  "What will the public see that they don't see now?" She needs the exact words.
+- **Huw**, a [Viewer](../backlog/personas/viewer.md), is on his phone before a meeting:
+  "What has moved since the last one?" He needs the gist in under a minute.
+- **Gareth**, a [Tenant Admin](../backlog/personas/tenant-admin.md), is checking a
+  colleague's work: "Did anything get dropped, and is it all accounted for?"
+
+## What was tried
+
+The history extends the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md)
+with four later saves, up to 18 March 2027. Every design was opened, and every control
+pressed, on four comparisons at both sizes:
+
+| Comparison                | What it tests                                                 |
+| ------------------------- | ------------------------------------------------------------- |
+| Published to latest draft | The usual case: 8 of 12 items changed, and one product detail |
+| A small tidy-up           | Two reworded items among nine: is the change easy to find?    |
+| Typos and a new order     | Changes that are hard to see: an apostrophe and a reordering  |
+| Since the beginning       | Five months of work, where most of the roadmap is different   |
+
+## What every design shares
+
+- It opens in the framed paper of a saved version
+  ([settled design](snapshots-and-publication-ux-analysis.md#settled-design)), headed
+  **Compare versions**, with both dates, who saved each and why.
+- The older version is always **From** and the newer **To**, whichever was chosen first.
+- An item is matched by its ID, so a renamed item is one change, not a removal and an
+  addition.
+- There are five kinds of change: added, removed, moved, edited and reordered. A move says
+  what it means: delivered, brought forward, pushed back, stopped or restarted.
+- Colour is never the only sign. Removed words are struck through and added words
+  underlined, and each kind of change has a word and an icon.
+- An edit to three words or fewer of a description is called a small wording change.
+
+## How they compare
+
+"Screens" is how far the comparison runs below its heading, in screenfuls, for the small
+tidy-up and then the usual case. Lower means less scrolling to be sure nothing was missed.
+
+| Design                   | Phone     | Desktop   | Best at                                  | Falls short                                              |
+| ------------------------ | --------- | --------- | ---------------------------------------- | -------------------------------------------------------- |
+| 1 Side by side           | 4.5 → 7.2 | 4.1 → 8.3 | Reading old and new wording whole        | The longest; a phone shows one version at a time         |
+| 2 Marked-up page         | 4.5 → 6.6 | 2.9 → 3.7 | Seeing words change where they sit       | A small edit hides among unchanged items                 |
+| 3 Notes in the margin    | 2.6 → 3.4 | 2.7 → 5.0 | A clean read of the newer version        | Notes grow longer than the items they describe           |
+| 4 List of changes        | 1.1 → 3.5 | 0.7 → 2.4 | Working through changes by kind          | Loses where each item sits on the roadmap                |
+| 5 Before and after table | 2.4 → 4.2 | 0.9 → 1.5 | Checking every item in order             | Cramped wording                                          |
+| 6 Ghosts and trails      | 1.8 → 3.4 | 0.8 → 1.5 | Where one item came from                 | Trails tangle when many items move; none on a phone      |
+| 7 Where items went       | 1.7 → 2.5 | 1.2 → 1.8 | The overall flow between placements      | Says little about wording                                |
+| 8 Progress tracks        | 1.8 → 3.1 | 1.1 → 1.9 | Momentum: what moved closer or further   | Wording is a step away                                   |
+| 9 Spot the difference    | 2.8 → 4.4 | 1.0 → 1.6 | Seeing both whole roadmaps at once       | Stacks on a phone, which loses the point                 |
+| 10 How much changed      | 1.3 → 1.7 | 0.6 → 0.7 | The busiest spots at a glance            | "Large" and "small" are our judgement, not the reader's  |
+| 11 Folded page           | 1.7 → 4.5 | 1.2 → 3.5 | Skipping what is the same, in real order | Long when most items changed                             |
+| 12 Tracing paper         | 4.7 → 9.7 | 4.0 → 8.1 | Tiny edits to one card                   | Half-lines stop matching once wording wraps differently  |
+| 13 Hold to peek          | 4.7 → 6.4 | 3.0 → 4.0 | Noticing movement, as the eye does       | Relies on memory, and on holding a key                   |
+| 14 Flip a card           | 4.7 → 7.4 | 3.1 → 4.2 | One item at a time, playfully            | Never shows both sides together                          |
+| 15 One change at a time  | 1.8 → 1.7 | 0.9 → 0.9 | Presenting to a group; missing nothing   | Slow for a quick look                                    |
+| 16 Briefing note         | 0.5 → 1.0 | 0.4 → 0.5 | The gist, fastest of all; easy to share  | Exact words are a step away                              |
+| 17 Ask a question        | 1.7 → 1.2 | 0.9 → 0.9 | Answering one question                   | You must know what to ask                                |
+| 18 Who it affects        | 1.5 → 4.8 | 0.8 → 3.6 | Updating one health board                | Most items are for All Wales, so the lists repeat        |
+| 19 Then and now          | 1.7 → 6.6 | 1.2 → 4.7 | Plain statements, no layout to decode    | Long                                                     |
+| 20 Front page            | 1.0 → 3.0 | 0.5 → 1.2 | What matters most, by size               | We choose the headline; that can feel like spin          |
+| 21 Departures board      | 1.4 → 2.2 | 0.9 → 1.3 | Scanning timing                          | "Delayed" and "Cancelled" are strong words for a roadmap |
+| 22 Balance sheet         | 2.0 → 3.7 | 1.5 → 2.6 | Proving nothing was lost                 | Dry, and little use for wording                          |
+| 23 Lifelines             | 2.1 → 2.5 | 1.5 → 1.8 | An item's whole life, stops and restarts | Needs every version in between                           |
+| 24 One item's story      | 2.8 → 2.7 | 1.9 → 1.9 | Who changed this item, when and why      | One item only; needs every version in between            |
+| 25 Play it back          | 1.8 → 1.9 | 0.8 → 0.9 | Telling the story in a meeting           | Slow, and easy to look away from                         |
+| 30 The three together    | 2.1 → 5.3 | 1.5 → 3.9 | The gist, then the place, then the words | More on the page than any one idea                       |
+
+Designs 26–29 choose the two versions, and each shows a simple result:
+
+| Design                   | Best at                                             | Falls short                                                   |
+| ------------------------ | --------------------------------------------------- | ------------------------------------------------------------- |
+| 26 Two pins              | Any two versions, seen in the list they come from   | Two columns of buttons to learn                               |
+| 27 Compare with…         | The common cases in one press, from the page itself | You open one of the two versions first                        |
+| 28 Drag along a timeline | Seeing how long a version was public                | Fiddly when saves are close together; needs publication dates |
+| 29 Say it in words       | Asking without knowing any dates                    | Always counts back from the newer version                     |
+
+**What the comparison shows.** People ask three things, in this order: what happened, where,
+and in which words. Each familiar design answers the last question well and the first
+badly. The shortest designs do the reverse. No single idea answers all three.
+
+## Recommendation
+
+Build **30 · The three together**, reached from **27 · Compare with…**.
+
+1. The briefing note (16) opens the page, so Huw can stop reading there.
+2. The folded roadmap (11) follows, with changed words marked in place, for Carys. Item
+   names in the note jump to it.
+3. **Before and after** (1) is one switch away, for anyone who finds marked-up text hard
+   to read. On a phone it flips between the two dates and keeps your place.
+
+**Compare with…** goes on every saved version's page. It offers the version before, what
+the public sees now and the latest draft, then every other version. That reaches any two
+versions without a new screen to learn.
+
+Keep **24 · One item's story** for the second half of STY-192. It answers "who changed
+this, and why?", which no comparison of two versions can.
+
+## What the system supports
+
+| Need                                         | Today                                                                                                                                                                                                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any two versions, compared                   | Supported. `GET …/snapshots` lists them and `GET …/snapshots/{snapshotId}` reads each, for every member of the organisation. The editor can compare the two itself, so the recommended design needs **no API change**.                                     |
+| Names of tags, organisations and lists       | **Gap.** A saved version is returned with today's names (ADR-015 _Publication_, Option 2). Renaming a tag therefore never shows as a change, and an old version shows the new name. Historical names need the `lists_revision` reading planned in STY-192. |
+| Every save in between (23–25)                | **Gap.** Possible by reading each version one by one, which is slow for a long history. Better as a new history read over `change_summaries`.                                                                                                              |
+| When each version was public (28)            | **Gap.** The API returns only the last publication time. Publication periods are STY-192 D2.                                                                                                                                                               |
+| An item removed, then added back with its ID | Reads as one item (ADR-015's accepted residual). Rare.                                                                                                                                                                                                     |
+| Edits you have not saved to the shared draft | Not covered: only saved versions are compared.                                                                                                                                                                                                             |
+
+Welsh wording is not written. The note's sentences (16) need care there, because they are
+assembled from parts and Welsh mutates words after some of them.
+
+## Not tested
+
+- Nobody but the designer has used these. Watching two or three Product Leads and a Viewer
+  try **30** on their own roadmap would test the order of the three questions.
+- **Listen** in 16, swiping in 15 and dragging in 12 and 28 were not tried on a real phone.
+- No screen reader or high-contrast mode was used.
+
+## Decisions needed
+
+| #   | Question                                           | Options                                                                                                                   | Recommended |
+| --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | How should a comparison look?                      | **a** The three together (30) · **b** Folded page alone (11) · **c** Side by side (1) · **d** another, or a different mix | **a**       |
+| 2   | How do you choose the two versions?                | **a** Compare with… (27) · **b** Two pins in Version history (26) · **c** Both                                            | **a**       |
+| 3   | Can it ship before old tag and organisation names? | **a** Yes, using today's names, and say so on the page · **b** No, build the historical names first                       | **a**       |
+| 4   | Which idea do we keep for the history half?        | **a** One item's story (24) · **b** Lifelines (23) · **c** Play it back (25) · **d** None yet                             | **a**       |

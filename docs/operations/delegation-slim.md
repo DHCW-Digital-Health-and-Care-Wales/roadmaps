@@ -1,13 +1,14 @@
 # Delegate work and independent reviews
 
 Give each worker an outcome, context and scope. Use `.agents/lanes.md` for
-roles, models and the start check. Name the slim skill or guide in every brief and
-handoff, including rechecks. Keep one writer per file and a shared handoff for
-successor sessions.
+roles, models and the start check. Name the slim skill or guide in every brief,
+handoff and recheck. Keep one writer per file and a shared handoff for successor
+sessions.
 
-Give fresh, read-only reviewers the requirements, evidence and same fixed base
-and head. Keep the checkout stable. Get two independent Correctness reviews.
-Beyond docs, add separate Quality and Bloat reviews. Add Security when relevant.
+Give fresh, read-only reviewers requirements, evidence, fixed base and head, and
+`scripts/agent/review-checkout.sh <head>`'s copy. Fix findings as reports arrive;
+`--remove` it after the last, before Round 2. Get two independent Correctness
+reviews, separate Quality and Bloat beyond docs, and Security when relevant.
 
 Cap each reviewer at **two rounds**. Run Round 2 (one fresh recheck) only if
 that reviewer raised a finding above P3. For Bloat, run it only if cuts it raised
@@ -17,12 +18,12 @@ If a fix changes runtime behaviour, add **one final fresh pass** over the whole
 diff in the owning lane, plus Security if a security control changed. Allow
 one recheck per pass on the same terms.
 
-After the cap, triage remaining findings on the evidence, with no more review than that
-final pass. Fix a P1 that is in scope and easy to undo, and bring me any other. Fix a
-lesser finding only if that is cheap and local; otherwise decline it with a reason.
+After the cap, triage remaining findings on the evidence, with no review past that
+final pass. Fix an in-scope, easy-to-undo P1 and bring me any other; fix a lesser
+finding only if cheap and local, else decline with a reason.
 
 A failed review or an unread part of the diff is not a pass: give it to a fresh
-reviewer in the same round. If none can take it, make the PR a draft.
+reviewer in the same round. If none can, make the PR a draft.
 
 When you're woken without a result, read the status of every worker you still wait
 for before ending the turn, and message any that stopped short to continue. One waiting

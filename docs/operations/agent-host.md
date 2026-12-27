@@ -39,26 +39,24 @@ apt-config dump \
   ```
 
 - **Automatic reboots are on (`"true"`):** check `Automatic-Reboot-Time`. When unset, it
-  defaults to `"now"`, which reboots as soon as an upgrade finishes. Pin it to a quiet
-  hour (24-hour local time) in a drop-in file so system updates don't conflict with it:
-
-  ```sh
-  echo 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' | sudo tee /etc/apt/apt.conf.d/99agent-host
-  ```
-
-  Pick an hour outside your usual unattended runs, or time long runs to miss it.
-
+  defaults to `"now"`, which reboots as soon as an upgrade finishes. Pick a quiet hour
+  (24-hour local time) outside your usual unattended runs, or time long runs to miss it.
 - **Automatic reboots are off (`"false"` or unset, the Ubuntu/Debian default):** the
-  machine won't reboot itself. Either enable them with a quiet window in one write—then
-  rerun the `apt-config dump` command above to confirm both keys appear—or check for
-  pending reboots regularly and reboot between sessions:
+  machine won't reboot itself. Either enable them with a quiet window below, or check for
+  pending reboots regularly and reboot between sessions.
 
-  ```sh
-  printf '%s\n' \
-    'Unattended-Upgrade::Automatic-Reboot "true";' \
-    'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' \
-    | sudo tee /etc/apt/apt.conf.d/99agent-host
-  ```
+To enable automatic reboots at a quiet hour—or change the hour later—write both settings
+together in a drop-in file so system updates don't conflict with it and rewriting the file
+never drops `Automatic-Reboot`:
+
+```sh
+printf '%s\n' \
+  'Unattended-Upgrade::Automatic-Reboot "true";' \
+  'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' \
+  | sudo tee /etc/apt/apt.conf.d/99agent-host
+```
+
+Rerun the `apt-config dump` command above to confirm all three lines appear.
 
 Before starting a long unattended run, check whether a reboot is already waiting:
 

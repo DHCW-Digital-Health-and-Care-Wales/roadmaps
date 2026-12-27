@@ -147,19 +147,31 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   )
   const busy = new Set<Job>()
 
-  // Look again from the start whenever a worker is free. A sign-in may have changed
-  // while it worked. A retry time only says how long to wait when nothing fits.
-  async function scan() {
-    let next = Infinity
-    // A later case cannot take the same sign-in ahead of an earlier one that
-    // needs no more time. Check that CLI again from the front on the next scan.
-    const blocked = new Map<string, number>()
+  // The scan ends with the first trial that fits. A deferral rules out later
+  // cases on that CLI needing at least as long, for this scan alone.
+  function* candidates() {
+    const blocked = new Map<string, Job>()
+    let last: string | undefined
     for (const job of left) {
-      if (signal.aborted) break
       if (busy.has(job)) continue
       const { cli } = models[job.arm.model]
-      const minutes = limit(job.scenario)
-      if (minutes >= (blocked.get(cli) ?? Infinity)) continue
+      const earlier = blocked.get(cli)
+      if (earlier && limit(job.scenario) >= limit(earlier.scenario)) continue
+      // Another CLI's probe may have taken long enough for the earlier case
+      // to fit. Check it again before trying the shorter case.
+      if (earlier && last !== cli) yield earlier
+      yield job
+      last = cli
+      blocked.set(cli, job)
+    }
+  }
+
+  // A retry time only says how long to wait when nothing fits.
+  async function scan() {
+    let next = Infinity
+    for (const job of candidates()) {
+      if (signal.aborted) break
+      if (!left.has(job) || busy.has(job)) continue
       if (busy.size >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2)
         return Math.min(next, Date.now() + MINUTE / 6)
       busy.add(job)
@@ -170,7 +182,6 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         if (left.size === 0) stop.abort()
         return 0
       }
-      blocked.set(cli, minutes)
       next = Math.min(next, retry)
     }
     return next

@@ -89,8 +89,9 @@ vi.mock(import("./catalogue.ts"), () => {
     rule: "",
     cases: {
       one: about,
-      two: { ...about, size: "L" },
+      two: { ...about, size: "L", prompt: "Probing" },
       three: { ...about, prompt: "Third" },
+      four: { ...about, size: "L" },
     },
   }
   const found = { behaviour: "sorting", folder: "sorting", scenario }
@@ -337,9 +338,13 @@ describe("a run", () => {
     expect(attempts().map(({ arm }) => arm)).toEqual(["b", "a", "b"])
   })
 
-  it.each([false, true])(
-    "starts earlier short cases first when probes overlap (Opus defers: %s)",
-    async (opusDefers) => {
+  it.each([
+    { earlier: "one", opusDefers: false },
+    { earlier: "one", opusDefers: true },
+    { earlier: "four", opusDefers: true },
+  ])(
+    "keeps case $earlier first when probes overlap (Opus defers: $opusDefers)",
+    async ({ earlier, opusDefers }) => {
       const plan: Run = {
         ...run,
         arms: run.arms.map((arm) => ({
@@ -348,7 +353,7 @@ describe("a run", () => {
         })),
         batches: [
           { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 1 },
-          { arms: ["a"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+          { arms: ["a"], cases: [{ ...sorting, case: earlier }], trials: 1 },
           { arms: ["b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
           { arms: ["a"], cases: [{ ...sorting, case: "three" }], trials: 1 },
         ],
@@ -371,7 +376,7 @@ describe("a run", () => {
             deferOpus = false
             return { retryAt: ready }
           }
-        } else if (scenario.size === "L") {
+        } else if (scenario.prompt === "Probing") {
           await started
           probing = false
           if (!opusDefers && Date.now() < ready) return { retryAt: ready }

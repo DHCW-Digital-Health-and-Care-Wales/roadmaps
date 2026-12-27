@@ -24,8 +24,8 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 (owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
-once `STY-188` has landed. The comparison half's designs, trade-offs and open decisions are in
-[Comparing two versions](../../analysis/compare-versions-ux-analysis.md) (25 December 2026).
+once `STY-188` has landed. The comparison half's design is settled (D6–D8;
+[Comparing two versions](../../analysis/compare-versions-ux-analysis.md#settled-design)).
 
 ## Rough shape of the work
 
@@ -78,3 +78,15 @@ _Not acceptance criteria._
   by field, parsing `retired_at` as a `timestamptz` instant, `'removed'` meaning absent),
   rendering any unresolvable historical entry as a safe placeholder rather than falling
   back to live lists or failing `409`.
+- **D6** (owner, 2026-12-27, comparison UX Q1 #a, with changes): compare two versions with
+  **30 · The three together**: a briefing, then the roadmap marked up with what is the
+  same folded away, and a switch to before and after. The count of changes has ordinary
+  text weight. The whole briefing is folded away, showing its first line, with an action
+  to show it in full. Previous and next change buttons jump to the start of that change
+  and stay in the sticky header when scrolled down.
+- **D7** (owner, 2026-12-27, comparison UX Q2 #a): choose the two versions with **Compare
+  with…** on any saved version's page (27).
+- **D8** (owner, 2026-12-27, comparison UX Q3 #a): the comparison can ship before D5's
+  historical names, using today's tag and organisation names and saying so on the page.
+- **D9** (owner, 2026-12-27, comparison UX Q4 #a): keep **One item's story** (24) for the
+  "who changed what" half, which needs its own API read.

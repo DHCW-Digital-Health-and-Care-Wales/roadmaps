@@ -1,15 +1,41 @@
 # Comparing two versions of a roadmap — UX analysis
 
-**25 December 2026 · Pass 1 · Awaiting the owner's choice · Base `74859e47c`**
+**25–27 December 2026 · Pass 2 · Design settled · Base `c2a79a0d9`**
 
-[Open the 30 working designs](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
-Each works at 1280 and 375 px, in light and dark, on any two of the eight sample
-versions. Shortlist designs with the star; **Copy** gives their numbers and names.
+[Open the chosen design](compare-versions-ux-analysis/compare-versions-chosen-design.html),
+or [the 30 designs it came from](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
+Both work at 1280 and 375 px, in light and dark, on any two of the eight sample versions.
 
 **What changed between any two saved versions of a roadmap?** This covers the comparison
-half of [STY-192](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md):
+half of STY-192:
 showing the differences, and choosing the two versions. Browsing who changed what in every
 save is the other half. Designs 23–25 only explore it.
+
+## Settled design
+
+The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 30
+(STY-192 D6–D9).
+
+- **Compare with…** joins **History** and **Publish this version** on every saved
+  version's page. Its menu offers the version before, what the public sees now and the
+  latest draft, then every other version. **Stop comparing** goes back to that page.
+- The comparison uses the saved version's framed paper, headed **Compare versions**, with
+  both dates, who saved each and why.
+- The briefing is folded to its first line, the count of changes, in ordinary text weight.
+  **Show full briefing** opens the rest; an item's name there jumps to it.
+- A line says that tags and organisations show today's names.
+- **Marked up** folds away what is the same. **Before and after** shows both versions side
+  by side, or one date at a time on a phone. Switching keeps the reader at the same change.
+- **Previous change** and **Next change** go to the start of a change, outline it and say
+  "Change 3 of 9". They follow the page's order and stop at either end. The product details
+  count as one change.
+- Those buttons and the view switch stay in the pinned header, under **Back to shared
+  draft** and **Copy link**. The header pins as soon as its slim form fits: waiting until
+  it has scrolled away, as the saved version's does, would hide the buttons for a moment.
+- Each change has one row and one number in both views. Where a moved item landed, the
+  older side shows its older wording, marked "Was in Next".
+- Later, with an API read of its own, **History** on an item opens its story (24) in a
+  side panel: each save that touched it, by whom and why.
 
 ## Readers and what they ask
 
@@ -134,9 +160,23 @@ assembled from parts and Welsh mutates words after some of them.
 
 ## Decisions needed
 
-| #   | Question                                           | Options                                                                                                                   | Recommended |
-| --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1   | How should a comparison look?                      | **a** The three together (30) · **b** Folded page alone (11) · **c** Side by side (1) · **d** another, or a different mix | **a**       |
-| 2   | How do you choose the two versions?                | **a** Compare with… (27) · **b** Two pins in Version history (26) · **c** Both                                            | **a**       |
-| 3   | Can it ship before old tag and organisation names? | **a** Yes, using today's names, and say so on the page · **b** No, build the historical names first                       | **a**       |
-| 4   | Which idea do we keep for the history half?        | **a** One item's story (24) · **b** Lifelines (23) · **c** Play it back (25) · **d** None yet                             | **a**       |
+None are open. The owner answered all four on 27 December 2026:
+
+| #   | Question                                           | Options                                                                                                                   | Chosen              |
+| --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1   | How should a comparison look?                      | **a** The three together (30) · **b** Folded page alone (11) · **c** Side by side (1) · **d** another, or a different mix | **a**, with changes |
+| 2   | How do you choose the two versions?                | **a** Compare with… (27) · **b** Two pins in Version history (26) · **c** Both                                            | **a**               |
+| 3   | Can it ship before old tag and organisation names? | **a** Yes, using today's names, and say so on the page · **b** No, build the historical names first                       | **a**               |
+| 4   | Which idea do we keep for the history half?        | **a** One item's story (24) · **b** Lifelines (23) · **c** Play it back (25) · **d** None yet                             | **a**               |
+
+## Outcome
+
+STY-192 D6–D9 record the answers and the owner's changes to 30: the count of changes in
+ordinary weight, the briefing folded to its first line, and buttons to the previous and
+next change that stay in the pinned header.
+
+Pass 2 put them together in one design and tried it on seven comparisons at 1280, 1024,
+375 and 320 px, stepping through every change in both views and both directions. That
+trial led to three details the owner has not yet reviewed: the header pins sooner than the
+saved version's, a moved item's older wording shows where it landed, and item history is
+offered from a comparison only. _Not tested_ above still applies.

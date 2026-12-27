@@ -1,31 +1,54 @@
-# Set up a machine that runs agents
+# Run and maintain an agent host
 
-How to keep a machine of your own fit for coding agents that work for hours without
-anyone watching. The commands are for Ubuntu or Debian. Go through the page when you set
-the machine up, and again when agents slow down or fail in ways the code doesn't explain.
+How to keep an Ubuntu or Debian machine fit for coding agents that work for hours without
+anyone watching. Install the workspace's tools from [machine setup](machine-setup.md)
+first, then go through this page—and revisit it when agents slow down or fail in ways the
+code doesn't explain.
 
-An agent can run the checks, which only read. Run the fixes yourself: they change your
-machine.
+An agent can run the read-only checks. Run the fixes yourself: they change the machine. If
+the agents run under an unprivileged account with
+[rootless Docker](machine-setup.md#docker), run the `sudo` commands from an administrator
+account and the repository and `docker` commands as the agent account so they reach its
+daemon, slot registry and worktrees.
 
-## Reboot when you choose
+## Schedule security reboots
 
-Unattended upgrades can be set to reboot the machine at a fixed time, which kills every
-agent run in progress. Check the setting:
+Some security updates, such as a new kernel or core library, protect the machine only
+after a reboot. Turning automatic reboots off avoids interrupted runs, but leaves those
+fixes unapplied whenever you forget to reboot. Prefer keeping automatic reboots enabled at
+a predictable quiet hour.
+
+Check the current settings:
 
 ```sh
-apt-config dump Unattended-Upgrade::Automatic-Reboot
+apt-config dump Unattended-Upgrade::Automatic-Reboot Unattended-Upgrade::Automatic-Reboot-Time
 ```
 
-`"false"` or no output means the machine won't reboot itself. Otherwise, keep the security
-updates and turn off only the reboot:
+- **Automatic reboots are on (`"true"`):** check `Automatic-Reboot-Time`. When unset, it
+  defaults to `"now"`, which reboots as soon as an upgrade finishes. Pin it to a quiet
+  hour (24-hour local time) in a drop-in file so system updates don't conflict with it:
+
+  ```sh
+  echo 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' | sudo tee /etc/apt/apt.conf.d/99agent-host
+  ```
+
+  Pick an hour outside your usual unattended runs, or time long runs to miss it.
+
+- **Automatic reboots are off (`"false"` or unset, the Ubuntu/Debian default):** the
+  machine won't reboot itself. Either turn them on with a quiet window—add
+  `Unattended-Upgrade::Automatic-Reboot "true";` alongside `Automatic-Reboot-Time` in
+  `/etc/apt/apt.conf.d/99agent-host`—or check for pending reboots regularly and reboot
+  between sessions.
+
+Before starting a long unattended run, check whether a reboot is already waiting:
 
 ```sh
-echo 'Unattended-Upgrade::Automatic-Reboot "false";' | sudo tee /etc/apt/apt.conf.d/99agent-host
+test -f /run/reboot-required && echo "reboot waiting" || echo "none"
 ```
 
-Some updates, such as a new kernel, protect you only after a reboot. If the file
-`/run/reboot-required` exists, one is waiting: run `sudo systemctl reboot` at the end of
-that day's work, once no agent is running.
+If one is waiting, run `sudo systemctl reboot` before starting the run (once no agent is
+running): security updates take effect straight away, and the run won't be cut short at
+the reboot window.
 
 ## Install what agents expect
 

@@ -1,0 +1,50 @@
+diff --git a/apps/editor/src/i18n/locales/cy.ts b/apps/editor/src/i18n/locales/cy.ts
+index b30ec26fe..c8d5bda24 100644
+--- a/apps/editor/src/i18n/locales/cy.ts
++++ b/apps/editor/src/i18n/locales/cy.ts
+@@ -2067,7 +2067,7 @@ export const cy = {
+     },
+     publishSnapshot: {
+       coLeadDisclosure:
+-        "Mae hyn yn cyhoeddi'r drafft a rennir ar y fersiwn hwn a gadwyd, gan gynnwys unrhyw newidiadau y mae cyd-arweinwyr wedi'u huno neu eu cadw iddo.",
++        "Mae hyn yn cyhoeddi'r drafft a rennir ar y fersiwn hon a gadwyd, gan gynnwys unrhyw newidiadau y mae cyd-arweinwyr wedi'u huno neu eu cadw iddo.",
+       draftMovedAhead:
+         "Cafodd fersiwn mwy diweddar o'r drafft a rennir ei chadw ers hynny. Mae cadarnhau yn cyhoeddi'r fersiwn honno a gadwyd, nid y drafft a rennir mwy diweddar.",
+       privateEditsWarning_zero:
+diff --git a/docs/backlog/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md b/docs/backlog/_archive/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md
+similarity index 75%
+rename from docs/backlog/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md
+rename to docs/backlog/_archive/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md
+index 14a47312a..59c05bdc3 100644
+--- a/docs/backlog/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md
++++ b/docs/backlog/_archive/defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md
+@@ -1,9 +1,9 @@
+ # DEF-073: Welsh publish disclosure uses masculine demonstrative for `fersiwn`
+ 
+-- **Status**: Needs triage — found during STY-229 delivery
++- **Status**: Done — `hon`, as everywhere else in the catalogue
+ - **Severity**: Low — a Welsh reader sees inconsistent grammatical gender for `fersiwn` in the standalone publish dialog
+ - **Area**: Editor (i18n)
+-- **Epic**: [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
++- **Epic**: [EPC-027](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+ - **Depends on**: none
+ - **Binding ADRs**: ADR-008
+ - **Delivered**: _(PR link in merge history)_
+@@ -43,3 +43,17 @@ Verified with `git grep -n "fersiwn hwn" apps/editor/src/i18n/locales/cy.ts`:
+ **And** `catalogue.test.ts` passes.
+ 
+ ## Decisions
++
++- **D1** (owner, 2026-12-22, triage): fix.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                                                    |
++| -------- | -------------------------------------------------------------------------- |
++| S1       | `catalogue.test.ts`, and `git grep "fersiwn hwn"`, which now finds nothing |

@@ -1,0 +1,148 @@
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-content.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-content.tsx
+index d2d553af1..dc3dca649 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-content.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-content.tsx
+@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
+ import { Skeleton } from "@/components/ui/skeleton"
+ import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
+ 
+-import { snapshotTimePrecisions } from "../format-snapshot-time"
++import { snapshotTimePrecisions } from "../snapshots/format-snapshot-time"
+ import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
+ import type { HistoryPanelView } from "./history-panel-view"
+ import { RoadmapsErrorState } from "./roadmaps-error-state"
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+index 71ba9d281..f1824f971 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+@@ -18,7 +18,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
+ import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
+ import { isPlainClick } from "@/lib/plain-click"
+ 
+-import { formatSnapshotTime } from "../format-snapshot-time"
++import { formatSnapshotTime } from "../snapshots/format-snapshot-time"
+ import { JOIN_READ } from "../hooks/roadmap-queries"
+ import { useHistoryPanelPosition } from "../hooks/use-history-panel-position"
+ import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-row.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-row.tsx
+index e485d543d..06e86e031 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-row.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-row.tsx
+@@ -12,11 +12,11 @@ import {
+ import { cn } from "@/lib/utils"
+ 
+ import { formatTimestampDate } from "../format-timestamp-date"
+-import { formatSnapshotAuthor } from "../format-snapshot-author"
++import { formatSnapshotAuthor } from "../snapshots/format-snapshot-author"
+ import {
+   formatSnapshotTime,
+   type SnapshotTimePrecision,
+-} from "../format-snapshot-time"
++} from "../snapshots/format-snapshot-time"
+ import { tenantLinks } from "../navigation/workspace-links"
+ 
+ export interface SnapshotHistoryRowProps {
+diff --git a/apps/editor/src/features/roadmaps/editing/publish-version-dialog.tsx b/apps/editor/src/features/roadmaps/editing/publish-version-dialog.tsx
+index 902097b55..0dba2446c 100644
+--- a/apps/editor/src/features/roadmaps/editing/publish-version-dialog.tsx
++++ b/apps/editor/src/features/roadmaps/editing/publish-version-dialog.tsx
+@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
+ import { ContentText } from "../components/content-text"
+ import { SnapshotSavedLine } from "../components/snapshot-saved-line"
+ import { formatTimestampDate } from "../format-timestamp-date"
+-import { formatSnapshotTime } from "../format-snapshot-time"
++import { formatSnapshotTime } from "../snapshots/format-snapshot-time"
+ import { useWorkspaceLinks } from "../navigation/workspace-links"
+ import { RoadmapScopeContext } from "../roadmap-scope"
+ import { snapshotBannerFacts } from "../snapshot-banner-facts"
+diff --git a/apps/editor/src/features/roadmaps/editing/unpublish-roadmap-dialog.tsx b/apps/editor/src/features/roadmaps/editing/unpublish-roadmap-dialog.tsx
+index d8dc255ec..944d21163 100644
+--- a/apps/editor/src/features/roadmaps/editing/unpublish-roadmap-dialog.tsx
++++ b/apps/editor/src/features/roadmaps/editing/unpublish-roadmap-dialog.tsx
+@@ -19,8 +19,8 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
+ import { ContentText } from "../components/content-text"
+ import { SnapshotSavedLine } from "../components/snapshot-saved-line"
+ import { formatTimestampDate } from "../format-timestamp-date"
+-import { formatSnapshotAuthor } from "../format-snapshot-author"
+-import { formatSnapshotTime } from "../format-snapshot-time"
++import { formatSnapshotAuthor } from "../snapshots/format-snapshot-author"
++import { formatSnapshotTime } from "../snapshots/format-snapshot-time"
+ import { PublicationSessionRecheck } from "./publication-session-recheck"
+ import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
+ import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
+diff --git a/apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx b/apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx
+index d4f129b62..b1d9514cb 100644
+--- a/apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx
++++ b/apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx
+@@ -20,7 +20,7 @@ import { SnapshotsButton } from "../components/snapshots-button"
+ import { StatusPanel } from "../components/status-panel"
+ import { usePendingChanges } from "../editing/pending-changes-context"
+ import { useSnapshotExitCleanup } from "../editing/use-snapshot-return"
+-import { formatSnapshotTime } from "../format-snapshot-time"
++import { formatSnapshotTime } from "../snapshots/format-snapshot-time"
+ import { JOIN_READ } from "../hooks/roadmap-queries"
+ import {
+   cachedSnapshotMetadata,
+diff --git a/apps/editor/src/features/roadmaps/pages/roadmap-snapshot/loaded-snapshot-view.tsx b/apps/editor/src/features/roadmaps/pages/roadmap-snapshot/loaded-snapshot-view.tsx
+index c250116fd..e624de508 100644
+--- a/apps/editor/src/features/roadmaps/pages/roadmap-snapshot/loaded-snapshot-view.tsx
++++ b/apps/editor/src/features/roadmaps/pages/roadmap-snapshot/loaded-snapshot-view.tsx
+@@ -17,7 +17,7 @@ import { groupPageItems, pageItemsOf } from "../../editing/page-items"
+ import { PublishVersionDialog } from "../../editing/publish-version-dialog"
+ import { PublishVersionNotice } from "../../editing/publish-version-notice"
+ import { useSnapshotPublicationReview } from "../../editing/use-snapshot-publication-review"
+-import { formatSnapshotTime } from "../../format-snapshot-time"
++import { formatSnapshotTime } from "../../snapshots/format-snapshot-time"
+ import { hasGroupedItems } from "../../group-roadmap-items"
+ import { JOIN_READ, type RefetchRoadmap } from "../../hooks/roadmap-queries"
+ import { useItemsView } from "../../hooks/use-items-view"
+diff --git a/apps/editor/src/features/roadmaps/snapshot-banner-facts.ts b/apps/editor/src/features/roadmaps/snapshot-banner-facts.ts
+index 14b507c99..53e2b6b2e 100644
+--- a/apps/editor/src/features/roadmaps/snapshot-banner-facts.ts
++++ b/apps/editor/src/features/roadmaps/snapshot-banner-facts.ts
+@@ -3,8 +3,8 @@ import type { TFunction } from "i18next"
+ import type { RoadmapSnapshotMetadata } from "@/domain/roadmap/roadmap-snapshot"
+ 
+ import { formatTimestampDate } from "./format-timestamp-date"
+-import { formatSnapshotAuthor } from "./format-snapshot-author"
+-import { formatSnapshotTime } from "./format-snapshot-time"
++import { formatSnapshotAuthor } from "./snapshots/format-snapshot-author"
++import { formatSnapshotTime } from "./snapshots/format-snapshot-time"
+ 
+ export interface SnapshotBannerFacts {
+   readonly savedTime: string | undefined
+diff --git a/apps/editor/src/features/roadmaps/format-snapshot-author.ts b/apps/editor/src/features/roadmaps/snapshots/format-snapshot-author.ts
+similarity index 100%
+rename from apps/editor/src/features/roadmaps/format-snapshot-author.ts
+rename to apps/editor/src/features/roadmaps/snapshots/format-snapshot-author.ts
+diff --git a/apps/editor/src/features/roadmaps/format-snapshot-time.test.ts b/apps/editor/src/features/roadmaps/snapshots/format-snapshot-time.test.ts
+similarity index 100%
+rename from apps/editor/src/features/roadmaps/format-snapshot-time.test.ts
+rename to apps/editor/src/features/roadmaps/snapshots/format-snapshot-time.test.ts
+diff --git a/apps/editor/src/features/roadmaps/format-snapshot-time.ts b/apps/editor/src/features/roadmaps/snapshots/format-snapshot-time.ts
+similarity index 100%
+rename from apps/editor/src/features/roadmaps/format-snapshot-time.ts
+rename to apps/editor/src/features/roadmaps/snapshots/format-snapshot-time.ts
+diff --git a/docs/backlog/chores/CHO-931-the-snapshot-formatters-share-a-folder.md b/docs/backlog/_archive/chores/CHO-931-the-snapshot-formatters-share-a-folder.md
+similarity index 84%
+rename from docs/backlog/chores/CHO-931-the-snapshot-formatters-share-a-folder.md
+rename to docs/backlog/_archive/chores/CHO-931-the-snapshot-formatters-share-a-folder.md
+index 2d4a3ee7f..cda322534 100644
+--- a/docs/backlog/chores/CHO-931-the-snapshot-formatters-share-a-folder.md
++++ b/docs/backlog/_archive/chores/CHO-931-the-snapshot-formatters-share-a-folder.md
+@@ -1,6 +1,6 @@
+ # CHO-931: The snapshot formatters share a folder
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Refactor
+ - **Area**: Features/UI
+ - **Epic**: standalone
+@@ -22,3 +22,7 @@
+ **Then** they pass, and only imports have changed their text.
+ 
+ ## Decisions
++
++## Delivery
++
++- S1: the editor's gate passed before and after. Only imports changed their text.

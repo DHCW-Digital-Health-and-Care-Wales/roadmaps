@@ -1,0 +1,72 @@
+diff --git a/apps/editor/src/features/members/members-repository-context.test.tsx b/apps/editor/src/features/members/members-repository-context.test.tsx
+new file mode 100644
+index 000000000..b6a1f2e12
+--- /dev/null
++++ b/apps/editor/src/features/members/members-repository-context.test.tsx
+@@ -0,0 +1,12 @@
++import { renderHook } from "@testing-library/react"
++import { describe, expect, it } from "vitest"
++
++import { useMembersRepository } from "./members-repository-context"
++
++describe("useMembersRepository", () => {
++  it("throws outside a MembersRepositoryProvider, naming both", () => {
++    expect(() => renderHook(() => useMembersRepository("dhcw"))).toThrow(
++      "useMembersRepository must be used within a MembersRepositoryProvider",
++    )
++  })
++})
+diff --git a/apps/editor/src/features/members/members-repository-context.tsx b/apps/editor/src/features/members/members-repository-context.tsx
+index 574b93e75..35bfd67b8 100644
+--- a/apps/editor/src/features/members/members-repository-context.tsx
++++ b/apps/editor/src/features/members/members-repository-context.tsx
+@@ -1,6 +1,7 @@
+-import { createContext, use, type ReactNode } from "react"
++import { createContext, type ReactNode } from "react"
+ 
+ import type { MembersRepository } from "@/domain/members/members-repository"
++import { useRequiredContext } from "@/lib/use-required-context"
+ 
+ import { useForgetLostManagement } from "./members-queries"
+ 
+@@ -40,13 +41,10 @@ export function MembersRepositoryProvider({
+ }
+ 
+ function useMembersRepositoryFor(): MembersRepositoryFor {
+-  const repositoryFor = use(MembersRepositoryContext)
+-  if (!repositoryFor) {
+-    throw new Error(
+-      "useMembersRepository must be used within a MembersRepositoryProvider",
+-    )
+-  }
+-  return repositoryFor
++  return useRequiredContext(MembersRepositoryContext, {
++    hook: "useMembersRepository",
++    provider: "a MembersRepositoryProvider",
++  })
+ }
+ 
+ /** The members repository of `tenantSlug`, or `null` where there is none. */
+diff --git a/docs/backlog/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md b/docs/backlog/_archive/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md
+similarity index 85%
+rename from docs/backlog/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md
+rename to docs/backlog/_archive/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md
+index afab59382..5b98455fb 100644
+--- a/docs/backlog/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md
++++ b/docs/backlog/_archive/chores/CHO-912-the-members-context-reads-through-userequiredcontext.md
+@@ -1,6 +1,6 @@
+ # CHO-912: The members context reads through useRequiredContext
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Refactor
+ - **Area**: Features/UI
+ - **Epic**: standalone
+@@ -23,3 +23,7 @@ beside it holds the message.
+ **Then** they pass, and nobody using either app can tell the difference.
+ 
+ ## Decisions
++
++## Delivery
++
++- S1: the editor's gate passed before and after, with the new test for the message.

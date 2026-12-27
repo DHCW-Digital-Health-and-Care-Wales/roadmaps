@@ -1,0 +1,7 @@
+< {"event":"user","message":{"role":"user","content":"Be brief.\nGo."}}
+{"event":"init","init":{"model":"gemini-4-neon-high"}}
+{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"error_message"}}
+! AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Your quota will reset after 1h2m3s.","retryable":true,"error_id":"0a6ef2be-8509-445b-82ab-cc3636002123-1"}
+{"result":{"status":"ERROR","usage":{"input_tokens":0,"cache_read_tokens":0,"output_tokens":0}},"event":"result"}
+x

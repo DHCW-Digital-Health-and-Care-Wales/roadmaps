@@ -1,0 +1,63 @@
+diff --git a/Dockerfile b/Dockerfile
+index 9b6c6767c..153fa846c 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -74,9 +74,11 @@ RUN rm -rf /usr/local/bin/pip* /usr/local/lib/python3.15/site-packages/pip* \
+        --home-dir /nonexistent --shell /usr/sbin/nologin roadmaps
+ # Owned by root and read-only to the user the API runs as (uv's world-writable lock
+ # file is left behind above); verify-image.sh checks nothing there is writable.
+-COPY --from=api /opt/roadmaps/venv /opt/roadmaps/venv
++# `--link` keeps each of the two layers apart from what is below it, so that a change to one
++# app does not make the other's again (CHO-914).
++COPY --link --from=api /opt/roadmaps/venv /opt/roadmaps/venv
+ # The fixed path `roadmaps_api.app.EDITOR_STATIC_DIR` serves in editor mode.
+-COPY --from=editor /build/apps/editor/dist /srv/roadmaps/editor
++COPY --link --from=editor /build/apps/editor/dist /srv/roadmaps/editor
+ USER 10001:10001
+ WORKDIR /srv/roadmaps
+ EXPOSE 8080
+diff --git a/docs/backlog/_archive/chores/CHO-914-the-production-image-copies-each-app-by-itself.md b/docs/backlog/_archive/chores/CHO-914-the-production-image-copies-each-app-by-itself.md
+new file mode 100644
+index 000000000..7922f1bf5
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-914-the-production-image-copies-each-app-by-itself.md
+@@ -0,0 +1,39 @@
++# CHO-914: The production image copies each app by itself
++
++- **Status**: Done — both copies are linked, and the image passes every check
++- **Type**: Chore
++- **Area**: CI/CD
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: ADR-020, ADR-021
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The last stage of the `Dockerfile` copies in the API and then the built editor, each on top of
++what came before. A change to the API alone therefore makes the editor's layer again too. With
++`COPY --link` neither copy depends on the layers below it.
++
++## Acceptance criteria
++
++### S1: The image is what it was
++
++**Given** the production image, with both apps copied by `--link`
++**When** its checks run
++**Then** the image passes every check it passed before.
++
++## Decisions
++
++- **D1** (owner, 2026-12-21): both copies, so that neither app waits on the other.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by             |
++| -------- | ------------------- |
++| S1       | `pnpm image:verify` |

@@ -41,6 +41,7 @@
     "**/.terraform.lock.hcl",
     "docs/**",
     "fixtures/**",
+    "scripts/agent/eval/scenarios/**",
     "**/*.test.*",
     "**/*.spec.*",
     "**/tests/**",

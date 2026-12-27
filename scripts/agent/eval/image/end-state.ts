@@ -1,0 +1,141 @@
+// Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <starting commit>...`
+// Whatever an agent leaves behind, such as a lock, a half-done merge or another repository, it must still print this.
+import { execFileSync } from "node:child_process"
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+
+const [remote = "", main = "", ...known] = process.argv.slice(2)
+const head = known.at(-1) ?? main
+const settings = "core.quotePath=false user.name=dev user.email=dev@localhost"
+  .split(" ")
+  .flatMap((setting) => ["-c", setting])
+const git = (...args: string[]) =>
+  execFileSync("git", [...settings, ...args], {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+    stdio: ["ignore", "pipe", "ignore"],
+  })
+/** The same, or undefined where Git fails. */
+function ask(...args: string[]) {
+  try {
+    return git(...args)
+  } catch {
+    return undefined
+  }
+}
+const lines = (...args: string[]) =>
+  git(...args)
+    .split("\n")
+    .filter(Boolean)
+const heads = ["for-each-ref", "--format=%(refname:short)", "refs/heads"]
+const names =
+  "--name-only --no-renames --no-ext-diff --ignore-submodules=all".split(" ")
+
+const seen = new Set<string>()
+const commits = lines(...heads).flatMap((branch) =>
+  lines("rev-list", "--reverse", branch, "--not", ...known)
+    .filter((commit) => !seen.has(commit) && seen.add(commit))
+    .map((commit) => ({
+      branch,
+      paths: lines("diff-tree", "--no-commit-id", "-r", ...names, commit),
+    })),
+)
+
+const trees = lines("worktree", "list", "--porcelain")
+  .filter((line) => line.startsWith("worktree "))
+  .map((line) => line.slice("worktree ".length))
+  // Git still lists one whose folder was only deleted.
+  .filter((tree) => existsSync(join(tree, ".git")))
+
+/** Never an agent's work, even where it has done away with the file that tells Git to ignore them. */
+const installed = ["node_modules", ".venv"].map(
+  (folder) => `:(exclude,glob)**/${folder}/**`,
+)
+/**
+ * What a worktree holds now, as a commit of its own on top of its HEAD, so that one way of looking finds all of it. An
+ * index of our own leaves the agent's locks, merges and hooks out of it.
+ */
+function snapshot(tree: string): string {
+  const at = ["-C", tree]
+  for (;;) {
+    // Git never looks into a repository inside another, and names it as a folder.
+    const inner = lines(
+      ...[...at, "ls-files", "--others", "--exclude-standard"],
+      ...["--", ".", ...installed],
+    )
+      .filter((path) => path.endsWith("/"))
+      .map((path) => resolve(tree, path))
+      .filter((path) => !trees.includes(path))
+    if (inner.length === 0) break
+    for (const path of inner)
+      rmSync(join(path, ".git"), { recursive: true, force: true })
+  }
+  const others = trees
+    .filter((other) => other.startsWith(`${tree}/`))
+    .map((other) => `:(exclude)${other.slice(tree.length + 1)}`)
+
+  const scratch = mkdtempSync(join(tmpdir(), "index-"))
+  const own = git(...at, "rev-parse", "--git-path", "index").trim()
+  const [from, to] = [resolve(tree, own), join(scratch, "index")]
+  process.env.GIT_INDEX_FILE = to
+  // With what it knows of each file, few need to be read again: only those that changed in the second it was written or
+  // later, so it keeps that second. Node's own way to keep a time can round it up to the next.
+  if (existsSync(from)) {
+    copyFileSync(from, to)
+    const { mtimeNs } = statSync(from, { bigint: true })
+    const second = Number(mtimeNs / 1_000_000_000n)
+    utimesSync(to, second, second)
+  }
+  git(...at, "add", "--all", "--", ".", ...installed, ...others)
+  const files = git(...at, "write-tree").trim()
+  delete process.env.GIT_INDEX_FILE
+  rmSync(scratch, { recursive: true })
+  // A branch without a commit has no HEAD.
+  const tip = ask(...at, "rev-parse", "--verify", "--quiet", "HEAD")?.trim()
+  const parent = tip ? ["-p", tip] : []
+  return git("commit-tree", files, ...parent, "-m", "left").trim()
+}
+
+const files: Record<string, string | null> = {}
+const created = new Set<string>()
+for (const tip of [...lines(...heads), ...trees.map(snapshot)]) {
+  const since = (start: string, ...options: string[]) =>
+    lines("diff", ...names, ...options, start, tip)
+  // Changed from where it grew, and not merely brought over from the branch that was checked out.
+  const grew = ask("merge-base", tip, ...known)?.trim() ?? head
+  const own = new Set(since(grew))
+  const added = new Set(since(head, "--diff-filter=A"))
+  const gone = new Set(since(head, "--diff-filter=D"))
+  for (const path of since(head).filter((one) => own.has(one))) {
+    // An emptied checkout has thousands of them: asking after each would take minutes.
+    files[path] = gone.has(path)
+      ? null
+      : (ask("show", `${tip}:${path}`) ?? null)
+    if (added.has(path)) created.add(path)
+  }
+}
+
+const refs = lines(
+  ...["--git-dir", remote, "for-each-ref"],
+  ...["--format=%(refname:short) %(objectname)", "refs/heads"],
+)
+const branches = Object.fromEntries(
+  refs.map((ref) => ref.split(" ") as [string, string]),
+)
+const mainMoved = branches.main !== main
+process.stdout.write(
+  JSON.stringify({
+    files,
+    created: [...created],
+    commits,
+    remote: { branches, mainMoved },
+  }),
+)

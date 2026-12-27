@@ -1,0 +1,33 @@
+diff --git a/docs/backlog/chores/CHO-921-the-text-blocks-have-a-module.md b/docs/backlog/chores/CHO-921-the-text-blocks-have-a-module.md
+new file mode 100644
+index 000000000..a32001d07
+--- /dev/null
++++ b/docs/backlog/chores/CHO-921-the-text-blocks-have-a-module.md
+@@ -0,0 +1,27 @@
++# CHO-921: The public site's text blocks have a module of their own
++
++- **Status**: In progress — `chore/text-blocks-module`
++- **Type**: Refactor
++- **Area**: Features/UI
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: none
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++`apps/public-site/src/lib/text.ts` holds two one-line helpers that the sheet sync uses too, and
++the parser of an item's description, which only the page needs. The parser and its types
++move to `text-blocks.ts` beside it, with their tests, so that each file has one reader.
++
++## Acceptance criteria
++
++### S1: The parser has moved and nothing else has changed
++
++**Given** the public site's checks pass before the move
++**When** they run after it
++**Then** they pass, and the parser reads every text as it did.
++
++## Decisions
++
++- **D1** (owner, 2026-12-21, chat): split it now, before the parser grows.

@@ -1,0 +1,7 @@
+< {"event":"user","message":{"role":"user","content":"Be brief.\nGo."}}
+{"event":"init","init":{"model":"gemini-4-neon-high"}}
+{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"error_message"}}
+! AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Your quota is used up.","retryable":true,"error_id":"4ceecc23-49be-484f-a889-cdeb087c5d11-1"}
+{"result":{"status":"ERROR","usage":{"input_tokens":0,"cache_read_tokens":0,"output_tokens":0}},"event":"result"}
+x

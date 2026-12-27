@@ -1,0 +1,76 @@
+diff --git a/apps/api/src/roadmaps_api/migrations/versions/0030_purge_reads_scratches.py b/apps/api/src/roadmaps_api/migrations/versions/0030_purge_reads_scratches.py
+new file mode 100644
+index 000000000..25eb2257d
+--- /dev/null
++++ b/apps/api/src/roadmaps_api/migrations/versions/0030_purge_reads_scratches.py
+@@ -0,0 +1,30 @@
++"""Let the purge job count the scratches it is to delete (CHO-904).
++
++`roadmaps_purge` reports how many rows a run would delete before it deletes any. For
++scratches it needs their dates and nothing else, so it may read those two columns of
++every tenant's and no other: never a payload, a person or a roadmap.
++"""
++
++from collections.abc import Sequence
++
++from alembic import op
++
++from roadmaps_api.migrations import UpgradeOnlyError
++from roadmaps_api.roles import PURGE_ROLE
++
++revision: str = "0030_purge_reads_scratches"
++down_revision: str | None = "0029_redemption_new_person"
++branch_labels: str | Sequence[str] | None = None
++depends_on: str | Sequence[str] | None = None
++
++
++def upgrade() -> None:
++    op.execute(f"GRANT SELECT (created_at, updated_at) ON public.roadmap_scratches TO {PURGE_ROLE}")
++    op.execute(
++        "CREATE POLICY purge_dates ON public.roadmap_scratches"
++        f" FOR SELECT TO {PURGE_ROLE} USING (true)"
++    )
++
++
++def downgrade() -> None:
++    raise UpgradeOnlyError
+diff --git a/docs/backlog/_archive/chores/CHO-904-the-purge-job-may-count-scratches.md b/docs/backlog/_archive/chores/CHO-904-the-purge-job-may-count-scratches.md
+new file mode 100644
+index 000000000..f642c4520
+--- /dev/null
++++ b/docs/backlog/_archive/chores/CHO-904-the-purge-job-may-count-scratches.md
+@@ -0,0 +1,34 @@
++# CHO-904: The purge job may count scratches
++
++- **Status**: Done — the grant alone; `STY-194` reads through it
++- **Type**: Chore
++- **Area**: API
++- **Epic**: standalone
++- **Depends on**: none
++- **Binding ADRs**: ADR-015
++- **Delivered**: _(PR link in merge history)_
++
++## Summary
++
++The purge job says how many rows a run would delete before it deletes any. It cannot say
++so for scratches, since its role may not read them. This lets it read their two dates.
++
++## Acceptance criteria
++
++### S1: The purge role reads the dates alone
++
++**Given** scratches of two tenants
++**When** a login of `roadmaps_purge` counts those not saved for thirty days
++**Then** it counts both tenants', and reading a payload is refused.
++
++## Delivery
++
++### Departures
++
++None.
++
++### Scenario evidence
++
++| Scenario | Held by                                      |
++| -------- | -------------------------------------------- |
++| S1       | observed run: `psql` as a login of that role |

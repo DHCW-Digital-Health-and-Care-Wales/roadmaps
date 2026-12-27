@@ -1,0 +1,7 @@
+< {"event":"user","message":{"role":"user","content":"Be brief.\nGo."}}
+{"event":"init","init":{"model":"gemini-4-neon-high"}}
+{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"error_message"}}
+! AGY_ERROR: {"short_error":"UNAVAILABLE (code 503): Out of order","retryable":true,"error_id":"57a164a1-0213-40fc-8487-5a77a7e44567-1"}
+{"result":{"status":"ERROR","usage":{"input_tokens":0,"cache_read_tokens":0,"output_tokens":0}},"event":"result"}
+x

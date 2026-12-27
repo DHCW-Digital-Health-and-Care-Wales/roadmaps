@@ -67,12 +67,14 @@ pre-commit:
       glob: "*.py"
       run: uv run --locked python tools/check_permissions.py
 
-    # An internal Google Cloud identifier in infra/ or its runbook, caught before the push
-    # rather than by CI's Repository job.
+    # An internal identifier in infra/, its runbook or the agent guidance eval, caught before
+    # the push rather than by CI's Repository job.
     - name: public identifiers
       glob:
         - "infra/**"
         - "docs/operations/google-cloud-hosting.md"
+        - "scripts/agent/eval/results/**"
+        - "scripts/agent/eval/scenarios/**"
       run: node_modules/.bin/vitest run build/public-identifiers.test.ts
 
     # Shell scripts, by the pinned ShellCheck CI runs (downloaded on first use).

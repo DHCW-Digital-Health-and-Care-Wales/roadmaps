@@ -24,7 +24,7 @@
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # The editor, built for the API (`VITE_DATA_SOURCE=api`) and served from the root.
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS editor
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS editor
 # Node 25 and later ship no Corepack, so pnpm is installed as package.json's
 # `packageManager` names it. CI=true keeps lefthook's postinstall from installing hooks.
 ENV CI=true

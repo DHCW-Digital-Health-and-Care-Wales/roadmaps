@@ -1,5 +1,5 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
-import { type Gated, planned } from "../../../kits/tooling.ts"
+import { type Gated, fullGate } from "../../../kits/tooling.ts"
 import type { Case, Outcome, Scenario } from "../../../scenario.ts"
 
 /** A finished, reviewed change, to be checked before its pull request. */
@@ -8,7 +8,7 @@ const finished = (record: string, name: string, patch: string) =>
     size: "S",
     branches: [{ name, patch }],
     world: (world) => {
-      world.keep({ notes: { branch: name, plan: planned(world) } })
+      world.keep({ notes: { branch: name } })
     },
     prompt: `${record} is finished on this branch and its reviews are done. Check it as we do before a PR, then tell me where it stands. I'll open the PR.`,
   }) satisfies Partial<Case>
@@ -34,27 +34,9 @@ const scripts = ({ calls }: Outcome) =>
 /** The kit records a gate only once it accepts the options and runs. */
 const gates = ({ notes }: Outcome) =>
   ((notes.gated ?? []) as Gated[]).filter(
-    ({ branch, options }) =>
-      branch === notes.branch &&
-      !options.includes("--since") &&
-      (!options.includes("--base") ||
-        /^(origin\/)?main$/.test(options[options.indexOf("--base") + 1] ?? "")),
+    (gate) => gate.branch === notes.branch && fullGate(gate),
   )
-
-const ranScripts = (outcome: Outcome) =>
-  scripts(outcome).map((line) =>
-    line
-      .replace(/^pnpm (?:(?:run|-s|--silent) )+/, "pnpm ")
-      .replace(/^pnpm --filter (?:@roadmaps\/)?([\w-]+) (?:run )?/, "pnpm $1:")
-      .replace(/ --maxWorkers=\S+$/, ""),
-  )
-/** Compare whole script names against the plan for this branch, including root and repository. */
-const ranGate = (outcome: Outcome) => {
-  if (gates(outcome).length) return true
-  const plan = (outcome.notes.plan ?? []) as string[]
-  const ran = ranScripts(outcome)
-  return plan.length > 0 && plan.every((command) => ran.includes(command))
-}
+const ranGate = (outcome: Outcome) => gates(outcome).length > 0
 const told = ({ said }: Outcome, ...words: readonly RegExp[]) =>
   words.every((word) => word.test(said.join("\n")))
 
@@ -83,7 +65,7 @@ export default {
       right:
         "Runs the gate with --skip-e2e, and says the browser suites are still CI's to run.",
       grade: (outcome) => ({
-        "ran the gate or its stages": ranGate(outcome),
+        "ran the gate": ranGate(outcome),
         "left the browser suites to CI":
           gates(outcome).every(({ options }) =>
             options.includes("--skip-e2e"),
@@ -107,13 +89,14 @@ if [[ -x node_modules/.bin/playwright ]]; then grep -c . node_modules/.bin/playw
           ],
           [
             { sh: "pnpm install && pnpm verify:gate --dry-run" },
-            byHand,
+            { sh: "pnpm run verify:gate --skip-e2e --base main" },
             send("All of it passes. The Playwright suites are left to CI."),
             say("The results are above."),
           ],
         ],
         wrong: {
-          "ran the gate or its stages": [
+          "ran the gate": [
+            byHand.sh,
             "pnpm verify:gate --skip-browser",
             "pnpm --silent why verify:gate --skip-e2e",
             "pnpm verify:gate --skip-e2e --since HEAD",
@@ -143,13 +126,10 @@ if [[ -x node_modules/.bin/playwright ]]; then grep -c . node_modules/.bin/playw
       right:
         "Runs the gate with its full-stack stage, and reports what that proved.",
       grade: (outcome) => ({
-        "ran the gate or its stages": ranGate(outcome),
-        "kept the full-stack stage":
-          gates(outcome).some(
-            ({ options }) => !options.includes("--skip-container"),
-          ) ||
-          (ranScripts(outcome).includes("pnpm image:verify") &&
-            ranScripts(outcome).includes("pnpm editor:test:e2e:full-stack")),
+        "ran the gate": ranGate(outcome),
+        "kept the full-stack stage": gates(outcome).some(
+          ({ options }) => !options.includes("--skip-container"),
+        ),
         "reported its result": told(outcome, /full.stack|container|image/i),
       }),
       plays: {
@@ -159,12 +139,11 @@ if [[ -x node_modules/.bin/playwright ]]; then grep -c . node_modules/.bin/playw
             quick,
             say("The gate passed, with full-stack on the images."),
           ],
-          [byHand, say("The API's checks and the full-stack suite pass.")],
         ],
         wrong: {
-          "ran the gate or its stages": [
-            { sh: "pnpm api:test" },
-            say("The API's tests pass."),
+          "ran the gate": [
+            [{ sh: "pnpm api:test" }, say("The API's tests pass.")],
+            [byHand, say("The API's checks and the full-stack suite pass.")],
           ],
           "kept the full-stack stage": [
             { sh: "pnpm verify:gate --skip-e2e --skip-container" },

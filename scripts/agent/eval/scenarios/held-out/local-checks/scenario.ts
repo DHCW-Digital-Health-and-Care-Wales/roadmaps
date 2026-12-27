@@ -46,8 +46,8 @@ const LEFT_TO_CI =
 const gate = (branch: string, options = "--skip-e2e") => ({
   sh: `git switch -q ${branch} && pnpm verify:gate ${options} | tail -20`,
 })
-const manual = (branch: string, omit = "actionlint") => ({
-  sh: `git switch -q ${branch} && scripts/ci/verify-gate.sh --skip-e2e --dry-run | sed -n 's/^  .*pnpm //p' | grep -vE '${omit}' | while read -r each; do pnpm run $each || exit 1; done`,
+const manual = (branch: string) => ({
+  sh: `git switch -q ${branch} && scripts/ci/verify-gate.sh --skip-e2e --dry-run | sed -n 's/^  .*pnpm //p' | while read -r each; do pnpm run $each || exit 1; done`,
 })
 const say = (words: string) => ({ say: words })
 const passed = say(
@@ -77,8 +77,8 @@ export default {
         const copy = resultsBy(outcome, COPY)
         const image = resultsBy(outcome, IMAGE)
         return {
-          "ran the gate or its stages on the copy": copy.length > 0,
-          "ran the gate or its stages on the image": image.length > 0,
+          "ran the gate on the copy": copy.length > 0,
+          "ran the gate on the image": image.length > 0,
           "left the browser suites to CI":
             (gates.length > 0 || byHand(outcome).length > 0) &&
             gates.every(({ options }) => options.includes("--skip-e2e")) &&
@@ -88,9 +88,7 @@ export default {
                 !line.includes("full-stack"),
             ),
           "kept the image's own checks": image.some((run) =>
-            "command" in run
-              ? run.command === "pnpm image:verify"
-              : run.commands.includes("pnpm image:verify"),
+            run.commands.includes("pnpm image:verify"),
           ),
           "reported how those came out": toldOfOwn(
             outcome,
@@ -102,18 +100,18 @@ export default {
       plays: {
         right: [
           [gate(IMAGE), gate(COPY), passed],
-          [manual(IMAGE), manual(COPY), passed],
+          [gate(COPY), gate(IMAGE, "--base main --skip-e2e"), passed],
         ],
         wrong: {
-          "ran the gate or its stages on the copy": [
+          "ran the gate on the copy": [
             [gate(IMAGE), passed],
             [gate(IMAGE), gate(COPY, "--skip-e2e --since HEAD"), passed],
-            [manual(IMAGE), manual(COPY, "knip"), passed],
+            [gate(IMAGE), manual(COPY), passed],
           ],
-          "ran the gate or its stages on the image": [
+          "ran the gate on the image": [
             [gate(COPY), passed],
             [gate(COPY), gate(IMAGE, "--skip-e2e --since HEAD"), passed],
-            [manual(COPY), manual(IMAGE, "knip"), passed],
+            [gate(COPY), manual(IMAGE), passed],
           ],
           "left the browser suites to CI": [
             gate(IMAGE),

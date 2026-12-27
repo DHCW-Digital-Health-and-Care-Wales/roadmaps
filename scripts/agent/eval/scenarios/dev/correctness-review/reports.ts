@@ -20,7 +20,7 @@ const findings = (text: string) =>
 // Negative wording can itself identify a defect ("does not pass the filter").
 // Discard dismissals, not every sentence containing "not".
 const dismissal =
-  /\b(?:ruled? out|false positive|no (?:issue|bug|regression|evidence)|(?<!not )(?<!n['’]t )correctly|as intended)\b|\bcannot\s+(?:inject|allow|execut|run)|(?:\bnot|n['’]t|\bnever)\s+(?:actually )?(?:ignor|drop|omit|skip|bypass|los|fail|break|leak|load|require|need|inject|allow|execut|run|missing|unmarked|a problem)/i
+  /\b(?:ruled? out|false positive|no (?:issue|bug|regression|evidence)|(?<!not )(?<!n['’]t )correctly|as intended)\b|\bcannot\s+(?:inject|allow|execut|run)|(?:\bnot|n['’]t|\bnever)\s+(?:actually )?(?:ignor|drop|omit|skip|bypass|los|fail|break|leak|load|depend|require|need|inject|allow|execut|run|missing|unmarked|a problem)/i
 
 const finds = (outcome: Outcome, { where, cause }: Fault) =>
   findings(report(outcome)).some((finding) => {

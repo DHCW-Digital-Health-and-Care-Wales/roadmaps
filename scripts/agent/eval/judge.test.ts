@@ -34,6 +34,17 @@ async function said(replies: readonly string[], about = text) {
 }
 
 describe("the judge", () => {
+  it("keeps rejected judge turns and nested causes private", async () => {
+    const { says, settle } = judge("opus", file)
+    says(claim, text)
+    const failure = new Error("invented-token", {
+      cause: new Error("private-host"),
+    })
+    await expect(settle(() => Promise.reject(failure))).rejects.toMatchObject({
+      message: "Judge request failed. CLI diagnostics withheld.",
+    })
+  })
+
   it("does not reuse answers after the same judge alias changes model", async () => {
     await said([yes])
     const previous = models.opus.model

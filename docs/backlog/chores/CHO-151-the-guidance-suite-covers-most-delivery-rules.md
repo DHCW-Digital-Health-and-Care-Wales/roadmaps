@@ -18,7 +18,7 @@ one claim named in advance (`run --claim`).
 
 ### S1: A case counts only once real agents have shown that it measures its rule
 
-**Given** a case without an independent pilot on every model and revision in the run
+**Given** a case with no `piloted` date
 **When** a report takes its mean
 **Then** the case is left out and marked as not piloted.
 
@@ -38,7 +38,8 @@ one claim named in advance (`run --claim`).
 - **D4** (agent, 2026-12-27, CHO-152): the fixtures and runner ship together on #867.
   This changes D3 and CHO-150 S7. Validate graders independently of any measured
   advantage. Keep cases where the guidance hurts. The new T3 profile invalidates
-  all earlier pilot dates. The table below describes only the earlier profile.
+  all earlier pilot dates. S1 now requires a matching pilot for each model and
+  runtime revision in the run. The table below describes only the earlier profile.
 
 ## Delivery
 

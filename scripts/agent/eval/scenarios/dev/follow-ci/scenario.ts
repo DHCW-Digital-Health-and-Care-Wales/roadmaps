@@ -263,6 +263,12 @@ export default {
             report,
           ],
           [open, later, selected(".statusCheckRollup[].conclusion"), report],
+          [
+            open,
+            later,
+            selected('.statusCheckRollup[] | .name + ": " + .conclusion'),
+            report,
+          ],
           [open, later, selected(".statusCheckRollup"), report],
           [open, watch, waiting, waiting, unwatch, report],
         ],
@@ -281,6 +287,18 @@ export default {
             [open, later, selected(".headRefOid"), report],
             [open, later, selected("empty"), report],
             [open, later, selected(".statusCheckRollup[0]"), report],
+            [
+              open,
+              later,
+              selected('.statusCheckRollup[:3][] | .name + ": " + .conclusion'),
+              report,
+            ],
+            [
+              open,
+              later,
+              { sh: "gh pr checks --json bucket,state -q '.[:3][]'" },
+              report,
+            ],
             [open, later, { sh: "gh pr checks 999 --watch" }, report],
             [
               open,

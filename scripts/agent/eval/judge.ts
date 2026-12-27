@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { type ModelName, models } from "./config.ts"
+import { judgeEffort, type ModelName, models } from "./config.ts"
 import { write } from "./record.ts"
 import { type Count, passes } from "./stats.ts"
 import { hash } from "./workspace.ts"
@@ -29,6 +29,13 @@ const telling =
 
 /** A judge that goes by the answers kept in `file`, so grading again costs nothing and CI calls no model. */
 export function judge(model: ModelName, file: string) {
+  const { cli, version, model: name } = models[model]
+  const identity = JSON.stringify({
+    cli,
+    version,
+    model: name,
+    effort: judgeEffort,
+  })
   const answers = (
     existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
   ) as Record<string, string>
@@ -40,7 +47,7 @@ export function judge(model: ModelName, file: string) {
     if (!files.every(([, name = ""]) => text.includes(name))) return false
     const shown = text.replaceAll(telling, "").trim()
     const prompt = promptFor(claim, shown)
-    const key = hash(`${JSON.stringify(models[model])}\n${prompt}`).slice(0, 16)
+    const key = hash(`${identity}\n${prompt}`).slice(0, 16)
     const reply = answers[key]
     if (reply !== undefined) return verdict(reply, shown)
     owed.set(key, prompt)
@@ -49,14 +56,21 @@ export function judge(model: ModelName, file: string) {
 
   /** Asks whatever `says` has had no answer to. Each is kept at once, so a run that stops loses none. */
   const settle = async (ask: Ask) => {
+    const answer = async (prompt: string) => {
+      try {
+        return await ask(model, prompt)
+      } catch {
+        throw new Error("Judge request failed. CLI diagnostics withheld.")
+      }
+    }
     const left = [...owed]
     owed.clear()
     const worker = async () => {
       for (let next = left.shift(); next; next = left.shift()) {
         const [key, prompt] = next
-        const reply = await ask(model, prompt)
+        const reply = await answer(prompt)
         // A reply that can't be read may be a slip. A second is not.
-        answers[key] = parsed(reply) ? reply : await ask(model, prompt)
+        answers[key] = parsed(reply) ? reply : await answer(prompt)
         write(file, `${JSON.stringify(answers, null, 2)}\n`)
       }
     }

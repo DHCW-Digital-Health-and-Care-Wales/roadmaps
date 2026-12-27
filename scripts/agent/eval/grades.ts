@@ -72,7 +72,7 @@ const evidence = "2"
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
   evidence,
   graders: hashOf(
-    "{{checks,grades,compare,stats,record,config}.ts,kits/!(*.test).ts}",
+    "{{checks,grades,compare,stats,record,config,scenario}.ts,kits/!(*.test).ts}",
   ),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {

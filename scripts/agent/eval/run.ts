@@ -112,6 +112,11 @@ export function order({ seed, batches }: Pick<Run, "seed" | "batches">) {
 export async function carryOut(run: Run, folder: string, sit: Sit) {
   // A resumed run may have been created with a more permissive umask.
   chmodSync(folder, 0o700)
+  for (const path of globSync(
+    ["trials/**/{outcome.json,stream.jsonl}", "held-out-failures.txt"],
+    { cwd: folder },
+  ))
+    chmodSync(join(folder, path), 0o600)
   write(join(folder, "run.json"), JSON.stringify(run, null, 2))
   // A killed writer can leave its last line incomplete. Separate it from the next attempt.
   const log = join(folder, "attempts.jsonl")

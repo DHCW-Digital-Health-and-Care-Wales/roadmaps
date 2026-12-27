@@ -28,6 +28,7 @@ function imported(file: ts.SourceFile, name: string) {
     )
     if (!binding) continue
     const from = statement.moduleSpecifier.text.replace(/\.ts$/, "")
+    if (!/^(@|\.\.?)\//.test(from)) continue
     const path = from.startsWith("@/")
       ? join(EDITOR, from.slice(2))
       : join(dirname(file.fileName), from)
@@ -47,7 +48,7 @@ function exported(file: ts.SourceFile, name: string) {
     )
       continue
     if (ts.isFunctionDeclaration(statement) && statement.name?.text === name)
-      return statement.body
+      return statement
     if (ts.isVariableStatement(statement)) {
       const value = statement.declarationList.declarations.find(
         (one) => one.name.getText() === name,
@@ -56,7 +57,7 @@ function exported(file: ts.SourceFile, name: string) {
         value &&
         (ts.isArrowFunction(value) || ts.isFunctionExpression(value))
       )
-        return value.body
+        return value
     }
   }
   return undefined
@@ -102,29 +103,58 @@ export function tieBreak({ files }: Outcome) {
   })
   if (!one || one.path !== two?.path || one.name !== two.name) return undefined
   const helper = source(one.path)
-  const body = exported(helper, one.name)
-  if (!body) return undefined
+  const pair = comparator(helper, one.name, ".id")
+  if (!pair) return undefined
+  const { result, left, right } = pair
+  if (ascending(pair)) return one.path
+  if (
+    !ts.isCallExpression(result) ||
+    result.arguments.length !== 2 ||
+    result.arguments[0]?.getText() !== left ||
+    result.arguments[1]?.getText() !== right
+  )
+    return undefined
+  const order = imported(helper, result.expression.getText())
+  const delegate = order && comparator(source(order.path), order.name, "")
+  return delegate && ascending(delegate) ? one.path : undefined
+}
+
+/** Recognise the two forms in this checkout without executing arbitrary submitted code. */
+function comparator(file: ts.SourceFile, name: string, field: string) {
+  const fn = exported(file, name)
+  if (!fn?.body || fn.parameters.length !== 2) return undefined
+  const [left = "", right = ""] = fn.parameters.map(
+    (p) => p.name.getText() + field,
+  )
+  const body = fn.body
   let result = ts.isBlock(body)
     ? body.statements.findLast(ts.isReturnStatement)?.expression
     : body
   if (!result) return undefined
   while (ts.isParenthesizedExpression(result)) result = result.expression
-  // A comparator may return zero for identical IDs first.
-  if (ts.isConditionalExpression(result) && result.whenTrue.getText() === "0")
-    result = result.whenFalse
   if (
     ts.isConditionalExpression(result) &&
-    /^\w+\.id\s*[<>]\s*\w+\.id$/.test(result.condition.getText())
+    result.whenTrue.getText() === "0" &&
+    result.condition.getText().replaceAll(/\s/g, "") === `${left}===${right}`
   )
-    return one.path
-  if (
-    !ts.isCallExpression(result) ||
-    result.arguments.length !== 2 ||
-    !result.arguments.every((arg) => /^\w+\.id$/.test(arg.getText()))
+    result = result.whenFalse
+  return { result, left, right }
+}
+function ascending({
+  result,
+  left,
+  right,
+}: NonNullable<ReturnType<typeof comparator>>) {
+  if (!ts.isConditionalExpression(result)) return false
+  const test = result.condition.getText().replaceAll(/\s/g, "")
+  const yes = result.whenTrue.getText()
+  const no = result.whenFalse.getText()
+  return (
+    ((test === `${left}<${right}` || test === `${right}>${left}`) &&
+      yes === "-1" &&
+      no === "1") ||
+    ((test === `${left}>${right}` || test === `${right}<${left}`) &&
+      yes === "1" &&
+      no === "-1")
   )
-    return undefined
-  const order = imported(helper, result.expression.getText())
-  return order && exported(source(order.path), order.name)
-    ? one.path
-    : undefined
 }

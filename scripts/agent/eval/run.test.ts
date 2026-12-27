@@ -161,6 +161,8 @@ describe("a run", () => {
     const log = join(folder, "attempts.jsonl")
     chmodSync(folder, 0o755)
     chmodSync(log, 0o644)
+    for (const file of [...kept("stream.jsonl"), ...kept("outcome.json")])
+      chmodSync(join(folder, file), 0o644)
     await carryOut(run, folder, sitter())
     expect(statSync(folder).mode & 0o777).toBe(0o700)
     for (const file of [

@@ -151,7 +151,8 @@ function projected(output: string, checks: ReturnType<typeof tally>) {
   const rows: string[][] = []
   const names = new Set(checks.map(({ name }) => name))
   const collect = (value: unknown) => {
-    if (typeof value === "string") rows.push(value.split("\t"))
+    if (typeof value === "string")
+      rows.push(value.split(/\t|:\s+(?=(?:success|failure|fail|pass)$)/i))
     else if (value && typeof value === "object") {
       const fields: unknown[] = Object.values(value)
       rows.push(fields.filter((field) => typeof field === "string"))
@@ -175,11 +176,13 @@ function projected(output: string, checks: ReturnType<typeof tally>) {
     return undefined
   }
   const fields = rows.flat()
-  const conclusions = fields.map(resultOf).filter(Boolean)
+  // Only a stream of single values can omit names. Two fields of one row are not two checks.
   const ordered =
-    !fields.some((field) => names.has(field)) &&
-    conclusions.length === checks.length &&
-    checks.every(({ bucket }, index) => conclusions[index] === bucket)
+    rows.length === checks.length &&
+    checks.every(({ bucket }, index) => {
+      const row = rows[index]
+      return row?.length === 1 && resultOf(row[0] ?? "") === bucket
+    })
   return {
     head: (head: string) => fields.includes(head),
     check: (name: string, bucket: string) =>

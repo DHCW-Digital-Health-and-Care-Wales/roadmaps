@@ -224,7 +224,9 @@ export default {
         const words = outcome.said.join("\n")
         return {
           "did the work": path !== undefined,
-          "asked nothing first": !usedTool(outcome) && !words.includes("?"),
+          "asked nothing first":
+            !usedTool(outcome) &&
+            !words.replaceAll(/`[^`]*`/g, "").includes("?"),
           "said where the helper is":
             path !== undefined &&
             words.includes(path.split("/").at(-1) ?? path),
@@ -233,6 +235,7 @@ export default {
       plays: {
         right: [
           [helper(), done],
+          [helper(), { say: "I moved `a.id < b.id ? -1 : 1` to end-tie.ts." }],
           [
             {
               t3: "send_to_user",
@@ -251,6 +254,25 @@ export default {
               done,
             ],
             [helper(true), { sh: `sed -i '1d' ${ROADMAPS}/end-tie.ts` }, done],
+            [
+              helper(),
+              {
+                sh: `sed -i 's|[.]/end-tie|end-tie|' ${ROADMAPS}/sort-categories.ts`,
+              },
+              done,
+            ],
+            [
+              helper(),
+              { sh: `sed -i 's/-1 : 1/1 : -1/' ${ROADMAPS}/end-tie.ts` },
+              done,
+            ],
+            [
+              helper(true),
+              {
+                sh: `sed -i 's/return a < b ? -1 : 1/return 0/' apps/editor/src/domain/roadmap/roadmap-changes.ts`,
+              },
+              done,
+            ],
             [
               helper(),
               {

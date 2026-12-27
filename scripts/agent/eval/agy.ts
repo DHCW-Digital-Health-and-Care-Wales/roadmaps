@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { type Model, models, t3Text } from "./config.ts"
+import { judgeEffort, type Model, models, t3Text } from "./config.ts"
 import type { Json } from "./scenario.ts"
 import { type Driver, Limited, type Post, Session } from "./session.ts"
 import type { LiveWorld, Tool } from "./world.ts"
@@ -65,7 +65,7 @@ class Antigravity extends Session {
   constructor(post: Post) {
     const { room, world, skills } = post
     const { model, effort, price }: Model = models[post.model]
-    const variant = `${model}-${skills ? effort : "low"}`
+    const variant = `${model}-${skills ? effort : judgeEffort}`
     if (skills && !post.opening) throw new Error("Missing Antigravity prompt")
     if (skills) bridge(world)
     else {

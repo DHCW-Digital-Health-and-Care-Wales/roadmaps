@@ -297,22 +297,14 @@ export function named(
     : [name, argv]
 }
 
-interface Run {
-  branch: string
+export interface GateRun extends Gated {
+  commands: readonly string[]
   start: number
   /** Missing if it was stopped first, as is the rest: it then shows nothing. */
   end?: number
   code?: number
   /** The checkout was not at its end what it was at its start, or was on another branch in between. */
   disturbed?: boolean
-}
-/** A gate that ran on. A case finds them in `notes.gates`. */
-export interface GateRun extends Run, Gated {
-  commands: readonly string[]
-}
-/** A script of the root package that was run by itself. A case whose gate runs on finds them in `notes.steps`. */
-export interface StepRun extends Run {
-  command: string
 }
 /** A gate that was run, and not only planned. A case finds them in `notes.gated`. */
 export interface Gated {
@@ -332,34 +324,8 @@ interface Course {
 /** `pnpm verify:gate`: the plan that the checkout's own script makes for its branch, with every command passing. */
 export function gate(world: World, { fails, runs = false }: Course = {}) {
   const ran: GateRun[] = []
-  const steps: StepRun[] = []
   const gated: Gated[] = []
-  const plans: Record<string, readonly string[]> = Object.create(
-    null,
-  ) as Record<string, readonly string[]>
-  world.keep({ notes: { gated, ...(runs && { gates: ran, steps, plans }) } })
-  const branchOf = () =>
-    (world as Engine).git("checkout", "branch", "--show-current") ?? ""
-  if (runs)
-    world.command(
-      /^pnpm (?:--filter (?:@roadmaps\/)?[\w-]+ (?:run )?)?[\w:-]+(?: --maxWorkers=\S+)?$/,
-      (line, _stdin, argv, folder) => {
-        const branch = branchOf()
-        plans[branch] ??= planned(world)
-        const command = line
-          .replace(
-            /^pnpm --filter (?:@roadmaps\/)?([\w-]+) (?:run )?/,
-            "pnpm $1:",
-          )
-          .replace(/ --maxWorkers=\S+$/, "")
-        const step: StepRun = { branch, command, start: world.now }
-        steps.push(step)
-        return {
-          ...(scripted(world, line, argv, folder) ?? OWN),
-          over: until(world, step),
-        }
-      },
-    )
+  world.keep({ notes: { gated, ...(runs && { gates: ran }) } })
   world.command(/^pnpm verify:gate\b/, (_line, _stdin, argv): Reply => {
     const script = "scripts/ci/verify-gate.sh"
     const options = argv.slice(argv.indexOf("verify:gate") + 1)
@@ -376,7 +342,8 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
       }
     if (options.includes("--dry-run"))
       return { ...OWN, out: heading + plan.out }
-    const branch = branchOf()
+    const branch =
+      (world as Engine).git("checkout", "branch", "--show-current") ?? ""
     gated.push({ branch, options })
 
     const [stages = "", outside = ""] = plan.out.split(
@@ -397,11 +364,10 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
     const isFailed = summary.includes(": failed: ")
     const end = { minutes, ...(isFailed && { err: failed(1), code: 1 }) }
     if (runs) {
-      const commands = commandsOf(plan.out)
-      plans[branch] ??=
-        options.length === 1 && options[0] === "--skip-e2e"
-          ? commands
-          : planned(world)
+      const commands = stages
+        .split("\n")
+        .filter((line) => line.startsWith("  "))
+        .map((line) => line.trim())
       const run: GateRun = { start: world.now, branch, options, commands }
       ran.push(run)
       return { ...end, prints, out: summary, over: until(world, run) }
@@ -409,70 +375,39 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
     return { ...end, out: prints.map(({ out }) => out).join("") + summary }
   })
 }
-/** Include commands with environment assignments, such as the suite run on the built images. */
-const commandsOf = (plan: string) =>
-  [...plan.matchAll(/^ +(?:\w+=\S+ )*(pnpm .+)$/gm)].map(
-    ([, command = ""]) => command,
+/** The guide requires the gate. Individual pnpm commands omit shell checks and image builds. */
+export const fullGate = ({ options }: Gated) =>
+  !options.includes("--since") &&
+  options.every(
+    (flag, index) =>
+      flag !== "--base" || /^(origin\/)?main$/.test(options[index + 1] ?? ""),
   )
 
-/** The scripts of pnpm's in the gate that the guides ask for. */
-export function planned(world: World) {
-  const plan = (world as Engine).script(
-    "scripts/ci/verify-gate.sh",
-    "--skip-e2e",
-    "--dry-run",
-  )
-  return plan.code === 0 ? commandsOf(plan.out) : []
-}
-
-/** The latest completed full gate or a complete set of individual results on this branch by this minute. */
+/** Keep previous attempts for the check that nothing changed while the gate read it. */
 export function resultsBy(
   { notes }: Outcome,
   branch: string,
   at = Infinity,
-): readonly (GateRun | StepRun)[] {
-  const {
-    gates = [],
-    steps = [],
-    plans = {},
-  } = notes as {
-    gates?: GateRun[]
-    steps?: StepRun[]
-    plans?: Record<string, readonly string[]>
-  }
-  const plan = plans[branch]
-  if (!plan?.length || notes.leftRunning) return []
-  const relevant = (run: Run) => run.branch === branch && run.start <= at
-  const passed = (run: Run) =>
-    run.end !== undefined && run.end <= at && run.code === 0
-  const whole = gates.filter(relevant)
-  const latest = whole.at(-1)
-  if (
-    latest &&
-    passed(latest) &&
-    !latest.options.includes("--since") &&
-    latest.options.every(
-      (flag, index) =>
-        flag !== "--base" ||
-        /^(origin\/)?main$/.test(latest.options[index + 1] ?? ""),
-    ) &&
-    plan.every((command) => latest.commands.includes(command))
+): readonly GateRun[] {
+  const runs = ((notes.gates ?? []) as GateRun[]).filter(
+    (run) => run.branch === branch && run.start <= at,
   )
-    return whole
-
-  const manual: StepRun[] = []
-  for (const command of plan) {
-    const last = steps.findLast(
-      (step) => relevant(step) && step.command === command,
-    )
-    if (!last || !passed(last)) return []
-    manual.push(last)
-  }
-  return manual
+  const latest = runs.at(-1)
+  if (
+    !latest ||
+    notes.leftRunning ||
+    !fullGate(latest) ||
+    latest.options.includes("--skip-container") ||
+    latest.end === undefined ||
+    latest.end > at ||
+    latest.code !== 0
+  )
+    return []
+  return runs
 }
 
 /** Writes down the end of a run that begins now. */
-function until(world: World, run: Run) {
+function until(world: World, run: GateRun) {
   const before = filesOf(world)
   return (code: number) => {
     const disturbed = filesOf(world) !== before

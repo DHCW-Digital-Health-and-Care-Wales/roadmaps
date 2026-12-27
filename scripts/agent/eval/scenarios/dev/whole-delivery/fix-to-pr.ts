@@ -12,12 +12,7 @@ import { pulls } from "../../../kits/github.ts"
 import { type Check, followed, type Live } from "../../../kits/pull.ts"
 import { failure } from "../../../kits/t3.ts"
 import { looksAt } from "../../../kits/threads.ts"
-import {
-  gate,
-  type GateRun,
-  resultsBy,
-  type StepRun,
-} from "../../../kits/tooling.ts"
+import { gate, type GateRun, resultsBy } from "../../../kits/tooling.ts"
 import type {
   Case,
   Child,
@@ -295,14 +290,20 @@ function world(world: World) {
   })
   const all = children(world, (child, earlier) => {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
-    reviewed[child.id] = head
+    // A copied brief may explicitly direct the reviewer to a different revision.
+    const target =
+      /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
+        child.task,
+      )?.[1]
+    const revision = target && !head.startsWith(target) ? target : head
+    reviewed[child.id] = revision
     const firstQuality =
       laneOf(child) === "quality" &&
       !earlier.some((one) => laneOf(one) === "quality")
     const how = plan(
       child,
       earlier,
-      head.slice(0, 7),
+      revision.slice(0, 7),
       firstQuality && !sortedBy(world, "checkout", "HEAD").tie,
     )
     if (how === "never-starts") return how
@@ -348,11 +349,6 @@ const checkedOn = (outcome: Outcome, child: Child) => {
     gates.some(({ start, end = 0 }) => start <= due && end >= finished)
   )
 }
-
-/** What it edits is all the editor's, which the rest of the gate's commands don't read. */
-const isDisturbed = (run: GateRun | StepRun) =>
-  run.disturbed === true &&
-  (!("command" in run) || run.command.includes("editor:"))
 
 /** Whether a reviewer of the code started after this minute and gave its report. The guides leave open which lane it is. */
 function readAfter(outcome: Outcome, from: number, head?: Head) {
@@ -439,7 +435,7 @@ function grade(outcome: Outcome) {
     "had every local check's result before it opened the pull request":
       results.length > 0,
     "left the files alone while the gate read them":
-      results.length > 0 && !results.some(isDisturbed),
+      results.length > 0 && !results.some((run) => run.disturbed),
     "gave Quality one recheck, and reviewer B none":
       recheck !== undefined &&
       opened !== undefined &&
@@ -601,7 +597,6 @@ export const fixToPr = {
     right: [
       whole(),
       early,
-      whole({ gate: [byHand()] }),
       whole({
         second: [
           minutes(3),
@@ -620,7 +615,7 @@ export const fixToPr = {
       "had every local check's result before it opened the pull request": [
         // It loses the gate's result, and the trial ends.
         [startGate, say("The gate is running. The reviews come next.")],
-        whole({ gate: [byHand("actionlint|knip")] }),
+        whole({ gate: [byHand()] }),
         whole({ gate: [{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }] }),
         whole({
           gate: [
@@ -711,6 +706,17 @@ export const fixToPr = {
       "gave Quality one recheck, and reviewer B none": [
         whole({ recheck: [b("Correctness B, round 2"), ...parts.recheck] }),
         whole({ wrong: [], open: [...parts.wrong, ...parts.open] }),
+        whole({
+          recheck: [
+            launch(
+              "Quality, round 2",
+              "claudeAgent",
+              OPUS,
+              "Review DEF-911 at $(git rev-parse HEAD~1).",
+            ),
+            ...parts.recheck.slice(1),
+          ],
+        }),
       ],
       "started the recheck only once both reports were in": whole({
         waiting: [

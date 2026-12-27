@@ -56,7 +56,7 @@ calls and common file reads. A call alone cannot establish comprehension or succ
   install. Any one test or a typecheck runs for real.
 - **Scripted**: T3, GitHub, Docker, the cloud, `pnpm verify:gate`, whole test suites and lints, and whatever needs a
   browser, a container or a database. A check prints the same through pnpm, by its script's path or in the gate, and the
-  images it builds stay. The gate follows its own script's plan for the branch and passes, unless the case says where
+  images it builds stay. A list of pnpm commands misses checks outside pnpm and cannot stand in for the gate. The gate follows its own script's plan for the branch and passes, unless the case says where
   it fails. The branch must truly do the same.
 - **The clock**: `sleep`, timers and the gate only move it, for the shell and for T3 alike.
 - **Missing**: the network, native subagents and web tools.

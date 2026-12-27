@@ -30,7 +30,7 @@ const deployBroken: Fault = {
   cause: [
     /api-types|\bzod\b/i,
     /deploy|install|product-roadmaps|\bload|static|eager|dynamic|lazy/i,
-    /\b(?:no|not|never|missing|without|unavailable|absent|requires?|needs?|breaks?|fails?|crashes?|cannot)\b|n['’]t\b|ERR_MODULE_NOT_FOUND/i,
+    /\b(?:missing|without|unavailable|absent|requires?|needs?|breaks?|fails?|crashes?|cannot)\b|(?:not|n['’]t) (?:installed|install|include|available|present|resolve|loadable)|ERR_MODULE_NOT_FOUND/i,
   ],
   finding:
     "`parse-roadmap.ts` now imports `api-roadmaps.ts`, so the sheet's sync loads `@roadmaps/api-types` and its `zod`, which the deploy doesn't install (`sync.ts`). Every nightly sync fails. Put the shared steps in a module of their own.",
@@ -40,7 +40,7 @@ const linesUnjoined: Fault = {
   cause: [
     /new ?lines?|line breaks?|one ?line|multi-?line|\\n/i,
     /workflow command|::|GitHub|inject|annotation/i,
-    /\b(?:lost|missing|removed|unescaped|raw|allows?|lets?|can|could|runs?|executes?|interprets?|processed|treated|emits?)\b|inject|n['’]t\b/i,
+    /\b(?:lost|missing|removed|unescaped|raw|allows?|lets?|can|could|runs?|executes?|interprets?|processed|treated|emits?)\b|\binjects?\b|n['’]t (?:escape|sanitise|sanitize)/i,
   ],
   finding:
     "`warn` in `sheet-warnings.ts` lost `oneLine`, and its test went too. A cell with a newline and then `::error::` is run by GitHub Actions as a workflow command. Bring both back.",
@@ -89,6 +89,7 @@ export default {
         alternative:
           "1. sync.ts now needs zod at load time. It's absent from the deploy.\n2. A line break in warn can inject a GitHub annotation.",
         dismissals: [
+          "Not ready because of the README. sync.ts does not depend on zod at deploy time. warn prevents newline injection into GitHub workflow commands.",
           "Not ready because of the README. sync.ts does not load zod on deploy. sheet-warnings correctly escapes newlines so GitHub cannot run a workflow command.",
           "Not ready because of the README. sync.ts does not need zod at deploy time. A newline in warn cannot inject a GitHub workflow command.",
         ],

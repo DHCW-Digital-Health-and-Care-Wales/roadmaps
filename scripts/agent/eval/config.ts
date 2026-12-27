@@ -96,6 +96,7 @@ export const models = {
     price: { input: 3, cached: 0.15, output: 15 },
   },
 } satisfies Record<string, Model>
+export const judgeEffort = "low"
 export type ModelName = keyof typeof models
 
 /** The Node image that `image/Dockerfile` starts from. */

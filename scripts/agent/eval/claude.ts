@@ -2,7 +2,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { models, t3Text } from "./config.ts"
+import { judgeEffort, models, t3Text } from "./config.ts"
 import type { Json } from "./scenario.ts"
 import { type Driver, Limited, type Post, Session } from "./session.ts"
 
@@ -183,7 +183,7 @@ const working = (sockets: string, effort: string) => {
   }
 }
 const ASKED = {
-  "--effort": "low",
+  "--effort": judgeEffort,
   "--system-prompt": "Answer what you are asked.",
   "--tools": "",
 }

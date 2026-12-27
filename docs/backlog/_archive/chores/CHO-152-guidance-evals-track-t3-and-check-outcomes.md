@@ -113,6 +113,11 @@ development trials changed from pass to fail when missing observations counted
 against the agent. The incompatible recordings prevent a comparison of agent performance.
 
 The offline controls below establish how the graders behave on known examples.
+As the validation guide requires the gate, the grader requires a gate run.
+Replaying only its pnpm commands skipped Actionlint, shell checks and image work.
+Four pairs of review fixtures now share a patch with a small second patch for
+the differing case. All eight Git trees matched the original fixtures at the
+pinned base. The change removed 1,630 lines from the fixtures.
 
 ### Scenario evidence
 

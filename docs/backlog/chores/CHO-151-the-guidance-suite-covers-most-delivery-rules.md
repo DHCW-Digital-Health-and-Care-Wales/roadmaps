@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: Proposed — the suite ships with CHO-152, and the owner paused the remaining live pilots.
+- **Status**: In progress — `chore/cho-151-rule-coverage` covers the inventory and exploratory baseline.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -41,7 +41,25 @@ one claim named in advance (`run --claim`).
   all earlier pilot dates. S1 now requires a matching pilot for each model and
   runtime revision in the run. The table below describes only the earlier profile.
 
+- **D5** (owner, 2026-12-27, chat) requested rule coverage, reconciliation with current guidance
+  and a live Opus and Neon baseline.
+- **D6** (agent, 2026-12-27) run one development trial per shared case and model.
+  Formal pilots and held-out confirmation remain separate.
+
 ## Delivery
+
+### Coverage and baseline
+
+- Map instruction entries in the core guidance to named development checks backed by a failing
+  scripted play. Keep rule coverage, pilot eligibility and live outcomes separate. Count each
+  source independently and avoid counting the same check twice in its live score.
+- Correct the incompatible migration that the old grader rewarded. Exercise independent reviews,
+  explicit lane settings, recovery on permitted providers and queue ownership under the current
+  guidance. Retire the invented reset threshold and stale review examples.
+- Use `pnpm agent:eval coverage` and `pnpm agent:eval coverage <run>` to inspect the inventory and
+  compare both models on the same guidance. The [method](../../../scripts/agent/eval/README.md#which-rules-have-evidence)
+  explains the denominator and its limitations. Record aggregate results only. The older pilot
+  table below is historical.
 
 ### Pilots
 

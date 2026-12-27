@@ -10,6 +10,8 @@ differently. A test checks this.
 ## Run it
 
 ```sh
+pnpm agent:eval coverage                         # free: count rules with a scripted check
+pnpm agent:eval coverage <run>                   # add validation and live scores to that inventory
 pnpm agent:eval check                            # free: scripted agents play every case
 pnpm agent:eval check --box                      # the same in the container: about half an hour
 pnpm agent:eval check --judge                    # scores each model as a judge; 60 short questions to each, once
@@ -49,6 +51,30 @@ For guidance changes, start with `pnpm agent:eval check skill-routing`. This che
 To measure actual activation, run the same cases with `run --only skill-routing` after agreeing the spend.
 The Claude driver checks discovery at startup. The cases record requests to open skills, including native
 calls and common file reads. A call alone cannot establish comprehension or successful delivery.
+
+## Which rules have evidence?
+
+`coverage` counts the obligations listed in [rules.txt](rules.txt). Its scope is the tracked
+`AGENTS.md` files, skills, role briefs, lane table, slim operations guides and shared TypeScript
+conventions. It excludes forwarding files, templates, ADRs and other reference material. A row groups
+closely related instructions at a source line. Repeated obligations in different files count in each.
+This is a maintained inventory. A check can test part of an obligation without proving every clause.
+
+Each section starts with `@path` and the first 12 hex digits of the file's SHA-256. After a source
+changes, review its obligations, update the line numbers and check references, then replace the digest
+with the one printed by `coverage`. A numbered row counts once if any indented line beneath it names a
+development `behaviour/case` and the exact check with a scripted failing example. Leave gaps visible.
+Run `check` to exercise the examples. Coverage refuses missing sources or stale mappings.
+
+Give `coverage` a development run on the checked-out guidance to see the fraction of selected cases
+independently piloted for **every** arm before it began. It rejects claims, held-out cases and changed
+graders. The report separates routing trials from checks of the skill's instructions. Each source gets
+one observation per emitted check per trial, even if several rows cite it. A conditional check that never
+ran earns no credit and adds no failure. Lost trials are separate. An unfinished run shows only trials
+that have ended. The validated column stays unscored until matching pilots exist.
+
+These are descriptive rates. The exploratory column includes guards and unpiloted cases. Use
+`report` for the guidance mean, uncertainty and critical failures. A single breach still fails an arm.
 
 ## What is real in a trial
 

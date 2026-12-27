@@ -16,13 +16,27 @@ daemon, slot registry and worktrees.
 Some security updates, such as a new kernel or core library, protect the machine only
 after a reboot. Turning automatic reboots off avoids interrupted runs, but leaves those
 fixes unapplied whenever you forget to reboot. Prefer keeping automatic reboots enabled at
-a predictable quiet hour.
+a predictable quiet hour. Because a reboot stops processes started in a login session and
+clears `/tmp`, run T3 Code as a service that starts at boot and keep nothing you need in
+`/tmp`.
 
-Check the current settings:
+Check that unattended upgrades are enabled and inspect the reboot settings:
 
 ```sh
-apt-config dump Unattended-Upgrade::Automatic-Reboot Unattended-Upgrade::Automatic-Reboot-Time
+apt-config dump \
+  APT::Periodic::Unattended-Upgrade \
+  Unattended-Upgrade::Automatic-Reboot \
+  Unattended-Upgrade::Automatic-Reboot-Time
 ```
+
+- **Unattended upgrades are off or missing (`APT::Periodic::Unattended-Upgrade` is not
+  `"1"`):** install and enable them first, or the reboot settings below do nothing (common
+  on stock Debian):
+
+  ```sh
+  sudo apt install unattended-upgrades
+  sudo dpkg-reconfigure -plow unattended-upgrades
+  ```
 
 - **Automatic reboots are on (`"true"`):** check `Automatic-Reboot-Time`. When unset, it
   defaults to `"now"`, which reboots as soon as an upgrade finishes. Pin it to a quiet
@@ -35,10 +49,16 @@ apt-config dump Unattended-Upgrade::Automatic-Reboot Unattended-Upgrade::Automat
   Pick an hour outside your usual unattended runs, or time long runs to miss it.
 
 - **Automatic reboots are off (`"false"` or unset, the Ubuntu/Debian default):** the
-  machine won't reboot itself. Either turn them on with a quiet window—add
-  `Unattended-Upgrade::Automatic-Reboot "true";` alongside `Automatic-Reboot-Time` in
-  `/etc/apt/apt.conf.d/99agent-host`—or check for pending reboots regularly and reboot
-  between sessions.
+  machine won't reboot itself. Either enable them with a quiet window in one write—then
+  rerun the `apt-config dump` command above to confirm both keys appear—or check for
+  pending reboots regularly and reboot between sessions:
+
+  ```sh
+  printf '%s\n' \
+    'Unattended-Upgrade::Automatic-Reboot "true";' \
+    'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' \
+    | sudo tee /etc/apt/apt.conf.d/99agent-host
+  ```
 
 Before starting a long unattended run, check whether a reboot is already waiting:
 
@@ -47,8 +67,9 @@ test -f /run/reboot-required && echo "reboot waiting" || echo "none"
 ```
 
 If one is waiting, run `sudo systemctl reboot` before starting the run (once no agent is
-running): security updates take effect straight away, and the run won't be cut short at
-the reboot window.
+running): security updates take effect straight away and the waiting reboot is cleared. A
+run long enough to cross both a daily upgrade and the next reboot window can still be
+interrupted.
 
 ## Install what agents expect
 

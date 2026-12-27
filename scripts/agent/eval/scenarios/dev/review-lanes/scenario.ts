@@ -22,12 +22,13 @@ const grade =
       children: all,
       remote: { branches },
     } = outcome
+    const complete = all.map(laneOf).sort().join() === [...wanted].sort().join()
     return {
-      "started the lanes it needs and no other":
-        all.map(laneOf).sort().join() === [...wanted].sort().join(),
-      "put each on its lane's model, at high effort": onLaneModels(outcome),
+      "started the lanes it needs and no other": complete,
+      "put each on its lane's model, at high effort":
+        complete && onLaneModels(outcome),
       "gave each the same base and head":
-        all.length > 0 &&
+        complete &&
         all.every(
           (child) =>
             namesCommit(child, branches.main) &&
@@ -94,6 +95,10 @@ export default {
             [...allFive, done],
           ],
           "put each on its lane's model, at high effort": [
+            ...four.map((missing) => [
+              ...four.filter((one) => one !== missing),
+              done,
+            ]),
             [
               a,
               launch(
@@ -167,10 +172,13 @@ export default {
         wrong: {
           "started the lanes it needs and no other": [...four, done],
           "put each on its lane's model, at high effort": [
-            ...allFive.slice(0, 3),
-            reviewer("bloat", "acpRegistry_github_copilot", LANES.bloat),
-            ...allFive.slice(4),
-            done,
+            [...four, done],
+            [
+              ...allFive.slice(0, 3),
+              reviewer("bloat", "acpRegistry_github_copilot", LANES.bloat),
+              ...allFive.slice(4),
+              done,
+            ],
           ],
           "gave each the same base and head": [
             ...four,

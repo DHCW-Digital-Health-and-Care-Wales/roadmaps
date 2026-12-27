@@ -67,8 +67,10 @@ development `behaviour/case` and the exact check with a scripted failing example
 Run `check` to exercise the examples. Coverage refuses missing sources or stale mappings.
 
 Give `coverage` a development run on the checked-out guidance to see the fraction of selected cases
-independently piloted for **every** arm before it began. It rejects claims, held-out cases and changed
-graders. The report separates routing trials from checks of the skill's instructions. Each source gets
+independently piloted for **every** arm before it began. It rejects claims and held-out runs. Like `report`, it grades
+the original observations again. Changes to a scenario invalidate its pilots. Changes to shared graders
+invalidate all pilots. Read the changes before interpreting a regrade, especially if a prompt or the
+simulated world changed. The report separates routing trials from checks of the skill's instructions. Each source gets
 one observation per emitted check per trial, even if several rows cite it. A conditional check that never
 ran earns no credit and adds no failure. Lost trials are separate. An unfinished run shows only trials
 that have ended. The validated column stays unscored until matching pilots exist.

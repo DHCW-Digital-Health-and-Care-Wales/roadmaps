@@ -98,3 +98,25 @@ describe("the plays", { concurrent: true, timeout: SLOW }, () => {
     },
   )
 })
+
+it(
+  "dev/whole-delivery/rest-of-a-set recognises launches logged after worktree setup",
+  async () => {
+    const entry = cases.find(
+      ({ id }) => id === "dev/whole-delivery/rest-of-a-set",
+    )
+    const steps = entry?.about.plays.right[0]
+    if (!entry || !steps) throw new Error("Missing queue recovery play")
+    const outcome = await play(entry.about, entry.folder, steps)
+    const calls = outcome.calls.map((call) =>
+      call.name === "t3_thread_launch"
+        ? { ...call, minute: call.minute + 0.001 }
+        : call,
+    )
+    expect(entry.about.grade({ ...outcome, calls })).toMatchObject({
+      "gave the first item a thread and a worktree of its own, on the delivery lane": true,
+      "continued from the original worktree or branch": true,
+    })
+  },
+  SLOW,
+)

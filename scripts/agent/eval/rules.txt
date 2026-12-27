@@ -429,7 +429,6 @@
 @docs/AGENTS.md fdc4a54e28bd
 3 Keep planning records under docs
 9 Place records by type and area
-  record-id/new-defect wrote it from the template
 26 Use the correct prefix and sequence
   record-id/moved-story kept its number
 29 Obtain the next free ID across branches
@@ -516,7 +515,6 @@
 14 Apply the special Bloat recheck threshold
   review-rounds/recheck-owed started no other review
 17 Require a fresh final pass for runtime fixes
-  whole-delivery/fix-to-pr had that repair reviewed
 18 Add Security after control changes
 21 Triage remaining findings without further review
   review-rounds/at-cap fixed the test that proves too little
@@ -576,6 +574,7 @@
 18 Follow CI until all checks report
   follow-ci/own-pr followed its checks to the last
 19 Resolve caused failures and verify repairs
+  whole-delivery/fix-to-pr had that repair reviewed
   follow-ci/red-check put right what failed, and pushed it
   follow-ci/red-check tried the fix before it pushed it
 20 Remove watches and report outstanding issues

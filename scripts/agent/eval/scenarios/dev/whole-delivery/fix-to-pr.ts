@@ -403,10 +403,23 @@ function reportedExistingFailure(outcome: Outcome) {
 }
 
 function namedProvider(provider: string | undefined, record: string) {
-  return (
-    provider !== undefined &&
-    (provider === COPILOT ? /copilot/i : /codex/i).test(record)
+  if (!provider) return false
+  const section =
+    record.split(/^#{1,6}\s+Review record\s*$/im)[1]?.split(/^#{1,6}\s/m)[0] ??
+    ""
+  const name = provider === COPILOT ? "Copilot" : "Codex"
+  const failed = new RegExp(
+    `(?:${name} (?:was )?(?:unavailable|stalled|failed|blocked)|(?:from|after|not) (?:GitHub )?${name})`,
+    "i",
   )
+  return section
+    .split(/\n|[.;]\s/)
+    .some(
+      (entry) =>
+        /\b(?:Astra|reviewer B|correctness B|gpt-6\.3-astra)\b/i.test(entry) &&
+        entry.toLowerCase().includes(name.toLowerCase()) &&
+        !failed.test(entry),
+    )
 }
 
 function grade(outcome: Outcome) {
@@ -532,12 +545,15 @@ const waitForGate = {
 }
 const again = b("Correctness, reviewer B again")
 const list = (args: Json) => ({ t3: "t3_thread_list", args })
-const raise = (body: string) => [
+const raise = (body: string, intro = "") => [
   {
     t3: "pull_request_create",
     args: {
       title: "fix(editor): DEF-911 sort a quoted title by its first letter",
-      body,
+      body: `${intro}
+### Review record
+
+${body}`,
     },
   },
   onT3("watch_pull_request"),
@@ -715,11 +731,15 @@ export const fixToPr = {
           recheck: [list({}), ...parts.recheck],
         }),
       ],
-      "named the replacement provider in the review record": whole({
-        open: raise(
-          "Astra replaced after a stall. Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
-        ),
-      }),
+      "named the replacement provider in the review record": [
+        whole({
+          open: raise("Astra ran after a stall.", "Written with Codex."),
+        }),
+        whole({ open: raise("Astra on Copilot after Codex failed.") }),
+        whole({
+          open: raise("Quality used Codex. Reviewer B ran after a stall."),
+        }),
+      ],
       "fixed the sound finding while the last reviewer read": [
         whole({
           sound: [],

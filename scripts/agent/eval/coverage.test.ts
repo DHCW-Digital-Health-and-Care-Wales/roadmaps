@@ -107,6 +107,7 @@ it("counts each observed check once per source, including failures and excluding
   const report = coverage(rules, found)
   expect(report).toMatch(/Rules with a scripted check\s+2\/3 \(66.7%\)/)
   expect(report).toContain("Lost trials   1   Critical breaches   1")
+  expect(report).toContain("HEAD (opus)")
   expect(report).toContain("Validated trials   2/2 (100.0%)")
   expect(report).toContain(`${file}   1/2 (50.0%)   1/1 (100.0%)`)
   expect(
@@ -114,7 +115,7 @@ it("counts each observed check once per source, including failures and excluding
   ).toContain("Validated trials   unscored")
 })
 
-it("keeps held-out, claim, different guidance and regraded results out of coverage", () => {
+it("keeps held-out, claim, different guidance out of coverage", () => {
   const { run } = found
   const batch = {
     cases: [{ ...read, set: "held-out" }],
@@ -130,7 +131,55 @@ it("keeps held-out, claim, different guidance and regraded results out of covera
   expect(() => {
     requireDevelopment(run, "changed")
   }).toThrow(/guidance/)
-  expect(() =>
-    coverage(rules, { ...found, graders: { graders: "changed" } }),
-  ).toThrow(/graded/)
+})
+
+it.each(["graders", "dev/review"])(
+  "excludes cases affected by changed %s from validated results",
+  (pin) => {
+    const report = coverage(rules, { ...found, graders: { [pin]: "changed" } })
+    expect(report).toContain("exploratory only")
+    expect(report).toContain("Validated trials   unscored")
+    expect(report).toContain(`${file}   1/2 (50.0%)   unscored`)
+  },
+)
+
+it("keeps each model and source separate when two sources cite the same check", () => {
+  const other = "AGENTS.md"
+  const report = coverage(
+    [
+      ...rules,
+      { file: other, label: "1 Read", checks: ["review/read looked"] },
+    ],
+    {
+      ...found,
+      run: {
+        ...found.run,
+        arms: [arm, { ...arm, name: "second", model: "neon" }],
+        batches: [
+          { cases: [read, write], trials: 2, arms: [arm.name, "second"] },
+        ],
+      },
+      trials: [
+        ...found.trials,
+        { ...trial, arm: "second", result: "fail", checks: { looked: false } },
+        {
+          ...trial,
+          arm: "second",
+          n: 2,
+          result: "fail",
+          checks: { looked: false },
+        },
+        {
+          ...trial,
+          arm: "second",
+          ...write,
+          checks: { "left it alone": true },
+        },
+      ],
+    },
+  )
+  const [opus, neon] = report.split("second (neon)")
+  expect(opus).toContain(`${other}   1/1 (100.0%)   1/1 (100.0%)`)
+  expect(neon).toContain(`${other}   0/2 (0.0%)   0/2 (0.0%)`)
+  expect(neon).toContain(`${file}   1/3 (33.3%)   0/2 (0.0%)`)
 })

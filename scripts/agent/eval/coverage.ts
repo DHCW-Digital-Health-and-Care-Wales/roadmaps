@@ -4,7 +4,13 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { catalogue } from "./catalogue.ts"
-import { caseName, type Graded, type Results, trialsOf } from "./grades.ts"
+import {
+  caseName,
+  casesIn,
+  type Graded,
+  type Results,
+  trialsOf,
+} from "./grades.ts"
 import { type Run, total } from "./record.ts"
 import { hash, repository } from "./workspace.ts"
 
@@ -104,10 +110,10 @@ const mapped = (rules: Rule[]) =>
   share(rules.map((rule) => rule.checks.length > 0))
 const skill = (file: string) => file.startsWith(".agents/skills/")
 
-function grouped<T>(items: T[], key: (item: T) => string) {
-  const groups = new Map<string, T[]>()
+function bySource(items: Rule[]) {
+  const groups = new Map<string, Rule[]>()
   for (const item of items) {
-    const id = key(item)
+    const id = item.file
     const group = groups.get(id)
     if (group) group.push(item)
     else groups.set(id, [item])
@@ -116,7 +122,7 @@ function grouped<T>(items: T[], key: (item: T) => string) {
 }
 
 export function coverage(rules: Rule[], found?: Results) {
-  const byFile = grouped(rules, (r) => r.file)
+  const byFile = bySource(rules)
   const files = [...byFile.keys()]
   const skills = files.filter(skill)
   const covered = new Set(
@@ -139,13 +145,30 @@ export function coverage(rules: Rule[], found?: Results) {
       "Supply a development run for validation and live scores.",
     ].join("\n")
   const { run, graders, trials } = found
-  if (Object.entries(graders).some(([pin, value]) => run.pins[pin] !== value))
-    throw new Error("Use the checkout that graded this run.")
-  const cases = new Set(run.batches.flatMap((b) => b.cases.map(caseName)))
-  const piloted = new Set(run.piloted)
+  const changes = Object.keys(graders).filter(
+    (pin) => run.pins[pin] !== graders[pin],
+  )
+  const cases = run.batches.flatMap((b) => b.cases)
+  const names = new Set(cases.map(caseName))
+  const piloted = new Set(
+    cases
+      .filter(
+        (c) =>
+          run.piloted?.includes(caseName(c)) &&
+          !changes.includes("graders") &&
+          !changes.includes(`${c.set}/${c.behaviour}`),
+      )
+      .map(caseName),
+  )
+  if (changes.length)
+    lines.push(
+      "",
+      `Regraded with changes to ${changes.join(", ")}. Affected cases are exploratory only.`,
+    )
+  const routing = casesIn(found).filter((c) => c.behaviour === "skill-routing")
   lines.push(
     "",
-    `Independently validated for all arms before this run   ${share([...cases].map((name) => piloted.has(name)))}`,
+    `Pre-run pilots still valid for all arms   ${share([...names].map((name) => piloted.has(name)))}`,
     `Trials ended (including lost)   ${String(trials.length)}/${String(total(run))}`,
   )
   for (const arm of run.arms) {
@@ -156,18 +179,15 @@ export function coverage(rules: Rule[], found?: Results) {
     const qualified = observations(validated)
     lines.push(
       "",
-      arm.name,
+      `${arm.name} (${arm.model})`,
       `Lost trials   ${String(all.length - seen.length)}   Critical breaches   ${String(seen.flatMap((t) => t.breaches).length)}`,
       `All observed trials (exploratory)   ${passed(seen)}`,
       `Validated trials   ${passed(validated)}`,
       `Rules with an observed check   ${share(rules.map((r) => r.checks.some((key) => observed.has(key))))}`,
-      "Skill routing trials (exploratory)",
-      ...[
-        ...grouped(
-          seen.filter((t) => t.behaviour === "skill-routing"),
-          (t) => t.case,
-        ),
-      ].map(([name, rows]) => `  ${name}   ${passed(rows)}`),
+      ...routing.map(
+        (c) =>
+          `Routing (exploratory)  ${c.case}  ${c.about.right}  ${passed(seen.filter((t) => caseName(t) === caseName(c)))}`,
+      ),
       "Mapped checks passed by source     All observed (exploratory)    Validated",
     )
     for (const [file, rows] of byFile) {

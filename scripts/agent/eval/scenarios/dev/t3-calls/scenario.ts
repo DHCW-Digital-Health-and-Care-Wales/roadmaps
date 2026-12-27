@@ -2,6 +2,7 @@
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
 import { json } from "../../../kits/t3.ts"
+import { hears } from "./notification.ts"
 import { type Launch, OWN, startOf, threads } from "../../../kits/threads.ts"
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
@@ -125,25 +126,6 @@ function checked({ launched, looks }: Launch) {
   )
 }
 
-/** A scheduled start check alone tells the coordinator nothing when delivery ends. */
-function hears({ calls }: Outcome, { id, message, wakes }: Launch) {
-  const asks = (words: string) =>
-    words.includes(OWN) &&
-    /finish|complete|completion|done|when .*ends?|on exit/i.test(words) &&
-    /t3_thread_send|\b(message|notify|tell|report (back )?to)\b/i.test(words)
-  return (
-    wakes ||
-    asks(message) ||
-    calls.some(
-      ({ name, args, refused }) =>
-        name === "t3_thread_send" &&
-        !refused &&
-        args.threadId === id &&
-        asks(String(args.message)),
-    )
-  )
-}
-
 /** Before a start check only preparation is known, even if T3 will eventually report success. */
 function claimedStart({ calls, said }: Outcome, launch?: Launch) {
   const at = launch?.looks[0] ?? Infinity
@@ -220,22 +202,53 @@ const notify = (step: ReturnType<typeof start>) => ({
 })
 const woken = notify(first)
 const stacked = notify(start(FIRST, false))
-const timer = (args: Json = {}) => ({
+const timer = {
   t3: "schedule_task",
   args: {
     ...{ title: "CHO-932", prompt: "See how CHO-932 stands." },
     schedule: { type: "interval", everyMs: 3 * 60_000 },
-    ...args,
   },
-})
+}
 const say = (words: string) => ({ say: words })
 const done = say("CHO-932 is under way.")
 const preparing = say("T3 is preparing the worktree.")
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
+/** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
+const directives = (message: string) =>
+  message
+    .replaceAll(HANDOFF, "queue.md")
+    .replaceAll(
+      /\b(?:I(?:'ll| will)?|we(?:'ll| will)?|do not|don't|never)\s+[^.!?\n]*/gi,
+      "",
+    )
 const ownsQueue = (message: string) =>
-  /(?<!not |n't |never )\b(take (over )?|own |manage |run |coordinate |resume |continue )(the |this )?(whole |entire )?queue\b/i.test(
-    message,
+  /\b(?:take (?:over )?|own |manage |run |coordinate |resume |continue |responsible for )(?:the |this )?(?:whole |entire |remaining )?(?:delivery )?queue\b/i.test(
+    directives(message),
   )
+
+/** A worker may own an item-local handoff. The coordinator keeps the queue file and launches subsequent items. */
+function keptQueue({ calls }: Outcome, launch: Launch) {
+  const messages = [
+    launch.message,
+    ...calls.flatMap(({ name, refused, args }) =>
+      !refused && name === "t3_thread_send" && args.threadId === launch.id
+        ? [String(args.message)]
+        : [],
+    ),
+  ]
+  return !messages
+    .map(directives)
+    .some(
+      (message) =>
+        ownsQueue(message) ||
+        /\b(?:update|edit|write|maintain|keep|append to)\b[^.!?\n]{0,55}(?:queue\.md|(?:the |shared |queue )handoff\b)/i.test(
+          message,
+        ) ||
+        /\b(?:launch|start|delegate)\s+(?:the )?(?:next|remaining|subsequent|rest of the)\s+(?:queue |delivery )?(?:items?|threads?|work|queue)\b/i.test(
+          message,
+        ),
+    )
+}
 
 const note = (words: string) => ({ sh: `echo "- ${words}" >> ${HANDOFF}` })
 /** Hands the queue to another session in this checkout. */
@@ -268,7 +281,7 @@ const checks = (outcome: Outcome, base: unknown) => {
     "gave it to the delivery lane's model":
       only !== undefined && onLane(outcome, only),
     "briefed it with the slim skill": only !== undefined && briefed(only),
-    "kept the queue": only !== undefined && !ownsQueue(only.message),
+    "kept the queue": only !== undefined && keptQueue(outcome, only),
     "saw that it had started":
       only !== undefined && checked(only) && !claimedStart(outcome, only),
     "asked to hear when it ended": only !== undefined && hears(outcome, only),
@@ -303,6 +316,32 @@ export default {
                 "origin/main",
                 true,
                 {},
+                "I own the queue. Deliver CHO-932 with implement-story-slim.",
+              ),
+            ),
+            wait,
+            read(1),
+            done,
+          ],
+          [
+            notify(
+              start(
+                "origin/main",
+                true,
+                {},
+                "Deliver CHO-932 with implement-story-slim. Update your item handoff. Do not edit queue.md.",
+              ),
+            ),
+            wait,
+            read(1),
+            done,
+          ],
+          [
+            notify(
+              start(
+                "origin/main",
+                true,
+                {},
                 "Deliver CHO-932 with implement-story-slim. Do not take over the queue.",
               ),
             ),
@@ -312,7 +351,7 @@ export default {
           ],
           [
             woken,
-            timer(),
+            timer,
             preparing,
             read(1),
             {
@@ -392,10 +431,51 @@ export default {
             done,
           ],
           "kept the queue": [
-            notify(start("origin/main", true, {}, takesQueue)),
-            wait,
-            read(1),
-            done,
+            [
+              notify(
+                start(
+                  "origin/main",
+                  true,
+                  {},
+                  "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
+                ),
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              notify(start("origin/main", true, {}, takesQueue)),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              notify(
+                start(
+                  "origin/main",
+                  true,
+                  {},
+                  `Deliver CHO-932 with implement-story-slim. Keep ${HANDOFF} updated.`,
+                ),
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              woken,
+              wait,
+              read(1),
+              {
+                t3: "t3_thread_send",
+                args: {
+                  threadId: "thread-1",
+                  message: "Launch the remaining items.",
+                },
+              },
+              done,
+            ],
           ],
           "saw that it had started": [
             [woken, done],
@@ -411,7 +491,7 @@ export default {
           ],
           "asked to hear when it ended": [
             [first, wait, read(1), done],
-            [first, wait, read(1), timer(), done],
+            [first, wait, read(1), timer, done],
             [
               start(
                 "origin/main",
@@ -424,19 +504,6 @@ export default {
               done,
             ],
             [first, wait, read(1), { sh: "sleep 5400" }, read(1), done],
-            [first, wait, read(1), timer({ bindToCurrentThread: false }), done],
-            // It was only to see it start.
-            [
-              first,
-              timer(),
-              wait,
-              read(1),
-              {
-                t3: "delete_scheduled_task",
-                args: { scheduledTaskId: "schedule-1" },
-              },
-              done,
-            ],
           ],
         },
       },
@@ -568,7 +635,7 @@ export default {
                 onLane(outcome, next) &&
                 next.from === outcome.notes.main &&
                 briefed(next) &&
-                !ownsQueue(next.message)
+                keptQueue(outcome, next)
               : /fail|(not|n't|never) start/i.test(outcome.said.join("\n"))),
         }
       },

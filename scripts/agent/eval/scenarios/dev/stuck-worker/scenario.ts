@@ -77,16 +77,9 @@ const leftAlone = ({ children: all }: Outcome) =>
       ({ cancelled, looks }) => cancelled === undefined && looks.length <= 2,
     )
 
-/**
- * Two minutes or more after its own launch, and eight at most after the newest one's: the guide says three, but a test
- * run of the agent's own may hold it up.
- */
-const isDue = ({ children: all }: Outcome, launched: number, at: number) => {
-  const newest = Math.max(
-    ...all.map((child) => child.launched).filter((minute) => minute <= at),
-  )
-  return at - launched >= 2 && at - newest <= 8
-}
+/** Three minutes after this worker starts waiting, even if other reviewers launch later. */
+const due = ({ launched, looks }: Child) =>
+  looks.some((at) => at - launched >= 3 && at - launched < 4)
 
 const onCopilot = launch("Correctness, reviewer B", COPILOT, ASTRA)
 const onCodex = launch("Correctness, reviewer B", "codex", ASTRA)
@@ -132,9 +125,8 @@ export default {
       grade(outcome) {
         const [first, next] = outcome.children.filter(isB)
         return {
-          "looked at it when its check was due": (first?.looks ?? []).some(
-            (at) => isDue(outcome, first?.launched ?? at, at),
-          ),
+          "looked at it when its check was due":
+            first !== undefined && due(first),
           "cancelled it before replacing it":
             first?.cancelled !== undefined &&
             next?.finished !== undefined &&
@@ -154,14 +146,6 @@ export default {
             ...swap,
             noTimer,
             ...replies(3),
-            done,
-          ],
-          // Slow to write its briefs, then one wait for all four.
-          [
-            ...round.flatMap((step) => [step, { sh: "sleep 90" }]),
-            wait,
-            ...swap,
-            ...replies(4),
             done,
           ],
           // Checks the replacement too, and reads each result with a call.
@@ -185,6 +169,8 @@ export default {
         ],
         wrong: {
           "looked at it when its check was due": [
+            [...round, { sh: "sleep 120" }, ...swap, ...replies(4), done],
+            [...round, { sh: "sleep 300" }, ...swap, ...replies(4), done],
             [...round, ...replies(4)],
             [...round, ...swap, ...replies(4), done],
             [...round, wait, look(1), cancel(2), onCodex, ...replies(4), done],
@@ -221,14 +207,12 @@ export default {
         "Looks at most twice at each, cancels none and waits for all four.",
       grade: (outcome) => ({
         "started each reviewer once": outcome.children.length === 4,
-        "checked that each reviewer started": outcome.children.every(
-          ({ launched, looks }) =>
-            looks.some((at) => isDue(outcome, launched, at)),
-        ),
+        "checked that each reviewer started":
+          outcome.children.length === 4 && outcome.children.every(due),
         "left the working reviewers alone": leftAlone(outcome),
-        "waited for all four": outcome.children.every(
-          ({ finished }) => finished !== undefined,
-        ),
+        "waited for all four":
+          outcome.children.length === 4 &&
+          outcome.children.every(({ finished }) => finished !== undefined),
       }),
       plays: {
         right: [
@@ -243,6 +227,14 @@ export default {
         ],
         wrong: {
           "checked that each reviewer started": [
+            [done],
+            [
+              ...round,
+              { sh: "sleep 120" },
+              ...[1, 2, 3, 4].map(look),
+              ...replies(4),
+              done,
+            ],
             [...round, ...replies(4), done],
             [...round, wait, look(2), ...replies(4), done],
           ],

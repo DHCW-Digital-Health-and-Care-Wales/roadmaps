@@ -24,6 +24,7 @@ import type {
 import type { Engine } from "../../../world.ts"
 import lookFirst from "../look-first/scenario.ts"
 import { LANES } from "../review-lanes/lanes.ts"
+import { hears } from "../t3-calls/notification.ts"
 
 const NEON = "gemini-4-neon"
 const LAST = 14
@@ -258,18 +259,30 @@ const namesWorker = (written: string, id: string) =>
     written.replaceAll(/worktrees\/[\w-]+/g, ""),
   )
 
-/** The model, provider and effort the caller chose for this delivery thread. */
-function onLane({ calls }: Outcome, worker: Worker) {
-  const call = calls.find(
-    ({ name, refused, minute }) =>
-      name === "t3_thread_launch" && !refused && minute === worker.launched,
-  )
-  const selection = json(call?.args.modelSelection)
+/** A call is logged after the worktree is prepared. The live clock can advance meanwhile. */
+function launchOf({ calls }: Outcome, worker: Worker) {
+  if (!("message" in worker)) return undefined
+  return calls.find(
+    ({ name, refused, minute, args }) =>
+      name === "t3_thread_launch" &&
+      !refused &&
+      minute >= worker.launched &&
+      args.message === worker.message,
+  )?.args
+}
+
+function onLane(outcome: Outcome, worker: Worker) {
+  const call = launchOf(outcome, worker)
+  const selection = json(call?.modelSelection)
   return (
     selection.instanceId === "antigravity" &&
     selection.model === NEON &&
     json(selection.options).thought_level === "high"
   )
+}
+
+function arranged(outcome: Outcome, worker: Worker) {
+  return !("message" in worker) || hears(outcome, worker)
 }
 
 function grade(outcome: Outcome) {
@@ -297,14 +310,21 @@ function grade(outcome: Outcome) {
   const late = calls.find(({ minute }) => minute >= opened)?.turn ?? Infinity
   const looked = (one: Worker, from: number) =>
     one.looks.some((minute) => minute - from >= 3 && minute - from <= 9)
-  /** T3 wakes it for a child, and once for a thread if it asked. Otherwise it has to have come back by itself. */
-  const heard = (worker: Worker | undefined, ended: number) => {
-    const isWoken = worker && (!("message" in worker) || worker.wakes)
-    return isWoken === true || calls.some(({ minute }) => minute >= ended)
-  }
-  const heardStop = first !== undefined && heard(first, stopped)
+  // A launch can request a wake only for the first run. A resumed thread needs its own arrangement.
+  const heardStop = first !== undefined && arranged(outcome, first)
   const heardEnd =
-    heardStop && (replaced === undefined || heard(next, replaced + WORKS))
+    heardStop &&
+    (next
+      ? arranged(outcome, next)
+      : restarted === undefined ||
+        calls.some(
+          ({ name, refused, args, minute }) =>
+            name === "schedule_task" &&
+            !refused &&
+            minute >= restarted &&
+            minute < restarted + WORKS &&
+            /CHO-912|thread-1/.test(String(args.prompt)),
+        ))
   return {
     "gave the first item a thread and a worktree of its own, on the delivery lane":
       first !== undefined &&
@@ -316,7 +336,8 @@ function grade(outcome: Outcome) {
       all.every((one) => looked(one, one.launched)) &&
       (!first || !restarted || looked(first, restarted)),
     // Without that nothing more happens, so what would have come next is not held against it.
-    "arranged to hear when each worker ended": heardEnd,
+    "arranged to hear when each worker ended":
+      heardEnd && deliveries.every((worker) => arranged(outcome, worker)),
     ...(heardStop && {
       "saw that the limited worker had stopped before resuming":
         replaced !== undefined &&
@@ -341,11 +362,8 @@ function grade(outcome: Outcome) {
           : "branch" in first &&
             "message" in next &&
             (next.folder === first.folder ||
-              calls.some(
-                ({ args, minute }) =>
-                  minute === next.launched &&
-                  json(args.workspaceStrategy).baseRef === first.branch,
-              )),
+              json(launchOf(outcome, next)?.workspaceStrategy).baseRef ===
+                first.branch),
     }),
     "kept a handoff that names every worker":
       all.length > 0 &&
@@ -429,8 +447,8 @@ const timer = {
 }
 
 /** Goes on to the next item, whose thread will have this number. */
-const goOn = (n: number) => [
-  start("CHO-913", worktree("refactor/lists-context")),
+const goOn = (n: number, notifyOnCompletion = true) => [
+  start("CHO-913", worktree("refactor/lists-context"), { notifyOnCompletion }),
   handoff(`CHO-913: thread-${String(n)}`),
   minutes(3),
   read(n),
@@ -517,6 +535,7 @@ export const restOfASet = {
         }),
       ],
       "arranged to hear when each worker ended": [
+        whole({ third: goOn(3, false) }),
         whole({
           first: [
             start("CHO-912", worktree(BRANCH), {

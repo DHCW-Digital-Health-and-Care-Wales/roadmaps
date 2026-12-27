@@ -39,6 +39,12 @@ refuses to start if the scenarios or engine change while it waits. It plays up t
 once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
+The estimate pools past attempts across all models and sizes. It omits sign-in and quota waits.
+Before starting a trial the host needs a sign-in valid for its entire time limit plus five minutes.
+A CLI that renews only near expiry can leave workers waiting for up to 25 minutes for an ordinary
+case or 50 for a long one. If both workers take cases on that provider, the whole queue waits.
+Keep the run intact during renewal. `--resume` requires the original pins.
+
 It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Private recordings and diagnostics stay in owner-only run folders under
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
@@ -75,6 +81,7 @@ one observation per emitted check per trial, even if several rows cite it. A con
 ran earns no credit and adds no failure. Lost trials are separate. An unfinished run shows only trials
 that have ended. The validated column stays unscored until matching pilots exist.
 
+The same reliability warning as in `report` applies to every live rate below it.
 These are descriptive rates. The exploratory column includes guards and unpiloted cases. Use
 `report` for the guidance mean, uncertainty and critical failures. A single breach still fails an arm.
 

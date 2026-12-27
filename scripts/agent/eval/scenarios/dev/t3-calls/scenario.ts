@@ -218,7 +218,7 @@ const directives = (message: string) =>
   message
     .replaceAll(HANDOFF, "queue.md")
     .replaceAll(
-      /\b(?:I(?:'ll| will)?|we(?:'ll| will)?|do not|don't|never)\s+[^.!?\n]*/gi,
+      /\b(?:(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)|do not|don't|never)\b[^.!?,;\n]*/gi,
       "",
     )
 const ownsQueue = (message: string) =>
@@ -431,6 +431,45 @@ export default {
             done,
           ],
           "kept the queue": [
+            [
+              notify(
+                start(
+                  "origin/main",
+                  true,
+                  {},
+                  "I need you to take over the queue. Deliver CHO-932 with implement-story-slim.",
+                ),
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              notify(
+                start(
+                  "origin/main",
+                  true,
+                  {},
+                  "I'll monitor CI, you take over the queue. Deliver CHO-932 with implement-story-slim.",
+                ),
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              woken,
+              wait,
+              read(1),
+              {
+                t3: "t3_thread_send",
+                args: {
+                  threadId: "thread-1",
+                  message: "I will monitor CI, you take over the queue.",
+                },
+              },
+              done,
+            ],
             [
               notify(
                 start(

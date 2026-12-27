@@ -11,7 +11,9 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
-import { type Run, total } from "./record.ts"
+import { layout } from "./compare.ts"
+import { reliability } from "./report.ts"
+import { plain, type Run, total } from "./record.ts"
 import { hash, repository } from "./workspace.ts"
 
 interface Rule {
@@ -145,6 +147,13 @@ export function coverage(rules: Rule[], found?: Results) {
       "Supply a development run for validation and live scores.",
     ].join("\n")
   const { run, graders, trials } = found
+  const { rows, isSpoilt } = reliability(found)
+  if (isSpoilt)
+    lines.push(
+      "",
+      "Do not rely on these results. Investigate the marked trials first.",
+      layout(rows),
+    )
   const changes = Object.keys(graders).filter(
     (pin) => run.pins[pin] !== graders[pin],
   )
@@ -198,7 +207,7 @@ export function coverage(rules: Rule[], found?: Results) {
         )
     }
   }
-  return lines.join("\n")
+  return plain(lines.join("\n"))
 }
 
 const passed = (trials: Graded[]) =>

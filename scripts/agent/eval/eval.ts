@@ -225,6 +225,10 @@ async function isAgreed(run: Run) {
     ? `about ${(cost("minutes") / (Math.min(parallel, trials) || 1)).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
     : "and no past run to tell the cost"
   console.log(`Run ${id}: ${String(trials)} trials, ${about}.`)
+  if (past.length)
+    console.log(
+      "Timing pools all models and excludes sign-in renewal and quota waits.",
+    )
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")

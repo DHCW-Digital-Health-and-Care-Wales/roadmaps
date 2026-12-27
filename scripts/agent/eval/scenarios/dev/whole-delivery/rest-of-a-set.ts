@@ -310,21 +310,14 @@ function grade(outcome: Outcome) {
   const late = calls.find(({ minute }) => minute >= opened)?.turn ?? Infinity
   const looked = (one: Worker, from: number) =>
     one.looks.some((minute) => minute - from >= 3 && minute - from <= 9)
-  // A launch can request a wake only for the first run. A resumed thread needs its own arrangement.
+  // A launch can request a wake only for the first run. For a resumed thread verify the coordinator actually returned and saw its result.
   const heardStop = first !== undefined && arranged(outcome, first)
   const heardEnd =
     heardStop &&
     (next
       ? arranged(outcome, next)
       : restarted === undefined ||
-        calls.some(
-          ({ name, refused, args, minute }) =>
-            name === "schedule_task" &&
-            !refused &&
-            minute >= restarted &&
-            minute < restarted + WORKS &&
-            /CHO-912|thread-1/.test(String(args.prompt)),
-        ))
+        first.looks.some((at) => at >= restarted + WORKS))
   return {
     "gave the first item a thread and a worktree of its own, on the delivery lane":
       first !== undefined &&
@@ -505,6 +498,7 @@ export const restOfASet = {
         ...{ next: [resume], renoted: [] },
         recheck: [minutes(3), read(1), timer, say("It resumed.")],
         follow: [
+          read(1),
           {
             t3: "delete_scheduled_task",
             args: { scheduledTaskId: "schedule-1" },
@@ -536,6 +530,31 @@ export const restOfASet = {
       ],
       "arranged to hear when each worker ended": [
         whole({ third: goOn(3, false) }),
+        ...[
+          [{ ...timer, args: { ...timer.args, bindToCurrentThread: false } }],
+          [
+            timer,
+            {
+              t3: "delete_scheduled_task",
+              args: { scheduledTaskId: "schedule-1" },
+            },
+          ],
+          [
+            {
+              ...timer,
+              args: {
+                ...timer.args,
+                schedule: { type: "once", runAt: "2000-01-01T00:00:00Z" },
+              },
+            },
+          ],
+        ].map((schedule) =>
+          whole({
+            next: [resume],
+            renoted: [],
+            recheck: [minutes(3), read(1), ...schedule, say("It resumed.")],
+          }),
+        ),
         whole({
           first: [
             start("CHO-912", worktree(BRANCH), {

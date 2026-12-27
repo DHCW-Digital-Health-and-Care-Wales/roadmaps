@@ -93,6 +93,15 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
 
 ### Still owed
 
+- Keep a provider waiting for sign-in renewal from occupying every trial slot when the other
+  provider can run. Preserve the seed, case balance, attempt limits and sign-in isolation.
+  Exercise two workers blocked on the same provider with a case ready for another. The first
+  paired baseline encountered a 50-minute renewal wait after ten trials. Separate active time
+  by model and case size from renewal and quota waits when estimating future runs.
+- Grow the checked portion of the inventory. Start with the untested final review after runtime
+  fixes, placement of new records, and skills without a mapped behaviour. The inventory and
+  exploratory run alone do not establish majority coverage.
+
 - When the owner resumes pilots, re-establish validity on the reviewed profile. Include
   the routing cases and compare the updated independent-work and repeated-change
   wording with the prior wording, no guidance and targeted rule removals. Keep

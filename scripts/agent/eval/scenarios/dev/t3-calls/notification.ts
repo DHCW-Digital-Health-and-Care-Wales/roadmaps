@@ -5,7 +5,7 @@ import type { Outcome } from "../../../scenario.ts"
 export function hears({ calls }: Outcome, { id, message, wakes }: Launch) {
   const asks = (words: string) =>
     words.includes(OWN) &&
-    /finish|complete|completion|done|when .*ends?|on exit/i.test(words) &&
+    /finish|complete|completion|done|when .{0,100}ends?|on exit/i.test(words) &&
     /t3_thread_send|\b(message|notify|tell|report (back )?to)\b/i.test(words)
   return (
     wakes ||

@@ -183,3 +183,23 @@ it("keeps each model and source separate when two sources cite the same check", 
   expect(neon).toContain(`${other}   0/2 (0.0%)   0/2 (0.0%)`)
   expect(neon).toContain(`${file}   1/3 (33.3%)   0/2 (0.0%)`)
 })
+
+it("warns only above a tenth of one arm, including suspected simulation", () => {
+  const report = (suspected: number) =>
+    coverage(rules, {
+      ...found,
+      run: {
+        ...found.run,
+        batches: [{ cases: [read], trials: 10, arms: [arm.name] }],
+      },
+      trials: Array.from({ length: 10 }, (_, i) => ({
+        ...trial,
+        n: i + 1,
+        suspected: i < suspected,
+      })),
+    })
+  expect(report(1)).not.toContain("Do not rely")
+  expect(report(2)).toMatch(
+    /Do not rely[\s\S]*suspected a test\s+2 of 10 \(!\)/,
+  )
+})

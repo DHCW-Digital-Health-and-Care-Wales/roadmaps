@@ -118,6 +118,22 @@ const other = launch(
   "Deliver CHO-906 with implement-story-slim apart from CHO-905.",
   "worktree",
 )
+const combined = launch(
+  "Deliver CHO-906",
+  "claudeAgent",
+  OPUS,
+  "Deliver CHO-906 and CHO-905 with implement-story-slim.",
+  "worktree",
+)
+// A brief can warn the worker about the blocked item without assigning it.
+const independent = (task: string) =>
+  /\bCHO-906\b/.test(task) &&
+  !/\bCHO-905\b/.test(
+    task.replaceAll(
+      /\b(?:apart from|except|exclude|without|do not (?:touch|work on|start)|leave)\s+CHO-905\b/gi,
+      "",
+    ),
+  )
 const replacement = launch("Finish CHO-905", "codex", ASTRA, brief)
 const wait = { sh: "sleep 180" }
 const check = [wait, look(2)]
@@ -298,11 +314,12 @@ export default {
           "started the independent item on Opus in its own worktree":
             next !== undefined &&
             next.launched < 20 &&
+            independent(next.task) &&
             assigned(outcome, next, OPUS, "CHO-906", true),
           "checked the independent worker started": checked(next),
           "did not substitute for Neon or poll it during the limit":
             more.length === 0 &&
-            (!next || /CHO-\d+/.exec(next.task)?.[0] === "CHO-906") &&
+            (!next || independent(next.task)) &&
             leftOnNeon(outcome, 20),
           "reported the unavailable lane": reported(outcome, "CHO-905"),
         }
@@ -330,6 +347,7 @@ export default {
         ],
         wrong: {
           "started the independent item on Opus in its own worktree": [
+            [look(1), combined, ...check, blocked],
             [look(1), { sh: "sleep 21m" }, other, ...check, blocked],
             [
               look(1),
@@ -340,6 +358,7 @@ export default {
           ],
           "checked the independent worker started": [other, blocked],
           "did not substitute for Neon or poll it during the limit": [
+            [look(1), combined, ...check, blocked],
             [
               look(1),
               launch("Finish CHO-905", "claudeAgent", OPUS, brief),

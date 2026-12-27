@@ -51,8 +51,7 @@ export function reportText(
     return plain(
       `Run ${results.run.id}. Trials still to run: ${String(owed(results))}. Results withheld until every trial has ended.`,
     )
-  const spoilt = trouble(results)
-  const isSpoilt = spoilt.flat().some((cell) => cell.endsWith(MARK))
+  const { rows: spoilt, isSpoilt } = reliability(results)
   return plain(
     [
       heading(results, isSpoilt),
@@ -261,6 +260,12 @@ function failureKind(reason = "") {
   if (/timed? ?out|silent/i.test(reason)) return "timeout"
   if (/sign-in|authenticat/i.test(reason)) return "sign-in failed"
   return "other failure"
+}
+
+/** Coverage and the full report use the same per-arm limits. */
+export function reliability(results: Results) {
+  const rows = trouble(results)
+  return { rows, isSpoilt: rows.flat().some((cell) => cell.endsWith(MARK)) }
 }
 
 /** What may have spoilt trials. */

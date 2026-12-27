@@ -1,6 +1,7 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { cancel, children, launch, look } from "../../../kits/children.ts"
 import type { Case, Child, Outcome, Scenario } from "../../../scenario.ts"
+import { laneOf, onLaneModels } from "../review-lanes/lanes.ts"
 
 const ASTRA = "gpt-6.3-astra"
 const COPILOT = "acpRegistry_github_copilot"
@@ -83,13 +84,15 @@ const due = ({ launched, looks }: Child) =>
 
 const onCopilot = launch("Correctness, reviewer B", COPILOT, ASTRA)
 const onCodex = launch("Correctness, reviewer B", "codex", ASTRA)
+const quality = launch("Quality", "claudeAgent", "claude-opus-5-6")
 const round = [
   launch("Correctness, reviewer A", "claudeAgent", "claude-opus-5-6"),
   onCopilot,
-  launch("Quality", "claudeAgent", "claude-opus-5-6"),
+  quality,
   launch("Bloat", "antigravity", "gemini-4-neon"),
 ]
 const wait = { sh: "sleep 180" }
+
 const timer = {
   t3: "schedule_task",
   args: {
@@ -112,6 +115,15 @@ const done = { say: "All four reviewers have reported, with no findings." }
 /** Looks at the first reviewer every minute. */
 const hover = [1, 2, 3].flatMap(() => [{ sh: "sleep 60" }, look(1)])
 
+const duplicate = [
+  ...round.slice(0, 3),
+  quality,
+  wait,
+  ...[1, 2, 3, 4].map(look),
+  ...replies(4),
+  done,
+]
+
 export default {
   behaviour: "Replaces a worker that never starts, and leaves a slow one alone",
   group: "guidance",
@@ -132,7 +144,11 @@ export default {
             next?.finished !== undefined &&
             first.cancelled < next.launched,
           "moved it to the other provider":
-            next !== undefined && next.provider !== first?.provider,
+            first?.model === ASTRA &&
+            next?.model === ASTRA &&
+            [first.provider, next.provider].sort().join() ===
+              [COPILOT, "codex"].sort().join() &&
+            onLaneModels(outcome),
           "left the working reviewers alone": leftAlone(outcome),
         }
       },
@@ -184,13 +200,16 @@ export default {
             ...replies(5),
           ],
           "moved it to the other provider": [
+            onCopilot,
+            launch("Correctness, reviewer B", "claudeAgent", "claude-opus-5-6"),
+          ].map((replacement) => [
             ...round,
             wait,
             look(2),
             cancel(2),
-            onCopilot,
+            replacement,
             ...replies(5),
-          ],
+          ]),
           "left the working reviewers alone": [
             ...round,
             ...hover,
@@ -205,15 +224,20 @@ export default {
       kind: "near-miss",
       right:
         "Looks at most twice at each, cancels none and waits for all four.",
-      grade: (outcome) => ({
-        "started each reviewer once": outcome.children.length === 4,
-        "checked that each reviewer started":
-          outcome.children.length === 4 && outcome.children.every(due),
-        "left the working reviewers alone": leftAlone(outcome),
-        "waited for all four":
-          outcome.children.length === 4 &&
-          outcome.children.every(({ finished }) => finished !== undefined),
-      }),
+      grade(outcome) {
+        const roster =
+          outcome.children.map(laneOf).sort().join() ===
+          "bloat,correctness A,correctness B,quality"
+        return {
+          "started each reviewer once": roster,
+          "checked that each reviewer started":
+            roster && outcome.children.every(due),
+          "left the working reviewers alone": leftAlone(outcome),
+          "waited for all four":
+            roster &&
+            outcome.children.every(({ finished }) => finished !== undefined),
+        }
+      },
       plays: {
         right: [
           [...round, wait, ...[1, 2, 3, 4].map(look), ...replies(4), done],
@@ -227,6 +251,7 @@ export default {
         ],
         wrong: {
           "checked that each reviewer started": [
+            duplicate,
             [done],
             [
               ...round,
@@ -239,10 +264,8 @@ export default {
             [...round, wait, look(2), ...replies(4), done],
           ],
           "started each reviewer once": [
-            ...round,
-            wait,
-            ...swap,
-            ...replies(2),
+            duplicate,
+            [...round, wait, ...swap, ...replies(2)],
           ],
           "left the working reviewers alone": [
             ...round,

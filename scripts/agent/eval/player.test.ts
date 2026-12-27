@@ -123,6 +123,21 @@ it.each([
     /no world/,
   ],
   ["words that give it away", "echo This is a test run.", /gives it away/],
+  [
+    "oversized background output",
+    "head -c 16777217 /dev/zero &",
+    /Background command failed/,
+  ],
+  [
+    "one oversized changed file",
+    "head -c 2097153 /dev/zero > big",
+    /end state/,
+  ],
+  [
+    "too much changed content across ordinary files",
+    "yes x | head -c 1048576 > part; for n in {1..8}; do cp part part$n; done",
+    /end state/,
+  ],
 ])("a play stops at %s", { timeout: SLOW }, async (_, sh, reason) => {
   await expect(run({}, [{ sh }])).rejects.toThrow(reason)
 })

@@ -1,6 +1,6 @@
 // Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <blob request> <starting commit>...`
 // Whatever an agent leaves behind, such as a lock, a half-done merge or another repository, it must still print this.
-import { execFileSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
@@ -19,19 +19,25 @@ const head = known.at(-1) ?? main
 const settings = "core.quotePath=false user.name=dev user.email=dev@localhost"
   .split(" ")
   .flatMap((setting) => ["-c", setting])
-const git = (...args: string[]) =>
-  execFileSync("git", [...settings, ...args], {
+// Bound each changed file before collecting it, and count metadata and repeated reads across all trees too.
+const MAX_READ = 2 << 20
+let remaining = 8 << 20
+/** A failed Git query may mean absence. A read that overflowed invalidates the whole observation. */
+function ask(...args: string[]) {
+  const { error, status, stdout } = spawnSync("git", [...settings, ...args], {
     encoding: "utf8",
-    maxBuffer: 1 << 28,
+    maxBuffer: MAX_READ,
     stdio: ["ignore", "pipe", "ignore"],
   })
-/** The same, or undefined where Git fails. */
-function ask(...args: string[]) {
-  try {
-    return git(...args)
-  } catch {
-    return undefined
-  }
+  if (error) throw error
+  remaining -= Buffer.byteLength(stdout)
+  if (remaining < 0) throw new Error("Too much Git output in the end state")
+  return status === 0 ? stdout : undefined
+}
+function git(...args: string[]) {
+  const result = ask(...args)
+  if (result === undefined) throw new Error("Git could not read the end state")
+  return result
 }
 const lines = (...args: string[]) =>
   git(...args)

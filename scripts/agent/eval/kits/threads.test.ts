@@ -27,6 +27,22 @@ function limited() {
   return { world, ask }
 }
 
+it("bounds each wait, stops when idle and rejects invalid timeouts", () => {
+  const { world, ask } = limited()
+  world.real = false
+  const wait = (timeoutMs: number) => ask("t3_thread_wait", { timeoutMs })
+  for (const timeout of [-1, 45_001, Number.MAX_VALUE, Infinity, NaN])
+    expect(wait(timeout)).toHaveProperty("refused")
+  const before = world.now
+  expect(wait(45_000)).toMatchObject({ timedOut: true })
+  // Each tool call also moves the clock by a second.
+  expect(world.now - before).toBeCloseTo(0.75 + 1 / 60)
+  world.wait(5)
+  const idle = world.now
+  expect(wait(45_000)).toMatchObject({ timedOut: false })
+  expect(world.now - idle).toBeCloseTo(1 / 60)
+})
+
 it("has a thread that is over answer a message, on the model it is then set to", () => {
   const { world, ask } = limited()
   const send = () => ask("t3_thread_send", { message: "Go on." })

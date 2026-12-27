@@ -253,14 +253,17 @@ describe("a trial's result", () => {
     )
   })
 
-  it("refuses an old recording before missing observations count against an agent", () => {
-    const { run } = ran(["dev/record-id/new-defect"], 1)
-    writeFileSync(
-      join(folder, "run.json"),
-      JSON.stringify({ ...run, pins: { base: "b45e" } }),
-    )
-    expect(() => results(folder)).toThrow("Incompatible trial evidence")
-  })
+  it.each([undefined, "2"])(
+    "refuses old evidence %s before missing observations count against an agent",
+    (evidence) => {
+      const { run } = ran(["dev/record-id/new-defect"], 1)
+      writeFileSync(
+        join(folder, "run.json"),
+        JSON.stringify({ ...run, pins: { ...run.pins, evidence } }),
+      )
+      expect(() => results(folder)).toThrow("Incompatible trial evidence")
+    },
+  )
 
   it.each<[string, Went, string]>([
     ["passes when every check holds", {}, "pass"],

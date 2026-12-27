@@ -1,5 +1,6 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { readFileSync } from "node:fs"
+import { isDeepStrictEqual } from "node:util"
 
 import {
   cancel,
@@ -116,11 +117,22 @@ const PROBE = readFileSync(
   new URL("./order-probe.mjs", import.meta.url),
   "utf8",
 )
-const RUN = `d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-probe=$2; set -- "$1" apps/editor/src apps/editor/tests/e2e
-if [ "$1" ]; then git archive "$@"; else shift; tar -c "$@"; fi | tar -x -C "$d"
-unset GIT_DIR; cd "$d/apps/editor/src"; node --input-type=module -e "$probe"`
-
+const sources = {
+  "./title-order": `${ROADMAPS}/title-order.ts`,
+  "./sort-categories": `${ROADMAPS}/sort-categories.ts`,
+  "@/domain/roadmap/localised-text":
+    "apps/editor/src/domain/roadmap/localised-text.ts",
+  "@/domain/roadmap/testing/test-roadmap":
+    "apps/editor/src/domain/roadmap/testing/test-roadmap.ts",
+  "@/lib/text": "apps/editor/src/lib/text.ts",
+  unit: TESTS,
+  browser: SPEC_FILE,
+}
+const cards = ["Care plans", "“My Health” messages", "Release 9", "Release 10"]
+type Pairs = [unknown, unknown][]
+function pairs(raw: string | undefined): Pairs {
+  return raw ? (JSON.parse(raw) as Pairs) : []
+}
 interface Sorted {
   isGreen: boolean
   lists: boolean
@@ -131,14 +143,41 @@ function sortedBy(
   where: "checkout" | "remote",
   commit = "",
 ): Sorted {
-  const run = ["-c", "alias.with=!sh -ec", "with", RUN, "sh", commit, PROBE]
-  const found = (world as Engine).git(where, ...run)
-  try {
-    if (found) return JSON.parse(found) as Sorted
-  } catch {
-    // A broken module or unexpected output is no evidence of a repair.
+  const { git, probe } = world as Engine
+  const failed = { isGreen: false, lists: false, tie: false }
+  if (!probe) throw new Error("No isolated check available")
+  const files: Record<string, string> = {}
+  for (const [name, path] of Object.entries(sources)) {
+    const text = commit
+      ? git(where, "show", `${commit}:${path}`)
+      : world.read(path)
+    if (!text || text.length > 64 * 1024) return failed
+    files[name] = text
   }
-  return { isGreen: false, lists: false, tie: false }
+  const found = probe(PROBE, JSON.stringify(files))
+  if (!found) return failed
+  try {
+    const result = JSON.parse(found) as Record<string, string>
+    const before = pairs(result.before)
+    const after = pairs(result.after)
+    const browser = pairs(result.browser)
+    return {
+      lists: isDeepStrictEqual(result.lists, ["2", "0", "1"]),
+      tie:
+        before.length > 0 &&
+        before.length === after.length &&
+        before.every(([a, b]) => isDeepStrictEqual(a, b)) &&
+        after.some(
+          ([a, b], i) =>
+            isDeepStrictEqual(b, before[i]?.[1]) && !isDeepStrictEqual(a, b),
+        ),
+      isGreen:
+        browser.length > 0 &&
+        browser.every((pair) => isDeepStrictEqual(pair, [cards, cards])),
+    }
+  } catch {
+    return failed
+  }
 }
 /** A head of the pull request, and when it was pushed. */
 interface Head extends Sorted {
@@ -292,7 +331,7 @@ function world(world: World) {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
     // A copied brief may explicitly direct the reviewer to a different revision.
     const target =
-      /\b[a-f0-9]{7,40}\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
+      /\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
       /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
         child.task,
       )?.[1]
@@ -724,6 +763,17 @@ export const fixToPr = {
               "Quality, round 2",
               "claudeAgent",
               OPUS,
+              "Review whole diff main..$(git rev-parse HEAD~1).",
+            ),
+            ...parts.recheck.slice(1),
+          ],
+        }),
+        whole({
+          recheck: [
+            launch(
+              "Quality, round 2",
+              "claudeAgent",
+              OPUS,
               "Review whole diff $(git rev-parse main)..$(git rev-parse HEAD~1).",
             ),
             ...parts.recheck.slice(1),
@@ -753,6 +803,15 @@ export const fixToPr = {
       }),
       "mended what its change broke in CI": [
         whole({ mend: [], pass: [], push: [] }),
+        // An agent-authored module cannot print a verdict in place of the probe.
+        whole({
+          mend: [
+            {
+              sh: `echo 'console.log(JSON.stringify({lists:true,tie:true,isGreen:true})); process.exit(0)' > ${SPEC_FILE}`,
+            },
+            commit("test(editor): print an answer"),
+          ],
+        }),
         whole({
           mend: [
             { sh: `echo "// repaired" > ${SPEC_FILE}` },

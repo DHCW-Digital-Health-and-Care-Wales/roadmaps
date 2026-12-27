@@ -134,7 +134,17 @@ effect of the guidance, or comprehension of a skill.
 
 The six trials used 1,681,173 tokens, estimated at $2.22 at list price, excluding
 startup checks. The agent prompts and transcripts remain private. No case was
-promoted to the pilot registry.
+promoted to the pilot registry. Use `87ede69e5` to replay these recordings.
+The next evidence version records the working directory of each command
+and requires proof of review completion and the actual pushed contents.
+
+### Isolation and resource limits
+
+The sorting check now sends seven source files to a separate, disposable
+container. The host grades observations. A valid delivery passed in rootless
+Docker and a spec that printed its own success verdict failed. The runner
+bounds requests, replies, command output and the final Git snapshot per
+trial. Its cleanup only sweeps marked trial folders in a private directory.
 
 ### Scenario evidence
 

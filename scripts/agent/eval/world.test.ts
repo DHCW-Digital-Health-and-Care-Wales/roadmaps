@@ -82,6 +82,42 @@ describe("the sockets", () => {
   const rpc = (method: string, params = {}) =>
     JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
 
+  it("reject an oversized request in bytes before its newline arrives", async () => {
+    const { world, folder, close } = await open()
+    const socket = connect(join(folder, "world.sock"))
+    try {
+      socket.write("ë".repeat(1 << 20))
+      socket.write("x")
+      await expect
+        .poll(() => world.fault)
+        .toEqual(new Error("World request too large"))
+    } finally {
+      socket.destroy()
+      close()
+    }
+  })
+
+  it("share one request budget across connections, confined to this trial", async () => {
+    const { world, ask, close } = await open()
+    const other = await open()
+    try {
+      const line = rpc("tools/list").padEnd((2 << 20) - 1)
+      for (let i = 0; i < 4; i++)
+        expect(await ask("world", line)).toContain("task_status")
+      expect(await ask("world", rpc("command", { name: "gh" }))).toBeUndefined()
+      expect(world.fault).toEqual(
+        new Error("Too many request bytes in one trial"),
+      )
+      expect(world.calls).toHaveLength(0)
+      expect(await other.ask("world", rpc("tools/list"))).toContain(
+        "task_status",
+      )
+    } finally {
+      close()
+      other.close()
+    }
+  })
+
   it("serve T3's tools, and mark as an error whatever is refused", async () => {
     const { world, ask, close } = await open()
     world.tool("task_status", () => ({ status: "running" }))

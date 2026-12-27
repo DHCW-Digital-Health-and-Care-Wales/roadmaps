@@ -14,9 +14,10 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs"
+import { userInfo } from "node:os"
 import { join } from "node:path"
-import { text } from "node:stream/consumers"
 import { promisify } from "node:util"
 
 import { caps, image } from "./config.ts"
@@ -67,6 +68,8 @@ const STAND_INS =
 const MINUTE = 60_000
 /** Real milliseconds after which a call into the room has hung. It holds up every other trial meanwhile. */
 const HUNG = MINUTE
+// Leave room for JSON escaping, but enforce the cap here even if the box replaces its reader.
+const OUTPUT_BYTES = 16 << 20
 const endState = readFileSync(join(files, "end-state.ts"), "utf8")
 
 /** Runs one case to its end and gives its outcome, which is all it leaves behind. */
@@ -75,8 +78,7 @@ export async function trial(
   open: (root: string, space: Workspace) => Room | Promise<Room>,
   seat: (room: Room, world: LiveWorld) => Agent,
 ): Promise<Outcome> {
-  sweep()
-  const root = folder()
+  const root = trialFolder()
   const closing: (() => unknown)[] = []
   try {
     const space = await workspace(template, root, scenario, patches)
@@ -106,16 +108,19 @@ export async function trial(
       ...ends,
     ])
     const hung = setTimeout(() => reader.kill(), 5 * MINUTE)
-    const state = await output(reader, endState)
-    clearTimeout(hung)
+    const state = await output(reader, endState).finally(() => {
+      clearTimeout(hung)
+    })
+    // A background command can still reach the world while the checkout is being read.
+    if (world.fault) throw new Error("The world failed", { cause: world.fault })
     if (!state) throw new Error("The end state could not be read")
     // Written out and read back, it is what a later grading will see.
     return JSON.parse(
       JSON.stringify({
+        ...JSON.parse(state),
         calls: world.calls,
         ...kept,
         ...talk,
-        ...JSON.parse(state),
       }),
     ) as Outcome
   } finally {
@@ -147,16 +152,38 @@ export function discard(folder: string) {
 
 /** Where trials have their folders: in memory if they can, since each copies the whole checkout. */
 const MEMORY = existsSync("/dev/shm") ? "/dev/shm" : "/tmp"
-/** A folder for one trial. A socket's path is cut at 107 bytes, so this one is short. */
-const folder = () => mkdtempSync(`${MEMORY}/w-${String(process.pid)}-`)
-/** Clears up after every run that was killed: its trials' folders, and what they left running. */
-function sweep() {
-  for (const name of readdirSync(MEMORY)) {
+const uid = userInfo().uid
+/** Only sweep private folders we created. Others share the same temporary filesystem. */
+export function trialFolder(parent = MEMORY) {
+  const home = join(parent, `roadmaps-${String(uid)}`)
+  mkdirSync(home, { recursive: true, mode: 0o700 })
+  const stat = lstatSync(home)
+  if (!stat.isDirectory() || stat.uid !== uid || (stat.mode & 0o077) !== 0)
+    throw new Error("Unsafe trial directory")
+  for (const name of readdirSync(home)) {
     const [, maker] = /^w-(\d+)-\w{6}$/.exec(name) ?? []
     if (!maker || isRunning(Number(maker))) continue
-    stop(join(MEMORY, name, "run"))
-    discard(join(MEMORY, name))
+    const old = join(home, name)
+    if (!lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) continue
+    const marker = lstatSync(join(old, ".owner"), { throwIfNoEntry: false })
+    if (!marker?.isFile() || marker.uid !== uid || marker.size !== name.length)
+      continue
+    try {
+      if (readFileSync(join(old, ".owner"), "utf8") !== name) continue
+    } catch {
+      // A concurrent runner already claimed it.
+      continue
+    }
+    stop(join(old, "run"))
+    discard(old)
   }
+  // Unix socket paths are limited to 107 bytes.
+  const folder = mkdtempSync(join(home, `w-${String(process.pid)}-`))
+  writeFileSync(join(folder, ".owner"), folder.slice(home.length + 1), {
+    flag: "wx",
+    mode: 0o600,
+  })
+  return folder
 }
 function isRunning(pid: number) {
   try {
@@ -245,7 +272,7 @@ export function onHost(root: string, { checkout, remote }: Workspace): Room {
     process.off("SIGTERM", cut)
     stop(sockets)
   }
-  const room = { checkout, remote, sockets, close }
+  const room = { checkout, remote, sockets, close, probe: probe() }
   return { ...programs([], { cwd: checkout, env }), ...room }
 }
 
@@ -300,6 +327,46 @@ const lay = (folder: string, container: string, inside: string) =>
 /** With no search domain, or Docker would copy in this host's own. Its root may do no more than own its files. */
 const BOX =
   "--detach --init --rm --hostname=dev --network=none --dns-search=. --memory=3g --cpus=2 --cpu-shares=256 --pids-limit=512 --cap-drop=ALL --security-opt=no-new-privileges"
+/** Trusted plays alone run directly. Live inputs go to a fresh box without
+ * mounts, shared processes, network, credentials or any writable checkout. */
+function probe(box?: { id: string; label: string }) {
+  return (program: string, input: string) => {
+    const args = [
+      "--experimental-vm-modules",
+      "--input-type=module",
+      "-e",
+      program,
+    ]
+    const result = spawnSync(
+      box ? "docker" : process.execPath,
+      box
+        ? [
+            "run",
+            "--rm",
+            "--interactive",
+            "--read-only",
+            "--network=none",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--memory=256m",
+            "--cpus=1",
+            "--pids-limit=32",
+            `--label=${box.label}`,
+            box.id,
+            "timeout",
+            "10",
+            "node",
+            ...args,
+          ]
+        : args,
+      { input, encoding: "utf8", timeout: 30_000, maxBuffer: 256 * 1024 },
+    )
+    if (result.error || (box && result.status === 125))
+      throw new Error("Could not run the isolated check")
+    return result.status === 0 ? result.stdout : undefined
+  }
+}
+
 /** A container of its own. `mounts` are read-only, by their path inside. */
 export const inBox =
   (id: string, label: string, mounts: Readonly<Record<string, string>> = {}) =>
@@ -336,17 +403,33 @@ export const inBox =
     return {
       ...programs(["docker", "exec", "--interactive", container], {}),
       ...inside,
+      probe: probe({ id, label }),
       close,
     }
   }
 
 /** All that a program prints. It ends when the program and whatever it started have. */
-export function output(child: ReturnType<Room["start"]>, input = "") {
+export async function output(
+  child: ReturnType<Room["start"]>,
+  input = "",
+  limit = OUTPUT_BYTES,
+) {
   child.on("error", () => undefined)
   // It may end without reading it.
   child.stdin.on("error", () => undefined).end(input)
   child.stderr.resume()
-  return text(child.stdout)
+  const parts: Buffer[] = []
+  let bytes = 0
+  const stdout: AsyncIterable<Buffer> = child.stdout
+  for await (const part of stdout) {
+    bytes += part.length
+    if (bytes > limit) {
+      child.kill()
+      throw new Error("Too much output from a trial command")
+    }
+    parts.push(part)
+  }
+  return Buffer.concat(parts, bytes).toString("utf8")
 }
 
 function programs(
@@ -362,7 +445,7 @@ function programs(
       const { status, stdout, error } = spawnSync(...line(file, args), {
         ...options,
         encoding: "utf8",
-        maxBuffer: 1 << 28,
+        maxBuffer: OUTPUT_BYTES,
         timeout: HUNG,
       })
       if (error) throw new Error(`${file} did not end`, { cause: error })

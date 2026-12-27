@@ -61,6 +61,15 @@ calls and common file reads. A call alone cannot establish comprehension or succ
 - **The clock**: `sleep`, timers and the gate only move it, for the shell and for T3 alike.
 - **Missing**: the network, native subagents and web tools.
 
+In the whole-delivery case, a separate disposable container checks the seven editor sources needed for
+the sorting example. It receives no sign-ins, trial mounts or network access. The host compares the
+observed order and assertions before and after removing the tie-break. This exercises the fixture's
+supported imports and assertions. The check does not run a browser or the full editor suite.
+
+The runner limits individual socket requests to 2 MiB, each direction to 8 MiB per trial and captured
+command output to 16 MiB. Exceeding these resource limits invalidates the trial. It may clean up
+marked, abandoned trials in its private temporary directory.
+
 ## Read a report
 
 - **Read the limits, not the rate.** 9/10 fits a true rate of 60 to 98%. If the limits of a change lie on both

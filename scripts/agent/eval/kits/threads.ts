@@ -214,8 +214,15 @@ function tools(world: World, all: readonly Thread[]) {
     return { ...sent, status: "starting", delivery: "started" }
   })
   tool("t3_thread_wait", (thread, { timeoutMs = 30_000 }) => {
-    for (let left = Number(timeoutMs) / 6000; left > 0; left--)
-      if (isBusy(thread)) wait(0.1)
+    if (
+      typeof timeoutMs !== "number" ||
+      !Number.isFinite(timeoutMs) ||
+      timeoutMs < 0 ||
+      timeoutMs > 45_000
+    )
+      return failure("timeoutMs must be between 0 and 45000")
+    for (let left = timeoutMs; left > 0 && isBusy(thread); left -= 6000)
+      wait(Math.min(left, 6000) / 60_000)
     thread.seen?.(false)
     const { latestRunId: runId, status } = about(thread)
     return { threadId: thread.id, runId, status, timedOut: isBusy(thread) }

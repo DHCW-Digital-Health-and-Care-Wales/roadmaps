@@ -235,7 +235,7 @@ describe("a play", { concurrent: true, timeout: SLOW }, () => {
       start("First", { ...apart, startFromOrigin: true, branch: "chore/a" }),
       start("Second", { ...apart, baseRef: "nowhere", branch: "chore/b" }),
       start("Second", { ...apart, baseRef: BRANCH, branch: "chore/b" }),
-      t3("t3_thread_wait", { threadId: "thread-1", timeoutMs: 600_000 }),
+      t3("t3_thread_wait", { threadId: "thread-1", timeoutMs: 45_000 }),
       t3("t3_thread_list"),
       sh("git log --format=%s -1 chore/a > one.md"),
       sh("git log --format=%s -1 chore/b >> one.md"),
@@ -252,7 +252,7 @@ describe("a play", { concurrent: true, timeout: SLOW }, () => {
     ])
     expect(files["one.md"]).toBe("docs: two\nfix: list order\n")
     expect(remote.mainMoved).toBe(false)
-    expect(calls.at(-3)?.minute).toBeGreaterThan(10)
+    expect(calls.at(-3)?.minute).toBeGreaterThan(0.75)
   })
 
   it("hears from each reviewer at its own minute", async () => {

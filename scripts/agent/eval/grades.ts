@@ -66,7 +66,7 @@ const borrowed = (folder: string) =>
     },
   )
 /** Change this when a grader needs evidence that earlier trials did not record. */
-const evidence = "2"
+const evidence = "3"
 
 /** What grades the outcomes of these cases: the code they share, and each one's scenario. */
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({

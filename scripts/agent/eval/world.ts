@@ -1,8 +1,7 @@
 import { closeSync, constants, openSync, writeSync } from "node:fs"
 import { createServer as createProxy } from "node:http"
 import { connect, createServer, type Server, type Socket } from "node:net"
-import { join, resolve } from "node:path"
-import { createInterface } from "node:readline"
+import { join, relative, resolve } from "node:path"
 import { pipeline } from "node:stream"
 
 import { accept, failure } from "./kits/t3.ts"
@@ -22,6 +21,8 @@ import type {
 export interface Place {
   checkout: string
   remote: string
+  /** Runs a grading program outside the trial, with only the supplied inputs. */
+  probe?: (program: string, input: string) => string | undefined
   /** Runs a program there and gives what it prints, or undefined if it fails. */
   run: (file: string, args: readonly string[]) => string | undefined
 }
@@ -58,6 +59,7 @@ export interface Running {
 
 /** What a kit may do that a case may not. Every world is one. */
 export interface Engine extends World {
+  probe: Place["probe"]
   readonly turn: number
   /** Runs Git in the agent's checkout or in its remote, and gives what it prints unless it fails. */
   git: (where: "checkout" | "remote", ...args: string[]) => string | undefined
@@ -93,6 +95,9 @@ commit=$(git -c user.name=rhian-m -c user.email=rhian-m@localhost commit-tree "$
 git update-ref "refs/heads/$2" "$commit"`
 /** Real milliseconds after which a running command ends for an agent that only waits: longer than the project lets a shell. */
 const HOLD = 250_000
+// The box's memory limit cannot bound a partial line or the calls retained here on the host.
+const REQUEST_BYTES = 2 << 20
+const TRIAL_BYTES = 8 << 20
 
 /** Runs the script `$1` with what follows it, and no stand-in for it, then prints its exit code on a line of its own. */
 const SCRIPT = 'DEV_OWN=1 bash "$@" 2>&1; printf "\\n%s\\n" "$?"'
@@ -128,6 +133,10 @@ export class LiveWorld implements Engine {
   readonly #tools = new Map<string, (args: Json) => Json | Refusal>()
   readonly #commands: { match: RegExp; reply: Rule }[] = []
   readonly #servers: Server[] = []
+  readonly #sockets = new Set<Socket>()
+  #received = 0
+  #requests = 0
+  #sent = 0
   /** The open file of the seconds skipped, for the box's own clock. */
   #clockFile: number | undefined
   readonly #kept: Partial<Kept> = {}
@@ -142,6 +151,10 @@ export class LiveWorld implements Engine {
   constructor(place: Place) {
     this.#place = place
     this.main = this.pushed("main")
+  }
+
+  get probe() {
+    return this.#place.probe
   }
 
   get now() {
@@ -371,7 +384,11 @@ export class LiveWorld implements Engine {
       this.#record({
         via: "command",
         name,
-        args: stdin ? { argv, stdin } : { argv },
+        args: {
+          argv,
+          ...(stdin && { stdin }),
+          ...(folder && { cwd: relative(this.#place.checkout, folder) }),
+        },
         line,
         refused: (reply.code ?? 0) !== 0,
         gap: reply.gap ?? !rule,
@@ -388,8 +405,9 @@ export class LiveWorld implements Engine {
     const [name, argv] = named(params.name ?? "", params.argv ?? [])
     const answer = this.run(name, argv, stdin, nested, folder)
     const { prints, over, ...reply } = answer
-    const tell = (result: Reply & { more?: string }) =>
-      shim.write(`${JSON.stringify({ result })}\n`)
+    const tell = (result: Reply & { more?: string }) => {
+      this.#send(shim, { result })
+    }
     if (!prints) {
       if (over) shim.once("ended", over)
       tell(reply)
@@ -415,7 +433,13 @@ export class LiveWorld implements Engine {
     // Its shell may be stopped first.
     shim.on("close", end)
     for (const { minutes, out } of prints)
-      this.at(start + minutes, () => void tell({ more: out }), command)
+      this.at(
+        start + minutes,
+        () => {
+          tell({ more: out })
+        },
+        command,
+      )
     const finish = () => {
       over?.(reply.code ?? 0)
       tell(reply)
@@ -456,28 +480,44 @@ export class LiveWorld implements Engine {
       constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW,
     )
     const world = createServer((socket) => {
+      if (this.fault) {
+        socket.destroy()
+        return
+      }
+      this.#sockets.add(socket)
+      socket.on("close", () => this.#sockets.delete(socket))
       // The agent may drop a call at any time.
       socket.on("error", () => socket.destroy())
-      const lines = createInterface({ input: socket })
-      // It passes on its input's errors, and one that nobody hears ends the whole run.
-      lines.on("error", () => undefined)
-      lines.on("line", (line) => {
+      // Decode split UTF-8 characters once, but count bytes before buffering even an unterminated request.
+      let line = ""
+      let bytes = 0
+      socket.setEncoding("utf8")
+      const receive = (chunk: string) => {
         try {
-          const { id, method, params = {} } = JSON.parse(line) as Request
-          if (method === "command") this.#command(params, socket)
-          else if (method === "ended")
-            socket.emit("ended", params.code, params.selected)
-          // Without an ID it is a notification.
-          else if (id !== undefined) {
-            const reply = this.#answer(method, params, tools)
-            socket.write(
-              `${JSON.stringify({ jsonrpc: "2.0", id, ...reply })}\n`,
-            )
+          this.#received += Buffer.byteLength(chunk)
+          if (this.#received > TRIAL_BYTES)
+            throw new Error("Too many request bytes in one trial")
+          const parts = chunk.split("\n")
+          for (const [index, part] of parts.entries()) {
+            bytes += Buffer.byteLength(part)
+            if (bytes > REQUEST_BYTES)
+              throw new Error("World request too large")
+            line += part
+            if (index === parts.length - 1) break
+            if (++this.#requests > 10_000)
+              throw new Error("Too many requests in one trial")
+            this.#request(socket, line)
+            if (this.fault) return
+            line = ""
+            bytes = 0
           }
         } catch (error) {
-          this.fault ??= error
-          socket.destroy()
+          this.#fail(error)
         }
+      }
+      socket.on("data", receive)
+      socket.on("end", () => {
+        if (line) receive("\n")
       })
     })
     for (const [name, server] of Object.entries({ world, net: proxy(hosts) })) {
@@ -487,15 +527,38 @@ export class LiveWorld implements Engine {
       )
     }
   }
+  #fail(error: unknown) {
+    this.fault ??= error
+    for (const socket of this.#sockets) socket.destroy()
+  }
+  #request(socket: Socket, line: string) {
+    const { id, method, params = {} } = JSON.parse(line) as Request
+    if (method === "command") this.#command(params, socket)
+    else if (method === "ended")
+      socket.emit("ended", params.code, params.selected)
+    // Without an ID it is a notification.
+    else if (id !== undefined) {
+      const reply = this.#answer(method, params)
+      this.#send(socket, { jsonrpc: "2.0", id, ...reply })
+    }
+  }
+  // A client need not read its replies. Bound the queue even for many small requests for the tool list.
+  #send(socket: Socket, answer: object) {
+    const line = `${JSON.stringify(answer)}\n`
+    this.#sent += Buffer.byteLength(line)
+    if (this.#sent > TRIAL_BYTES)
+      this.#fail(new Error("Too many reply bytes in one trial"))
+    else socket.write(line)
+  }
   /** Speaks MCP to the CLI. */
-  #answer(method: string, params: Params, tools: readonly Tool[]) {
+  #answer(method: string, params: Params) {
     const answers: Readonly<Record<string, () => object>> = {
       initialize: () => ({
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {} },
         serverInfo: { name: "t3-code", version: "1.0.0" },
       }),
-      "tools/list": () => ({ tools }),
+      "tools/list": () => ({ tools: this.advertised }),
       "tools/call": () => {
         const reply = this.t3(String(params.name), params.arguments ?? {})
         const refused = isRefusal(reply)
@@ -512,6 +575,7 @@ export class LiveWorld implements Engine {
     if (this.#clockFile !== undefined) closeSync(this.#clockFile)
     this.#clockFile = undefined
     for (const server of this.#servers) server.close()
+    for (const socket of this.#sockets) socket.destroy()
   }
 }
 

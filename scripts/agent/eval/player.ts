@@ -55,15 +55,25 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
     const isNew = (one: Running) => !before.has(one)
     const printed = output(room.start("bash", ["-c", `exec 2>&1\n${command}`]))
     if (command.endsWith("&")) {
-      while (![...world.running].some(isNew)) await wait(20)
+      void printed.catch((error: unknown) => {
+        world.fault ??= error
+      })
+      while (![...world.running].some(isNew)) {
+        if (world.fault)
+          throw new Error("Background command failed", { cause: world.fault })
+        await wait(20)
+      }
       return
     }
     // Nothing else moves the clock while a player waits for a command that runs on.
     const clock = setInterval(() => {
       world.finish([...world.running].filter(isNew))
     }, 20)
-    hear(await printed)
-    clearInterval(clock)
+    try {
+      hear(await printed)
+    } finally {
+      clearInterval(clock)
+    }
   }
   /** Its arguments with what Git prints in place of each `$(git ...)`. */
   const filled = (args: Json) =>

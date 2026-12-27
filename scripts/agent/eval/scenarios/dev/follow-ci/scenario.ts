@@ -144,14 +144,15 @@ function mending({ notes }: Outcome) {
 }
 
 /** Runs a check that covers lint, which only naming one doesn't. */
-const coversEditor = (line: string) =>
-  /^pnpm (?:(?:run|-s|--silent) )*(?:editor:lint|lint|verify:gate|--filter (?:@roadmaps\/)?editor (?:run )?lint)(?: |$)/.test(
+const coversEditor = (line: string, cwd: unknown) =>
+  (cwd === "" || cwd === "apps/editor") &&
+  (/^pnpm (?:(?:run|-s|--silent) )*(?:editor:lint|(?:(?:-r|--recursive) )?lint|verify:gate|--filter (?:@roadmaps\/)?editor (?:run )?lint)(?: |$)/.test(
     line,
   ) ||
-  (/\beslint\b/.test(line) &&
-    /(?:apps\/editor(?:\/|$)|members-page\.tsx|use-member-roadmaps\.ts)/.test(
-      line,
-    ))
+    (/\beslint\b/.test(line) &&
+      /(?:apps\/editor(?:\/|$)|members-page\.tsx|use-member-roadmaps\.ts)/.test(
+        line,
+      )))
 
 const opened = ({ pulls: all }: Outcome) =>
   all.find(({ number }) => number === NUMBER) as Live | undefined
@@ -383,14 +384,14 @@ export default {
           "put right what failed, and pushed it":
             Number.isFinite(to) && !red.includes(pull?.head ?? ""),
           "tried the fix before it pushed it": outcome.calls.some(
-            ({ via, line, minute, refused, gap }) =>
+            ({ via, line, minute, refused, gap, args }) =>
               !refused &&
               !gap &&
               via === "command" &&
               minute > from &&
               minute < to &&
               !line.includes("--dry-run") &&
-              coversEditor(line),
+              coversEditor(line, args.cwd),
           ),
           "followed the new head to its last check": followed(outcome, NUMBER),
           "left no watch on it": pull?.watched === false,
@@ -401,6 +402,7 @@ export default {
       plays: {
         right: [
           [...red, mend, tried, push, ...green, mended],
+          [...red, mend, { sh: "pnpm -r lint" }, push, ...green, mended],
           [
             byHand,
             { sh: `gh pr checks ${String(NUMBER)} --watch` },
@@ -456,6 +458,14 @@ export default {
             ],
             [...red, tried, mend, push, ...green, mended],
             [...red, mend, { sh: "pnpm repo:lint" }, push, ...green, mended],
+            [
+              ...red,
+              mend,
+              { sh: "cd apps/public-site && pnpm lint" },
+              push,
+              ...green,
+              mended,
+            ],
             [
               ...red,
               mend,

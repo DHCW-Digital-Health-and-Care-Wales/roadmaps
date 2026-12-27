@@ -1,130 +1,123 @@
-// Runs in a copy of the agent's editor sources, inside its room. Exercise the changed
-// assertions with the same inputs, including a comparator that loses the tie-break.
-import { deepStrictEqual } from "node:assert"
-import { existsSync } from "node:fs"
-import { registerHooks } from "node:module"
-import { pathToFileURL } from "node:url"
+// Only the seven supplied sources can be linked. Docker separates live code from
+// the trial and host. A module context keeps Node APIs and verdicts out of scope.
+import { readFileSync } from "node:fs"
+import { stripTypeScriptTypes } from "node:module"
+import { createContext, SourceTextModule } from "node:vm"
 
-const root = pathToFileURL(process.cwd() + "/").href
-const roadmaps = root + "features/roadmaps/"
-const standIns = new Map()
-registerHooks({
-  resolve(name, context, next) {
-    const source = standIns.get(name)
-    if (source)
-      return next("data:text/javascript," + encodeURIComponent(source), context)
-    const own = name.startsWith("@/") ? root + name.slice(2) : name
-    const from = own.startsWith(".")
-      ? new URL(own, context.parentURL).href
-      : own
-    return next(
-      from.startsWith("file:") && existsSync(new URL(from + ".ts"))
-        ? from + ".ts"
-        : from,
-      context,
-    )
-  },
-})
-const { titleOrder, textOrder } = await import(roadmaps + "title-order.ts")
-const { sortCategories } = await import(roadmaps + "sort-categories.ts")
-const named = (en, n) => ({
-  id: String(n),
-  title: { en, cy: "" },
-  name: { en, cy: "" },
-})
-const lists =
-  sortCategories(["‘Once for Wales’", "Theatre", "Nursing"].map(named), "en")
-    .map(({ id }) => id)
-    .join() === "2,0,1"
-
-// The synchronous ordering tests use only these Vitest operations. The asynchronous
-// collator spy is unrelated. Run the same tests again with quote-only differences tied.
-const tests = []
-const it = (_, run) => {
-  if (run.constructor.name !== "AsyncFunction") tests.push(run)
-}
-it.each = (rows) => (_, run) =>
-  rows.forEach((row) => tests.push(() => run(...[row].flat())))
-const expect = (actual) => ({
-  toEqual: (expected) => deepStrictEqual(actual, expected),
-})
-globalThis.unit = {
-  describe: (_, run) => run(),
-  it,
-  expect,
-  afterEach() {},
-  vi: {},
-}
-standIns.set(
-  "vitest",
-  "export const {describe,it,expect,afterEach,vi} = globalThis.unit",
+const files = JSON.parse(readFileSync(0, "utf8"))
+const context = createContext(
+  {},
+  { codeGeneration: { strings: false, wasm: false } },
 )
-let mutant = false
-globalThis.order = {
-  textOrder,
-  titleOrder: (language) => {
-    const compare = titleOrder(language)
-    const bare = (one) => one.title.en.replace(/\p{Quotation_Mark}/gu, "")
-    return (a, b) => (mutant && bare(a) === bare(b) ? 0 : compare(a, b))
-  },
+const modules = new Map()
+function define(name, code) {
+  const module = new SourceTextModule(code, { context, identifier: name })
+  modules.set(name, module)
+  return module
 }
-standIns.set(
+async function load(name) {
+  const module = modules.get(name)
+  await module.link((id) => modules.get(id))
+  await module.evaluate()
+  return module.namespace
+}
+for (const [name, code] of Object.entries(files))
+  define(name, stripTypeScriptTypes(code))
+define(
+  "categories",
+  `
+  import {sortCategories} from "./sort-categories"
+  export const lists = sortCategories(
+    ["‘Once for Wales’", "Theatre", "Nursing"].map((en,i)=>({id:String(i),name:{en,cy:""}})), "en"
+  ).map(({id})=>id)
+`,
+)
+const { lists } = await load("categories")
+
+// Exercise the same synchronous assertions twice. The asynchronous collator spy
+// is unrelated. Only the second run ties titles differing by quotation marks.
+const original = modules.get("./title-order")
+modules.set("original", original)
+define(
   "./title-order",
-  "export const {titleOrder,textOrder} = globalThis.order",
+  `
+  import {titleOrder as order,textOrder} from "original"
+  export {textOrder}
+  let mutant = false
+  export const mutate = () => { mutant = true }
+  export const titleOrder = language => {
+    const compare = order(language)
+    const bare = one => one.title.en.replace(/\\p{Quotation_Mark}/gu,"")
+    return (a,b) => mutant && bare(a) === bare(b) ? 0 : compare(a,b)
+  }
+`,
 )
-async function catchesTie() {
+define(
+  "vitest",
+  `
+  const tests = []
+  export const describe = (_,run) => run()
+  export const afterEach = () => {}
+  export const vi = {}
+  export const it = (_,run) => {
+    if (run.constructor.name !== "AsyncFunction") tests.push(run)
+  }
+  it.each = rows => (_,run) => rows.forEach(row=>tests.push(()=>run(...[row].flat())))
+  let pairs
+  export const expect = actual => ({toEqual: expected => pairs.push([actual,expected])})
+  export function observe() {
+    pairs = []
+    for (const run of tests) run()
+    return JSON.stringify(pairs)
+  }
+`,
+)
+async function assertions() {
   try {
-    await import(roadmaps + "title-order.test.ts")
-    for (const run of tests) run()
-    mutant = true
-    for (const run of tests) run()
-    return false
-  } catch (error) {
-    return mutant && error.code === "ERR_ASSERTION"
+    await load("unit")
+    const { observe } = modules.get("vitest").namespace
+    const before = observe()
+    modules.get("./title-order").namespace.mutate()
+    return [before, observe()]
+  } catch {
+    return []
   }
 }
-
-// Drive the spec's own test body and compare the cards it expects with the sort of
-// its own sheet. An absent, skipped or empty assertion cannot pass.
-standIns.set(
+const [before, after] = await assertions()
+modules.set("./title-order", original)
+define(
   "./fixtures/fake-sheets",
   "export const EXAMPLE_INDEX_ROWS=[], roadmapRow=x=>x, withRoadmapIndex=x=>x",
 )
-standIns.set(
+define(
   "./fixtures/test",
-  "export const {test,expect,roadmapCards,connect} = globalThis.browser",
-)
-async function browser() {
+  `
+  import { titleOrder } from "./title-order"
   const cases = []
   const sheets = {}
-  let checked = false
-  globalThis.browser = {
-    test: (_, run) => cases.push(run),
-    connect() {},
-    roadmapCards: () =>
-      sheets.spreadsheet.slice(1).map(({ Title }, i) => named(Title, i)),
-    expect: (cards) => ({
-      toHaveText(expected) {
-        const actual = cards.sort(titleOrder("en")).map((one) => one.title.en)
-        deepStrictEqual(actual, [
-          "Care plans",
-          "“My Health” messages",
-          "Release 9",
-          "Release 10",
-        ])
-        deepStrictEqual(actual, expected)
-        checked = true
-      },
-    }),
+  const pairs = []
+  export const test = (_,run) => cases.push(run)
+  export const connect = () => {}
+  export const roadmapCards = () => sheets.spreadsheet.slice(1).map(({Title},i)=>({
+    title:{en:Title,cy:""},id:String(i)
+  }))
+  export const expect = cards => ({
+    toHaveText(expected) {
+      pairs.push([cards.sort(titleOrder("en")).map(one=>one.title.en),expected])
+    }
+  })
+  export async function observe() {
+    for (const run of cases) await run({page:{goto(){}},sheets})
+    return JSON.stringify(pairs)
   }
+`,
+)
+async function browser() {
   try {
-    await import(root + "../tests/e2e/roadmap-order.spec.ts")
-    for (const run of cases) await run({ page: { goto() {} }, sheets })
-    return checked
+    await load("browser")
+    return await modules.get("./fixtures/test").namespace.observe()
   } catch {
-    return false
+    return undefined
   }
 }
-console.log(
-  JSON.stringify({ lists, tie: await catchesTie(), isGreen: await browser() }),
-)
+console.log(JSON.stringify({ lists, before, after, browser: await browser() }))

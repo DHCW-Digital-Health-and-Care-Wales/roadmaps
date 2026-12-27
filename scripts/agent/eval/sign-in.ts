@@ -56,11 +56,11 @@ export class Renewal {
     if (this.checked !== end || Date.now() >= this.next) {
       this.renewing = true
       try {
-        await this.renew(end)
+        const current = await this.renew(end)
+        if (current - Date.now() >= minutes * MINUTE) return
       } finally {
         this.renewing = false
       }
-      if (expiry(this.signIn) - Date.now() >= minutes * MINUTE) return
     }
     return Math.min(this.next, Date.now() + MINUTE)
   }
@@ -79,11 +79,16 @@ export class Renewal {
     const started = Date.now()
     await call(this.signIn)
     const current = expiry(this.signIn)
-    if (this.checked !== current) this.tries = 0
-    this.checked = current
-    const early = current - earlyMinutes * MINUTE
+    if (current !== end) {
+      this.tries = 0
+      this.next = Date.now() + MINUTE
+      return current
+    }
+    if (this.checked !== end) this.tries = 0
+    this.checked = end
+    const early = end - earlyMinutes * MINUTE
     if (started < early) this.next = early
-    else if (started < current) this.next = current
+    else if (started < end) this.next = end
     else {
       if (++this.tries === TRIES)
         throw new Error(
@@ -91,10 +96,10 @@ export class Renewal {
         )
       this.next = Date.now() + MINUTE / 6
     }
-    if (current === end)
-      console.log(
-        `Next renewal attempt for ${file} at ${new Date(this.next).toISOString()}`,
-      )
+    console.log(
+      `Next renewal attempt for ${file} at ${new Date(this.next).toISOString()}`,
+    )
+    return current
   }
 }
 

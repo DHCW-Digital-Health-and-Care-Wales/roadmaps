@@ -2,21 +2,26 @@ import {
   appendFileSync,
   chmodSync,
   statSync,
+  writeFileSync,
   readFileSync,
   mkdtempSync,
   readdirSync,
   rmSync,
 } from "node:fs"
 import { createServer } from "node:net"
-import { tmpdir } from "node:os"
+import { loadavg, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { mounts, renewal } from "./clis.ts"
+import { template } from "./workspace.ts"
+import { Renewal } from "./sign-in.ts"
 import { graderPins } from "./grades.ts"
 import { attemptsIn, type Run, trialFolder } from "./record.ts"
 import {
   carryOut,
+  sitInBox,
   snapshot,
   order,
   outdated,
@@ -29,9 +34,31 @@ import { Limited } from "./session.ts"
 import { verifyT3 } from "./t3-text.ts"
 
 const TOKEN = vi.hoisted(() => "invented-".repeat(5))
+vi.mock(import("node:os"), async (original) => ({
+  ...(await original()),
+  loadavg: vi.fn((): [number, number, number] => [0, 0, 0]),
+}))
 vi.mock(import("./clis.ts"), async (original) => ({
   ...(await original()),
   secrets: () => [TOKEN],
+  renewal: vi.fn(),
+  mounts: vi.fn(),
+}))
+vi.mock(import("./config.ts"), async (original) => ({
+  ...(await original()),
+  get state() {
+    return folder
+  },
+}))
+vi.mock(import("./workspace.ts"), async (original) => ({
+  ...(await original()),
+  template: vi.fn(),
+}))
+vi.mock(import("./trial.ts"), async (original) => ({
+  ...(await original()),
+  removeBoxes: vi.fn(),
+  trial: vi.fn(),
+  inBox: vi.fn(),
 }))
 /** Time passes only while the runner waits. */
 const wait = vi.hoisted(() => (ms: number) => {
@@ -52,7 +79,7 @@ vi.mock(import("./catalogue.ts"), () => {
     behaviour: "",
     group: "guidance",
     rule: "",
-    cases: { one: about, two: { ...about, size: "L" } },
+    cases: { one: about, two: { ...about, size: "L" }, three: about },
   }
   const found = { behaviour: "sorting", folder: "sorting", scenario }
   return {
@@ -96,6 +123,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "run-"))
 })
 afterEach(() => {
+  vi.mocked(loadavg).mockReset()
   vi.useRealTimers()
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true })
@@ -257,6 +285,148 @@ describe("a run", () => {
     )
     expect(sat(sit)).toBe(4)
   })
+
+  it("reconsiders the earliest long case if the host renews during other work", async () => {
+    const plan = {
+      ...run,
+      parallel: 1,
+      batches: [
+        { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 1 },
+        { arms: ["b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+        { arms: ["b"], cases: [{ ...sorting, case: "two" }], trials: 1 },
+      ],
+    }
+    const sit = sitter()
+    let renewed = false
+    await carryOut(plan, folder, (arm, scenario, patches) => {
+      if (patches && !renewed && scenario.size === "L")
+        return Promise.resolve({ retryAt: Date.now() + MINUTE })
+      if (patches) renewed = true
+      return sit(arm, scenario, patches)
+    })
+    expect(attempts().map(({ arm }) => arm)).toEqual(["b", "a", "b"])
+  })
+
+  it("releases earlier short cases as soon as a concurrent probe finishes", async () => {
+    const plan: Run = {
+      ...run,
+      arms: run.arms.map((arm) => ({
+        ...arm,
+        model: arm.name === "a" ? "neon" : "opus",
+      })),
+      batches: [
+        { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 1 },
+        { arms: ["a"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+        { arms: ["b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+        { arms: ["a"], cases: [{ ...sorting, case: "three" }], trials: 1 },
+      ],
+    }
+    const sit = sitter()
+    let signal: () => void = () => undefined
+    const started = new Promise<void>((resolve) => {
+      signal = resolve
+    })
+    const ready = Date.now() + MINUTE
+    let probing = true
+    await carryOut(plan, folder, async (arm, scenario, patches) => {
+      if (!patches) return sit(arm, scenario, patches)
+      if (arm.model === "opus") {
+        signal()
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      } else if (probing || (scenario.size === "L" && Date.now() < ready)) {
+        if (scenario.size === "L") {
+          await started
+          probing = false
+          return { retryAt: Date.now() + MINUTE }
+        }
+        return { retryAt: Date.now() + 10_000 }
+      }
+      return sit(arm, scenario, patches)
+    })
+    expect(
+      attempts()
+        .filter(({ arm }) => arm === "a")
+        .map(({ case: name }) => name),
+    ).toEqual(["one", "three", "two"])
+  })
+
+  it("can retry a fourth worker's deferred trial after the host gets busy", async () => {
+    const start = Date.now()
+    const plan = {
+      ...run,
+      parallel: 4,
+      batches: run.batches.map((batch) => ({ ...batch, trials: 1 })),
+    }
+    const sit = sitter()
+    let started = 0
+    await carryOut(plan, folder, async (arm, scenario, patches) => {
+      if (patches && ++started === 4) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        vi.mocked(loadavg).mockReturnValueOnce([999, 0, 0])
+        return { retryAt: Date.now() + MINUTE }
+      }
+      return sit(arm, scenario, patches)
+    })
+    expect(attempts()).toHaveLength(4)
+    expect(Date.now()).toBe(start + MINUTE)
+  })
+
+  it("defers before mounting credentials until the case cap plus five minutes fits", async () => {
+    const file = join(folder, "expiry")
+    const cli = new Renewal({
+      file,
+      ends: (end: number) => end,
+      program: "/bin/true",
+      args: [],
+      env: {},
+    })
+    vi.mocked(renewal).mockReturnValue(cli)
+    vi.mocked(template).mockResolvedValue(folder)
+    const sit = await sitInBox({
+      ...run,
+      pins: { "t3-text": verifyT3().digest },
+    })
+    const [first] = run.arms
+    if (!first) throw new Error("Missing arm")
+    const arm = { ...first, model: "neon" as const }
+    const small: Case = {
+      kind: "applies",
+      right: "",
+      size: "S",
+      prompt: "Go.",
+      grade: () => ({}),
+      plays: { right: [], wrong: {} },
+    }
+    const long: Case = { ...small, size: "L" }
+    for (const [scenario, minutes] of [
+      [small, 25],
+      [long, 50],
+    ] as const) {
+      vi.mocked(mounts).mockClear()
+      writeFileSync(file, String(Date.now() + minutes * MINUTE - 1))
+      expect(await sit(arm, scenario, "folder")).toHaveProperty("retryAt")
+      expect(mounts).not.toHaveBeenCalled()
+      writeFileSync(file, String(Date.now() + minutes * MINUTE))
+      expect(await sit(arm, scenario, "folder")).not.toHaveProperty("retryAt")
+      expect(mounts).toHaveBeenCalledOnce()
+    }
+  })
+
+  it.each([
+    [new Error("Sign in again"), "Sign in again"],
+    [{ outcome, lines: [TOKEN] }, "exposed"],
+  ] as const)(
+    "does not retry a quota-limited sitting after another worker fails (%s)",
+    async (failure, message) => {
+      const sit = sitter(
+        { error: new Limited(new Date(Date.now() + MINUTE)) },
+        failure,
+      )
+      await expect(carryOut(run, folder, sit)).rejects.toThrow(message)
+      expect(sat(sit)).toBe(2)
+      expect(attempts()).toEqual([])
+    },
+  )
 
   it("waits for sign-in before all guide checks finish without using up attempts", async () => {
     const sit = sitter()

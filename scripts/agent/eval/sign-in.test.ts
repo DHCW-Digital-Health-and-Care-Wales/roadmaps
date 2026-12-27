@@ -73,14 +73,17 @@ it("has the CLI renew one that doesn't, in an empty folder and without our own e
   vi.unstubAllEnvs()
 })
 
-it("waits for its end when the CLI renews it no sooner", async () => {
-  lasting(20)
-  const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 2 ] || ${renews()}`)
-  const before = Date.now()
-  await new Renewal(cli).outlast(25)
-  expect(calls()).toHaveLength(2)
-  expect(Date.now() - before).toBeGreaterThanOrEqual(20 * MINUTE)
-})
+it.each([0, 4])(
+  "tries again %i minutes before expiry when the first call did nothing",
+  async (earlyMinutes) => {
+    lasting(20)
+    const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 2 ] || ${renews()}`)
+    const before = Date.now()
+    await new Renewal({ ...cli, earlyMinutes }).outlast(25)
+    expect(calls()).toHaveLength(2)
+    expect(Date.now() - before).toBe((20 - earlyMinutes) * MINUTE)
+  },
+)
 
 it("gives up when it has ended and the CLI can't renew it", async () => {
   lasting(-5)
@@ -115,11 +118,18 @@ it("shares one probe and admits shorter work until a host renewal is observed", 
   expect(calls()).toHaveLength(1)
 })
 
-it("retries a free probe near expiry even when the first call did nothing", async () => {
-  lasting(24)
-  const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 2 ] || ${renews()}`)
-  const before = Date.now()
-  await new Renewal({ ...cli, earlyMinutes: 4 }).outlast(25)
+it("probes the next sign-in when it too becomes short", async () => {
+  lasting(20)
+  const cli = new Renewal(signIn(renews()))
+  await cli.outlast(25)
+  vi.setSystemTime(Date.now() + 70 * MINUTE)
+  expect(await cli.retryAt(25)).toBeDefined()
   expect(calls()).toHaveLength(2)
-  expect(Date.now() - before).toBe(20 * MINUTE)
+})
+
+it("accepts a successful last attempt after expiry", async () => {
+  lasting(-1)
+  const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 3 ] || ${renews()}`)
+  await new Renewal(cli).outlast(25)
+  expect(calls()).toHaveLength(3)
 })

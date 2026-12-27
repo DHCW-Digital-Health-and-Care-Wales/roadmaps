@@ -49,6 +49,7 @@ export type Sit = (
   arm: Arm,
   scenario: Case,
   patches: string,
+  signal?: AbortSignal,
 ) => Promise<Sitting | { retryAt: number }>
 
 /** Whatever must not change while a run is under way. */
@@ -124,54 +125,65 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   }
   const known = await catalogue()
   let resumes = 0
+  const stop = new AbortController()
+  const { signal } = stop
 
   for (const arm of run.arms) await load(arm)
-  // Keep the seeded priority. A worker owns a trial until it finishes or defers it.
   const prior = attemptsIn(folder)
-  const left = order(run)
-    .filter((id) => stateOf(folder, id, prior) === "owed")
-    .map((id) => ({ id, after: 0 }))
-  let stopped = false
-  const worker = async (_: unknown, nth: number) => {
-    const isKept = () =>
-      nth >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2
+  const left = new Set(
+    order(run).filter((id) => stateOf(folder, id, prior) === "owed"),
+  )
+  const busy = new Set<TrialId>()
+
+  // Look again from the start whenever a worker is free. A sign-in may have changed
+  // while it worked. A retry time only says how long to wait when nothing fits.
+  async function scan() {
+    let next = Infinity
+    for (const id of left) {
+      if (signal.aborted) break
+      if (busy.has(id)) continue
+      if (busy.size >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2)
+        return Math.min(next, Date.now() + MINUTE / 6)
+      busy.add(id)
+      const retry = await play(id)
+      busy.delete(id)
+      if (retry === undefined) {
+        left.delete(id)
+        return 0
+      }
+      next = Math.min(next, retry)
+    }
+    return next
+  }
+
+  const worker = async () => {
     try {
-      while (!stopped) {
-        const now = Date.now()
-        const job = left.find(({ after }) => after <= now)
-        if (!job) {
-          const next = left.reduce(
-            (time, item) => Math.min(time, item.after),
-            Infinity,
-          )
-          if (next === Infinity) return
-          await wait(next - now)
-        } else if (isKept()) await wait(MINUTE / 6)
-        else {
-          job.after = Infinity
-          job.after = await play(job.id)
-        }
+      while (!signal.aborted) {
+        const next = await scan()
+        if (next === Infinity) return
+        if (next > Date.now())
+          await wait(next - Date.now(), undefined, { signal })
       }
     } catch (error) {
-      stopped = true
-      throw error
+      stop.abort(error)
     }
   }
   const workers = Array.from({ length: run.parallel }, worker)
-  for (const ended of await Promise.allSettled(workers))
-    if (ended.status === "rejected") throw ended.reason as Error
+  await Promise.all(workers)
+  signal.throwIfAborted()
 
   /** Sits once no usage limit holds, and again after meeting one. The provider is never swapped. */
-  async function settled(...asked: Parameters<Sit>) {
+  async function settled(arm: Arm, scenario: Case, patches: string) {
     for (;;) {
       while (resumes > Date.now()) {
         const until = new Date(resumes).toISOString()
         if (resumes - Date.now() > PATIENCE)
           throw new Error(`The usage limit lasts until ${until}`)
         console.log(`Waiting for a usage limit until ${until}`)
-        await wait(resumes - Date.now())
+        await wait(resumes - Date.now(), undefined, { signal })
       }
-      const sitting = await sit(...asked)
+      signal.throwIfAborted()
+      const sitting = await sit(arm, scenario, patches, signal)
       if ("retryAt" in sitting) return sitting
       // Includes load checks and rejected attempts, before any retry or output.
       const observed = [
@@ -226,8 +238,8 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     do {
       const retry = await attempt(id)
       if (retry !== undefined) return retry
-    } while (!stopped && stateOf(folder, id) === "owed")
-    return Infinity
+    } while (!signal.aborted && stateOf(folder, id) === "owed")
+    return undefined
   }
 
   /** Writes down what came of one attempt, and its outcome last of all: a trial exists once that does. */
@@ -301,10 +313,12 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   await removeBoxes(label)
   const { file, tools } = snapshot(join(state, "runs", id), pins["t3-text"])
 
-  return async ({ commit, model }, scenario, patches) => {
+  return async ({ commit, model }, scenario, patches, signal) => {
     const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
     const checkout = await template(commit)
+    signal?.throwIfAborted()
     const retryAt = await renewal(model).retryAt(minutes + 5)
+    signal?.throwIfAborted()
     if (retryAt !== undefined) return { retryAt }
     const skills = globSync(".agents/skills/*/SKILL.md", { cwd: checkout })
     const started = Date.now()

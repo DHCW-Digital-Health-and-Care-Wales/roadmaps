@@ -339,14 +339,18 @@ describe("a run", () => {
   })
 
   it.each([
-    { earlier: "one", opusDefers: false },
-    { earlier: "one", opusDefers: true },
-    { earlier: "four", opusDefers: true },
+    { earlier: "one", opusDefers: false, parallel: 2 },
+    { earlier: "one", opusDefers: true, parallel: 2 },
+    { earlier: "four", opusDefers: true, parallel: 2 },
+    { earlier: "four", opusDefers: true, parallel: 3 },
   ])(
-    "keeps case $earlier first when probes overlap (Opus defers: $opusDefers)",
-    async ({ earlier, opusDefers }) => {
+    "keeps case $earlier first with $parallel workers and overlapping probes (Opus defers: $opusDefers)",
+    async ({ earlier, opusDefers, parallel }) => {
+      // Keep the worker that deferred the second long trial asleep until the run drains.
+      const sleeping = parallel === 3 ? holdWait() : undefined
       const plan: Run = {
         ...run,
+        parallel,
         arms: run.arms.map((arm) => ({
           ...arm,
           model: arm.name === "a" ? "neon" : "opus",
@@ -370,6 +374,8 @@ describe("a run", () => {
       await carryOut(plan, folder, async (arm, scenario, patches) => {
         if (!patches) return sit(arm, scenario, patches)
         if (arm.model === "opus") {
+          if (parallel === 3)
+            await new Promise<void>((resolve) => setImmediate(resolve))
           signal()
           await new Promise<void>((resolve) => setImmediate(resolve))
           if (deferOpus) {
@@ -387,6 +393,7 @@ describe("a run", () => {
         return sit(arm, scenario, patches)
       })
       expect(launched).toEqual(["Go.", "Third"])
+      if (sleeping) expect(sleeping).toHaveBeenCalledOnce()
       expect(attempts()).toHaveLength(4)
     },
   )

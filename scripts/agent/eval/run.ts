@@ -149,9 +149,8 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
 
   // The scan ends with the first trial that fits. A deferral rules out later
   // cases on that CLI needing at least as long, for this scan alone.
-  function* candidates() {
+  function candidate(tried: ReadonlySet<Job>, last: string | undefined) {
     const blocked = new Map<string, Job>()
-    let last: string | undefined
     for (const job of left) {
       if (busy.has(job)) continue
       const { cli } = models[job.arm.model]
@@ -159,19 +158,21 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       if (earlier && limit(job.scenario) >= limit(earlier.scenario)) continue
       // Another CLI's probe may have taken long enough for the earlier case
       // to fit. Check it again before trying the shorter case.
-      if (earlier && last !== cli) yield earlier
-      yield job
-      last = cli
+      if (!tried.has(job)) return earlier && last !== cli ? earlier : job
       blocked.set(cli, job)
     }
+    return undefined
   }
 
   // A retry time only says how long to wait when nothing fits.
   async function scan() {
     let next = Infinity
-    for (const job of candidates()) {
-      if (signal.aborted) break
-      if (!left.has(job) || busy.has(job)) continue
+    const tried = new Set<Job>()
+    let last: string | undefined
+    while (!signal.aborted) {
+      // A peer may have released an earlier job while we probed another CLI.
+      const job = candidate(tried, last)
+      if (!job) break
       if (busy.size >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2)
         return Math.min(next, Date.now() + MINUTE / 6)
       busy.add(job)
@@ -182,6 +183,8 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         if (left.size === 0) stop.abort()
         return 0
       }
+      tried.add(job)
+      last = models[job.arm.model].cli
       next = Math.min(next, retry)
     }
     return next

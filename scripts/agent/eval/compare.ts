@@ -17,11 +17,19 @@ import {
   share,
 } from "./stats.ts"
 
+function qualified({ run, graders }: Results, entry: Entry) {
+  return (
+    run.piloted?.includes(caseName(entry)) &&
+    ["graders", `${entry.set}/${entry.behaviour}`].every(
+      (pin) => run.pins[pin] === graders[pin],
+    )
+  )
+}
+
 /** The cases that the figure for the whole counts. */
 export const wholeOf = (results: Results) =>
   casesIn(results).filter(
-    ({ scenario, about }) =>
-      scenario.group === "guidance" && about.piloted !== undefined,
+    (entry) => entry.scenario.group === "guidance" && qualified(results, entry),
   )
 
 export const armsOf = ({ run }: Results) => run.batches[0]?.arms ?? []
@@ -50,7 +58,9 @@ export function caseRow(results: Results, entry: Entry) {
   const { scenario, about } = entry
   const marks = [
     ...(about.kind === "near-miss" ? ["near miss"] : []),
-    ...(scenario.group === "guidance" && !about.piloted ? ["not piloted"] : []),
+    ...(scenario.group === "guidance" && !qualified(results, entry)
+      ? ["not piloted"]
+      : []),
   ]
   const own = (arm: string) => count(results, arm, entry)
   return row(

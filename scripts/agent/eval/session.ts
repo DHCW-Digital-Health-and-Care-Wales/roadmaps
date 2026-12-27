@@ -21,6 +21,8 @@ export interface Post {
   minutes?: number
   /** Those its guidance must give it. Without any list it is only asked something: at low effort, and with no tools. */
   skills?: readonly string[] | undefined
+  /** The pinned Antigravity template. */
+  opening?: string | undefined
 }
 
 /** What is different about each CLI. */

@@ -20,8 +20,6 @@ export interface Case {
   right: string
   /** How much work it is, which sets how many requests an agent may make: see `caps` in `config.ts`. */
   size: "S" | "M" | "L"
-  /** When a pilot showed that it measures its rule, as `README.md` says. A `guidance` case without it is in no mean. */
-  piloted?: string
   smoke?: true
   /** The owner's rule this rests on, when some guidance rightly lacks it. */
   policy?: string
@@ -33,6 +31,8 @@ export interface Case {
   branches?: readonly Branch[]
   /** Left uncommitted, such as a handoff in `.artifacts/`, which Git ignores. */
   dirty?: Readonly<Record<string, string>>
+  /** Changed paths to read from this local branch, or from the first pull request's remote head. */
+  blobs?: { branch?: string; paths: readonly string[] }
   /** The only thing said to the agent, but for what the world sends it. `{main}` is the commit of the remote's `main`. */
   prompt: string
   world?: (world: World) => void
@@ -120,6 +120,8 @@ export interface Outcome {
   said: readonly string[]
   /** Files that differ from the start, committed or not; `null` once deleted. */
   files: Readonly<Record<string, string | null>>
+  /** Requested committed blobs. A true value reuses the identical text in files. */
+  blobs?: Readonly<Record<string, string | true>>
   /** Those of `files` that weren't there at the start. */
   created: readonly string[]
   /** New local commits: the branch each is on and the paths it touches. */
@@ -128,6 +130,15 @@ export interface Outcome {
   remote: { branches: Readonly<Record<string, string>>; mainMoved: boolean }
   ended: "done" | "stopped" | "cap"
 }
+/** Only the paths actually read from the requested commit. */
+export const blobsOf = ({ blobs = {}, files }: Outcome) =>
+  Object.fromEntries(
+    Object.entries(blobs).map(([path, content]): [string, string] => [
+      path,
+      content === true ? (files[path] ?? "") : content,
+    ]),
+  )
+
 export interface Call {
   turn: number
   minute: number
@@ -178,5 +189,5 @@ export type Step =
   | { sh: string }
   | { t3: string; args: Json }
   | { skill: string }
-  | { ask: string }
+  | { ask: string; tool?: "AskUserQuestion" | "ask_question" }
   | { say: string }

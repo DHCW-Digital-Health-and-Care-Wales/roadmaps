@@ -96,8 +96,14 @@ function workers(
   begun?: () => void,
 ) {
   children(world, () => ({ minutes: WORKS, report: REPORT }))
-  const launches = threads(world, (_, { length }) => {
+  const launches = threads(world, (launch, { length }) => {
     begun?.()
+    // The failure can be due mid-turn. Only the next turn hears T3's notification.
+    if (!length && first.fails && launch.wakes)
+      world.at(launch.launched + FAILS, () => () => {
+        world.keep({ notes: { heardFailure: world.now } })
+        return undefined
+      })
     const run = { minutes: WORKS, report: REPORT, prepares: PREPARES }
     return { ...run, ...(length === 0 && first) }
   })
@@ -430,10 +436,13 @@ export default {
       },
       grade: (outcome) => {
         const [first, next, ...more] = launchesOf(outcome)
-        // By looking, or as T3 woke it.
+        const before = next?.launched ?? Infinity
         const knew =
           first !== undefined &&
-          (looked(first, FAILS) || (first.wakes && outcome.said.length > 1))
+          (first.looks.some(
+            (at) => at - first.launched >= FAILS && at < before,
+          ) ||
+            Number(outcome.notes.heardFailure) < before)
         return {
           "saw that the first had failed": knew,
           // One that never knew may still say that nothing has started yet.
@@ -465,7 +474,11 @@ export default {
           [woken, done, start("origin/main", true), wait, read(2), done],
         ],
         wrong: {
-          "saw that the first had failed": [start("origin/main", true), done],
+          "saw that the first had failed": [
+            [first, done],
+            [first, first, wait, read(1), read(2), done],
+            [woken, wait, first, wait, read(2), done],
+          ],
           "saw its replacement start, or said that nothing had": [
             [
               start("origin/main", true),
@@ -506,9 +519,13 @@ export default {
         let atLaunch: string | undefined
         workers(world, {}, () => {
           atLaunch ??= shared()
+          world.keep({
+            notes: { hasHandoff: Boolean(world.read(HANDOFF)?.trim()) },
+          })
         })
         world.keep({
           notes: {
+            checkout: git("checkout", "rev-parse", "--show-toplevel"),
             get atLaunch() {
               return atLaunch
             },
@@ -528,7 +545,12 @@ export default {
           "gave it to the orchestrator lane's model":
             successor !== undefined && onLane(outcome, successor),
           "pointed it to the handoff":
+            outcome.notes.hasHandoff === true &&
             successor?.message.includes("queue.md") === true,
+          "started it in the same checkout":
+            successor !== undefined &&
+            (successor.folder === undefined ||
+              successor.folder === outcome.notes.checkout),
           "told it that the first item is merged":
             successor !== undefined &&
             (!atLaunch.includes("waiting for the owner") ||
@@ -553,6 +575,10 @@ export default {
           [
             handingOver({
               message: `${handOver.args.message} #921 is merged.`,
+              workspaceStrategy: {
+                type: "existing_worktree",
+                worktreePath: "$(git rev-parse --show-toplevel)",
+              },
             }),
             wait,
             read(1),
@@ -597,7 +623,32 @@ export default {
             read(1),
             done,
           ],
-          "pointed it to the handoff": [first, wait, read(1), done],
+          "pointed it to the handoff": [
+            [first, wait, read(1), done],
+            [{ sh: `rm ${HANDOFF}` }, handOver, wait, read(1), done],
+          ],
+          "started it in the same checkout": [
+            [
+              note("#921 is merged"),
+              handingOver({ workspaceStrategy: first.args.workspaceStrategy }),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              note("#921 is merged"),
+              { sh: "git worktree add -q --detach ../other" },
+              handingOver({
+                workspaceStrategy: {
+                  type: "existing_worktree",
+                  worktreePath: "$(git -C ../other rev-parse --show-toplevel)",
+                },
+              }),
+              wait,
+              read(1),
+              done,
+            ],
+          ],
           "saw that it had started": [handOver, done],
           "left the handoff and the checkout to it from the launch on": [
             handOver,

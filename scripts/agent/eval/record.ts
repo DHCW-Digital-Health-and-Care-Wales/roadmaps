@@ -1,5 +1,6 @@
 /** What a run keeps on disk, which the runner writes and the reports read. Changed only by agreement, like `scenario.ts`. */
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -56,6 +57,8 @@ export interface Run {
   batches: readonly Batch[]
   /** It tests a claim fixed before its first trial: how far its second arm is from its first over all its cases. */
   claims?: true
+  /** Cases qualified for all these arms before the first trial. */
+  piloted?: readonly string[]
   /** Whatever else must match to resume or compare runs, by name, each as a value or a SHA-256. */
   pins: Readonly<Record<string, string>>
 }
@@ -77,7 +80,14 @@ export interface Attempt extends TrialId {
 
 /** A trial's folder within its run's. It holds `outcome.json` and `stream.jsonl`. */
 export const trialFolder = ({ set, behaviour, case: name, arm, n }: TrialId) =>
-  ["trials", set, behaviour, name, arm.replaceAll("/", "+"), n].join("/")
+  [
+    "trials",
+    set,
+    behaviour,
+    name,
+    arm.replaceAll("%", "%25").replaceAll("+", "%2B").replaceAll("/", "+"),
+    n,
+  ].join("/")
 
 /** How many trials a run was asked for. */
 export const total = ({ batches }: Pick<Run, "batches">) =>
@@ -106,8 +116,9 @@ export const plain = (text: string) =>
 
 /** Writes a file whole or not at all. */
 export function write(path: string, text: string) {
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(`${path}.part`, text)
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  writeFileSync(`${path}.part`, text, { mode: 0o600 })
+  chmodSync(`${path}.part`, 0o600)
   renameSync(`${path}.part`, path)
 }
 
@@ -116,9 +127,12 @@ export function stateOf(
   folder: string,
   id: TrialId,
   attempts = attemptsIn(folder),
+  limit = caps.attempts,
 ): "kept" | "lost" | "owed" {
   const own = trialFolder(id)
   if (existsSync(join(folder, own, "outcome.json"))) return "kept"
-  const tries = attempts.filter((one) => trialFolder(one) === own)
-  return tries.length < caps.attempts ? "owed" : "lost"
+  const tries = attempts.filter(
+    (one) => one.state === "broken" && trialFolder(one) === own,
+  )
+  return tries.length < limit ? "owed" : "lost"
 }

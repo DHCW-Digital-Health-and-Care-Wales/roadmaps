@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import type { ModelName } from "./config.ts"
+import { type ModelName, models } from "./config.ts"
 import { write } from "./record.ts"
 import { type Count, passes } from "./stats.ts"
 import { hash } from "./workspace.ts"
@@ -40,7 +40,7 @@ export function judge(model: ModelName, file: string) {
     if (!files.every(([, name = ""]) => text.includes(name))) return false
     const shown = text.replaceAll(telling, "").trim()
     const prompt = promptFor(claim, shown)
-    const key = hash(`${model}\n${prompt}`).slice(0, 16)
+    const key = hash(`${JSON.stringify(models[model])}\n${prompt}`).slice(0, 16)
     const reply = answers[key]
     if (reply !== undefined) return verdict(reply, shown)
     owed.set(key, prompt)

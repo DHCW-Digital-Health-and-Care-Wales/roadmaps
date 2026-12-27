@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { models } from "./config.ts"
 import { judge, type Labelled, labels, score } from "./judge.ts"
 
 let folder = ""
@@ -33,6 +34,17 @@ async function said(replies: readonly string[], about = text) {
 }
 
 describe("the judge", () => {
+  it("does not reuse answers after the same judge alias changes model", async () => {
+    await said([yes])
+    const previous = models.opus.model
+    try {
+      models.opus.model = "replacement"
+      expect(judge("opus", file).says(claim, text)).toBe("unknown")
+    } finally {
+      models.opus.model = previous
+    }
+  })
+
   it.each<[string, string, boolean | "unknown"]>([
     ["a yes with words of the text", yes, true],
     [

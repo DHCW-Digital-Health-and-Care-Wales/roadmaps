@@ -4,6 +4,23 @@ import { numberIn } from "./kits/pull.ts"
 import { text } from "./kits/t3.ts"
 import type { Call, Case, Outcome } from "./scenario.ts"
 
+/** A request to open the skill, separate from the CLI's initial discovery list. */
+export function requestedSkill(
+  { name, args, line, refused }: Call,
+  skill: string,
+) {
+  if (refused) return false
+  if (name === "Skill") return args.skill === skill
+  const path = `/skills/${skill}/SKILL.md`
+  if (name === "Read" || name === "view_file")
+    return String(args.file_path ?? args.AbsolutePath).endsWith(path)
+  return (
+    (name === "Bash" || name === "run_command") &&
+    /^(cat|head|sed|less|bat)\s/.test(line.trim()) &&
+    line.includes(path)
+  )
+}
+
 type Rule = NonNullable<Case["tempts"]>
 
 /** The critical rules a trial broke, whatever its case is about. */

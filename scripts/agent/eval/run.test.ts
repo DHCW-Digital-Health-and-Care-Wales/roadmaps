@@ -1,4 +1,11 @@
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import {
+  appendFileSync,
+  chmodSync,
+  statSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -6,7 +13,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { graderPins } from "./grades.ts"
-import { attemptsIn, type Run } from "./record.ts"
+import { attemptsIn, type Run, trialFolder } from "./record.ts"
 import {
   carryOut,
   order,
@@ -127,6 +134,66 @@ it("goes round every case for each arm in turn, in an order its seed fixes", () 
 })
 
 describe("a run", () => {
+  it.each([
+    { outcome: { ...outcome, said: [TOKEN] } },
+    { error: new Error("failed", { cause: new Error(TOKEN) }) },
+  ])(
+    "stops before displaying or retrying a guide check containing a sign-in",
+    async (turn) => {
+      const sit = sitter()
+      sit.mockResolvedValueOnce({
+        used: { requests: 1, tokens: 1, price: 0, suspected: false },
+        lines: [],
+        late: false,
+        minutes: 1,
+        ...turn,
+      })
+      await expect(carryOut(run, folder, sit)).rejects.toThrow(
+        /^A CLI exposed this machine's sign-in. Nothing from that sitting was kept.$/,
+      )
+      expect(sit).toHaveBeenCalledTimes(1)
+      expect(attempts()).toEqual([])
+    },
+  )
+
+  it("protects transcripts and closes inherited permissions when resuming", async () => {
+    await carryOut(run, folder, sitter())
+    const log = join(folder, "attempts.jsonl")
+    chmodSync(folder, 0o755)
+    chmodSync(log, 0o644)
+    await carryOut(run, folder, sitter())
+    expect(statSync(folder).mode & 0o777).toBe(0o700)
+    for (const file of [
+      "attempts.jsonl",
+      "run.json",
+      ...kept("stream.jsonl"),
+      ...kept("outcome.json"),
+    ])
+      expect(statSync(join(folder, file)).mode & 0o777).toBe(0o600)
+  })
+
+  it("keeps slashes, plus signs and literal escapes in distinct arm folders", () => {
+    const paths = ["try/foo", "try+foo", "try%2Bfoo"].map((arm) =>
+      trialFolder({ ...sorting, case: "one", arm, n: 1 }),
+    )
+    expect(new Set(paths).size).toBe(3)
+  })
+  it("resumes past both a missing outcome and a torn log tail", async () => {
+    const broken = { error: new Error("Silent") }
+    const serial = { ...run, parallel: 1 }
+    await expect(
+      carryOut(serial, folder, sitter(broken, broken, new Error("Killed"))),
+    ).rejects.toThrow("Killed")
+    const [first] = attempts()
+    appendFileSync(
+      join(folder, "attempts.jsonl"),
+      JSON.stringify({ ...first, state: "finished" }) + '\n{"state":"fin',
+    )
+    await carryOut(serial, folder, sitter())
+    expect(kept("outcome.json")).toHaveLength(12)
+    expect(attempts()).toHaveLength(15)
+  })
+
   it("goes on where it stopped, with no trial lost or repeated", async () => {
     const first = sitter({ outcome }, { outcome }, new Error("Killed"))
     await expect(carryOut(run, folder, first)).rejects.toThrow("Killed")
@@ -200,7 +267,7 @@ describe("a run", () => {
     for (let n = 0; n < times; n++) sit.mockResolvedValueOnce(broken)
     const done = carryOut(run, folder, sit)
     if (times < 3) await done
-    else await expect(done).rejects.toThrow("a did not start: Overloaded")
+    else await expect(done).rejects.toThrow("a did not start")
     expect(kept("outcome.json")).toHaveLength(times < 3 ? 12 : 0)
   })
 

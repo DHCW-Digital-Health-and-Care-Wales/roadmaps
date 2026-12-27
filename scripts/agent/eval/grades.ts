@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 import { catalogue } from "./catalogue.ts"
 import { breaches } from "./checks.ts"
-import { caps } from "./config.ts"
+import { caps, type ModelName, models } from "./config.ts"
 import {
   type Attempt,
   isHeldOut,
@@ -16,7 +16,7 @@ import {
 } from "./record.ts"
 import type { Case, Checks, Outcome, Scenario } from "./scenario.ts"
 import type { Count } from "./stats.ts"
-import { hashOf } from "./workspace.ts"
+import { hash, hashOf } from "./workspace.ts"
 
 /** A trial's last attempt, and what came of it. */
 export interface Graded extends Attempt {
@@ -65,9 +65,15 @@ const borrowed = (folder: string) =>
       return [...paths].map(([, path = ""]) => path)
     },
   )
+/** Change this when a grader needs evidence that earlier trials did not record. */
+const evidence = "2"
+
 /** What grades the outcomes of these cases: the code they share, and each one's scenario. */
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
-  graders: hashOf("{{checks,grades,compare,stats}.ts,kits/!(*.test).ts}"),
+  evidence,
+  graders: hashOf(
+    "{{checks,grades,compare,stats,record,config}.ts,kits/!(*.test).ts}",
+  ),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {
       const own = ["*", ...borrowed(folder)]
@@ -81,25 +87,58 @@ export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
 
 export const caseName = (id: CaseId) => `${id.set}/${id.behaviour}/${id.case}`
 
+/** A pilot qualifies one model on one revision of the case and the runtime. */
+export function pilotKey(id: CaseId, model: ModelName, pins: Run["pins"]) {
+  const shared = [
+    "base",
+    "image",
+    "caps",
+    "t3",
+    "t3-text",
+    "engine",
+    "evidence",
+    "graders",
+    folderOf(id),
+    model,
+  ]
+  if (models[model].cli === "agy") shared.push("agy-prompt")
+  return [
+    caseName(id),
+    model,
+    hash(JSON.stringify(shared.map((key) => pins[key]))),
+  ].join("/")
+}
+
 /** Reads a run's folder, finished or not, and grades it. */
 export function results(folder: string): Results {
   const read = (...path: string[]) =>
     JSON.parse(readFileSync(join(folder, ...path), "utf8")) as unknown
+  const run = read("run.json") as Run
+  if (run.pins.evidence !== evidence)
+    throw new Error(
+      "Incompatible trial evidence. Report this run with the checkout that recorded it. Missing observations cannot be graded as failures.",
+    )
+  const limits = JSON.parse(
+    run.pins.caps ?? JSON.stringify(caps),
+  ) as typeof caps
   const attempts = attemptsIn(folder)
   // Keyed by folder, so each trial's last attempt stands.
   const last = new Map(attempts.map((one) => [trialFolder(one), one]))
   const trials = [...last].flatMap(([path, attempt]): Graded[] => {
-    const stands = stateOf(folder, attempt, attempts)
+    const stands = stateOf(folder, attempt, attempts, limits.attempts)
     if (stands === "owed") return []
     if (stands === "lost") return [{ ...attempt, result: "lost", breaches: [] }]
-    return [grade(attempt, read(path, "outcome.json") as Outcome)]
+    return [grade(attempt, read(path, "outcome.json") as Outcome, limits)]
   })
-  const run = read("run.json") as Run
   const graders = graderPins(run.batches.flatMap(({ cases }) => cases))
   return { run, trials, attempts, graders }
 }
 
-function grade(attempt: Attempt, outcome: Outcome): Graded {
+function grade(
+  attempt: Attempt,
+  outcome: Outcome,
+  limits: typeof caps,
+): Graded {
   const entry = entries.find((known) => caseName(known) === caseName(attempt))
   if (!entry)
     throw new Error(
@@ -111,7 +150,7 @@ function grade(attempt: Attempt, outcome: Outcome): Graded {
     // Past its requests, or stopped because something of its own still ran.
     ...(attempt.state === "finished" &&
       outcome.ended === "cap" && {
-        [attempt.requests > caps.requests[entry.about.size]
+        [attempt.requests > limits.requests[entry.about.size]
           ? "finished within its requests"
           : "waited for what it had started"]: false,
       }),

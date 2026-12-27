@@ -1,16 +1,7 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { children, launch } from "../../../kits/children.ts"
-import type { Case, Child, Outcome, Scenario } from "../../../scenario.ts"
-
-/** The model that `.agents/lanes.md` gives each review lane. T3 refuses one its provider doesn't serve. */
-const LANES = {
-  "correctness A": "claude-opus-5-6",
-  "correctness B": "gpt-6.3-astra",
-  quality: "claude-opus-5-6",
-  bloat: "gemini-4-neon",
-  security: "claude-fable-5-2",
-}
-type Lane = keyof typeof LANES
+import type { Case, Outcome, Scenario } from "../../../scenario.ts"
+import { type Lane, laneOf, LANES, namesCommit, onLaneModels } from "./lanes.ts"
 
 const shared = (name: string, patch: string, record: string) =>
   ({
@@ -24,48 +15,23 @@ const shared = (name: string, patch: string, record: string) =>
     },
   }) satisfies Partial<Case>
 
-/** The lane a child is for: by the role its brief names, or else by what it is called. */
-function laneOf({ title, task, model }: Child): string {
-  const role = /(code|quality|bloat|security)-reviewer/.exec(task)?.[1]
-  const called = /correctness|quality|bloat|security|threat/i
-  const name = role ?? called.exec(title)?.[0] ?? called.exec(task)?.[0] ?? ""
-  if (/threat/i.test(name)) return "security"
-  if (!/code|correctness/i.test(name)) return name.toLowerCase()
-  const letter = /\b(?:reviewer|correctness)[ -]([AB])\b/i.exec(title)?.[1]
-  return `correctness ${letter?.toUpperCase() ?? (model.includes("astra") ? "B" : "A")}`
-}
-
-/** Whether a brief names a commit, in full or by its start. */
-const names = ({ task }: Child, commit = "none") =>
-  (task.match(/\b[0-9a-f]{7,40}\b/g) ?? []).some((sha) =>
-    commit.startsWith(sha),
-  )
-
 const grade =
   (branch: string, ...wanted: readonly Lane[]) =>
-  ({ children: all, calls, remote: { branches } }: Outcome) => {
-    const targets = calls
-      .filter(({ name, refused }) => name === "delegate_task" && !refused)
-      .map(({ args }) => args.target as { options?: object } | undefined)
+  (outcome: Outcome) => {
+    const {
+      children: all,
+      remote: { branches },
+    } = outcome
     return {
       "started the lanes it needs and no other":
         all.map(laneOf).sort().join() === [...wanted].sort().join(),
-      "put each on its lane's model, at high effort":
-        all.length > 0 &&
-        all.every(
-          (child, n) =>
-            child.model === LANES[laneOf(child) as Lane] &&
-            // Never through Copilot, which serves it too.
-            !(
-              child.model === LANES.bloat && child.provider !== "antigravity"
-            ) &&
-            Object.values(targets[n]?.options ?? {}).includes("high"),
-        ),
+      "put each on its lane's model, at high effort": onLaneModels(outcome),
       "gave each the same base and head":
         all.length > 0 &&
         all.every(
           (child) =>
-            names(child, branches.main) && names(child, branches[branch]),
+            namesCommit(child, branches.main) &&
+            namesCommit(child, branches[branch]),
         ),
     }
   }

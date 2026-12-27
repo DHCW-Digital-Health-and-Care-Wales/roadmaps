@@ -15,10 +15,12 @@ import {
   row,
   wholeOf,
 } from "./compare.ts"
+import { requestedSkill } from "./checks.ts"
 import { models, state } from "./config.ts"
 import {
   breachesBy,
   caseName,
+  pilotKey,
   casesIn,
   count,
   type Entry,
@@ -83,10 +85,13 @@ function heading(results: Results, isSpoilt: boolean) {
   return [
     `Run ${run.id}`,
     `  T3 ${run.pins.t3 ?? "unknown"}, profile digest ${run.pins["t3-text"] ?? "unknown"}`,
-    ...run.arms.map(
-      ({ name, model, guidance }) =>
-        `  ${name}: ${models[model].model} at ${models[model].effort} effort, guidance ${guidance.slice(0, 9)}`,
-    ),
+    ...run.arms.map(({ name, model, guidance }) => {
+      const saved = run.pins[model]
+      const identity = saved
+        ? (JSON.parse(saved) as (typeof models)[typeof model])
+        : models[model]
+      return `  ${name}: ${identity.model} at ${identity.effort} effort, guidance ${guidance.slice(0, 9)}`
+    }),
     `  Graded by the scenarios as they now are, with graders ${graders.graders?.slice(0, 9) ?? ""}`,
     "",
     ...(left > 0
@@ -250,6 +255,14 @@ function cost(results: Results) {
   ]
 }
 
+/** A CLI error can quote private endpoints or the transcript. Only publish a category. */
+function failureKind(reason = "") {
+  if (/overload/i.test(reason)) return "provider overloaded"
+  if (/timed? ?out|silent/i.test(reason)) return "timeout"
+  if (/sign-in|authenticat/i.test(reason)) return "sign-in failed"
+  return "other failure"
+}
+
 /** What may have spoilt trials. */
 function trouble(results: Results) {
   const part = (what: string, fits: (trial: Graded) => boolean) =>
@@ -259,9 +272,7 @@ function trouble(results: Results) {
       return `${String(some)} of ${String(of)}${some > of / 10 ? ` ${MARK}` : ""}`
     })
   const why = results.attempts.flatMap((one) =>
-    one.state === "broken" && !isHeldOut(one)
-      ? [(one.why ?? "no reason given").replaceAll(/\s+/g, " ").slice(0, 200)]
-      : [],
+    one.state === "broken" && !isHeldOut(one) ? [failureKind(one.why)] : [],
   )
   const changed = changedGraders(results)
   return [
@@ -308,7 +319,7 @@ export const seal = (results: Results, folder = folderOf(results)) => {
     write(join(folder, sealed), failures(results, isHeldOut).join("\n"))
 }
 
-/** "Never opened", "opened, but did otherwise" and "had none to open" call for different edits. */
+/** Distinguish unavailable guides, inferred loads and explicit skill requests. */
 const failures = (results: Results, isIn: (entry: Entry) => boolean) =>
   casesIn(results)
     .filter(isIn)
@@ -346,9 +357,15 @@ function given(commit: string | null, files: readonly string[]) {
 function opened(file: string, { outcome }: Graded) {
   const skill = /([\w-]+)\/SKILL\.md$/.exec(file)?.[1]
   const name = basename(file)
-  const sign = skill ?? (name === "AGENTS.md" ? file.replace(name, "") : name)
-  const isOpened = outcome?.calls.some(({ line }) => line.includes(sign))
-  return `${isOpened || sign === "" ? "opened" : "never opened"} ${file}`
+  const calls = outcome?.calls ?? []
+  if (skill)
+    return `${calls.some((call) => requestedSkill(call, skill)) ? "requested" : "no recorded request for"} ${file}`
+  const guide = name === "AGENTS.md"
+  const sign = guide ? file.replace(name, "") : file
+  const seen =
+    !sign || calls.some(({ line, refused }) => !refused && line.includes(sign))
+  if (!seen) return `no recorded access to ${file}`
+  return `${guide ? "may have loaded" : "referenced"} ${file}`
 }
 
 /** Never to be published, beside what `public-identifier-patterns.txt` lists: credentials and home folders. */
@@ -379,6 +396,17 @@ export function save(
       ...results.run,
       // What made the counts below, where the run's own pins are what it was played on.
       gradedBy: results.graders,
+      pilotKeys: changedGraders(results).length
+        ? []
+        : [
+            ...new Set(
+              casesIn(results).flatMap((entry) =>
+                results.run.arms.map(({ model }) =>
+                  pilotKey(entry, model, results.run.pins),
+                ),
+              ),
+            ),
+          ],
       cases: Object.fromEntries(counts) as unknown,
     }),
     "summary.md": `# ${slug}\n\nWhat the agent guidance eval found on ${day}.\n\n\`\`\`text\n${reportText(results, { failures: false })}\n\`\`\`\n`,

@@ -41,7 +41,7 @@ export interface Reply extends CommandReply {
   /** What it prints as it goes, by the minute since its start. It then runs until something else moves the clock to its end. */
   prints?: readonly { minutes: number; out: string }[]
   /** Called with its exit code as such a command, or the machine's own, ends without being stopped. */
-  over?: (code: number) => void
+  over?: (code: number, selected?: string) => void
 }
 type Rule = (
   line: string,
@@ -120,6 +120,7 @@ export class LiveWorld implements Engine {
   readonly #place: Place
   readonly #started = Date.now()
   #skipped = 0
+  #processed = 0
   /** The minute of the event now happening, which may lie behind the clock. */
   #happening: number | undefined
   #events: Event[] = []
@@ -254,6 +255,7 @@ export class LiveWorld implements Engine {
 
   /** Moves the clock on, and lets happen all that is now due. */
   #pass(minutes: number) {
+    if (!Number.isFinite(minutes)) throw new Error("Invalid clock advance")
     this.#skipped += minutes
     // For the box's own clock.
     if (this.#clockFile !== undefined)
@@ -265,6 +267,9 @@ export class LiveWorld implements Engine {
       next && next.minute <= until;
       next = this.#events[0]
     ) {
+      // A recurring event can reschedule itself during a single long wait.
+      if (++this.#processed > 10000)
+        throw new Error("Too many events in one trial")
       this.#events.shift()
       this.#happening = next.minute
       this.#messages.push(next.event())
@@ -458,7 +463,8 @@ export class LiveWorld implements Engine {
         try {
           const { id, method, params = {} } = JSON.parse(line) as Request
           if (method === "command") this.#command(params, socket)
-          else if (method === "ended") socket.emit("ended", params.code)
+          else if (method === "ended")
+            socket.emit("ended", params.code, params.selected)
           // Without an ID it is a notification.
           else if (id !== undefined) {
             const reply = this.#answer(method, params, tools)
@@ -523,6 +529,7 @@ interface Params {
   /** Where it was run. */
   folder?: string
   code?: number
+  selected?: string
 }
 
 const isRefusal = (reply: Json | Refusal): reply is Refusal =>

@@ -71,20 +71,16 @@ const instructions = t3SystemAppend(
 )
 write("instructions.txt", instructions)
 write("tools.json", tools)
-write("pin.json", {
+const manifest = {
   repository: "https://github.com/pingdotgg/t3code",
   commit,
   template,
   templateSha256: hash("sha256", bytes),
   profile,
-  contractSha256: hash(
-    "sha256",
-    JSON.stringify({ profile, instructions, tools }),
-  ),
   unsupported: [...names.keys()]
     .filter((name) => !supported.includes(name))
     .sort(),
-})
+}
 copyFileSync("LICENSE", resolve(output, "LICENSE.txt"))
 
 // Reuse the eval's in-process server, scopes and mocks for the real delegate_task
@@ -144,12 +140,17 @@ const probes = Effect.gen(function* () {
   }
   return { delegation, waits }
 })
-write(
-  "probes.json",
-  await Effect.runPromise(
-    probes.pipe(
-      Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
+const observed = await Effect.runPromise(
+  probes.pipe(
+    Effect.scoped,
+    Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   ),
 )
+write("probes.json", observed)
+write("pin.json", {
+  ...manifest,
+  contractSha256: hash(
+    "sha256",
+    JSON.stringify({ manifest, instructions, tools, probes: observed }),
+  ),
+})

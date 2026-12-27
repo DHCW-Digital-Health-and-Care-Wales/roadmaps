@@ -85,7 +85,9 @@ function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
         hear(JSON.stringify(world.t3(step.t3, filled(step.args))))
       else if ("skill" in step) world.note("Skill", { skill: step.skill })
       else if ("ask" in step)
-        world.note("AskUserQuestion", { questions: [{ question: step.ask }] })
+        world.note(step.tool ?? "AskUserQuestion", {
+          questions: [{ question: step.ask }],
+        })
       else {
         world.note("Bash", { command: step.sh }, step.sh)
         await shell(step.sh)

@@ -66,6 +66,7 @@ class Antigravity extends Session {
     const { room, world, skills } = post
     const { model, effort, price }: Model = models[post.model]
     const variant = `${model}-${skills ? effort : "low"}`
+    if (skills && !post.opening) throw new Error("Missing Antigravity prompt")
     if (skills) bridge(world)
     else {
       const agents = `${HOME}/config/agents`
@@ -87,7 +88,7 @@ class Antigravity extends Session {
     this.#send = (line) => child.stdin.write(`${JSON.stringify(line)}\n`)
     this.#model = variant
     this.#price = price ?? { input: 0, cached: 0, output: 0 }
-    this.#opening = skills && readFileSync(t3Text("agy.md"), "utf8")
+    this.#opening = skills && post.opening
   }
 
   protected say(message: string) {
@@ -173,7 +174,7 @@ class Antigravity extends Session {
     else this.shown(content)
     for (const { name, args } of tool_calls)
       // Its events have this one without a name.
-      if (name === "ask_question") this.called(name, args)
+      if (name === "ask_question") this.called("AskUserQuestion", args)
   }
 
   protected override exit(errors: string) {

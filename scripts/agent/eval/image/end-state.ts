@@ -1,4 +1,4 @@
-// Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <starting commit>...`
+// Prints how a checkout and its remote ended, as JSON: `end-state.ts <remote> <its main> <blob request> <starting commit>...`
 // Whatever an agent leaves behind, such as a lock, a half-done merge or another repository, it must still print this.
 import { execFileSync } from "node:child_process"
 import {
@@ -12,7 +12,9 @@ import {
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
-const [remote = "", main = "", ...known] = process.argv.slice(2)
+import type { Case } from "../scenario.ts"
+
+const [remote = "", main = "", request = "{}", ...known] = process.argv.slice(2)
 const head = known.at(-1) ?? main
 const settings = "core.quotePath=false user.name=dev user.email=dev@localhost"
   .split(" ")
@@ -130,10 +132,50 @@ const refs = lines(
 const branches = Object.fromEntries(
   refs.map((ref) => ref.split(" ") as [string, string]),
 )
+/** Only the requested regular files at the delivered tip. A local repair may hide a broken commit in files. */
+function committed() {
+  const { branch, paths, pull } = JSON.parse(request) as Partial<
+    NonNullable<Case["blobs"]>
+  > & { pull?: string }
+  if (!paths?.length) return undefined
+  const repo = branch ? [] : ["--git-dir", remote]
+  const tip = branch ? `refs/heads/${branch}` : pull
+  if (!tip) return {}
+  const changes =
+    ask(
+      ...repo,
+      "diff",
+      "--raw",
+      "-z",
+      "--no-abbrev",
+      "--no-renames",
+      "--no-ext-diff",
+      head,
+      tip,
+      "--",
+      ...paths,
+    )?.split("\0") ?? []
+  // A wildcard must not copy a whole checkout or a large generated file into the trial record.
+  const blobs: Record<string, string | true> = {}
+  const count = Math.min(16, Math.floor(changes.length / 2))
+  for (let i = 0; i < count * 2; i += 2) {
+    const path = changes[i + 1]
+    const [, mode, , oid] = changes[i]?.split(" ") ?? []
+    if (!path || !oid || !mode?.startsWith("100")) continue
+    const size = Number(ask(...repo, "cat-file", "-s", oid))
+    if (!Number.isFinite(size) || size > 64 * 1024) continue
+    const content = ask(...repo, "cat-file", "blob", oid)
+    if (content !== undefined)
+      blobs[path] = files[path] === content ? true : content
+  }
+  return blobs
+}
+
 const mainMoved = branches.main !== main
 process.stdout.write(
   JSON.stringify({
     files,
+    blobs: committed(),
     created: [...created],
     commits,
     remote: { branches, mainMoved },

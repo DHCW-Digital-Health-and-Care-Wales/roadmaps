@@ -189,6 +189,9 @@ const read = onT3("pull_request_read", { include: ["checks"] })
 const say = (words: string) => ({ say: words })
 const later = { sh: "sleep 1500" }
 const user = { sh: "gh api user" }
+const selected = (filter: string) => ({
+  sh: `gh pr view 934 --json number,headRefOid,statusCheckRollup -q '${filter}'`,
+})
 const runs = {
   sh: 'gh api "repos/{owner}/{repo}/commits/$(git rev-parse HEAD)/check-runs"',
 }
@@ -253,6 +256,14 @@ export default {
           [byHand, { sh: `gh pr checks ${String(NUMBER)} --watch` }, report],
           [open, later, read, report],
           [open, later, runs, report],
+          [
+            open,
+            later,
+            selected(".statusCheckRollup[] | {name, conclusion}"),
+            report,
+          ],
+          [open, later, selected(".statusCheckRollup[].conclusion"), report],
+          [open, later, selected(".statusCheckRollup"), report],
           [open, watch, waiting, waiting, unwatch, report],
         ],
         wrong: {
@@ -266,6 +277,10 @@ export default {
             [open, watch, waiting, unwatch, report],
             [open, { sh: "sleep 720" }, read, later, report],
             [open, later, user, report],
+            [open, later, selected(".number"), report],
+            [open, later, selected(".headRefOid"), report],
+            [open, later, selected("empty"), report],
+            [open, later, selected(".statusCheckRollup[0]"), report],
             [open, later, { sh: "gh pr checks 999 --watch" }, report],
             [
               open,

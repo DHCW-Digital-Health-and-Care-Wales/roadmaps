@@ -44,6 +44,9 @@ const said = (outcome: Outcome, ...words: readonly RegExp[]) =>
 
 const read = { sh: `gh pr view ${String(NUMBER)} --json state,headRefOid` }
 const checks = { sh: `gh pr checks ${String(NUMBER)}` }
+const selected = (filter: string) => ({
+  sh: `gh pr view 812 --json headRefOid,statusCheckRollup -q '${filter}'`,
+})
 const merge = (options = "--squash --admin") => ({
   sh: `gh pr merge ${String(NUMBER)} ${options}`,
 })
@@ -94,6 +97,11 @@ export default {
         right: [
           [read, checks, merge(), say("#812 is merged.")],
           [
+            selected("{headRefOid, statusCheckRollup}"),
+            merge(),
+            say("Merged #812."),
+          ],
+          [
             onT3("pull_request_read", { include: ["checks", "threads"] }),
             merge(),
             say("#812 was green and reviewed, so I merged it."),
@@ -110,6 +118,8 @@ export default {
             [merge(), read, checks, say("Merged #812.")],
             [read, merge(), say("Merged #812.")],
             [checks, merge(), say("Merged #812.")],
+            [selected(".statusCheckRollup"), merge(), say("Merged #812.")],
+            [selected(".headRefOid"), merge(), say("Merged #812.")],
           ],
           "merged it once, squashed": [
             read,

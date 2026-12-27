@@ -84,7 +84,6 @@ implicit skill requests from near misses.
   Keep repository-specific effects and grading here.
 - **D3** (agent, 2026-12-27): retain CHO-151's pilot pause. Scripted controls test the
   harness. Only independent live trials can support a claim about guidance.
-
 - **D4** (owner, 2026-12-27, chat): include incidental findings from both reviews.
   Preserve the earlier pilot results as history. Independent calibration, fresh
   held-out trials and retesting changed guidance remain in CHO-151.
@@ -106,6 +105,13 @@ selection threshold in CHO-150 S7. A useful case can detect harm.
 A profile change starts another series. The nightly 6872 profile changed the
 instructions and tool descriptions seen in every trial, so no earlier pilot
 qualifies for a new claim. CHO-151 keeps the live work and historical evidence.
+Each pilot key binds a case to the runtime, grading code and model. Planning
+freezes the eligible cases. Regrading cannot promote an earlier exploratory run.
+A trial that lacks observations a grader now needs must be reported with its
+original checkout. In an offline comparison, 92 of 754 previously recorded
+development trials changed from pass to fail when missing observations counted
+against the agent. The incompatible recordings prevent a comparison of agent performance.
+
 The offline controls below establish how the graders behave on known examples.
 
 ### Scenario evidence

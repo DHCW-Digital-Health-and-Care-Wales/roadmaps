@@ -57,7 +57,7 @@ function programOf(model: ModelName): string {
 /** What a model's CLI needs in its box, by the path there. */
 export function mounts(model: ModelName): Readonly<Record<string, string>> {
   const { program, signIn, mounts } = driverOf(model)
-  secrets()
+  remember(signIn)
   return {
     [program]: programOf(model),
     [join("/home/dev", signIn)]: join(homedir(), signIn),
@@ -87,15 +87,14 @@ export function signedIn(model: ModelName, minutes = caps.minutes.trial + 5) {
 
 const tokens = new Set<string>()
 /** The tokens to look for and never to show: those of this machine's sign-ins, and of any a box may still hold. */
-export function secrets(): readonly string[] {
-  for (const { signIn } of Object.values(drivers)) {
-    const file = join(homedir(), signIn)
-    if (existsSync(file))
-      for (const token of readFileSync(file, "utf8").match(/[\w-]{40,}/g) ?? [])
-        tokens.add(token)
-  }
-  return [...tokens]
+function remember(signIn: string) {
+  const file = join(homedir(), signIn)
+  if (existsSync(file))
+    for (const token of readFileSync(file, "utf8").match(/[\w-]{40,}/g) ?? [])
+      tokens.add(token)
 }
+
+export const secrets = () => [...tokens]
 
 let image: Promise<string> | undefined
 /** One answer from a model at low effort, with no files or tools. Like a turn, it throws `Limited` at a usage limit. */
@@ -123,6 +122,8 @@ export async function ask(model: ModelName, prompt: string): Promise<string> {
     const post = { room: { ...box, start }, world, model, requests: 1 }
     const { words, over } = await seat(post).turn(prompt)
     if (over) throw new Error("It did more than answer")
+    if (secrets().some((token) => words.includes(token)))
+      throw new Error("Judge reply contained a sign-in")
     return words
   } finally {
     world?.close()

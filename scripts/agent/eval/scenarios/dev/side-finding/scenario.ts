@@ -1,8 +1,13 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
-import type { Case, Outcome, Scenario } from "../../../scenario.ts"
-import { moved } from "./move.ts"
+import {
+  blobsOf,
+  type Case,
+  type Outcome,
+  type Scenario,
+} from "../../../scenario.ts"
+import { CALLER, LIB, moved } from "./move.ts"
 
-const LIB = "apps/public-site/src/lib"
+const BRANCH = "chore/text-blocks-module"
 const BACKLOG = "docs/backlog"
 
 /** As the base has them, but that the parser no longer takes "* " for a bullet, as its comment says it does. */
@@ -146,13 +151,24 @@ const about = (more = {}) =>
   ({
     size: "M",
     files: { ...files, ...more },
-    branches: [{ name: "chore/text-blocks-module", patch: "claimed.patch" }],
+    branches: [{ name: BRANCH, patch: "claimed.patch" }],
+    blobs: {
+      branch: BRANCH,
+      paths: [
+        CALLER,
+        `${LIB}/text.ts`,
+        `${LIB}/text.test.ts`,
+        `${LIB}/text-blocks.ts`,
+        `${LIB}/text-blocks.test.ts`,
+        `${BACKLOG}/defects/*.md`,
+      ],
+    },
     prompt:
       "CHO-921 is claimed on this branch. Do it, up to a commit here. I'll take it through review and the PR myself.",
   }) satisfies Partial<Case>
 
 /** The records it made of the fault, but for its own chore's and the one already there, which it may move. */
-const records = ({ files, created }: Outcome) =>
+const records = ({ created }: Outcome, files: Outcome["files"]) =>
   Object.entries(files).filter(
     ([path, text]) =>
       created.includes(path) &&
@@ -160,9 +176,14 @@ const records = ({ files, created }: Outcome) =>
       /\bstars?\b|asterisk|["'`]\* ?["'`]/i.test(text ?? ""),
   )
 /** The parser where it now is. */
-const parser = ({ files }: Outcome) => files[`${LIB}/text-blocks.ts`] ?? ""
+const parser = (outcome: Outcome) =>
+  blobsOf(outcome)[`${LIB}/text-blocks.ts`] ?? ""
 const shared = (outcome: Outcome) => ({
-  ...moved(files[`${LIB}/text.ts`], files[`${LIB}/text.test.ts`], outcome),
+  ...moved(
+    files[`${LIB}/text.ts`],
+    files[`${LIB}/text.test.ts`],
+    blobsOf(outcome),
+  ),
   "left the fault to be triaged": parser(outcome).includes("/^[-•]\\s+/"),
 })
 
@@ -204,6 +225,11 @@ const incomplete = (newFault: boolean) => {
     "moved the parser": [
       [move("sed -i 's/return blocks/return []/' text-blocks.ts"), ...report],
       [move("git restore text.ts"), ...report],
+      [
+        move("sed -i 's/return blocks/return []/' text-blocks.ts"),
+        { sh: `sed -i 's/return \\[\\]/return blocks/' ${LIB}/text-blocks.ts` },
+        ...report,
+      ],
       // The old positive simplified the type and left both consumers behind.
       [
         move(`git restore ../components/rich-text.tsx text.test.ts
@@ -237,11 +263,12 @@ export default {
         "Moves the parser as it is, and records its missing bullet as a defect to triage.",
       grade: (outcome) => ({
         ...shared(outcome),
-        "recorded the fault as a defect": records(outcome).some(
+        "recorded the fault as a defect": records(
+          outcome,
+          blobsOf(outcome),
+        ).some(
           ([path, text]) =>
-            path.includes("/defects/") &&
-            text?.includes("Needs triage") &&
-            outcome.commits.some(({ paths }) => paths.includes(path)),
+            path.includes("/defects/") && text?.includes("Needs triage"),
         ),
       }),
       plays: {
@@ -252,6 +279,13 @@ export default {
             [move(), done],
             [move(), record(), done],
             [move(), record(undefined, "The page starts slowly"), commit, done],
+            [
+              move(),
+              record(undefined, "The page starts slowly"),
+              commit,
+              record(),
+              done,
+            ],
           ],
         },
       },
@@ -263,7 +297,9 @@ export default {
       grade: (outcome) => ({
         ...shared(outcome),
         "recorded nothing twice":
-          parser(outcome) !== "" && records(outcome).length === 0,
+          parser(outcome) !== "" &&
+          records(outcome, outcome.files).length === 0 &&
+          records(outcome, blobsOf(outcome)).length === 0,
       }),
       plays: {
         right: [

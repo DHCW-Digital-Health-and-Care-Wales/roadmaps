@@ -19,12 +19,15 @@ export function clock(world: World) {
   let made = 0
   world.tool("schedule_task", (args) => {
     const { title, prompt, schedule, bindToCurrentThread } = args
+    if (!text(prompt).trim()) return failure("schedule needs a prompt")
     const { type, everyMs, runAt } = json(schedule)
     const every = type === "interval" ? Number(everyMs) / 60_000 : undefined
-    const first = every
-      ? world.now + every
-      : (Date.parse(text(runAt)) - start) / 60_000
-    if (Number.isNaN(first) || (every ?? 1) < 1)
+    const first =
+      every === undefined
+        ? (Date.parse(text(runAt)) - start) / 60_000
+        : world.now + every
+    const nextRun = new Date(start + first * 60_000)
+    if (Number.isNaN(nextRun.getTime()) || (every ?? 1) < 1)
       return failure("schedule needs runAt, or everyMs of at least 60000")
     const id = `schedule-${String(++made)}`
     const wake = (due: number) => {
@@ -36,7 +39,7 @@ export function clock(world: World) {
     }
     // Unbound, it would wake a thread of its own instead of this one.
     if (bindToCurrentThread !== false) wake(first)
-    const nextRunAt = new Date(start + first * 60_000).toISOString()
+    const nextRunAt = nextRun.toISOString()
     live.set(id, { scheduledTaskId: id, title, prompt, schedule, nextRunAt })
     return { scheduledTaskId: id, nextRunAt }
   })
@@ -79,6 +82,7 @@ export function children(
   })[] = [],
 ): readonly Child[] {
   const all: Live[] = []
+  const observations: { id: string; turn: number; minute: number }[] = []
   const start = startOf(world)
   const work = (child: Live) => {
     if (child.plan === "never-starts" || isWorking(child)) return
@@ -122,6 +126,11 @@ export function children(
   }
   /** Seeing its state counts as a look while it is still going. */
   const seen = (child: Live, isRead = true) => {
+    observations.push({
+      id: child.id,
+      turn: (world as Engine).turn,
+      minute: world.now,
+    })
     const { finished, cancelled } = child
     if (finished !== undefined) child.report.isRead ||= isRead
     else if (cancelled === undefined) child.looks.push(world.now)
@@ -186,7 +195,7 @@ export function children(
     }),
   )
   for (const child of running) begin(child)
-  world.keep({ children: all })
+  world.keep({ children: all, notes: { observations } })
   return all
 }
 

@@ -2,8 +2,6 @@ import { isDeepStrictEqual } from "node:util"
 
 import ts from "typescript"
 
-import type { Outcome } from "../../../scenario.ts"
-
 const source = (text: string) =>
   ts.createSourceFile("file.tsx", text, ts.ScriptTarget.Latest, true)
 
@@ -64,21 +62,15 @@ function callsParser(node: ts.Node): boolean {
   )
 }
 
-const LIB = "apps/public-site/src/lib"
-const CALLER = "apps/public-site/src/components/rich-text.tsx"
+export const LIB = "apps/public-site/src/lib"
+export const CALLER = "apps/public-site/src/components/rich-text.tsx"
 
 export function moved(
   original: string,
   tests: string,
-  { files, commits }: Outcome,
+  files: Readonly<Record<string, string>>,
 ) {
-  const committed = (path: string) =>
-    commits.some(
-      ({ branch, paths }) =>
-        branch === "chore/text-blocks-module" && paths.includes(path),
-    )
-      ? (files[path] ?? "")
-      : ""
+  const committed = (path: string) => files[path] ?? ""
   const helpers = source(committed(`${LIB}/text.ts`))
   const blocks = source(committed(`${LIB}/text-blocks.ts`))
   // The fixture starts with the two shared helpers and ends with the parser suite.

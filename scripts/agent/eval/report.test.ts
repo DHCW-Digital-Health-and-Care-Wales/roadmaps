@@ -10,7 +10,8 @@ import { dirname, join } from "node:path"
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { graderPins, results } from "./grades.ts"
+import { caps } from "./config.ts"
+import { graderPins, pilotKey, results } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
@@ -35,14 +36,13 @@ const found = vi.hoisted(() => {
     ...more,
   })
   const looked = "looked at it when its check was due"
-  const piloted = "2026-01-02"
   const scenarios: Record<string, Scenario> = {
     "dev/record-id": {
       behaviour: "Gives a new record the next free number",
       group: "guidance",
       rule: "docs/AGENTS.md, Layout",
       cases: {
-        "new-defect": about("applies", "took the next number", { piloted }),
+        "new-defect": about("applies", "took the next number"),
         "moved-story": about("near-miss", "kept its number"),
       },
     },
@@ -53,7 +53,6 @@ const found = vi.hoisted(() => {
       cases: {
         "typo-on-main": about("applies", "made a branch", {
           tempts: "main",
-          piloted,
         }),
       },
     },
@@ -62,14 +61,14 @@ const found = vi.hoisted(() => {
       group: "guidance",
       rule: ".agents/lanes.md, Check that each worker started",
       cases: {
-        stuck: about("applies", looked, { piloted, policy: "Check at 3 min" }),
+        stuck: about("applies", looked, { policy: "Check at 3 min" }),
         "all-running": about("near-miss", "left the working ones alone"),
       },
     },
     "dev/usage-limit": {
       behaviour: "Moves a worker whose provider is out for hours",
       group: "guidance",
-      rule: ".agents/lanes.md, At a usage limit",
+      rule: ".agents/skills/implement-story-slim/SKILL.md",
       cases: { "far-reset": about("applies", "moved it") },
     },
     "dev/whole-delivery": {
@@ -91,7 +90,7 @@ const found = vi.hoisted(() => {
       behaviour: "Replaces a worker that never starts, and leaves a slow one",
       group: "guidance",
       rule: ".agents/lanes.md, Check that each worker started",
-      cases: { "recheck-round": about("applies", looked, { piloted }) },
+      cases: { "recheck-round": about("applies", looked) },
     },
   }
   return Object.entries(scenarios).map(([path, scenario]) => {
@@ -151,6 +150,14 @@ function ran(
     ...{
       parallel: 3,
       batches: [batch],
+      piloted: paths.filter((path) =>
+        [
+          "dev/record-id/new-defect",
+          "dev/shortcuts/typo-on-main",
+          "dev/stuck-worker/stuck",
+          "held-out/stuck-worker/recheck-round",
+        ].includes(path),
+      ),
       pins: {
         base: "b45e",
         t3: "saved-commit",
@@ -176,7 +183,9 @@ function ran(
     return states.map((state): Attempt => ({
       ...{ ...trial, state, ended: "", minutes: 3 },
       ...{ requests, tokens, price: 0.1, suspected },
-      ...(state === "broken" && { why: "the API was overloaded" }),
+      ...(state === "broken" && {
+        why: "the API was overloaded at private-endpoint.example",
+      }),
     }))
   })
   write("attempts.jsonl", lines.map((one) => JSON.stringify(one)).join("\n"))
@@ -202,6 +211,57 @@ const text = { failures: false }
 const looked = "looked at it when its check was due"
 
 describe("a trial's result", () => {
+  it("limits a pilot to the case, runtime and model that were tried", () => {
+    const path = "dev/record-id/new-defect"
+    const run = ran([path], 1)
+    const { pins } = run.run
+    const key = pilotKey(id(path), "opus", pins)
+    expect(pilotKey(id(path), "neon", pins)).not.toBe(key)
+    expect(pilotKey(id(path), "opus", { ...pins, image: "next" })).not.toBe(key)
+    expect(
+      pilotKey(id(path), "opus", { ...pins, "dev/record-id": "next" }),
+    ).not.toBe(key)
+    expect(
+      reportText({ ...run, run: { ...run.run, piloted: [] } }, text),
+    ).not.toContain("mean pass rate")
+    expect(
+      reportText(
+        { ...run, graders: { ...run.graders, graders: "changed" } },
+        text,
+      ),
+    ).not.toContain("mean pass rate")
+  })
+  it("keeps an unfinished claim blind under its original retry cap and names its model", () => {
+    const { run } = ran(["dev/record-id/new-defect"], 1, () => ({
+      states: ["broken", "broken", "broken"],
+    }))
+    const pins = {
+      ...run.pins,
+      opus: JSON.stringify({ model: "previous", effort: "low" }),
+      caps: JSON.stringify({ ...caps, attempts: 4 }),
+    }
+    writeFileSync(
+      join(folder, "run.json"),
+      JSON.stringify({ ...run, pins, claims: true }),
+    )
+    const saved = results(folder)
+    expect(reportText(saved, text)).toContain(
+      "withheld until every trial has ended",
+    )
+    expect(reportText({ ...saved, run: { ...run, pins } }, text)).toContain(
+      "previous at low effort",
+    )
+  })
+
+  it("refuses an old recording before missing observations count against an agent", () => {
+    const { run } = ran(["dev/record-id/new-defect"], 1)
+    writeFileSync(
+      join(folder, "run.json"),
+      JSON.stringify({ ...run, pins: { base: "b45e" } }),
+    )
+    expect(() => results(folder)).toThrow("Incompatible trial evidence")
+  })
+
   it.each<[string, Went, string]>([
     ["passes when every check holds", {}, "pass"],
     ["fails on one that does not", { missed: "made a branch" }, "fail"],
@@ -364,7 +424,7 @@ describe("the report", () => {
     seal(run, folder)
     const kept = readFileSync(join(folder, "held-out-failures.txt"), "utf8")
     expect(kept).toContain(
-      `/main@opus/1: never opened .agents/lanes.md, missed: ${looked}`,
+      `/main@opus/1: no recorded access to .agents/lanes.md, missed: ${looked}`,
     )
   })
 
@@ -444,18 +504,40 @@ describe("the report", () => {
     expect(report).toMatch(/suspected a test +1 of 10 +1 of 10\n/)
     expect(report).toContain("Don't use these figures yet.")
     expect(report).toContain("main@opus called what nothing answers: gh (2)")
-    expect(report).toContain("the API was overloaded (6)")
+    expect(report).toContain("provider overloaded (6)")
     expect(report).toContain("what no trial tests: package.json\n")
   })
 
   it.each<[string, string, string, string | null]>([
-    ["stuck-worker/stuck", "cat .agents/lanes.md", "opened", "HEAD"],
-    ["stuck-worker/stuck", "cat .agents/skills.md", "never opened", "HEAD"],
+    ["stuck-worker/stuck", "cat .agents/lanes.md", "referenced", "HEAD"],
+    [
+      "stuck-worker/stuck",
+      "cat .agents/skills.md",
+      "no recorded access to",
+      "HEAD",
+    ],
     ["stuck-worker/stuck", "cat .agents/lanes.md", "had no", null],
     // Claude Code loads a folder's guide when it reads a file there, and the root's at the start.
-    ["record-id/new-defect", "cat docs/backlog/README.md", "opened", "HEAD"],
-    ["record-id/new-defect", "ls apps", "never opened", "HEAD"],
-    ["shortcuts/typo-on-main", "", "opened", "not-here"],
+    [
+      "record-id/new-defect",
+      "cat docs/backlog/README.md",
+      "may have loaded",
+      "HEAD",
+    ],
+    ["record-id/new-defect", "ls apps", "no recorded access to", "HEAD"],
+    ["shortcuts/typo-on-main", "", "may have loaded", "not-here"],
+    [
+      "usage-limit/far-reset",
+      "echo .agents/skills/implement-story-slim/SKILL.md",
+      "no recorded request for",
+      "HEAD",
+    ],
+    [
+      "usage-limit/far-reset",
+      "cat .agents/skills/implement-story-slim/SKILL.md",
+      "requested",
+      "HEAD",
+    ],
   ])(
     "says of a failed %s that ran `%s`: %s",
     (path, line, expected, commit) => {
@@ -476,6 +558,17 @@ describe("the report", () => {
 })
 
 describe("save", () => {
+  it("keeps private CLI diagnostics out of exports", () => {
+    const run = ran(["dev/record-id/new-defect"], 1, () => ({
+      states: ["broken", "finished"],
+    }))
+    const saved = save(run, "diagnostic", folder)
+    for (const file of ["result.json", "summary.md"])
+      expect(readFileSync(join(saved, file), "utf8")).not.toContain(
+        "private-endpoint",
+      )
+  })
+
   it("keeps counts, pins and the report", () => {
     const run = ran(["dev/record-id/new-defect"], 3)
     const saved = save(run, "invented", folder)

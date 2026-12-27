@@ -1,4 +1,10 @@
-import { appendFileSync, existsSync, globSync, readFileSync } from "node:fs"
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  globSync,
+  readFileSync,
+} from "node:fs"
 import { createServer } from "node:net"
 import { availableParallelism, loadavg } from "node:os"
 import { basename, dirname, join } from "node:path"
@@ -49,9 +55,10 @@ export async function pinsOf({
   arms,
   batches,
 }: Pick<Run, "arms" | "batches">): Promise<Run["pins"]> {
-  const texts = (
-    ["pin.json", "tools.json", "instructions.md", "agy.md"] as const
-  )
+  const agy = arms.some(({ model }) => models[model].cli === "agy")
+    ? agyPrompt()
+    : undefined
+  const texts = (["pin.json", "tools.json", "instructions.md"] as const)
     .map(t3Text)
     .filter(existsSync)
   return {
@@ -59,6 +66,7 @@ export async function pinsOf({
     image: await buildImage(),
     caps: JSON.stringify(caps),
     t3,
+    ...(agy && { "agy-prompt": hash(agy) }),
     "t3-text": hash(texts.map((path) => readFileSync(path)).join("\0")),
     ...Object.fromEntries(
       arms.map(({ model }) => [model, JSON.stringify(models[model])]),
@@ -69,7 +77,7 @@ export async function pinsOf({
 /** Those of the pins that are this suite's own files. */
 const ownPins = (batches: Run["batches"]): Run["pins"] => ({
   engine: hashOf(
-    "{{agy,claude,clis,config,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
+    "{{agy,claude,clis,config,run,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
   ),
   ...graderPins(batches.flatMap(({ cases }) => cases)),
 })
@@ -102,7 +110,15 @@ export function order({ seed, batches }: Pick<Run, "seed" | "batches">) {
 
 /** Runs all that a run still owes, several trials at a time. After an error those under way are seen out. */
 export async function carryOut(run: Run, folder: string, sit: Sit) {
+  // A resumed run may have been created with a more permissive umask.
+  chmodSync(folder, 0o700)
   write(join(folder, "run.json"), JSON.stringify(run, null, 2))
+  // A killed writer can leave its last line incomplete. Separate it from the next attempt.
+  const log = join(folder, "attempts.jsonl")
+  if (existsSync(log)) {
+    chmodSync(log, 0o600)
+    if (!readFileSync(log, "utf8").endsWith("\n")) appendFileSync(log, "\n")
+  }
   const known = await catalogue()
   let resumes = 0
 
@@ -138,6 +154,16 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         await wait(resumes - Date.now())
       }
       const sitting = await sit(...asked)
+      // Includes load checks and rejected attempts, before any retry or output.
+      const observed = [
+        sitting.lines.join("\n"),
+        JSON.stringify(sitting.outcome),
+        reason(sitting.error),
+      ].join("\n")
+      if (secrets().some((secret) => observed.includes(secret)))
+        throw new Error(
+          "A CLI exposed this machine's sign-in. Nothing from that sitting was kept.",
+        )
       if (!(sitting.error instanceof Limited)) return sitting
       const resets = sitting.error.resets.getTime()
       resumes = Math.max(resets, Date.now()) + MINUTE
@@ -158,8 +184,8 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     let sitting = await settled(arm, scenario, "")
     for (let tries = 1; !sitting.outcome && tries < caps.attempts; tries++)
       sitting = await settled(arm, scenario, "")
-    const { outcome, error } = sitting
-    if (!outcome) throw new Error(`${arm.name} did not start: ${reason(error)}`)
+    const { outcome } = sitting
+    if (!outcome) throw new Error(`${arm.name} did not start`)
     const said = outcome.said.join("\n")
     const guide = arm.commit
       ? await git(repository, ["show", `${arm.commit}:AGENTS.md`])
@@ -167,7 +193,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     const headings = [...guide.matchAll(/^## (.+)$/gm)]
     const loaded = headings.every(([, heading = ""]) => said.includes(heading))
     if (!loaded || (!guide && !/\bno\b|n't/i.test(said)))
-      throw new Error(`${arm.name} did not load its guide. It said: ${said}`)
+      throw new Error(`${arm.name} did not load its guide`)
   }
 
   /** Writes down what came of one attempt, and its outcome last of all: a trial exists once that does. */
@@ -188,14 +214,6 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     const kept = outcome ? JSON.stringify(outcome) : ""
     // It can quote what the CLI last printed.
     const why = outcome ? undefined : reason(error)
-    if (
-      secrets().some((secret) =>
-        [stream, kept, why].join("\n").includes(secret),
-      )
-    )
-      throw new Error(
-        `${trial} held this machine's sign-in, so none of it was kept. Find out how before going on.`,
-      )
     const done = late ? "out-of-time" : "finished"
     const entry: Attempt = {
       ...id,
@@ -205,8 +223,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       minutes,
       ...used,
     }
-    const line = `${JSON.stringify(entry)}\n`
-    appendFileSync(join(folder, "attempts.jsonl"), line)
+    appendFileSync(log, `${JSON.stringify(entry)}\n`, { mode: 0o600 })
     write(join(folder, trial, "stream.jsonl"), stream)
     if (outcome) write(join(folder, trial, "outcome.json"), kept)
     if (run.claims) console.log("Attempt recorded")
@@ -224,8 +241,19 @@ const reason = (error: unknown): string =>
     ? [error.message, ...(error.cause ? [reason(error.cause)] : [])].join(": ")
     : String(error)
 
+/** Capture the operator's template once, before starting any CLI. */
+export function agyPrompt(expected?: string) {
+  const prompt = readFileSync(t3Text("agy.md"), "utf8")
+  if (prompt.split("{prompt}").length !== 2)
+    throw new Error("agy.md must hold exactly one {prompt}")
+  if (expected !== undefined && hash(prompt) !== expected)
+    throw new Error("agy.md changed while this run waited")
+  return prompt
+}
+
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
+  const opening = pins["agy-prompt"] ? agyPrompt(pins["agy-prompt"]) : undefined
   const label = `agent-eval=${id}`
   await removeBoxes(label)
   const tools = JSON.parse(readFileSync(t3Text("tools.json"), "utf8")) as Tool[]
@@ -255,6 +283,7 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
             model,
             requests: caps.requests[scenario.size],
             minutes,
+            opening,
             skills: skills.map((path) => basename(dirname(path))),
           })),
       )

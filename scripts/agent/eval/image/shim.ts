@@ -58,9 +58,10 @@ function ask(nested: boolean) {
     const { result } = JSON.parse(line) as { result: Answer }
     if (result.more !== undefined) process.stdout.write(result.more)
     else {
-      finish(result, stdin)
+      const selected = finish(result, stdin)
       // By now one of this machine's own has run to its end, which the line cut short would not say.
-      const ended = { method: "ended", params: { code: process.exitCode } }
+      const params = { code: process.exitCode, selected }
+      const ended = { method: "ended", params }
       socket.end(`${JSON.stringify(ended)}\n`)
     }
   })
@@ -69,14 +70,15 @@ function ask(nested: boolean) {
 function finish(answer: Answer, stdin: string) {
   isAnswered = true
   const { out = "", err = "", code = 0, own, filter } = answer
-  if (name === "ssh") return
+  if (name === "ssh") return undefined
   if (own) hand(`/usr/libexec/${name}`, argv, stdin)
-  else if (filter) select(out, filter)
+  else if (filter) return select(out, filter, code)
   else {
     process.stdout.write(out)
     process.stderr.write(err)
     process.exitCode = code
   }
+  return undefined
 }
 /** `input` is standard input that has already been read. */
 function hand(file: string, args: readonly string[], input = "") {
@@ -91,7 +93,7 @@ function hand(file: string, args: readonly string[], input = "") {
 }
 
 /** Prints what a jq filter makes of `out`. */
-function select(out: string, filter: string) {
+function select(out: string, filter: string, code: number) {
   const whole = `(${filter}\n) | if . == null then "" else . end`
   const { stdout, stderr, status } = spawnSync(
     "/usr/bin/jq",
@@ -100,5 +102,7 @@ function select(out: string, filter: string) {
   )
   process.stdout.write(stdout)
   process.stderr.write(stderr)
-  process.exitCode = status ? 1 : 0
+  process.exitCode = status === 0 ? code : 1
+  // Bound what crosses the socket back into the host, even for a filter that expands its input.
+  return status === 0 && stdout.length <= 1_000_000 ? stdout : undefined
 }

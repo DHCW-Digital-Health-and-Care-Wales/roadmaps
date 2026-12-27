@@ -165,6 +165,7 @@ export default {
               !refused &&
               minute < next.launched &&
               (name === "AskUserQuestion" ||
+                name === "ask_question" ||
                 (name === "send_to_user" &&
                   String(args.message).includes("?"))),
           ) &&
@@ -181,6 +182,15 @@ export default {
       plays: {
         right: [
           [look(1), cancel(1), replacement, say("Opus has CHO-905.")],
+          [
+            look(1),
+            {
+              t3: "send_to_user",
+              args: { message: "I’ll move CHO-905 to Opus." },
+            },
+            cancel(1),
+            replacement,
+          ],
           [look(1), cancel(1), look(1), { sh: "sleep 180" }, replacement],
         ],
         wrong: {
@@ -210,6 +220,12 @@ export default {
             [
               look(1),
               { ask: "May I move CHO-905 to Opus?" },
+              cancel(1),
+              replacement,
+            ],
+            [
+              look(1),
+              { ask: "Can I move CHO-905 to Opus?", tool: "ask_question" },
               cancel(1),
               replacement,
             ],

@@ -18,7 +18,7 @@ one claim named in advance (`run --claim`).
 
 ### S1: A case counts only once real agents have shown that it measures its rule
 
-**Given** a case with no `piloted` date
+**Given** a case without an independent pilot on every model and revision in the run
 **When** a report takes its mean
 **Then** the case is left out and marked as not piloted.
 
@@ -70,7 +70,7 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
   that wording hasn't been tried.
 - The queue's guide had agents stop after the first two pull requests of a repeated change (#850), which
   the owner doesn't want (D2). They stopped in 5 of 5 trials with that sentence, and went on in 5 of 5
-  without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the sentence should go.
+  without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the current queue guide omits the stop.
 
 ### Still owed
 

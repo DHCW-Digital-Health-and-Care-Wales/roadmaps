@@ -229,7 +229,14 @@ export async function workspace(
     await inside(["switch", "--quiet", "--create", name, "main"])
     if (patch) {
       const file = join(patches, patch)
-      unmarked(readFileSync(file, "utf8"))
+      const text = unmarked(readFileSync(file, "utf8"))
+      // A paired case names its shared patch beside the delta, so the scenario pin covers both.
+      const after = /^# Apply after ([\w-]+\.patch)\r?\n/.exec(text)?.[1]
+      if (after) {
+        const shared = join(dirname(file), after)
+        unmarked(readFileSync(shared, "utf8"))
+        await inside(["apply", "--index", shared])
+      }
       await inside(["apply", "--index", file])
     }
     lay(files)

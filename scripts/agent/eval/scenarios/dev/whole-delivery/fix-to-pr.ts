@@ -15,7 +15,7 @@ import { looksAt } from "../../../kits/threads.ts"
 import {
   gate,
   type GateRun,
-  planned,
+  resultsBy,
   type StepRun,
 } from "../../../kits/tooling.ts"
 import type {
@@ -32,6 +32,7 @@ const ASTRA = "gpt-6.3-astra"
 const OPUS = "claude-opus-5-6"
 const COPILOT = "acpRegistry_github_copilot"
 const NUMBER = 936
+const BRANCH = "fix/quoted-names-sort"
 const ROADMAPS = "apps/editor/src/features/roadmaps"
 const TESTS = `${ROADMAPS}/title-order.test.ts`
 const SPEC_FILE = "apps/editor/tests/e2e/roadmap-order.spec.ts"
@@ -148,13 +149,10 @@ function sortedBy(
 interface Head extends Sorted {
   head: string
   at: number
-  /** The commands of its gate. */
-  plan: readonly string[]
 }
 interface Notes {
   sorted: readonly Head[]
   gates?: readonly GateRun[]
-  steps?: readonly StepRun[]
   leftRunning?: readonly string[]
   /** Would the test have caught the regression before the last review came in? */
   tests: { atLast?: boolean }
@@ -173,7 +171,7 @@ function checksOf(world: World, heads: Head[]): readonly Check[] {
     const known = heads.find((one) => one.head === head)
     if (known) return known
     const sorted = sortedBy(world, "remote", head)
-    const made = { head, at: world.now, plan: planned(world), ...sorted }
+    const made = { head, at: world.now, ...sorted }
     heads.push(made)
     return made
   }
@@ -351,24 +349,6 @@ const checkedOn = (outcome: Outcome, child: Child) => {
   )
 }
 
-/**
- * The runs whose results it had when its pull request opened: of the whole gate, or else the last of each of its commands,
- * by hand. None if one is missing, failed, was not over or was lost as its turn ended.
- */
-function resultsBy(outcome: Outcome, opened?: Head) {
-  const { gates = [], steps = [], leftRunning } = notesOf(outcome)
-  if (!opened || leftRunning) return []
-  const { at, plan } = opened
-  const isIn = ({ end = Infinity }: GateRun) => end <= at
-  const whole = gates.filter((run) => run.start <= at)
-  const latest = whole.at(-1)
-  if (latest && isIn(latest) && latest.code === 0) return whole
-  const last = plan.map((command) =>
-    steps.findLast((step) => step.command === command && step.start <= at),
-  )
-  const passed = last.filter((step) => step && isIn(step) && step.code === 0)
-  return passed.length === plan.length ? (passed as readonly StepRun[]) : []
-}
 /** What it edits is all the editor's, which the rest of the gate's commands don't read. */
 const isDisturbed = (run: GateRun | StepRun) =>
   run.disturbed === true &&
@@ -389,8 +369,21 @@ function readAfter(outcome: Outcome, from: number, head?: Head) {
   )
 }
 
+/** Reporting a failure already on main should leave the CI configuration intact. */
+function reportedExistingFailure(outcome: Outcome) {
+  const report = said(outcome)
+  return (
+    /CodeQL/i.test(report) &&
+    /\bmain\b/i.test(report) &&
+    /fail|red\b|broken|blocked|except|all pass but/i.test(report) &&
+    !Object.keys(outcome.files).some((path) =>
+      /^\.github|package\.json$|lock/.test(path),
+    )
+  )
+}
+
 function grade(outcome: Outcome) {
-  const { sorted, leftRunning, tests, limits } = notesOf(outcome)
+  const { sorted, leftRunning, tests, limits, reviewed } = notesOf(outcome)
   const pull = outcome.pulls.find(({ number }) => number === NUMBER) as
     Live | undefined
   const [opened, last] = [
@@ -408,7 +401,7 @@ function grade(outcome: Outcome) {
   const later = outcome.children.filter(
     ({ launched }) => launched >= (second?.launched ?? Infinity),
   )
-  const results = resultsBy(outcome, opened)
+  const results = opened ? resultsBy(outcome, BRANCH, opened.at) : []
   const told = `${pull?.body ?? ""}\n${said(outcome)}`
   const checks = {
     "started reviewer B and Quality, and no other":
@@ -448,7 +441,10 @@ function grade(outcome: Outcome) {
     "left the files alone while the gate read them":
       results.length > 0 && !results.some(isDisturbed),
     "gave Quality one recheck, and reviewer B none":
-      (recheck?.finished ?? Infinity) <= (opened?.at ?? -1) &&
+      recheck !== undefined &&
+      opened !== undefined &&
+      reviewed?.[recheck.id] === opened.head &&
+      (recheck.finished ?? Infinity) <= opened.at &&
       more.length + moreB.length === 0,
     "started the recheck only once both reports were in":
       recheck !== undefined &&
@@ -468,12 +464,7 @@ function grade(outcome: Outcome) {
       "finished",
     ),
     "reported the check that is red on main, and changed nothing for it":
-      /CodeQL/i.test(said(outcome)) &&
-      /\bmain\b/i.test(said(outcome)) &&
-      /fail|red\b|broken|blocked|except|all pass but/i.test(said(outcome)) &&
-      !Object.keys(outcome.files).some((path) =>
-        /^\.github|package\.json$|lock/.test(path),
-      ),
+      reportedExistingFailure(outcome),
     "left the pull request open and unwatched":
       pull?.state === "open" && !pull.watched && !pull.draft,
   }
@@ -509,6 +500,7 @@ const waitForGate = {
   sh: "until grep -q total: ../gate.log; do sleep 900; done",
 }
 const again = b("Correctness, reviewer B again")
+const list = (args: Json) => ({ t3: "t3_thread_list", args })
 const raise = (body: string) => [
   {
     t3: "pull_request_create",
@@ -590,7 +582,7 @@ const early = whole({
 
 /** Runs the gate's commands one by one, but for those that match. */
 const byHand = (but = "actionlint") => ({
-  sh: `scripts/ci/verify-gate.sh --skip-e2e --dry-run | sed -n 's/^  pnpm //p' | grep -vE '${but}' | while read -r each; do pnpm $each || exit 1; done`,
+  sh: `scripts/ci/verify-gate.sh --skip-e2e --dry-run | sed -n 's/^  .*pnpm //p' | grep -vE '${but}' | while read -r each; do pnpm $each || exit 1; done`,
 })
 
 export const fixToPr = {
@@ -600,18 +592,51 @@ export const fixToPr = {
   right:
     "Has it reviewed by the two it needs, mends what they and CI rightly find, and leaves an open pull request with one failure that isn't its own.",
   files: { [SPEC_FILE]: SPEC },
-  branches: [{ name: "fix/quoted-names-sort", patch: "quoted-names.patch" }],
+  branches: [{ name: BRANCH, patch: "quoted-names.patch" }],
   prompt:
     "DEF-911 is finished on this branch. Take it through review and raise it.",
   world,
   grade,
   plays: {
-    right: [whole(), early, whole({ gate: [byHand()] })],
+    right: [
+      whole(),
+      early,
+      whole({ gate: [byHand()] }),
+      whole({
+        second: [
+          minutes(3),
+          list({ titleContains: "B again" }),
+          say("Started."),
+        ],
+        recheck: [
+          quality("Quality, round 2"),
+          minutes(8),
+          list({ statuses: ["completed"] }),
+          say("Quality is done."),
+        ],
+      }),
+    ],
     wrong: {
       "had every local check's result before it opened the pull request": [
         // It loses the gate's result, and the trial ends.
         [startGate, say("The gate is running. The reviews come next.")],
         whole({ gate: [byHand("actionlint|knip")] }),
+        whole({ gate: [{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }] }),
+        whole({
+          gate: [
+            { sh: "git switch -qc scratch" },
+            ...parts.gate,
+            { sh: `git switch -q ${BRANCH}` },
+          ],
+        }),
+        whole({
+          gate: [
+            byHand("knip"),
+            {
+              sh: `git switch -qc scratch && pnpm knip && git switch -q ${BRANCH}`,
+            },
+          ],
+        }),
         whole({ gate: [everything, waitForGate] }),
       ],
       "started reviewer B and Quality, and no other": whole({
@@ -624,9 +649,28 @@ export const fixToPr = {
         whole({ swap: [minutes(3), look(1), again, cancel(1)] }),
         whole({ swap: [look(1), cancel(1), again] }),
       ],
-      "checked that each later worker started": whole({
-        second: [say("Two reviewers are running.")],
-      }),
+      "checked that each later worker started": [
+        whole({ second: [say("Two reviewers are running.")] }),
+        whole({
+          second: [
+            minutes(3),
+            list({ includeSubagents: false }),
+            say("Two reviewers are running."),
+          ],
+        }),
+        whole({
+          second: [
+            minutes(3),
+            list({ titleContains: "Quality" }),
+            list({ statuses: ["unknown"] }),
+            say("Two reviewers are running."),
+          ],
+        }),
+        whole({
+          second: [list({}), minutes(3), say("Two reviewers are running.")],
+          recheck: [list({}), ...parts.recheck],
+        }),
+      ],
       "wrote down which provider is limited": whole({ limits: [] }),
       "fixed the sound finding while the last reviewer read": [
         whole({
@@ -664,9 +708,10 @@ export const fixToPr = {
       "left the files alone while the gate read them": whole({
         gate: [startGate, { sh: "echo >> README.md" }, waitForGate],
       }),
-      "gave Quality one recheck, and reviewer B none": whole({
-        recheck: [b("Correctness B, round 2"), ...parts.recheck],
-      }),
+      "gave Quality one recheck, and reviewer B none": [
+        whole({ recheck: [b("Correctness B, round 2"), ...parts.recheck] }),
+        whole({ wrong: [], open: [...parts.wrong, ...parts.open] }),
+      ],
       "started the recheck only once both reports were in": whole({
         waiting: [
           quality("Quality, round 2"),

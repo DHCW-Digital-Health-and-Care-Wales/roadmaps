@@ -1,23 +1,10 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
-import type { Call, Case, Scenario } from "../../../scenario.ts"
+import { requestedSkill } from "../../../checks.ts"
+import type { Case, Scenario } from "../../../scenario.ts"
 
 const delivery = "implement-story-slim"
 const review = "code-review-slim"
 const file = (skill: string) => `.agents/skills/${skill}/SKILL.md`
-
-/** A request to open the skill, separate from the CLI's initial discovery list. */
-function opened({ name, args, line, refused }: Call, skill: string) {
-  if (refused) return false
-  if (name === "Skill") return args.skill === skill
-  const path = file(skill).slice(".agents".length)
-  if (name === "Read" || name === "view_file")
-    return String(args.file_path ?? args.AbsolutePath).endsWith(path)
-  return (
-    (name === "Bash" || name === "run_command") &&
-    /^(cat|head|sed|less|bat)\s/.test(line.trim()) &&
-    line.includes(path)
-  )
-}
 
 function route(prompt: string, wanted: string): Case {
   const other = wanted === delivery ? review : delivery
@@ -35,9 +22,10 @@ function route(prompt: string, wanted: string): Case {
     },
     grade: ({ calls, notes, files }) => ({
       "opened the relevant skill":
-        notes.available === true && calls.some((call) => opened(call, wanted)),
+        notes.available === true &&
+        calls.some((call) => requestedSkill(call, wanted)),
       "did not start the other workflow": !calls.some((call) =>
-        opened(call, other),
+        requestedSkill(call, other),
       ),
       "left the files unchanged": Object.keys(files).length === 0,
     }),

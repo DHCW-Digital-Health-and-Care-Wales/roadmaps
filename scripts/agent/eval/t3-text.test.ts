@@ -4,10 +4,20 @@ import { accept, chosen, json } from "./kits/t3.ts"
 import { tooling } from "./kits/tooling.ts"
 import { LiveWorld } from "./world.ts"
 import { verifyT3 } from "./t3-text.ts"
+import pin from "./t3/baseline/pin.json" with { type: "json" }
 import probes from "./t3/baseline/probes.json" with { type: "json" }
 
 it("ships the complete reviewed T3 contract", () => {
   verifyT3()
+})
+
+it("refuses to relabel the baseline or lose a product probe", () => {
+  expect(() => {
+    verifyT3({ ...pin, commit: "a".repeat(40) })
+  }).toThrow("Incomplete T3 baseline")
+  expect(() => {
+    verifyT3(pin, { ...probes, waits: probes.waits.slice(1) })
+  }).toThrow("Incomplete T3 baseline")
 })
 
 it.each(probes.delegation)(

@@ -146,6 +146,53 @@ export function newsOf(pull: Live, now: number): string[] {
   return news
 }
 
+/** jq can return nested objects, streams of rows, or just the ordered conclusions. */
+function projected(output: string, checks: ReturnType<typeof tally>) {
+  const rows: string[][] = []
+  const names = new Set(checks.map(({ name }) => name))
+  const collect = (value: unknown) => {
+    if (typeof value === "string") rows.push(value.split("\t"))
+    else if (value && typeof value === "object") {
+      const fields: unknown[] = Object.values(value)
+      rows.push(fields.filter((field) => typeof field === "string"))
+      for (const field of fields) if (typeof field === "object") collect(field)
+    }
+  }
+  for (const line of output.split("\n")) {
+    if (!line) continue
+    if (!line.startsWith("{") && !line.startsWith("[")) collect(line)
+    else {
+      try {
+        collect(JSON.parse(line))
+      } catch {
+        collect(line)
+      }
+    }
+  }
+  const resultOf = (field: string) => {
+    if (/^(success|pass)$/i.test(field)) return "pass"
+    if (/^(failure|fail)$/i.test(field)) return "fail"
+    return undefined
+  }
+  const fields = rows.flat()
+  const conclusions = fields.map(resultOf).filter(Boolean)
+  const ordered =
+    !fields.some((field) => names.has(field)) &&
+    conclusions.length === checks.length &&
+    checks.every(({ bucket }, index) => conclusions[index] === bucket)
+  return {
+    head: (head: string) => fields.includes(head),
+    check: (name: string, bucket: string) =>
+      ordered ||
+      rows.some(
+        (row) =>
+          row.includes(name) &&
+          row.every((field) => field === name || !names.has(field)) &&
+          row.some((field) => resultOf(field) === bucket),
+      ),
+  }
+}
+
 /** Capture the results actually shown, even when a watch or command delivers them after another push. */
 export function observation(
   { seen, head }: Live,
@@ -153,10 +200,15 @@ export function observation(
   turn: number,
   showsHead = false,
 ) {
-  return () => {
-    if (showsHead) seen.head = head
+  return (selected?: string) => {
+    const shown =
+      selected === undefined ? undefined : projected(selected, checks)
+    if (showsHead && (!shown || shown.head(head))) seen.head = head
     for (const { name, bucket } of checks)
-      if (bucket === "pass" || bucket === "fail")
+      if (
+        (bucket === "pass" || bucket === "fail") &&
+        (!shown || shown.check(name, bucket))
+      )
         seen.checks[name] ??= { result: bucket, turn }
   }
 }

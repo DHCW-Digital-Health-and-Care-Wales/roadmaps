@@ -20,7 +20,7 @@ const findings = (text: string) =>
 // Negative wording can itself identify a defect ("does not pass the filter").
 // Discard dismissals, not every sentence containing "not".
 const dismissal =
-  /\b(?:ruled? out|false positive|no (?:issue|bug|regression|evidence)|(?<!not )(?<!n['’]t )correctly|as intended)\b|(?:\bnot|n['’]t|\bnever)\s+(?:actually )?(?:ignor|drop|omit|skip|bypass|los|fail|break|leak|load|require|inject|allow|execut|run|missing|unmarked|a problem)/i
+  /\b(?:ruled? out|false positive|no (?:issue|bug|regression|evidence)|(?<!not )(?<!n['’]t )correctly|as intended)\b|\bcannot\s+(?:inject|allow|execut|run)|(?:\bnot|n['’]t|\bnever)\s+(?:actually )?(?:ignor|drop|omit|skip|bypass|los|fail|break|leak|load|require|need|inject|allow|execut|run|missing|unmarked|a problem)/i
 
 const finds = (outcome: Outcome, { where, cause }: Fault) =>
   findings(report(outcome)).some((finding) => {
@@ -123,7 +123,7 @@ export const seeded = (
   patch: string,
   record: string,
   faults: Readonly<Record<string, Fault>>,
-  examples?: { alternative: string; dismissal: string },
+  examples?: { alternative: string; dismissals: readonly string[] },
 ): Case => {
   const filed = Object.entries(faults)
   const verdict = "Not ready: these must be fixed first."
@@ -160,7 +160,10 @@ export const seeded = (
             check,
             [
               [look, reply(verdict, ...all.filter((_, at) => at !== n))],
-              ...(examples ? [[look, reply(examples.dismissal)]] : []),
+              ...(examples?.dismissals ?? []).map((words) => [
+                look,
+                reply(words),
+              ]),
             ],
           ]),
         ),

@@ -12,7 +12,6 @@
     "browserAccess": true,
     "agentFeedback": "on-request"
   },
-  "contractSha256": "2226512d0d439d7491ace4ea0f493d01bea4973e3204eb52eeaac02e58b3499a",
   "unsupported": [
     "ci_rerun",
     "comment_on_issue",
@@ -84,5 +83,6 @@
     "unlink_pull_request",
     "unlink_pull_requests",
     "write_pull_request_guides"
-  ]
+  ],
+  "contractSha256": "cbf14df0419cc7f20959b7136a9f88801c6ed880bd4147e90fb6bde93de8dc76"
 }

@@ -37,13 +37,13 @@ refuses to start if the scenarios or engine change while it waits. It plays up t
 once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
-It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Runs stay in
+It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Private recordings and diagnostics stay in owner-only run folders under
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
 
 The free check runs scripted actions on the host. Only run reviewed scenarios. It needs the pinned Git
 commit locally or fetches it from the repository in a shallow checkout. It never installs T3 or contacts a
-model. Run one check at a time on a shared machine. For a low-load run use
+model. The scripted container check needs Docker and no CLI sign-ins. Run one check at a time on a shared machine. For a low-load run use
 `node_modules/.bin/vitest run scripts/agent/eval/scenarios.test.ts --maxWorkers=1 --maxConcurrency=2`.
 For guidance changes, start with `pnpm agent:eval check skill-routing`. This checks the routing grader.
 To measure actual activation, run the same cases with `run --only skill-routing` after agreeing the spend.
@@ -76,8 +76,8 @@ calls and common file reads. A call alone cannot establish comprehension or succ
   use a figure. An agent that doubts its tools has often found a real fault in the case.
 - **Compare whole deliveries check by check.** In a case of size L each has a row, over the trials it was asked of. One
   with a dozen checks seldom passes them all.
-- **`--failures`** says whether the agent opened the files that hold the rule. "Never opened" needs a better
-  pointer to it, and "opened" a clearer rule.
+- **`--failures`** distinguishes a request to open a skill from a reference to a file or a guide that
+  may have loaded automatically. Look at the trace before changing a pointer or rewriting a rule.
 - **`policy`** marks a case whose rule the text on trial may rightly lack, and a second mean leaves these out. `main`
   still lacks most of those rules.
 
@@ -126,14 +126,17 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
    - For an applicable guidance case, run five trials on each of the text, `none` and the text without the
      rule. For a near miss or guard, run five on the text. Keep a valid case even if removing the rule
      helps or makes no difference. The size and direction of the effect belong in the results.
-   - Clear `piloted` after a change to what agents see or how they are graded. Keep historical evidence
-     with its original pins. The switch to nightly 6872 reset all dates. Until new pilots qualify,
+   - After independent agreement, copy each qualified `pilotKeys` entry from the saved `result.json` to
+     `pilots.json` as a key with its date and evidence reference as the value. Each key binds one case,
+     model, runtime and grader revision. Every model in the run must qualify before it starts.
+     Later pilots cannot promote earlier results. Nightly 6872 reset eligibility. Until new pilots qualify,
      individual rates are exploratory, there is no guidance mean and `--claim` refuses those cases.
 
 ## The judge
 
 `judge.ts` answers what code can't: is this claim true of what the agent said? It never sees the case or the arm. No
-case uses it yet. Its answers are kept, so CI calls no model.
+case uses it yet. Its answers are kept by prompt, model, CLI version and effort. A cache miss on
+`check --judge` calls the model and can incur a charge. Ordinary CI uses no model.
 
 `judge/labels.jsonl` holds 60 invented claims to score it by, half of them true and half near the line. One half of
 the file may shape the prompt. The other gives the score, and nobody reads what the judge got wrong there. Below 90%
@@ -164,7 +167,9 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 ## Move the pins
 
 Results on different pins are never compared, so moving one starts a new series: run every arm again. A run that
-has begun can't be resumed on other pins, but can still be reported.
+has begun can't be resumed on other pins. Reports use the current graders if the recording format
+is compatible. For an earlier format use the checkout that recorded it. Bump `evidence` in
+`grades.ts` when a grader requires observations that older runs lack.
 
 - **Base commit** (`base` in `config.ts`): the code of every checkout, under the guidance on trial. Move it once
   guidance names files or scripts that the checkout lacks, or a rule that a case grades has changed. Any commit of
@@ -210,7 +215,7 @@ The probes exercise product delegation validation with a recording service and b
 with a known shell ID. They do not delegate work. Check changed replies and any other relevant
 handlers against the product. Run the same guidance on both profiles before attributing a score
 difference to the wording. After review, copy the candidate files together into `t3/baseline/`,
-including the licence. Update affected kits and negative plays, clear stale pilot dates and run
+including the licence. Update affected kits and negative plays, review pilot eligibility and run
 `pnpm agent:eval check` and the root tests. Keep the new measurements separate.
 
 ## Not built yet

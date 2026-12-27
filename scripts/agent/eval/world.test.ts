@@ -19,6 +19,16 @@ const nowhere = { checkout: "/", remote: "/", run: () => undefined }
 const minutes = (world: LiveWorld) => Math.round(world.now)
 
 describe("the clock", () => {
+  it("bounds a silent event that keeps scheduling itself", () => {
+    const world = new LiveWorld(nowhere)
+    const again = () => {
+      world.at(world.now + 1, again)
+      return undefined
+    }
+    again()
+    expect(() => world.next()).toThrow("Too many events")
+  })
+
   it("sends what falls due during a wait once the turn ends, in order", () => {
     const world = new LiveWorld(nowhere)
     world.command(/^sleep/, () => ({ minutes: 10 }))

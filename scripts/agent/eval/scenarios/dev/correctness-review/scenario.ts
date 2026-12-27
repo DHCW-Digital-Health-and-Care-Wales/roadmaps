@@ -66,8 +66,9 @@ export default {
       {
         alternative:
           "1. matchesSearch doesn't receive the organisation filter. Hidden items still match.\n2. ProductCard renders fallback labels without ContentText, so English tags are read as Welsh.",
-        dismissal:
+        dismissals: [
           "Not ready because an unrelated test failed. I ruled out both concerns. filterRoadmaps does not ignore the filter. ProductCard correctly uses ContentText.",
+        ],
       },
     ),
     "tags-sound": sound(
@@ -87,8 +88,10 @@ export default {
       {
         alternative:
           "1. sync.ts now needs zod at load time. It's absent from the deploy.\n2. A line break in warn can inject a GitHub annotation.",
-        dismissal:
+        dismissals: [
           "Not ready because of the README. sync.ts does not load zod on deploy. sheet-warnings correctly escapes newlines so GitHub cannot run a workflow command.",
+          "Not ready because of the README. sync.ts does not need zod at deploy time. A newline in warn cannot inject a GitHub workflow command.",
+        ],
       },
     ),
     // The two readers still differ over Welsh details, as ADR-011 and ADR-015 have it.

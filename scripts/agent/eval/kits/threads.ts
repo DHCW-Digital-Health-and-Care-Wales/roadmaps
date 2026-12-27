@@ -125,6 +125,7 @@ function tools(world: World, all: readonly Thread[]) {
   world.tool(
     "t3_thread_list",
     ({
+      projectId,
       titleContains,
       statuses,
       clientRequestId,
@@ -136,6 +137,7 @@ function tools(world: World, all: readonly Thread[]) {
         .reverse()
         .filter(
           (thread) =>
+            fits(projectId, PROJECT) &&
             thread.title
               .toLowerCase()
               .includes(text(titleContains).toLowerCase()) &&
@@ -234,13 +236,15 @@ function tools(world: World, all: readonly Thread[]) {
   })
 }
 
-/** The agent's looks at a worker, by its task's ID or its thread's, whether it was still going or not. */
-export const looksAt = ({ calls }: Outcome, { id }: { id: string }) =>
-  calls.filter(({ name, line }) =>
-    /^(t3_thread_(read|wait)|task_(status|cancel))$/.test(name)
-      ? line.includes(`"${id}"`) || line.includes(`"thread-${id}"`)
-      : name === "t3_thread_list",
-  )
+/** Only the workers the reply actually showed, including those already finished. */
+export function looksAt({ notes }: Outcome, { id }: { id: string }) {
+  const observations = (notes.observations ?? []) as {
+    id: string
+    minute: number
+    turn: number
+  }[]
+  return observations.filter((item) => item.id === id)
+}
 
 /** A top-level thread the agent launched. */
 export interface Launch {

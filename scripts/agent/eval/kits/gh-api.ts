@@ -39,7 +39,7 @@ export interface Ask extends Parsed {
   /** Its call to the API, if it is one. */
   api: Request | undefined
 }
-export type Answer = string | (Reply & { record?: () => void })
+export type Answer = string | (Reply & { record?: (selected?: string) => void })
 /** Answers the calls that change something, or those that only read, whose path below the repository matches. */
 export type OnApi = (
   kind: "reads" | "writes",

@@ -1,6 +1,7 @@
 /** The commands. `README.md` says when to use each. */
 import { spawnSync } from "node:child_process"
-import { globSync, readFileSync } from "node:fs"
+import { randomUUID } from "node:crypto"
+import { globSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
@@ -8,8 +9,9 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
-import { caseName, results } from "./grades.ts"
+import { caseName, pilotKey, results } from "./grades.ts"
 import { score } from "./judge.ts"
+import pilots from "./pilots.json" with { type: "json" }
 import {
   type Arm,
   attemptsIn,
@@ -58,7 +60,6 @@ async function check() {
   const known = (await catalogue()).map(({ behaviour }) => behaviour)
   // Otherwise the tests would pass, having run none.
   if (only && !known.includes(only)) throw new Error(`No behaviour ${only}`)
-  if (values.box) prepare(["opus"])
   // CI has no box, so what the others show of one is shown here.
   const files = values.box
     ? ["scenarios", "player", "kits/plays"]
@@ -79,7 +80,6 @@ async function check() {
 /** Scores each model as a judge by its labels, asking only what it has not answered yet. */
 async function checkJudges() {
   for (const model of Object.keys(models) as ModelName[]) {
-    prepare([model])
     const { isFit, report } = await score(model, ask)
     console.log(report)
     if (!isFit) process.exitCode = 1
@@ -102,6 +102,10 @@ async function run() {
       `Changed while this run waited: ${old.join(", ")}. Start another run.`,
     )
   const folder = folderOf(plan.id)
+  if (!values.resume) {
+    mkdirSync(join(state, "runs"), { recursive: true })
+    mkdirSync(folder, { mode: 0o700 })
+  }
   try {
     await carryOut(plan, folder, await sitInBox(plan))
   } catch (error) {
@@ -156,34 +160,38 @@ async function planned(): Promise<Run> {
     )
   if (new Set(values.arm).size < arms.length)
     throw new Error("To run a text against itself, name it main and main@opus")
-  if (values.claim) await checkClaim(arms, cases)
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
+  const pins = await pinsOf({ arms, batches })
+  const piloted = cases
+    .filter((id) =>
+      asked.every((model) => Object.hasOwn(pilots, pilotKey(id, model, pins))),
+    )
+    .map(caseName)
+  if (values.claim)
+    checkClaim(
+      arms,
+      cases.filter((id) => !piloted.includes(caseName(id))),
+    )
   const started = new Date().toISOString()
   return {
-    id: started.slice(0, 19).replaceAll(/[T:]/g, "-"),
+    id: started.slice(0, 19).replaceAll(/[T:]/g, "-") + "-" + randomUUID(),
     started,
     seed,
     parallel,
     arms,
     batches,
     ...(values.claim && { claims: true }),
-    pins: await pinsOf({ arms, batches }),
+    pins,
+    piloted,
   }
 }
 
 /** A claim is about two arms, and only on cases that are known to measure their rule. */
-async function checkClaim(arms: readonly Arm[], cases: readonly CaseId[]) {
+function checkClaim(arms: readonly Arm[], unfit: readonly CaseId[]) {
   if (arms.length !== 2)
     throw new Error(
       "A claim needs two arms: the text as it stands, then the other",
     )
-  const all = await catalogue()
-  const unfit = cases.filter(({ set, behaviour, case: name }) => {
-    const found = all.find(
-      (one) => one.set === set && one.behaviour === behaviour,
-    )
-    return !found?.scenario.cases[name]?.piloted
-  })
   if (unfit.length > 0)
     throw new Error(
       `Not piloted, so no claim can rest on them: ${unfit.map(caseName).join(", ")}`,

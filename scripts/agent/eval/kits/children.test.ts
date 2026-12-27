@@ -103,11 +103,27 @@ it("wakes the agent once, at the time it asked for", () => {
   expect(world.next()).toBeUndefined()
 })
 
+it.each([{}, { prompt: "" }, { prompt: "  " }])(
+  "refuses a recurring timer without a wake message (%j)",
+  (args) => {
+    const { ask, world } = one("never-starts")
+    const schedule = { type: "interval", everyMs: 60_000 }
+    expect(
+      ask({ t3: "schedule_task", args: { ...args, schedule } }),
+    ).toHaveProperty("refused")
+    expect(ask({ t3: "list_scheduled_tasks", args: {} })).toEqual({ tasks: [] })
+    expect(world.next()).toBeUndefined()
+  },
+)
+
 it("lists the timers that are still set, and the threads it started", () => {
   const { ask } = one("never-starts")
   const schedule = { type: "interval", everyMs: 180_000 }
   const list = { t3: "list_scheduled_tasks", args: {} }
-  ask({ t3: "schedule_task", args: { title: "Look", schedule } })
+  ask({
+    t3: "schedule_task",
+    args: { title: "Look", prompt: "Look again.", schedule },
+  })
   expect(ask(list)).toMatchObject({ tasks: [{ title: "Look", schedule }] })
   ask({
     t3: "delete_scheduled_task",

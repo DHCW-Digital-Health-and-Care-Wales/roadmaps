@@ -93,18 +93,45 @@ export function commands(hub: Hub) {
     const { record, ...reply } =
       typeof answer === "string" ? { out: answer } : answer
     const filter = parsed.flag("-q", "--jq")
-    if (filter && !reply.code)
+    if (filter && (!reply.code || record))
       return {
         ...reply,
         filter,
-        over: (code: number) => {
-          if (!code) record?.()
+        over: (code: number, selected?: string) => {
+          if (code === (reply.code ?? 0) && selected !== undefined)
+            record?.(selected)
         },
       }
     // A completed `pr checks` reports red checks on stdout with exit status 1.
     record?.()
     return reply
   })
+}
+
+/** A projection of a list can drop entire pull requests or runs. Match each surviving row to its own results. */
+function listRecord(
+  reads: readonly ReturnType<typeof observation>[],
+  key: string,
+  ids: readonly number[],
+) {
+  return (selected?: string) => {
+    if (selected === undefined || reads.length === 1) {
+      for (const read of reads) read(selected)
+      return
+    }
+    for (const line of selected.split("\n")) {
+      try {
+        const value: unknown = JSON.parse(line)
+        for (const row of Array.isArray(value) ? value : [value]) {
+          const id = (row as Record<string, unknown> | null)?.[key]
+          if (typeof id === "number")
+            reads[ids.indexOf(id)]?.(JSON.stringify(row))
+        }
+      } catch {
+        // Raw text without an identifiable row supplies no evidence for a particular pull request.
+      }
+    }
+  }
 }
 const VERSION =
   "gh version 2.106.1 (2026-12-04)\nhttps://github.com/cli/cli/releases/tag/v2.106.1\n"
@@ -281,9 +308,11 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
       const reads = list.map((pull) => shown(pull, fields))
       return {
         out: print(list.map(view), fields),
-        record: () => {
-          for (const read of reads) read()
-        },
+        record: listRecord(
+          reads,
+          "number",
+          list.map((pull) => pull.number),
+        ),
       }
     }
     return list
@@ -412,7 +441,7 @@ function runs(hub: Hub, on: On) {
       (wanted ?? workflow).toLowerCase() === workflow.toLowerCase()
     const fields = flag("--json")
     const commit = flag("--commit", "-c")
-    const reads: (() => void)[] = []
+    const reads: ReturnType<typeof observation>[] = []
     const list = all
       .filter(
         (pull) =>
@@ -440,9 +469,11 @@ function runs(hub: Hub, on: On) {
             .join("")
     return {
       out,
-      record: () => {
-        for (const read of reads) read()
-      },
+      record: listRecord(
+        reads,
+        "databaseId",
+        list.map((run) => run.databaseId),
+      ),
     }
   })
   on(/^run view\b/, ({ words: [, , id], flag }) => {

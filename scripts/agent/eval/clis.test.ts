@@ -20,6 +20,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { mounts, seat } from "./clis.ts"
 import type { ModelName } from "./config.ts"
 import { type Answer, fakeApi } from "./recorded/fake-api.ts"
+import { agyPrompt } from "./run.ts"
 import { doubts, Limited, opens, type Post } from "./session.ts"
 import type { Room } from "./trial.ts"
 import { LiveWorld } from "./world.ts"
@@ -46,7 +47,7 @@ const KEPT = [
 /** Outside a trial's folder, since a CLI writes to it even as it is stopped. */
 const HOME = RECORD ? mkdtempSync(join(tmpdir(), "home-")) : ""
 
-/** T3's own words are not in the repository. */
+/** Stand-in for both profiles. */
 const t3 = vi.hoisted(() => `/tmp/t3-${String(process.pid)}`)
 vi.mock(import("./config.ts"), async (original) => ({
   ...(await original()),
@@ -64,6 +65,19 @@ beforeAll(() => {
   writeFileSync(`${t3}/tools.json`, JSON.stringify([task_status]))
   return () => {
     rmSync(t3, { recursive: true })
+  }
+})
+
+it("requires a single prompt slot and the planned Antigravity template", () => {
+  const original = agyPrompt()
+  expect(() => agyPrompt("changed")).toThrow(/changed/)
+  try {
+    for (const template of ["missing", "{prompt} twice {prompt}"]) {
+      writeFileSync(`${t3}/agy.md`, template)
+      expect(() => agyPrompt()).toThrow(/exactly one/)
+    }
+  } finally {
+    writeFileSync(`${t3}/agy.md`, original)
   }
 })
 
@@ -112,7 +126,15 @@ async function drive(
   closing.push(world.close, api.close, () => {
     rmSync(root, { recursive: true })
   })
-  const post = { room, world, model, requests: 9, skills: ["greet"], ...more }
+  const post = {
+    room,
+    world,
+    model,
+    requests: 9,
+    skills: ["greet"],
+    opening: "Be brief.\n{prompt}",
+    ...more,
+  }
   return { seat: seat(post), world }
 }
 
@@ -281,7 +303,7 @@ describe.each(["opus", "neon"] as const)("%s", (model) => {
     expect(await seat.turn("Go on.")).toEqual({ words: "The second." })
     expect(world.calls).toMatchObject([
       { via: "cli", name: run("").tool, line: "echo one" },
-      { via: "cli", name: ask("").tool },
+      { via: "cli", name: "AskUserQuestion" },
     ])
     expect(seat.used).toMatchObject({
       ...{ requests: 4, suspected: false, tokens: used.tokens },

@@ -7,6 +7,7 @@ import {
 } from "node:child_process"
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -91,9 +92,15 @@ export async function trial(
     const main = world.pushed("main") ?? ""
     const prompt = scenario.prompt.replaceAll("{main}", main)
     const talk = await converse(prompt, world, seat(room, world))
-    if (existsSync(join(run, "unreached")))
-      throw new Error("A stand-in found no world")
-    const ends = ["-", room.remote, world.main ?? "", ...space.starts]
+    if (unreached(run)) throw new Error("A stand-in found no world")
+    const kept = world.kept
+    const ends = [
+      "-",
+      room.remote,
+      world.main ?? "",
+      JSON.stringify({ ...scenario.blobs, pull: kept.pulls[0]?.head }),
+      ...space.starts,
+    ]
     const reader = room.start("node", [
       "--input-type=module-typescript",
       ...ends,
@@ -106,7 +113,7 @@ export async function trial(
     return JSON.parse(
       JSON.stringify({
         calls: world.calls,
-        ...world.kept,
+        ...kept,
         ...talk,
         ...JSON.parse(state),
       }),
@@ -116,6 +123,10 @@ export async function trial(
     discard(root)
   }
 }
+
+/** The box may have left a symbolic link here. Never resolve its target on the host. */
+export const unreached = (run: string) =>
+  lstatSync(join(run, "unreached"), { throwIfNoEntry: false }) !== undefined
 
 /** Removes a folder that an agent may have made hard to remove. Left behind, it costs room but no result. */
 export function discard(folder: string) {

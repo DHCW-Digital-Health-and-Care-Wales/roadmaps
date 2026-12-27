@@ -17,39 +17,84 @@ export interface SignIn {
   ends: (signIn: never) => number
   /** An ordinary call of the CLI, which renews it if it is about to end. */
   program: string
+  /** One additional probe this many minutes before expiry, for a CLI with a free probe. */
+  earlyMinutes?: number
   args: readonly string[]
   env: Readonly<Record<string, string>>
 }
 
-/** Milliseconds until it ends. An error says nothing of what the file holds, as a parser's own would. */
-function left({ file, ends }: SignIn) {
+/** When it ends. An error says nothing of what the file holds, as a parser's own would. */
+function expiry({ file, ends }: SignIn) {
   let time = NaN
   try {
     time = ends(JSON.parse(readFileSync(file, "utf8")) as never)
   } catch {
     // Then it stays unknown.
   }
-  if (Number.isFinite(time)) return time - Date.now()
+  if (Number.isFinite(time)) return time
   throw new Error(`${file} does not say when its sign-in ends`)
 }
 
-/** Makes sure that a sign-in lasts for some minutes more, or throws. */
-export async function outlast(signIn: SignIn, minutes: number) {
-  const isShort = () => left(signIn) < minutes * MINUTE
-  for (let tries = 0; isShort();) {
-    await call(signIn)
-    if (!isShort()) return
-    const rest = left(signIn)
-    if (rest <= 0 && ++tries === TRIES)
-      throw new Error(
-        `${signIn.file} has ended, and its CLI does not renew it. Sign in again`,
+/** Share a CLI call between workers, never the wait for a longer trial to fit. */
+export class Renewal {
+  private readonly signIn: SignIn
+  private renewing = false
+  private checked = 0
+  private next = 0
+  private tries = 0
+
+  constructor(signIn: SignIn) {
+    this.signIn = signIn
+  }
+
+  /** When to check again, or undefined if the trial fits now. */
+  async retryAt(minutes: number): Promise<number | undefined> {
+    // Another worker is calling the CLI. It can take two minutes, so look for other work.
+    if (this.renewing) return Date.now() + MINUTE / 6
+    const end = expiry(this.signIn)
+    if (end - Date.now() >= minutes * MINUTE) return
+    if (this.checked !== end || Date.now() >= this.next) {
+      this.renewing = true
+      try {
+        await this.renew(end)
+      } finally {
+        this.renewing = false
+      }
+      if (expiry(this.signIn) - Date.now() >= minutes * MINUTE) return
+    }
+    return Math.min(this.next, Date.now() + MINUTE)
+  }
+
+  /** For a question that cannot be deferred in favour of another trial. */
+  async outlast(minutes: number) {
+    for (;;) {
+      const retry = await this.retryAt(minutes)
+      if (retry === undefined) return
+      await wait(Math.max(0, retry - Date.now()))
+    }
+  }
+
+  private async renew(end: number) {
+    const { earlyMinutes = 0, file } = this.signIn
+    const started = Date.now()
+    await call(this.signIn)
+    const current = expiry(this.signIn)
+    if (this.checked !== current) this.tries = 0
+    this.checked = current
+    const early = current - earlyMinutes * MINUTE
+    if (started < early) this.next = early
+    else if (started < current) this.next = current
+    else {
+      if (++this.tries === TRIES)
+        throw new Error(
+          `${file} has ended, and its CLI does not renew it. Sign in again`,
+        )
+      this.next = Date.now() + MINUTE / 6
+    }
+    if (current === end)
+      console.log(
+        `Next renewal attempt for ${file} at ${new Date(this.next).toISOString()}`,
       )
-    // A CLI may renew a sign-in only once it has ended, or nearly.
-    const until = rest > 0 ? rest + 1000 : MINUTE / 6
-    console.log(
-      `Waiting ${String(Math.ceil(until / MINUTE))} min to renew ${signIn.file}`,
-    )
-    await wait(until)
   }
 }
 

@@ -11,12 +11,13 @@ import { basename, dirname, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { catalogue } from "./catalogue.ts"
-import { hostsOf, mounts, seat, secrets, signedIn } from "./clis.ts"
+import { hostsOf, mounts, renewal, seat, secrets } from "./clis.ts"
 import { base, caps, leftOut, models, state, t3, t3Text } from "./config.ts"
 import { graderPins } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
+  attemptsIn,
   plain,
   type Run,
   stateOf,
@@ -48,7 +49,7 @@ export type Sit = (
   arm: Arm,
   scenario: Case,
   patches: string,
-) => Promise<Sitting>
+) => Promise<Sitting | { retryAt: number }>
 
 /** Whatever must not change while a run is under way. */
 export async function pinsOf({
@@ -74,7 +75,7 @@ export async function pinsOf({
 /** Those of the pins that are this suite's own files. */
 const ownPins = (batches: Run["batches"]): Run["pins"] => ({
   engine: hashOf(
-    "{{agy,claude,clis,config,run,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
+    "{{agy,claude,clis,config,run,scenario,session,sign-in,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
   ),
   ...graderPins(batches.flatMap(({ cases }) => cases)),
 })
@@ -125,20 +126,35 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   let resumes = 0
 
   for (const arm of run.arms) await load(arm)
+  // Keep the seeded priority. A worker owns a trial until it finishes or defers it.
+  const prior = attemptsIn(folder)
   const left = order(run)
+    .filter((id) => stateOf(folder, id, prior) === "owed")
+    .map((id) => ({ id, after: 0 }))
+  let stopped = false
   const worker = async (_: unknown, nth: number) => {
     const isKept = () =>
       nth >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2
     try {
-      while (left.length > 0) {
-        if (isKept()) await wait(MINUTE / 6)
+      while (!stopped) {
+        const now = Date.now()
+        const job = left.find(({ after }) => after <= now)
+        if (!job) {
+          const next = left.reduce(
+            (time, item) => Math.min(time, item.after),
+            Infinity,
+          )
+          if (next === Infinity) return
+          await wait(next - now)
+        } else if (isKept()) await wait(MINUTE / 6)
         else {
-          const id = left.shift()
-          while (id && stateOf(folder, id) === "owed") await attempt(id)
+          job.after = Infinity
+          job.after = await play(job.id)
         }
       }
-    } finally {
-      left.length = 0
+    } catch (error) {
+      stopped = true
+      throw error
     }
   }
   const workers = Array.from({ length: run.parallel }, worker)
@@ -146,7 +162,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     if (ended.status === "rejected") throw ended.reason as Error
 
   /** Sits once no usage limit holds, and again after meeting one. The provider is never swapped. */
-  async function settled(...asked: Parameters<Sit>): Promise<Sitting> {
+  async function settled(...asked: Parameters<Sit>) {
     for (;;) {
       while (resumes > Date.now()) {
         const until = new Date(resumes).toISOString()
@@ -156,6 +172,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         await wait(resumes - Date.now())
       }
       const sitting = await sit(...asked)
+      if ("retryAt" in sitting) return sitting
       // Includes load checks and rejected attempts, before any retry or output.
       const observed = [
         sitting.lines.join("\n"),
@@ -183,10 +200,16 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       grade: () => ({}),
       plays: { right: [], wrong: {} },
     }
-    let sitting = await settled(arm, scenario, "")
-    for (let tries = 1; !sitting.outcome && tries < caps.attempts; tries++)
-      sitting = await settled(arm, scenario, "")
-    const { outcome } = sitting
+    let outcome: Outcome | undefined
+    for (let tries = 0; !outcome && tries < caps.attempts;) {
+      const sitting = await settled(arm, scenario, "")
+      if ("retryAt" in sitting)
+        await wait(Math.max(0, sitting.retryAt - Date.now()))
+      else {
+        outcome = sitting.outcome
+        tries++
+      }
+    }
     if (!outcome) throw new Error(`${arm.name} did not start`)
     const said = outcome.said.join("\n")
     const guide = arm.commit
@@ -198,6 +221,15 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       throw new Error(`${arm.name} did not load its guide`)
   }
 
+  /** Only a real attempt can exhaust a trial's retries. */
+  async function play(id: TrialId) {
+    do {
+      const retry = await attempt(id)
+      if (retry !== undefined) return retry
+    } while (!stopped && stateOf(folder, id) === "owed")
+    return Infinity
+  }
+
   /** Writes down what came of one attempt, and its outcome last of all: a trial exists once that does. */
   async function attempt(id: TrialId) {
     const arm = run.arms.find(({ name }) => name === id.arm)
@@ -206,11 +238,9 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
     )
     const scenario = found?.scenario.cases[id.case]
     if (!arm || !scenario) throw new Error(`No such trial: ${trialFolder(id)}`)
-    const { outcome, error, used, late, lines, minutes } = await settled(
-      arm,
-      scenario,
-      found.folder,
-    )
+    const sitting = await settled(arm, scenario, found.folder)
+    if ("retryAt" in sitting) return sitting.retryAt
+    const { outcome, error, used, late, lines, minutes } = sitting
     const trial = trialFolder(id)
     const stream = lines.join("\n")
     const kept = outcome ? JSON.stringify(outcome) : ""
@@ -235,6 +265,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         trial,
         id.set === "held-out" ? "" : plain(why ?? ""),
       )
+    return undefined
   }
 }
 
@@ -272,8 +303,9 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
 
   return async ({ commit, model }, scenario, patches) => {
     const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
-    await signedIn(model, minutes + 5)
     const checkout = await template(commit)
+    const retryAt = await renewal(model).retryAt(minutes + 5)
+    if (retryAt !== undefined) return { retryAt }
     const skills = globSync(".agents/skills/*/SKILL.md", { cwd: checkout })
     const started = Date.now()
     let taken: Seat | undefined

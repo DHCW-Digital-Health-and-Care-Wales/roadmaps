@@ -12,9 +12,9 @@ import { dirname, join } from "node:path"
 
 import { agy } from "./agy.ts"
 import { claude } from "./claude.ts"
-import { caps, clis, type ModelName, models, state } from "./config.ts"
+import { clis, type ModelName, models, state } from "./config.ts"
 import type { Driver, Post, Seat } from "./session.ts"
-import { outlast } from "./sign-in.ts"
+import { Renewal } from "./sign-in.ts"
 import { buildImage, discard, inBox, type Room } from "./trial.ts"
 import { hash } from "./workspace.ts"
 import { LiveWorld } from "./world.ts"
@@ -68,24 +68,21 @@ export function mounts(
   }
 }
 
-/** One at a time for each CLI, so that trials which start together share a renewal. */
-const renewals = new Map<Driver, Promise<unknown>>()
-/** Sees that a sign-in will outlive a trial, and renews it here: a box that did could sign its owner out. */
-export function signedIn(model: ModelName, minutes = caps.minutes.trial + 5) {
+/** Only the host renews a sign-in. A box that did could sign its owner out. */
+const renewals = new Map<Driver, Renewal>()
+export function renewal(model: ModelName) {
   const driver = driverOf(model)
-  const signIn = {
-    ...driver.renewal,
-    file: join(homedir(), driver.signIn),
-    ends: driver.ends,
-    program: programOf(model),
+  let current = renewals.get(driver)
+  if (!current) {
+    current = new Renewal({
+      ...driver.renewal,
+      file: join(homedir(), driver.signIn),
+      ends: driver.ends,
+      program: programOf(model),
+    })
+    renewals.set(driver, current)
   }
-  const before = renewals.get(driver) ?? Promise.resolve()
-  const done = before.then(() => outlast(signIn, minutes))
-  renewals.set(
-    driver,
-    done.catch(() => undefined),
-  )
-  return done
+  return current
 }
 
 const tokens = new Set<string>()
@@ -102,7 +99,7 @@ export const secrets = () => [...tokens]
 let image: Promise<string> | undefined
 /** One answer from a model at low effort, with no files or tools. Like a turn, it throws `Limited` at a usage limit. */
 export async function ask(model: ModelName, prompt: string): Promise<string> {
-  await signedIn(model, 5)
+  await renewal(model).outlast(5)
   image ??= buildImage()
   const open = inBox(await image, "agent-eval=ask", mounts(model))
   // A socket's path is cut at 107 bytes, so this one is short.

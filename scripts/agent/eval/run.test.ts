@@ -52,7 +52,7 @@ vi.mock(import("./catalogue.ts"), () => {
     behaviour: "",
     group: "guidance",
     rule: "",
-    cases: { one: about, two: about },
+    cases: { one: about, two: { ...about, size: "L" } },
   }
   const found = { behaviour: "sorting", folder: "sorting", scenario }
   return {
@@ -219,6 +219,56 @@ describe("a run", () => {
     await carryOut(run, folder, second)
     expect(sat(second)).toBe(12 - done)
     expect(kept("outcome.json")).toHaveLength(12)
+  })
+
+  it("lets both workers pass deferred long Neon trials without counting or losing them", async () => {
+    const mixed: Run = {
+      ...run,
+      arms: run.arms.map((arm) => ({
+        ...arm,
+        model: arm.name === "a" ? "neon" : "opus",
+      })),
+      batches: [
+        { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 2 },
+        { arms: ["b", "a"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+      ],
+    }
+    const ready = Date.now() + 2 * MINUTE
+    const sit = sitter()
+    const deferred: Sit = (arm, scenario, patches) => {
+      if (scenario.size === "L" && Date.now() < ready)
+        return Promise.resolve({ retryAt: Date.now() + MINUTE })
+      return sit(arm, scenario, patches)
+    }
+    await carryOut(mixed, folder, deferred)
+    expect(attempts().map(({ case: name }) => name)).toEqual([
+      "one",
+      "one",
+      "two",
+      "two",
+    ])
+    expect(
+      attempts()
+        .slice(0, 2)
+        .every(({ ended }) => Date.parse(ended) < ready),
+    ).toBe(true)
+    expect(attempts().map(trialFolder).sort()).toEqual(
+      order(mixed).map(trialFolder).sort(),
+    )
+    expect(sat(sit)).toBe(4)
+  })
+
+  it("waits for sign-in before all guide checks finish without using up attempts", async () => {
+    const sit = sitter()
+    const start = Date.now()
+    for (let n = 1; n <= 4; n++)
+      sit.mockResolvedValueOnce({ retryAt: start + n * MINUTE })
+    await carryOut(run, folder, sit)
+    expect(sit.mock.calls.slice(0, 6).every(([, , patches]) => !patches)).toBe(
+      true,
+    )
+    expect(sat(sit)).toBe(12)
+    expect(Date.now()).toBe(start + 4 * MINUTE)
   })
 
   it("tries a broken trial three times, and then goes on without it", async () => {

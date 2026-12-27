@@ -244,6 +244,6 @@ export const agy: Driver = {
   signIn: ".gemini/antigravity-cli/antigravity-oauth-token",
   ends: ({ token }: { token: { expiry: string } }) => Date.parse(token.expiry),
   // It has to sign in to list its models, and asks none of them.
-  renewal: { env: ENV, args: ["models"] },
+  renewal: { env: ENV, args: ["models"], earlyMinutes: 4 },
   sit: (post) => new Antigravity(post),
 }

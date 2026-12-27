@@ -41,9 +41,11 @@ and $0.50 at list price. Nine in ten take under three minutes and $1.
 
 The estimate pools past attempts across all models and sizes. It omits sign-in and quota waits.
 Before starting a trial the host needs a sign-in valid for its entire time limit plus five minutes.
-A CLI that renews only near expiry can leave workers waiting for up to 25 minutes for an ordinary
-case or 50 for a long one. If both workers take cases on that provider, the whole queue waits.
-Keep the run intact during renewal. `--resume` requires the original pins.
+After all arms have loaded their guides, workers take the first eligible trial in seeded order.
+A long Neon case that needs 50 minutes can wait while a shorter one needing 25 minutes or an
+Opus case runs. Deferred cases keep their priority and cost no attempts. If nothing fits,
+workers recheck the host sign-in at least once a minute while idle. Keep the run intact during
+renewal. `--resume` requires the original pins.
 
 It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Private recordings and diagnostics stay in owner-only run folders under
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
@@ -211,7 +213,10 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
-- Its sign-in lasts an hour. A trial needs its time cap plus five minutes left on that sign-in.
+- Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
+  pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
+  the last four minutes when a worker is available. The CLI decides when to refresh.
+  After expiry, three unsuccessful calls stop the run with a request to sign in again.
 
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.
 

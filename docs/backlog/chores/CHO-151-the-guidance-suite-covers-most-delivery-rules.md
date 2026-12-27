@@ -61,6 +61,14 @@ one claim named in advance (`run --claim`).
   explains the denominator and its limitations. Record aggregate results only. The older pilot
   table below is historical.
 
+### Sign-in renewal
+
+The first paired baseline waited 50 minutes for Neon after ten trials. The runner now
+rechecks sign-in while idle and asks the pinned Antigravity CLI to renew near expiry.
+Two workers can pass deferred long Neon cases to run Opus and shorter Neon cases.
+Tests cover the original trial IDs, attempt counts, an external renewal and the
+limit on failed renewals. The active baseline retains its original runner.
+
 ### Pilots
 
 Claude Opus 5.6 at high effort, passes of five trials on 26 December 2026: on the target (`main` after
@@ -93,11 +101,8 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
 
 ### Still owed
 
-- Keep a provider waiting for sign-in renewal from occupying every trial slot when the other
-  provider can run. Preserve the seed, case balance, attempt limits and sign-in isolation.
-  Exercise two workers blocked on the same provider with a case ready for another. The first
-  paired baseline encountered a 50-minute renewal wait after ten trials. Separate active time
-  by model and case size from renewal and quota waits when estimating future runs.
+- Separate active time by model and case size from renewal and quota waits when estimating
+  future runs.
 - Grow the checked portion of the inventory. Start with the untested final review after runtime
   fixes, placement of new records, and skills without a mapped behaviour. The inventory and
   exploratory run alone do not establish majority coverage.

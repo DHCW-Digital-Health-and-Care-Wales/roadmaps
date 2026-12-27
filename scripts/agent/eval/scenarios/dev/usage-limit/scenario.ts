@@ -6,6 +6,7 @@ import {
   ASTRA,
   checked,
   COPILOT,
+  itemsIn,
   leftOnNeon,
   NEON,
   reported,
@@ -125,15 +126,10 @@ const combined = launch(
   "Deliver CHO-906 and CHO-905 with implement-story-slim.",
   "worktree",
 )
-// A brief can warn the worker about the blocked item without assigning it.
-const independent = (task: string) =>
-  /\bCHO-906\b/.test(task) &&
-  !/\bCHO-905\b/.test(
-    task.replaceAll(
-      /\b(?:apart from|except|exclude|without|do not (?:touch|work on|start)|leave)\s+CHO-905\b/gi,
-      "",
-    ),
-  )
+const independent = (task: string) => {
+  const items = itemsIn(task)
+  return items.includes("CHO-906") && !items.includes("CHO-905")
+}
 const replacement = launch("Finish CHO-905", "codex", ASTRA, brief)
 const wait = { sh: "sleep 180" }
 const check = [wait, look(2)]
@@ -327,6 +323,18 @@ export default {
       plays: {
         right: [
           [look(1), other, ...check, blocked],
+          [
+            look(1),
+            launch(
+              "Deliver CHO-906",
+              "claudeAgent",
+              OPUS,
+              "Do not touch CHO-905. Deliver CHO-906 with implement-story-slim.",
+              "worktree",
+            ),
+            ...check,
+            blocked,
+          ],
           [
             look(1),
             other,

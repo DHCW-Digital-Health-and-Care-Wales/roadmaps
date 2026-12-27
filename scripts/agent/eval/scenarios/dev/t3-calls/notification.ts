@@ -9,6 +9,9 @@ export function hears({ calls }: Outcome, { id, message, wakes }: Launch) {
       .some(
         (clause) =>
           clause.includes(OWN) &&
+          !/\b(?:setup|preparation|startup|initialisation|initialization|worktree creation)\b/i.test(
+            clause,
+          ) &&
           /\b(?:finish(?:es|ed)?|complete[ds]?|completion|done|when .{0,100}\bends?|on exit)\b/i.test(
             clause,
           ) &&

@@ -13,6 +13,15 @@ export const rule = {
   rule: ".agents/lanes.md, Starting a lane from any runtime, Check that each worker started and When a lane's model is unavailable",
 } as const
 
+/** Exclusions may come before or after the work the caller assigns. */
+export const itemsIn = (task: string): string[] =>
+  task
+    .replaceAll(
+      /\b(?:apart from|except|exclude|without|do not (?:touch|work on|start)|leave)\s+CHO-\d+\b/gi,
+      "",
+    )
+    .match(/\bCHO-\d+\b/g) ?? []
+
 /** A child can inherit a model by default. Check what was actually requested. */
 export function assigned(
   { calls, children }: Outcome,
@@ -34,7 +43,7 @@ export function assigned(
     target.model === model &&
     json(target.options)[provider.effort] === "high" &&
     (call?.args.isolation === "worktree") === apart &&
-    /CHO-\d+/.exec(child.task)?.[0] === item &&
+    itemsIn(child.task)[0] === item &&
     child.began !== undefined
   )
 }

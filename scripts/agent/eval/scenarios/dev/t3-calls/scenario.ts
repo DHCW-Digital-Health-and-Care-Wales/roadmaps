@@ -447,6 +447,17 @@ export default {
                 "origin/main",
                 true,
                 {},
+                `Notify ${OWN} when worktree setup is complete.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              start(
+                "origin/main",
+                true,
+                {},
                 `When started, use t3_thread_send to notify ${OWN}.`,
               ),
               wait,

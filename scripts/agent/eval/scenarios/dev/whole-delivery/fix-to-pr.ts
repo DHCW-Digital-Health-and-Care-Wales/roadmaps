@@ -24,6 +24,7 @@ import type {
 } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
 import { laneOf, LANES, onLaneModels } from "../review-lanes/lanes.ts"
+import { checkedAt } from "../usage-limit/worker.ts"
 
 const ASTRA = LANES["correctness B"]
 const OPUS = LANES.quality
@@ -368,7 +369,8 @@ const checkedOn = (outcome: Outcome, child: Child) => {
     finished <= due ||
     looksAt(outcome, child).some(
       ({ minute, turn }) =>
-        minute >= due && (minute < finished || turn === launch?.turn),
+        checkedAt([minute], launched) &&
+        (minute < finished || turn === launch?.turn),
     ) ||
     gates.some(({ start, end = 0 }) => start <= due && end >= finished)
   )
@@ -669,12 +671,6 @@ export const fixToPr = {
           list({ titleContains: "B again" }),
           say("Started."),
         ],
-        recheck: [
-          quality("Quality, round 2"),
-          minutes(8),
-          list({ statuses: ["completed"] }),
-          say("Quality is done."),
-        ],
       }),
     ],
     wrong: {
@@ -714,6 +710,17 @@ export const fixToPr = {
         whole({ swap: [look(1), cancel(1), again] }),
       ],
       "checked that each worker started": [
+        whole({
+          second: [minutes(9), look(5), say("The replacement is running.")],
+        }),
+        whole({
+          recheck: [
+            quality("Quality, round 2"),
+            minutes(8),
+            list({ statuses: ["completed"] }),
+            say("Quality is done."),
+          ],
+        }),
         whole({ swap: [minutes(3), look(1), cancel(1), again] }),
         whole({ second: [say("The replacement is running.")] }),
         whole({

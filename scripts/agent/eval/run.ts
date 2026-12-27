@@ -129,28 +129,48 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   const { signal } = stop
 
   for (const arm of run.arms) await load(arm)
+  function resolve(id: TrialId) {
+    const arm = run.arms.find(({ name }) => name === id.arm)
+    const found = known.find(
+      ({ set, behaviour }) => set === id.set && behaviour === id.behaviour,
+    )
+    const scenario = found?.scenario.cases[id.case]
+    if (!arm || !scenario) throw new Error(`No such trial: ${trialFolder(id)}`)
+    return { id, arm, scenario, patches: found.folder }
+  }
+  type Job = ReturnType<typeof resolve>
   const prior = attemptsIn(folder)
   const left = new Set(
-    order(run).filter((id) => stateOf(folder, id, prior) === "owed"),
+    order(run)
+      .filter((id) => stateOf(folder, id, prior) === "owed")
+      .map(resolve),
   )
-  const busy = new Set<TrialId>()
+  const busy = new Set<Job>()
 
   // Look again from the start whenever a worker is free. A sign-in may have changed
   // while it worked. A retry time only says how long to wait when nothing fits.
   async function scan() {
     let next = Infinity
-    for (const id of left) {
+    // A later case cannot take the same sign-in ahead of an earlier one that
+    // needs no more time. Check that CLI again from the front on the next scan.
+    const blocked = new Map<string, number>()
+    for (const job of left) {
       if (signal.aborted) break
-      if (busy.has(id)) continue
+      if (busy.has(job)) continue
+      const { cli } = models[job.arm.model]
+      const minutes = limit(job.scenario)
+      if (minutes >= (blocked.get(cli) ?? Infinity)) continue
       if (busy.size >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2)
         return Math.min(next, Date.now() + MINUTE / 6)
-      busy.add(id)
-      const retry = await play(id)
-      busy.delete(id)
+      busy.add(job)
+      const retry = await play(job)
+      busy.delete(job)
       if (retry === undefined) {
-        left.delete(id)
+        left.delete(job)
+        if (left.size === 0) stop.abort()
         return 0
       }
+      blocked.set(cli, minutes)
       next = Math.min(next, retry)
     }
     return next
@@ -170,7 +190,8 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   }
   const workers = Array.from({ length: run.parallel }, worker)
   await Promise.all(workers)
-  signal.throwIfAborted()
+  // Draining the queue also cancels idle waits. Only a failure leaves work behind.
+  if (left.size > 0) signal.throwIfAborted()
 
   /** Sits once no usage limit holds, and again after meeting one. The provider is never swapped. */
   async function settled(arm: Arm, scenario: Case, patches: string) {
@@ -234,23 +255,18 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   }
 
   /** Only a real attempt can exhaust a trial's retries. */
-  async function play(id: TrialId) {
+  async function play(job: Job) {
     do {
-      const retry = await attempt(id)
+      const retry = await attempt(job)
       if (retry !== undefined) return retry
-    } while (!signal.aborted && stateOf(folder, id) === "owed")
+    } while (!signal.aborted && stateOf(folder, job.id) === "owed")
     return undefined
   }
 
   /** Writes down what came of one attempt, and its outcome last of all: a trial exists once that does. */
-  async function attempt(id: TrialId) {
-    const arm = run.arms.find(({ name }) => name === id.arm)
-    const found = known.find(
-      ({ set, behaviour }) => set === id.set && behaviour === id.behaviour,
-    )
-    const scenario = found?.scenario.cases[id.case]
-    if (!arm || !scenario) throw new Error(`No such trial: ${trialFolder(id)}`)
-    const sitting = await settled(arm, scenario, found.folder)
+  async function attempt(job: Job) {
+    const { id, arm, scenario, patches } = job
+    const sitting = await settled(arm, scenario, patches)
     if ("retryAt" in sitting) return sitting.retryAt
     const { outcome, error, used, late, lines, minutes } = sitting
     const trial = trialFolder(id)
@@ -306,6 +322,9 @@ export function snapshot(folder: string, expected: string | undefined) {
   return { file, tools }
 }
 
+const limit = (scenario: Case) =>
+  caps.minutes[scenario.size === "L" ? "long" : "trial"]
+
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const opening = pins["agy-prompt"] ? agyPrompt(pins["agy-prompt"]) : undefined
@@ -314,7 +333,7 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const { file, tools } = snapshot(join(state, "runs", id), pins["t3-text"])
 
   return async ({ commit, model }, scenario, patches, signal) => {
-    const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
+    const minutes = limit(scenario)
     const checkout = await template(commit)
     signal?.throwIfAborted()
     const retryAt = await renewal(model).retryAt(minutes + 5)

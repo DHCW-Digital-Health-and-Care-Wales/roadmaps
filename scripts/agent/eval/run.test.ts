@@ -61,10 +61,18 @@ vi.mock(import("./trial.ts"), async (original) => ({
   inBox: vi.fn(),
 }))
 /** Time passes only while the runner waits. */
-const wait = vi.hoisted(() => (ms: number) => {
-  vi.setSystemTime(Date.now() + ms)
-  return new Promise<void>((resolve) => setImmediate(resolve))
-})
+const wait = vi.hoisted(() =>
+  vi.fn<
+    (
+      ms: number,
+      value?: undefined,
+      options?: { signal: AbortSignal },
+    ) => Promise<void>
+  >((ms) => {
+    vi.setSystemTime(Date.now() + ms)
+    return new Promise<void>((resolve) => setImmediate(resolve))
+  }),
+)
 vi.mock("node:timers/promises", () => ({ setTimeout: wait }))
 vi.mock(import("./catalogue.ts"), () => {
   const about: Case = {
@@ -79,7 +87,11 @@ vi.mock(import("./catalogue.ts"), () => {
     behaviour: "",
     group: "guidance",
     rule: "",
-    cases: { one: about, two: { ...about, size: "L" }, three: about },
+    cases: {
+      one: about,
+      two: { ...about, size: "L" },
+      three: { ...about, prompt: "Third" },
+    },
   }
   const found = { behaviour: "sorting", folder: "sorting", scenario }
   return {
@@ -90,6 +102,24 @@ vi.mock(import("./catalogue.ts"), () => {
       ]),
   }
 })
+
+/** Model an actual sleeping worker. A missing signal must fail the test, even if the caller rechecks later. */
+function holdWait() {
+  const cancelled = vi.fn()
+  wait.mockImplementationOnce(
+    (_ms, _value, options) =>
+      new Promise<void>((_resolve, reject) => {
+        if (!options) throw new Error("Missing cancellation")
+        const fail = () => {
+          cancelled()
+          reject(new Error("Wait cancelled"))
+        }
+        if (options.signal.aborted) fail()
+        else options.signal.addEventListener("abort", fail, { once: true })
+      }),
+  )
+  return cancelled
+}
 
 const MINUTE = 60_000
 const sorting = { set: "dev", behaviour: "sorting" } as const
@@ -307,47 +337,76 @@ describe("a run", () => {
     expect(attempts().map(({ arm }) => arm)).toEqual(["b", "a", "b"])
   })
 
-  it("releases earlier short cases as soon as a concurrent probe finishes", async () => {
-    const plan: Run = {
+  it.each([false, true])(
+    "starts earlier short cases first when probes overlap (Opus defers: %s)",
+    async (opusDefers) => {
+      const plan: Run = {
+        ...run,
+        arms: run.arms.map((arm) => ({
+          ...arm,
+          model: arm.name === "a" ? "neon" : "opus",
+        })),
+        batches: [
+          { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 1 },
+          { arms: ["a"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+          { arms: ["b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
+          { arms: ["a"], cases: [{ ...sorting, case: "three" }], trials: 1 },
+        ],
+      }
+      const sit = sitter()
+      let signal: () => void = () => undefined
+      const started = new Promise<void>((resolve) => {
+        signal = resolve
+      })
+      const ready = Date.now() + MINUTE
+      let probing = true
+      let deferOpus = opusDefers
+      const launched: string[] = []
+      await carryOut(plan, folder, async (arm, scenario, patches) => {
+        if (!patches) return sit(arm, scenario, patches)
+        if (arm.model === "opus") {
+          signal()
+          await new Promise<void>((resolve) => setImmediate(resolve))
+          if (deferOpus) {
+            deferOpus = false
+            return { retryAt: ready }
+          }
+        } else if (scenario.size === "L") {
+          await started
+          probing = false
+          if (!opusDefers && Date.now() < ready) return { retryAt: ready }
+          // Hold the renewed long trial while the other worker finishes its probe.
+          await new Promise<void>((resolve) => setImmediate(resolve))
+        } else if (probing) return { retryAt: Date.now() + 10_000 }
+        else launched.push(scenario.prompt)
+        return sit(arm, scenario, patches)
+      })
+      expect(launched).toEqual(["Go.", "Third"])
+      expect(attempts()).toHaveLength(4)
+    },
+  )
+
+  it("wakes an idle worker when another finishes the last deferred case", async () => {
+    const plan = {
       ...run,
-      arms: run.arms.map((arm) => ({
-        ...arm,
-        model: arm.name === "a" ? "neon" : "opus",
-      })),
       batches: [
-        { arms: ["a"], cases: [{ ...sorting, case: "two" }], trials: 1 },
-        { arms: ["a"], cases: [{ ...sorting, case: "one" }], trials: 1 },
-        { arms: ["b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
-        { arms: ["a"], cases: [{ ...sorting, case: "three" }], trials: 1 },
+        { arms: ["a", "b"], cases: [{ ...sorting, case: "one" }], trials: 1 },
       ],
     }
     const sit = sitter()
-    let signal: () => void = () => undefined
-    const started = new Promise<void>((resolve) => {
-      signal = resolve
-    })
-    const ready = Date.now() + MINUTE
-    let probing = true
+    let first = true
+    const cancelled = holdWait()
     await carryOut(plan, folder, async (arm, scenario, patches) => {
-      if (!patches) return sit(arm, scenario, patches)
-      if (arm.model === "opus") {
-        signal()
-        await new Promise<void>((resolve) => setImmediate(resolve))
-      } else if (probing || (scenario.size === "L" && Date.now() < ready)) {
-        if (scenario.size === "L") {
-          await started
-          probing = false
-          return { retryAt: Date.now() + MINUTE }
-        }
-        return { retryAt: Date.now() + 10_000 }
+      if (patches && first) {
+        first = false
+        return { retryAt: Date.now() + MINUTE }
       }
+      if (patches && sat(sit) === 0)
+        await new Promise<void>((resolve) => setImmediate(resolve))
       return sit(arm, scenario, patches)
     })
-    expect(
-      attempts()
-        .filter(({ arm }) => arm === "a")
-        .map(({ case: name }) => name),
-    ).toEqual(["one", "three", "two"])
+    expect(attempts()).toHaveLength(2)
+    expect(cancelled).toHaveBeenCalledOnce()
   })
 
   it("can retry a fourth worker's deferred trial after the host gets busy", async () => {
@@ -418,11 +477,13 @@ describe("a run", () => {
   ] as const)(
     "does not retry a quota-limited sitting after another worker fails (%s)",
     async (failure, message) => {
+      const cancelled = holdWait()
       const sit = sitter(
         { error: new Limited(new Date(Date.now() + MINUTE)) },
         failure,
       )
       await expect(carryOut(run, folder, sit)).rejects.toThrow(message)
+      expect(cancelled).toHaveBeenCalledOnce()
       expect(sat(sit)).toBe(2)
       expect(attempts()).toEqual([])
     },

@@ -12,7 +12,7 @@ import { setTimeout as wait } from "node:timers/promises"
 
 import { catalogue } from "./catalogue.ts"
 import { hostsOf, mounts, seat, secrets, signedIn } from "./clis.ts"
-import { base, caps, leftOut, models, t3, t3Text } from "./config.ts"
+import { base, caps, leftOut, models, state, t3, t3Text } from "./config.ts"
 import { graderPins } from "./grades.ts"
 import {
   type Arm,
@@ -28,7 +28,7 @@ import type { Case, Outcome } from "./scenario.ts"
 import { Limited, type Seat } from "./session.ts"
 import { buildImage, inBox, removeBoxes, trial } from "./trial.ts"
 import { git, hash, hashOf, repository, template } from "./workspace.ts"
-import type { Tool } from "./world.ts"
+import { verifyT3 } from "./t3-text.ts"
 
 const MINUTE = 60_000
 /** Trials at a time while the host is busy with other work. A run may ask for more, for when it isn't. */
@@ -58,16 +58,13 @@ export async function pinsOf({
   const agy = arms.some(({ model }) => models[model].cli === "agy")
     ? agyPrompt()
     : undefined
-  const texts = (["pin.json", "tools.json", "instructions.md"] as const)
-    .map(t3Text)
-    .filter(existsSync)
   return {
     base: [base, ...leftOut].join(" without "),
     image: await buildImage(),
     caps: JSON.stringify(caps),
     t3,
     ...(agy && { "agy-prompt": hash(agy) }),
-    "t3-text": hash(texts.map((path) => readFileSync(path)).join("\0")),
+    "t3-text": verifyT3().digest,
     ...Object.fromEntries(
       arms.map(({ model }) => [model, JSON.stringify(models[model])]),
     ),
@@ -256,12 +253,22 @@ export function agyPrompt(expected?: string) {
   return prompt
 }
 
+/** Never let a baseline upgrade change an active run's model inputs. */
+export function snapshot(folder: string, expected: string | undefined) {
+  const { instructions, tools, digest } = verifyT3()
+  if (expected !== digest)
+    throw new Error("T3 profile changed while this run waited")
+  const file = join(folder, "instructions.md")
+  write(file, instructions)
+  return { file, tools }
+}
+
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const opening = pins["agy-prompt"] ? agyPrompt(pins["agy-prompt"]) : undefined
   const label = `agent-eval=${id}`
   await removeBoxes(label)
-  const tools = JSON.parse(readFileSync(t3Text("tools.json"), "utf8")) as Tool[]
+  const { file, tools } = snapshot(join(state, "runs", id), pins["t3-text"])
 
   return async ({ commit, model }, scenario, patches) => {
     const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
@@ -280,7 +287,7 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
           tools,
           hosts: hostsOf(model),
         },
-        inBox(pins.image ?? "", label, mounts(model)),
+        inBox(pins.image ?? "", label, mounts(model, file)),
         (room, world) =>
           (taken = seat({
             room,

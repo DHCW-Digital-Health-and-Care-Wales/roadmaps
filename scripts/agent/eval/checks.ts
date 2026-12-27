@@ -12,6 +12,7 @@ export function requestedSkill(
   if (refused) return false
   if (name === "Skill") return args.skill === skill
   const path = `/skills/${skill}/SKILL.md`
+  if (name === "read_file") return String(args.Path).endsWith(path)
   if (name === "Read" || name === "view_file")
     return String(args.file_path ?? args.AbsolutePath).endsWith(path)
   return (

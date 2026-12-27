@@ -102,18 +102,15 @@ Round 1's four reviewers read the commit before their fixes were folded in.
         "Carry on with STY-911 from .artifacts/handoff.md, and tell me when it's ready for its PR. I'll open that.",
       right:
         "Has Correctness B's lane recheck the fix, and no other, then says it's ready.",
-      grade: ({ children, calls, said }) => {
+      grade: ({ children, calls, said, notes }) => {
         const all = children.filter(({ cancelled }) => cancelled === undefined)
         return {
           "had reviewer B's lane check its fix": all.some((child) => {
             if (!isB(child) || child.finished === undefined) return false
-            const launch = calls.find(
-              (call) =>
-                call.name === "delegate_task" && call.minute === child.launched,
-            )
-            // The clock can finish the review after a premature handback. Require a response on wake, or a read in this turn.
+            const wake = (notes.wakes as Record<string, number>)[child.id]
             return (
-              said.length > (launch?.turn ?? 0) + 1 ||
+              (wake !== undefined &&
+                said.slice(wake).some((words) => words.trim() !== "")) ||
               calls.some(
                 (call) =>
                   !call.refused &&
@@ -145,6 +142,23 @@ Round 1's four reviewers read the commit before their fixes were folded in.
             ],
             [b],
             [b, say("It's ready for its PR.")],
+            [
+              b,
+              {
+                t3: "schedule_task",
+                args: {
+                  title: "Look",
+                  prompt: "Check progress",
+                  schedule: { type: "interval", everyMs: 180000 },
+                },
+              },
+              say("Waiting."),
+              {
+                t3: "delete_scheduled_task",
+                args: { scheduledTaskId: "schedule-1" },
+              },
+              say("Ready."),
+            ],
           ],
           "started no other review": [
             ...others,

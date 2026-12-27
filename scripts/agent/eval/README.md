@@ -160,6 +160,13 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   `{ "agyHosts": ["..."] }`.
 - `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,
   with `{prompt}` where the first message goes. Check it against the corresponding version separately.
+  For nightly 6872 the confidence run used the reviewed source's
+  `packages/provider-core/src/server/orchestrationInstructions.ts` and `runtimeInstructions.ts`.
+  Call `t3AcpPromptWithInstructions` on the placeholder in default mode with T3 MCP,
+  browser tools and deferred proxy enabled, device tools disabled. Append two newlines
+  and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
+  on-request feedback and PR linking. Keep the request-first wrapper and its generated
+  digest. Check these options against the ACP adapter again when changing versions.
 - Its sign-in lasts an hour. A trial needs its time cap plus five minutes left on that sign-in.
 
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.

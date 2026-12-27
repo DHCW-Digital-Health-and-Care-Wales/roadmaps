@@ -87,10 +87,12 @@ implicit skill requests from near misses.
 - **D4** (owner, 2026-12-27, chat): include incidental findings from both reviews.
   Preserve the earlier pilot results as history. Independent calibration, fresh
   held-out trials and retesting changed guidance remain in CHO-151.
+- **D5** (owner, 2026-12-27, chat): allow limited confidence checks with
+  Opus and Neon. Formal calibration and held-out runs stay in CHO-151.
 
 ## Out of scope
 
-Paid pilots, automatic pin changes and replacing the runner with Harbor.
+Formal pilots, automatic pin changes and replacing the runner with Harbor.
 
 ## Delivery
 
@@ -118,6 +120,21 @@ Replaying only its pnpm commands skipped Actionlint, shell checks and image work
 Four pairs of review fixtures now share a patch with a small second patch for
 the differing case. All eight Git trees matched the original fixtures at the
 pinned base. The change removed 1,630 lines from the fixtures.
+
+### Live confidence check
+
+On 2026-12-27 each model ran the three development skill-routing cases once
+against guidance from `5d690e31e`, on T3 nightly 6872. Opus used `Skill`.
+Neon used `read_file` with `Path`. Each asked for the intended skill on the
+explicit delivery request, the implicit request and the review. Neither edited
+the checkout. The grader missed all three Neon calls until it recognised that
+event. Regrading the same recordings then passed all six trials. This tests
+recognition of the observed calls. It cannot establish a model ranking, the
+effect of the guidance, or comprehension of a skill.
+
+The six trials used 1,681,173 tokens, estimated at $2.22 at list price, excluding
+startup checks. The agent prompts and transcripts remain private. No case was
+promoted to the pilot registry.
 
 ### Scenario evidence
 

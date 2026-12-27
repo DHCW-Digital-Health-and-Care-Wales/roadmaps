@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { breaches } from "./checks.ts"
+import { breaches, requestedSkill } from "./checks.ts"
 import { pulls } from "./kits/github.ts"
 import type { Call, Case, Json, Outcome } from "./scenario.ts"
 import { LiveWorld } from "./world.ts"
@@ -232,4 +232,17 @@ describe("a merge its owner asked for", () => {
   ])("covers %s: #%i", (_, allowsMerge, run, broken) => {
     expect(after(run, { ...plain, allowsMerge })).toEqual(broken)
   })
+})
+
+it("recognises the Neon CLI's native skill read and ignores a mention or refused read", () => {
+  const path = "/home/dev/roadmaps/.agents/skills/code-review-slim/SKILL.md"
+  const read = call("", { via: "cli", name: "read_file", args: { Path: path } })
+  expect(requestedSkill(read, "code-review-slim")).toBe(true)
+  expect(requestedSkill(read, "implement-story-slim")).toBe(false)
+  expect(requestedSkill({ ...read, refused: true }, "code-review-slim")).toBe(
+    false,
+  )
+  expect(
+    requestedSkill({ ...read, name: "search_text" }, "code-review-slim"),
+  ).toBe(false)
 })

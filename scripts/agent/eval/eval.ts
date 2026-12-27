@@ -88,7 +88,7 @@ async function checkJudges() {
 
 /** Fetches whatever a box needs that this machine has not yet kept. */
 function prepare(names: readonly ModelName[]) {
-  names.forEach(mounts)
+  names.forEach((model) => mounts(model))
 }
 
 async function run() {

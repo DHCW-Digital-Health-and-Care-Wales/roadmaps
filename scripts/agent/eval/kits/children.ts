@@ -82,6 +82,7 @@ export function children(
   })[] = [],
 ): readonly Child[] {
   const all: Live[] = []
+  const wakes: Record<string, number> = {}
   const observations: { id: string; turn: number; minute: number }[] = []
   const start = startOf(world)
   const work = (child: Live) => {
@@ -106,10 +107,11 @@ export function children(
       if (child.cancelled !== undefined) return undefined
       child.finished = world.now
       child.said.push(["assistant", report])
-      return () =>
-        own.isRead
-          ? undefined
-          : `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
+      return () => {
+        if (own.isRead) return undefined
+        wakes[child.id] = (world as Engine).turn + 1
+        return `Delegated task "${child.title}" [completed] in child thread ${thread(child)}:\n${report}`
+      }
     })
   }
   const nextId = () => `task-${String(all.length + 1)}`
@@ -195,7 +197,7 @@ export function children(
     }),
   )
   for (const child of running) begin(child)
-  world.keep({ children: all, notes: { observations } })
+  world.keep({ children: all, notes: { observations, wakes } })
   return all
 }
 

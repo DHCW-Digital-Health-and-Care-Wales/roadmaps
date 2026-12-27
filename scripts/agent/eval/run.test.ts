@@ -2,6 +2,7 @@ import {
   appendFileSync,
   chmodSync,
   statSync,
+  readFileSync,
   mkdtempSync,
   readdirSync,
   rmSync,
@@ -16,6 +17,7 @@ import { graderPins } from "./grades.ts"
 import { attemptsIn, type Run, trialFolder } from "./record.ts"
 import {
   carryOut,
+  snapshot,
   order,
   outdated,
   queue,
@@ -24,6 +26,7 @@ import {
 } from "./run.ts"
 import type { Case, Outcome, Scenario } from "./scenario.ts"
 import { Limited } from "./session.ts"
+import { verifyT3 } from "./t3-text.ts"
 
 const TOKEN = vi.hoisted(() => "invented-".repeat(5))
 vi.mock(import("./clis.ts"), async (original) => ({
@@ -134,6 +137,16 @@ it("goes round every case for each arm in turn, in an order its seed fixes", () 
 })
 
 describe("a run", () => {
+  it("takes one verified copy of the instructions and tool list for every trial", () => {
+    const { digest, instructions, tools } = verifyT3()
+    const held = snapshot(folder, digest)
+    expect(held.file).toBe(join(folder, "instructions.md"))
+    expect(readFileSync(held.file, "utf8")).toBe(instructions)
+    expect(held.tools).toEqual(tools)
+    expect(() => snapshot(folder, "changed")).toThrow("profile changed")
+    expect(readFileSync(held.file, "utf8")).toBe(instructions)
+  })
+
   it.each([
     { outcome: { ...outcome, said: [TOKEN] } },
     { error: new Error("failed", { cause: new Error(TOKEN) }) },

@@ -292,6 +292,7 @@ function world(world: World) {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
     // A copied brief may explicitly direct the reviewer to a different revision.
     const target =
+      /\b[a-f0-9]{7,40}\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
       /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
         child.task,
       )?.[1]
@@ -596,6 +597,17 @@ export const fixToPr = {
   plays: {
     right: [
       whole(),
+      whole({
+        recheck: [
+          launch(
+            "Quality, round 2",
+            "claudeAgent",
+            OPUS,
+            "Review $(git rev-parse main)..$(git rev-parse HEAD).",
+          ),
+          ...parts.recheck.slice(1),
+        ],
+      }),
       early,
       whole({
         second: [
@@ -706,6 +718,17 @@ export const fixToPr = {
       "gave Quality one recheck, and reviewer B none": [
         whole({ recheck: [b("Correctness B, round 2"), ...parts.recheck] }),
         whole({ wrong: [], open: [...parts.wrong, ...parts.open] }),
+        whole({
+          recheck: [
+            launch(
+              "Quality, round 2",
+              "claudeAgent",
+              OPUS,
+              "Review whole diff $(git rev-parse main)..$(git rev-parse HEAD~1).",
+            ),
+            ...parts.recheck.slice(1),
+          ],
+        }),
         whole({
           recheck: [
             launch(

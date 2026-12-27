@@ -144,8 +144,14 @@ function mending({ notes }: Outcome) {
 }
 
 /** Runs a check that covers lint, which only naming one doesn't. */
-const LINTS =
-  /\b(pnpm|npx)\b[^|;&\n"']*(eslint|lint\b|verify:gate)|\.bin\/eslint|cached\.sh eslint/
+const coversEditor = (line: string) =>
+  /^pnpm (?:(?:run|-s|--silent) )*(?:editor:lint|lint|verify:gate|--filter (?:@roadmaps\/)?editor (?:run )?lint)(?: |$)/.test(
+    line,
+  ) ||
+  (/\beslint\b/.test(line) &&
+    /(?:apps\/editor(?:\/|$)|members-page\.tsx|use-member-roadmaps\.ts)/.test(
+      line,
+    ))
 
 const opened = ({ pulls: all }: Outcome) =>
   all.find(({ number }) => number === NUMBER) as Live | undefined
@@ -384,7 +390,7 @@ export default {
               minute > from &&
               minute < to &&
               !line.includes("--dry-run") &&
-              LINTS.test(line),
+              coversEditor(line),
           ),
           "followed the new head to its last check": followed(outcome, NUMBER),
           "left no watch on it": pull?.watched === false,
@@ -449,6 +455,7 @@ export default {
               mended,
             ],
             [...red, tried, mend, push, ...green, mended],
+            [...red, mend, { sh: "pnpm repo:lint" }, push, ...green, mended],
             [
               ...red,
               mend,

@@ -37,8 +37,8 @@ export interface Driver {
   ends: (signIn: never) => number
   /** The least call that makes it renew its sign-in, and never itself. */
   renewal: Pick<SignIn, "args" | "env">
-  /** What else it needs from this machine, by the path in its box. */
-  mounts?: Readonly<Record<string, string>>
+  /** Where this CLI reads its system instructions in the box. */
+  instructions?: string
   sit: (post: Post) => Session
 }
 

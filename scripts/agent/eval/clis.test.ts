@@ -62,7 +62,6 @@ beforeAll(() => {
   mkdirSync(t3)
   writeFileSync(`${t3}/instructions.md`, "Be brief.")
   writeFileSync(`${t3}/agy.md`, "Be brief.\n{prompt}")
-  writeFileSync(`${t3}/tools.json`, JSON.stringify([task_status]))
   return () => {
     rmSync(t3, { recursive: true })
   }
@@ -148,7 +147,7 @@ function recorder(
   url: string,
   file: string,
 ): Stage {
-  const held = mounts(model)
+  const held = mounts(model, join(t3, "instructions.md"))
   const lines: string[] = []
   // Antigravity lists every tool it could ever have.
   const keys = KEPT.filter((key) => key !== "tools" || model === "opus")

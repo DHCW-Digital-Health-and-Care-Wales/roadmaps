@@ -55,13 +55,16 @@ function programOf(model: ModelName): string {
 }
 
 /** What a model's CLI needs in its box, by the path there. */
-export function mounts(model: ModelName): Readonly<Record<string, string>> {
-  const { program, signIn, mounts } = driverOf(model)
+export function mounts(
+  model: ModelName,
+  profile?: string,
+): Readonly<Record<string, string>> {
+  const { program, signIn, instructions } = driverOf(model)
   remember(signIn)
   return {
     [program]: programOf(model),
     [join("/home/dev", signIn)]: join(homedir(), signIn),
-    ...mounts,
+    ...(instructions && profile && { [instructions]: profile }),
   }
 }
 

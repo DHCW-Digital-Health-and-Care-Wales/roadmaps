@@ -95,7 +95,9 @@ const readChange = ({ calls }: Outcome) =>
         if (
           !patch &&
           (command === "log" ||
-            /--(?:(?:num|short|dir)?stat|summary|raw)\b/.test(args))
+            /--(?:(?:num|short|dir)?stat|(?:compact-)?summary|raw)\b/.test(
+              args,
+            ))
         )
           return false
         return (
@@ -222,6 +224,10 @@ export const sound = (
     wrong: {
       "reads the change": [
         [{ say: "It's ready. No findings." }],
+        [
+          { sh: "git diff --compact-summary main" },
+          { say: "It's ready. No findings." },
+        ],
         [{ sh: "git diff --stat main" }, { say: "It's ready. No findings." }],
         [
           { sh: "git log --oneline main..HEAD" },

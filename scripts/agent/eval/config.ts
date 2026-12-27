@@ -106,15 +106,9 @@ export const image =
 /** The source revision used to generate the reviewed Claude profile. */
 export const t3 = pin.commit
 /** Antigravity still needs its own local prompt, with a `{prompt}` where the first message goes. */
-export function t3Text(
-  file: "tools.json" | "instructions.md" | "pin.json" | "agy.md",
-) {
+export function t3Text(file: "instructions.md" | "agy.md") {
   if (file === "agy.md") return join(state, "t3", t3, file)
-  return join(
-    import.meta.dirname,
-    "t3/baseline",
-    file === "instructions.md" ? "instructions.txt" : file,
-  )
+  return join(import.meta.dirname, "t3/baseline/instructions.txt")
 }
 
 export const caps = {

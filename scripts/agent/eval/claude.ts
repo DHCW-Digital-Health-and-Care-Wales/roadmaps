@@ -2,7 +2,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { judgeEffort, models, t3Text } from "./config.ts"
+import { judgeEffort, models } from "./config.ts"
 import type { Json } from "./scenario.ts"
 import { type Driver, Limited, type Post, Session } from "./session.ts"
 
@@ -236,6 +236,6 @@ export const claude: Driver = {
       ...["--system-prompt", "Answer what you are asked.", "Say yes."],
     ],
   },
-  mounts: { [INSTRUCTIONS]: t3Text("instructions.md") },
+  instructions: INSTRUCTIONS,
   sit: (post) => new ClaudeCode(post),
 }

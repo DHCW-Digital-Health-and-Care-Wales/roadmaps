@@ -442,12 +442,14 @@ export class LiveWorld implements Engine {
     return false
   }
 
+  advertised: readonly Tool[] = []
   /** Opens the agent's only ways out in `folder`: one socket for T3 and the stand-ins, and one for its model's hosts. */
   async listen(
     folder: string,
     tools: readonly Tool[],
     hosts: readonly string[],
   ) {
+    this.advertised = tools
     // Opened before the agent is there, and never by name again, since it could put a link in its place.
     this.#clockFile = openSync(
       join(folder, "skipped"),

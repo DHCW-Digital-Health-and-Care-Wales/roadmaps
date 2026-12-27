@@ -1,9 +1,8 @@
 /** Antigravity, in one process for the whole trial. */
-import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { judgeEffort, type Model, models, t3Text } from "./config.ts"
+import { judgeEffort, type Model, models } from "./config.ts"
 import type { Json } from "./scenario.ts"
 import { type Driver, Limited, type Post, Session } from "./session.ts"
 import type { LiveWorld, Tool } from "./world.ts"
@@ -195,7 +194,7 @@ function untilReset(reason: string) {
 
 /** T3's tools as Antigravity's sessions reach them: from the shell, by `t3 acp-mcp-call <tool> <JSON, or - to read it>`. */
 function bridge(world: LiveWorld) {
-  const tools = JSON.parse(readFileSync(t3Text("tools.json"), "utf8")) as Tool[]
+  const tools = world.advertised
   world.command(/^t3 acp-mcp-call /, (line, stdin) => {
     const [, name = "", text = ""] =
       /^t3 acp-mcp-call (\S+) ?([^]*)$/.exec(line) ?? []

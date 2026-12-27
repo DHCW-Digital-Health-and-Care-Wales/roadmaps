@@ -24,4 +24,5 @@ export function verifyT3(source = pin, recorded = probes) {
     tools.some(({ name }, index) => name !== supported[index])
   )
     throw new Error("Incomplete T3 baseline. See README.md, Move the pins.")
+  return { instructions, tools, digest: contractSha256 }
 }

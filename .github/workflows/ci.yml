@@ -213,11 +213,10 @@ jobs:
     timeout-minutes: 20
     # Playwright's image holds the Chromium and the system packages of one Playwright
     # version, so the job installs neither and waits on no apt mirror (CHO-029). Pinned by
-    # digest, like the actions. A bump of @playwright/test changes the tag and digest
-    # here and in site-e2e: the check below fails the job, naming the version, when the
-    # image lacks its Chromium, before the build and the tests would fail on it. Find the
-    # digest with:
-    # docker pull mcr.microsoft.com/playwright:v<version>-noble
+    # digest, like the actions. `pnpm repo:sync-pins` carries a bump of @playwright/test
+    # to the tag and digest here and in site-e2e: the check below fails the job, naming
+    # the version, when the image lacks its Chromium, before the build and the tests would
+    # fail on it.
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       # Playwright's guidance for Chromium in a container: share the host's IPC
@@ -242,7 +241,7 @@ jobs:
             const { version } = require('@playwright/test/package.json');
             chromium.launch().then((browser) => browser.close()).catch((error) => {
               console.error(error.message);
-              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + '.');
+              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + ': run pnpm repo:sync-pins.');
               process.exit(1);
             });
           "
@@ -323,7 +322,7 @@ jobs:
             const { version } = require('@playwright/test/package.json');
             chromium.launch().then((browser) => browser.close()).catch((error) => {
               console.error(error.message);
-              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + '.');
+              console.error('::error::Update the Playwright image tag and digest in .github/workflows/ci.yml to v' + version + ': run pnpm repo:sync-pins.');
               process.exit(1);
             });
           "
@@ -503,7 +502,7 @@ jobs:
   # `ROADMAPS_ENV=test` (CHO-070 D1), each on Docker's default bridge with its ports
   # published on 127.0.0.1 alone (apps/api/scripts/api.sh image-smoke, e2e-image;
   # CHO-097). Last, on a pull request or manual run that can change either image, it
-  # scans both with Trivy; a push to main, and the week's newly disclosed findings, are
+  # scans both with Trivy; what merges unscanned, and what is disclosed later, are
   # the dependency audit's (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs
   # when the editor or the API can be affected, the Dockerfiles and lockfiles included, or
   # when a script or scan setting of its own changes.

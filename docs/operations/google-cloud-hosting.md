@@ -2016,7 +2016,9 @@ FAILED`): the object in the config bucket is not the evaluator the bootstrap upl
   secret's versions, revoke the token on GitHub, and tell the owner.
 
 **Step-image bumps**: Dependabot refreshes every Cloud Build step image in
-[`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml).
+[`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml),
+and `pnpm repo:sync-pins` carries each to its steps
+([Dependabot's pull requests](dependency-updates.md#land-dependabots-pull-requests)).
 `policy-check`'s build is loaded by the bootstrap, so a bump to its image reaches it only
 when an operator next applies `infra/bootstrap/` (`STY-119` D31); so does any change to
 `infra/bootstrap/policy-check/` (_Re-apply the bootstrap_).

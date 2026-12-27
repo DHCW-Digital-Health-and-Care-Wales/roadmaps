@@ -1,0 +1,6 @@
+# Remove this exception once actionlint supports queue (rhysd/actionlint#657).
+# build/ci-workflow.test.ts checks the exact concurrency block for this workflow.
+paths:
+  .github/workflows/dependency-audit.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'

@@ -8,10 +8,10 @@ import { ROOT } from "./markdown-helpers.ts"
 
 /**
  * A version or image digest written in two files moves in both together. Dependabot
- * bumps each Dockerfile's directory in its own pull request (.github/dependabot.yml)
- * and leaves alone a RUN line's pnpm, .nvmrc, dev's containers/*.json and ci.yml's container
+ * leaves alone a RUN line's pnpm, .nvmrc, dev's containers/*.json and ci.yml's container
  * image, so a bump that left its twin behind would build, test and ship two versions
- * of one tool. Each test fails naming both files and both values.
+ * of one tool. `pnpm repo:sync-pins` carries the last two. Each test fails naming both
+ * files and both values.
  */
 const DOCKERFILE = "Dockerfile"
 const DEV_TOOLS_DOCKERFILE = "apps/api/dev-tools.Dockerfile"
@@ -131,7 +131,7 @@ describe("the API's database image", () => {
 
       expect(
         dev,
-        `${path} runs ${dev}, ${DATABASE_DOCKERFILE} builds on ${built}: move both together.`,
+        `${path} runs ${dev}, ${DATABASE_DOCKERFILE} builds on ${built}: run pnpm repo:sync-pins.`,
       ).toBe(built)
     },
   )
@@ -170,7 +170,7 @@ describe("ci.yml's Playwright image", () => {
       expect(image).toMatch(PINNED)
       expect(
         /:v([^-@]+)/.exec(image)?.[1],
-        `${CI_WORKFLOW} runs ${image}, ${WORKSPACE} pins @playwright/test ${String(catalogued)}: move both together.`,
+        `${CI_WORKFLOW} runs ${image}, ${WORKSPACE} pins @playwright/test ${String(catalogued)}: run pnpm repo:sync-pins.`,
       ).toBe(catalogued)
     }
   })

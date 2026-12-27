@@ -92,11 +92,12 @@ classify() {
     .jscpd.json | .jscpd-baseline.json | .prettierignore | .prettierrc.json | \
       eslint.config.ts | knip.jsonc | lefthook.yml | ruff.toml | vitest.config.ts) ;;
     # Read only on a developer's machine.
-    scripts/ci/verify-gate.sh | scripts/worktree/worktree.sh | t3.json) ;;
-    # The dependency audit's accepted findings: only dependency-audit.yml reads them.
-    osv-scanner.toml) ;;
-    # Which updates Dependabot proposes: of the checks here, only build/'s tests read it, one
-    # of which holds every Terraform directory to it, so each new module changes it.
+    scripts/ci/verify-gate.sh | scripts/deps/sync-pins.ts | scripts/worktree/worktree.sh | \
+      t3.json) ;;
+    # The dependency audit's lockfile scan, accepted findings and report: only
+    # dependency-audit.yml reads them.
+    osv-scanner.toml | scripts/ci/osv-scan.sh | scripts/ci/report-advisories.sh) ;;
+    # Which updates Dependabot proposes: of the checks here, only build/'s tests read it.
     .github/dependabot.yml) ;;
     package.json) classify_root_manifest ;;
     # The ports each app serves on, which the editor's image build copies too, the

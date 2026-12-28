@@ -1,9 +1,9 @@
 # STY-285: Work out what differs between two saved versions
 
-- **Status**: Proposed — the design and its details are agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: [EPC-032-comparing-versions-and-item-history](../../EPC-032-comparing-versions-and-item-history/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-015 §Publication, §STY-147 amendments
 - **Delivered**: _(PR link in merge history)_
@@ -71,3 +71,55 @@ _Audited at `e7dd73190`._
   more than a reader sees (`writtenHorizon`), so check each field before reusing it.
 - The API's `position` counts within a placement, and removing one item moves every later
   one up. Compare the order of the items both versions keep, never the numbers.
+
+## Delivery
+
+No page uses this yet, and nothing the editor reads or writes has changed.
+
+### Departures
+
+- **A word that stays the same is never marked**, even a short one between two changed
+  words. The mock-up marked words of three letters or fewer there as removed and added, so
+  that a rewritten phrase read as one change. S3 asks for the retained words, and a screen
+  reader would have heard that "and" was removed. Neighbouring words replaced together are
+  still one removed run and one added.
+- **A removed item sits among the items it was with**, after the one it followed, not at the
+  foot of its horizon or section as in the mock-up. `STY-278` S3 says it "sits where it was".
+
+### Contract for dependents
+
+Paths are from `apps/editor/src/domain/roadmap/`. Each story exports the types it needs by
+name, since `pnpm knip` refuses one that nothing imports.
+
+- **`compareVersions(one, other)`** (`compare-versions.ts`) takes two
+  `RoadmapSnapshotDetail`s in either order and gives a `VersionComparison`. It throws where a
+  saved item has no ID or placement, which `toRoadmapItem` never lets through.
+- **`changes`** holds each change once, in page order, so a change's index is its number and
+  an empty list means the versions are the same. Its entries are the same objects as in
+  `productDetails` and `placements`.
+- **`placements`** has every horizon and section, some with no `items`. Skip a heading by its
+  `items`. An item that moved away is only at its new place: for the note where it left
+  (`STY-280` S2), find `changed` items whose `before.placement` is that one.
+- **`kind`** is `product-details`, `order`, `added`, `removed`, `changed` or, for an item in
+  `placements` alone, `same`. A `changed` item is `moved`, `edited` or both.
+- **`fields`** hold every field either version has, with `changed` on each. A text or outline
+  has one entry for each language written, so filter the unchanged ones by the reader's
+  language before counting "3 fields the same". An English entry's `hasWelsh` decides
+  "(Saesneg)" (the epic's _Words_). The product lead has no language.
+- **`words`** and **`lines`** are marked `same`, `removed` or `added`. Leave out `added` for
+  the older side and `removed` for the newer. A run can start or end with a space.
+- **`lastUpdated`** is `null` unless `changes` is empty, then says what happened to the date
+  (`STY-278` S6).
+- **Show names from the comparison**, not from the two versions as read: a list entry renamed
+  between the two reads has one name in it. `organisations` serves both versions' cards.
+- `makeSnapshotDetail` (`testing/test-snapshot.ts`) makes a saved version for a test.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `compare-versions.test.ts` (`compareVersions: items`) |
+| S2 | `compare-versions.test.ts` (`compareVersions: order`) |
+| S3 | `marked-text.test.ts`; `compare-versions.test.ts` (`compareVersions: an item's fields`) |
+| S4 | `compare-versions.test.ts` (`compareVersions: product details`) |

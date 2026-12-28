@@ -1285,7 +1285,7 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
   }
 })
 
-test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY-278 S9)", async ({
+test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard (STY-278 S9, STY-279 S3, S6)", async ({
   page,
   api,
 }) => {
@@ -1309,41 +1309,23 @@ test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY
     .focus()
   await page.keyboard.press("Enter")
 
+  const header = page.locator('[data-slot="snapshot-sticky-header"]')
   // Tabbing on, each panel opened comes out from under the pinned header.
   const panels = main.getByRole("button", { name: /yr un fath$/ })
   for (let at = 1; at < (await panels.count()); at += 1) {
     await page.keyboard.press("Tab")
     await expect(panels.nth(at)).toBeFocused()
     await expect(panels.nth(at)).toBeInViewport({ ratio: 1 })
-    const [pinned, panel] = await boxesOf(
-      page.locator('[data-slot="snapshot-sticky-header"]'),
-      panels.nth(at),
-    )
+    const [pinned, panel] = await boxesOf(header, panels.nth(at))
     expect(panel.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
-  expect(await scrollsSideways(page)).toBe(false)
-  await expectNoAxeViolations(page, "light")
-})
 
-test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to its change, clear of the pinned header and outlined (STY-279 S3, S6)", async ({
-  page,
-  api,
-}) => {
-  api.signIn()
-  api.draftAhead("nhs-wales-app")
-  await useLanguage(page, "cy")
-  await useTheme(page, "light")
-  await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto(
-    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-  )
+  // Each name in the briefing goes to its change, clear of that header.
   const note = page.getByRole("region", { name: "Crynodeb" })
   await note.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
   await page.keyboard.press("Enter")
   await expect(note.getByRole("heading", { name: "Golygwyd" })).toBeVisible()
-  expect(await scrollsSideways(page)).toBe(false)
 
-  const header = page.locator('[data-slot="snapshot-sticky-header"]')
   const colours = await focusColours(page)
   for (const [name, target] of [
     ["Mynediad dirprwy i ofalwyr", "article"],
@@ -1370,6 +1352,7 @@ test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to 
     "outline-color",
     await tokenColour(page, "--link"),
   )
+  expect(await scrollsSideways(page)).toBe(false)
   await expectNoAxeViolations(page, "light")
 })
 

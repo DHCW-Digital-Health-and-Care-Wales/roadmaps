@@ -1328,9 +1328,9 @@ export const en = {
         },
         /** After the line, how many of the moved items were edited too. */
         alsoEdited: {
-          all_one: "The moved item was also edited.",
-          all_other: "All {{count, number}} moved items were also edited.",
+          one: "The moved item was also edited.",
           both: "Both moved items were also edited.",
+          all: "All {{count, number}} moved items were also edited.",
           some_one: "{{count, number}} of the moved items was also edited.",
           some_other: "{{count, number}} of the moved items were also edited.",
         },

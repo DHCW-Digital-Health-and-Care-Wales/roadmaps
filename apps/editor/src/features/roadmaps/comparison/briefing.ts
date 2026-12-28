@@ -6,7 +6,6 @@ import type {
   RemovedItem,
   VersionComparison,
 } from "@/domain/roadmap/compare-versions"
-import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 /**
  * A comparison's changes by kind, each in page order (STY-279 S1, S2). Each is the same
@@ -41,18 +40,4 @@ export function briefingOf({
       items.filter(({ kind }) => kind === "same"),
     ).length,
   }
-}
-
-const AREAS = {
-  "recently-delivered": "delivered",
-  now: "horizons",
-  next: "horizons",
-  later: "horizons",
-  "delivered-this-year": "delivered",
-  "not-doing": "not-doing",
-} as const satisfies Record<RoadmapPlacement, string>
-
-/** Which part of a roadmap a place is in: the horizons, the delivered work or Not doing. */
-export function areaOf(placement: RoadmapPlacement) {
-  return AREAS[placement]
 }

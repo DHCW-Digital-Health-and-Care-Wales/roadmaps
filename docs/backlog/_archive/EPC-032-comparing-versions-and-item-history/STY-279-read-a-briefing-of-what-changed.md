@@ -122,7 +122,7 @@ Everything is under `apps/editor/src/`.
   (`components/layout/scroll-between-bars.ts`, which was `revealMoved`) follows the header as it
   pins, and is instant under reduced motion. `scroll-mt-3` adds the gap.
 - **`briefingOf(comparison)`** (`features/roadmaps/comparison/briefing.ts`) groups the changes by
-  kind; `areaOf(placement)` says whether a place is a horizon, delivered or Not doing.
+  kind, each the same object as in `changes`.
 
 ### Scenario evidence
 

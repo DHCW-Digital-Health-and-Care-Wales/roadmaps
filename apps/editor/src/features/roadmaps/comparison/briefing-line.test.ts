@@ -174,8 +174,6 @@ describe("briefingLine in Welsh (STY-279 S6)", () => {
     [1, "Cafodd yr eitem a symudwyd ei golygu hefyd."],
     [2, "Cafodd y ddwy eitem a symudwyd eu golygu hefyd."],
     [3, "Cafodd pob un o'r 3 eitem a symudwyd ei golygu hefyd."],
-    [6, "Cafodd pob un o'r 6 eitem a symudwyd ei golygu hefyd."],
-    [10, "Cafodd pob un o'r 10 eitem a symudwyd ei golygu hefyd."],
   ])("counts %i moved and edited", (count, sentence) => {
     const moved = Array.from({ length: count }, (): Change => [
       "now",

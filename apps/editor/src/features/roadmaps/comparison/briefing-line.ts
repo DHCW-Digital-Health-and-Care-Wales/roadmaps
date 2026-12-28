@@ -4,7 +4,21 @@ import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 import { jumpTargetName } from "../placement-navigation/jump-targets"
 import { PART_SEPARATOR } from "../shown-content"
-import { areaOf, type Briefing } from "./briefing"
+import type { Briefing } from "./briefing"
+
+const AREAS = {
+  "recently-delivered": "delivered",
+  now: "horizons",
+  next: "horizons",
+  later: "horizons",
+  "delivered-this-year": "delivered",
+  "not-doing": "not-doing",
+} as const satisfies Record<RoadmapPlacement, string>
+
+/** Which part of a roadmap a place is in: the horizons, the delivered work or Not doing. */
+function areaOf(placement: RoadmapPlacement) {
+  return AREAS[placement]
+}
 
 /** What is said of one kind of change, after what is said so far. */
 type Clause = (position: "first" | "next" | "last", before: string) => string
@@ -149,7 +163,7 @@ function alsoEdited(count: number, moved: number, t: TFunction): string {
   if (count < moved) {
     return t("roadmaps.comparison.briefing.alsoEdited.some", { count })
   }
-  return count === 2
-    ? t("roadmaps.comparison.briefing.alsoEdited.both")
-    : t("roadmaps.comparison.briefing.alsoEdited.all", { count })
+  if (count === 1) return t("roadmaps.comparison.briefing.alsoEdited.one")
+  if (count === 2) return t("roadmaps.comparison.briefing.alsoEdited.both")
+  return t("roadmaps.comparison.briefing.alsoEdited.all", { count })
 }

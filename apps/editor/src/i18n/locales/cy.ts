@@ -1313,17 +1313,9 @@ export const cy = {
           addedTo: "o dan {{place}}",
         },
         alsoEdited: {
-          all_zero:
-            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
-          all_one: "Cafodd yr eitem a symudwyd ei golygu hefyd.",
-          all_two: "Cafodd y ddwy eitem a symudwyd eu golygu hefyd.",
-          all_few:
-            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
-          all_many:
-            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
-          all_other:
-            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
+          one: "Cafodd yr eitem a symudwyd ei golygu hefyd.",
           both: "Cafodd y ddwy eitem a symudwyd eu golygu hefyd.",
+          all: "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
           some_zero:
             "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
           some_one:

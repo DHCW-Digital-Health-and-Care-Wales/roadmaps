@@ -141,64 +141,74 @@ interface Stretch<Entry> {
 
 /**
  * Two lists lined up in order, so that the entries paired match by as much as they can in
- * all. `matchOf` says how well two match: 0 for a pair never made.
+ * all, each time by the nearest pair that allows it. `matchOf` says how well two match: 0
+ * for a pair never made.
  */
 function linedUp<Entry>(
   older: readonly Entry[],
   newer: readonly Entry[],
   matchOf: (was: Entry, is: Entry) => number,
 ): Stretch<Entry>[] {
-  const from = bestMatches(older, newer, matchOf)
+  const nextPair = nearestPairs(older, newer, matchOf)
   const stretches: Stretch<Entry>[] = []
-  let removed: Entry[] = []
-  let added: Entry[] = []
   let i = 0
   let j = 0
   for (;;) {
-    const was = older[i]
-    const is = newer[j]
-    if (was === undefined || is === undefined) break
-    if (from(i, j) === from(i + 1, j)) {
-      removed.push(was)
-      i += 1
-    } else if (from(i, j) === from(i, j + 1)) {
-      added.push(is)
-      j += 1
-    } else {
-      stretches.push({ removed, added, pair: { was, is } })
-      removed = []
-      added = []
-      i += 1
-      j += 1
-    }
+    const [wasAt, isAt] = nextPair(i, j)
+    const was = older[wasAt]
+    const is = newer[isAt]
+    const pair = was !== undefined && is !== undefined ? { was, is } : null
+    stretches.push({
+      removed: older.slice(i, wasAt),
+      added: newer.slice(j, isAt),
+      pair,
+    })
+    if (pair === null) return stretches
+    i = wasAt + 1
+    j = isAt + 1
   }
-  stretches.push({
-    removed: [...removed, ...older.slice(i)],
-    added: [...added, ...newer.slice(j)],
-    pair: null,
-  })
-  return stretches
 }
 
-/** The most that `older` from `i` and `newer` from `j` can match by, for every two. */
-function bestMatches<Entry>(
+/**
+ * Finds the next pair to make from any place in two lists, as its two indexes, or both
+ * lists' ends where there is none.
+ */
+function nearestPairs<Entry>(
   older: readonly Entry[],
   newer: readonly Entry[],
   matchOf: (was: Entry, is: Entry) => number,
-): (i: number, j: number) => number {
+): (i: number, j: number) => readonly [number, number] {
+  // For `older` from `i` and `newer` from `j`, at `i * width + j`: the most they can match
+  // by, and whether pairing those two entries gives it.
   const width = newer.length + 1
   const best = new Uint16Array((older.length + 1) * width)
-  const from = (i: number, j: number) => best[i * width + j] ?? 0
+  const paired = new Uint8Array(best.length)
+  const bestAt = (at: number) => best[at] ?? 0
   for (const [i, was] of [...older.entries()].reverse()) {
     for (let j = newer.length - 1; j >= 0; j -= 1) {
+      const at = i * width + j
       const is = newer[j]
       const match = is === undefined ? 0 : matchOf(was, is)
-      best[i * width + j] = Math.max(
-        match > 0 ? match + from(i + 1, j + 1) : 0,
-        from(i + 1, j),
-        from(i, j + 1),
-      )
+      const withPair = match > 0 ? match + bestAt(at + width + 1) : 0
+      best[at] = Math.max(withPair, bestAt(at + width), bestAt(at + 1))
+      paired[at] = withPair > 0 && withPair === best[at] ? 1 : 0
     }
   }
-  return from
+  return (i, j) => {
+    const most = bestAt(i * width + j)
+    const furthest = older.length - i + newer.length - j
+    for (let steps = 0; most > 0 && steps < furthest; steps += 1) {
+      const last = Math.min(steps, older.length - 1 - i)
+      for (
+        let down = Math.max(0, steps - newer.length + 1 + j);
+        down <= last;
+        down += 1
+      ) {
+        const [wasAt, isAt] = [i + down, j + steps - down]
+        const at = wasAt * width + isAt
+        if (paired[at] === 1 && best[at] === most) return [wasAt, isAt]
+      }
+    }
+    return [older.length, newer.length]
+  }
 }

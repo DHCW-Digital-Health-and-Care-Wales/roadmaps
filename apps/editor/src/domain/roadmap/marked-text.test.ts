@@ -66,6 +66,18 @@ describe("markedWords (STY-285 S3)", () => {
       "Send letters today, if possible.",
       "Send letters[-,-] today{+,+} if possible.",
     ],
+    [
+      "words added after a text, and not the ones they repeat",
+      "Book an appointment.",
+      "Book an appointment. Need to change an appointment?",
+      "Book an appointment.{+ Need to change an appointment?+}",
+    ],
+    [
+      "words removed after a text, and not the ones they repeat",
+      "Book an appointment. Need to change an appointment?",
+      "Book an appointment.",
+      "Book an appointment.[- Need to change an appointment?-]",
+    ],
   ])("marks %s", (_, before, after, expected) => {
     expect(shown(before, after)).toBe(expected)
   })

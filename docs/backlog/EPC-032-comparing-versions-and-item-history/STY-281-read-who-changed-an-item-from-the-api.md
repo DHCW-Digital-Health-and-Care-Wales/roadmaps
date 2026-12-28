@@ -1,6 +1,6 @@
 # STY-281: Read who changed an item, when and why, from the API
 
-- **Status**: Needs grilling — what counts as a change to an item, and what comes with it, are for the owner
+- **Status**: Proposed — what the history holds is agreed
 - **Type**: Feature
 - **Area**: API + Docs
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
@@ -12,9 +12,9 @@
 ## Summary
 
 The API records who changed each field of an item, when and why, but nothing can read it.
-This adds one read that returns an item's saves in order, each with its author, date, note
-and exact changes, for everyone in the organisation. No one sees a difference in the editor
-until STY-282 shows it. Four questions about what the history holds wait for the owner.
+This lets everyone in the organisation read the saves that changed an item, newest first, each
+with its author, date, note and exact changes. The product details have the same. No one sees a
+difference in the editor until STY-282 shows it.
 
 ## Acceptance criteria
 
@@ -23,15 +23,17 @@ until STY-282 shows it. Four questions about what the history holds wait for the
 **Given** a roadmap whose item was added, renamed, moved, given a tag and removed in five
 saves by two people, one with a note
 **When** an active member of the organisation reads that item's history
-**Then** the API returns those five saves in the order the owner chooses (Q4, then Decisions),
-each with its saved version as `GET …/snapshots` describes one: ID, revision, date, author,
-note, and whether it is published or the latest draft
+**Then** the API returns those five saves, newest first, each with its saved version as
+`GET …/snapshots` describes one: ID, revision, date, author, note, and whether it is published
+or the latest draft
 **And** a save that changed the item gives each changed field with its older and newer value
 **And** the save that added it gives the whole item as it was then, with its place, tags and
 organisations, and the one that removed it gives the same as it was just before
 **And** a tag or organisation given or taken away is a change to the item, with the name the
 list holds today
-**And** a save that didn't touch the item is not among them.
+**And** a change to a text's English says whether that text had Welsh before or after the save
+**And** a save that didn't touch the item is not among them, nor counted
+**And** nor is one that only changed the item's place in the order of its horizon or section.
 
 ### S2: A history belongs to one roadmap
 
@@ -44,49 +46,48 @@ amendments_)
 ### S3: A long history comes a page at a time
 
 **Given** an item changed in more saves than one page holds
-**When** a member reads page after page, in that same order
+**When** a member reads page after page, each older than the last
 **Then** each save is returned once, with nothing lost or repeated, even if someone saves in
 between.
 
 ### S4: Only the organisation's members can read it
 
 **Given** every kind of caller in the authorisation matrix
-**When** each reads an item's history
+**When** each reads the history of an item, or of the product details (S5)
 **Then** any active member can, whatever their role; a member of another organisation and a
 former member get `404`, and someone signed out `401`
 **And** a retired roadmap answers `404` to anyone who may not edit it, before the item is
 looked up
 **And** the response never holds an email address or an internal reference to a job.
 
-## Open questions
+### S5: The product details have a history too (grilling Q9)
 
-- **Q1**: Is a changed order a change to the item? Rhys drags one item to the top of Now, and
-  the nine below it each move down one.
-  - (a) No (recommended) — as in a comparison, order belongs to the horizon (`STY-192` D13),
-    so none of the ten shows that save
-  - (b) Only for the item dragged — but a save doesn't record which was dragged, so it would
-    have to be worked out, and could be wrong
-  - (c) Yes, all ten — true, but most of an item's history would be other items moving
-- **Q2**: Do the product details have a history too? The mock-up shows one, opened by
-  **History** on their card, but the story chosen (24) was about an item.
-  - (a) Yes (recommended) — the same read, covering name, status, public product lead,
-    vision and the rest; it is the only way to see who changed those
-  - (b) Items only
-- **Q3**: Should the history say how many saves passed without touching the item? The
-  mock-up has "4 saves without a change", which opens to their dates and authors.
-  - (a) Yes, the number alone (recommended) — it explains a gap, and **Version history**
-    already lists every save
-  - (b) Yes, opening to dates and authors, as in the mock-up
-  - (c) No — only the saves that changed the item
-- **Q4**: Which save comes first? Gareth wants to know who last changed an item.
-  - (a) The newest (recommended) — answers that at once, and matches **Version history**
-  - (b) The oldest, as in the mock-up — reads as a story from the start, but in a long
-    history the latest save comes only after every older page has loaded
+**Given** a roadmap whose vision, family and product lead changed in three saves, and whose
+**Last updated** date alone changed in a fourth
+**When** a member reads the history of its product details
+**Then** the API returns the three, and the save that created the roadmap with the details as
+they were then, as S1 returns an item's, in S3's pages
+**And** it covers every field a comparison counts as product details: name, status, product
+lead, vision, service description, family and category, in English and Welsh
+**And** a family or category has the name its list holds today
+**And** it never lists **Last updated**, or anything else a comparison leaves out, such as the
+short name or retiring the roadmap, and leaves out a save that changed nothing else.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-28): this story comes from `STY-192` D9, and names tags and
   organisations as `STY-192` D8 does for a comparison: today's names, unsaid.
+- **D2** (owner, 2026-12-28, EPC-032 grilling Q8 #a): the newest save comes first, over the
+  mock-up's oldest first. Settles S1 and S3's order.
+- **D3** (owner, 2026-12-28, EPC-032 grilling Q9 #a): the product details have a history too,
+  without the saves that changed only **Last updated**. Adds S5.
+- **D4** (owner, 2026-12-28, EPC-032 grilling Q10 #a, with Opus): saves that didn't touch the
+  item aren't mentioned or counted, over the mock-up's "4 saves without a change".
+- **D5** (owner, 2026-12-28, EPC-032 grilling, on `STY-192` D13): moving an item doesn't add to
+  the history of the items it pushes down, nor to its own unless it changed horizon or
+  section, because order belongs to those. Changes S1.
+- **D6** (agent, 2026-12-28): the read says whether a changed text had Welsh, because each
+  language's change is recorded alone, and the editor needs to know to name it (epic, _Words_).
 
 ## Starting point
 
@@ -94,7 +95,10 @@ _Audited at `e7dd73190`._
 
 - `record_roadmap_item_change_summary` (migration `0010`) writes a `'changed'` row for
   `position` on every item a save pushes along, so a read that doesn't leave it out shows
-  items no one touched (Q1).
+  items no one touched (D5).
+- A `'changed'` row names one language's column, such as `description_en`, and says nothing of
+  the other. Whether there was Welsh at that save (D6) comes from the item's nearest earlier
+  `description_cy` row, or its `'added'` row.
 - A tag or organisation link is recorded against its item: `entity_type` `'item_tag'` or
   `'item_organisation'`, with the item's ID as `entity_id` and the list entry's ID in the
   value. `ix_change_summaries_tenant_id_entity` covers all three types.
@@ -103,8 +107,8 @@ _Audited at `e7dd73190`._
 - `entity_id` alone can name items on two roadmaps. Join `change_sets` on
   `scope = 'roadmap'` and `scope_id`.
 - Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,
-  `last_updated` and `retired_at`, and `published` before migration `0011`. A comparison
-  shows none of them, but for `last_updated` when nothing else differs (`STY-278` S6).
+  `last_updated` and `retired_at`, and `published` before migration `0011`, which S5 leaves
+  out.
 
 ## Out of scope
 

@@ -1,7 +1,7 @@
 # STY-192: Side-by-side snapshot comparison and change-summary history
 
-- **Status**: Superseded — `STY-278` to `STY-284` in `EPC-032` hold the rest but one
-  question that epic puts to the owner, and cite the decisions below (D18)
+- **Status**: Superseded — `STY-278` to `STY-284` in `EPC-032` hold the rest, and cite the
+  decisions below (D18, D19)
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -137,3 +137,7 @@ _Not acceptance criteria._
   `STY-280` (**Before and after**), `STY-281` and `STY-282` (an item's history, in the API
   and the editor), `STY-283` (D5's names) and `STY-284` (D2–D4's publication periods and
   notes).
+- **D19** (owner, 2026-12-28, `EPC-032` grilling Q1 and Q4): the split stands, with item
+  history before **Before and after**. "What changed in this save" is answered by comparing a
+  version with the one before it, so no list of every save's changes follows. The stories
+  hold the other answers, some of which change the mock-up.

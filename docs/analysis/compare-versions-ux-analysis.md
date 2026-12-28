@@ -1,6 +1,6 @@
 # Comparing two versions of a roadmap — UX analysis
 
-**25–28 December 2026 · Pass 2 · Design settled, except Before and after on a phone · Base `c2a79a0d9`**
+**25–28 December 2026 · Pass 2 · The owner's last word on the design awaited · Base `c2a79a0d9`**
 
 [Open the chosen design](compare-versions-ux-analysis/compare-versions-chosen-design.html),
 or [the 30 designs it came from](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
@@ -14,7 +14,7 @@ save is the other half. Designs 23–25 only explore it.
 ## Settled design
 
 The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30 and its
-words (STY-192 D6–D14).
+words (STY-192 D6–D15).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
   version's page. Its menu offers the version before, what the public sees now, the latest
@@ -25,16 +25,17 @@ words (STY-192 D6–D14).
   "moved from Next to Now".
 - The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
   counts the changes. **Show full briefing** opens **Moved**, **Added or removed** and
-  **Edited**, a bullet for each change; a name there jumps to it.
-- **Marked up** collapses what is the same to strips worded **Show** and **Hide**. **Before
-  and after** shows both versions side by side. Its phone version is still open
-  (_Outcome_). Switching keeps the reader at the same change.
+  **Edited**, a bullet for each change, whose name jumps to it.
+- **Marked up** marks the words in place. **Before and after** puts both versions side by
+  side or, where two cards don't fit, on cards that turn over. Switching keeps the reader
+  at the same change.
+- In both views, what is the same sits in quiet grey panels that say only how much:
+  "2 items the same". An opened panel holds its items, flat, grey and labelled **The same**.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9". They follow the page's order and stop at either end. The product details
   count as one change, and so does each horizon's or section's order, at its heading.
-- Those buttons and the view switch stay in the pinned header, under **Back to shared
-  draft** and **Copy link**. The header pins as soon as its slim form fits: waiting until
-  it has scrolled away would hide the buttons for a moment.
+- Those buttons and the view switch stay in the header, which pins as soon as its slim
+  form fits.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
 - **History** on an item, in a comparison or on a saved version's page, opens its story
@@ -205,7 +206,8 @@ to follow, and asked whether turning over one card (14) would work better there,
 side by side wherever two cards fit. The switch redraws the whole page: in the usual case
 its length jumps between 4,900 and 6,000 px, and each moved item sits in two places.
 
-The mock-up now turns cards over, with four changes to 14, for the owner to try:
+The owner agreed to cards that turn over, by a tap anywhere on them (D15), with four
+changes to 14:
 
 - Each item appears once, where it is now, in the same order as **Marked up**.
 - Both sides share their rows, so the tags, title and each field keep their height and only
@@ -218,3 +220,15 @@ It still never shows both sides of a card together; **Marked up** does that. It 
 show the older roadmap as a whole, which means opening that saved version. Two versions
 saved on the same day need their times on the card and in the pinned header, which the
 sample history doesn't show.
+
+### What is the same
+
+**Before and after** had a switch between **Only changes** and **Everything**, and **Marked
+up** had strips that listed names. The owner asked for the strips in both views, saying
+only how much is the same. They also found the strips' dark lines harsh, the side edges
+lost on hover, and an opened strip's items cut off from it and as bright as changed ones.
+
+The strips became panels with one soft edge all round, which hovering leaves alone. Opened
+items sit inside, one to a row: in **Before and after** a panel lies across both versions,
+and half a row would look like one side. Every horizon keeps its heading, so no panel has
+to name it. **Show what's the same** opens or closes them all in either view.

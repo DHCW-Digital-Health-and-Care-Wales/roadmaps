@@ -117,5 +117,10 @@ _Not acceptance criteria._
 - **D14** (owner, 2026-12-28, comparison UX round 4 Q1 #a and Q2): the full briefing gives
   each change a bullet, the item's name first. The comparison's header pins as soon as its
   slim form fits, sooner than a saved version's. In **Before and after**, the older side
-  shows a moved item's older wording where it landed, marked "Was in Next". How that view
-  works on a phone, where two cards don't fit side by side, is still open.
+  shows a moved item's older wording where it landed, marked "Was in Next".
+- **D15** (owner, 2026-12-28, comparison UX round 5): where two cards don't fit side by side,
+  as on a phone, **Before and after** shows one card for each item, which turns over to the
+  older version by its button or a tap anywhere on it. Both views use the same collapsed
+  panels for what is the same, which say only how much ("2 items the same"). An opened
+  panel is visibly joined to its items, which are styled as the same. Panels are quiet:
+  no dark lines, and an edge that stays whole when open or hovered.

@@ -75,6 +75,13 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
       roadmapPrefix,
     )
 
+    // What Compare with… offers is held the same way (STY-286).
+    const listsPrefix = keysA.lists("app")
+    const offersKey = keysA.offers("app", SNAP_1)
+    expect(listsPrefix.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
+    expect(offersKey.slice(0, listsPrefix.length)).toEqual(listsPrefix)
+    expect(isKey(offersKey, keysA.offers("app", SNAP_2))).toBe(false)
+
     const options = roadmapSnapshotsInfiniteQueryOptions(
       null,
       keysA,

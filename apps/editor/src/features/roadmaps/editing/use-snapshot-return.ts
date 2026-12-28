@@ -15,10 +15,11 @@ type AppRouter = ReturnType<typeof useRouter>
 type AppRouteId = RouteIds<RegisteredRouter["routeTree"]>
 
 const DRAFT_ROUTE_ID = "/$tenantSlug/roadmaps/$roadmapId" satisfies AppRouteId
-/** The pages of a roadmap's saved versions, one at a time or two compared (STY-278). */
+/** The pages of a roadmap's saved versions, one at a time or two compared (STY-278, STY-286). */
 const SAVED_VERSION_ROUTE_IDS = [
   "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
   "/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId",
+  "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId",
 ] satisfies AppRouteId[]
 
 function matchesDestination(

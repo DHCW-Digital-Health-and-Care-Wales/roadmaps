@@ -18,10 +18,14 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 import { isPlainClick } from "@/lib/plain-click"
 
-import { formatSnapshotTime } from "../format-snapshot-time"
+import {
+  formatSnapshotTime,
+  snapshotTimePrecisions,
+} from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useHistoryPanelPosition } from "../hooks/use-history-panel-position"
 import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
+import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import { ContentText } from "./content-text"
 import {
   type CurrentHistorySnapshot,
@@ -46,8 +50,13 @@ export interface SnapshotHistoryPanelProps {
    */
   currentSnapshot?: CurrentHistorySnapshot | undefined
   snapshotUpdatedAt?: number | undefined
+  /**
+   * Chooses a version to compare with `currentSnapshot`, which is marked and can't be
+   * chosen, rather than one to open (`STY-286` S10): where each choice leads.
+   */
+  comparisonLinkTo?: ComparisonLinkTo | undefined
   /** Called right before navigating to a chosen snapshot (closes panel & records return focus). */
-  onSelectSnapshot: () => void
+  onSelectSnapshot: (snapshotId: string) => void
   onClose: () => void
   /** Optional hook to reconcile current roadmap/snapshot status when reopening history (`S8`, `D14`). */
   onReopenRefresh?: (() => void) | undefined
@@ -56,7 +65,8 @@ export interface SnapshotHistoryPanelProps {
 
 /**
  * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a `SidePanel` of the
- * roadmap's saved versions.
+ * roadmap's saved versions, to open one or, with `comparisonLinkTo`, to compare one with the
+ * version behind the panel (`STY-286` S10).
  */
 export function SnapshotHistoryPanel({
   tenantSlug,
@@ -67,6 +77,7 @@ export function SnapshotHistoryPanel({
   onChangeFilter,
   currentSnapshot,
   snapshotUpdatedAt,
+  comparisonLinkTo,
   onSelectSnapshot,
   onClose,
   onReopenRefresh,
@@ -87,8 +98,17 @@ export function SnapshotHistoryPanel({
     snapshotUpdatedAt,
     roadmapUpdatedAt,
   })
+  // Counts the version behind the panel, whether or not its row is loaded.
+  const precisions = snapshotTimePrecisions([
+    ...(currentSnapshot ? [currentSnapshot] : []),
+    ...view.rows.filter(({ id }) => id !== currentSnapshot?.id),
+  ])
   const viewingDate = currentSnapshot
-    ? formatSnapshotTime(currentSnapshot.createdAt, t)
+    ? formatSnapshotTime(
+        currentSnapshot.createdAt,
+        t,
+        precisions.get(currentSnapshot.id),
+      )
     : undefined
 
   const {
@@ -135,10 +155,10 @@ export function SnapshotHistoryPanel({
     onClose()
   }
 
-  const handleSelectRow = (event: MouseEvent) => {
+  const handleSelectRow = (event: MouseEvent, rowId: string) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
     if (view.hasLoadedData) saveScrollPosition()
-    onSelectSnapshot()
+    onSelectSnapshot(rowId)
   }
 
   return (
@@ -156,16 +176,25 @@ export function SnapshotHistoryPanel({
         <DialogDescription className="wrap-anywhere">
           <ContentText value={roadmapTitle} />
         </DialogDescription>
-        {view.showViewingBeyondLoaded && viewingDate !== undefined && (
-          <p
-            data-slot="viewing-beyond-loaded"
-            className="text-body-xs text-muted-foreground"
-          >
-            {t("roadmaps.snapshots.history.viewingHeading", {
+        {comparisonLinkTo && viewingDate !== undefined && (
+          <p className="text-body-xs">
+            {t("roadmaps.snapshots.history.chooseToCompare", {
               date: viewingDate,
             })}
           </p>
         )}
+        {!comparisonLinkTo &&
+          view.showViewingBeyondLoaded &&
+          viewingDate !== undefined && (
+            <p
+              data-slot="viewing-beyond-loaded"
+              className="text-body-xs text-muted-foreground"
+            >
+              {t("roadmaps.snapshots.history.viewingHeading", {
+                date: viewingDate,
+              })}
+            </p>
+          )}
       </DialogHeader>
       <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-6 pinned:py-3">
         <SegmentedSwitch
@@ -205,7 +234,7 @@ export function SnapshotHistoryPanel({
           />
         )}
 
-        {view.showNeverPublishedNotice && (
+        {view.showNeverPublishedNotice && !comparisonLinkTo && (
           <Alert variant="info" role="status">
             <InfoIcon aria-hidden="true" />
             <AlertContent>
@@ -238,7 +267,9 @@ export function SnapshotHistoryPanel({
           roadmapId={roadmap.id}
           filter={filter}
           view={view}
+          precisions={precisions}
           snapshots={snapshots}
+          comparisonLinkTo={comparisonLinkTo}
           onLoadOlder={handleLoadOlder}
           onShowAll={handleShowAll}
           onAttachRow={attachRow}

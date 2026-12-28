@@ -9,5 +9,5 @@ export const Route = createFileRoute(
 })
 
 function TenantRoadmapComparisonRoute() {
-  return <RoadmapComparisonPage {...Route.useParams()} />
+  return <RoadmapComparisonPage {...Route.useParams()} startedFrom="draft" />
 }

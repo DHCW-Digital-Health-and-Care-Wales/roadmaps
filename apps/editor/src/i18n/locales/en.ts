@@ -1210,10 +1210,16 @@ export const en = {
         unavailable: "Version history isn't available for this roadmap.",
         /** Visually hidden suffix continuing a date link's visible label (WCAG 2.5.3). */
         openVersionSuffix: "— open saved version",
+        /** The same, where choosing a version compares it (`STY-286` S10). */
+        compareVersionSuffix: "— compare with this version",
+        chooseToCompare:
+          "Choose a version to compare with the one saved on {{date}}.",
         markers: {
           published: "Published",
           latestDraft: "Latest draft",
           viewing: "Viewing",
+          /** The version a comparison keeps, so it can't be chosen (`STY-286` S10). */
+          kept: "Already chosen",
         },
         done: "Done",
       },
@@ -1232,6 +1238,22 @@ export const en = {
       refreshFailed: "Couldn't refresh the version saved on {{date}}",
       /** Leaves the comparison for the page it was started from. */
       stop: "Stop comparing",
+      /** A menu, on a saved version and on a comparison, of what to compare it with (`STY-286`). */
+      compareWith: {
+        trigger: "Compare with…",
+        /** Heads the menu's versions, naming the one that stays. */
+        heading: "Compare the version saved on {{date}} with",
+        before: "The version before it",
+        published: "What the public sees now",
+        latestDraft: "The latest draft",
+        savedBy: "{{date}}, {{author}}",
+        /** Beside the version the comparison already shows. */
+        shown: "Shown",
+        another: "Another version…",
+        none: "This roadmap has no other saved version yet.",
+        loading: "Loading versions…",
+        failed: "Couldn't load the versions to compare with.",
+      },
       from: "From",
       to: "To",
       /** On a phone, opens who saved the two versions and their notes. */

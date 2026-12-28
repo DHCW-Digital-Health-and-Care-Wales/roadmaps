@@ -735,7 +735,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out and scrolled, then with a version missing (STY-278)", async ({
+    test("a comparison from the shared draft, arrived at, opened out, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-286)", async ({
       page,
       api,
     }) => {
@@ -752,6 +752,18 @@ for (const theme of THEMES) {
         main.getByRole("heading", { name: "Order repeat prescriptions" }),
       ).toBeVisible()
       await expectAccessible(page, theme)
+
+      const menu = await openMenu(
+        main.getByRole("button", { name: "Compare with…" }),
+      )
+      await expect(menu.getByRole("menuitem", { name: /Shown/ })).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await menu.getByRole("menuitem", { name: "Another version…" }).click()
+      const picker = page.getByRole("dialog", { name: "Version history" })
+      await expect(picker.getByText("Already chosen")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await picker.getByRole("button", { name: "Done" }).click()
+      await expect(picker).toHaveCount(0)
 
       await page.evaluate(() => {
         window.scrollTo(0, 700)
@@ -1299,6 +1311,60 @@ test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY
   }
   expect(await scrollsSideways(page)).toBe(false)
   await expectNoAxeViolations(page, "light")
+})
+
+test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, from the menu and from Version history (STY-286 S9)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(10)
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_EARLIER_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("region", { name: "Fersiwn cynharach" }),
+  ).toBeFocused()
+  const trigger = main.getByRole("button", { name: "Cymharu â…" })
+  await trigger.focus()
+  await page.keyboard.press("Enter")
+
+  // Focus starts on the first version, even though it was still being read.
+  const items = page.getByRole("menuitem")
+  await expect(items).toHaveCount(4)
+  for (let at = 0; at < 4; at += 1) {
+    await expect(items.nth(at)).toBeFocused()
+    await expect(items.nth(at)).toBeInViewport({ ratio: 1 })
+    if (at < 3) await page.keyboard.press("ArrowDown")
+  }
+  expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "light")
+
+  await page.keyboard.press("Enter")
+  const panel = page.getByRole("dialog", { name: "Hanes fersiynau" })
+  const chosen = panel
+    .getByRole("listitem")
+    .filter({ hasText: "Wedi'i dewis yn barod" })
+  await expect(chosen.locator("strong")).toBeFocused()
+  await expect(chosen.locator("strong")).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+
+  // Read afresh, so the first item is the message until the versions are in.
+  await page.keyboard.press("Enter")
+  await expect(items).toHaveCount(4)
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(
+    main.getByRole("region", { name: "Cymharu fersiynau" }),
+  ).toBeFocused()
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({

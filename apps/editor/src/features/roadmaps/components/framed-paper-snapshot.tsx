@@ -41,6 +41,8 @@ export interface FramedPaperSnapshotProps {
   onRefresh: () => void
   /** Reopens the **Version history** panel from this read-only banner (`STY-188` D6, D17; `STY-251`). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  /** **Compare with…**, beside **History** (`STY-286` S1). */
+  compareWith: ReactNode
   /**
    * Opens exact-version publish confirmation for this snapshot (`STY-218` D2). Rendered
    * in the scrollable banner summary (scrolling away with the save note so the pinned
@@ -62,6 +64,7 @@ interface SnapshotBannerSummaryProps {
   facts: SnapshotBannerFacts
   otherPublishedSnapshotId: string | null
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  compareWith: ReactNode
   onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
   publishingVersion: boolean
 }
@@ -72,13 +75,12 @@ function SnapshotBannerSummary({
   facts,
   otherPublishedSnapshotId,
   onOpenHistory,
+  compareWith,
   onPublishVersion,
   publishingVersion,
 }: SnapshotBannerSummaryProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
-  const hasActions =
-    onOpenHistory !== undefined || onPublishVersion !== undefined
 
   return (
     <div
@@ -117,20 +119,19 @@ function SnapshotBannerSummary({
           </Link>
         )}
       </div>
-      {hasActions && (
-        <div className="flex flex-wrap items-center gap-2">
-          {onOpenHistory !== undefined && (
-            <SnapshotsButton onOpenHistory={onOpenHistory} />
-          )}
-          {onPublishVersion !== undefined && (
-            <PublishVersionButton
-              savedTime={facts.savedTime}
-              pending={publishingVersion}
-              onPublish={onPublishVersion}
-            />
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {onOpenHistory !== undefined && (
+          <SnapshotsButton onOpenHistory={onOpenHistory} />
+        )}
+        {compareWith}
+        {onPublishVersion !== undefined && (
+          <PublishVersionButton
+            savedTime={facts.savedTime}
+            pending={publishingVersion}
+            onPublish={onPublishVersion}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -149,8 +150,8 @@ function SnapshotBannerSummary({
  *   unig** needs room, and visually hidden via `max-sm:sr-only` while stuck on phone so
  *   the pinned bar stays slim while assistive technology keeps the read-only cue).
  * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
- *   wrapped save note, **View published version**, **History** (`STY-251`), and **Publish
- *   this version** (`LEFT_OUT` while stuck).
+ *   wrapped save note, **View published version**, **History** (`STY-251`), **Compare
+ *   with…** (`STY-286`) and **Publish this version** (`LEFT_OUT` while stuck).
  * - Pinned fixed header ends directly at the dotted line with `shadow-popup`; inline
  *   notices, roadmap `<h1>`, **Refresh**, product details, assigned leads, and placement
  *   jump controls live in the scrolling paper continuation below `placeRef`.
@@ -165,6 +166,7 @@ export function FramedPaperSnapshot({
   fetching,
   onRefresh,
   onOpenHistory,
+  compareWith,
   onPublishVersion,
   publishingVersion = false,
   navigation,
@@ -227,6 +229,7 @@ export function FramedPaperSnapshot({
             facts={facts}
             otherPublishedSnapshotId={status.otherPublishedSnapshotId}
             onOpenHistory={onOpenHistory}
+            compareWith={compareWith}
             onPublishVersion={onPublishVersion}
             publishingVersion={publishingVersion}
           />

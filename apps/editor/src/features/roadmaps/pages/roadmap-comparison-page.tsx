@@ -1,14 +1,24 @@
+import { Link } from "@tanstack/react-router"
+import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { buttonVariants } from "@/components/ui/button"
 import type { AppError } from "@/lib/errors"
+import { cn } from "@/lib/utils"
 
+import { CompareWith } from "../comparison/compare-with"
 import {
   type GatedRoadmap,
   SavedVersionGate,
   SavedVersionLoading,
 } from "../components/saved-version-gate"
+import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import {
+  comparisonLinks,
+  type ComparisonStart,
+} from "../navigation/workspace-links"
 import {
   ComparisonFailure,
   type VersionOutcome,
@@ -20,12 +30,14 @@ export interface RoadmapComparisonPageProps {
   /** The version the comparison was started with, kept if the other is changed. */
   snapshotId: string
   otherSnapshotId: string
+  startedFrom: ComparisonStart
 }
 
 /**
- * `/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId`: a shareable,
- * read-only comparison of two saved versions of a roadmap, started from its shared draft
- * (STY-278). For every member who may read the roadmap's saved versions, by the same reads.
+ * A shareable, read-only comparison of two saved versions of a roadmap, started from its
+ * shared draft at `/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId`
+ * (STY-278), or from the saved version at `…/snapshots/$snapshotId/compare/$otherSnapshotId`
+ * (STY-286). For every member who may read the roadmap's saved versions, by the same reads.
  */
 export function RoadmapComparisonPage(props: RoadmapComparisonPageProps) {
   const { t } = useTranslation()
@@ -44,6 +56,7 @@ function ComparisonDetail({
   tenantSlug,
   snapshotId,
   otherSnapshotId,
+  startedFrom,
   roadmapQuery,
   listProblem,
 }: RoadmapComparisonPageProps & GatedRoadmap) {
@@ -61,6 +74,32 @@ function ComparisonDetail({
     return <SavedVersionLoading label={t("roadmaps.comparison.loading")} />
   }
 
+  const links = comparisonLinks(tenantSlug, roadmap.id, snapshotId, startedFrom)
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {outcome.status === "loaded" && (
+        <CompareWith
+          tenantSlug={tenantSlug}
+          roadmap={roadmap}
+          roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+          refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
+          kept={outcome.snapshot}
+          shownId={otherSnapshotId}
+          comparisonLinkTo={links.comparisonLinkTo}
+        />
+      )}
+      <Link
+        {...links.stop}
+        // Its address starts this page's, which doesn't make it the current one.
+        activeOptions={{ exact: true }}
+        className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+      >
+        <XIcon data-icon="inline-start" aria-hidden="true" />
+        {t("roadmaps.comparison.stop")}
+      </Link>
+    </div>
+  )
+
   if (outcome.status !== "loaded" || otherOutcome.status !== "loaded") {
     return (
       <ComparisonFailure
@@ -68,6 +107,7 @@ function ComparisonDetail({
         roadmap={roadmap}
         roadmapQuery={roadmapQuery}
         listProblem={listProblem}
+        actions={actions}
         versions={[
           { snapshotId, outcome, query },
           {
@@ -86,6 +126,7 @@ function ComparisonDetail({
       roadmap={roadmap}
       roadmapQuery={roadmapQuery}
       listProblem={listProblem}
+      actions={actions}
       versions={[
         { snapshot: outcome.snapshot, query, problem },
         {

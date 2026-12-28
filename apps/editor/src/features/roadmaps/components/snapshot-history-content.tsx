@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
-import { snapshotTimePrecisions } from "../format-snapshot-time"
+import type { SnapshotTimePrecision } from "../format-snapshot-time"
 import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
+import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SnapshotHistoryRow } from "./snapshot-history-row"
@@ -20,7 +21,9 @@ interface SnapshotHistoryContentProps {
   readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
+  readonly precisions: ReadonlyMap<string, SnapshotTimePrecision>
   readonly snapshots: RoadmapSnapshots
+  readonly comparisonLinkTo: ComparisonLinkTo | undefined
   readonly onLoadOlder: () => void
   readonly onShowAll: () => void
   readonly onAttachRow: (
@@ -28,7 +31,7 @@ interface SnapshotHistoryContentProps {
     isViewing: boolean,
     node: HTMLElement | null,
   ) => void
-  readonly onSelectRow: (event: MouseEvent) => void
+  readonly onSelectRow: (event: MouseEvent, rowId: string) => void
 }
 
 export function SnapshotHistoryContent({
@@ -36,7 +39,9 @@ export function SnapshotHistoryContent({
   roadmapId,
   filter,
   view,
+  precisions,
   snapshots,
+  comparisonLinkTo,
   onLoadOlder,
   onShowAll,
   onAttachRow,
@@ -116,8 +121,6 @@ export function SnapshotHistoryContent({
     )
   }
 
-  const precisions = snapshotTimePrecisions(view.rows)
-
   return (
     <div className="flex flex-col gap-4">
       <ul
@@ -133,6 +136,7 @@ export function SnapshotHistoryContent({
             precision={precisions.get(row.id) ?? "minute"}
             effective={effective}
             isViewing={isViewing}
+            comparisonLinkTo={comparisonLinkTo}
             onAttachNode={onAttachRow}
             onSelect={onSelectRow}
           />

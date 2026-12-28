@@ -41,6 +41,9 @@ export function snapshotKeysFor(
     lists: (roadmapId: string) => [...prefix, roadmapId, "list"] as const,
     list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
       [...prefix, roadmapId, "list", filter] as const,
+    /** What **Compare with…** offers beside one version (STY-286). */
+    offers: (roadmapId: string, snapshotId: string) =>
+      [...prefix, roadmapId, "list", "offers", snapshotId] as const,
   }
 }
 
@@ -147,9 +150,10 @@ export function cachedSnapshotMetadata(
 }
 
 /**
- * Invalidates every cached snapshot query (detail + both history filters) for one
- * roadmap under `(personId, tenantSlug)` without touching draft `roadmapKeysFor`
- * (`STY-188` D14). Inactive queries are merely marked stale (zero idle requests).
+ * Invalidates every cached snapshot query (detail, both history filters and what
+ * **Compare with…** offers) for one roadmap under `(personId, tenantSlug)` without
+ * touching draft `roadmapKeysFor` (`STY-188` D14). Inactive queries are merely marked
+ * stale (zero idle requests).
  */
 export function invalidateRoadmapSnapshots(
   queryClient: QueryClient,
@@ -164,8 +168,9 @@ export function invalidateRoadmapSnapshots(
 }
 
 /**
- * Invalidates only cached snapshot history list queries (`all` and `published`) for
- * one roadmap without refetching an already-explicitly-refetched detail query.
+ * Invalidates only what is listed of one roadmap's snapshots, the history lists (`all`
+ * and `published`) and what **Compare with…** offers, without refetching an
+ * already-explicitly-refetched detail query.
  */
 export function invalidateRoadmapSnapshotLists(
   queryClient: QueryClient,

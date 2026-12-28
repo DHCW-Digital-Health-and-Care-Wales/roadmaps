@@ -162,6 +162,7 @@ function SnapshotDetail({
         <section className="flex flex-1 flex-col">
           <LoadedSnapshotView
             key={`${tenantSlug}/${roadmap.id}/${outcome.snapshot.id}`}
+            tenantSlug={tenantSlug}
             roadmap={roadmap}
             snapshot={outcome.snapshot}
             snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}

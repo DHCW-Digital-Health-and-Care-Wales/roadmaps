@@ -233,3 +233,19 @@ items sit inside, one to a row: in **Before and after** a panel lies across both
 and half a row would look like one side. Every horizon keeps its heading, so no panel has
 to name it. **Show what's the same** opens or closes them all in either view. A "The same"
 label on each opened item went too, at the owner's request: its panel already says so.
+
+### How wide Marked up should be
+
+The owner found its cards too wide to read on a full desktop, the more so with old and new
+words run together. At 14 px a line had room for 143 characters in a 1280 px window and 170
+in a 1600 px one. The [NHS service manual](https://service-manual.nhs.uk/design-system/styles/layout)
+asks for 70 to 80, and [WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)
+for no more than 80. **Before and after** already stays within 80.
+
+The mock-up offers two layouts that do too, at 1024, 1280, 1440 and 1920 px, beside the full
+width for comparison. The owner has yet to choose:
+
+| Layout                                                                       | Best at                                                                                               | Falls short                                                                                                                                                              |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **One column** (recommended): 46rem wide, each field's name beside its words | One path straight down, in the roadmap's own order; 12% shorter than the full width in the usual case | Leaves about a third of a wide page empty                                                                                                                                |
+| **Two columns**: cards two to a row, as on a saved version's page            | Fills the page; 17% shorter than the full width in the usual case                                     | Looks like **Before and after**, where left means older; a short card beside a long one leaves a gap; what is the same must move to one panel at the end of each horizon |

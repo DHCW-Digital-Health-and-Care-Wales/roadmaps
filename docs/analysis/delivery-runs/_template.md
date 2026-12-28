@@ -33,4 +33,5 @@ Durations are elapsed minutes; parallel stages may overlap.
 
 - What helped or caused avoidable cost: <observations with evidence>
 - Follow-up work: <owning backlog record IDs, or none>
+- Relevant observations: <optional bullets per [agent experiments](../agent-experiments/README.md), retaining existing keys>
 - Next comparison: <hypothesis to check on comparable items; no policy change implied>

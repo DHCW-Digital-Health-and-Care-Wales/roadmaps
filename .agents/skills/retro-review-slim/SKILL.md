@@ -3,20 +3,21 @@ name: retro-review-slim
 description: Review retrospective PRs or agent guidance changes in other PRs.
 ---
 
-Review the PRs I name. For a PR that isn't a retrospective, limit your review
-and recommendation to its agent guidance changes. If I name none, review all
-open retrospective PRs.
+Review the PRs I name, or all open retrospective PRs if I name none. Limit other
+PRs to guidance changes. Compare with the default branch and each other.
 
-Compare the changes with the current default branch and each other. Weigh the
-evidence for each change against what it actually does. Judge what problems remain
-after the fixes already made and whether the change would prevent them at a
-reasonable cost to future readers and maintainers.
+Trace each proposal to distinct observations. Check counterexamples, alternative
+causes, what remains after existing fixes and whether a cheaper check would work.
+Could the proposed test refute the hypothesis?
 
-Use `writing-for-agents-slim` to assess agent guidance. Challenge unnecessary
-instructions and consider whether the lesson belongs elsewhere. Preserve
-specificity where the evidence shows it materially improves results.
+For a behavioural edit, use `docs/analysis/agent-experiments/README.md`. Check
+the comparison tested this wording on the right role and effort. Look for missed
+guards, grading errors, chance, hidden costs and claims beyond the evidence.
+Separate exploratory findings from independent confirmation. Flag any change
+to authority for my decision.
 
-Give me a recommendation for each PR in chat. Explain what to merge, keep in part,
-refine, combine or close, with reasons tied to the diff. Suggest better wording or
-alternative solutions where useful. Where PRs overlap, suggest what to retain and
-in what order to merge. Leave the PRs untouched.
+Use `writing-for-agents-slim` to assess clarity, placement and upkeep. Challenge
+unnecessary instructions and preserve specifics that demonstrably help.
+Recommend in chat what to test, merge, retain in part, refine, combine or close
+for each PR. Explain gaps, overlaps and merge order with reasons tied to the
+diff. Leave the PRs untouched.

@@ -94,6 +94,7 @@ _Audited at `e7dd73190`._
 - Welsh changes a word after some numbers and prepositions, and has more plural forms than
   English. Give each count and each place its own whole phrase in the catalogue; don't build
   the sentence from single words.
-- The [mock-up](../../analysis/compare-versions-ux-analysis/compare-versions-chosen-design.html)'s
-  `firstLine`, `crossings` and `briefing` functions hold every form of the
-  English, including "Both moved items were also edited."
+- The
+  [mock-up](../../analysis/compare-versions-ux-analysis/compare-versions-chosen-design.html)'s
+  `firstLine`, `crossings` and `briefing` functions hold every form of the English,
+  including "Both moved items were also edited."

@@ -23,10 +23,12 @@ until STY-282 shows it. Four questions about what the history holds wait for the
 **Given** a roadmap whose item was added, renamed, moved, given a tag and removed in five
 saves by two people, one with a note
 **When** an active member of the organisation reads that item's history
-**Then** the API returns those five saves in the order Q4 settles, each with its saved version as
-`GET …/snapshots` describes one (ID, revision, date, author, note, and whether it is
-published or the latest draft), and its changes: added, removed, or each field with its older
-and newer value
+**Then** the API returns those five saves in the order the owner chooses (Q4, then Decisions),
+each with its saved version as `GET …/snapshots` describes one: ID, revision, date, author,
+note, and whether it is published or the latest draft
+**And** a save that changed the item gives each changed field with its older and newer value
+**And** the save that added it gives the whole item as it was then, with its place, tags and
+organisations, and the one that removed it gives the same as it was just before
 **And** a tag or organisation given or taken away is a change to the item, with the name the
 list holds today
 **And** a save that didn't touch the item is not among them.
@@ -96,6 +98,8 @@ _Audited at `e7dd73190`._
 - A tag or organisation link is recorded against its item: `entity_type` `'item_tag'` or
   `'item_organisation'`, with the item's ID as `entity_id` and the list entry's ID in the
   value. `ix_change_summaries_tenant_id_entity` covers all three types.
+- The `'added'` and `'removed'` rows already hold the item's fields and placement, and its tags
+  and organisations have rows of their own in the same save, so no saved version need be read.
 - `entity_id` alone can name items on two roadmaps. Join `change_sets` on
   `scope = 'roadmap'` and `scope_id`.
 - Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,

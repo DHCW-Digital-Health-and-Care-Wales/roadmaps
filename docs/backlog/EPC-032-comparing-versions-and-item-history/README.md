@@ -97,11 +97,12 @@ D4).
 ## Sequencing
 
 `STY-278` comes first: it brings the comparison and its **Marked up** view, which is useful
-by itself. `STY-279` (the briefing and the steps between changes) builds on it, and `STY-280`
-(**Before and after**) on both, since switching views keeps the reader at the same numbered
-change. `STY-281` is API only and can run beside any of them. `STY-282` shows its history in
-the editor, on the cards of both views, so it needs `STY-280` and `STY-281`. `STY-283` (the names lists had at the time) and `STY-284` (when each version was
-public) are placeholders that nothing else waits for.
+by itself. `STY-279` (the briefing and the steps between changes) builds on it, and
+`STY-280` (**Before and after**) on both, since switching views keeps the reader at the same
+numbered change. `STY-281` is API only and can run beside any of them. `STY-282` shows its
+history in the editor, on the cards of both views, so it needs `STY-280` and `STY-281`.
+`STY-283` (the names lists had at the time) and `STY-284` (when each version was public) are
+placeholders that nothing else waits for.
 
 ## Out of scope
 

@@ -32,8 +32,8 @@ owner: whether to remember the view chosen.
 **When** a member reads **Before and after**
 **Then** the older version is on the left and the newer on the right, each headed with its
 date
-**And** each change has one row, its fields starting level on both sides, with removed words
-marked on the left and added words on the right
+**And** each change has one row, its title, labels and first field level on both sides, with
+removed words marked on the left and added words on the right
 **And** both sides carry the change's labels
 **And** where a moved item landed, the left shows its older words, marked "Was in Next", and
 where it left, a note says where it went

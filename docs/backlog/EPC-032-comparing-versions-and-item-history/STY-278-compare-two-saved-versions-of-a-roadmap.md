@@ -82,7 +82,8 @@ none
 **Given** two versions with the same items and product details
 **When** the comparison opens
 **Then** it says "These two versions are the same", with no empty list of changes
-**And** when only **Last updated** differs, it says so and gives both dates.
+**And** when only **Last updated** differs, it says so and gives both dates, or says one is not
+set.
 
 ### S7: A comparison can be left, changed and shared
 
@@ -125,7 +126,8 @@ view, and nothing scrolls sideways.
   - (b) The names stay — English text is always the description, and Welsh text is always
     marked as Welsh
 - **Q3**: Are these the right words when only **Last updated** differs? "Only the Last
-  updated date differs: 3 March 2027 in the older version, 18 March 2027 in the newer."
+  updated date differs: 3 March 2027 in the older version, 18 March 2027 in the newer." A
+  version may have no date, as a new roadmap does: "not set in the older version".
   - (a) Yes (recommended)
   - (b) Different words, given by the owner
 
@@ -135,8 +137,9 @@ view, and nothing scrolls sideways.
   D13 and D15 to D17.
 - **D2** (agent, 2026-12-28): the comparison has its own address naming both versions, over
   keeping it as a state of the saved version's page, because a saved version can already be
-  linked to and shared (`STY-229` S8). It also says which of the two was opened first (S7). Comparing with the latest draft links to that version,
-  not to whichever is latest later on.
+  linked to and shared (`STY-229` S8). It also says which of the two was opened first (S7).
+  Comparing with the latest draft links to that version, not to whichever is latest later
+  on.
 
 ## Starting point
 

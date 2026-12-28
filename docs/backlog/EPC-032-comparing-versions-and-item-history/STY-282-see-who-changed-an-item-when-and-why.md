@@ -50,8 +50,8 @@ where they left the item alone, or don't hold it
 
 **Given** an item with more saves than the first page holds
 **When** the member asks for more
-**Then** the next page joins the end of the list, in the order `STY-281` Q4 settles, and focus
-and the reading position stay put.
+**Then** the next page joins the end of the list, in the order `STY-281` returns them, and
+focus and the reading position stay put.
 
 ### S5: Loading and failures are clear
 
@@ -79,8 +79,8 @@ nothing scrolls sideways.
 
 ## Starting point
 
-- `STY-281` returns only the saves that touched the item, so a compared version that isn't
-  among them comes from the comparison's own data. Order by revision, never by date alone.
+- `STY-281` returns only the saves that touched the item, so a version S3 marks that
+  isn't among them comes from the page's own data. Order by revision, never by date alone.
 
 ## Out of scope
 

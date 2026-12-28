@@ -52,8 +52,10 @@ The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
 
 ## What was tried
 
-The history extends the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md)
-with four later saves, up to 18 March 2027. Every design was opened, and every control
+The history is adapted from the
+[shared example](roadmap-drafting-and-publishing-ux-sample-world.md), with fewer items at the
+start and four later saves, up to 18 March 2027. The chosen design's page adds a Welsh-only
+edit to the small tidy-up. Every design was opened, and every control
 pressed, on four comparisons at both sizes:
 
 | Comparison                | What it tests                                                 |

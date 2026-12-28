@@ -20,7 +20,8 @@ the English.
 At commit `c2a79a0d9` on the default branch:
 
 1. In Google Sheets mode, open a published roadmap's page and choose **Remove** on an item
-   in any horizon or section but Not doing. (API mode says "To show the work was dropped" instead.)
+   in any horizon or section but Not doing. (API mode says "To show the work was dropped"
+   instead.)
 2. Read the dialog.
 
 **Expected**: "To show readers you're not doing this work right now, move it to Not doing
@@ -41,12 +42,13 @@ Verified: `roadmaps.edit.removal.notDoing` holds the words, in three forms (`pub
 
 ### S1: The dialog says what readers will be told
 
-**Given** an item in any horizon or section but Not doing, on a published roadmap in Google Sheets mode
+**Given** an item in any horizon or section but Not doing, on a published roadmap in Google
+Sheets mode
 **When** a Product Lead chooses **Remove**
 **Then** the dialog says "To show readers you're not doing this work right now, move it to
 Not doing instead."
-**And** on an unpublished roadmap, and on any roadmap in API mode, it says "To show you're not doing this
-work right now, move it to Not doing instead."
+**And** on an unpublished roadmap, and on any roadmap in API mode, it says "To show you're
+not doing this work right now, move it to Not doing instead."
 **And** the Welsh says the same.
 
 ## Decisions

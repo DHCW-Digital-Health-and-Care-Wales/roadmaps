@@ -10,7 +10,7 @@ Trace each proposal to distinct observations. Check counterexamples, alternative
 causes, what remains after existing fixes and whether a cheaper check would work.
 Could the proposed test refute the hypothesis?
 
-For a behavioural edit, use `docs/analysis/agent-experiments/README.md`. Check
+For a behavioural edit, check the experiment record where available. Verify
 the comparison tested this wording on the right role and effort. Look for missed
 guards, grading errors, chance, hidden costs and claims beyond the evidence.
 Separate exploratory findings from independent confirmation. Flag any change

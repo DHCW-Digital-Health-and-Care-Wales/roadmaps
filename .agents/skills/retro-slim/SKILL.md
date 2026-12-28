@@ -10,9 +10,9 @@ fixes and whether prevention would repay the upkeep. If nothing warrants more
 work, explain why and stop.
 
 Use `docs/operations/authoring-agent-instructions-slim.md` to route fixes.
-For a decision an agent should make differently, check `pnpm experiments`.
-Link evidence to a matching hypothesis or propose one using
-`docs/analysis/agent-experiments/README.md`. Group repeats by cause. Explain
+For a decision an agent should make differently, use `pnpm experiments` where
+available. Link evidence or propose a hypothesis per Agent experiments in
+`docs/analysis/README.md`. Otherwise report it to me. Group repeats by cause. Explain
 what to try, what must still work and what would disprove the idea. Leave
 priorities and spending to me and the guidance unchanged pending evidence.
 

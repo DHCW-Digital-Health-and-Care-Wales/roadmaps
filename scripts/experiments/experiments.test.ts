@@ -31,10 +31,22 @@ it("counts incidents once across reports, keeps sources and flags even older uns
     [story, "## Delivery\n" + marker],
     [summary, marker + "\n" + marker.replace("/wake", "/retry")],
     [path, proposal],
-    ["docs/backlog/chores/CHO-002-test.md", counter],
+    [
+      "docs/backlog/chores/CHO-002-test.md",
+      "## Delivery _(add on delivery)_\n### Evidence\n" + counter,
+    ],
     [
       "docs/backlog/defects/DEF-003-test.md",
-      "<!-- [experiment:example] -->\n~~~\n[experiment:example]\n~~~",
+      `## Reproduce
+${marker.replace("/wake", "/example")}
+## Delivery
+See [experiment:example] for context.
+<!-- ${marker.replace("/wake", "/comment")} -->
+~~~
+${marker.replace("/wake", "/code")}
+~~~
+## Acceptance criteria
+${marker.replace("/wake", "/criteria")}`,
     ],
   ])
   expect(experiments(files)).toContain(
@@ -47,6 +59,23 @@ it("counts incidents once across reports, keeps sources and flags even older uns
   expect(detail).not.toContain("STY-001/wake support (new)")
 })
 
+it("keeps estimates and reviewed keys across wrapped metadata and CRLF", () => {
+  const wrapped = proposal
+    .replace("Estimate: unknown", "Estimate: 3 trials,\n  $5 projected")
+    .replace(
+      "Reviewed: STY-001/wake",
+      "Reviewed: STY-001/wake,\n  STY-001/retry",
+    )
+  const list = experiments(
+    new Map([
+      [path, wrapped.replaceAll("\n", "\r\n")],
+      [summary, marker + "\n" + marker.replace("/wake", "/retry")],
+    ]),
+  )
+  expect(list).toContain("3 trials, $5 projected")
+  expect(list).toContain("new 0")
+})
+
 it.each([
   [path, proposal.replace("Proposed", "Done"), /invalid status/],
   [path, proposal.replace("STY-001", "missing"), /missing reviewed/],
@@ -57,19 +86,23 @@ it.each([
 ] as const)("rejects invalid evidence in %s", (file, text, reason) => {
   const files = new Map([
     [path, proposal],
-    [story, marker],
+    [story, "## Delivery\n" + marker],
   ])
-  files.set(file, text)
+  files.set(file, file === story ? "## Delivery\n" + text : text)
   expect(() => experiments(files)).toThrow(reason)
 })
 
 it("reads and validates the actual checkout through the CLI", () => {
   const run = (...args: string[]) =>
-    execFileSync(process.execPath, ["scripts/agent/experiments.ts", ...args], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: "pipe",
-    })
+    execFileSync(
+      process.execPath,
+      ["scripts/experiments/experiments.ts", ...args],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        stdio: "pipe",
+      },
+    )
   expect(run()).toContain("grilling-owner-decisions")
   expect(run("orchestrator-completion-notifications")).toContain(
     "STY-054/hand-back support",

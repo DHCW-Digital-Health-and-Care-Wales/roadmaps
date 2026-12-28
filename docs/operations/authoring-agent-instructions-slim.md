@@ -15,7 +15,7 @@ During delivery, edit guides only at my request or to correct a verifiable fact
 without changing the rule. Explain corrections in the PR. Send other proposals
 to a separate retrospective.
 
-For changes to how an agent decides, use
-`docs/analysis/agent-experiments/README.md`. Propose wording for adoption only
-when results support it. Keep my policy decisions distinct from measured effects.
-After editing guidance, refresh its rule inventory as described there.
+For changes to how an agent decides, propose wording for adoption only when
+results support it. Keep my policy decisions distinct from measured effects.
+Follow Agent experiments in `docs/analysis/README.md` where available, including
+the rule inventory update after editing guidance.

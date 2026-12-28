@@ -18,7 +18,11 @@ import { basename, join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
+import {
+  listRepositoryFiles,
+  maskSkippedProse,
+  ROOT,
+} from "./markdown-helpers.ts"
 
 const ADR_LINE_THRESHOLD = 150
 const ADR_PREAMBLE_WORD_BUDGET = 60
@@ -37,11 +41,6 @@ interface TopSection {
 
 function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8")
-}
-
-/** Blank code fences and HTML comments while preserving every line break 1-to-1. */
-function maskSkippedProse(markdown: string): string {
-  return markdown.replace(SKIPPED_PROSE, (match) => match.replace(/[^\n]/g, ""))
 }
 
 function countLines(markdown: string): number {

@@ -6,8 +6,8 @@ description: Deliver a backlog story, defect, chore or next epic item, or take a
 Deliver the item I named, or choose the next ready item from the epic I gave you.
 Check prerequisites and open PRs from this repo for duplicate work. Agree open
 decisions with me. Deliver and prove the whole change. Keep the record current.
-Tag relevant observations in Delivery per
-`docs/analysis/agent-experiments/README.md`.
+Record relevant observations in Delivery. Where `pnpm experiments` is available,
+tag matches per the Agent experiments section of `docs/analysis/README.md`.
 
 Use `docs/operations/validation-slim.md` for evidence and
 `docs/operations/screenshots-slim.md` for visible changes. Follow

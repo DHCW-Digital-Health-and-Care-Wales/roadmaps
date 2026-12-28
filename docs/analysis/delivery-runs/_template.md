@@ -33,5 +33,5 @@ Durations are elapsed minutes; parallel stages may overlap.
 
 - What helped or caused avoidable cost: <observations with evidence>
 - Follow-up work: <owning backlog record IDs, or none>
-- Relevant observations: <optional bullets per [agent experiments](../agent-experiments/README.md), retaining existing keys>
+- Relevant observations: <where `pnpm experiments` is available, tag matches per Agent experiments in `docs/analysis/README.md`. Otherwise use plain notes.>
 - Next comparison: <hypothesis to check on comparable items; no policy change implied>

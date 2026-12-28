@@ -94,7 +94,7 @@
 23 Record decisions as made
 24 Wait for confirmation before execution
 
-@.agents/skills/implement-story-slim/SKILL.md 60a6ebfdbaa2
+@.agents/skills/implement-story-slim/SKILL.md 15da04c6daaa
 6 Select the requested or next ready item
 7 Check prerequisites and existing PRs
 7 Agree unresolved decisions
@@ -229,7 +229,7 @@
 11 Wait for approval before backlog changes
 12 Preserve agreed scenarios and record the decision
 
-@.agents/skills/retro-review-slim/SKILL.md 29eac2626382
+@.agents/skills/retro-review-slim/SKILL.md fcd5731422cd
 6 Review named PRs or default to open retrospective PRs
 6 Scope non-retrospective reviews to guidance
 7 Compare with main and overlapping PRs
@@ -242,7 +242,7 @@
 22 Explain overlap and merge order
 23 Leave PRs untouched
 
-@.agents/skills/retro-slim/SKILL.md c2afe7655656
+@.agents/skills/retro-slim/SKILL.md 886701f56329
 6 Reconstruct the run and diagnose causes
 8 Assess residual risk and upkeep or explain stopping
 12 Route fixes through authoring guidance
@@ -449,7 +449,7 @@
 92 Consult authoring guidance before editing instructions
 95 Read missing skills from the repository
 
-@docs/AGENTS.md 74cfd6f687e6
+@docs/AGENTS.md 4e6b53d15495
 3 Keep planning records under docs
 9 Place records by type and area
 26 Use the correct prefix and sequence
@@ -508,7 +508,7 @@
 63 Grant readers access to all service images
 65 Bind startup probes to the expected interface
 
-@docs/operations/authoring-agent-instructions-slim.md 002b9fea02db
+@docs/operations/authoring-agent-instructions-slim.md 88f0e64eabe4
 3 Limit instructions to recurring or serious gaps
 6 Prefer reliable automated checks when economical
 6 Put local lessons in the narrowest guide
@@ -612,7 +612,7 @@
 22 Leave the PR open absent merge authority
   follow-ci/own-pr left it open
 
-@docs/operations/run-summary-slim.md 9cf64d10bdbf
+@docs/operations/run-summary-slim.md 341e586a6e22
 3 Maintain one account across handoffs and stops
 7 Use the template and link shipped evidence
 8 Distinguish unknowns from zero and avoid double counting

@@ -3,8 +3,8 @@ import { join } from "node:path"
 
 import {
   listRepositoryFiles,
+  maskSkippedProse,
   ROOT,
-  SKIPPED_PROSE,
 } from "../../build/markdown-helpers.ts"
 
 const proposals = "docs/analysis/agent-experiments/"
@@ -22,9 +22,11 @@ function proposal(path: string, body: string) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
     throw new Error(`${path}: expected a stable kebab-case slug`)
 
-  const lines = body.split("\n")
+  const lines = body.split(/\r?\n/)
+  const metadata = body.split(/^## /m, 1)[0] ?? ""
+  const fields = metadata.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)
   function field(prefix: string) {
-    const matches = lines.filter((line) => line.startsWith(prefix))
+    const matches = fields.filter((line) => line.startsWith(prefix))
     const value = matches[0]?.slice(prefix.length).trim()
     if (matches.length !== 1 || !value || value.startsWith("<"))
       throw new Error(`${path}: expected one value for ${prefix}`)
@@ -53,7 +55,7 @@ function proposal(path: string, body: string) {
     reviewed: new Set(reviewed === "none" ? [] : reviewed.split(/,\s*/)),
     observations: new Map<string, Observation>(),
     body: lines
-      .filter((line) => !line.includes("[experiment:"))
+      .filter((line) => !line.trimStart().startsWith("- [experiment:"))
       .join("\n")
       .trim(),
   }
@@ -62,12 +64,13 @@ function proposal(path: string, body: string) {
 type Proposal = ReturnType<typeof proposal>
 
 function collect(records: Map<string, Proposal>, path: string, body: string) {
-  // Keep line numbers when ignoring examples and comments.
-  const prose = body.replace(SKIPPED_PROSE, (block) =>
-    block.replace(/[^\n]/g, ""),
-  )
+  const prose = maskSkippedProse(body)
+  const backlog = path.startsWith("docs/backlog/")
+  let inDelivery = !backlog
   for (const [index, line] of prose.split("\n").entries()) {
-    if (!line.includes("[experiment:")) continue
+    if (backlog && /^#{1,2}\s/.test(line))
+      inDelivery = /^## Delivery(?: _\(.*\)_)?\s*$/.test(line)
+    if (!inDelivery || !line.trimStart().startsWith("- [experiment:")) continue
     const source = `${path}:${String(index + 1)}`
     const [header = "", ...fields] = line
       .trim()

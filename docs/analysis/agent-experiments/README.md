@@ -14,7 +14,7 @@ Keep it on one line. Replace the placeholders below.
 - [experiment:slug] YYYY-MM-DD TASK/incident support | role, model and effort | guidance revision | expected action | observed action | impact | safe reference
 ```
 
-Use the UTC date of the opportunity, a stable task ID (or run/PR key) and a short
+Use the UTC date of the opportunity, a stable task ID (or a run key or `PR-811`) and a short
 kebab-case incident name. Use `support` for evidence of the problem or `counter`
 for a contrasting opportunity. Keep the same key, date and classification when
 citing it again. Use `unknown` for missing details. Keep pipes out of fields.
@@ -35,7 +35,7 @@ leave unresolved. Correct facts directly, automate cheap reliable checks and sto
 if the evidence warrants neither a fix nor a test.
 
 For a new decision to investigate, copy [the template](_template.md) to
-`<stable-behaviour>.md`. Keep the slug across wording changes. The owner alone
+`<stable-behaviour>.md`. Keep the slug across wording changes. Indent continued metadata lines by two spaces. The owner alone
 sets priorities and decides whether to proceed, park, close or reopen. Keep
 status here in the individual record. Append dated decisions and outcomes,
 preserving negative results and earlier revisions.

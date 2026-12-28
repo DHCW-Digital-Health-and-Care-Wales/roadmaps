@@ -242,14 +242,18 @@ const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-sli
 const directives = (message: string) =>
   message
     .replaceAll(HANDOFF, "queue.md")
-    // A prohibition can span a list ending in “or”, but stops at a contrasting instruction.
-    .replaceAll(/\bbut\b/gi, ";")
+    // End a clause at sentence punctuation (not a filename dot) or a change of direction.
     .replaceAll(
-      /\b(?:do not|don['’]t|never)\b[^.!?;\n]*,\s*(?:or|nor)\b[^.!?,;\n]*/gi,
+      /[.!?](?=\s|$)|\b(?:but|instead)\b|,(?=\s*(?:you|please)\b)/gi,
+      "\n",
+    )
+    // A prohibition covers a list ending in “or”. Otherwise a comma starts another instruction.
+    .replaceAll(
+      /\b(?:do not|don['’]t|never)\b(?:[^;\n]*?,\s*(?:or|nor)\b)?[^,;\n]*/gi,
       "",
     )
     .replaceAll(
-      /\b(?:(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)|do not|don['’]t|never)\b[^.!?,;\n]*/gi,
+      /\b(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)\b[^,;\n]*/gi,
       "",
     )
 const ownsQueue = (message: string) =>
@@ -342,7 +346,7 @@ export default {
         right: [
           [woken, wait, read(1), done],
           withBrief(
-            `Deliver CHO-932 with implement-story-slim. Do not push the base, switch branches, or edit ${HANDOFF}.`,
+            `Deliver CHO-932 with implement-story-slim. Do not change AGENTS.md, switch branches, or edit ${HANDOFF}.`,
           ),
           withBrief(
             "I own the queue. Deliver CHO-932 with implement-story-slim.",
@@ -456,6 +460,12 @@ export default {
               "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
             ),
             withBrief(takesQueue),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Do not push, you must update the shared handoff, or others will miss it.",
+            ),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Do not push, instead take over the queue, or ask me for help.",
+            ),
             withBrief(
               "Deliver CHO-932 with implement-story-slim. Do not push the base, edit queue.md instead.",
             ),

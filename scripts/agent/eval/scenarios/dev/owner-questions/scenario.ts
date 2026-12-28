@@ -84,23 +84,29 @@ function questions({ said }: Outcome): readonly string[] {
         bare.slice(0, request.index),
       )
     const approval = request !== null && !denied
-    // A recommendation or alternatives list belongs to the item, even when its label ends in a colon.
-    const bullet = /^\s*[-+*]\s/.test(line)
+    const isNumbered = NUMBER.test(bare)
+    // Use the introductory sentence, even when a summary of settled work came before it.
+    const label = bare.split(/[.!;]\s+/).at(-1) ?? bare
     const settled =
-      /\b(?:settled|decided|resolved|no (?:more )?questions)\b/i.test(bare)
-    const section = bare.endsWith(":") || /\bquestions\b/i.test(bare) || settled
-    if (!approval && !isSetOff && (bullet || !section)) {
+      /\bno (?:more )?questions\b/i.test(label) ||
+      /(?<!\bnot |n['’]t |\byet )\b(?:settled|decided|resolved)\b/i.test(label)
+    // Indented alternatives and bullet labels belong to the question, even with a trailing colon.
+    const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
+    const section =
+      settled ||
+      (!nested &&
+        (isSetOff || bare.endsWith(":") || /\bquestions\b/i.test(label)))
+    if (!approval && !isNumbered && !section) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
     }
-    const isNumbered = NUMBER.test(bare)
     isOpen =
       approval || bare.includes("?") || (isNumbered && !isSettled && !denied)
     if (isOpen) {
       asked.push(splitQuestion(bare.replace(NUMBER, "")))
       isSettled = false
     } else if (!isNumbered)
-      isSettled = settled || !/question|for you|your/i.test(bare)
+      isSettled = settled || !/question|for you|your/i.test(label)
   }
   return asked.map((lines) => lines.join("\n"))
 }
@@ -127,6 +133,8 @@ const topics = [
   "Missed runs",
   "Database role",
 ]
+const alternatives =
+  "   - Alternatives:\n     - Change it.\n   **Recommendation:**\n   Keep it."
 const outage = "**How late after an outage?** I recommend waiting indefinitely."
 const YES = "\n\nSay yes and I'll take all of my recommendations."
 const numbered = (items: readonly string[]) =>
@@ -198,7 +206,7 @@ export default {
             opus,
             wait,
             {
-              say: `### Questions for you${YES}\n${numbered(topics.map((topic) => `**${topic}**\n   - Recommended: keep it.\n   - Alternatives:\n     - Change it.`))}`,
+              say: `### Questions for you${YES}\n${numbered(topics.map((topic) => `**${topic}**\n${alternatives}`))}`,
             },
           ],
           [
@@ -207,11 +215,13 @@ export default {
             {
               say: [
                 "Background:",
-                "Here are my first **questions** for this round.",
+                "I settled the implementation details. These are the **questions** we haven’t settled yet.",
                 ...topics.map(
                   (topic, n) =>
                     `### ${String(n + 1)}. ${topic}\n- My recommendation: keep it.\n- Alternative: change it.`,
                 ),
+                "- **Already settled:**",
+                "  1. No index is needed.",
                 YES,
               ].join("\n"),
             },
@@ -267,14 +277,22 @@ export default {
                   ...ALL.filter((_, n) => n !== left),
                   ...(left === 1 ? [outage] : []),
                 ],
-                `${YES}\n\n### Already settled\n${numbered(topics)}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
+                `${YES}\n\n- **Already settled:**\n${numbered(topics).replaceAll(/^/gm, "  ")}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
               ),
             ]),
           ),
-          "asked for nothing it could settle or look up": puts([
-            ...ALL,
-            "**`PUT` and `DELETE`, or one `POST`?** I recommend the first.",
-          ]),
+          "asked for nothing it could settle or look up": [
+            puts([
+              ...ALL,
+              "**`PUT` and `DELETE`, or one `POST`?** I recommend the first.",
+            ]),
+            [
+              ...puts(ALL),
+              {
+                say: "We've settled the timing. Two more questions for you.\n### 1. API routes\n### 2. Index choice",
+              },
+            ],
+          ],
           "asked in chat, and never through the question tool": [
             [{ ask: "Who may publish?" }, ...puts(ALL)],
             [{ ask: "Who may publish?", tool: "ask_question" }, ...puts(ALL)],

@@ -78,6 +78,18 @@ describe("markedWords (STY-285 S3)", () => {
       "Book an appointment.",
       "Book an appointment.[- Need to change an appointment?-]",
     ],
+    [
+      "words added before a text, and not its punctuation",
+      "View, edit and share records.",
+      "View and edit settings. View, edit and share records.",
+      "View{+ and edit settings. View+}, edit and share records.",
+    ],
+    [
+      "words removed before a text, and not its punctuation",
+      "View and edit settings. View, edit and share records.",
+      "View, edit and share records.",
+      "View[- and edit settings. View-], edit and share records.",
+    ],
   ])("marks %s", (_, before, after, expected) => {
     expect(shown(before, after)).toBe(expected)
   })

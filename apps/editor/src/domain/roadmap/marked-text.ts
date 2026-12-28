@@ -21,8 +21,8 @@ export interface MarkedLine extends DetailLine {
 }
 
 /**
- * Two texts as one, its words marked. A word both keep in the same order is never marked,
- * whatever happened to the punctuation around it. Neighbouring words replaced together
+ * Two texts as one, its words marked. A word both keep in the same order is never marked
+ * for a change to the punctuation around it. Neighbouring words replaced together
  * are one removed run and one added, so a rewritten phrase reads as one change.
  */
 export function markedWords(before: string, after: string): MarkedText[] {
@@ -37,10 +37,17 @@ export function markedWords(before: string, after: string): MarkedText[] {
     if (last?.mark === mark) last.text += text
     else runs.push({ mark, text })
   }
-  for (const { removed, added, pair } of linedUp(
-    [...WORDS.segment(before)],
-    [...WORDS.segment(after)],
-    (was, is) => (is.isWordLike === true && sameSegment(was, is) ? 1 : 0),
+  const older = [...WORDS.segment(before)]
+  const newer = [...WORDS.segment(after)]
+  // One word outweighs all the punctuation and line breaks, which settle a tie. A space
+  // counts for nothing, so words replaced together stay together.
+  const wordWeight = older.length + 1
+  const weightOf = ({ segment, isWordLike }: Segment) => {
+    if (isWordLike === true) return wordWeight
+    return segment === " " ? 0 : 1
+  }
+  for (const { removed, added, pair } of linedUp(older, newer, (was, is) =>
+    sameSegment(was, is) ? weightOf(is) : 0,
   )) {
     // What both have at either end isn't part of the change.
     const lead = sharedAtStart(removed, added)
@@ -181,7 +188,7 @@ function nearestPairs<Entry>(
   // For `older` from `i` and `newer` from `j`, at `i * width + j`: the most they can match
   // by, and whether pairing those two entries gives it.
   const width = newer.length + 1
-  const best = new Uint16Array((older.length + 1) * width)
+  const best = new Uint32Array((older.length + 1) * width)
   const paired = new Uint8Array(best.length)
   const bestAt = (at: number) => best[at] ?? 0
   for (const [i, was] of [...older.entries()].reverse()) {

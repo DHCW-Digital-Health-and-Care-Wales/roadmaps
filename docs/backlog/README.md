@@ -56,3 +56,5 @@ PR. `docs/AGENTS.md` has the layout and ID rules. A record in a terminal status 
   the editor for people who belong to more than one organisation
 - [EPC-031 Design system alignment](EPC-031-design-system-alignment/): shared DHCW
   design tokens, and moving off Tailwind
+- [EPC-032 Comparing versions and item history](EPC-032-comparing-versions-and-item-history/):
+  see what differs between two saved versions of a roadmap, and who changed an item

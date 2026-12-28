@@ -410,7 +410,7 @@ An optional explanation a Product Lead or Admin attaches when saving to the shar
 or saving and publishing in API mode, visible to every member of the tenant (including
 Viewers) in the **Version history** panel and on each saved snapshot page, and never on the
 public site (STY-187, STY-217, STY-229, STY-188, STY-251); _(planned)_ notes on standalone
-publication and unpublishing (STY-192).
+publication and unpublishing (STY-284).
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:

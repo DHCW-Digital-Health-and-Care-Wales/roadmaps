@@ -166,8 +166,8 @@ _Reserved for later `EPC-026` stories:_
   `roadmaps_scratch_definer`).
 - Tag rename, family and tag retire/reinstate (`lists:edit`), and roadmap retire/reinstate
   (`POST /retire`, `POST /reinstate`, `STY-048`).
-- Change-summary history reads (paired with `EPC-027`'s `STY-192`) and
-  batched cross-roadmap `batch_ref` support (paired with `STY-195`).
+- Batched cross-roadmap `batch_ref` support (paired with `STY-195`). `EPC-032` holds the
+  change-summary history reads.
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
   `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
   scratch and publication per `STY-185` D7); must land before `EPC-028` production

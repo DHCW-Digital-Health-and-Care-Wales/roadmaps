@@ -15,8 +15,7 @@ holds the stories, and STY-192 the owner's decisions (D6–D18).
 The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
 (STY-192 D6–D17).
 
-- **Compare with…** joins **History** and **Publish this version** on every saved
-  version's page. Its menu offers the version before, what the public sees now, the latest
+- **Compare with…** joins **History** on every saved version's page. Its menu offers the version before, what the public sees now, the latest
   draft, then every other version. **Stop comparing** goes back.
 - It uses the saved version's framed paper, with both dates, who saved each and why.
 - It says only what differs, never why, or whether it is early, late or good. Moves read

@@ -6,6 +6,7 @@
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
 - **Depends on**: STY-278 (hard)
 - **Binding ADRs**: ADR-008, ADR-015 §History, §CHO-134 amendments
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 

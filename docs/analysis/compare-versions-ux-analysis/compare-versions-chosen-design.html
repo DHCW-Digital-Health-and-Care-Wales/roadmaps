@@ -2696,6 +2696,7 @@
       function closePanel() {
         document.documentElement.style.overflow = ""
         update({ history: false, story: null })
+        parent.postMessage({ type: "closed" }, "*")
         if (returnTo) keyed(returnTo)?.focus({ preventScroll: true })
       }
 
@@ -2821,22 +2822,26 @@
       window.addEventListener("message", ({ data }) => {
         if (data?.type !== "route") return
         const moved = data.base !== route.base || data.other !== route.other
-        const opens = data.story !== route.story && data.story
         route = data
         document.documentElement.classList.toggle("dark", route.theme === "dark")
         if (moved) {
-          document.documentElement.style.overflow = ""
           state = { view: state.view }
           here = { id: null, held: false }
           window.scrollTo(0, 0)
         }
+        // Going anywhere shuts what was open; a change of theme leaves it.
+        if (!data.stay) {
+          state = { ...state, history: false, story: null }
+          document.documentElement.style.overflow = ""
+        }
         draw()
-        if (opens) openPanel({ story: data.story })
+        if (!data.stay && data.story) openPanel({ story: data.story })
       })
 
       document.documentElement.classList.toggle("dark", route.theme === "dark")
       document.body.className = "bg-background text-foreground"
       draw()
+      if (route.story) openPanel({ story: route.story })
       document.fonts.ready.then(() => {
         measureHeader()
         pinHeader()
@@ -2939,12 +2944,15 @@
           }
         }
 
-        function go(next) {
-          Object.assign(route, { story: null }, next)
+        function go(next, { stay = false } = {}) {
+          Object.assign(route, stay ? {} : { story: null }, next)
           if (route.base === route.other) route.other = null
           drawControls()
           for (const { iframe } of frames)
-            iframe.contentWindow.postMessage({ type: "route", ...route }, "*")
+            iframe.contentWindow.postMessage(
+              { type: "route", stay, ...route },
+              "*",
+            )
         }
 
         controls.addEventListener("click", ({ target }) => {
@@ -2960,7 +2968,10 @@
             drawFrames()
           }
           if (control === "theme")
-            go({ theme: route.theme === "dark" ? "light" : "dark" })
+            go(
+              { theme: route.theme === "dark" ? "light" : "dark" },
+              { stay: true },
+            )
           if (chosen) {
             view = chosen
             drawControls()
@@ -2973,6 +2984,10 @@
             go({ other: target.value || null })
         })
         window.addEventListener("message", ({ data }) => {
+          if (data?.type === "closed" && route.story) {
+            route.story = null
+            drawControls()
+          }
           if (data?.type !== "go") return
           const { type, ...next } = data
           go(next)

@@ -4,8 +4,9 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: STY-278 (hard), STY-279 (preferred order)
+- **Depends on**: STY-278 (hard), STY-279 (hard)
 - **Binding ADRs**: ADR-008, ADR-010
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -22,7 +23,8 @@ owner: whether to remember the view chosen.
 **Given** a comparison in **Marked up**, with the reader at the fourth change
 **When** they choose **Before and after**
 **Then** the same change is in view, with the same number
-**And** the same is true switching back.
+**And** the same is true switching back
+**And** the switch stays in the header while it is pinned.
 
 ### S2: Both versions sit side by side where two cards fit
 

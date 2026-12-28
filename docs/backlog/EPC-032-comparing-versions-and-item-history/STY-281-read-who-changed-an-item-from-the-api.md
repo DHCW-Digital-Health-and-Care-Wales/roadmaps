@@ -7,13 +7,14 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-015 §History, §STY-147 amendments, §CHO-134 amendments; ADR-017;
   ADR-019 §What members and assigned leads may do
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
 The API records who changed each field of an item, when and why, but nothing can read it.
 This adds one read that returns an item's saves in order, each with its author, date, note
 and exact changes, for everyone in the organisation. No one sees a difference in the editor
-until STY-282 shows it. Three questions about what the history holds wait for the owner.
+until STY-282 shows it. Four questions about what the history holds wait for the owner.
 
 ## Acceptance criteria
 
@@ -22,9 +23,10 @@ until STY-282 shows it. Three questions about what the history holds wait for th
 **Given** a roadmap whose item was added, renamed, moved, given a tag and removed in five
 saves by two people, one with a note
 **When** an active member of the organisation reads that item's history
-**Then** the API returns those five saves in order, each with its saved version's ID, when it
-was saved, its author and note as `GET …/snapshots` gives them, and its changes: added,
-removed, or each field with its older and newer value
+**Then** the API returns those five saves in the order Q4 settles, each with its saved version as
+`GET …/snapshots` describes one (ID, revision, date, author, note, and whether it is
+published or the latest draft), and its changes: added, removed, or each field with its older
+and newer value
 **And** a tag or organisation given or taken away is a change to the item, with the name the
 list holds today
 **And** a save that didn't touch the item is not among them.
@@ -40,7 +42,7 @@ amendments_)
 ### S3: A long history comes a page at a time
 
 **Given** an item changed in more saves than one page holds
-**When** a member reads page after page
+**When** a member reads page after page, in that same order
 **Then** each save is returned once, with nothing lost or repeated, even if someone saves in
 between.
 
@@ -74,6 +76,10 @@ looked up
     already lists every save
   - (b) Yes, opening to dates and authors, as in the mock-up
   - (c) No — only the saves that changed the item
+- **Q4**: Which save comes first? Gareth wants to know who last changed an item.
+  - (a) The newest (recommended) — answers that at once, and matches **Version history**
+  - (b) The oldest, as in the mock-up — reads as a story from the start, but in a long
+    history the latest save comes only after every older page has loaded
 
 ## Decisions
 
@@ -81,6 +87,8 @@ looked up
   organisations as `STY-192` D8 does for a comparison: today's names, unsaid.
 
 ## Starting point
+
+_Audited at `e7dd73190`._
 
 - `record_roadmap_item_change_summary` (migration `0010`) writes a `'changed'` row for
   `position` on every item a save pushes along, so a read that doesn't leave it out shows
@@ -91,7 +99,8 @@ looked up
 - `entity_id` alone can name items on two roadmaps. Join `change_sets` on
   `scope = 'roadmap'` and `scope_id`.
 - Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,
-  `published`, `last_updated` and `retired_at`, which a comparison doesn't show.
+  `last_updated` and `retired_at`, and `published` before migration `0011`. A comparison
+  shows none of them, but for `last_updated` when nothing else differs (`STY-278` S6).
 
 ## Out of scope
 

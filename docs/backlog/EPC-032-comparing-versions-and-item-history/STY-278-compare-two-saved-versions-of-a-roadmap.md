@@ -7,6 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §Publication, §STY-147
   amendments
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -89,7 +90,8 @@ none
 **When** the member chooses **Stop comparing**
 **Then** they return to the saved version they started from
 **And** **Compare with…** changes the other version without leaving first
-**And** a colleague who follows its copied link through sign-in sees the same two versions.
+**And** a colleague who follows its copied link through sign-in sees the same comparison, and
+both buttons do the same for them.
 
 ### S8: Loading and failures are clear
 
@@ -130,13 +132,15 @@ view, and nothing scrolls sideways.
 ## Decisions
 
 - **D1** (owner, 2026-12-28): this story takes its design from `STY-192` D6–D8, D10, D11,
-  D13, D16 and D17.
+  D13 and D15 to D17.
 - **D2** (agent, 2026-12-28): the comparison has its own address naming both versions, over
   keeping it as a state of the saved version's page, because a saved version can already be
-  linked to and shared (`STY-229` S8). Comparing with the latest draft links to that version,
+  linked to and shared (`STY-229` S8). It also says which of the two was opened first (S7). Comparing with the latest draft links to that version,
   not to whichever is latest later on.
 
 ## Starting point
+
+_Audited at `e7dd73190`._
 
 - `changedFields` in `domain/roadmap/find-edited-item.ts` compares an item with its edited
   copy for publishing. It treats some differences as nothing (tags by ID alone) and others as

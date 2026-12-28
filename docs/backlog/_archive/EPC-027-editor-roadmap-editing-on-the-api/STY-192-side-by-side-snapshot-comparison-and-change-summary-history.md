@@ -1,7 +1,7 @@
 # STY-192: Side-by-side snapshot comparison and change-summary history
 
-- **Status**: Superseded — split into `STY-278` to `STY-284` in `EPC-032`, on the owner's
-  word (2026-12-28, D18), which cite the decisions below
+- **Status**: Superseded — `STY-278` to `STY-284` in `EPC-032` hold the rest, citing the
+  decisions below (D18)
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -131,8 +131,8 @@ _Not acceptance criteria._
   title, with its labels directly below. A panel for what is the same opens and closes by
   its whole row, with a chevron and no **Show** or **Hide** link (replacing D10's wording).
   A panel of whole items has the same bar under it as a card; the cards inside it have none.
-- **D18** (owner, 2026-12-28, comparison UX round 8): the design is final. Its stories go
-  under a new epic, `EPC-032`: `STY-278` (compare two versions), `STY-279` (the briefing and
+- **D18** (owner, 2026-12-28, comparison UX round 8): the design is final, and its stories go
+  under a new epic, `EPC-032`. The agent's split, for the owner to confirm there: `STY-278` (compare two versions), `STY-279` (the briefing and
   the steps between changes), `STY-280` (**Before and after**), `STY-281` and `STY-282` (an
   item's history, in the API and the editor), `STY-283` (D5's names) and `STY-284` (D2–D4's
   publication periods and notes).

@@ -1,6 +1,7 @@
 # EPC-032: Comparing versions and item history — what changed, and who changed it
 
-- **Status**: Active — the comparison's design is settled; a few details of its stories are for the owner
+- **Status**: Needs grilling — the design is settled; the split into stories and a few details
+  wait for the owner
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-017, ADR-019
 
 ## Summary
@@ -16,6 +17,9 @@ an old version back and Google Sheets mode are left out.
 ## Owner decisions waiting
 
 - Whether this split into stories and its order (_Sequencing_) is right
+- Whether comparing a version with the one before it is enough to show what one save changed
+  across a whole roadmap. `STY-192` first described a list of every save's changes as well,
+  and no story here holds that
 
 ## Findings
 
@@ -32,8 +36,8 @@ comparison takes **no API change**.
 
 Each save writes a `change_summaries` row for every field, tag and organisation it changed
 (`record_roadmap_item_change_summary`, `record_roadmap_change_summary`), beside who saved,
-when and their note. No route reads them: `rg -n 'ChangeSummary' apps/api/src` finds the
-model and `ChangeSetRepository.summaries_for`.
+when and their note. No route reads a roadmap's or an item's: `rg -n 'summaries_for'
+apps/api/src` finds the repository's method and one caller, which replays an invitation.
 
 ### F3 — An old version shows today's names
 
@@ -93,10 +97,10 @@ D4).
 ## Sequencing
 
 `STY-278` comes first: it brings the comparison and its **Marked up** view, which is useful
-by itself. `STY-279` (the briefing and the steps between changes) and `STY-280` (**Before and
-after**) each build on it, in that order for preference. `STY-281` is API only and can run
-beside any of them. `STY-282` shows its history in the editor, and needs `STY-278` and
-`STY-281`. `STY-283` (the names lists had at the time) and `STY-284` (when each version was
+by itself. `STY-279` (the briefing and the steps between changes) builds on it, and `STY-280`
+(**Before and after**) on both, since switching views keeps the reader at the same numbered
+change. `STY-281` is API only and can run beside any of them. `STY-282` shows its history in
+the editor, on the cards of both views, so it needs `STY-280` and `STY-281`. `STY-283` (the names lists had at the time) and `STY-284` (when each version was
 public) are placeholders that nothing else waits for.
 
 ## Out of scope

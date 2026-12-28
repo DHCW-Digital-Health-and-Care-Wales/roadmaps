@@ -16,7 +16,8 @@ import { useComparedFieldName } from "./use-compared-field-name"
 
 /**
  * Fields under their names, whatever differs in each marked in its place. A name is
- * beside its words where there is room, and no line is over 80 characters (STY-278 S4).
+ * beside its words where there is room, and no line is over 80 characters (STY-278 S4):
+ * prose of narrow letters, in English or Welsh, has at most 77 to a line of this width.
  */
 export function ComparedFieldList({
   fields,
@@ -36,12 +37,12 @@ export function ComparedFieldList({
               ? `${field.field}-${field.language}`
               : field.field
           }
-          className="flex flex-col gap-x-4 gap-y-0.5 @lg:grid @lg:grid-cols-[10rem_minmax(0,30rem)]"
+          className="flex flex-col gap-x-4 gap-y-0.5 @lg:grid @lg:grid-cols-[10rem_minmax(0,26.5rem)]"
         >
           <dt className="font-bold">
             <FieldName field={field.field}>{nameOf(field, of)}</FieldName>
           </dt>
-          <dd className="max-w-120 wrap-break-word whitespace-pre-line">
+          <dd className="max-w-106 wrap-break-word whitespace-pre-line">
             <ComparedValue field={field} />
           </dd>
         </div>

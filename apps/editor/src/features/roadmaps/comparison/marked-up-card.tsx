@@ -19,7 +19,7 @@ import type { SamePanels } from "./use-same-panels"
 const CARD_CLASSES = "flex flex-col gap-3 border p-4"
 
 const CARD_TITLE_CLASSES =
-  "max-w-prose text-heading-xs wrap-break-word whitespace-pre-line"
+  "max-w-128 text-heading-xs wrap-break-word whitespace-pre-line"
 
 /**
  * An item that differs, where the newer version has it, or where it was if it was

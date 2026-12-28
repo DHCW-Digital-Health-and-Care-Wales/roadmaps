@@ -63,9 +63,10 @@ export function markedWords(before: string, after: string): MarkedText[] {
 /**
  * How many pairs to weigh up at most, so that no text can hold up the page. In the longest
  * field, 4,000 characters, ordinary prose has about half as many pairs of words, spaces
- * and marks, and the shortest words with a space between them make this many pairs.
+ * and marks. Two of nothing but words of one letter, with a space between, have this many
+ * pairs of words: up to 2,000 in each, and a mark after the last.
  */
-const MOST_PAIRS = 4_000_000
+const MOST_PAIRS = 2_001 ** 2
 
 type Segment = Pick<Intl.SegmentData, "segment" | "isWordLike">
 

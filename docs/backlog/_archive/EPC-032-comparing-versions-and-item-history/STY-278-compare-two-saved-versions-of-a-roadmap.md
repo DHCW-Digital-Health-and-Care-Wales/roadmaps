@@ -178,15 +178,18 @@ _Audited at `e7dd73190`._
   its reader sees on the newer version, so Welsh that was removed is a field below it.
 - **White space that is a change alone is shown**, as a marked gap or a "↵" for each line
   break, since `compareVersions` can give a run of nothing else.
-- **A later read settles which version is published.** The two versions and the roadmap are
+- **The one published last is the published version.** The two versions and the roadmap are
   read apart, so after someone publishes the draft two versions can each seem to be the
-  published one. `kindBeside` takes the later read's word, and never calls a version the
+  published one. `kindBeside` goes by when each was published, and never calls a version the
   latest draft beside a newer one. The page in place of a comparison names its versions by
   the same rule.
 - **A very long text is marked by its words alone.** Lining up two texts takes time that
   grows with the square of their length, so past a limit ordinary prose doesn't reach,
   `markedWords` lines up the words and not the marks between them. Only a text of thousands
   of words in a script written without spaces is marked as rewritten between its ends.
+- **Words are 26.5rem wide in a card**, and titles 32rem. At 30rem, prose of narrow letters
+  ran to 86 characters, over the 80 of S4. Of about 1,700 lines of this repository's prose
+  and the editor's Welsh copy, set at these widths, none is over 80.
 - **One expired session is one message**, over the comparison or in its place, though three
   reads meet it.
 

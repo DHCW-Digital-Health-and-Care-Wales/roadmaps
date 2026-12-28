@@ -169,7 +169,7 @@ function SavedByAndWhy({
         {t("roadmaps.snapshots.savedBy", { author })}
       </p>
       {note !== null && (
-        <p className="max-w-prose text-body-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
+        <p className="max-w-106 text-body-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
           {note}
         </p>
       )}
@@ -220,7 +220,7 @@ function SaverAndNote({
       <dt className="font-bold wrap-anywhere">
         {t(`roadmaps.comparison.saver.${end}`, { author })}
       </dt>
-      <dd className="max-w-prose wrap-anywhere whitespace-pre-line text-muted-foreground">
+      <dd className="max-w-106 wrap-anywhere whitespace-pre-line text-muted-foreground">
         {note ?? t("roadmaps.comparison.noNote")}
       </dd>
     </div>

@@ -112,6 +112,13 @@ describe("markedWords (STY-285 S3)", () => {
     )
   })
 
+  it("marks only the words changed in as many as the longest field holds", () => {
+    const kept = " A".repeat(1_998)
+    expect(shown(`B${kept} C.`, `D${kept} E.`)).toBe(
+      `[-B-]{+D+}${kept} [-C-]{+E+}.`,
+    )
+  })
+
   it("marks a text without spaces as rewritten between its ends when too long to weigh up", () => {
     const before = "预约".repeat(2_000)
     const after = "约诊".repeat(2_000)

@@ -482,7 +482,11 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
     // Published again since the roadmap was read.
     await renderPage({
       published: () => Promise.resolve({ status: "not-found" }),
-      draft: loaded({ ...DRAFT, isPublished: true }),
+      draft: loaded({
+        ...DRAFT,
+        isPublished: true,
+        lastPublishedAt: "2027-03-18T16:30:00Z",
+      }),
     })
     expect(
       await main().findByRole("heading", {

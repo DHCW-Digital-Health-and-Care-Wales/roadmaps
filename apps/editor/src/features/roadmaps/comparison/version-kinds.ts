@@ -1,7 +1,7 @@
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
-  type EffectiveSnapshotStatus,
-  resolveSnapshotStatus,
+  reconcileSnapshotRow,
+  type ReconciledSnapshotRow,
   type RoadmapSnapshotMetadata,
   snapshotKind,
 } from "@/domain/roadmap/roadmap-snapshot"
@@ -13,14 +13,9 @@ export interface RoadmapRead {
 }
 
 /** What is known of whether a version is the published one or the latest draft. */
-interface KnownVersion extends Pick<
-  EffectiveSnapshotStatus,
-  "isPublished" | "isLatestDraft"
-> {
+interface KnownVersion extends ReconciledSnapshotRow {
   readonly id: string
   readonly revision: number | undefined
-  /** When the version itself was read, or 0 if it wasn't. */
-  readonly readAt: number
 }
 
 /** A version that was read, as it says itself or as a roadmap read since does. */
@@ -29,13 +24,15 @@ export function versionAsRead(
   readAt: number,
   roadmap: RoadmapRead,
 ): KnownVersion {
-  const { isPublished, isLatestDraft } = resolveSnapshotStatus(snapshot, {
-    currentDraftStatus: roadmap.data?.draftStatus,
-    snapshotUpdatedAt: readAt,
-    roadmapUpdatedAt: roadmap.dataUpdatedAt,
-  })
-  const { id, revision } = snapshot
-  return { id, revision, readAt, isPublished, isLatestDraft }
+  return {
+    id: snapshot.id,
+    revision: snapshot.revision,
+    ...reconcileSnapshotRow(snapshot, {
+      currentDraftStatus: roadmap.data?.draftStatus,
+      snapshotUpdatedAt: readAt,
+      roadmapUpdatedAt: roadmap.dataUpdatedAt,
+    }),
+  }
 }
 
 /** A version that couldn't be read, as its roadmap says. */
@@ -44,33 +41,40 @@ export function versionUnread(
   revision: number | undefined,
   { draftStatus }: Pick<Roadmap, "draftStatus">,
 ): KnownVersion {
+  const publication = draftStatus?.publication
+  const isPublished = publication?.snapshotId === id
   return {
     id,
     revision,
-    readAt: 0,
-    isPublished: draftStatus?.publication?.snapshotId === id,
+    isPublished,
     isLatestDraft: draftStatus?.latestSnapshotId === id,
+    lastPublishedAt: isPublished ? publication.publishedAt : null,
   }
 }
 
 /**
  * Which `version` is, beside the `other` it is compared with. The two are read apart, so
- * both can say they are the published one, or the latest draft: the later read is right,
- * and no version is the latest draft once a newer one is saved.
+ * both can say they are the published one, or the latest draft. The one published last is
+ * the published one, and no version is the latest draft once a newer one is saved.
  */
 export function kindBeside(
   version: KnownVersion,
   other: KnownVersion,
 ): ReturnType<typeof snapshotKind> {
   if (version.id === other.id) return snapshotKind(version)
-  const later = other.readAt > version.readAt
-  const superseded =
-    version.revision !== undefined &&
-    other.revision !== undefined &&
-    other.revision > version.revision
+  const publishedSince =
+    other.isPublished && publishedAt(other) > publishedAt(version)
+  // Of two that say so, one of unknown age is as its roadmap was read, before the other.
+  const savedSince =
+    version.revision === undefined
+      ? other.isLatestDraft
+      : other.revision !== undefined && other.revision > version.revision
   return snapshotKind({
-    isPublished: version.isPublished && !(later && other.isPublished),
-    isLatestDraft:
-      version.isLatestDraft && !superseded && !(later && other.isLatestDraft),
+    isPublished: version.isPublished && !publishedSince,
+    isLatestDraft: version.isLatestDraft && !savedSince,
   })
+}
+
+function publishedAt({ lastPublishedAt }: KnownVersion): number {
+  return lastPublishedAt === null ? 0 : Date.parse(lastPublishedAt)
 }

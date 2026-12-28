@@ -12,7 +12,7 @@ export function SameVersionsMessage({
   const { t } = useTranslation()
   const date = (value: string) => formatCalendarDate(value, t) ?? value
   return (
-    <div className="flex flex-col items-start gap-2 border bg-muted p-6 *:max-w-prose">
+    <div className="flex flex-col items-start gap-2 border bg-muted p-6 *:max-w-120">
       {lastUpdated.kind === "same" ? (
         <>
           <h2 className="text-heading-s">

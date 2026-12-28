@@ -11,10 +11,12 @@
 
 ## Summary
 
-The API records who changed each field of an item, when and why, but nothing can read it.
-This lets everyone in the organisation read the saves that changed an item, newest first, each
-with its author, date, note and exact changes. The product details have the same. No one sees a
-difference in the editor until STY-282 shows it.
+Everyone in the organisation can read the saves that changed an item, newest first, each
+with its author, date, note and exact changes. STY-282 shows the result in the editor.
+
+## Scope
+
+S4 covers item reads here. STY-288 applies the same access and paging rules to product details.
 
 ## Acceptance criteria
 
@@ -61,21 +63,6 @@ former member get `404`, and someone signed out `401`
 looked up
 **And** the response never holds an email address or an internal reference to a job.
 
-### S5: The product details have a history too (grilling Q9)
-
-**Given** a roadmap whose vision, family and product lead changed in three saves, and whose
-**Last updated** date alone changed in a fourth
-**When** a member reads the history of its product details
-**Then** the API returns the three, and the save that created the roadmap with the details as
-they were then, as S1 returns an item's, in S3's pages
-**And** it covers every field a comparison counts as product details: name, status, product
-lead, vision, service description, family and category, in both languages but for the product
-lead, who has one name
-**And** a change to a text's English says whether that text had Welsh, as in S1
-**And** a family or category has the name its list holds today
-**And** it never lists **Last updated**, or anything else a comparison leaves out, such as the
-short name or retiring the roadmap, and leaves out a save that changed nothing else.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-28): this story comes from `STY-192` D9, and names tags and
@@ -91,6 +78,9 @@ short name or retiring the roadmap, and leaves out a save that changed nothing e
   section, because order belongs to those. Changes S1.
 - **D6** (agent, 2026-12-28): the read says whether a changed text had Welsh, because each
   language's change is recorded alone, and the editor needs to know to name it (epic, _Words_).
+- **D7** (owner, 2026-12-28, EPC-032 sizing): move S5 to `STY-288` and share
+  S3 and S4. Check item identity, link changes and Welsh text across removal and re-addition
+  separately from the product field rules.
 
 ## Starting point
 
@@ -112,9 +102,6 @@ _Audited at `e7dd73190`._
   and organisations have rows of their own in the same save, so no saved version need be read.
 - `entity_id` alone can name items on two roadmaps. Join `change_sets` on
   `scope = 'roadmap'` and `scope_id`.
-- Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,
-  `last_updated` and `retired_at`, and `published` before migration `0011`, which S5 leaves
-  out.
 
 ## Out of scope
 

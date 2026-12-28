@@ -1,20 +1,23 @@
-# STY-279: Read a briefing of what changed, and step through the changes
+# STY-279: Read a briefing of what changed
 
 - **Status**: Proposed — the design and its wording are agreed
 - **Type**: Feature
 - **Area**: Domain + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: STY-278 (hard)
+- **Depends on**: STY-278 (hard), STY-286 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-A comparison opens with a one-line briefing, such as "6 items moved, 1 added and the product
-details edited", so a busy reader can stop there. It opens to a full list, whose names jump
-to each change. **Previous change** and **Next change** step through them, and stay on
-screen while the page scrolls. The words say only what differs, never why or whether it is
-good.
+A one-line briefing tells a busy reader how much changed. It opens to a grouped list whose
+names take the reader to each change. The words say only what differs, never why or whether
+it is good.
+
+## Scope
+
+Each name targets the same change in page order that STY-287 will step to. Both entries
+for a moved and edited item go to one place. S6 covers the briefing and its jumps here.
 
 ## Acceptance criteria
 
@@ -53,27 +56,6 @@ empty, with a bullet for each change that starts with its name
 it
 **And** keyboard focus and a screen reader go there too.
 
-### S4: Previous change and Next change step through in page order
-
-**Given** a comparison with nine changes, and the reader at the third
-**When** they choose **Next change**
-**Then** the page goes to the start of the fourth, outlines it, and shows and announces
-"Change 4 of 9"
-**And** the product details count as one change, and so does each horizon's or section's
-order
-**And** the count follows the reader as they scroll
-**And** **Previous change** does nothing at the first, and **Next change** nothing at the
-last.
-
-### S5: The way through stays on screen
-
-**Given** a comparison longer than the screen
-**When** the member scrolls down
-**Then** the header pins as soon as its slim form fits, keeping both dates, the count and the
-two buttons
-**And** the briefing scrolls away with the page
-**And** nothing the keyboard reaches is hidden behind the header.
-
 ### S6: It works in Welsh and with motion turned off
 
 **Given** the interface in Welsh, or a device set to reduce motion
@@ -86,6 +68,9 @@ two buttons
 - **D1** (owner, 2026-12-28): this story takes its design from `STY-192` D6 and D10–D14:
   a cover note clipped across the page, the words in S1 and S2, bullets, and a header that
   pins sooner than a saved version's.
+- **D2** (owner, 2026-12-28, EPC-032 sizing): move S4 and S5 to `STY-287`
+  and share S6. Check the bilingual sentences and their links before adding the pinned
+  controls and tracking the reader's place.
 
 ## Starting point
 

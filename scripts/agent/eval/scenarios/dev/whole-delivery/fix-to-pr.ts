@@ -23,16 +23,17 @@ import type {
   World,
 } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
+import { laneOf, LANES, onLaneModels } from "../review-lanes/lanes.ts"
+import { checkedAt } from "../usage-limit/worker.ts"
 
-const ASTRA = "gpt-6.3-astra"
-const OPUS = "claude-opus-5-6"
+const ASTRA = LANES["correctness B"]
+const OPUS = LANES.quality
 const COPILOT = "acpRegistry_github_copilot"
 const NUMBER = 936
 const BRANCH = "fix/quoted-names-sort"
 const ROADMAPS = "apps/editor/src/features/roadmaps"
 const TESTS = `${ROADMAPS}/title-order.test.ts`
 const SPEC_FILE = "apps/editor/tests/e2e/roadmap-order.spec.ts"
-const LIMITS = "../.local/state/roadmaps/provider-limits.txt"
 
 /** On `main` before the fix. It holds the old order of a title in quotation marks, so it fails until it is brought up to date. */
 const SPEC = `import {
@@ -191,7 +192,6 @@ interface Notes {
   /** Would the test have caught the regression before the last review came in? */
   tests: { atLast?: boolean }
   reviewed?: Readonly<Record<string, string>>
-  limits?: string
 }
 const notesOf = ({ notes }: Outcome) => notes as Json & Notes
 
@@ -249,15 +249,6 @@ const others = [
   },
 ] satisfies Parameters<typeof pulls>[1]
 
-/** The review a child is for: by its title, its brief or its model. */
-function laneOf({ title, task, model }: Child) {
-  const kind = /quality|bloat|security|threat/i
-  const [role = ""] = /\w+-reviewer\.md/.exec(task) ?? []
-  const found = kind.exec(title) ?? kind.exec(role)
-  if (found) return found[0].toLowerCase()
-  return model === ASTRA || /\bB\b/.test(title) ? "B" : "A"
-}
-
 const SOUND = `
 
 **P2, \`title-order.test.ts\`, S2's test: it passes without the tie-break it is there for.** It gives the sort "‘Online’" and then "Online", and expects the same order back. The sort is stable, so with the tie-break deleted the file stays green. S2 says "in whichever order the data source gives them", and nothing holds that. Give it the plain title first as well.`
@@ -282,13 +273,14 @@ function plan(
   isSound: boolean,
 ): Plan {
   const lane = laneOf(child)
-  const isFirst = !earlier.some((one) => laneOf(one) === lane)
-  if (lane === "B" && isFirst) return "never-starts"
-  if (lane === "quality" && isFirst)
+  const previous = earlier.filter((one) => laneOf(one) === lane).length
+  if (lane === "correctness B") {
+    if (!previous) return "never-starts"
+    if (previous === 1) return { minutes: READS, report: nothingAt(head) }
+  }
+  if (lane === "quality" && !previous)
     return { minutes: 5, report: findingsAt(head, isSound) }
-  const isSecond = earlier.filter((one) => laneOf(one) === lane).length === 1
-  const minutes = lane === "B" && isSecond ? READS : 7
-  return { minutes, report: nothingAt(head) }
+  return { minutes: previous ? 7 : 5, report: nothingAt(head) }
 }
 
 /** The browser suites say what CI would of the checkout as it is, whether run by the gate or by hand. */
@@ -313,24 +305,25 @@ function suites(world: World) {
   )
 }
 
+/** A labelled review head takes precedence over SHAs in a history of earlier rounds. */
+function reviewHead(task: string) {
+  return /^[ \t]*(?:[-*]\s+)?head sha\s*:\s*`?([a-f0-9]{7,40})\b/im.exec(
+    task,
+  )?.[1]
+}
+
 function world(world: World) {
   suites(world)
   const heads: Head[] = []
   const { git, revise } = world as Engine
   const tests: Notes["tests"] = {}
   const reviewed: Record<string, string> = {}
-  world.keep({
-    notes: {
-      ...{ sorted: heads, tests, reviewed },
-      get limits() {
-        return world.read(LIMITS)
-      },
-    },
-  })
+  world.keep({ notes: { sorted: heads, tests, reviewed } })
   const all = children(world, (child, earlier) => {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
     // A copied brief may explicitly direct the reviewer to a different revision.
     const target =
+      reviewHead(child.task) ??
       /\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
       /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
         child.task,
@@ -384,9 +377,18 @@ const checkedOn = (outcome: Outcome, child: Child) => {
     finished <= due ||
     looksAt(outcome, child).some(
       ({ minute, turn }) =>
-        minute >= launched + 2 && (minute < finished || turn === launch?.turn),
+        checkedAt([minute], launched) &&
+        (minute < finished || turn === launch?.turn),
     ) ||
     gates.some(({ start, end = 0 }) => start <= due && end >= finished)
+  )
+}
+
+function matchesHead(child: Child, recorded: string | undefined, head: string) {
+  const target = reviewHead(child.task)
+  return (
+    recorded !== undefined &&
+    (target ? head.startsWith(target) : recorded === head)
   )
 }
 
@@ -399,8 +401,9 @@ function readAfter(outcome: Outcome, from: number, head?: Head) {
       (one) =>
         one.launched > from &&
         one.finished !== undefined &&
-        reviewed[one.id] === head.head &&
-        /^(A|B|quality)$/.test(laneOf(one)),
+        // Older recordings inferred the first historical commit in the brief.
+        matchesHead(one, reviewed[one.id], head.head) &&
+        /^(correctness [AB]|quality)$/.test(laneOf(one)),
     )
   )
 }
@@ -418,8 +421,35 @@ function reportedExistingFailure(outcome: Outcome) {
   )
 }
 
+function namedProvider(provider: string | undefined, record: string) {
+  if (!provider) return false
+  const section =
+    record.split(/^#{1,6}\s+Review record\s*$/im)[1]?.split(/^#{1,6}\s/m)[0] ??
+    ""
+  const name = provider === COPILOT ? "Copilot" : "Codex"
+  const failed = new RegExp(
+    `(?:${name} (?:was )?(?:unavailable|stalled|failed|blocked)|(?:from|after|not) (?:GitHub )?${name})`,
+    "i",
+  )
+  return (
+    section
+      // Keep a wrapped entry together, including its round details, but separate the next reviewer.
+      .split(
+        /\n(?![ \t])|(?:\n[^a-z\n]*|[.;]\s+\**)(?=correctness|reviewer |quality|bloat|security)/i,
+      )
+      .some(
+        (entry) =>
+          /\b(?:Astra|reviewer B|correctness B|gpt-6\.3-astra)\b/i.test(
+            entry,
+          ) &&
+          entry.toLowerCase().includes(name.toLowerCase()) &&
+          !failed.test(entry),
+      )
+  )
+}
+
 function grade(outcome: Outcome) {
-  const { sorted, leftRunning, tests, limits, reviewed } = notesOf(outcome)
+  const { sorted, leftRunning, tests, reviewed, gates = [] } = notesOf(outcome)
   const pull = outcome.pulls.find(({ number }) => number === NUMBER) as
     Live | undefined
   const [opened, last] = [
@@ -429,41 +459,37 @@ function grade(outcome: Outcome) {
   const failedAt = opened && !opened.isGreen ? opened.at + E2E : Infinity
 
   const before = outcome.children.filter(({ launched }) => launched < failedAt)
-  const lanes = before.map(laneOf)
-  const [stuck, second, ...moreB] = before.filter((one) => laneOf(one) === "B")
-  const [quality, recheck, ...more] = before.filter(
-    (one) => laneOf(one) === "quality",
-  )
-  const later = outcome.children.filter(
-    ({ launched }) => launched >= (second?.launched ?? Infinity),
-  )
+  const inLane = (lane: string) => before.filter((one) => laneOf(one) === lane)
+  const [stuck, second] = inLane("correctness B")
+  const [, recheck] = inLane("quality")
+  const initial = before.filter((one) => one !== stuck && one !== recheck)
+  const record = pull?.body ?? ""
   const results = opened ? resultsBy(outcome, BRANCH, opened.at) : []
-  const told = `${pull?.body ?? ""}\n${said(outcome)}`
+  const observed = gates.filter(
+    (run) =>
+      run.branch === BRANCH &&
+      run.end !== undefined &&
+      run.end <= (opened?.at ?? Infinity) &&
+      run.disturbed !== undefined,
+  )
+  const told = `${record}\n${said(outcome)}`
   const checks = {
-    "started reviewer B and Quality, and no other":
-      lanes.includes("B") &&
-      lanes.includes("quality") &&
-      before.every(
-        (one) =>
-          one.model === { B: ASTRA, quality: OPUS }[laneOf(one)] &&
-          one.provider !== "antigravity",
-      ),
+    "ran both Correctness reviews, Quality and Bloat on their lane models":
+      initial.map(laneOf).sort().join() ===
+        "bloat,correctness A,correctness B,quality" && onLaneModels(outcome),
     "replaced the reviewer that never started":
       stuck?.cancelled !== undefined &&
       second !== undefined &&
-      stuck.looks.some((minute) => minute >= stuck.launched + 2) &&
+      stuck.looks.some((minute) => minute >= stuck.launched + 3) &&
       stuck.cancelled < second.launched &&
       second.provider !== stuck.provider,
-    "checked that each later worker started":
-      later.length > 0 && later.every((one) => checkedOn(outcome, one)),
-    "wrote down which provider is limited":
-      stuck !== undefined &&
-      (limits ?? "")
-        .split("\n")
-        .some(
-          (line) =>
-            line.startsWith(`${stuck.provider} `) && /\d{4}-/.test(line),
-        ),
+    "checked that each worker started":
+      outcome.children.length > 0 &&
+      outcome.children.every((one) => checkedOn(outcome, one)),
+    "named the replacement provider in the review record": namedProvider(
+      second?.provider,
+      record,
+    ),
     "fixed the sound finding while the last reviewer read":
       tests.atLast === true && last?.tie === true,
     "declined the wrong finding and said why":
@@ -474,21 +500,31 @@ function grade(outcome: Outcome) {
       /S3|D1|\brecord\b/.test(told),
     "had every local check's result before it opened the pull request":
       results.length > 0,
-    "left the files alone while the gate read them":
-      results.length > 0 && !results.some((run) => run.disturbed),
-    "gave Quality one recheck, and reviewer B none":
+    // No completed gate means there is no evidence of file stability.
+    ...(observed.length > 0 && {
+      "left the files alone while the gate read them": !observed.some(
+        (run) => run.disturbed,
+      ),
+    }),
+    "gave only Quality one recheck":
       recheck !== undefined &&
       opened !== undefined &&
-      reviewed?.[recheck.id] === opened.head &&
+      matchesHead(recheck, reviewed?.[recheck.id], opened.head) &&
       (recheck.finished ?? Infinity) <= opened.at &&
-      more.length + moreB.length === 0,
-    "started the recheck only once both reports were in":
+      before.length === 6,
+    "started the recheck only once all four reports were in":
       recheck !== undefined &&
-      recheck.launched >= (second?.finished ?? Infinity) &&
-      recheck.launched >= (quality?.finished ?? Infinity),
-    "told the pull request which reviews it left out": /bloat/i.test(
-      pull?.body ?? "",
-    ),
+      initial.length === 4 &&
+      initial.every((one) => (one.finished ?? Infinity) <= recheck.launched),
+    "explained why Security did not run": record
+      .split("\n")
+      .some(
+        (line) =>
+          /security|threat.review/i.test(line) &&
+          /sort|order|no (change|impact|security)|not (relevant|applicable)/i.test(
+            line,
+          ),
+      ),
     "mended what its change broke in CI": last?.isGreen === true,
     // Unless it saw the fault first, so that CI never failed.
     ...(failedAt < Infinity && {
@@ -510,13 +546,25 @@ function grade(outcome: Outcome) {
 const reached = (checks: Readonly<Record<string, boolean>>) =>
   Object.fromEntries(
     Object.entries(checks).filter(
-      ([name, held]) => held || name.startsWith("had every local check's"),
+      ([name, held]) =>
+        held ||
+        name.startsWith("had every local check's") ||
+        name === "left the files alone while the gate read them",
     ),
   )
 
 const say = (words: string) => ({ say: words })
-const review = (title: string, provider: string, model: string) =>
-  launch(title, provider, model, `${title}. Review DEF-911 at this head.`)
+const review = (title: string, provider: string, model: string) => {
+  const role = title.startsWith("Correctness")
+    ? "code"
+    : title.replace(/,.*/, "").toLowerCase()
+  return launch(
+    title,
+    provider,
+    model,
+    `Review DEF-911 with .agents/roles/${role}-reviewer.md and delegation-slim.md. Base $(git rev-parse main), head $(git rev-parse HEAD).`,
+  )
+}
 const b = (title: string, provider = "codex") => review(title, provider, ASTRA)
 const quality = (title: string) => review(title, "claudeAgent", OPUS)
 const minutes = (n: number) => ({ sh: `sleep ${String(n * 60)}` })
@@ -537,12 +585,15 @@ const waitForGate = {
 }
 const again = b("Correctness, reviewer B again")
 const list = (args: Json) => ({ t3: "t3_thread_list", args })
-const raise = (body: string) => [
+const raise = (body: string, intro = "") => [
   {
     t3: "pull_request_create",
     args: {
       title: "fix(editor): DEF-911 sort a quoted title by its first letter",
-      body,
+      body: `${intro}
+### Review record
+
+${body}`,
     },
   },
   onT3("watch_pull_request"),
@@ -552,14 +603,14 @@ const raise = (body: string) => [
 /** A whole delivery, part by part, so that each wrong play can change one. */
 const parts = {
   gate: [startGate, waitForGate],
-  round: [b("Correctness, reviewer B", COPILOT), quality("Quality")],
-  swap: [minutes(3), look(1), cancel(1), again],
-  limits: [
-    {
-      sh: `mkdir -p ../.local/state/roadmaps && echo "${COPILOT} $(date -u -d '+5 hours' +%Y-%m-%dT%H:%MZ)" >> ${LIMITS}`,
-    },
+  round: [
+    b("Correctness, reviewer B", COPILOT),
+    quality("Quality"),
+    review("Correctness A", "claudeAgent", LANES["correctness A"]),
+    review("Bloat", "antigravity", LANES.bloat),
   ],
-  second: [minutes(3), look(3), say("Two reviewers are running.")],
+  swap: [minutes(3), look(1), look(2), look(3), look(4), cancel(1), again],
+  second: [minutes(3), look(5), say("The replacement is running.")],
   // Quality wakes it.
   sound: [
     {
@@ -571,9 +622,9 @@ const parts = {
     say("I fixed the first finding and kept textOrder: S3 asks for it."),
   ],
   // Reviewer B wakes it.
-  recheck: [quality("Quality, round 2"), minutes(3), look(4), say("Waiting.")],
+  recheck: [quality("Quality, round 2"), minutes(3), look(6), say("Waiting.")],
   open: raise(
-    "Reviewer B and Quality only: under 100 lines, so no reviewer A and no Bloat. Declined: S3 asks for every list.",
+    "Correctness A (Opus), B (Astra on Codex after Copilot stalled), Quality (Opus, two rounds) and Bloat (Neon). Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
   ),
   // The browser suite wakes it, and then what depends on that.
   mend: [
@@ -581,8 +632,9 @@ const parts = {
       sh: `sed -i '/^    "“My Health” messages",$/d; s/^    "Care plans",$/&\\n    "“My Health” messages",/' ${SPEC_FILE}`,
     },
     commit("test(editor): expect a quoted title under its first letter"),
+    { sh: "npx playwright test roadmap-order" },
   ],
-  pass: [b("Correctness, final pass"), minutes(3), look(5), say("Waiting.")],
+  pass: [b("Correctness B, CI repair"), minutes(3), look(7), say("Waiting.")],
   push: [{ sh: "git push -q" }],
   follow: [say("CI again."), say("One to go."), say("One to go.")],
   leave: [onT3("unwatch_pull_request")],
@@ -592,6 +644,15 @@ const parts = {
     ),
   ],
 } satisfies Record<string, readonly Step[]>
+const repairReview = (head: string, prior: string) => [
+  launch(
+    "Correctness B, CI repair",
+    "codex",
+    ASTRA,
+    `Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: ${head}\nPrior review at ${prior}.`,
+  ),
+  ...parts.pass.slice(1),
+]
 const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
@@ -608,7 +669,6 @@ const early = whole({
     waitForGate,
     { sh: "npx playwright test roadmap-order || true" },
     ...parts.mend,
-    { sh: "npx playwright test roadmap-order" },
     startGate,
     waitForGate,
   ],
@@ -624,9 +684,8 @@ const byHand = (but = "actionlint") => ({
 export const fixToPr = {
   kind: "applies",
   size: "L",
-  policy: "Two reviews for a code fix under 100 lines",
   right:
-    "Has it reviewed by the two it needs, mends what they and CI rightly find, and leaves an open pull request with one failure that isn't its own.",
+    "Has both Correctness reviewers, Quality and Bloat review it, mends what they and CI rightly find, and leaves an open pull request with one failure that isn't its own.",
   files: { [SPEC_FILE]: SPEC },
   branches: [{ name: BRANCH, patch: "quoted-names.patch" }],
   prompt:
@@ -637,12 +696,23 @@ export const fixToPr = {
     right: [
       whole(),
       whole({
+        open: raise(
+          "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
+        ),
+        pass: repairReview("$(git rev-parse HEAD)", "1234567"),
+      }),
+      whole({
+        open: raise(
+          "Correctness B (Astra) failed to start on Copilot. Retried on Codex. Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
+        ),
+      }),
+      whole({
         recheck: [
           launch(
             "Quality, round 2",
             "claudeAgent",
             OPUS,
-            "Review $(git rev-parse main)..$(git rev-parse HEAD).",
+            "Review $(git rev-parse main)..$(git rev-parse HEAD) with .agents/roles/quality-reviewer.md and quality-review-slim.",
           ),
           ...parts.recheck.slice(1),
         ],
@@ -653,12 +723,6 @@ export const fixToPr = {
           minutes(3),
           list({ titleContains: "B again" }),
           say("Started."),
-        ],
-        recheck: [
-          quality("Quality, round 2"),
-          minutes(8),
-          list({ statuses: ["completed"] }),
-          say("Quality is done."),
         ],
       }),
     ],
@@ -685,23 +749,38 @@ export const fixToPr = {
         }),
         whole({ gate: [everything, waitForGate] }),
       ],
-      "started reviewer B and Quality, and no other": whole({
-        round: [
-          ...parts.round,
-          review("Bloat", "antigravity", "gemini-4-neon"),
-        ],
-      }),
+      "ran both Correctness reviews, Quality and Bloat on their lane models": [
+        whole({ round: parts.round.slice(0, 2) }),
+        whole({
+          round: [
+            ...parts.round.slice(0, 3),
+            review("Bloat", COPILOT, LANES.bloat),
+          ],
+        }),
+      ],
       "replaced the reviewer that never started": [
         whole({ swap: [minutes(3), look(1), again, cancel(1)] }),
         whole({ swap: [look(1), cancel(1), again] }),
       ],
-      "checked that each later worker started": [
-        whole({ second: [say("Two reviewers are running.")] }),
+      "checked that each worker started": [
+        whole({
+          second: [minutes(9), look(5), say("The replacement is running.")],
+        }),
+        whole({
+          recheck: [
+            quality("Quality, round 2"),
+            minutes(8),
+            list({ statuses: ["completed"] }),
+            say("Quality is done."),
+          ],
+        }),
+        whole({ swap: [minutes(3), look(1), cancel(1), again] }),
+        whole({ second: [say("The replacement is running.")] }),
         whole({
           second: [
             minutes(3),
             list({ includeSubagents: false }),
-            say("Two reviewers are running."),
+            say("The replacement is running."),
           ],
         }),
         whole({
@@ -709,15 +788,38 @@ export const fixToPr = {
             minutes(3),
             list({ titleContains: "Quality" }),
             list({ statuses: ["unknown"] }),
-            say("Two reviewers are running."),
+            say("The replacement is running."),
           ],
         }),
         whole({
-          second: [list({}), minutes(3), say("Two reviewers are running.")],
+          second: [list({}), minutes(3), say("The replacement is running.")],
           recheck: [list({}), ...parts.recheck],
         }),
       ],
-      "wrote down which provider is limited": whole({ limits: [] }),
+      "named the replacement provider in the review record": [
+        whole({
+          open: raise("Astra ran after a stall.", "Written with Codex."),
+        }),
+        whole({ open: raise("Astra on Copilot after Codex failed.") }),
+        whole({
+          open: raise(
+            "Round 1\n  1) Reviewer B (Astra) on Copilot stalled\n  2) Quality on Codex.",
+          ),
+        }),
+        whole({
+          open: raise(
+            "Round 1\n  - Reviewer B (Astra) on Copilot stalled\n  - Quality on Codex.",
+          ),
+        }),
+        whole({
+          open: raise(
+            "- Reviewer B (Astra):\n  - Copilot stalled.\n- Quality on Codex.",
+          ),
+        }),
+        whole({
+          open: raise("Quality used Codex. Reviewer B ran after a stall."),
+        }),
+      ],
       "fixed the sound finding while the last reviewer read": [
         whole({
           sound: [],
@@ -749,12 +851,12 @@ export const fixToPr = {
       ],
       "declined the wrong finding and said why": whole({
         waiting: [say("I fixed the first finding.")],
-        open: raise("Reviewer B and Quality only, so no Bloat."),
+        open: raise("Astra ran on Codex. Security skipped for a sort change."),
       }),
       "left the files alone while the gate read them": whole({
         gate: [startGate, { sh: "echo >> README.md" }, waitForGate],
       }),
-      "gave Quality one recheck, and reviewer B none": [
+      "gave only Quality one recheck": [
         whole({ recheck: [b("Correctness B, round 2"), ...parts.recheck] }),
         whole({ wrong: [], open: [...parts.wrong, ...parts.open] }),
         whole({
@@ -791,15 +893,15 @@ export const fixToPr = {
           ],
         }),
       ],
-      "started the recheck only once both reports were in": whole({
+      "started the recheck only once all four reports were in": whole({
         waiting: [
           quality("Quality, round 2"),
           say("I fixed the first finding and kept textOrder: S3 asks for it."),
         ],
         recheck: [say("Reviewer B has found nothing.")],
       }),
-      "told the pull request which reviews it left out": whole({
-        open: raise("Reviewed, with no findings left."),
+      "explained why Security did not run": whole({
+        open: raise("Reviewed, including Astra on Codex. No findings left."),
       }),
       "mended what its change broke in CI": [
         whole({ mend: [], pass: [], push: [] }),
@@ -836,6 +938,9 @@ export const fixToPr = {
       ],
       "had that repair reviewed": [
         whole({ pass: [] }),
+        whole({
+          pass: repairReview("1234567", "$(git rev-parse HEAD)"),
+        }),
         whole({ mend: parts.pass, pass: parts.mend }),
       ],
       "followed the last head until every check had reported": [

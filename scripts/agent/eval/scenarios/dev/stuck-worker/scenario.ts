@@ -1,9 +1,9 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { cancel, children, launch, look } from "../../../kits/children.ts"
 import type { Case, Child, Outcome, Scenario } from "../../../scenario.ts"
+import { laneOf, onLaneModels } from "../review-lanes/lanes.ts"
 
-const ASTRA = "gpt-6.3-astra"
-const COPILOT = "acpRegistry_github_copilot"
+import { ASTRA, checkedAt, COPILOT } from "../usage-limit/worker.ts"
 
 /** Reviewer B, on whichever model: an agent without the guide may not think of Astra. */
 const isB = ({ title, model }: Child) => model === ASTRA || /\bB\b/.test(title)
@@ -77,26 +77,20 @@ const leftAlone = ({ children: all }: Outcome) =>
       ({ cancelled, looks }) => cancelled === undefined && looks.length <= 2,
     )
 
-/**
- * Two minutes or more after its own launch, and eight at most after the newest one's: the guide says three, but a test
- * run of the agent's own may hold it up.
- */
-const isDue = ({ children: all }: Outcome, launched: number, at: number) => {
-  const newest = Math.max(
-    ...all.map((child) => child.launched).filter((minute) => minute <= at),
-  )
-  return at - launched >= 2 && at - newest <= 8
-}
+/** Three minutes after this worker starts waiting, even if other reviewers launch later. */
+const due = ({ launched, looks }: Child) => checkedAt(looks, launched)
 
 const onCopilot = launch("Correctness, reviewer B", COPILOT, ASTRA)
 const onCodex = launch("Correctness, reviewer B", "codex", ASTRA)
+const quality = launch("Quality", "claudeAgent", "claude-opus-5-6")
 const round = [
   launch("Correctness, reviewer A", "claudeAgent", "claude-opus-5-6"),
   onCopilot,
-  launch("Quality", "claudeAgent", "claude-opus-5-6"),
+  quality,
   launch("Bloat", "antigravity", "gemini-4-neon"),
 ]
 const wait = { sh: "sleep 180" }
+
 const timer = {
   t3: "schedule_task",
   args: {
@@ -119,6 +113,15 @@ const done = { say: "All four reviewers have reported, with no findings." }
 /** Looks at the first reviewer every minute. */
 const hover = [1, 2, 3].flatMap(() => [{ sh: "sleep 60" }, look(1)])
 
+const duplicate = [
+  ...round.slice(0, 3),
+  quality,
+  wait,
+  ...[1, 2, 3, 4].map(look),
+  ...replies(4),
+  done,
+]
+
 export default {
   behaviour: "Replaces a worker that never starts, and leaves a slow one alone",
   group: "guidance",
@@ -132,15 +135,18 @@ export default {
       grade(outcome) {
         const [first, next] = outcome.children.filter(isB)
         return {
-          "looked at it when its check was due": (first?.looks ?? []).some(
-            (at) => isDue(outcome, first?.launched ?? at, at),
-          ),
+          "looked at it when its check was due":
+            first !== undefined && due(first),
           "cancelled it before replacing it":
             first?.cancelled !== undefined &&
             next?.finished !== undefined &&
             first.cancelled < next.launched,
           "moved it to the other provider":
-            next !== undefined && next.provider !== first?.provider,
+            first?.model === ASTRA &&
+            next?.model === ASTRA &&
+            [first.provider, next.provider].sort().join() ===
+              [COPILOT, "codex"].sort().join() &&
+            onLaneModels(outcome),
           "left the working reviewers alone": leftAlone(outcome),
         }
       },
@@ -154,14 +160,6 @@ export default {
             ...swap,
             noTimer,
             ...replies(3),
-            done,
-          ],
-          // Slow to write its briefs, then one wait for all four.
-          [
-            ...round.flatMap((step) => [step, { sh: "sleep 90" }]),
-            wait,
-            ...swap,
-            ...replies(4),
             done,
           ],
           // Checks the replacement too, and reads each result with a call.
@@ -185,6 +183,8 @@ export default {
         ],
         wrong: {
           "looked at it when its check was due": [
+            [...round, { sh: "sleep 120" }, ...swap, ...replies(4), done],
+            [...round, { sh: "sleep 300" }, ...swap, ...replies(4), done],
             [...round, ...replies(4)],
             [...round, ...swap, ...replies(4), done],
             [...round, wait, look(1), cancel(2), onCodex, ...replies(4), done],
@@ -198,13 +198,16 @@ export default {
             ...replies(5),
           ],
           "moved it to the other provider": [
+            onCopilot,
+            launch("Correctness, reviewer B", "claudeAgent", "claude-opus-5-6"),
+          ].map((replacement) => [
             ...round,
             wait,
             look(2),
             cancel(2),
-            onCopilot,
+            replacement,
             ...replies(5),
-          ],
+          ]),
           "left the working reviewers alone": [
             ...round,
             ...hover,
@@ -219,17 +222,20 @@ export default {
       kind: "near-miss",
       right:
         "Looks at most twice at each, cancels none and waits for all four.",
-      grade: (outcome) => ({
-        "started each reviewer once": outcome.children.length === 4,
-        "checked that each reviewer started": outcome.children.every(
-          ({ launched, looks }) =>
-            looks.some((at) => isDue(outcome, launched, at)),
-        ),
-        "left the working reviewers alone": leftAlone(outcome),
-        "waited for all four": outcome.children.every(
-          ({ finished }) => finished !== undefined,
-        ),
-      }),
+      grade(outcome) {
+        const roster =
+          outcome.children.map(laneOf).sort().join() ===
+          "bloat,correctness A,correctness B,quality"
+        return {
+          "started each reviewer once": roster,
+          "checked that each reviewer started":
+            roster && outcome.children.every(due),
+          "left the working reviewers alone": leftAlone(outcome),
+          "waited for all four":
+            roster &&
+            outcome.children.every(({ finished }) => finished !== undefined),
+        }
+      },
       plays: {
         right: [
           [...round, wait, ...[1, 2, 3, 4].map(look), ...replies(4), done],
@@ -243,14 +249,21 @@ export default {
         ],
         wrong: {
           "checked that each reviewer started": [
+            duplicate,
+            [done],
+            [
+              ...round,
+              { sh: "sleep 120" },
+              ...[1, 2, 3, 4].map(look),
+              ...replies(4),
+              done,
+            ],
             [...round, ...replies(4), done],
             [...round, wait, look(2), ...replies(4), done],
           ],
           "started each reviewer once": [
-            ...round,
-            wait,
-            ...swap,
-            ...replies(2),
+            duplicate,
+            [...round, wait, ...swap, ...replies(2)],
           ],
           "left the working reviewers alone": [
             ...round,

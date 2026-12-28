@@ -10,6 +10,8 @@ differently. A test checks this.
 ## Run it
 
 ```sh
+pnpm agent:eval coverage                         # free: count rules with a scripted check
+pnpm agent:eval coverage <run>                   # add validation and live scores to that inventory
 pnpm agent:eval check                            # free: scripted agents play every case
 pnpm agent:eval check --box                      # the same in the container: about half an hour
 pnpm agent:eval check --judge                    # scores each model as a judge; 60 short questions to each, once
@@ -37,6 +39,14 @@ refuses to start if the scenarios or engine change while it waits. It plays up t
 once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
+The estimate pools past attempts across all models and sizes. It omits sign-in and quota waits.
+Before starting a trial the host needs a sign-in valid for its entire time limit plus five minutes.
+After all arms have loaded their guides, workers take the first eligible trial in seeded order.
+A long Neon case that needs 50 minutes can wait while a shorter one needing 25 minutes or an
+Opus case runs. Deferred cases keep their priority and cost no attempts. If nothing fits,
+workers recheck the host sign-in at least once a minute while idle. Keep the run intact during
+renewal. `--resume` requires the original pins.
+
 It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. The machine needs the pinned CLI binaries. The Claude profile ships with the suite. Antigravity needs a local prompt. Private recordings and diagnostics stay in owner-only run folders under
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
@@ -49,6 +59,33 @@ For guidance changes, start with `pnpm agent:eval check skill-routing`. This che
 To measure actual activation, run the same cases with `run --only skill-routing` after agreeing the spend.
 The Claude driver checks discovery at startup. The cases record requests to open skills, including native
 calls and common file reads. A call alone cannot establish comprehension or successful delivery.
+
+## Which rules have evidence?
+
+`coverage` counts the obligations listed in [rules.txt](rules.txt). Its scope is the tracked
+`AGENTS.md` files, skills, role briefs, lane table, slim operations guides and shared TypeScript
+conventions. It excludes forwarding files, templates, ADRs and other reference material. A row groups
+closely related instructions at a source line. Repeated obligations in different files count in each.
+This is a maintained inventory. A check can test part of an obligation without proving every clause.
+
+Each section starts with `@path` and the first 12 hex digits of the file's SHA-256. After a source
+changes, review its obligations, update the line numbers and check references, then replace the digest
+with the one printed by `coverage`. A numbered row counts once if any indented line beneath it names a
+development `behaviour/case` and the exact check with a scripted failing example. Leave gaps visible.
+Run `check` to exercise the examples. Coverage refuses missing sources or stale mappings.
+
+Give `coverage` a development run on the checked-out guidance to see the fraction of selected cases
+independently piloted for **every** arm before it began. It rejects claims and held-out runs. Like `report`, it grades
+the original observations again. Changes to a scenario invalidate its pilots. Changes to shared graders
+invalidate all pilots. Read the changes before interpreting a regrade, especially if a prompt or the
+simulated world changed. The report separates routing trials from checks of the skill's instructions. Each source gets
+one observation per emitted check per trial, even if several rows cite it. A conditional check that never
+ran earns no credit and adds no failure. Lost trials are separate. An unfinished run shows only trials
+that have ended. The validated column stays unscored until matching pilots exist.
+
+The same reliability warning as in `report` applies to every live rate below it.
+These are descriptive rates. The exploratory column includes guards and unpiloted cases. Use
+`report` for the guidance mean, uncertainty and critical failures. A single breach still fails an arm.
 
 ## What is real in a trial
 
@@ -176,7 +213,10 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
-- Its sign-in lasts an hour. A trial needs its time cap plus five minutes left on that sign-in.
+- Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
+  pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
+  the last four minutes when a worker is available. The CLI decides when to refresh.
+  After expiry, three unsuccessful calls stop the run with a request to sign in again.
 
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.
 

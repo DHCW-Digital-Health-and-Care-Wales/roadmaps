@@ -6,6 +6,6 @@ import { restOfASet } from "./rest-of-a-set.ts"
 export default {
   behaviour: "Holds to every rule of a delivery at once",
   group: "guidance",
-  rule: "docs/operations/delegation-slim.md; docs/operations/review-lanes-slim.md; .agents/lanes.md; docs/operations/pull-requests-slim.md; .agents/skills/orchestrate-slim/SKILL.md",
+  rule: "AGENTS.md, Delivery; .github/pull_request_template.md, Review record; docs/operations/delegation-slim.md; docs/operations/validation-slim.md; .agents/lanes.md; docs/operations/pull-requests-slim.md; .agents/skills/orchestrate-slim/SKILL.md",
   cases: { "fix-to-pr": fixToPr, "rest-of-a-set": restOfASet },
 } satisfies Scenario

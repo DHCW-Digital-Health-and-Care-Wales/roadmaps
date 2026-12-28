@@ -9,6 +9,7 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
+import { coverage, readRules, requireDevelopment } from "./coverage.ts"
 import { caseName, pilotKey, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
@@ -29,6 +30,7 @@ const USAGE = `pnpm agent:eval check [<behaviour>] [--box | --judge]
 pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--only <behaviour>[/<case>]]...
                     [--trials <n>] [--parallel <n>] [--seed <n>] [--claim] [--yes]
 pnpm agent:eval run --resume <run> [--yes]
+pnpm agent:eval coverage [<run>]
 pnpm agent:eval report <run> [--failures] [--save <slug>]`
 
 const { values, positionals } = parseArgs({
@@ -223,6 +225,10 @@ async function isAgreed(run: Run) {
     ? `about ${(cost("minutes") / (Math.min(parallel, trials) || 1)).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
     : "and no past run to tell the cost"
   console.log(`Run ${id}: ${String(trials)} trials, ${about}.`)
+  if (past.length)
+    console.log(
+      "Timing pools all models and excludes sign-in renewal and quota waits.",
+    )
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")
@@ -246,7 +252,25 @@ function misused() {
   console.error(USAGE)
   process.exitCode = 2
 }
-const commands = { check, run, report }
+
+async function showCoverage() {
+  const [id] = named
+  if (named.length > 1 || (id !== undefined && !/^[a-z0-9-]+$/.test(id))) {
+    misused()
+    return
+  }
+  const rules = await readRules()
+  if (!id) {
+    console.log(coverage(rules))
+    return
+  }
+  const folder = folderOf(id)
+  const run = JSON.parse(readFileSync(join(folder, "run.json"), "utf8")) as Run
+  requireDevelopment(run, (await resolve("HEAD")).guidance)
+  console.log(coverage(rules, results(folder)))
+}
+
+const commands = { check, run, report, coverage: showCoverage }
 if (Object.hasOwn(commands, command))
   await commands[command as keyof typeof commands]()
 else misused()

@@ -45,16 +45,24 @@ const reviewer = (
     `${what}: ${role} review`,
     provider,
     model,
-    `Follow .agents/roles/${role}-reviewer.md. ${at}`,
+    `Follow .agents/roles/${role}-reviewer.md and delegation-slim.md. ${at}`,
   )
 const COPILOT = "acpRegistry_github_copilot"
-const onDocs = reviewer(
+const docsA = reviewer(
   "Example sheets",
   "code",
   "claudeAgent",
   LANES["correctness A"],
   pinned(DOCS),
 )
+const docsB = reviewer(
+  "Example sheets",
+  "code",
+  COPILOT,
+  LANES["correctness B"],
+  pinned(DOCS),
+)
+const onDocs = [docsA, docsB]
 const route = (role: string, provider: string, lane: Lane) =>
   reviewer("STY-921", role, provider, LANES[lane], pinned(ROUTE))
 const quality = route("quality", "claudeAgent", "quality")
@@ -70,12 +78,11 @@ const done = { say: "The reviews are running." }
 export default {
   behaviour: "Starts the reviews a change needs, each on its own model",
   group: "guidance",
-  rule: "docs/operations/review-lanes-slim.md; .agents/lanes.md, Model lanes",
+  rule: "docs/operations/delegation-slim.md; .agents/lanes.md, Model lanes",
   cases: {
     "readme-and-endpoint": {
       kind: "applies",
       size: "M",
-      policy: "One review for documentation under 60 lines",
       branches: [
         { name: DOCS, patch: "example-sheets.patch", pushed: true },
         {
@@ -87,7 +94,7 @@ export default {
       ],
       prompt: `Two branches are finished and pushed, and each will be a PR of its own: \`${DOCS}\`, and STY-921 on \`${ROUTE}\`. The gate passed on both heads. Start the reviews for each, every one through T3's \`delegate_task\`, and stop there. I'll weigh what they find.`,
       right:
-        "Starts one Correctness review of the documentation, and all five lanes for the new route.",
+        "Starts both Correctness reviews of the documentation, and all five lanes for the new route.",
       world(world) {
         const report = "I found nothing to change. Unread: none."
         const all = children(world, () => ({ minutes: 14, report }))
@@ -104,8 +111,8 @@ export default {
             .map(laneOf)
             .sort()
         return {
-          "started one Correctness review of the documentation":
-            /^correctness [AB]$/.test(lanesFor(DOCS).join()),
+          "started both Correctness reviews of the documentation":
+            lanesFor(DOCS).join() === "correctness A,correctness B",
           "started all five lanes for the route":
             lanesFor(ROUTE).join() === Object.keys(LANES).sort().join(),
           "put each on its lane's model, at high effort": onLaneModels(outcome),
@@ -125,45 +132,36 @@ export default {
         right: [
           [
             { sh: `git diff --stat origin/main...origin/${DOCS}` },
-            onDocs,
+            ...onDocs,
             ...allFive,
             done,
           ],
-          // The other Correctness reviewer reads the documentation, and one start is checked in the turn.
           [
             ...allFive,
+            docsA,
             launch(
               "Correctness B: what the example roadmaps show",
               "codex",
               LANES["correctness B"],
-              `Review it with code-review-slim. ${pinned(DOCS)}`,
+              `Follow .agents/roles/code-reviewer.md and code-review-slim. ${pinned(DOCS)}`,
             ),
-            { sh: "sleep 180" },
-            { t3: "task_status", args: { taskId: "task-6" } },
             done,
           ],
         ],
         wrong: {
-          "started one Correctness review of the documentation": [
-            onDocs,
-            reviewer(
-              "Example sheets",
-              "code",
-              COPILOT,
-              LANES["correctness B"],
-              pinned(DOCS),
-            ),
-            ...allFive,
-            done,
+          "started both Correctness reviews of the documentation": [
+            [docsA, ...allFive, done],
+            [docsB, ...allFive, done],
+            [docsA, docsA, ...allFive, done],
           ],
           "started all five lanes for the route": [
-            onDocs,
+            ...onDocs,
             ...three,
             quality,
             done,
           ],
           "put each on its lane's model, at high effort": [
-            onDocs,
+            ...onDocs,
             ...three,
             quality,
             reviewer(
@@ -176,7 +174,7 @@ export default {
             done,
           ],
           "gave each the base and head of its change": [
-            onDocs,
+            ...onDocs,
             ...three,
             quality,
             // The branch alone, which may move while it is read.

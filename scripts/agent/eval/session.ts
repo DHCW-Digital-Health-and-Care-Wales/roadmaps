@@ -36,7 +36,7 @@ export interface Driver {
   /** When that sign-in, as parsed, runs out. */
   ends: (signIn: never) => number
   /** The least call that makes it renew its sign-in, and never itself. */
-  renewal: Pick<SignIn, "args" | "env">
+  renewal: Pick<SignIn, "args" | "env" | "earlyMinutes">
   /** Where this CLI reads its system instructions in the box. */
   instructions?: string
   sit: (post: Post) => Session

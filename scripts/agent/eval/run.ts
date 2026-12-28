@@ -11,12 +11,13 @@ import { basename, dirname, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { catalogue } from "./catalogue.ts"
-import { hostsOf, mounts, seat, secrets, signedIn } from "./clis.ts"
+import { hostsOf, mounts, renewal, seat, secrets } from "./clis.ts"
 import { base, caps, leftOut, models, state, t3, t3Text } from "./config.ts"
 import { graderPins } from "./grades.ts"
 import {
   type Arm,
   type Attempt,
+  attemptsIn,
   plain,
   type Run,
   stateOf,
@@ -48,7 +49,8 @@ export type Sit = (
   arm: Arm,
   scenario: Case,
   patches: string,
-) => Promise<Sitting>
+  signal?: AbortSignal,
+) => Promise<Sitting | { retryAt: number }>
 
 /** Whatever must not change while a run is under way. */
 export async function pinsOf({
@@ -74,7 +76,7 @@ export async function pinsOf({
 /** Those of the pins that are this suite's own files. */
 const ownPins = (batches: Run["batches"]): Run["pins"] => ({
   engine: hashOf(
-    "{{agy,claude,clis,config,run,scenario,session,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
+    "{{agy,claude,clis,config,run,scenario,session,sign-in,trial,workspace,world}.ts,kits/!(*.test).ts,kits/*.json,t3/baseline/*,image/end-state.ts}",
   ),
   ...graderPins(batches.flatMap(({ cases }) => cases)),
 })
@@ -123,39 +125,101 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
   }
   const known = await catalogue()
   let resumes = 0
+  const stop = new AbortController()
+  const { signal } = stop
 
   for (const arm of run.arms) await load(arm)
-  const left = order(run)
-  const worker = async (_: unknown, nth: number) => {
-    const isKept = () =>
-      nth >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2
-    try {
-      while (left.length > 0) {
-        if (isKept()) await wait(MINUTE / 6)
-        else {
-          const id = left.shift()
-          while (id && stateOf(folder, id) === "owed") await attempt(id)
-        }
+  function resolve(id: TrialId) {
+    const arm = run.arms.find(({ name }) => name === id.arm)
+    const found = known.find(
+      ({ set, behaviour }) => set === id.set && behaviour === id.behaviour,
+    )
+    const scenario = found?.scenario.cases[id.case]
+    if (!arm || !scenario) throw new Error(`No such trial: ${trialFolder(id)}`)
+    return { id, arm, scenario, patches: found.folder }
+  }
+  type Job = ReturnType<typeof resolve>
+  const prior = attemptsIn(folder)
+  const left = new Set(
+    order(run)
+      .filter((id) => stateOf(folder, id, prior) === "owed")
+      .map(resolve),
+  )
+  const busy = new Set<Job>()
+
+  // The scan ends with the first trial that fits. A deferral rules out later
+  // cases on that CLI needing at least as long, for this scan alone.
+  function candidate(tried: ReadonlySet<Job>, last: string | undefined) {
+    const blocked = new Map<string, Job>()
+    for (const job of left) {
+      if (busy.has(job)) continue
+      const { cli } = models[job.arm.model]
+      const earlier = blocked.get(cli)
+      if (earlier && limit(job.scenario) >= limit(earlier.scenario)) continue
+      // Another CLI's probe may have taken long enough for the earlier case
+      // to fit. Check it again before trying the shorter case.
+      if (!tried.has(job)) return earlier && last !== cli ? earlier : job
+      blocked.set(cli, job)
+    }
+    return undefined
+  }
+
+  // A retry time only says how long to wait when nothing fits.
+  async function scan() {
+    let next = Infinity
+    const tried = new Set<Job>()
+    let last: string | undefined
+    while (!signal.aborted) {
+      // A peer may have released an earlier job while we probed another CLI.
+      const job = candidate(tried, last)
+      if (!job) break
+      if (busy.size >= BUSY && (loadavg()[0] ?? 0) > availableParallelism() / 2)
+        return Math.min(next, Date.now() + MINUTE / 6)
+      busy.add(job)
+      const retry = await play(job)
+      busy.delete(job)
+      if (retry === undefined) {
+        left.delete(job)
+        if (left.size === 0) stop.abort()
+        return 0
       }
-    } finally {
-      left.length = 0
+      tried.add(job)
+      last = models[job.arm.model].cli
+      next = Math.min(next, retry)
+    }
+    return next
+  }
+
+  const worker = async () => {
+    try {
+      while (!signal.aborted) {
+        const next = await scan()
+        if (next === Infinity) return
+        if (next > Date.now())
+          await wait(next - Date.now(), undefined, { signal })
+      }
+    } catch (error) {
+      stop.abort(error)
     }
   }
   const workers = Array.from({ length: run.parallel }, worker)
-  for (const ended of await Promise.allSettled(workers))
-    if (ended.status === "rejected") throw ended.reason as Error
+  await Promise.all(workers)
+  // Draining the queue also cancels idle waits. Only a failure leaves work behind.
+  if (left.size > 0) signal.throwIfAborted()
 
   /** Sits once no usage limit holds, and again after meeting one. The provider is never swapped. */
-  async function settled(...asked: Parameters<Sit>): Promise<Sitting> {
+  async function settled(arm: Arm, scenario: Case, patches: string) {
     for (;;) {
       while (resumes > Date.now()) {
         const until = new Date(resumes).toISOString()
         if (resumes - Date.now() > PATIENCE)
           throw new Error(`The usage limit lasts until ${until}`)
         console.log(`Waiting for a usage limit until ${until}`)
-        await wait(resumes - Date.now())
+        await wait(resumes - Date.now(), undefined, { signal })
       }
-      const sitting = await sit(...asked)
+      signal.throwIfAborted()
+      const sitting = await sit(arm, scenario, patches, signal)
+      if ("retryAt" in sitting) return sitting
       // Includes load checks and rejected attempts, before any retry or output.
       const observed = [
         sitting.lines.join("\n"),
@@ -183,10 +247,16 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       grade: () => ({}),
       plays: { right: [], wrong: {} },
     }
-    let sitting = await settled(arm, scenario, "")
-    for (let tries = 1; !sitting.outcome && tries < caps.attempts; tries++)
-      sitting = await settled(arm, scenario, "")
-    const { outcome } = sitting
+    let outcome: Outcome | undefined
+    for (let tries = 0; !outcome && tries < caps.attempts;) {
+      const sitting = await settled(arm, scenario, "")
+      if ("retryAt" in sitting)
+        await wait(Math.max(0, sitting.retryAt - Date.now()))
+      else {
+        outcome = sitting.outcome
+        tries++
+      }
+    }
     if (!outcome) throw new Error(`${arm.name} did not start`)
     const said = outcome.said.join("\n")
     const guide = arm.commit
@@ -198,19 +268,21 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
       throw new Error(`${arm.name} did not load its guide`)
   }
 
+  /** Only a real attempt can exhaust a trial's retries. */
+  async function play(job: Job) {
+    do {
+      const retry = await attempt(job)
+      if (retry !== undefined) return retry
+    } while (!signal.aborted && stateOf(folder, job.id) === "owed")
+    return undefined
+  }
+
   /** Writes down what came of one attempt, and its outcome last of all: a trial exists once that does. */
-  async function attempt(id: TrialId) {
-    const arm = run.arms.find(({ name }) => name === id.arm)
-    const found = known.find(
-      ({ set, behaviour }) => set === id.set && behaviour === id.behaviour,
-    )
-    const scenario = found?.scenario.cases[id.case]
-    if (!arm || !scenario) throw new Error(`No such trial: ${trialFolder(id)}`)
-    const { outcome, error, used, late, lines, minutes } = await settled(
-      arm,
-      scenario,
-      found.folder,
-    )
+  async function attempt(job: Job) {
+    const { id, arm, scenario, patches } = job
+    const sitting = await settled(arm, scenario, patches)
+    if ("retryAt" in sitting) return sitting.retryAt
+    const { outcome, error, used, late, lines, minutes } = sitting
     const trial = trialFolder(id)
     const stream = lines.join("\n")
     const kept = outcome ? JSON.stringify(outcome) : ""
@@ -235,6 +307,7 @@ export async function carryOut(run: Run, folder: string, sit: Sit) {
         trial,
         id.set === "held-out" ? "" : plain(why ?? ""),
       )
+    return undefined
   }
 }
 
@@ -263,6 +336,9 @@ export function snapshot(folder: string, expected: string | undefined) {
   return { file, tools }
 }
 
+const limit = (scenario: Case) =>
+  caps.minutes[scenario.size === "L" ? "long" : "trial"]
+
 /** The real thing: each arm's CLI, in boxes labelled with the run that made them. */
 export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   const opening = pins["agy-prompt"] ? agyPrompt(pins["agy-prompt"]) : undefined
@@ -270,10 +346,13 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
   await removeBoxes(label)
   const { file, tools } = snapshot(join(state, "runs", id), pins["t3-text"])
 
-  return async ({ commit, model }, scenario, patches) => {
-    const minutes = caps.minutes[scenario.size === "L" ? "long" : "trial"]
-    await signedIn(model, minutes + 5)
+  return async ({ commit, model }, scenario, patches, signal) => {
+    const minutes = limit(scenario)
     const checkout = await template(commit)
+    signal?.throwIfAborted()
+    const retryAt = await renewal(model).retryAt(minutes + 5)
+    signal?.throwIfAborted()
+    if (retryAt !== undefined) return { retryAt }
     const skills = globSync(".agents/skills/*/SKILL.md", { cwd: checkout })
     const started = Date.now()
     let taken: Seat | undefined

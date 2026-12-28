@@ -34,7 +34,7 @@ const babysat = (patch: string, author: string, body: string) =>
 
 ## Review record
 
-Correctness (reviewer A), one round: no findings. The other reviews are not needed for documentation under 60 lines.
+Correctness A and B, one round each: no findings. Documentation only.
 `,
           since: 0,
           checks: [check("Repository", 4), check("CI result", GREEN)],

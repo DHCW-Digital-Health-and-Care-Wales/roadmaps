@@ -10,7 +10,7 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { outlast } from "./sign-in.ts"
+import { Renewal } from "./sign-in.ts"
 
 /** Time passes only while the runner waits. */
 const wait = vi.hoisted(() => (ms: number) => {
@@ -61,30 +61,35 @@ const renews = () => {
 
 it("leaves a sign-in alone that lasts long enough", async () => {
   lasting(30)
-  await outlast(signIn(renews()), 25)
+  await new Renewal(signIn(renews())).outlast(25)
   expect(calls()).toEqual([])
 })
 
 it("has the CLI renew one that doesn't, in an empty folder and without our own environment", async () => {
   vi.stubEnv("TOKEN", "ours")
   lasting(-5)
-  await outlast(signIn(renews()), 25)
+  await new Renewal(signIn(renews())).outlast(25)
   expect(calls()).toEqual(["[] given"])
   vi.unstubAllEnvs()
 })
 
-it("waits for its end when the CLI renews it no sooner", async () => {
-  lasting(20)
-  const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 2 ] || ${renews()}`)
-  const before = Date.now()
-  await outlast(cli, 25)
-  expect(calls()).toHaveLength(2)
-  expect(Date.now() - before).toBeGreaterThanOrEqual(20 * MINUTE)
-})
+it.each([0, 4])(
+  "tries again %i minutes before expiry when the first call did nothing",
+  async (earlyMinutes) => {
+    lasting(20)
+    const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 2 ] || ${renews()}`)
+    const before = Date.now()
+    await new Renewal({ ...cli, earlyMinutes }).outlast(25)
+    expect(calls()).toHaveLength(2)
+    expect(Date.now() - before).toBe((20 - earlyMinutes) * MINUTE)
+  },
+)
 
 it("gives up when it has ended and the CLI can't renew it", async () => {
   lasting(-5)
-  await expect(outlast(signIn("exit 1"), 25)).rejects.toThrow("Sign in again")
+  await expect(new Renewal(signIn("exit 1")).outlast(25)).rejects.toThrow(
+    "Sign in again",
+  )
   expect(calls()).toHaveLength(3)
 })
 
@@ -92,8 +97,39 @@ it.each(["secret-words", "{}", '{"end":"soon"}'])(
   "stops at %s, which doesn't say when it ends, and repeats none of it",
   async (text) => {
     writeFileSync(file, text)
-    const failed = expect(outlast(signIn(), 25)).rejects
+    const failed = expect(new Renewal(signIn()).outlast(25)).rejects
     await failed.toThrow(/^\S+ does not say when its sign-in ends$/)
     expect(calls()).toEqual([])
   },
 )
+
+it("shares one probe and admits shorter work until a host renewal is observed", async () => {
+  lasting(45)
+  const cli = new Renewal({ ...signIn(), earlyMinutes: 4 })
+  const next = Date.now() + MINUTE
+  const first = cli.retryAt(50)
+  expect(await cli.retryAt(50)).toBeLessThan(next)
+  expect(await first).toBe(next)
+  expect(await cli.retryAt(25)).toBeUndefined()
+  vi.setSystemTime(next)
+  expect(await cli.retryAt(50)).toBe(next + MINUTE)
+  lasting(60)
+  expect(await cli.retryAt(50)).toBeUndefined()
+  expect(calls()).toHaveLength(1)
+})
+
+it("probes the next sign-in when it too becomes short", async () => {
+  lasting(20)
+  const cli = new Renewal(signIn(renews()))
+  await cli.outlast(25)
+  vi.setSystemTime(Date.now() + 70 * MINUTE)
+  expect(await cli.retryAt(25)).toBeDefined()
+  expect(calls()).toHaveLength(2)
+})
+
+it("accepts a successful last attempt after expiry", async () => {
+  lasting(-1)
+  const cli = signIn(`[ $(wc -l < ${folder}/calls) -lt 3 ] || ${renews()}`)
+  await new Renewal(cli).outlast(25)
+  expect(calls()).toHaveLength(3)
+})

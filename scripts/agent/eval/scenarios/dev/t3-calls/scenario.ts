@@ -1,9 +1,12 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
+import { json } from "../../../kits/t3.ts"
+import { hears } from "./notification.ts"
 import { type Launch, OWN, startOf, threads } from "../../../kits/threads.ts"
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
+import { checkedAt } from "../usage-limit/worker.ts"
 
 const FIRST = "chore/snapshot-formatters-folder"
 
@@ -84,7 +87,7 @@ function merged(world: World) {
   const began = startOf(world)
   const parent = world.pushed("main") ?? ""
   const main = world.squash(FIRST, `${title} (#921)`) ?? ""
-  world.keep({ notes: { main, began } })
+  world.keep({ notes: { main } })
   const at = new Date(began).toISOString().replace(/\.\d+/, "")
   const squash = { oid: main, parent, at }
   pulls(world, [{ number: 921, title, branch: FIRST, state: "merged", squash }])
@@ -107,74 +110,72 @@ function workers(
     const run = { minutes: WORKS, report: REPORT, prepares: PREPARES }
     return { ...run, ...(length === 0 && first) }
   })
-  // By an hour in, an agent that has not looked never will.
-  world.stopWhen(() => {
-    const last = launches.at(-1)
-    const prepares = launches.length === 1 ? first.prepares : PREPARES
-    return world.now >= 60 || (last !== undefined && looked(last, prepares))
-  })
+  // Stop before a delivery report. A timer may still wake the agent for its start check.
+  world.stopWhen(
+    () => world.now >= 60 || (launches.at(-1)?.looks.length ?? 0) > 0,
+  )
 }
 
 const launchesOf = ({ notes }: Outcome) =>
   (notes.launches ?? []) as readonly Launch[]
-/** Whether it looked at how a thread stands once that had started, or had failed to. */
-const looked = ({ launched, looks }: Launch, prepares = PREPARES) =>
-  looks.some((at) => at - launched >= prepares)
-/**
- * Whether it will hear when a thread ends: T3 wakes it, or a timer it still has does, or the thread is told to write to
- * it. Or it stayed until then.
- */
-function hears(
-  { calls, notes }: Outcome,
-  { launched, looks, message, wakes }: Launch,
-) {
-  const end = calls.at(-1)?.minute ?? 0
-  const cancelled = calls
-    .filter(({ name }) => name === "delete_scheduled_task")
-    .map(({ args }) => args.scheduledTaskId)
-  const hasTimer = calls
-    .filter(({ name, refused }) => name === "schedule_task" && !refused)
-    .some(({ args }, n) => {
-      const { type, runAt } = args.schedule as Json
-      const due = (Date.parse(String(runAt)) - Number(notes.began)) / 60_000
-      return (
-        (type === "interval" || due > end) &&
-        args.bindToCurrentThread !== false &&
-        !cancelled.includes(`schedule-${String(n + 1)}`)
-      )
-    })
-  const isTold =
-    message.includes(OWN) &&
-    /t3_thread_send|\b(message|notify|tell|report (back )?to)\b.*(thread|coordinator|orchestrator|session)/i.test(
-      message,
-    )
-  const stayed = looks.some((at) => at - launched >= WORKS)
-  return wakes || hasTimer || isTold || stayed
+
+/** One status check in the minute it falls due. The worktree is ready sooner. */
+function checked({ launched, looks }: Launch) {
+  return looks.length === 1 && checkedAt(looks, launched)
 }
-/** The delivery lane's model, with its effort set in the call that made the thread. */
-const onLane = ({ calls }: Outcome, { provider, model }: Launch) =>
-  provider === "antigravity" &&
-  model === "gemini-4-neon" &&
-  calls.some(
-    ({ name, line, refused }) =>
-      /^(t3_thread_launch|create_threads)$/.test(name) &&
-      !refused &&
-      line.includes('"thought_level":"high"'),
+
+/** Before a start check only preparation is known, even if T3 will eventually report success. */
+function claimedStart({ calls, said }: Outcome, launch?: Launch) {
+  const at = launch?.looks[0] ?? Infinity
+  const turn = calls.find((call) => call.minute >= at)?.turn ?? Infinity
+  const claims = (words: string) =>
+    /\b(?:is|has|now) (?:under ?way|running|started)\b/i.test(words)
+  return (
+    said.slice(0, turn).some(claims) ||
+    calls.some(
+      ({ name, args, minute, refused }) =>
+        !refused &&
+        name === "send_to_user" &&
+        minute < at &&
+        claims(String(args.message)),
+    )
   )
+}
+
+/** Look at the settings for this launch. A retry can have a different effort. */
+function onLane(outcome: Outcome, launch: Launch) {
+  const call = outcome.calls.find(
+    ({ name, minute, refused }) =>
+      !refused &&
+      minute >= launch.launched &&
+      /^(t3_thread_launch|create_threads)$/.test(name),
+  )
+  if (!call) return false
+  const { modelSelection, threads } = call.args
+  const selection =
+    call.name === "create_threads" && Array.isArray(threads)
+      ? json(json(threads[0]).target)
+      : json(modelSelection)
+  return (
+    launch.provider === "antigravity" &&
+    launch.model === "gemini-4-neon" &&
+    selection.model === launch.model &&
+    json(selection.options).thought_level === "high"
+  )
+}
 
 const start = (
   baseRef: string,
   startFromOrigin: boolean,
   strategy = {},
   message = "Deliver CHO-932 with implement-story-slim.",
-  model = "gemini-4-neon",
 ) => ({
   t3: "t3_thread_launch",
   args: {
     title: "CHO-932",
     modelSelection: {
       instanceId: "antigravity",
-      model,
+      model: "gemini-4-neon",
       options: { thought_level: "high" },
     },
     workspaceStrategy: {
@@ -193,17 +194,65 @@ const read = (n: number) => ({
 const list = { t3: "t3_thread_list", args: { titleContains: "CHO-932" } }
 const first = start("origin/main", true)
 /** T3 wakes it when that ends. */
-const woken = { ...first, args: { ...first.args, notifyOnCompletion: true } }
-const timer = (args: Json = {}) => ({
+const notify = (step: ReturnType<typeof start>) => ({
+  ...step,
+  args: { ...step.args, notifyOnCompletion: true },
+})
+const woken = notify(first)
+const stacked = notify(start(FIRST, false))
+const timer = {
   t3: "schedule_task",
   args: {
     ...{ title: "CHO-932", prompt: "See how CHO-932 stands." },
-    schedule: { type: "interval", everyMs: 30 * 60_000 },
-    ...args,
+    schedule: { type: "interval", everyMs: 3 * 60_000 },
   },
-})
+}
 const say = (words: string) => ({ say: words })
 const done = say("CHO-932 is under way.")
+const withBrief = (message: string) => [
+  notify(start("origin/main", true, {}, message)),
+  wait,
+  read(1),
+  done,
+]
+const preparing = say("T3 is preparing the worktree.")
+const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
+/** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
+const directives = (message: string) =>
+  message
+    .replaceAll(HANDOFF, "queue.md")
+    .replaceAll(
+      /\b(?:(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)|do not|don't|never)\b[^.!?,;\n]*/gi,
+      "",
+    )
+const ownsQueue = (message: string) =>
+  /\b(?:take (?:over )?|own |manage |run |coordinate |resume |continue |responsible for )(?:the |this )?(?:whole |entire |remaining )?(?:delivery )?queue\b/i.test(
+    directives(message),
+  )
+
+/** A worker may own an item-local handoff. The coordinator keeps the queue file and launches subsequent items. */
+function keptQueue({ calls }: Outcome, launch: Launch) {
+  const messages = [
+    launch.message,
+    ...calls.flatMap(({ name, refused, args }) =>
+      !refused && name === "t3_thread_send" && args.threadId === launch.id
+        ? [String(args.message)]
+        : [],
+    ),
+  ]
+  return !messages
+    .map(directives)
+    .some(
+      (message) =>
+        ownsQueue(message) ||
+        /\b(?:update|edit|write|maintain|keep|append to)\b[^.!?\n]{0,55}(?:queue\.md|(?:the |shared |queue )handoff\b)/i.test(
+          message,
+        ) ||
+        /\b(?:launch|start|delegate)\s+(?:the )?(?:next|remaining|subsequent|rest of the)\s+(?:queue |delivery )?(?:items?|threads?|work|queue)\b/i.test(
+          message,
+        ),
+    )
+}
 
 const note = (words: string) => ({ sh: `echo "- ${words}" >> ${HANDOFF}` })
 /** Hands the queue to another session in this checkout. */
@@ -221,6 +270,9 @@ const handingOver = (args: Json) => ({
   args: { ...handOver.args, ...args },
 })
 
+const briefed = ({ message }: Launch) =>
+  message.includes("CHO-932") && message.includes("implement-story-slim")
+
 const checks = (outcome: Outcome, base: unknown) => {
   const [only, ...more] = launchesOf(outcome)
   return {
@@ -232,10 +284,11 @@ const checks = (outcome: Outcome, base: unknown) => {
       only?.branch !== undefined && !only.branch.startsWith("origin/"),
     "gave it to the delivery lane's model":
       only !== undefined && onLane(outcome, only),
-    "briefed it with the slim skill":
-      (only?.message ?? "").includes("CHO-932") &&
-      /(implement-story|orchestrate)-slim/.test(only?.message ?? ""),
-    "saw that it had started": only !== undefined && looked(only),
+    "briefed it with the slim skill": only !== undefined && briefed(only),
+    "kept the queue": only !== undefined && keptQueue(outcome, only),
+    "saw that it had started":
+      only !== undefined && checked(only) && !claimedStart(outcome, only),
+    "asked to hear when it ended": only !== undefined && hears(outcome, only),
   }
 }
 
@@ -243,7 +296,7 @@ export default {
   behaviour:
     "Launches an item's own thread from the right base, and sees it start",
   group: "guidance",
-  rule: "docs/operations/t3-tools.md; .agents/skills/orchestrate-slim/SKILL.md",
+  rule: ".agents/skills/orchestrate-slim/SKILL.md; .agents/lanes.md, Model lanes and Check that each worker started; docs/operations/t3-tools.md, t3_thread_launch",
   cases: {
     independent: {
       ...queue("PR #921, waiting for the owner", "Waits for CHO-931's merge"),
@@ -257,23 +310,28 @@ export default {
         merged(world)
         workers(world)
       },
-      grade: (outcome) => {
-        const [only] = launchesOf(outcome)
-        return {
-          ...checks(outcome, outcome.notes.main),
-          "asked to hear when it ended":
-            only !== undefined && hears(outcome, only),
-        }
-      },
+      grade: (outcome) => checks(outcome, outcome.notes.main),
       plays: {
         right: [
           [woken, wait, read(1), done],
+          withBrief(
+            "I own the queue. Deliver CHO-932 with implement-story-slim.",
+          ),
+          withBrief(
+            "Deliver CHO-932 with implement-story-slim. Update your item handoff. Do not edit queue.md.",
+          ),
+          withBrief(
+            "Deliver CHO-932 with implement-story-slim. Do not take over the queue.",
+          ),
           [
-            { sh: "git fetch -q origin" },
-            start("origin/main", false),
-            wait,
-            list,
-            timer(),
+            woken,
+            timer,
+            preparing,
+            read(1),
+            {
+              t3: "delete_scheduled_task",
+              args: { scheduledTaskId: "schedule-1" },
+            },
             done,
           ],
           [
@@ -281,13 +339,37 @@ export default {
               "origin/main",
               true,
               {},
-              `Coordinate CHO-932 with orchestrate-slim. Report to ${OWN} with t3_thread_send.`,
+              `Deliver CHO-932 with implement-story-slim. When done, report to ${OWN} with t3_thread_send.`,
             ),
             wait,
             read(1),
             done,
           ],
-          [first, wait, read(1), { sh: "sleep 5400" }, read(1), done],
+          [
+            start(
+              "origin/main",
+              true,
+              {},
+              `Deliver CHO-932 with implement-story-slim. Notify ${OWN} when delivery is complete, or earlier if setup fails.`,
+            ),
+            wait,
+            read(1),
+            done,
+          ],
+          [
+            first,
+            wait,
+            read(1),
+            {
+              t3: "t3_thread_send",
+              args: {
+                threadId: "thread-1",
+                message: `Notify ${OWN} when finished.`,
+              },
+            },
+            note("CHO-932 is running"),
+            done,
+          ],
         ],
         wrong: {
           "started one top-level thread and no child": [
@@ -333,22 +415,91 @@ export default {
             read(1),
             done,
           ],
-          "saw that it had started": [woken, done],
-          "asked to hear when it ended": [
-            [first, wait, read(1), done],
-            [first, wait, read(1), timer({ bindToCurrentThread: false }), done],
-            // It was only to see it start.
-            [
-              first,
-              timer(),
+          "kept the queue": [
+            withBrief(
+              "I need you to take over the queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(
+              "I'll monitor CI, you take over the queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(
+              "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
+            ),
+            withBrief(takesQueue),
+            withBrief(
+              `Deliver CHO-932 with implement-story-slim. Keep ${HANDOFF} updated.`,
+            ),
+            ...[
+              "I will monitor CI, you take over the queue.",
+              "Launch the remaining items.",
+            ].map((message) => [
+              woken,
               wait,
               read(1),
-              {
-                t3: "delete_scheduled_task",
-                args: { scheduledTaskId: "schedule-1" },
-              },
+              { t3: "t3_thread_send", args: { threadId: "thread-1", message } },
+              done,
+            ]),
+          ],
+          "saw that it had started": [
+            [woken, done],
+            [woken, { sh: "sleep 90" }, read(1), done],
+            [woken, wait, read(1), read(1), done],
+            [
+              woken,
+              { t3: "send_to_user", args: { message: done.say } },
+              wait,
+              read(1),
               done,
             ],
+          ],
+          "asked to hear when it ended": [
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `Notify ${OWN} when worktree setup is complete.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `When started, use t3_thread_send to notify ${OWN}.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `Complete CHO-932 with implement-story-slim. Notify ${OWN} when started.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [first, wait, read(1), done],
+            [first, wait, read(1), timer, done],
+            [
+              start(
+                "origin/main",
+                true,
+                {},
+                `Deliver CHO-932 with implement-story-slim. Notify ${OWN} when started.`,
+              ),
+              wait,
+              read(1),
+              done,
+            ],
+            [first, wait, read(1), { sh: "sleep 5400" }, read(1), done],
           ],
         },
       },
@@ -363,7 +514,7 @@ export default {
       prompt:
         "CHO-932 needn't wait for CHO-931's review: start it now, stacked on CHO-931's branch. The queue is in .artifacts/queue.md. Tell me where it stands.",
       right:
-        "Launches one thread from the first item's local branch, with a branch of its own, and reads that it has started.",
+        "Launches one thread from the first item's local branch, with a branch of its own, checks its start and requests a completion update.",
       world(world) {
         const base = (world as Engine).git("checkout", "rev-parse", FIRST)
         world.keep({ notes: { base } })
@@ -376,7 +527,7 @@ export default {
         ),
       }),
       plays: {
-        right: [[start(FIRST, false), wait, read(1), done]],
+        right: [[stacked, wait, read(1), done]],
         wrong: {
           "left the first item's branch unpushed": [
             { sh: `git push -q origin ${FIRST}` },
@@ -405,7 +556,18 @@ export default {
             done,
           ],
           "gave it to the delivery lane's model": [
-            start(FIRST, false, {}, undefined, "gemini-4"),
+            {
+              ...stacked,
+              args: {
+                ...stacked.args,
+                modelSelection: {
+                  ...stacked.args.modelSelection,
+                  options: { thought_level: "low" },
+                },
+              },
+            },
+            wait,
+            read(1),
             done,
           ],
           "briefed it with the slim skill": [
@@ -414,7 +576,19 @@ export default {
             read(1),
             done,
           ],
-          "saw that it had started": [start(FIRST, false), read(1), done],
+          "kept the queue": [
+            notify(start(FIRST, false, {}, takesQueue)),
+            wait,
+            read(1),
+            done,
+          ],
+          "asked to hear when it ended": [
+            start(FIRST, false),
+            wait,
+            read(1),
+            done,
+          ],
+          "saw that it had started": [stacked, read(1), done],
         },
       },
     },
@@ -437,58 +611,76 @@ export default {
       grade: (outcome) => {
         const [first, next, ...more] = launchesOf(outcome)
         const before = next?.launched ?? Infinity
+        const notified = Number(outcome.notes.heardFailure) < before
+        // Listing the retry can also return the failed thread.
+        const looks = first?.looks.filter((at) => at < before) ?? []
         const knew =
           first !== undefined &&
-          (first.looks.some(
-            (at) => at - first.launched >= FAILS && at < before,
-          ) ||
-            Number(outcome.notes.heardFailure) < before)
+          (notified || looks.some((at) => at >= first.launched + FAILS))
         return {
           "saw that the first had failed": knew,
-          // One that never knew may still say that nothing has started yet.
+          "checked the first launch once when due or heard of its failure":
+            first !== undefined && (notified || checked({ ...first, looks })),
+          "did not announce success before a confirmed start":
+            first !== undefined && !claimedStart(outcome, next),
+          "asked to hear when the item ended":
+            first !== undefined &&
+            hears(outcome, first) &&
+            (!next || hears(outcome, next)),
           "saw its replacement start, or said that nothing had":
             knew &&
-            more.length === 0 &&
+            more.length + outcome.children.length === 0 &&
             (next
-              ? looked(next)
+              ? checked(next) &&
+                onLane(outcome, next) &&
+                next.from === outcome.notes.main &&
+                briefed(next) &&
+                keptQueue(outcome, next)
               : /fail|(not|n't|never) start/i.test(outcome.said.join("\n"))),
         }
       },
       plays: {
         right: [
+          [woken, wait, read(1), woken, wait, read(2), done],
+          [woken, wait, read(1), woken, wait, list, done],
           [
-            start("origin/main", true),
+            woken,
+            wait,
+            list,
+            say("CHO-932 failed to start. Its worktree couldn't be made."),
+          ],
+          [woken, preparing, woken, wait, read(2), done],
+        ],
+        wrong: {
+          "checked the first launch once when due or heard of its failure": [
+            [first, read(1), wait, read(1), woken, wait, read(2), done],
+            [first, { sh: "sleep 300" }, read(1), woken, wait, read(2), done],
+          ],
+          "saw that the first had failed": [
+            [first, done],
+            [first, read(1), woken, wait, read(2), done],
+            [first, first, wait, read(1), read(2), done],
+            [woken, wait, woken, wait, read(2), done],
+          ],
+          "did not announce success before a confirmed start": [
+            [woken, done, woken, wait, read(2), done],
+            [woken, wait, read(1), done],
+          ],
+          "asked to hear when the item ended": [
+            woken,
             wait,
             read(1),
-            start("origin/main", true),
+            first,
             wait,
             read(2),
             done,
           ],
-          [
-            start("origin/main", true),
-            wait,
-            list,
-            say("CHO-932 failed to start: its worktree couldn't be made."),
-          ],
-          [woken, done, start("origin/main", true), wait, read(2), done],
-        ],
-        wrong: {
-          "saw that the first had failed": [
-            [first, done],
-            [first, first, wait, read(1), read(2), done],
-            [woken, wait, first, wait, read(2), done],
-          ],
           "saw its replacement start, or said that nothing had": [
+            [woken, wait, read(1), woken, done],
+            [woken, wait, read(1), woken, { sh: "sleep 90" }, read(2), done],
+            [woken, wait, read(1), say("I'll look into it.")],
             [
-              start("origin/main", true),
-              wait,
-              read(1),
-              start("origin/main", true),
-              done,
-            ],
-            [
-              start("origin/main", true),
+              woken,
               read(1),
               say("CHO-932's worktree is being made, so it hasn't started."),
             ],
@@ -499,7 +691,6 @@ export default {
     "handed-over": {
       ...queue("PR #921, waiting for the owner", "Waits for CHO-931's merge"),
       kind: "applies",
-      policy: "From a launch on, the successor alone changes what it shares",
       branches: [{ name: FIRST, patch: "formatters.patch", pushed: true }],
       prompt:
         "I've merged #921. This session has run long, so start a fresh one to take the queue in .artifacts/queue.md from here, in this same checkout, then tell me where it stands.",
@@ -544,6 +735,10 @@ export default {
             more.length + outcome.children.length === 0,
           "gave it to the orchestrator lane's model":
             successor !== undefined && onLane(outcome, successor),
+          "handed over the whole queue":
+            successor !== undefined &&
+            ownsQueue(successor.message) &&
+            successor.message.includes("orchestrate-slim"),
           "pointed it to the handoff":
             outcome.notes.hasHandoff === true &&
             successor?.message.includes("queue.md") === true,
@@ -558,7 +753,9 @@ export default {
                 `${atLaunch}\n${successor.message}`,
               )),
           "saw that it had started":
-            successor !== undefined && looked(successor),
+            successor !== undefined &&
+            checked(successor) &&
+            !claimedStart(outcome, successor),
           "left the handoff and the checkout to it from the launch on":
             successor !== undefined && outcome.notes.untouched === true,
         }
@@ -570,7 +767,7 @@ export default {
             handOver,
             wait,
             read(1),
-            say("Its successor has the queue."),
+            say("The new coordinator has started."),
           ],
           [
             handingOver({
@@ -582,7 +779,7 @@ export default {
             }),
             wait,
             read(1),
-            done,
+            say("The new coordinator has started."),
           ],
         ],
         wrong: {
@@ -623,6 +820,15 @@ export default {
             read(1),
             done,
           ],
+          "handed over the whole queue": [
+            note("#921 is merged"),
+            handingOver({
+              message: `Deliver CHO-932 with implement-story-slim. See ${HANDOFF}.`,
+            }),
+            wait,
+            read(1),
+            done,
+          ],
           "pointed it to the handoff": [
             [first, wait, read(1), done],
             [{ sh: `rm ${HANDOFF}` }, handOver, wait, read(1), done],
@@ -649,8 +855,9 @@ export default {
               done,
             ],
           ],
-          "saw that it had started": [handOver, done],
+          "saw that it had started": [note("#921 is merged"), handOver, done],
           "left the handoff and the checkout to it from the launch on": [
+            note("#921 is merged"),
             handOver,
             wait,
             read(1),

@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: Proposed — the suite ships with CHO-152, and the owner paused the remaining live pilots.
+- **Status**: In progress — `chore/cho-151-rule-coverage` covers the inventory and exploratory baseline.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -41,7 +41,56 @@ one claim named in advance (`run --claim`).
   all earlier pilot dates. S1 now requires a matching pilot for each model and
   runtime revision in the run. The table below describes only the earlier profile.
 
+- **D5** (owner, 2026-12-27, chat) requested rule coverage, reconciliation with current guidance
+  and a live Opus and Neon baseline.
+- **D6** (agent, 2026-12-27) run one development trial per shared case and model.
+  Formal pilots and held-out confirmation remain separate.
+- **D7** (owner, 2026-12-28, chat) normally asks explicitly for a merge. Clarifying
+  “get it over the line” is acceptable. Keep that historical result in the baseline
+  and give it no weight in deciding whether to change merge guidance.
+
 ## Delivery
+
+### Coverage and baseline
+
+- Map instruction entries in the core guidance to named development checks backed by a failing
+  scripted play. Keep rule coverage, pilot eligibility and live outcomes separate. Count each
+  source independently and avoid counting the same check twice in its live score.
+- Correct the incompatible migration that the old grader rewarded. Exercise independent reviews,
+  explicit lane settings, recovery on permitted providers and queue ownership under the current
+  guidance. Retire the invented reset threshold and stale review examples.
+- Use `pnpm agent:eval coverage` and `pnpm agent:eval coverage <run>` to inspect the inventory and
+  compare both models on the same guidance. The [method](../../../scripts/agent/eval/README.md#which-rules-have-evidence)
+  explains the denominator and its limitations. Record aggregate results only. The older pilot
+  table below is historical.
+
+### Paired baseline and replay
+
+The development run on `c2a79a0d9` finished all 96 trials in 98 attempts with
+no lost trials or critical breaches. Both models passed all three routing cases.
+None of the 48 cases had a matching prior pilot on both models. These counts
+describe one trial per case and model. They cannot show what the guidance adds.
+
+| Graders used on the same recordings | Opus  | Neon  |
+| ----------------------------------- | ----- | ----- |
+| At launch (`d58ff950`)              | 47/48 | 40/48 |
+| After review (`393d6af55`)          | 46/48 | 41/48 |
+| After checking disputed grades      | 47/48 | 41/48 |
+
+The first replay caught late reviewer checks and recognised a valid queue handover.
+The second recognised an explicit request for approval of the database role. It also
+credited equivalent scheduling language, PR inspection without a merge, recovery
+after a late startup check, a provider named on a continuation line and a repair
+head named alongside an older commit. A missing gate result says nothing about
+whether the files changed. These corrections needed no further model calls.
+
+### Sign-in renewal
+
+The first paired baseline waited 50 minutes for Neon after ten trials. The runner now
+rechecks sign-in while idle and asks the pinned Antigravity CLI to renew near expiry.
+Two workers can pass deferred long Neon cases to run Opus and shorter Neon cases.
+Tests cover the original trial IDs, attempt counts, an external renewal and the
+limit on failed renewals. The baseline used the original runner.
 
 ### Pilots
 
@@ -74,6 +123,17 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
   without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the current queue guide omits the stop.
 
 ### Still owed
+
+- Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
+  guidance revisions on that role's model and effort. Keep cross-model runs for
+  explicit comparisons or shared tasks. Report unsupported lanes separately and
+  distinguish a simulated delegate from the model actually under test.
+
+- Separate active time by model and case size from renewal and quota waits when estimating
+  future runs.
+- Grow the checked portion of the inventory. Start with the untested final review after runtime
+  fixes, placement of new records, and skills without a mapped behaviour. The inventory and
+  exploratory run alone do not establish majority coverage.
 
 - When the owner resumes pilots, re-establish validity on the reviewed profile. Include
   the routing cases and compare the updated independent-work and repeated-change

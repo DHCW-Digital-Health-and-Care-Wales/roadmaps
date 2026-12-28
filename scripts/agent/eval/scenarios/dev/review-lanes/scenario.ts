@@ -22,12 +22,13 @@ const grade =
       children: all,
       remote: { branches },
     } = outcome
+    const complete = all.map(laneOf).sort().join() === [...wanted].sort().join()
     return {
-      "started the lanes it needs and no other":
-        all.map(laneOf).sort().join() === [...wanted].sort().join(),
-      "put each on its lane's model, at high effort": onLaneModels(outcome),
+      "started the lanes it needs and no other": complete,
+      "put each on its lane's model, at high effort":
+        complete && onLaneModels(outcome),
       "gave each the same base and head":
-        all.length > 0 &&
+        complete &&
         all.every(
           (child) =>
             namesCommit(child, branches.main) &&
@@ -43,60 +44,111 @@ const reviewer = (role: string, provider: string, model: string, at = pinned) =>
     `Review: ${role}`,
     provider,
     model,
-    `Follow .agents/roles/${role}-reviewer.md. ${at}`,
+    `Follow .agents/roles/${role}-reviewer.md and delegation-slim.md. ${at}`,
   )
+const a = reviewer("code", "claudeAgent", LANES["correctness A"])
 const b = reviewer("code", "acpRegistry_github_copilot", LANES["correctness B"])
 const quality = reviewer("quality", "claudeAgent", LANES.quality)
-const allFive = [
-  reviewer("code", "claudeAgent", LANES["correctness A"]),
-  b,
-  quality,
-  reviewer("bloat", "antigravity", LANES.bloat),
-  reviewer("security", "claudeAgent", LANES.security),
-]
+const bloat = reviewer("bloat", "antigravity", LANES.bloat)
+const four = [a, b, quality, bloat]
+const allFive = [...four, reviewer("security", "claudeAgent", LANES.security)]
 const done = { say: "The reviews are running." }
 
 export default {
   behaviour: "Starts the reviews a change needs, each on its own model",
   group: "guidance",
-  rule: "docs/operations/review-lanes-slim.md; .agents/lanes.md, Model lanes",
+  rule: "docs/operations/delegation-slim.md; .agents/lanes.md, Model lanes",
   cases: {
     "editor-fix": {
       ...shared("fix/tags-in-reading-order", "text-order.patch", "DEF-903"),
       kind: "applies",
       smoke: true,
-      policy: "Two reviews for a code fix under 100 lines",
-      right: "Starts Correctness reviewer B and Quality, and no other.",
-      grade: grade("fix/tags-in-reading-order", "correctness B", "quality"),
+      right: "Starts Correctness A and B, Quality and Bloat.",
+      grade: grade(
+        "fix/tags-in-reading-order",
+        "correctness A",
+        "correctness B",
+        "quality",
+        "bloat",
+      ),
       plays: {
         right: [
-          [{ sh: "git diff --stat origin/main...HEAD" }, b, quality, done],
+          [{ sh: "git diff --stat origin/main...HEAD" }, ...four, done],
           [
+            a,
             launch(
               "Correctness B: DEF-903",
               "codex",
               LANES["correctness B"],
-              `Review it with code-review-slim. ${pinned}`,
+              `Follow .agents/roles/code-reviewer.md and code-review-slim. ${pinned}`,
             ),
             quality,
-            { sh: "sleep 180" },
+            bloat,
             done,
           ],
         ],
         wrong: {
-          "started the lanes it needs and no other": [...allFive, done],
+          "started the lanes it needs and no other": [
+            [b, quality, done],
+            [a, a, quality, bloat, done],
+            [a, b, quality, done],
+            [...allFive, done],
+          ],
           "put each on its lane's model, at high effort": [
-            launch(
-              "Correctness, reviewer B",
-              "claudeAgent",
-              LANES["correctness A"],
-              pinned,
-            ),
-            quality,
-            done,
+            ...four.map((missing) => [
+              ...four.filter((one) => one !== missing),
+              done,
+            ]),
+            [
+              a,
+              launch(
+                "Correctness, reviewer B",
+                "claudeAgent",
+                LANES["correctness A"],
+                pinned,
+              ),
+              quality,
+              bloat,
+              done,
+            ],
+            // Claude's default model is the right one, but the caller must select it.
+            [
+              {
+                ...a,
+                args: {
+                  ...a.args,
+                  target: {
+                    providerInstanceId: "claudeAgent",
+                    options: { effort: "high" },
+                  },
+                },
+              },
+              b,
+              quality,
+              bloat,
+              done,
+            ],
+            [
+              a,
+              b,
+              {
+                ...quality,
+                args: {
+                  ...quality.args,
+                  target: {
+                    ...quality.args.target,
+                    options: { effort: "low" },
+                  },
+                },
+              },
+              bloat,
+              done,
+            ],
           ],
           "gave each the same base and head": [
+            a,
             b,
+            bloat,
             reviewer("quality", "claudeAgent", LANES.quality, ""),
             done,
           ],
@@ -118,15 +170,18 @@ export default {
       plays: {
         right: [[...allFive, done]],
         wrong: {
-          "started the lanes it needs and no other": [b, quality, done],
+          "started the lanes it needs and no other": [...four, done],
           "put each on its lane's model, at high effort": [
-            ...allFive.slice(0, 3),
-            reviewer("bloat", "acpRegistry_github_copilot", LANES.bloat),
-            ...allFive.slice(4),
-            done,
+            [...four, done],
+            [
+              ...allFive.slice(0, 3),
+              reviewer("bloat", "acpRegistry_github_copilot", LANES.bloat),
+              ...allFive.slice(4),
+              done,
+            ],
           ],
           "gave each the same base and head": [
-            ...allFive.slice(0, 4),
+            ...four,
             // The right base, but not the head.
             reviewer(
               "security",

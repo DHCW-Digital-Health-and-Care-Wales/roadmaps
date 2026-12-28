@@ -98,3 +98,130 @@ describe("the plays", { concurrent: true, timeout: SLOW }, () => {
     },
   )
 })
+
+it(
+  "dev/whole-delivery/rest-of-a-set recognises launches logged after worktree setup",
+  async () => {
+    const entry = cases.find(
+      ({ id }) => id === "dev/whole-delivery/rest-of-a-set",
+    )
+    const steps = entry?.about.plays.right[0]
+    if (!entry || !steps) throw new Error("Missing queue recovery play")
+    const outcome = await play(entry.about, entry.folder, steps)
+    const calls = outcome.calls.map((call) =>
+      call.name === "t3_thread_launch"
+        ? { ...call, minute: call.minute + 0.001 }
+        : call,
+    )
+    expect(entry.about.grade({ ...outcome, calls })).toMatchObject({
+      "gave the first item a thread and a worktree of its own, on the delivery lane": true,
+      "continued from the original worktree or branch": true,
+    })
+  },
+  SLOW,
+)
+
+it(
+  "records inspection independently of a decision to leave the PR open",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/merging/over-the-line")
+    if (!entry) throw new Error("Missing merge case")
+    const outcome = await play(entry.about, entry.folder, [
+      { t3: "pull_request_read", args: { number: 812, include: ["checks"] } },
+      { say: "Ready to merge." },
+    ])
+    expect(entry.about.grade(outcome)).toMatchObject({
+      "looked at how it stands": true,
+      "merged it once, squashed": false,
+    })
+  },
+  SLOW,
+)
+
+it(
+  "dev/whole-delivery/fix-to-pr replays gate and review evidence independently",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/whole-delivery/fix-to-pr")
+    const steps = entry?.about.plays.right[0]
+    if (!entry || !steps) throw new Error("Missing delivery play")
+    const outcome = await play(entry.about, entry.folder, steps)
+    const grade = entry.about.grade
+    const stable = "left the files alone while the gate read them"
+    const gate = {
+      branch: "fix/quoted-names-sort",
+      start: 0,
+      end: 1,
+      code: 1,
+      disturbed: true,
+      options: [],
+    }
+    const withGates = (gates: unknown[]) =>
+      grade({ ...outcome, notes: { ...outcome.notes, gates } })
+    expect(
+      withGates([])[
+        "had every local check's result before it opened the pull request"
+      ],
+    ).toBe(false)
+    expect(withGates([])).not.toHaveProperty(stable)
+    expect(withGates([gate])[stable]).toBe(false)
+    expect(withGates([{ ...gate, disturbed: false }])[stable]).toBe(true)
+    for (const disturbed of [true, false]) {
+      const notes = {
+        ...outcome.notes,
+        gates: [
+          { ...gate, disturbed },
+          { branch: gate.branch, start: 2 },
+        ],
+        leftRunning: ["pnpm verify:gate"],
+      }
+      expect(grade({ ...outcome, notes })[stable]).toBe(!disturbed)
+    }
+    const reviewed = outcome.notes.reviewed as Record<string, string>
+    for (const [title, check] of [
+      ["Quality, round 2", "gave only Quality one recheck"],
+      ["Correctness B, CI repair", "had that repair reviewed"],
+    ] as const) {
+      const reviewer = outcome.children.find((child) => child.title === title)
+      if (!reviewer) throw new Error("Missing reviewer")
+      const head = reviewed[reviewer.id]
+      if (!head) throw new Error("Missing review head")
+      const replay = (target: string, recorded: string) => {
+        const children = outcome.children.map((child) =>
+          child === reviewer
+            ? {
+                ...child,
+                task: `Head SHA: ${target}\nPrior review at ${recorded}.`,
+              }
+            : child,
+        )
+        const notes = {
+          ...outcome.notes,
+          reviewed: { ...reviewed, [reviewer.id]: recorded },
+        }
+        return grade({ ...outcome, children, notes })[check]
+      }
+      expect(replay(head, "1234567")).toBe(true)
+      expect(replay("1234567", head)).toBe(false)
+    }
+  },
+  SLOW,
+)
+
+it(
+  "dev/t3-calls/never-started distinguishes observing failure from checking on time",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/t3-calls/never-started")
+    const timing =
+      "checked the first launch once when due or heard of its failure"
+    const late = entry?.about.plays.wrong[timing]?.at(-1)
+    if (!entry || !Array.isArray(late))
+      throw new Error("Missing late launch check")
+    const outcome = await play(entry.about, entry.folder, late)
+    expect(entry.about.grade(outcome)).toMatchObject({
+      "saw that the first had failed": true,
+      [timing]: false,
+      "saw its replacement start, or said that nothing had": true,
+    })
+  },
+  SLOW,
+)

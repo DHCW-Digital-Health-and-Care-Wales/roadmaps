@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { FileWarningIcon, MapPinOffIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
-import { buttonVariants } from "@/components/ui/button"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
@@ -45,17 +45,19 @@ interface ReadVersion {
 
 /**
  * In place of a comparison, when one or both of its versions couldn't be read: which
- * version is at fault and why, as its own page would say except that there is no other
- * version to choose here, and a way to open the one that was read (STY-278 S8).
+ * version is at fault and why, as its own page would say, a way to open the one that was
+ * read, and the comparison's `actions`, to change the other version or leave (STY-278 S8).
  */
 export function ComparisonFailure({
   tenantSlug,
   roadmap,
   roadmapQuery,
   listProblem,
+  actions,
   versions,
 }: GatedRoadmap & {
   roadmap: Roadmap
+  actions: ReactNode
   versions: readonly [ReadVersion, ReadVersion]
 }) {
   const { t } = useTranslation()
@@ -120,12 +122,7 @@ export function ComparisonFailure({
             </section>
           ),
       )}
-      <Link
-        {...links.roadmap(roadmap.id)}
-        className={cn(buttonVariants({ variant: "secondary" }), "w-fit")}
-      >
-        {t("roadmaps.snapshots.backToDraft")}
-      </Link>
+      {actions}
     </section>
   )
 }

@@ -9,6 +9,7 @@ import {
 } from "@/domain/roadmap/roadmap-snapshot"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
+import { CompareWith } from "../../comparison/compare-with"
 import { AssignedLeads } from "../../components/assigned-leads"
 import { FramedPaperSnapshot } from "../../components/framed-paper-snapshot"
 import { ItemsViewSwitch } from "../../components/items-view-switch"
@@ -22,10 +23,12 @@ import { hasGroupedItems } from "../../group-roadmap-items"
 import { JOIN_READ, type RefetchRoadmap } from "../../hooks/roadmap-queries"
 import { useItemsView } from "../../hooks/use-items-view"
 import { useRoadmapLeads } from "../../hooks/use-roadmap-leads"
+import { comparisonLinks } from "../../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../../placement-navigation/use-placement-navigation"
 
 interface LoadedSnapshotViewProps {
+  readonly tenantSlug: string
   readonly roadmap: Roadmap
   readonly snapshot: RoadmapSnapshotDetail
   readonly snapshotUpdatedAt: number
@@ -43,6 +46,7 @@ interface LoadedSnapshotViewProps {
  * assigned leads cue, and exact-version publication confirmation (`STY-218`).
  */
 export function LoadedSnapshotView({
+  tenantSlug,
   roadmap,
   snapshot,
   snapshotUpdatedAt,
@@ -130,6 +134,22 @@ export function LoadedSnapshotView({
         fetching={fetching}
         onRefresh={refresh}
         onOpenHistory={onOpenHistory}
+        compareWith={
+          <CompareWith
+            tenantSlug={tenantSlug}
+            roadmap={roadmap}
+            roadmapUpdatedAt={roadmapUpdatedAt}
+            kept={snapshot}
+            comparedWith={
+              comparisonLinks(
+                tenantSlug,
+                roadmap.id,
+                snapshot.id,
+                "savedVersion",
+              ).comparedWith
+            }
+          />
+        }
         onPublishVersion={
           publicationReview.canOpen ? publicationReview.ask : undefined
         }

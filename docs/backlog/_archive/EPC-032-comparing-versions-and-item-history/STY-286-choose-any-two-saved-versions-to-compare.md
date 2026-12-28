@@ -1,9 +1,9 @@
 # STY-286: Choose any two saved versions to compare
 
-- **Status**: Proposed — the design and its details are agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Routing + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: [EPC-032-comparing-versions-and-item-history](../../EPC-032-comparing-versions-and-item-history/README.md)
 - **Depends on**: STY-278 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §Publication, §STY-147
   amendments
@@ -102,3 +102,59 @@ _Audited at `e7dd73190`._
   one read, however old it is.
 - `SnapshotHistoryRow` draws the version marked **Viewing** as plain text, not a link, which is
   what S10 needs for the version that can't be chosen.
+
+## Delivery
+
+### Observations
+
+- **The menu names the version that stays.** It is headed "Compare the version saved on
+  6 March 2027, 10:00 with", which the mock-up doesn't have: on a comparison, "The version
+  before it" could be before either of the two.
+- **The menu always gives times**, so two versions of one day need no rule of their own, to
+  the second where two in it share a minute.
+- **A version that fits two descriptions has the first**: the version before, what the public
+  sees now, then the latest draft. The version before says **Published version** as well where
+  it is that.
+- **On a comparison, the version already shown stays in the menu**, marked **Shown** as the
+  mock-up has it, and is a link like any other in Version history. Choosing it changes nothing.
+- **The menu reads when it opens**, never before: the first page of **All versions** and of
+  **Published versions**, which the panel then opens with, and the version before. Four
+  versions at most are kept or offered, so any other is among the ten newest, and **Another
+  version…** needs no count.
+- **When the versions can't be read, Another version… is still there**, since the panel says
+  why, tries again and handles an expired session.
+- **A message in the menu isn't `aria-disabled`.** Base UI passes over such an item as the
+  menu opens, which left the keyboard on the menu itself with no focus in view. The versions
+  take the message's place, and its focus, once read.
+- **A comparison that can't be shown offers Compare with… too**, where the version kept could
+  be read. It goes back by **Stop comparing** in place of **Back to shared draft**, to
+  wherever it was started.
+
+### Contract for dependents
+
+Everything is under `apps/editor/src/features/roadmaps/`.
+
+- **Two addresses, one page.** `RoadmapComparisonPage` takes `startedFrom`, `"draft"` or
+  `"savedVersion"`. `comparisonLinks` (`navigation/workspace-links.ts`) gives where **Stop
+  comparing** goes and the address with another version. Build a link to a comparison with it
+  or with `tenantLinks()`, so a new control keeps where the reader started.
+- **`STY-279`, `STY-287` and `STY-280`:** `ComparisonActions` (`comparison/`) holds **Compare
+  with…** and **Stop comparing**, and `ComparisonBanner` takes it as `actions`, which the
+  pinned header leaves out. `toolbar` is still what stays there. Changing the pair mounts
+  `LoadedComparisonView` afresh, so what it holds starts again.
+- **`STY-282` and `STY-289`:** a saved version's page passes `CompareWith` to
+  `FramedPaperSnapshot` as `compareWith`. `SnapshotHistoryPanel` compares rather than opens
+  when given `comparedWith`.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `comparison-offers.test.ts`; `compare-with.test.tsx` (`offers the useful versions first`, `says when the version before`, `says so when there is no other version`) |
+| S2 | `compare-with.test.tsx` (`offers the useful versions first`, `tells apart saves of one minute`); `STY-278`'s tests of the page |
+| S7 | `compare-with.test.tsx` (`comes back`, `changes the other version and keeps the saved version`); `api-routing.test.tsx`; `return-path.test.ts`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
+| S8, changing the pair | `compare-with.test.tsx` (`changes a version that couldn't be opened`, `keeps the keyboard's place while the versions load`) |
+| S9 | `api/accessibility.spec.ts` (320 px in Welsh by keyboard, and axe in both themes) |
+| S10 | `compare-with.test.tsx` (`Another version…`); `full-stack/viewing-roadmap-snapshots.spec.ts` |
+| S11 | `compare-with.test.tsx` (`keeps the latest draft where it was started from the shared draft`) |

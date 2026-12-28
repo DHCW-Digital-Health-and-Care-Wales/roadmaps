@@ -141,6 +141,31 @@ test("opens published snapshot via real API, restores scroll and focus on return
   await expect(titlesUnder(otherPage, "Now").first()).toHaveText(itemV1)
   await expect(main(otherPage).getByText(privateItem)).toHaveCount(0)
 
+  // From v1, what the public sees now, then any other save, and back to v1 (STY-286).
+  const compareWith = main(otherPage).getByRole("button", {
+    name: "Compare with…",
+  })
+  const versionAdded = main(otherPage)
+    .getByRole("article")
+    .filter({ hasText: "Added" })
+    .getByRole("heading")
+  await compareWith.click()
+  await otherPage
+    .getByRole("menuitem", { name: /^What the public sees now/ })
+    .click()
+  await expect(versionAdded).toHaveText([itemV2, privateItem])
+  await compareWith.click()
+  await otherPage.getByRole("menuitem", { name: "Another version…" }).click()
+  await otherPage
+    .getByRole("dialog", { name: "Version history" })
+    .getByRole("listitem")
+    .filter({ hasText: `Draft v2 ${suffix}` })
+    .getByRole("link")
+    .click()
+  await expect(versionAdded).toHaveText([itemV2])
+  await main(otherPage).getByRole("link", { name: "Stop comparing" }).click()
+  await expect(otherPage).toHaveURL(copiedUrl)
+
   // The comparison's link still opens those two versions, not v3 (STY-278 S7).
   await otherPage.goto(comparisonUrl)
   await expect(

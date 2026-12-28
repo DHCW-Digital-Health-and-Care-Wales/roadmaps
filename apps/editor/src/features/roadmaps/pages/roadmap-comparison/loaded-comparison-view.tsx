@@ -1,5 +1,5 @@
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { type ReactNode, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -40,6 +40,7 @@ interface LoadedComparisonViewProps {
   readonly roadmap: Roadmap
   readonly roadmapQuery: GatedRoadmap["roadmapQuery"]
   readonly listProblem: AppError | null
+  readonly actions: ReactNode
   readonly versions: readonly [LoadedVersion, LoadedVersion]
 }
 
@@ -48,6 +49,7 @@ export function LoadedComparisonView({
   roadmap,
   roadmapQuery,
   listProblem,
+  actions,
   versions,
 }: LoadedComparisonViewProps) {
   const { t } = useTranslation()
@@ -81,11 +83,11 @@ export function LoadedComparisonView({
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
         banner={(stuck) => (
           <ComparisonBanner
-            roadmapId={roadmap.id}
             title={newer.snapshot.roadmap.title}
             from={from}
             to={to}
             stuck={stuck}
+            actions={actions}
             toolbar={tablet && toggle}
           />
         )}

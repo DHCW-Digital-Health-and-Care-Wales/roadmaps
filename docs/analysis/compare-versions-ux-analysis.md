@@ -286,6 +286,7 @@ redrawn, so it differs from the stories in these places:
 | In the mock-up                                                        | In the stories                                                                                                                |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **Another version…** lists the rest in the menu, by date and author   | It opens the **Version history** panel, which shows each save's note, since a roadmap saved weekly has 52 in a year (STY-286) |
+| The menu of versions doesn't say which one stays                      | It is headed by the version kept, which was the agent's choice (STY-286)                                                      |
 | A comparison starts from a saved version only                         | **See what's changed**, on the shared draft's page, compares what the public sees with the latest draft (STY-278)             |
 | An item's history starts with the oldest save, and its dates are text | The newest comes first, and a date opens that version (STY-281, STY-282)                                                      |
 | "4 saves without a change" opens to their dates and authors           | Those saves aren't mentioned, since the dates already show the gaps (STY-281)                                                 |

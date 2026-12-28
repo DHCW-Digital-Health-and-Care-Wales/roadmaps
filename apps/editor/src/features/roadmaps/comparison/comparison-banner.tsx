@@ -1,19 +1,16 @@
-import { Link } from "@tanstack/react-router"
-import { ArrowRightIcon, GitCompareIcon, XIcon } from "lucide-react"
+import { ArrowRightIcon, GitCompareIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DisclosureTrigger } from "@/components/layout/disclosure-trigger"
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
-import { useWorkspaceLinks } from "../navigation/workspace-links"
 import type { ComparedVersion } from "./compared-versions"
 
 const STAMP_CLASSES =
@@ -26,32 +23,31 @@ const KIND_BADGES = {
 } as const
 
 export interface ComparisonBannerProps {
-  roadmapId: string
   /** The roadmap's title in the newer version. */
   title: LocalisedText
   from: ComparedVersion
   to: ComparedVersion
   /** Pinned to the top of the screen, where only the heading, days and `toolbar` show. */
   stuck: boolean
+  /** Changes or leaves the comparison. */
+  actions: ReactNode
   /** Controls for the changes below. */
   toolbar?: ReactNode
 }
 
 /**
  * The top of a comparison's paper: which two versions it shows, the older as **From** and
- * the newer as **To**, each with when, by whom and why it was saved, and **Stop
- * comparing** (STY-278 S2, S7).
+ * the newer as **To**, each with when, by whom and why it was saved (STY-278 S2).
  */
 export function ComparisonBanner({
-  roadmapId,
   title,
   from,
   to,
   stuck,
+  actions,
   toolbar,
 }: ComparisonBannerProps) {
   const { t } = useTranslation()
-  const links = useWorkspaceLinks()
   const wide = useMediaQuery(WIDER_THAN_A_PHONE)
 
   return (
@@ -115,13 +111,7 @@ export function ComparisonBanner({
         ) : (
           <PhoneVersions from={from} to={to} />
         )}
-        <Link
-          {...links.roadmap(roadmapId)}
-          className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-        >
-          <XIcon data-icon="inline-start" aria-hidden="true" />
-          {t("roadmaps.comparison.stop")}
-        </Link>
+        {actions}
       </div>
       {toolbar}
     </>

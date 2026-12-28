@@ -67,6 +67,10 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
       "/dhcw/roadmaps/producta/compare/019b0000-0000-7000-8000-000000001002/019b0000-0000-7000-8000-000000001001",
       "/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId",
     ],
+    [
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001002/compare/019b0000-0000-7000-8000-000000001001",
+      "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId",
+    ],
     ["/invitations/accept", "/invitations/accept"],
   ])(
     "matches %s to %s: a page of its own beats a tenant (D15)",

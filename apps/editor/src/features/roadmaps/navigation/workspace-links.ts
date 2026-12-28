@@ -35,7 +35,7 @@ const sheetsLinks = {
 /**
  * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), including
  * API-only tenant routes (`members`, STY-113 D18; `snapshot`, STY-229 S2; `comparison`,
- * STY-278) that Sheets mode has none of. Within the current workspace, link through
+ * STY-278; `snapshotComparison`, STY-286) that Sheets mode has none of. Within the current workspace, link through
  * `useWorkspaceLinks()` (narrowing API-only routes with `"<route>" in links`). Use
  * `tenantLinks(tenantSlug)` when naming another tenant (as Account names each
  * membership's, STY-170 D22) or on a page that already holds its route's slug.
@@ -76,8 +76,52 @@ export function tenantLinks(tenantSlug: string) {
         to: "/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId",
         params: { tenantSlug, roadmapId, snapshotId, otherSnapshotId },
       }),
+    /**
+     * As `comparison`, but started from the saved version `snapshotId`, where **Stop
+     * comparing** goes back to (STY-286 S7).
+     */
+    snapshotComparison: (
+      roadmapId: string,
+      snapshotId: string,
+      otherSnapshotId: string,
+    ) =>
+      linkOptions({
+        to: "/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId",
+        params: { tenantSlug, roadmapId, snapshotId, otherSnapshotId },
+      }),
   }
 }
+
+/** Where a comparison was started from, which its address says. */
+export type ComparisonStart = "draft" | "savedVersion"
+
+/**
+ * Where the controls of a comparison lead, by where it was started: `stop` goes back
+ * there, and `comparedWith` keeps `snapshotId` and changes the other version (STY-278 D7,
+ * STY-286 S7, S11).
+ */
+export function comparisonLinks(
+  tenantSlug: string,
+  roadmapId: string,
+  snapshotId: string,
+  startedFrom: ComparisonStart,
+) {
+  const links = tenantLinks(tenantSlug)
+  return startedFrom === "draft"
+    ? {
+        stop: links.roadmap(roadmapId),
+        comparedWith: (otherSnapshotId: string) =>
+          links.comparison(roadmapId, snapshotId, otherSnapshotId),
+      }
+    : {
+        stop: links.snapshot(roadmapId, snapshotId),
+        comparedWith: (otherSnapshotId: string) =>
+          links.snapshotComparison(roadmapId, snapshotId, otherSnapshotId),
+      }
+}
+
+/** The address of a comparison of one version with the version whose ID it is given. */
+export type ComparedWith = ReturnType<typeof comparisonLinks>["comparedWith"]
 
 export type WorkspaceLinks = typeof sheetsLinks | ReturnType<typeof tenantLinks>
 

@@ -426,7 +426,7 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
       label: "can't be read",
       read: () => Promise.resolve({ status: "unreadable" } as const),
       title: "This saved version can't be read",
-      // Unlike its own page, with no other version to choose here.
+      // Which of the two to change is for Compare with…, below, to say.
       why: "This saved version can't be opened in its current format.",
     },
   ])(
@@ -452,7 +452,7 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
       ])
       expect(main().getByText(why)).toBeInTheDocument()
       expect(
-        main().getByRole("link", { name: "Back to shared draft" }),
+        main().getByRole("link", { name: "Stop comparing" }),
       ).toHaveAttribute("href", expect.stringMatching(`${DRAFT_PATH}$`))
 
       await user.click(

@@ -12,8 +12,11 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   version as read, or a rename between the two reads shows two names.
 - `makeSnapshotDetail` (`apps/editor/src/domain/roadmap/testing/test-snapshot.ts`) makes a
   saved version for a test.
-- **A comparison's page is described in `STY-278`**, _Contract for dependents_: its address,
-  where a new control goes, and the parts to reuse for a marked text or a field's name.
+- **A comparison's page is described in `STY-278`**, _Contract for dependents_: where a new
+  control goes, and the parts to reuse for a marked text or a field's name. `STY-286` has its
+  two addresses, and the buttons that change the pair and leave.
+- **Open each menu from the keyboard in a browser.** jsdom doesn't show focus left on the menu
+  itself, with nothing highlighted, which an `aria-disabled` first item causes.
 - `FakeApi.draftAhead("nhs-wales-app")` makes the published version and the latest draft
   differ in each kind of change to an item but a new order, for accessibility specs and
   screenshots.

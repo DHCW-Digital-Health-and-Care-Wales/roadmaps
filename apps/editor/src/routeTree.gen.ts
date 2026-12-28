@@ -24,6 +24,7 @@ import { Route as RoadmapsRoadmapIdRouteImport } from './routes/roadmaps.$roadma
 import { Route as TenantSlugRoadmapsRoadmapIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId'
 import { Route as TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId_.snapshots.$snapshotId'
 import { Route as TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId_.compare.$snapshotId.$otherSnapshotId'
+import { Route as TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId_.snapshots.$snapshotId_.compare.$otherSnapshotId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -105,6 +106,14 @@ const TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute =
       getParentRoute: () => TenantSlugRoute,
     } as any,
   )
+const TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute =
+  TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRouteImport.update(
+    {
+      id: '/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId',
+      path: '/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId',
+      getParentRoute: () => TenantSlugRoute,
+    } as any,
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -122,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute
+  '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -138,6 +148,7 @@ export interface FileRoutesByTo {
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute
+  '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -156,6 +167,7 @@ export interface FileRoutesById {
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
   '/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute
+  '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -175,6 +187,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId'
     | '/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId'
+    | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -191,6 +204,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId'
     | '/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId'
+    | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId'
   id:
     | '__root__'
     | '/'
@@ -208,6 +222,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId'
     | '/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId'
+    | '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -329,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRouteImport
       parentRoute: typeof TenantSlugRoute
     }
+    '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId': {
+      id: '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId_/compare/$otherSnapshotId'
+      path: '/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId'
+      fullPath: '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId/compare/$otherSnapshotId'
+      preLoaderRoute: typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
   }
 }
 
@@ -339,6 +361,7 @@ interface TenantSlugRouteChildren {
   TenantSlugRoadmapsRoadmapIdRoute: typeof TenantSlugRoadmapsRoadmapIdRoute
   TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute: typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
   TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute: typeof TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute
+  TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute: typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute
 }
 
 const TenantSlugRouteChildren: TenantSlugRouteChildren = {
@@ -350,6 +373,8 @@ const TenantSlugRouteChildren: TenantSlugRouteChildren = {
     TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute,
   TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute:
     TenantSlugRoadmapsRoadmapIdCompareSnapshotIdOtherSnapshotIdRoute,
+  TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute:
+    TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdCompareOtherSnapshotIdRoute,
 }
 
 const TenantSlugRouteWithChildren = TenantSlugRoute._addFileChildren(

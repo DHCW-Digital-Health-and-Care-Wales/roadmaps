@@ -17,7 +17,7 @@ import {
   formatSnapshotTime,
   type SnapshotTimePrecision,
 } from "../format-snapshot-time"
-import { tenantLinks } from "../navigation/workspace-links"
+import { type ComparedWith, tenantLinks } from "../navigation/workspace-links"
 
 export interface SnapshotHistoryRowProps {
   tenantSlug: string
@@ -25,20 +25,23 @@ export interface SnapshotHistoryRowProps {
   row: RoadmapSnapshotMetadata
   precision: SnapshotTimePrecision
   effective: ReconciledSnapshotRow
+  /** The version behind the panel: open there, or kept for a comparison. */
   isViewing: boolean
+  /** Compares the row's version with the one kept, rather than opens it (STY-286 S10). */
+  comparedWith?: ComparedWith | undefined
   onAttachNode: (
     rowId: string,
     isViewing: boolean,
     node: HTMLElement | null,
   ) => void
-  onSelect: (event: MouseEvent) => void
+  onSelect: (event: MouseEvent, rowId: string) => void
 }
 
 /**
  * One snapshot entry inside `SnapshotHistoryPanel` (`STY-188` S1, S7, D2, D12; `STY-250`
  * D3): local save time (expanding precision on ties, never contiguous version numbers),
  * localised author, reconciled **Published** / **Latest draft** (omitted whenever
- * `effective.isPublished` is true) / **Viewing** markers, optional **Last published**
+ * `effective.isPublished` is true) / **Viewing** (or **Already chosen**) markers, optional **Last published**
  * date, and wrapped save note in its original language.
  */
 export function SnapshotHistoryRow({
@@ -48,11 +51,14 @@ export function SnapshotHistoryRow({
   precision,
   effective,
   isViewing,
+  comparedWith,
   onAttachNode,
   onSelect,
 }: SnapshotHistoryRowProps) {
   const { t } = useTranslation()
-  const links = tenantLinks(tenantSlug)
+  const link =
+    comparedWith?.(row.id) ??
+    tenantLinks(tenantSlug).snapshot(roadmapId, row.id)
   const savedTime =
     formatSnapshotTime(row.createdAt, t, precision) ?? row.createdAt
   const author = formatSnapshotAuthor(row.author, t)
@@ -90,8 +96,10 @@ export function SnapshotHistoryRow({
               ref={(node) => {
                 onAttachNode(row.id, false, node)
               }}
-              {...links.snapshot(roadmapId, row.id)}
-              onClick={onSelect}
+              {...link}
+              onClick={(event) => {
+                onSelect(event, row.id)
+              }}
               className={cn(
                 actionLinkClasses,
                 "w-fit font-mono text-link tabular-nums hover:text-link-hover",
@@ -99,7 +107,11 @@ export function SnapshotHistoryRow({
             >
               <time dateTime={row.createdAt}>{savedTime}</time>{" "}
               <span className="sr-only">
-                {t("roadmaps.snapshots.history.openVersionSuffix")}
+                {t(
+                  comparedWith
+                    ? "roadmaps.snapshots.history.compareVersionSuffix"
+                    : "roadmaps.snapshots.history.openVersionSuffix",
+                )}
               </span>
             </Link>
           )}
@@ -119,7 +131,11 @@ export function SnapshotHistoryRow({
             )}
             {isViewing && (
               <Badge variant="neutral">
-                {t("roadmaps.snapshots.history.markers.viewing")}
+                {t(
+                  comparedWith
+                    ? "roadmaps.snapshots.history.markers.kept"
+                    : "roadmaps.snapshots.history.markers.viewing",
+                )}
               </Badge>
             )}
           </div>

@@ -9,10 +9,12 @@ import {
   type ComparedProductField,
   comparedProductFields,
 } from "./compared-fields"
+import type { LocalisedText } from "./localised-text"
 import type { Organisation } from "./organisation"
 import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import { ROADMAP_PLACEMENTS, type RoadmapPlacement } from "./roadmap-placement"
 import type {
+  RoadmapSnapshotContent,
   RoadmapSnapshotDetail,
   RoadmapSnapshotMetadata,
 } from "./roadmap-snapshot"
@@ -70,6 +72,11 @@ interface ComparedPlacement {
    * removed item where it was among them.
    */
   readonly items: readonly ComparedItem[]
+  /**
+   * The items that moved from here, in the older version's order: the same changes as in
+   * the `items` of where each is now.
+   */
+  readonly movedAway: readonly ChangedItem[]
 }
 
 /** What happened to **Last updated**, a calendar date, where nothing else differs. */
@@ -93,34 +100,63 @@ export interface VersionComparison {
   readonly changes: readonly (ProductDetails | OrderChange | ItemChange)[]
   /** Only where `changes` is empty; otherwise `null`, as the date is no change. */
   readonly lastUpdated: LastUpdatedChange | null
-  /** The organisations either version's items name, by today's names. */
+  /** The organisations either version's items name. */
   readonly organisations: readonly Organisation[]
 }
 
-/** Compares two saved versions of one roadmap, given in either order. */
-export function compareVersions(
-  one: RoadmapSnapshotDetail,
-  other: RoadmapSnapshotDetail,
-): VersionComparison {
-  const [from, to] =
-    one.revision <= other.revision ? [one, other] : [other, one]
-  // A name can change between the two reads, so both versions take the newer's.
-  const tags = byId([...from.items, ...to.items].flatMap((item) => item.tags))
-  const organisations = byId([...from.organisations, ...to.organisations])
-  const before = savedItems(from, tags)
-  const after = savedItems(to, tags)
+/** A saved version as read, and when: its lists' names are as they were then. */
+export interface VersionRead {
+  readonly snapshot: RoadmapSnapshotDetail
+  /** In milliseconds since the epoch, as a query's `dataUpdatedAt`. */
+  readonly updatedAt: number
+}
 
-  const fields = comparedProductFields(from.roadmap, to.roadmap)
+/**
+ * Compares two saved versions of one roadmap, given in either order. A list entry renamed
+ * between the two reads has the later read's name throughout, whichever version it was.
+ */
+export function compareVersions(
+  one: VersionRead,
+  other: VersionRead,
+): VersionComparison {
+  const reads = [one, other]
+    .toSorted((a, b) => a.updatedAt - b.updatedAt)
+    .map(({ snapshot }) => snapshot)
+  const names: ListNames = {
+    tags: byId(reads.flatMap(({ items }) => items.flatMap(({ tags }) => tags))),
+    organisations: byId(reads.flatMap(({ organisations }) => organisations)),
+    families: byId(
+      reads.map(({ roadmap }) => ({
+        id: roadmap.familyId,
+        name: roadmap.family,
+      })),
+    ),
+    categories: byId(
+      reads.map(({ roadmap }) => ({
+        id: roadmap.categoryId,
+        name: roadmap.category,
+      })),
+    ),
+  }
+  const [from, to] =
+    one.snapshot.revision <= other.snapshot.revision
+      ? [one.snapshot, other.snapshot]
+      : [other.snapshot, one.snapshot]
+
+  const fields = comparedProductFields(
+    namedRoadmap(from, names),
+    namedRoadmap(to, names),
+  )
   const productDetails: ProductDetails = {
     kind: "product-details",
     edited: fields.some(({ changed }) => changed),
     fields,
   }
-  const placements = ROADMAP_PLACEMENTS.map((placement) => ({
-    placement,
-    order: orderChange(placement, before, after),
-    items: comparedItems(placement, before, after, organisations),
-  }))
+  const placements = comparedPlacements(
+    savedItems(from, names),
+    savedItems(to, names),
+    names,
+  )
   const changes = [
     ...(productDetails.edited ? [productDetails] : []),
     ...placements.flatMap(({ order, items }) => [
@@ -138,8 +174,16 @@ export function compareVersions(
       changes.length === 0
         ? lastUpdatedChange(from.roadmap.lastUpdated, to.roadmap.lastUpdated)
         : null,
-    organisations: [...organisations.values()],
+    organisations: [...names.organisations.values()],
   }
+}
+
+/** The lists' entries either version names, by ID, as the later read has them. */
+interface ListNames {
+  readonly tags: ReadonlyMap<string, RoadmapTag>
+  readonly organisations: ReadonlyMap<string, Organisation>
+  readonly families: ReadonlyMap<string, { name: LocalisedText | null }>
+  readonly categories: ReadonlyMap<string, { name: LocalisedText | null }>
 }
 
 /** Entries by ID, the last given holding each. */
@@ -151,10 +195,21 @@ function byId<Entry extends { readonly id: string | null }>(
   )
 }
 
-/** A version's items in their order, their tags by the names in `tags`. */
+function namedRoadmap(
+  { roadmap }: RoadmapSnapshotDetail,
+  { families, categories }: ListNames,
+): RoadmapSnapshotContent {
+  return {
+    ...roadmap,
+    family: families.get(roadmap.familyId ?? "")?.name ?? null,
+    category: categories.get(roadmap.categoryId ?? "")?.name ?? null,
+  }
+}
+
+/** A version's items in their order, their tags named by `names`. */
 function savedItems(
   { items }: RoadmapSnapshotDetail,
-  tags: ReadonlyMap<string, RoadmapTag>,
+  names: ListNames,
 ): SavedItem[] {
   return items.map((item) => {
     const { id, placement } = item
@@ -162,38 +217,55 @@ function savedItems(
     if (id === null || placement === null) {
       throw new Error("A saved version holds an item with no ID or placement")
     }
-    return {
-      ...item,
-      id,
-      placement,
-      tags: item.tags.map((tag) => tags.get(tag.id ?? "") ?? tag),
-    }
+    const tags = item.tags.map((tag) => names.tags.get(tag.id ?? "") ?? tag)
+    return { ...item, id, placement, tags }
   })
 }
 
-function comparedItems(
-  placement: RoadmapPlacement,
+function comparedPlacements(
   before: readonly SavedItem[],
   after: readonly SavedItem[],
-  organisations: ReadonlyMap<string, Organisation>,
-): ComparedItem[] {
+  { organisations }: ListNames,
+): ComparedPlacement[] {
   const older = byId(before)
   const newer = byId(after)
-  const here = after.filter((item) => item.placement === placement)
-  const items = here.map((item) =>
-    comparedItem(older.get(item.id), item, organisations),
-  )
-  // Each removed item goes after the one it followed here, or else first.
-  const ids = here.map(({ id }) => id)
-  let at = 0
-  for (const item of before.filter((each) => each.placement === placement)) {
-    if (!newer.has(item.id)) {
-      items.splice(at, 0, { kind: "removed", item })
-      ids.splice(at, 0, item.id)
+  const compared = new Map<string, ComparedItem>([
+    ...before.map((item) => [item.id, { kind: "removed", item }] as const),
+    ...after.map(
+      (item) =>
+        [
+          item.id,
+          comparedItem(older.get(item.id), item, organisations),
+        ] as const,
+    ),
+  ])
+  const comparedOf = ({ id }: SavedItem) => compared.get(id) ?? []
+
+  return ROADMAP_PLACEMENTS.map((placement) => {
+    const was = before.filter((item) => item.placement === placement)
+    const is = after.filter((item) => item.placement === placement)
+    // Each removed item goes after the one it followed here, or else first.
+    const shown = [...is]
+    let at = 0
+    for (const item of was) {
+      if (!newer.has(item.id)) shown.splice(at, 0, item)
+      const index = shown.findIndex(({ id }) => id === item.id)
+      if (index >= 0) at = index + 1
     }
-    at = ids.includes(item.id) ? ids.indexOf(item.id) + 1 : at
-  }
-  return items
+    return {
+      placement,
+      order: orderChange(
+        placement,
+        was.filter(({ id }) => newer.get(id)?.placement === placement),
+        is.filter(({ id }) => older.get(id)?.placement === placement),
+      ),
+      items: shown.flatMap(comparedOf),
+      movedAway: was
+        .flatMap(comparedOf)
+        .filter((item) => item.kind === "changed")
+        .filter(({ moved }) => moved),
+    }
+  })
 }
 
 function comparedItem(
@@ -216,22 +288,9 @@ function orderChange(
   before: readonly SavedItem[],
   after: readonly SavedItem[],
 ): OrderChange | null {
-  const keptHere = (
-    items: readonly SavedItem[],
-    others: readonly SavedItem[],
-  ) => {
-    const theirs = byId(others)
-    return items.filter(
-      (item) =>
-        item.placement === placement &&
-        theirs.get(item.id)?.placement === placement,
-    )
-  }
-  const was = keptHere(before, after)
-  const is = keptHere(after, before)
-  return was.every(({ id }, index) => id === is[index]?.id)
+  return before.every(({ id }, index) => id === after[index]?.id)
     ? null
-    : { kind: "order", placement, before: was, after: is }
+    : { kind: "order", placement, before, after }
 }
 
 function lastUpdatedChange(

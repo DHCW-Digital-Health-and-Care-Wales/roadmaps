@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { compareVersions, type SavedItem } from "./compare-versions"
+import {
+  compareVersions,
+  type SavedItem,
+  type VersionComparison,
+  type VersionRead,
+} from "./compare-versions"
 import type { Organisation } from "./organisation"
 import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RoadmapPlacement } from "./roadmap-placement"
@@ -17,6 +22,7 @@ function item(
   return createTestRoadmapItem(id, { id, placement, ...overrides })
 }
 
+/** A version read when its revision was saved, the later one last. */
 function version(
   revision: number,
   items: readonly RoadmapItem[],
@@ -26,20 +32,20 @@ function version(
   }: Partial<RoadmapSnapshotContent> & {
     organisations?: readonly Organisation[]
   } = {},
-) {
+): VersionRead {
   const id = `version-${String(revision)}`
   const snapshot = makeSnapshotDetail(id, { revision, items, organisations })
-  return { ...snapshot, roadmap: { ...snapshot.roadmap, ...details } }
+  const roadmap = { ...snapshot.roadmap, ...details }
+  return { snapshot: { ...snapshot, roadmap }, updatedAt: revision }
 }
 
-type Comparison = ReturnType<typeof compareVersions>
-type Entry = Comparison["placements"][number]["items"][number]
+type Entry = VersionComparison["placements"][number]["items"][number]
 
 const idOf = (entry: Entry) =>
   entry.kind === "changed" ? entry.after.id : entry.item.id
 
 /** Each placement that has items, as `kind id` in order. */
-function shown({ placements }: Comparison) {
+function shown({ placements }: VersionComparison) {
   return Object.fromEntries(
     placements
       .filter(({ items }) => items.length > 0)
@@ -51,7 +57,7 @@ function shown({ placements }: Comparison) {
 }
 
 /** The order changes, each with both orders. */
-function orders({ placements }: Comparison) {
+function orders({ placements }: VersionComparison) {
   const ids = (items: readonly SavedItem[]) => items.map(({ id }) => id).join()
   return placements.flatMap(({ order }) =>
     order
@@ -120,6 +126,17 @@ describe("compareVersions: items (STY-285 S1)", () => {
       moved: true,
       edited: true,
     })
+  })
+
+  it("says at each placement what moved away, in its old order, as the same changes", () => {
+    const { placements } = compareVersions(
+      version(1, [item("a"), item("b"), item("stays"), item("gone")]),
+      version(2, [item("b", "next"), item("stays"), item("a", "later")]),
+    )
+    const [, now, next, later] = placements
+    expect(now?.movedAway).toEqual([later?.items[0], next?.items[0]])
+    expect(now?.movedAway[0]).toBe(later?.items[0])
+    expect(next?.movedAway).toEqual([])
   })
 
   it("doesn't call an item that only moved edited", () => {
@@ -293,32 +310,65 @@ describe("compareVersions: an item's fields (STY-285 S3)", () => {
     ])
   })
 
-  it("finds no change in another order of tags or organisations, or in a list name changed between the reads", () => {
-    const tags = [
-      { id: "t1", en: "Bookings", cy: "" },
-      { id: "t2", en: "Alerts", cy: "" },
-    ]
-    const renamed = { id: "t1", en: "Appointments", cy: "" }
-    const comparison = compareVersions(
-      version(1, [
-        item("a", "now", { tags, organisationIds: ["phw", "heiw"] }),
-        item("gone", "now", { tags }),
-      ]),
-      version(
-        2,
-        [
-          item("a", "now", {
-            tags: [...tags.slice(1), renamed],
-            organisationIds: ["heiw", "phw"],
-          }),
-        ],
-        { family: { en: "Patients", cy: "" } },
-      ),
+  it("finds no change in another order of tags or organisations", () => {
+    const tags = ["t1", "t2"].map((id) => ({ id, en: id, cy: "" }))
+    const fields = fieldsOf(
+      { tags, organisationIds: ["phw", "heiw"] },
+      { tags: tags.toReversed(), organisationIds: ["heiw", "phw"] },
     )
-    expect(comparison.changes).toMatchObject([
-      { kind: "removed", item: { id: "gone", tags: [renamed, tags[1]] } },
-    ])
+    expect(fields).toEqual([])
   })
+
+  it.each([
+    { label: "newer", olderReadAt: 1, newerReadAt: 2 },
+    { label: "older", olderReadAt: 2, newerReadAt: 1 },
+  ])(
+    "takes every name from the later read, here the $label version's, with no change for it",
+    ({ olderReadAt, newerReadAt }) => {
+      const readAt = (
+        revision: number,
+        updatedAt: number,
+        removed: string[],
+      ) => {
+        const name = { en: updatedAt === 2 ? "Today" : "Before", cy: "" }
+        const holding = {
+          tags: [{ id: "t1", ...name }],
+          organisationIds: ["phw"],
+        }
+        const { snapshot } = version(
+          revision,
+          ["a", ...removed].map((id) => item(id, "now", holding)),
+          {
+            organisations: TEST_ORGANISATIONS.filter(
+              ({ id }) => id === "phw",
+            ).map((phw) => ({ ...phw, shortName: name })),
+            family: name,
+            category: name,
+          },
+        )
+        return { snapshot, updatedAt }
+      }
+      const comparison = compareVersions(
+        readAt(1, olderReadAt, ["gone"]),
+        readAt(2, newerReadAt, []),
+      )
+      expect(comparison.changes).toMatchObject([
+        { kind: "removed", item: { tags: [{ en: "Today" }] } },
+      ])
+      expect(comparison.organisations).toMatchObject([
+        { shortName: { en: "Today" } },
+      ])
+      expect(comparison.productDetails.fields).toMatchObject([
+        { field: "title" },
+        { field: "title" },
+        { field: "family", before: { en: "Today" }, after: { en: "Today" } },
+        { field: "category", before: { en: "Today" }, after: { en: "Today" } },
+        { field: "statusLabel" },
+        { field: "statusLabel" },
+        { field: "productLead" },
+      ])
+    },
+  )
 })
 
 describe("compareVersions: product details (STY-285 S4)", () => {

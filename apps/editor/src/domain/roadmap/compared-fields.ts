@@ -64,67 +64,96 @@ interface ComparedProductLead {
   readonly words: readonly MarkedText[]
 }
 
-const ITEM_TEXTS = ["title", "phase", "description", "expectedOutcome"] as const
+type ItemText = "title" | "phase" | "description" | "expectedOutcome"
+
+type ProductText = "title" | "statusLabel" | "vision" | "serviceDescription"
 
 export type ComparedItemField =
-  | ComparedText<(typeof ITEM_TEXTS)[number]>
+  | ComparedText<ItemText>
   | ComparedEntries<"tags", RoadmapTag>
   | ComparedEntries<"organisations", Organisation>
   | ComparedDetails
 
 export type ComparedProductField =
-  | ComparedText<"title" | "statusLabel" | "vision" | "serviceDescription">
-  | ComparedChoice
-  | ComparedProductLead
+  ComparedText<ProductText> | ComparedChoice | ComparedProductLead
+
+/** What an item holds that is no field: its ID, its place and a spreadsheet's own. */
+type NoItemField =
+  | "id"
+  | "placement"
+  | "writtenHorizon"
+  | "hasWelshTags"
+  | "unknownOrganisations"
+  | "hasWelshDetails"
+  | "writtenWelshDetails"
 
 /**
  * Every field either version of an item has, changed or not, in the order a card shows
- * them: a text or its details once for each language it is written in. What only a
- * spreadsheet holds is no field, nor is the placement.
+ * them: a text or its details once for each language it is written in.
  */
 export function comparedItemFields(
   before: RoadmapItem,
   after: RoadmapItem,
   organisations: ReadonlyMap<string, Organisation>,
 ): ComparedItemField[] {
+  const text = <Field extends ItemText>(field: Field) =>
+    comparedText(field, before[field], after[field])
   const organisationsOf = ({ organisationIds }: RoadmapItem) =>
     organisationIds.flatMap((id) => organisations.get(id) ?? [])
-  return [
-    ...ITEM_TEXTS.flatMap((field) =>
-      comparedText(field, before[field], after[field]),
-    ),
-    ...comparedEntries("tags", before.tags, after.tags),
-    ...comparedEntries(
+  // A new part of an item fails to compile until it is compared here or named above.
+  const fields: Record<
+    Exclude<keyof RoadmapItem, NoItemField>,
+    ComparedItemField[]
+  > = {
+    title: text("title"),
+    phase: text("phase"),
+    description: text("description"),
+    expectedOutcome: text("expectedOutcome"),
+    tags: comparedEntries("tags", before.tags, after.tags),
+    organisationIds: comparedEntries(
       "organisations",
       organisationsOf(before),
       organisationsOf(after),
     ),
-    ...comparedDetails(before, after),
-  ]
+    details: comparedDetails(before, after),
+  }
+  return Object.values(fields).flat()
 }
 
 /**
+ * What a saved version holds that is no product field of its own: `familyId` and
+ * `categoryId` tell those two apart, and the colour is the family's today.
+ */
+type NoProductField =
+  "id" | "shortName" | "lastUpdated" | "colour" | "familyId" | "categoryId"
+
+/**
  * Every product field either version has, changed or not, in the order the comparison
- * shows them. Neither the date it was last updated nor its short name is one.
+ * shows them.
  */
 export function comparedProductFields(
   before: RoadmapSnapshotContent,
   after: RoadmapSnapshotContent,
 ): ComparedProductField[] {
-  const text = <
-    Field extends "title" | "statusLabel" | "vision" | "serviceDescription",
-  >(
-    field: Field,
-  ) => comparedText(field, before[field], after[field])
-  return [
-    ...text("title"),
-    ...comparedChoice("family", before, after),
-    ...comparedChoice("category", before, after),
-    ...text("statusLabel"),
-    ...comparedProductLead(before.productLead ?? "", after.productLead ?? ""),
-    ...text("vision"),
-    ...text("serviceDescription"),
-  ]
+  const text = <Field extends ProductText>(field: Field) =>
+    comparedText(field, before[field], after[field])
+  // As for an item, a new part fails to compile until it is compared or named above.
+  const fields: Record<
+    Exclude<keyof RoadmapSnapshotContent, NoProductField>,
+    ComparedProductField[]
+  > = {
+    title: text("title"),
+    family: comparedChoice("family", before, after),
+    category: comparedChoice("category", before, after),
+    statusLabel: text("statusLabel"),
+    productLead: comparedProductLead(
+      before.productLead ?? "",
+      after.productLead ?? "",
+    ),
+    vision: text("vision"),
+    serviceDescription: text("serviceDescription"),
+  }
+  return Object.values(fields).flat()
 }
 
 function comparedText<Field extends string>(
@@ -187,13 +216,11 @@ function comparedChoice(
   after: RoadmapSnapshotContent,
 ): ComparedChoice[] {
   if (before[field] === null && after[field] === null) return []
-  const changed = before[`${field}Id`] !== after[`${field}Id`]
   return [
     {
       field,
-      changed,
-      // One entry whose name differs was renamed between the two reads.
-      before: changed ? before[field] : after[field],
+      changed: before[`${field}Id`] !== after[`${field}Id`],
+      before: before[field],
       after: after[field],
     },
   ]

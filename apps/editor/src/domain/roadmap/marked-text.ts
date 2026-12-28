@@ -21,102 +21,149 @@ export interface MarkedLine extends DetailLine {
 }
 
 /**
- * Two texts as one, its words marked. Neighbouring words replaced together are one
- * removed run and one added, so a rewritten phrase reads as one change.
+ * Two texts as one, its words marked. A word both keep in the same order is never marked,
+ * whatever happened to the punctuation around it. Neighbouring words replaced together
+ * are one removed run and one added, so a rewritten phrase reads as one change.
  */
 export function markedWords(before: string, after: string): MarkedText[] {
-  if (before === after)
+  if (before === after) {
     return before === "" ? [] : [{ mark: "same", text: after }]
+  }
   const runs: { mark: Mark; text: string }[] = []
-  const add = (mark: Mark, text: string) => {
+  const add = (mark: Mark, segments: readonly string[]) => {
+    const text = segments.join("")
     if (text === "") return
     const last = runs.at(-1)
     if (last?.mark === mark) last.text += text
     else runs.push({ mark, text })
   }
 
-  const older = wordsOf(before)
-  const newer = wordsOf(after)
+  const older = segmentsOf(before)
+  const newer = segmentsOf(after)
+  // The words both keep, then the end of both texts.
+  const kept = [
+    ...commonPairs(older.words, newer.words, ({ word }) => word),
+    [{ at: older.all.length }, { at: newer.all.length }],
+  ] as const
   let olderEnd = 0
   let newerEnd = 0
-  /** Adds what lies between the last word both keep and the next, at these indexes. */
-  const addUntil = (olderIndex: number, newerIndex: number) => {
-    let removed = before.slice(olderEnd, olderIndex)
-    let added = after.slice(newerEnd, newerIndex)
-    // White space that both have at either end isn't part of the change.
-    const lead = sharedSpace(removed, added, /^\s*/)
-    removed = removed.slice(lead.length)
-    added = added.slice(lead.length)
-    const trail = sharedSpace(removed, added, /\s*$/)
-    add("same", lead)
-    add("removed", removed.slice(0, removed.length - trail.length))
-    add("added", added.slice(0, added.length - trail.length))
-    add("same", trail)
+  for (const [was, is] of kept) {
+    const removed = older.all.slice(olderEnd, was.at)
+    const added = newer.all.slice(newerEnd, is.at)
+    // What both have at either end isn't part of the change.
+    const lead = sharedAtStart(removed, added)
+    const trail = sharedAtStart(
+      removed.slice(lead).reverse(),
+      added.slice(lead).reverse(),
+    )
+    add("same", added.slice(0, lead))
+    add("removed", removed.slice(lead, removed.length - trail))
+    add("added", added.slice(lead, added.length - trail))
+    add("same", added.slice(added.length - trail))
+    add("same", newer.all.slice(is.at, is.at + 1))
+    olderEnd = was.at + 1
+    newerEnd = is.at + 1
   }
-  for (const [olderAt, newerAt] of commonPairs(
-    older.map(({ segment }) => segment),
-    newer.map(({ segment }) => segment),
-  )) {
-    const was = older[olderAt]
-    const is = newer[newerAt]
-    if (!was || !is) continue
-    addUntil(was.index, is.index)
-    add("same", is.segment)
-    olderEnd = was.index + was.segment.length
-    newerEnd = is.index + is.segment.length
-  }
-  addUntil(before.length, after.length)
   return runs
 }
 
-/** Two outlines as one: a line whose text or level changed is removed, then added. */
+/**
+ * Two outlines as one. A line is the same only under the same line, or under one that
+ * replaced it, which holds some of its lines; any other is removed or added, with those
+ * nested under it.
+ */
 export function markedLines(
   before: readonly DetailLine[],
   after: readonly DetailLine[],
 ): MarkedLine[] {
-  const key = ({ level, text }: DetailLine) => `${String(level)} ${text}`
-  const mark = (lines: readonly DetailLine[], as: Mark) =>
-    lines.map((line) => ({ ...line, mark: as }))
+  const older = branchesOf(before)
+  const newer = branchesOf(after)
+  const lines: MarkedLine[] = []
+  const addAll = (mark: Mark, { line, nested }: Branch) => {
+    lines.push(...[line, ...nested].map((each) => ({ ...each, mark })))
+  }
+  const addReplaced = (
+    removed: readonly Branch[],
+    added: readonly Branch[],
+  ) => {
+    let next = 0
+    for (const was of removed) {
+      const texts = new Set(was.nested.map(({ text }) => text))
+      const at = added.findIndex(
+        ({ nested }, index) =>
+          index >= next && nested.some(({ text }) => texts.has(text)),
+      )
+      const is = added[at]
+      if (is === undefined) {
+        addAll("removed", was)
+        continue
+      }
+      for (const each of added.slice(next, at)) addAll("added", each)
+      lines.push({ ...was.line, mark: "removed" })
+      lines.push({ ...is.line, mark: "added" })
+      lines.push(...markedLines(was.nested, is.nested))
+      next = at + 1
+    }
+    for (const each of added.slice(next)) addAll("added", each)
+  }
   let olderEnd = 0
   let newerEnd = 0
-  const marked = commonPairs(before.map(key), after.map(key)).flatMap(
-    ([olderAt, newerAt]) => {
-      const lines = [
-        ...mark(before.slice(olderEnd, olderAt), "removed"),
-        ...mark(after.slice(newerEnd, newerAt), "added"),
-        ...mark(after.slice(newerAt, newerAt + 1), "same"),
-      ]
-      olderEnd = olderAt + 1
-      newerEnd = newerAt + 1
-      return lines
-    },
-  )
-  return [
-    ...marked,
-    ...mark(before.slice(olderEnd), "removed"),
-    ...mark(after.slice(newerEnd), "added"),
-  ]
+  for (const [was, is] of commonPairs(older, newer, ({ line }) => line.text)) {
+    addReplaced(older.slice(olderEnd, was.at), newer.slice(newerEnd, is.at))
+    lines.push({ ...is.line, mark: "same" })
+    lines.push(...markedLines(was.nested, is.nested))
+    olderEnd = was.at + 1
+    newerEnd = is.at + 1
+  }
+  addReplaced(older.slice(olderEnd), newer.slice(newerEnd))
+  return lines
+}
+
+/** A line of an outline with those nested under it, and its place among its siblings. */
+interface Branch {
+  readonly line: DetailLine
+  readonly nested: DetailLine[]
+  readonly at: number
+}
+
+function branchesOf(lines: readonly DetailLine[]): Branch[] {
+  const branches: Branch[] = []
+  for (const line of lines) {
+    const last = branches.at(-1)
+    if (last && line.level > last.line.level) last.nested.push(line)
+    else branches.push({ line, nested: [], at: branches.length })
+  }
+  return branches
 }
 
 /** Unicode's word boundaries, which keep "don’t", "i’r" and "3.5" whole. */
 const WORDS = new Intl.Segmenter("en", { granularity: "word" })
 
-/** A text's words and punctuation marks, each with where it starts. */
-function wordsOf(text: string): Intl.SegmentData[] {
-  return [...WORDS.segment(text)].filter(({ segment }) => segment.trim() !== "")
+/** A text cut at its word boundaries, and its words alone, each with its place in that. */
+function segmentsOf(text: string) {
+  const segments = [...WORDS.segment(text)]
+  return {
+    all: segments.map(({ segment }) => segment),
+    words: segments.flatMap(({ segment, isWordLike }, at) =>
+      isWordLike === true ? [{ word: segment, at }] : [],
+    ),
+  }
 }
 
-/** The white space `at` one end of both texts, where it is the same. */
-function sharedSpace(a: string, b: string, at: RegExp): string {
-  const space = at.exec(a)?.[0] ?? ""
-  return space === at.exec(b)?.[0] ? space : ""
+/** How many entries two lists start with in common. */
+function sharedAtStart(a: readonly string[], b: readonly string[]): number {
+  const end = a.findIndex((entry, at) => entry !== b[at])
+  return end < 0 ? a.length : end
 }
 
-/** The longest run of entries two lists hold in the same order, as pairs of indexes. */
-function commonPairs(
-  a: readonly string[],
-  b: readonly string[],
-): [number, number][] {
+/** The longest run of entries two lists hold in the same order, told apart by `keyOf`. */
+function commonPairs<Entry>(
+  older: readonly Entry[],
+  newer: readonly Entry[],
+  keyOf: (entry: Entry) => string,
+): (readonly [Entry, Entry])[] {
+  const a = older.map(keyOf)
+  const b = newer.map(keyOf)
   // `longest[i * width + j]`: how many entries `a` from `i` and `b` from `j` share.
   const width = b.length + 1
   const longest = new Uint16Array((a.length + 1) * width)
@@ -129,16 +176,18 @@ function commonPairs(
           : Math.max(from(i + 1, j), from(i, j + 1))
     }
   }
-  const pairs: [number, number][] = []
+  const pairs: (readonly [Entry, Entry])[] = []
   let i = 0
   let j = 0
-  while (i < a.length && j < b.length) {
+  for (;;) {
+    const was = older[i]
+    const is = newer[j]
+    if (was === undefined || is === undefined) return pairs
     if (a[i] === b[j]) {
-      pairs.push([i, j])
+      pairs.push([was, is])
       i += 1
       j += 1
     } else if (from(i + 1, j) >= from(i, j + 1)) i += 1
     else j += 1
   }
-  return pairs
 }

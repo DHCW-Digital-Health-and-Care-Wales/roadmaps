@@ -1,15 +1,14 @@
 # Comparing two versions of a roadmap — UX analysis
 
-**25–28 December 2026 · Pass 2 · The owner's last word on the design awaited · Base `c2a79a0d9`**
+**25–28 December 2026 · Pass 2 · Design settled · Base `c2a79a0d9`**
 
 [Open the chosen design](compare-versions-ux-analysis/compare-versions-chosen-design.html),
 or [the 30 designs it came from](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
 Both work at 1280 and 375 px, in light and dark, on any two of the eight sample versions.
 
-**What changed between any two saved versions of a roadmap?** This covers the comparison
-half of STY-192:
-showing the differences, and choosing the two versions. Browsing who changed what in every
-save is the other half. Designs 23–25 only explore it.
+**What changed between any two saved versions of a roadmap?** This covers showing the
+differences and choosing the two versions, with one item's history beside them. EPC-032
+holds the stories, and STY-192 the owner's decisions (D6–D18).
 
 ## Settled design
 
@@ -140,19 +139,19 @@ Build **30 · The three together**, reached from **27 · Compare with…**.
 the public sees now and the latest draft, then every other version. That reaches any two
 versions without a new screen to learn.
 
-Keep **24 · One item's story** for the second half of STY-192. It answers "who changed
+Keep **24 · One item's story** for the history of one item. It answers "who changed
 this, and why?", which no comparison of two versions can.
 
 ## What the system supports
 
-| Need                                         | Today                                                                                                                                                                                                                                                      |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any two versions, compared                   | Supported. `GET …/snapshots` lists them and `GET …/snapshots/{snapshotId}` reads each, for every member of the organisation. The editor can compare the two itself, so the recommended design needs **no API change**.                                     |
-| Names of tags, organisations and lists       | **Gap.** A saved version is returned with today's names (ADR-015 _Publication_, Option 2). Renaming a tag therefore never shows as a change, and an old version shows the new name. Historical names need the `lists_revision` reading planned in STY-192. |
-| Every save in between (23–25)                | **Gap.** Possible by reading each version one by one, which is slow for a long history. Better as a new history read over `change_summaries`.                                                                                                              |
-| When each version was public (28)            | **Gap.** The API returns only the last publication time. Publication periods are STY-192 D2.                                                                                                                                                               |
-| An item removed, then added back with its ID | Reads as one item (ADR-015's accepted residual). Rare.                                                                                                                                                                                                     |
-| Edits you have not saved to the shared draft | Not covered: only saved versions are compared.                                                                                                                                                                                                             |
+| Need                                         | Today                                                                                                                                                                                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any two versions, compared                   | Supported. `GET …/snapshots` lists them and `GET …/snapshots/{snapshotId}` reads each, for every member of the organisation. The editor can compare the two itself, so the recommended design needs **no API change**.                             |
+| Names of tags, organisations and lists       | **Gap.** A saved version is returned with today's names (ADR-015 _Publication_, Option 2). Renaming a tag therefore never shows as a change, and an old version shows the new name. Historical names need the `lists_revision` reading in STY-283. |
+| Every save in between (23–25)                | **Gap.** Possible by reading each version one by one, which is slow for a long history. Better as a new history read over `change_summaries` (STY-281).                                                                                            |
+| When each version was public (28)            | **Gap.** The API returns only the last publication time. Publication periods are STY-284.                                                                                                                                                          |
+| An item removed, then added back with its ID | Reads as one item (ADR-015's accepted residual). Rare.                                                                                                                                                                                             |
+| Edits you have not saved to the shared draft | Not covered: only saved versions are compared.                                                                                                                                                                                                     |
 
 Welsh wording is not written. The note's sentences (16) need care there, because they are
 assembled from parts and Welsh mutates words after some of them.

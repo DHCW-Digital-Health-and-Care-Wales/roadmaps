@@ -357,7 +357,7 @@ On 16 December the owner split reading (`STY-188` D9–D15) from
 [publication](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
 (`STY-218`). [STY-184 D9–D10](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 define STY-223's published-only filter and last publication time. Full publication periods
-and notes remain with `STY-192`.
+and notes are now `STY-284`.
 
 On 19 December the owner superseded `STY-188` D7's plain latest-draft appearance in
 [STY-250](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):

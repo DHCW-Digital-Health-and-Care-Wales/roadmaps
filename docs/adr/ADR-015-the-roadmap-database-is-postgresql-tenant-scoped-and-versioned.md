@@ -79,7 +79,7 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
   published-only RLS, live list names, exact-slug `tenants` GUC).
   `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included)
   through that parser/resolver (`PublicReadService` omits internal IDs and
-  `short_name`; `lists_revision` history: `STY-192`). Until `EPC-028` item 4,
+  `short_name`; `lists_revision` history: `STY-283`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
   never access).
@@ -983,7 +983,7 @@ shows the names of its recorded list revision") above, it holds; the rest stands
   while continuing to omit internal IDs and `short_name` on the public wire, and
   `STY-185` reuses them for publish-time validation. Historical list-name reconstruction
   from `snapshots.lists_revision` across `schema_version` 1–3 `'lists'` snapshots is
-  reserved for side-by-side comparison and audit history (`STY-192`). Any non-v2
+  reserved for showing the names lists had at the time (`STY-283`). Any non-v2
   (`schema_version != 2`), corrupt-JSONB or missing-list-entry snapshot is refused on
   preview with `409 roadmap.snapshot_unreadable` (logged at `error` level as
   `roadmap_snapshot.unreadable` with parsed UUIDs `tenant_id`, `roadmap_id`,
@@ -1012,7 +1012,7 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   snapshot-storing roadmap change sets are visible to every active tenant member through
   `GET …/snapshots`; notes on snapshot-less change sets (including publish-only convergence
   `'publish'` change sets and future standalone `'publish'`/`'unpublish'` notes in
-  `STY-185`) are stored and unread by any HTTP route until `STY-192` ships history reads.
+  `STY-185`) are stored and unread by any HTTP route until `STY-284` ships that read.
   Every change-set kind's `note` (every kind `ChangeSet`'s `kind` check in `models.py`
   admits) sits explicitly within `content:redact` (`roadmaps_redaction_definer`) scope alongside
   snapshots, summaries, the shared draft, scratches and publications. Because append-only
@@ -1191,7 +1191,7 @@ handle every version). The rest stands.
   those rows are only in ephemeral or seeded non-production databases (`EPC-028`).
 - **`change_summaries` is the authoritative history of `tags`**, written by
   `trg_tags_02_lists_summary`. It adds no table, and no snapshot can rebuild it.
-- **Names at `snapshot.lists_revision = R`** (`STY-192`):
+- **Names at `snapshot.lists_revision = R`** (`STY-283`):
   - Families, categories and organisations come from the latest version 4 `'lists'` snapshot
     whose change set has `revision <= R`; with none, each of the three lists is empty.
   - A referenced tag is replayed from its `change_summaries` (`entity_type = 'tag'`) joined

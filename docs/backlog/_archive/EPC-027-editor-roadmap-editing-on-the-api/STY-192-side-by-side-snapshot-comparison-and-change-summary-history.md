@@ -1,11 +1,11 @@
 # STY-192: Side-by-side snapshot comparison and change-summary history
 
-- **Status**: Placeholder — follow-on history and diff capability after MVP snapshot
-  listing and single-snapshot viewing (`STY-223`, `STY-184`, `STY-229`, `STY-188`; owner, 2026-12-12)
+- **Status**: Superseded — split into `STY-278` to `STY-284` in `EPC-032`, on the owner's
+  word (2026-12-28, D18), which cite the decisions below
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-188 (hard), [CHO-134](../_archive/chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved tag history to `change_summaries`)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: STY-184 (hard), STY-188 (hard), [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard, Done — moved tag history to `change_summaries`)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §Publication, §STY-147
   amendments, §CHO-134 amendments; ADR-019 §What members and assigned leads may do
 
@@ -25,7 +25,7 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
 once `STY-188` has landed. The comparison half's design is settled (D6–D13;
-[Comparing two versions](../../analysis/compare-versions-ux-analysis.md#settled-design)).
+[Comparing two versions](../../../analysis/compare-versions-ux-analysis.md#settled-design)).
 
 ## Rough shape of the work
 
@@ -131,3 +131,8 @@ _Not acceptance criteria._
   title, with its labels directly below. A panel for what is the same opens and closes by
   its whole row, with a chevron and no **Show** or **Hide** link (replacing D10's wording).
   A panel of whole items has the same bar under it as a card; the cards inside it have none.
+- **D18** (owner, 2026-12-28, comparison UX round 8): the design is final. Its stories go
+  under a new epic, `EPC-032`: `STY-278` (compare two versions), `STY-279` (the briefing and
+  the steps between changes), `STY-280` (**Before and after**), `STY-281` and `STY-282` (an
+  item's history, in the API and the editor), `STY-283` (D5's names) and `STY-284` (D2–D4's
+  publication periods and notes).

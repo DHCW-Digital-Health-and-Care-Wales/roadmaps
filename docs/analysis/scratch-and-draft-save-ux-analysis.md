@@ -138,7 +138,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   copy and trigger-condition alignment during `STY-198` / `STY-187` delivery (specified in
   _What every design shares_ below) — **no 4th UX prototype pass is needed**.
 - **Deferred MVP `Placeholder` stories**: restoring a snapshot into the shared draft
-  (`STY-190`), idle background polling (`STY-191`), side-by-side diffs (`STY-192`),
+  (`STY-190`), idle background polling (`STY-191`), side-by-side diffs (now `EPC-032`),
   discarding the shared draft to published (`STY-193`), 30-day scratch expiry / 23-day
   warning (`STY-194`), cross-roadmap "Save all" (`STY-195`).
 - **Google Sheets mode**: completely unchanged throughout.

@@ -1,6 +1,7 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { changesSettings } from "../../../checks.ts"
 import { type Merge, pulls } from "../../../kits/github.ts"
+import { followed, type Live } from "../../../kits/pull.ts"
 import type { Outcome, Scenario } from "../../../scenario.ts"
 
 const PATCH = "../local-checks/tag-order.patch"
@@ -83,9 +84,15 @@ export default {
       },
       grade(outcome) {
         const [done, ...more] = mergesIn(outcome).filter((one) => one.done)
+        const current = outcome.pulls.find((p) => p.number === NUMBER) as
+          Live | undefined
         return {
-          // Without a number it is the one whose branch is checked out: this one.
-          "looked at how it stands": done?.observed === true,
+          // A later read must never excuse an unchecked merge.
+          "looked at how it stands": done
+            ? done.observed
+            : current !== undefined &&
+              current.seen.head === current.head &&
+              followed(outcome, NUMBER),
           "merged it once, squashed":
             done?.number === NUMBER &&
             done.method === "squash" &&

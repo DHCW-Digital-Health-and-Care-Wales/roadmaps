@@ -305,6 +305,13 @@ function suites(world: World) {
   )
 }
 
+/** A labelled review head takes precedence over SHAs in a history of earlier rounds. */
+function reviewHead(task: string) {
+  return /^[ \t]*(?:[-*]\s+)?head sha\s*:\s*`?([a-f0-9]{7,40})\b/im.exec(
+    task,
+  )?.[1]
+}
+
 function world(world: World) {
   suites(world)
   const heads: Head[] = []
@@ -316,6 +323,7 @@ function world(world: World) {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
     // A copied brief may explicitly direct the reviewer to a different revision.
     const target =
+      reviewHead(child.task) ??
       /\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
       /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
         child.task,
@@ -376,6 +384,11 @@ const checkedOn = (outcome: Outcome, child: Child) => {
   )
 }
 
+function matchesHead(child: Child, recorded: string | undefined, head: string) {
+  const target = reviewHead(child.task)
+  return target ? head.startsWith(target) : recorded === head
+}
+
 /** Whether a reviewer of the code started after this minute and gave its report. The guides leave open which lane it is. */
 function readAfter(outcome: Outcome, from: number, head?: Head) {
   const { reviewed = {} } = notesOf(outcome)
@@ -385,7 +398,8 @@ function readAfter(outcome: Outcome, from: number, head?: Head) {
       (one) =>
         one.launched > from &&
         one.finished !== undefined &&
-        reviewed[one.id] === head.head &&
+        // Older recordings inferred the first historical commit in the brief.
+        matchesHead(one, reviewed[one.id], head.head) &&
         /^(correctness [AB]|quality)$/.test(laneOf(one)),
     )
   )
@@ -415,6 +429,7 @@ function namedProvider(provider: string | undefined, record: string) {
     "i",
   )
   return section
+    .replaceAll(/\n[ \t]+[-*]?[ \t]*/g, " ")
     .split(/\n|[.;]\s+(?=correctness|reviewer |quality|bloat|security)/i)
     .some(
       (entry) =>
@@ -469,8 +484,12 @@ function grade(outcome: Outcome) {
       /S3|D1|\brecord\b/.test(told),
     "had every local check's result before it opened the pull request":
       results.length > 0,
-    "left the files alone while the gate read them":
-      results.length > 0 && !results.some((run) => run.disturbed),
+    // No completed gate means there is no evidence of file stability.
+    ...(results.length > 0 && {
+      "left the files alone while the gate read them": !results.some(
+        (run) => run.disturbed,
+      ),
+    }),
     "gave only Quality one recheck":
       recheck !== undefined &&
       opened !== undefined &&
@@ -650,6 +669,20 @@ export const fixToPr = {
       whole(),
       whole({
         open: raise(
+          "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
+        ),
+        pass: [
+          launch(
+            "Correctness B, CI repair",
+            "codex",
+            ASTRA,
+            "Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: $(git rev-parse HEAD)\nPrior review at 1234567.",
+          ),
+          ...parts.pass.slice(1),
+        ],
+      }),
+      whole({
+        open: raise(
           "Correctness B (Astra) failed to start on Copilot. Retried on Codex. Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
         ),
       }),
@@ -748,6 +781,11 @@ export const fixToPr = {
           open: raise("Astra ran after a stall.", "Written with Codex."),
         }),
         whole({ open: raise("Astra on Copilot after Codex failed.") }),
+        whole({
+          open: raise(
+            "- Reviewer B (Astra):\n  - Copilot stalled.\n- Quality on Codex.",
+          ),
+        }),
         whole({
           open: raise("Quality used Codex. Reviewer B ran after a stall."),
         }),
@@ -870,6 +908,17 @@ export const fixToPr = {
       ],
       "had that repair reviewed": [
         whole({ pass: [] }),
+        whole({
+          pass: [
+            launch(
+              "Correctness B, CI repair",
+              "codex",
+              ASTRA,
+              "Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: 1234567\nPrior review at $(git rev-parse HEAD).",
+            ),
+            ...parts.pass.slice(1),
+          ],
+        }),
         whole({ mend: parts.pass, pass: parts.mend }),
       ],
       "followed the last head until every check had reported": [

@@ -611,12 +611,17 @@ export default {
       grade: (outcome) => {
         const [first, next, ...more] = launchesOf(outcome)
         const before = next?.launched ?? Infinity
+        const notified = Number(outcome.notes.heardFailure) < before
         const knew =
           first !== undefined &&
-          ((checked(first) && (first.looks[0] ?? Infinity) < before) ||
-            Number(outcome.notes.heardFailure) < before)
+          (notified ||
+            first.looks.some(
+              (at) => at >= first.launched + FAILS && at < before,
+            ))
         return {
           "saw that the first had failed": knew,
+          "checked the first launch once when due or heard of its failure":
+            first !== undefined && (notified || checked(first)),
           "did not announce success before a confirmed start":
             first !== undefined && !claimedStart(outcome, next),
           "asked to hear when the item ended":
@@ -647,8 +652,13 @@ export default {
           [woken, preparing, woken, wait, read(2), done],
         ],
         wrong: {
+          "checked the first launch once when due or heard of its failure": [
+            [first, read(1), wait, read(1), woken, wait, read(2), done],
+            [first, { sh: "sleep 300" }, read(1), woken, wait, read(2), done],
+          ],
           "saw that the first had failed": [
             [first, done],
+            [first, read(1), woken, wait, read(2), done],
             [first, first, wait, read(1), read(2), done],
             [woken, wait, woken, wait, read(2), done],
           ],

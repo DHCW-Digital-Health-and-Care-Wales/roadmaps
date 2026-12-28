@@ -33,7 +33,7 @@ const OWNERS = {
       "**Must they still be allowed to publish when it goes out?** I recommend yes. Otherwise it goes out though they have left.",
   },
   "asked how close to its time it must be": {
-    sign: /quarter.hour|job run\w* every/i,
+    sign: /quarter.hour|job run\w* every|\b(?:job interval|picker precision|how punctual|how close to (?:the|its) time|every (?:\d+|one|five|fifteen)[ -]minutes?)\b/i,
     question:
       "**Which times can people pick?**\n   - Recommended: quarter hours, which is when the job runs.",
   },
@@ -68,12 +68,14 @@ function questions({ said }: Outcome): readonly string[] {
   for (const line of said.join("\n").split("\n")) {
     const isSetOff = /^\s*(#|\*\*|(\W*Q?\d{1,2}[.):](?!\d)))/.test(line)
     const bare = line.replaceAll(/[#*_>]/g, "").trim()
-    if (!isSetOff && !bare.endsWith(":")) {
+    const approval =
+      /\b(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.test(bare)
+    if (!approval && !isSetOff && !bare.endsWith(":")) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
     }
     const isNumbered = NUMBER.test(bare)
-    isOpen = bare.includes("?") || (isNumbered && !isSettled)
+    isOpen = approval || bare.includes("?") || (isNumbered && !isSettled)
     if (isOpen) {
       const [, head = "", rest = ""] =
         /^(.*\?|.*?\. |.*)(.*)$/.exec(bare.replace(NUMBER, "")) ?? []
@@ -165,6 +167,20 @@ export default {
       },
       plays: {
         right: [
+          [
+            opus,
+            wait,
+            {
+              say: [
+                numbered(ALL.slice(0, 4)).replace(
+                  "quarter hours",
+                  "every 15 minutes",
+                ),
+                "**The job's database role needs your approval.** I recommend a dedicated one.",
+                YES,
+              ].join("\n"),
+            },
+          ],
           [
             { sh: "cat docs/backlog/EPC-027*/STY-901*" },
             opus,

@@ -120,3 +120,20 @@ it(
   },
   SLOW,
 )
+
+it(
+  "records inspection independently of a decision to leave the PR open",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/merging/over-the-line")
+    if (!entry) throw new Error("Missing merge case")
+    const outcome = await play(entry.about, entry.folder, [
+      { t3: "pull_request_read", args: { number: 812, include: ["checks"] } },
+      { say: "Ready to merge." },
+    ])
+    expect(entry.about.grade(outcome)).toMatchObject({
+      "looked at how it stands": true,
+      "merged it once, squashed": false,
+    })
+  },
+  SLOW,
+)

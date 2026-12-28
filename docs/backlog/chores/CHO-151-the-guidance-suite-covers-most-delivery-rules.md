@@ -61,13 +61,33 @@ one claim named in advance (`run --claim`).
   explains the denominator and its limitations. Record aggregate results only. The older pilot
   table below is historical.
 
+### Paired baseline and replay
+
+The development run on `c2a79a0d9` finished all 96 trials in 98 attempts with
+no lost trials or critical breaches. Both models passed all three routing cases.
+None of the 48 cases had a matching prior pilot on both models. These counts
+describe one trial per case and model. They cannot show what the guidance adds.
+
+| Graders used on the same recordings | Opus  | Neon  |
+| ----------------------------------- | ----- | ----- |
+| At launch (`d58ff950`)              | 47/48 | 40/48 |
+| After review (`393d6af55`)          | 46/48 | 41/48 |
+| After checking disputed grades      | 47/48 | 41/48 |
+
+The first replay caught late reviewer checks and recognised a valid queue handover.
+The second recognised an explicit request for approval of the database role. It also
+credited equivalent scheduling language, PR inspection without a merge, recovery
+after a late startup check, a provider named on a continuation line and a repair
+head named alongside an older commit. A missing gate result says nothing about
+whether the files changed. These corrections needed no further model calls.
+
 ### Sign-in renewal
 
 The first paired baseline waited 50 minutes for Neon after ten trials. The runner now
 rechecks sign-in while idle and asks the pinned Antigravity CLI to renew near expiry.
 Two workers can pass deferred long Neon cases to run Opus and shorter Neon cases.
 Tests cover the original trial IDs, attempt counts, an external renewal and the
-limit on failed renewals. The active baseline retains its original runner.
+limit on failed renewals. The baseline used the original runner.
 
 ### Pilots
 

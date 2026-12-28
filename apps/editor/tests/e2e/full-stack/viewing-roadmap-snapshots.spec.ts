@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { boxesOf, scrollsSideways } from "../fixtures/layout"
 import { switchLanguage } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import {
   editStatus,
   main,
@@ -149,13 +150,17 @@ test("opens published snapshot via real API, restores scroll and focus on return
     .getByRole("article")
     .filter({ hasText: "Added" })
     .getByRole("heading")
-  await compareWith.click()
-  await otherPage
+  await (
+    await openMenu(compareWith)
+  )
     .getByRole("menuitem", { name: /^What the public sees now/ })
     .click()
   await expect(versionAdded).toHaveText([itemV2, privateItem])
-  await compareWith.click()
-  await otherPage.getByRole("menuitem", { name: "Another version…" }).click()
+  await (
+    await openMenu(compareWith)
+  )
+    .getByRole("menuitem", { name: "Another version…" })
+    .click()
   await otherPage
     .getByRole("dialog", { name: "Version history" })
     .getByRole("listitem")

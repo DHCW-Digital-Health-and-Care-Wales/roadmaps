@@ -4,79 +4,78 @@ import { use } from "react"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapSnapshotMetadata } from "@/domain/roadmap/roadmap-snapshot"
-import type { ListSnapshotsOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type { RoadmapSnapshotsRepository } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { useAuth } from "@/features/auth/use-auth"
 
-import {
-  snapshotBeforeQueryOptions,
-  snapshotKeysFor,
-} from "../hooks/snapshot-queries"
-import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
+import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { useSnapshotsRepository } from "../snapshots-repository-context"
 import { comparisonOffers } from "./comparison-offers"
 
+type Kept = Pick<RoadmapSnapshotMetadata, "id" | "revision">
+
 /**
- * Reads the versions to offer beside `kept` while **Compare with…** is open (STY-286 S1):
- * the first page of each list in Version history, which **Another version…** then opens
- * with, and the version before `kept`.
+ * Reads the versions to offer beside `kept` while **Compare with…** is open (STY-286 S1).
+ * Nothing is kept once it closes, so it never offers as public or latest a version that
+ * has since been replaced: a read that fails or is refused offers none.
  */
 export function useComparisonOffers(
   roadmap: Roadmap,
-  kept: Pick<RoadmapSnapshotMetadata, "id" | "revision">,
+  kept: Kept,
 ):
   | ({ readonly status: "loaded" } & ReturnType<typeof comparisonOffers>)
   | { readonly status: "loading" | "failed" } {
-  const all = useRoadmapSnapshots(roadmap, "all")
-  const published = useRoadmapSnapshots(roadmap, "published")
-  const before = useSnapshotBefore(roadmap, kept.revision)
-
-  const allPage = all.query.data?.pages[0]
-  const publishedPage = published.query.data?.pages[0]
-  const newest = versionsOn(allPage)
-  const lastPublished = versionsOn(publishedPage)
-  const justBefore = versionsOn(before.outcome)
-  if (newest && lastPublished && justBefore) {
-    return {
-      status: "loaded",
-      ...comparisonOffers(kept.id, {
-        before: justBefore[0],
-        lastPublished,
-        newest,
-      }),
-    }
-  }
-  const failed = [
-    { outcome: allPage, problem: all.problem },
-    { outcome: publishedPage, problem: published.problem },
-    before,
-  ].some(({ outcome, problem }) =>
-    outcome ? outcome.status !== "loaded" : problem !== null,
-  )
-  return { status: failed ? "failed" : "loading" }
-}
-
-function useSnapshotBefore(roadmap: Roadmap, revision: number) {
   const tenantSlug = use(RoadmapScopeContext)
   const repository = useSnapshotsRepository(tenantSlug)
   const { state } = useAuth()
   const personId = heldApiSessionOf(state)?.personId ?? null
   const { data, error } = useQuery({
-    ...snapshotBeforeQueryOptions(
-      repository,
-      snapshotKeysFor(personId, tenantSlug),
-      roadmap,
-      revision,
-    ),
+    queryKey: snapshotKeysFor(personId, tenantSlug).offers(roadmap.id, kept.id),
+    queryFn: ({ signal }) => {
+      if (!repository) {
+        throw new Error(
+          "useComparisonOffers ran without a snapshots repository",
+        )
+      }
+      return readOffers(repository, roadmap, kept, signal)
+    },
     enabled:
       state.status === "connected" && repository !== null && personId !== null,
+    gcTime: 0,
   })
-  return { outcome: data, problem: useRoadmapsProblem(error) }
+  const problem = useRoadmapsProblem(error)
+  if (problem !== null || data === null) return { status: "failed" }
+  return data ? { status: "loaded", ...data } : { status: "loading" }
 }
 
-function versionsOn(
-  outcome: ListSnapshotsOutcome | undefined,
-): readonly RoadmapSnapshotMetadata[] | undefined {
-  return outcome?.status === "loaded" ? outcome.page.snapshots : undefined
+/** `null` where the roadmap's versions are refused. */
+async function readOffers(
+  repository: RoadmapSnapshotsRepository,
+  roadmap: Roadmap,
+  { id, revision }: Kept,
+  signal: AbortSignal,
+) {
+  const [before, lastPublished, newest] = await Promise.all([
+    repository.listSnapshots(roadmap, {
+      beforeRevision: revision,
+      limit: 1,
+      signal,
+    }),
+    repository.listSnapshots(roadmap, { filter: "published", signal }),
+    // One more than the version kept and the three it can be offered.
+    repository.listSnapshots(roadmap, { limit: 5, signal }),
+  ])
+  if (
+    before.status !== "loaded" ||
+    lastPublished.status !== "loaded" ||
+    newest.status !== "loaded"
+  ) {
+    return null
+  }
+  return comparisonOffers(id, {
+    before: before.page.snapshots[0],
+    lastPublished: lastPublished.page.snapshots,
+    newest: newest.page.snapshots,
+  })
 }

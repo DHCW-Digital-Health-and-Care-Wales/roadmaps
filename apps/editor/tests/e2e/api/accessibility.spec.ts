@@ -735,7 +735,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out and scrolled, then with a version missing (STY-278)", async ({
+    test("a comparison from the shared draft, arrived at, opened out, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-286)", async ({
       page,
       api,
     }) => {
@@ -753,6 +753,18 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectAccessible(page, theme)
 
+      const menu = await openMenu(
+        main.getByRole("button", { name: "Compare with…" }),
+      )
+      await expect(menu.getByRole("menuitem", { name: /Shown/ })).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await menu.getByRole("menuitem", { name: "Another version…" }).click()
+      const picker = page.getByRole("dialog", { name: "Version history" })
+      await expect(picker.getByText("Already chosen")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await picker.getByRole("button", { name: "Done" }).click()
+      await expect(picker).toHaveCount(0)
+
       await page.evaluate(() => {
         window.scrollTo(0, 700)
       })
@@ -768,32 +780,6 @@ for (const theme of THEMES) {
         main.getByRole("heading", { name: "This saved version can't be read" }),
       ).toBeVisible()
       await expectAccessible(page, theme)
-    })
-
-    test("Compare with… open on a saved version, then Version history to choose from (STY-286)", async ({
-      page,
-      api,
-    }) => {
-      api.signIn()
-      api.draftAhead("nhs-wales-app")
-      await page.goto(
-        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}/compare/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-      )
-      await page
-        .getByRole("main")
-        .getByRole("button", { name: "Compare with…" })
-        .click()
-      const menu = page.getByRole("menu")
-      await expect(menu.getByRole("menuitem", { name: /Shown/ })).toBeVisible()
-      await expectNoAxeViolations(page, theme)
-
-      await menu.getByRole("menuitem", { name: "Another version…" }).click()
-      await expect(
-        page
-          .getByRole("dialog", { name: "Version history" })
-          .getByText("Already chosen"),
-      ).toBeVisible()
-      await expectNoAxeViolations(page, theme)
     })
 
     test("read-only published latest-draft snapshot and earlier/unavailable/unreadable recovery states (STY-229, STY-250)", async ({

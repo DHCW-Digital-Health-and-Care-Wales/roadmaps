@@ -21,11 +21,6 @@ describe("safeReturnPath (STY-109 D7, D14)", () => {
       "/dhcw/roadmaps/producta/compare/019b0000-0000-7000-8000-000000001002/019b0000-0000-7000-8000-000000001001",
       "/dhcw/roadmaps/producta/compare/019b0000-0000-7000-8000-000000001002/019b0000-0000-7000-8000-000000001001",
     ],
-    // So is that it was started from a saved version, not the shared draft (STY-286 S7).
-    [
-      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001002/compare/019b0000-0000-7000-8000-000000001001",
-      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001002/compare/019b0000-0000-7000-8000-000000001001",
-    ],
     ["/account", "/account"],
     [SIGNED_IN_PATH, SIGNED_IN_PATH],
     // A query is no part of where the tab goes back to (D14).

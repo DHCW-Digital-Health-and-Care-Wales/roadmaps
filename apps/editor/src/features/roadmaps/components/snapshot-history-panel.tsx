@@ -98,14 +98,16 @@ export function SnapshotHistoryPanel({
     snapshotUpdatedAt,
     roadmapUpdatedAt,
   })
+  // Counts the version behind the panel, whether or not its row is loaded.
+  const precisions = snapshotTimePrecisions([
+    ...(currentSnapshot ? [currentSnapshot] : []),
+    ...view.rows.filter(({ id }) => id !== currentSnapshot?.id),
+  ])
   const viewingDate = currentSnapshot
     ? formatSnapshotTime(
         currentSnapshot.createdAt,
         t,
-        snapshotTimePrecisions([
-          currentSnapshot,
-          ...view.rows.filter(({ id }) => id !== currentSnapshot.id),
-        ]).get(currentSnapshot.id),
+        precisions.get(currentSnapshot.id),
       )
     : undefined
 
@@ -265,6 +267,7 @@ export function SnapshotHistoryPanel({
           roadmapId={roadmap.id}
           filter={filter}
           view={view}
+          precisions={precisions}
           snapshots={snapshots}
           comparedWith={comparedWith}
           onLoadOlder={handleLoadOlder}

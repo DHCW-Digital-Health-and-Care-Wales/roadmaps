@@ -1,16 +1,23 @@
+import { Link } from "@tanstack/react-router"
+import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { buttonVariants } from "@/components/ui/button"
 import type { AppError } from "@/lib/errors"
+import { cn } from "@/lib/utils"
 
-import { ComparisonActions } from "../comparison/comparison-actions"
+import { CompareWith } from "../comparison/compare-with"
 import {
   type GatedRoadmap,
   SavedVersionGate,
   SavedVersionLoading,
 } from "../components/saved-version-gate"
-import type { ComparisonStart } from "../navigation/workspace-links"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import {
+  comparisonLinks,
+  type ComparisonStart,
+} from "../navigation/workspace-links"
 import {
   ComparisonFailure,
   type VersionOutcome,
@@ -66,16 +73,29 @@ function ComparisonDetail({
     return <SavedVersionLoading label={t("roadmaps.comparison.loading")} />
   }
 
+  const links = comparisonLinks(tenantSlug, roadmap.id, snapshotId, startedFrom)
   const actions = (
-    <ComparisonActions
-      tenantSlug={tenantSlug}
-      roadmap={roadmap}
-      roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
-      startedFrom={startedFrom}
-      snapshotId={snapshotId}
-      otherSnapshotId={otherSnapshotId}
-      kept={outcome.status === "loaded" ? outcome.snapshot : undefined}
-    />
+    <div className="flex flex-wrap items-center gap-2">
+      {outcome.status === "loaded" && (
+        <CompareWith
+          tenantSlug={tenantSlug}
+          roadmap={roadmap}
+          roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+          kept={outcome.snapshot}
+          shownId={otherSnapshotId}
+          comparedWith={links.comparedWith}
+        />
+      )}
+      <Link
+        {...links.stop}
+        // Its address starts this page's, which doesn't make it the current one.
+        activeOptions={{ exact: true }}
+        className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+      >
+        <XIcon data-icon="inline-start" aria-hidden="true" />
+        {t("roadmaps.comparison.stop")}
+      </Link>
+    </div>
   )
 
   if (outcome.status !== "loaded" || otherOutcome.status !== "loaded") {

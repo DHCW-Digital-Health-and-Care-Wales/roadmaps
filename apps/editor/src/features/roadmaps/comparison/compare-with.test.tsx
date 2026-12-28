@@ -7,7 +7,10 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
-import type { ListSnapshotsOptions } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type {
+  ListSnapshotsOptions,
+  ListSnapshotsOutcome,
+} from "@/domain/roadmap/roadmap-snapshots-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
@@ -63,7 +66,7 @@ async function renderPage(
         limit = 10,
         beforeRevision = Infinity,
       }: ListSnapshotsOptions = {},
-    ) => {
+    ): Promise<ListSnapshotsOutcome> => {
       const matching = versions
         .toReversed()
         .filter(
@@ -73,7 +76,7 @@ async function renderPage(
         )
       const snapshots = matching.slice(0, limit)
       return Promise.resolve({
-        status: "loaded" as const,
+        status: "loaded",
         page: {
           snapshots,
           nextBeforeRevision:
@@ -230,6 +233,43 @@ describe("Compare with… on a saved version (STY-286)", () => {
   })
 })
 
+describe("Compare with… opened again (STY-286 S1)", () => {
+  it("offers no version it read before, once the public's may have changed", async () => {
+    const user = userEvent.setup()
+    const { listSnapshots } = await renderPage(
+      `${DRAFT_PATH}/snapshots/${id(6)}`,
+    )
+    const menu = await openMenu(user)
+    expect(
+      menu.getByRole("menuitem", { name: /^What the public sees now9 March/ }),
+    ).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).toBeNull()
+    })
+
+    // One of its reads failing is enough: nothing says what is public now.
+    listSnapshots.mockRejectedValueOnce(new AppError("unknown"))
+    expect(itemsOf(await openMenu(user))).toEqual([
+      "Couldn't load the versions to compare with.",
+      "Another version…",
+    ])
+  })
+
+  it("asks once where the versions are refused", async () => {
+    const user = userEvent.setup()
+    const { listSnapshots } = await renderPage(
+      `${DRAFT_PATH}/snapshots/${id(6)}`,
+    )
+    listSnapshots.mockResolvedValue({ status: "not-found" })
+    expect(itemsOf(await openMenu(user))).toEqual([
+      "Couldn't load the versions to compare with.",
+      "Another version…",
+    ])
+    expect(listSnapshots).toHaveBeenCalledTimes(3)
+  })
+})
+
 describe("Another version… (STY-286 S10)", () => {
   it("chooses from Version history, where the version kept can't be chosen", async () => {
     const user = userEvent.setup()
@@ -266,6 +306,27 @@ describe("Another version… (STY-286 S10)", () => {
     await expectComparison("1 March 2027, 10:00", "6 March 2027, 10:00")
     expect(path()).toBe(`${DRAFT_PATH}/snapshots/${id(6)}/compare/${id(1)}`)
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("tells a listed version from the one kept, saved in the same minute but not listed", async () => {
+    const user = userEvent.setup()
+    const [first, second, ...rest] = VERSIONS
+    if (!first || !second) throw new Error("no versions")
+    const at = (seconds: number) =>
+      new Date(2027, 2, 1, 9, 5, seconds).toISOString()
+    await renderPage(`${DRAFT_PATH}/snapshots/${id(2)}`, [
+      { ...first, createdAt: at(10), lastPublishedAt: at(20) },
+      { ...second, createdAt: at(42) },
+      ...rest,
+    ])
+    const panel = await openPicker(user)
+    await user.click(panel.getByRole("button", { name: "Published versions" }))
+    expect(
+      await panel.findByRole("link", { name: /^1 March 2027, 09:05:10/ }),
+    ).toBeInTheDocument()
+    expect(
+      panel.getByText(/the one saved on 1 March 2027, 09:05:42/),
+    ).toBeInTheDocument()
   })
 
   it.each([

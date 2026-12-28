@@ -117,10 +117,11 @@ _Audited at `e7dd73190`._
   it is that.
 - **On a comparison, the version already shown stays in the menu**, marked **Shown** as the
   mock-up has it, and is a link like any other in Version history. Choosing it changes nothing.
-- **The menu reads when it opens**, never before: the first page of **All versions** and of
-  **Published versions**, which the panel then opens with, and the version before. Four
-  versions at most are kept or offered, so any other is among the ten newest, and **Another
-  version…** needs no count.
+- **The menu reads each time it opens**, and keeps nothing once closed: the version before,
+  the versions published last and the five newest, as one read that fails whole. It takes none
+  of them from Version history's cache, which could name as public a version since replaced.
+  Four versions at most are kept or offered, so any other is among the five newest, and
+  **Another version…** needs no count.
 - **When the versions can't be read, Another version… is still there**, since the panel says
   why, tries again and handles an expired session.
 - **A message in the menu isn't `aria-disabled`.** Base UI passes over such an item as the
@@ -138,8 +139,8 @@ Everything is under `apps/editor/src/features/roadmaps/`.
   `"savedVersion"`. `comparisonLinks` (`navigation/workspace-links.ts`) gives where **Stop
   comparing** goes and the address with another version. Build a link to a comparison with it
   or with `tenantLinks()`, so a new control keeps where the reader started.
-- **`STY-279`, `STY-287` and `STY-280`:** `ComparisonActions` (`comparison/`) holds **Compare
-  with…** and **Stop comparing**, and `ComparisonBanner` takes it as `actions`, which the
+- **`STY-279`, `STY-287` and `STY-280`:** `RoadmapComparisonPage` puts **Compare with…** and
+  **Stop comparing** together, and `ComparisonBanner` takes them as `actions`, which the
   pinned header leaves out. `toolbar` is still what stays there. Changing the pair mounts
   `LoadedComparisonView` afresh, so what it holds starts again.
 - **`STY-282` and `STY-289`:** a saved version's page passes `CompareWith` to
@@ -151,10 +152,10 @@ Everything is under `apps/editor/src/features/roadmaps/`.
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `comparison-offers.test.ts`; `compare-with.test.tsx` (`offers the useful versions first`, `says when the version before`, `says so when there is no other version`) |
+| S1 | `comparison-offers.test.ts`; `compare-with.test.tsx` (`offers the useful versions first`, `says when the version before`, `says so when there is no other version`, `offers no version it read before`) |
 | S2 | `compare-with.test.tsx` (`offers the useful versions first`, `tells apart saves of one minute`); `STY-278`'s tests of the page |
-| S7 | `compare-with.test.tsx` (`comes back`, `changes the other version and keeps the saved version`); `api-routing.test.tsx`; `return-path.test.ts`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
-| S8, changing the pair | `compare-with.test.tsx` (`changes a version that couldn't be opened`, `keeps the keyboard's place while the versions load`) |
+| S7 | `compare-with.test.tsx` (`comes back`, `changes the other version and keeps the saved version`); `api-routing.test.tsx`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
+| S8, changing the pair | `compare-with.test.tsx` (`changes a version that couldn't be opened`, `keeps the keyboard's place while the versions load`, `asks once where the versions are refused`) |
 | S9 | `api/accessibility.spec.ts` (320 px in Welsh by keyboard, and axe in both themes) |
 | S10 | `compare-with.test.tsx` (`Another version…`); `full-stack/viewing-roadmap-snapshots.spec.ts` |
 | S11 | `compare-with.test.tsx` (`keeps the latest draft where it was started from the shared draft`) |

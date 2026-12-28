@@ -1228,7 +1228,7 @@ export const cy = {
         published: "Beth mae'r cyhoedd yn ei weld nawr",
         latestDraft: "Y drafft diweddaraf",
         savedBy: "{{date}}, {{author}}",
-        shown: "I'w gweld nawr",
+        shown: "Yn y gymhariaeth",
         another: "Fersiwn arall…",
         none: "Does dim fersiwn arall o'r map trywydd hwn wedi'i chadw eto.",
         loading: "Wrthi'n llwytho'r fersiynau…",

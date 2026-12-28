@@ -41,8 +41,8 @@ export interface SnapshotHistoryRowProps {
  * One snapshot entry inside `SnapshotHistoryPanel` (`STY-188` S1, S7, D2, D12; `STY-250`
  * D3): local save time (expanding precision on ties, never contiguous version numbers),
  * localised author, reconciled **Published** / **Latest draft** (omitted whenever
- * `effective.isPublished` is true) / **Viewing** (or **Already chosen**) markers, optional **Last published**
- * date, and wrapped save note in its original language.
+ * `effective.isPublished` is true) / **Viewing** (or **Already chosen**) markers, optional
+ * **Last published** date, and wrapped save note in its original language.
  */
 export function SnapshotHistoryRow({
   tenantSlug,

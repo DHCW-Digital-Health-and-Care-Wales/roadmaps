@@ -134,13 +134,17 @@ function Choices({
     createdAt,
   }: Pick<typeof kept, "id" | "createdAt">) =>
     formatSnapshotTime(createdAt, t, precisions.get(id)) ?? createdAt
-  const none = read.status === "loaded" && offers.length === 0
-  const message = read.status === "loaded" ? "none" : read.status
+  const message =
+    read.status !== "loaded"
+      ? read.status
+      : offers.length === 0
+        ? "none"
+        : undefined
 
   return (
     <>
       <DropdownMenuGroup>
-        {!none && (
+        {message !== "none" && (
           <DropdownMenuLabel>
             {t("roadmaps.comparison.compareWith.heading", {
               date: savedTime(kept),
@@ -148,7 +152,7 @@ function Choices({
           </DropdownMenuLabel>
         )}
         {/* Keyed by place, so focus on what stands in for the first stays there. */}
-        {offers.length === 0
+        {message
           ? [
               <Choice key={0}>
                 {t(`roadmaps.comparison.compareWith.${message}`)}

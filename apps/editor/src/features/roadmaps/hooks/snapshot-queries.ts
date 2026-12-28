@@ -41,8 +41,9 @@ export function snapshotKeysFor(
     lists: (roadmapId: string) => [...prefix, roadmapId, "list"] as const,
     list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
       [...prefix, roadmapId, "list", filter] as const,
-    before: (roadmapId: string, revision: number) =>
-      [...prefix, roadmapId, "list", "before", revision] as const,
+    /** What **Compare with…** offers beside one version (STY-286). */
+    offers: (roadmapId: string, snapshotId: string) =>
+      [...prefix, roadmapId, "list", "offers", snapshotId] as const,
   }
 }
 
@@ -113,34 +114,6 @@ export function roadmapSnapshotsInfiniteQueryOptions(
       lastPage.status === "loaded"
         ? (lastPage.page.nextBeforeRevision ?? undefined)
         : undefined,
-    refetchInterval: false as const,
-  })
-}
-
-/**
- * The version saved just before `revision`, however old it is (`GET …/snapshots`,
- * STY-286 S1): a page of one, or of none before the first.
- */
-export function snapshotBeforeQueryOptions(
-  repository: RoadmapSnapshotsRepository | null,
-  keys: SnapshotKeys,
-  roadmap: Pick<Roadmap, "id" | "itemsLocation">,
-  revision: number,
-) {
-  return queryOptions({
-    queryKey: keys.before(roadmap.id, revision),
-    queryFn: ({ signal }) => {
-      if (!repository) {
-        throw new Error(
-          "snapshotBeforeQueryOptions ran without a snapshots repository",
-        )
-      }
-      return repository.listSnapshots(roadmap, {
-        limit: 1,
-        beforeRevision: revision,
-        signal,
-      })
-    },
     refetchInterval: false as const,
   })
 }

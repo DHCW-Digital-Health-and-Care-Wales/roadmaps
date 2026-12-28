@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
-import { snapshotTimePrecisions } from "../format-snapshot-time"
+import type { SnapshotTimePrecision } from "../format-snapshot-time"
 import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
 import type { ComparedWith } from "../navigation/workspace-links"
 import type { HistoryPanelView } from "./history-panel-view"
@@ -21,6 +21,7 @@ interface SnapshotHistoryContentProps {
   readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
+  readonly precisions: ReadonlyMap<string, SnapshotTimePrecision>
   readonly snapshots: RoadmapSnapshots
   readonly comparedWith: ComparedWith | undefined
   readonly onLoadOlder: () => void
@@ -38,6 +39,7 @@ export function SnapshotHistoryContent({
   roadmapId,
   filter,
   view,
+  precisions,
   snapshots,
   comparedWith,
   onLoadOlder,
@@ -118,8 +120,6 @@ export function SnapshotHistoryContent({
       </div>
     )
   }
-
-  const precisions = snapshotTimePrecisions(view.rows)
 
   return (
     <div className="flex flex-col gap-4">

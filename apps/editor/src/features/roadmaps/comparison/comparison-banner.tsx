@@ -53,17 +53,17 @@ export function ComparisonBanner({
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 pr-6 sm:pr-9">
-        <div className="inline-flex min-w-0 items-center gap-1.5 text-snapshot-frame sm:gap-2">
+        <div
+          className={cn(
+            "inline-flex min-w-0 items-center gap-1.5 text-snapshot-frame sm:gap-2",
+            stuck && "max-sm:sr-only",
+          )}
+        >
           <GitCompareIcon
             aria-hidden="true"
             className="size-4 shrink-0 sm:size-6"
           />
-          <h1
-            className={cn(
-              "text-body font-bold sm:text-heading-m",
-              stuck && "max-sm:sr-only",
-            )}
-          >
+          <h1 className="text-body font-bold sm:text-heading-m">
             {t("roadmaps.comparison.title")}
           </h1>
         </div>

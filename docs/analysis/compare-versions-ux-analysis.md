@@ -298,6 +298,8 @@ redrawn, so it differs from the stories in these places:
 | A removed item is at the foot of its horizon or section               | It sits where it was (STY-278), after the item it followed, which was the agent's choice (STY-285)                             |
 | The briefing is inside the pinned header, on a plum tint              | It is under the header's dotted line, so it scrolls away, on the theme's muted surface, which was the agent's choice (STY-279) |
 | A change gone to has one outline however it was reached               | By keyboard it has the yellow focus ring, and by pointer a blue outline, which was the agent's choice (STY-279)                |
+| A step's outline goes at the first scroll                             | It stays until the reader comes to another change or moves focus on, which was the agent's choice (STY-287)                    |
+| On a phone the count is short, "4 of 9"                               | It reads "Change 4 of 9" at every width (STY-287)                                                                              |
 
 They also chose to build item history before **Before and after**, and to remember which of
 the two views a reader last chose on their device (STY-280 and STY-290).

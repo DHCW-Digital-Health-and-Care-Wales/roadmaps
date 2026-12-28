@@ -1349,6 +1349,20 @@ export const cy = {
         same_many: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
         same_other: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
       },
+      // "Newid" is the same after every number.
+      steps: {
+        previous: "Y newid blaenorol",
+        next: "Y newid nesaf",
+        total_zero: "{{count, number}} newid",
+        total_one: "{{count, number}} newid",
+        total_two: "{{count, number}} newid",
+        total_few: "{{count, number}} newid",
+        total_many: "{{count, number}} newid",
+        total_other: "{{count, number}} newid",
+        at: "Newid {{at, number}} o {{total, number}}",
+        gone: "Newid {{at, number}} o {{total, number}}: <name />",
+        order: "trefn yr eitemau o dan {{place}}",
+      },
       showSame: "Dangos beth sydd yr un fath",
       hideSame: "Cuddio beth sydd yr un fath",
       same: {

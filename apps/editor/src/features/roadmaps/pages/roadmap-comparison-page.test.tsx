@@ -372,6 +372,8 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(main().queryByRole("button", { name: /what's the same/ })).toBeNull()
     // Nor is there a briefing (STY-279 S1).
     expect(main().queryByRole("region", { name: "Briefing" })).toBeNull()
+    expect(main().queryByRole("button", { name: "Next change" })).toBeNull()
+    expect(main().queryByText(/^\d+ changes?$/)).toBeNull()
   })
 
   it("copies its own address, both versions in it (S7)", async () => {
@@ -597,6 +599,196 @@ describe("the briefing (STY-279)", () => {
       note.getByText("Mae 1 eitem yr un fath yn y ddwy fersiwn."),
     ).toBeInTheDocument()
     expect(note.getByText("NHS Wales App")).toHaveAttribute("lang", "en")
+  })
+})
+
+describe("stepping through the changes (STY-287)", () => {
+  const PRODUCT_DETAILS = "change-product-details"
+  /** The seven changes from `PUBLISHED` to `EDITED`, down the page. */
+  const IN_PAGE_ORDER = [
+    [PRODUCT_DETAILS, "Product details"],
+    ["change-order-now", "order of items in Now"],
+    ["change-item-Bookings", "Bookings"],
+    ["change-item-Referrals", "Referrals"],
+    ["change-item-Letters", "Letters"],
+    ["change-item-Records", "Records"],
+    ["change-item-Tests", "Tests"],
+  ] as const
+  const EDITED = {
+    ...DRAFT,
+    roadmap: { ...DRAFT.roadmap, title: { en: "NHS App", cy: "Ap GIG Cymru" } },
+  }
+  /** Down the page: each change starts 1,000 px after the one before it. */
+  const startOf = (id: string) =>
+    1000 * (1 + IN_PAGE_ORDER.findIndex(([each]) => each === id))
+  /** As far as the page scrolls: the last two changes can't reach its top. */
+  const FOOT = 5500
+
+  /** Gives the page a layout, which jsdom has none of. */
+  function layOut() {
+    let scrollY = 0
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY)
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        return new DOMRect(0, startOf(this.id) - scrollY, 100, 100)
+      },
+    )
+    const nextFrames = () =>
+      act(async () => {
+        await new Promise((drawn) => requestAnimationFrame(drawn))
+        await new Promise((drawn) => requestAnimationFrame(drawn))
+      })
+    /** Scrolls through each of `stops`, a frame or more apart. */
+    const scrollThrough = async (...stops: number[]) => {
+      for (const stop of stops) {
+        scrollY = Math.min(stop, FOOT)
+        fireEvent.scroll(window)
+        await nextFrames()
+      }
+    }
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => undefined)
+    /** Glides to the change last gone to, halfway first. */
+    const glide = async () => {
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenCalled()
+      })
+      const [target] = scrollIntoView.mock.contexts.slice(-1) as Element[]
+      const to = startOf(target?.id ?? "")
+      scrollIntoView.mockClear()
+      await scrollThrough((scrollY + to) / 2, to)
+    }
+    return { scrollThrough, scrollIntoView, glide }
+  }
+
+  const button = (name: string) => main().getByRole("button", { name })
+  const outlined = () =>
+    IN_PAGE_ORDER.map(([id]) => id).filter((id) =>
+      document.getElementById(id)?.classList.contains("outline-link"),
+    )
+  const announced = (text: string) =>
+    main()
+      .getAllByRole("status")
+      .some(({ textContent }) => textContent === text)
+
+  it("goes to each in page order, outlined and announced, and no further than either end (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollIntoView, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+    expect(button("Previous change")).toHaveAttribute("aria-disabled", "true")
+
+    for (const [index, [id, name]] of IN_PAGE_ORDER.entries()) {
+      await user.click(button("Next change"))
+      await glide()
+      const count = `Change ${String(index + 1)} of 7`
+      expect(main().getByText(count)).toBeInTheDocument()
+      expect(announced(`${count}: ${name}`)).toBe(true)
+      expect(outlined()).toEqual([id])
+      expect(button("Next change")).toHaveFocus()
+    }
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "true")
+    await user.click(button("Next change"))
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+
+    for (let at = 6; at >= 1; at -= 1) {
+      await user.click(button("Previous change"))
+      await glide()
+      expect(main().getByText(`Change ${String(at)} of 7`)).toBeInTheDocument()
+    }
+    expect(button("Previous change")).toHaveAttribute("aria-disabled", "true")
+    await user.click(button("Previous change"))
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it("counts the change the reader scrolls to, and steps on from there (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await glide()
+
+    // Still reading the change gone to.
+    await scrollThrough(1400)
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([PRODUCT_DETAILS])
+    await scrollThrough(3200)
+    expect(main().getByText("Change 3 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+    expect(announced("Change 1 of 7: Product details")).toBe(false)
+
+    await user.click(button("Next change"))
+    await glide()
+    expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
+    await scrollThrough(0)
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+  })
+
+  it("outlines a change stepped to until focus moves on from it and from the steps", async () => {
+    const user = userEvent.setup()
+    const { glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await glide()
+
+    await user.tab({ shift: true })
+    expect(button("Previous change")).toHaveFocus()
+    expect(outlined()).toEqual([PRODUCT_DETAILS])
+    await user.click(card(/Letters/).getByRole("heading"))
+    expect(outlined()).toEqual([])
+
+    await user.click(button("Next change"))
+    await glide()
+    act(() => {
+      document.getElementById("change-order-now")?.focus()
+    })
+    expect(outlined()).toEqual(["change-order-now"])
+    await user.tab()
+    expect(outlined()).toEqual([])
+  })
+
+  it("steps on from a change the briefing went to", async () => {
+    const user = userEvent.setup()
+    const { glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Show full briefing"))
+    await user.click(main().getByRole("link", { name: "Records" }))
+    await glide()
+    expect(main().getByText("Change 6 of 7")).toBeInTheDocument()
+    await user.click(button("Next change"))
+    await glide()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("steps in Welsh, straight to a change where motion is reduced (S6)", async () => {
+    matchMediaQueries(REDUCED_MOTION)
+    const user = userEvent.setup()
+    const { scrollIntoView, glide } = layOut()
+    await renderPage({ language: "cy", draft: loaded(EDITED) })
+    await main().findByRole("region", { name: "Cymharu fersiynau" })
+    expect(main().getByText("7 newid")).toBeInTheDocument()
+    for (const said of [
+      "Newid 1 o 7: Manylion y cynnyrch",
+      "Newid 2 o 7: trefn yr eitemau o dan Nawr",
+      "Newid 3 o 7: Bookings",
+    ]) {
+      await user.click(button("Y newid nesaf"))
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenLastCalledWith({
+          block: "start",
+          behavior: "instant",
+        })
+      })
+      await glide()
+      expect(announced(said)).toBe(true)
+    }
+    expect(button("Y newid blaenorol")).toBeInTheDocument()
   })
 })
 

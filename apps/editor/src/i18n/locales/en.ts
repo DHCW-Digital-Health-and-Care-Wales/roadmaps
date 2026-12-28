@@ -1352,6 +1352,19 @@ export const en = {
         same_one: "{{count, number}} item is the same in both versions.",
         same_other: "{{count, number}} items are the same in both versions.",
       },
+      /** The way through the changes one by one, and which the reader is at (`STY-287`). */
+      steps: {
+        previous: "Previous change",
+        next: "Next change",
+        /** Before the reader has come to the first. */
+        total_one: "{{count, number}} change",
+        total_other: "{{count, number}} changes",
+        at: "Change {{at, number}} of {{total, number}}",
+        /** Said to a screen reader after a step, as focus stays on the button. */
+        gone: "Change {{at, number}} of {{total, number}}: <name />",
+        /** `gone`'s name for a change of order. */
+        order: "order of items in {{place}}",
+      },
       showSame: "Show what's the same",
       hideSame: "Hide what's the same",
       /** The label of a panel that folds away what doesn't differ. */

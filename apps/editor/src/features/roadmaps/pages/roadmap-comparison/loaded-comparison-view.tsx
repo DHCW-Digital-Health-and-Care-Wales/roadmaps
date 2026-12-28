@@ -11,6 +11,7 @@ import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
+import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
 import { CoverNote } from "../../comparison/cover-note"
@@ -65,7 +66,7 @@ export function LoadedComparisonView({
   )
   const page = markedUpPage(comparison, language)
   const panels = useSamePanels(page.panelIds)
-  const jump = useChangeJump()
+  const jump = useChangeJump(comparison.changes)
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
   const [from, to] = comparedVersions([older, newer], roadmapQuery, t)
@@ -86,6 +87,7 @@ export function LoadedComparisonView({
         label={t("roadmaps.comparison.title")}
         bannerRef={bannerRef}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
+        pinsEarly
         banner={(stuck) => (
           <ComparisonBanner
             title={newer.snapshot.roadmap.title}
@@ -93,7 +95,14 @@ export function LoadedComparisonView({
             to={to}
             stuck={stuck}
             actions={actions}
-            toolbar={tablet && toggle}
+            toolbar={
+              differs && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                  {tablet && toggle}
+                  <ChangeSteps changes={comparison.changes} jump={jump} />
+                </div>
+              )
+            }
           />
         )}
       >

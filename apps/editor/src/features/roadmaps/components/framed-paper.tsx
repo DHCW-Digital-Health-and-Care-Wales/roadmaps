@@ -28,6 +28,8 @@ export interface FramedPaperProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Copy link's accessible name, starting with its visible label. */
   copyLinkName: string
+  /** Pins as soon as the slim form fits, so that controls it keeps never leave the screen. */
+  pinsEarly?: boolean
   /** The top of the paper, slimmed while `stuck` to the top of the screen. */
   banner: (stuck: boolean) => ReactNode
   children: ReactNode
@@ -45,13 +47,16 @@ export function FramedPaper({
   label,
   bannerRef,
   copyLinkName,
+  pinsEarly = false,
   banner,
   children,
 }: FramedPaperProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
-  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
+  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader({
+    early: pinsEarly,
+  })
 
   return (
     <div

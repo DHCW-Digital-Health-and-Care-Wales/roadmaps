@@ -88,28 +88,34 @@ export function useMeasuredHeight(
 }
 
 /**
- * Whether `element` has scrolled wholly above the viewport, followed while `watching`
- * (and `false` otherwise).
+ * Whether `element` has scrolled wholly above the viewport, or above `line` pixels down
+ * it, followed while `watching` (and `false` otherwise).
  */
 export function useScrolledPast(
   element: RefObject<HTMLElement | null>,
   watching: boolean,
+  line = 0,
 ): boolean {
   const [past, setPast] = useState(false)
   useEffect(() => {
     const watched = element.current
     if (!watching || !watched) return
-    const observer = new IntersectionObserver((entries) => {
-      // The latest: a page that jumps away and back can deliver both crossings at once.
-      const entry = entries.at(-1)
-      if (entry) {
-        setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0)
-      }
-    })
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // The latest: a page that jumps away and back can deliver both crossings at once.
+        const entry = entries.at(-1)
+        if (entry) {
+          setPast(
+            !entry.isIntersecting && entry.boundingClientRect.bottom <= line,
+          )
+        }
+      },
+      { rootMargin: `${String(-line)}px 0px 0px` },
+    )
     observer.observe(watched)
     return () => {
       observer.disconnect()
     }
-  }, [element, watching])
+  }, [element, watching, line])
   return watching && past
 }

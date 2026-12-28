@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import type {
   ListEntryUsageResponse,
   OrganisationUsageResponse,
@@ -743,7 +743,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-279, STY-286)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, then with a version missing (STY-278, STY-279, STY-286, STY-287)", async ({
       page,
       api,
     }) => {
@@ -777,9 +777,12 @@ for (const theme of THEMES) {
       await picker.getByRole("button", { name: "Done" }).click()
       await expect(picker).toHaveCount(0)
 
-      await page.evaluate(() => {
-        window.scrollTo(0, 700)
-      })
+      const next = main.getByRole("button", { name: "Next change" })
+      await next.click()
+      await next.click()
+      await expect(
+        main.getByText("Change 2 of 5", { exact: true }),
+      ).toBeVisible()
       await expect(
         page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
       ).toBeVisible()
@@ -1354,6 +1357,125 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   )
   expect(await scrollsSideways(page)).toBe(false)
   await expectNoAxeViolations(page, "light")
+})
+
+test("on a 320px screen in Welsh, the way through a comparison's changes stays on screen and hides nothing the keyboard reaches (STY-287 S4 to S6)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("region", { name: "Cymharu fersiynau" }),
+  ).toBeFocused()
+  const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  const pinned = page.locator(
+    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+  )
+
+  // The header pins once what is left of it on screen is as tall as its slim form.
+  const scrollHeaderFoot = (fromSlim: number) =>
+    header.evaluate((element, offset) => {
+      const slim = Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      )
+      const foot = element.parentElement?.getBoundingClientRect().bottom ?? 0
+      window.scrollBy({ top: foot - slim - offset, behavior: "instant" })
+      return slim
+    }, fromSlim)
+  await scrollHeaderFoot(4)
+  await expect(pinned).toHaveCount(0)
+  const slim = await scrollHeaderFoot(-4)
+  await expect(pinned).toBeVisible()
+  const [slimHeader] = await boxesOf(pinned)
+  expect(slimHeader.height).toBe(slim)
+  const next = pinned.getByRole("button", { name: "Y newid nesaf" })
+  for (const kept of [
+    pinned.getByText(/^10 Rhagfyr 2026\s*14 Rhagfyr 2026$/),
+    pinned.getByText("5 newid", { exact: true }),
+    pinned.getByRole("button", { name: "Y newid blaenorol" }),
+    next,
+  ]) {
+    await expect(kept).toBeInViewport({ ratio: 1 })
+  }
+
+  // The count goes straight to each change stepped to, whatever the page glides past.
+  const count = pinned.getByText(/^Newid \d o 5$/)
+  await next.focus()
+  await page.keyboard.press("Enter")
+  await expect(count).toHaveText("Newid 1 o 5")
+  const counts = await count.evaluateHandle((element) => {
+    const seen: (string | null)[] = []
+    new MutationObserver(() => {
+      seen.push(element.textContent)
+    }).observe(element, { characterData: true, subtree: true })
+    return seen
+  })
+  const from = await page.evaluate(() => window.scrollY)
+  for (let step = 2; step <= 4; step += 1) await page.keyboard.press("Enter")
+  // One step back while the page still glides on.
+  await page.waitForFunction((start) => window.scrollY > start + 50, from)
+  await page.keyboard.press("Shift+Tab")
+  await page.keyboard.press("Enter")
+  const third = main.getByRole("article", {
+    name: /Anfon neges at eich practis/,
+  })
+  const expectAtStart = (change: Locator) =>
+    expect(async () => {
+      const [bar, start] = await boxesOf(pinned, change)
+      expect(start.y).toBeGreaterThanOrEqual(bar.bottom)
+      expect(start.y).toBeLessThan(bar.bottom + 40)
+    }).toPass()
+  await expectAtStart(third)
+  await expect(third).toHaveCSS("outline-style", "solid")
+  expect(await counts.jsonValue()).toEqual([
+    "Newid 2 o 5",
+    "Newid 3 o 5",
+    "Newid 4 o 5",
+    "Newid 3 o 5",
+  ])
+
+  // With motion reduced it goes straight there. The reader then scrolls away, and the
+  // count follows: Chromium drops a wheel turned during a glide.
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.keyboard.press("Tab")
+  await expect(next).toBeFocused()
+  await page.keyboard.press("Enter")
+  const fourth = main.getByRole("article", {
+    name: "Mynediad dirprwy i ofalwyr",
+  })
+  await expectAtStart(fourth)
+  await expect(count).toHaveText("Newid 4 o 5")
+  await page.mouse.move(160, 500)
+  await page.mouse.wheel(0, -900)
+  await expect(count).toHaveText("Newid 2 o 5")
+  await expect(fourth).toHaveCSS("outline-style", "none")
+  await expectNoAxeViolations(page, "light")
+
+  // Tabbing back up the page, nothing is reached under the header.
+  await page.getByRole("contentinfo").getByRole("link").first().focus()
+  const reached = page.locator(":focus")
+  const briefing = main.getByRole("button", { name: "Dangos y crynodeb llawn" })
+  for (let stop = 0; stop < 20; stop += 1) {
+    await page.keyboard.press("Shift+Tab")
+    await expect(reached).toBeInViewport({ ratio: 1 })
+    const [bar, control] = await boxesOf(header, reached)
+    expect(control.y).toBeGreaterThanOrEqual(bar.bottom)
+    if (await briefing.evaluate((each) => each === document.activeElement))
+      break
+  }
+  await expect(briefing).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(reached).toHaveAccessibleName("Y newid nesaf")
+  await expect(reached).toBeInViewport({ ratio: 1 })
 })
 
 test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, from the menu and from Version history (STY-286 S9)", async ({

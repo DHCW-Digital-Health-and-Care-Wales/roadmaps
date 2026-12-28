@@ -85,7 +85,7 @@ export function ComparisonBanner({
             {to.savedDay}
           </span>
         ) : (
-          <p className="min-w-0 text-body-xs wrap-break-word text-muted-foreground sm:text-body">
+          <p className="max-w-104 min-w-0 text-body-xs wrap-break-word text-muted-foreground sm:max-w-120 sm:text-body">
             <ContentText value={title} />
           </p>
         )}
@@ -165,11 +165,11 @@ function SavedByAndWhy({
   const { t } = useTranslation()
   return (
     <>
-      <p className="text-body-xs wrap-anywhere">
+      <p className="max-w-104 text-body-xs wrap-anywhere">
         {t("roadmaps.snapshots.savedBy", { author })}
       </p>
       {note !== null && (
-        <p className="max-w-106 text-body-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
+        <p className="max-w-104 text-body-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
           {note}
         </p>
       )}
@@ -196,7 +196,7 @@ function PhoneVersions({
             {t("roadmaps.comparison.savers")}
           </DisclosureTrigger>
           <CollapsibleContent>
-            <dl className="flex flex-col gap-2 pt-1">
+            <dl className="flex max-w-104 flex-col gap-2 pt-1">
               <SaverAndNote end="from" version={from} />
               <SaverAndNote end="to" version={to} />
             </dl>
@@ -220,7 +220,7 @@ function SaverAndNote({
       <dt className="font-bold wrap-anywhere">
         {t(`roadmaps.comparison.saver.${end}`, { author })}
       </dt>
-      <dd className="max-w-106 wrap-anywhere whitespace-pre-line text-muted-foreground">
+      <dd className="wrap-anywhere whitespace-pre-line text-muted-foreground">
         {note ?? t("roadmaps.comparison.noNote")}
       </dd>
     </div>

@@ -187,9 +187,10 @@ _Audited at `e7dd73190`._
   grows with the square of their length, so past a limit ordinary prose doesn't reach,
   `markedWords` lines up the words and not the marks between them. Only a text of thousands
   of words in a script written without spaces is marked as rewritten between its ends.
-- **Words are 26.5rem wide in a card**, and titles 32rem. At 30rem, prose of narrow letters
-  ran to 86 characters, over the 80 of S4. Of about 1,700 lines of this repository's prose
-  and the editor's Welsh copy, set at these widths, none is over 80.
+- **Text of 14 px is at most 26rem wide**, and of 16 px, such as a card's title, 30rem. At
+  30rem, 14 px prose of narrow letters ran to 86 characters, over the 80 of S4. Of about
+  1,700 lines of this repository's prose and the editor's Welsh copy, set at these widths,
+  none is over 80.
 - **One expired session is one message**, over the comparison or in its place, though three
   reads meet it.
 

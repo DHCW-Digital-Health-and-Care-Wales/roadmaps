@@ -120,7 +120,7 @@ function OneOrder({
 }) {
   const nameId = useId()
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-body-xs">
+    <div className="flex max-w-104 min-w-0 flex-col gap-1 text-body-xs">
       <p id={nameId} className="font-bold">
         {version.savedDay}
       </p>

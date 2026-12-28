@@ -117,7 +117,9 @@ export function briefingLine(briefing: Briefing, t: TFunction): string {
   )
   const line = t("roadmaps.comparison.briefing.line.end", { changes })
   const also = moved.filter((item) => item.edited).length
-  return also > 0 ? `${line} ${alsoEdited(also, moved.length, t)}` : line
+  const all = also > 0 ? `${line} ${alsoEdited(also, moved.length, t)}` : line
+  // A number stays on one line with the word after it.
+  return all.replace(/(\d) /g, "$1\u00a0")
 }
 
 /** `changes`, then where those of its `total` items that crossed between areas went. */

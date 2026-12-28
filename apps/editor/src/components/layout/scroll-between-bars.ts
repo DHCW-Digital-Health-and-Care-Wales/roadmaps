@@ -11,9 +11,9 @@ const SETTLING_MS = 1000
  * lets go of the page's scroll a moment later, and a foot bar just brought, or a header
  * sticking as the page glides, sets its height on the document (`usePinnedInset`) a few
  * frames on. So the page is scrolled two frames on, and again as the document's style
- * changes, for a second, unless the returned `stop` is called first: once there is no
- * more reason to show `element`, a bar going must not scroll the page back to it, away
- * from where focus went (an "Undo order" just after a move).
+ * changes, for a second, unless the reader scrolls or the returned `stop` is called
+ * first: once there is no more reason to show `element`, a bar going must not scroll the
+ * page back to it, away from where focus went (an "Undo order" just after a move).
  */
 export function scrollBetweenBars(
   element: Element,
@@ -36,9 +36,13 @@ export function scrollBetweenBars(
   })
   const stop = () => {
     settling.disconnect()
+    window.removeEventListener("wheel", stop)
+    window.removeEventListener("touchmove", stop)
     cancelAnimationFrame(frame)
     clearTimeout(settled)
   }
   const settled = setTimeout(stop, SETTLING_MS)
+  window.addEventListener("wheel", stop, { passive: true })
+  window.addEventListener("touchmove", stop, { passive: true })
   return stop
 }

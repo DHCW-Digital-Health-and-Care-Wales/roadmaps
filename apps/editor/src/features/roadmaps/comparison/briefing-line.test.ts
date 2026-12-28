@@ -18,7 +18,7 @@ type Change = readonly [
 ]
 
 /** The line for some changes, with `reordered` places and perhaps new product details. */
-function lineFor(
+function writtenLineFor(
   changes: readonly Change[],
   {
     details = false,
@@ -60,6 +60,11 @@ function lineFor(
   )
 }
 
+/** `writtenLineFor`, each space a plain one. */
+function lineFor(...changes: Parameters<typeof writtenLineFor>) {
+  return writtenLineFor(...changes).replaceAll("\u00a0", " ")
+}
+
 /** The six moved, one added and one removed of the story's first scenario. */
 const SIX_MOVED: readonly Change[] = [
   ["now", "recently-delivered", "edited"],
@@ -73,6 +78,12 @@ const SIX_MOVED: readonly Change[] = [
 ]
 
 describe("briefingLine (STY-279 S1)", () => {
+  it("keeps each number on one line with the word after it", () => {
+    expect(writtenLineFor(SIX_MOVED)).toBe(
+      "6\u00a0items moved (1\u00a0to Recently delivered, 1\u00a0to Not doing), 1\u00a0added and 1\u00a0removed. 5\u00a0of the moved items were also edited.",
+    )
+  })
+
   it.each<{
     line: string
     changes?: readonly Change[]

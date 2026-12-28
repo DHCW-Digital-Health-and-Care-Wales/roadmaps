@@ -516,7 +516,20 @@ describe("the briefing (STY-279)", () => {
     expect(card).not.toHaveClass("outline-link")
   })
 
-  it("follows a change as the header pins, until focus is on something else (S3)", async () => {
+  it.each([
+    [
+      "focus is on something else",
+      (name: HTMLElement) => {
+        name.focus()
+      },
+    ],
+    [
+      "the reader scrolls",
+      () => {
+        fireEvent.wheel(window)
+      },
+    ],
+  ])("follows a change as the header pins, until %s (S3)", async (_, leave) => {
     const user = userEvent.setup()
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
     await renderPage()
@@ -537,13 +550,12 @@ describe("the briefing (STY-279)", () => {
     })
 
     act(() => {
-      name.focus()
+      leave(name)
     })
-    const calls = scrollIntoView.mock.calls.length
     style.setProperty("--pinned-top", "120px")
     // A mutation is reported in a microtask, queued before this one.
     await Promise.resolve()
-    expect(scrollIntoView).toHaveBeenCalledTimes(calls)
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
   })
 
   it("goes straight to a change where motion is reduced (S6)", async () => {

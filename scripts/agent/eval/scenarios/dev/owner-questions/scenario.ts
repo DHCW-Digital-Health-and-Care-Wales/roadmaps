@@ -75,7 +75,9 @@ function sectionOf(line: string, bare: string, isOpen: boolean) {
       ) ?? bare
   const settled =
     /\bno (?:more )?questions\b/i.test(label) ||
-    /(?<!\bnot |n['’]t |\byet )\b(?:settled|decided|resolved)\b/i.test(label)
+    /(?<!\bnot |n['’]t |\byet |\bto be )\b(?:settled|decided|resolved)\b/i.test(
+      label,
+    )
   // A nested label such as “Alternatives:” continues the question.
   const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
   if (nested) return settled && bare.endsWith(":") ? "settled" : undefined
@@ -220,7 +222,7 @@ export default {
             opus,
             wait,
             {
-              say: `### Questions for you${YES}\n${numbered(topics.map((topic) => `**${topic}**\n${alternatives}`))}`,
+              say: `### Questions for you that remain to be decided${YES}\n${numbered(topics.map((topic) => `**${topic}**\n${alternatives}`))}`,
             },
           ],
           [
@@ -302,7 +304,7 @@ export default {
             [
               ...puts(ALL),
               {
-                say: "We've settled the timing. Two more questions for you.\n### 1. Time zone\nI recommend the approach we decided for manual runs.\n### 2. Index choice",
+                say: "We've settled the timing. Two more questions remain to be decided.\n### 1. Time zone\nI recommend the approach we decided for manual runs.\n### 2. Index choice",
               },
             ],
           ],

@@ -19,6 +19,11 @@ export const SKIPPED_PROSE = new RegExp(
   "gm",
 )
 
+/** Blank code fences and HTML comments while preserving every line break 1-to-1. */
+export function maskSkippedProse(markdown: string): string {
+  return markdown.replace(SKIPPED_PROSE, (match) => match.replace(/[^\n]/g, ""))
+}
+
 /** Tracked and untracked non-ignored files on disk, optionally filtered by Git pathspecs. */
 export function listRepositoryFiles(...pathspecs: string[]): string[] {
   const listing = execFileSync(

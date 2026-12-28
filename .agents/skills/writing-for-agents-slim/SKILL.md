@@ -9,7 +9,8 @@ infer.
 
 Write a skill as if I were prompting the agent directly. Describe the broad workflow
 and what a good result looks like. Trust the agent to choose the steps and decide
-what deserves attention.
+what deserves attention. For a handoff, name who acts, who receives the result
+and how it reaches them.
 
 Say what to do, then stop. A clear instruction already rules out its opposite, so leave
 out the mistake that prompted it. Warn only where an agent following the instruction

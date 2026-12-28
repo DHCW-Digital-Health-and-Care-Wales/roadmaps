@@ -109,7 +109,10 @@ settled UX analysis, add and maintain a top `## Settled design` block (`<=350`
 words) alongside _Outcome_; once distilled into Decisions, link it on demand.
 
 A delivery run summary under `docs/analysis/delivery-runs/` follows
-`docs/analysis/delivery-runs/_template.md` instead.
+`docs/analysis/delivery-runs/_template.md` instead. Under `docs/analysis/`,
+hypotheses about agent behaviour in `agent-experiments/` follow that folder's
+`_template.md` and the lifecycle in its README. Create a delivery chore only for
+concrete follow-up work that needs tracking.
 
 ## ADRs
 

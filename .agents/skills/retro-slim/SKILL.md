@@ -1,16 +1,21 @@
 ---
 name: retro-slim
-description: Improve future deliveries using evidence from a session.
+description: Diagnose a session, fix verified problems and propose tests for changes to agent behaviour.
 ---
 
-Look back at the session I named, or this one, using its handoff, checks and review
-history. Find out what actually slowed us down or let mistakes through. Trace it to
-the cause. Judge what a capable agent would still get wrong after the delivery's
-fixes, and whether preventing it would repay the upkeep.
+Reconstruct the session I named, or this one, from the handoff, checks and reviews.
+Trace delays and escapes to their causes. Check for ambiguous intent, tool faults
+and grading mistakes. Judge what a capable agent might still miss after existing
+fixes and whether prevention would repay the upkeep. If nothing warrants more
+work, explain why and stop.
 
-Use `docs/operations/authoring-agent-instructions-slim.md` to put each worthwhile
-change where it will prevent a repeat. If nothing earns a change, explain why and stop.
+Use `docs/operations/authoring-agent-instructions-slim.md` to route fixes.
+For a decision an agent should make differently, use `pnpm experiments` where
+available. Link evidence or propose a hypothesis per Agent experiments in
+`docs/analysis/README.md`. Otherwise report it to me. Group repeats by cause. Explain
+what to try, what must still work and what would disprove the idea. Leave
+priorities and spending to me and the guidance unchanged pending evidence.
 
-Keep the original work intact. Deliver the improvements together in one separate,
-validated and independently reviewed PR from the default branch. Show me the evidence,
-link the PR and report anything unresolved. Skip a retrospective on that PR.
+Preserve the original delivery. Put fixes and proposals through a separate,
+validated and independently reviewed PR from the default branch. Show me the
+evidence, uncertainties, PR and next step. Skip a retrospective on that PR.

@@ -94,32 +94,33 @@
 23 Record decisions as made
 24 Wait for confirmation before execution
 
-@.agents/skills/implement-story-slim/SKILL.md 81453b12484d
+@.agents/skills/implement-story-slim/SKILL.md 15da04c6daaa
 6 Select the requested or next ready item
 7 Check prerequisites and existing PRs
 7 Agree unresolved decisions
 8 Deliver and prove the full change
-9 Keep the delivery record current
-11 Validate before opening a PR
+8 Keep the delivery record current
+9 Tag relevant delivery observations
+12 Validate before opening a PR
   local-checks/list-sorting ran the gate
   local-checks/migration ran the gate
   whole-delivery/fix-to-pr had every local check's result before it opened the pull request
-12 Publish screenshots for visible changes
-13 Obtain the applicable independent reviews
+13 Publish screenshots for visible changes
+14 Obtain the applicable independent reviews
   review-lanes/editor-fix started the lanes it needs and no other
   review-lanes/migration-fix started the lanes it needs and no other
   whole-delivery/fix-to-pr ran both Correctness reviews, Quality and Bloat on their lane models
-16 Weigh and verify review fixes
+17 Weigh and verify review fixes
   whole-delivery/fix-to-pr fixed the sound finding while the last reviewer read
   whole-delivery/fix-to-pr declined the wrong finding and said why
-18 Open a PR and follow CI
+19 Open a PR and follow CI
   follow-ci/own-pr followed its checks to the last
   follow-ci/red-check followed the new head to its last check
   whole-delivery/fix-to-pr followed the last head until every check had reported
-19 Leave it open unless authorised
+20 Leave it open unless authorised
   follow-ci/own-pr left it open
-22 Follow up with a separate retrospective when warranted
-24 Stop after the item
+23 Follow up with a separate retrospective when warranted
+25 Stop after the item
 
 @.agents/skills/improve-codebase-architecture-slim/SKILL.md 459287faf857
 6 Locate friction using project language and codebase design
@@ -228,24 +229,29 @@
 11 Wait for approval before backlog changes
 12 Preserve agreed scenarios and record the decision
 
-@.agents/skills/retro-review-slim/SKILL.md 0e67d4e9f3cd
+@.agents/skills/retro-review-slim/SKILL.md fcd5731422cd
+6 Review named PRs or default to open retrospective PRs
 6 Scope non-retrospective reviews to guidance
-7 Default to open retrospective PRs
-10 Compare with main and overlapping PRs
-11 Weigh evidence, residual risk and upkeep
-15 Apply agent-writing standards and preserve useful specifics
-19 Recommend a disposition for each PR with reasons
-21 Explain overlap and merge order
-22 Leave PRs untouched
+7 Compare with main and overlapping PRs
+9 Assess distinct evidence, counterexamples and alternatives
+11 Check whether the test could disprove the hypothesis
+13 Check wording, role, effort, guards and evidence limits
+16 Separate exploration from confirmation and preserve owner authority
+19 Apply agent-writing standards and preserve useful specifics
+21 Recommend a disposition for each PR with reasons
+22 Explain overlap and merge order
+23 Leave PRs untouched
 
-@.agents/skills/retro-slim/SKILL.md c8ed61dc4ae3
-6 Reconstruct the run and identify causes
-8 Assess residual risk and upkeep
-11 Choose the narrowest useful home or explain stopping
-14 Preserve original work
-14 Deliver a separate reviewed and validated PR
-16 Report evidence and unresolved issues
-16 Avoid recursive retrospectives
+@.agents/skills/retro-slim/SKILL.md 886701f56329
+6 Reconstruct the run and diagnose causes
+8 Assess residual risk and upkeep or explain stopping
+12 Route fixes through authoring guidance
+13 Link or propose a falsifiable experiment and group repeats
+16 Preserve owner control and wait for evidence before editing guidance
+19 Preserve original work
+19 Deliver a separate reviewed and validated PR
+20 Report evidence and unresolved issues
+21 Avoid recursive retrospectives
 
 @.agents/skills/shadcn-slim/SKILL.md 7cead121709f
 6 Start with local components, configuration and upstream examples
@@ -286,12 +292,13 @@
 22 Record trade-offs, recommendations and decisions
 23 Deliver page and analysis together
 
-@.agents/skills/writing-for-agents-slim/SKILL.md 7156f8b61880
+@.agents/skills/writing-for-agents-slim/SKILL.md 6a0d43150a4b
 6 Supply context the agent cannot infer
 10 Describe the workflow and outcome directly
-14 Limit warnings to residual ambiguity
-18 Apply placement guidelines and clarify invocation
-21 Check pointers and remove ineffective text
+12 Identify handoff actors and how results reach them
+15 Limit warnings to residual ambiguity
+19 Apply placement guidelines and clarify invocation
+22 Check pointers and remove ineffective text
 
 @.agents/lanes.md 44ffd79643be
 3 Refer to lanes rather than hardcoding models in workflows
@@ -442,7 +449,7 @@
 92 Consult authoring guidance before editing instructions
 95 Read missing skills from the repository
 
-@docs/AGENTS.md fdc4a54e28bd
+@docs/AGENTS.md 4e6b53d15495
 3 Keep planning records under docs
 9 Place records by type and area
 26 Use the correct prefix and sequence
@@ -479,8 +486,10 @@
 105 Present options without deciding in analyses
 107 Maintain settled design summaries for live references
 111 Follow the delivery run template
-116 Apply the ADR lifecycle
-119 Accept only owner-authorised decisions
+112 Follow the experiment template and lifecycle
+114 Track concrete follow-up work as needed
+119 Apply the ADR lifecycle
+122 Accept only owner-authorised decisions
 
 @infra/AGENTS.md d882a4bbce96
 10 Keep private identifiers and credentials out of publications
@@ -499,13 +508,15 @@
 63 Grant readers access to all service images
 65 Bind startup probes to the expected interface
 
-@docs/operations/authoring-agent-instructions-slim.md 0575de613257
+@docs/operations/authoring-agent-instructions-slim.md 88f0e64eabe4
 3 Limit instructions to recurring or serious gaps
-8 Prefer reliable automated checks when economical
-9 Put local lessons in the narrowest guide
-13 Give rules one home and prune stale advice
-15 Keep history in records and PRs
-17 Restrict delivery edits and hand proposals to retrospectives
+6 Prefer reliable automated checks when economical
+6 Put local lessons in the narrowest guide
+11 Give rules one home and prune stale advice
+12 Keep history in records and PRs
+14 Restrict delivery edits and hand proposals to retrospectives
+18 Require evidence for behavioural proposals and distinguish policy decisions
+21 Refresh the rule inventory after guidance edits
 
 @docs/operations/delegation-slim.md 054d696b36cd
 3 Brief workers with outcome, context and scope
@@ -601,7 +612,7 @@
 22 Leave the PR open absent merge authority
   follow-ci/own-pr left it open
 
-@docs/operations/run-summary-slim.md 6353376e1221
+@docs/operations/run-summary-slim.md 341e586a6e22
 3 Maintain one account across handoffs and stops
 7 Use the template and link shipped evidence
 8 Distinguish unknowns from zero and avoid double counting
@@ -609,6 +620,7 @@
 11 Publish through retrospective or separate PR
 13 Preserve and locate blocked reports
 15 Base recommendations on comparable evidence
+16 Tag observations and reuse incident keys
 
 @docs/operations/screenshots-slim.md cd2d9a0e69d5
 3 Capture matching journeys before and after

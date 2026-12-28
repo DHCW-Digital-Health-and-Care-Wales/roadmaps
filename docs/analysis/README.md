@@ -47,6 +47,11 @@ A folder beside a UX analysis holds its mock-ups or prototype.
 | [Snapshots and publication](snapshots-and-publication-ux-analysis.md)                  | Reviewing a saved version, publishing the latest or an earlier version and unpublishing in API mode                           |
 | [Drafts and private edits](draft-and-scratch-navigation-cues-ux-analysis.md)           | Comparing card and navigation cues, including when the same roadmap has both kinds of change                                  |
 
+## Agent experiments
+
+[Agent experiments](agent-experiments/README.md) connects delivery observations to
+testable proposals. Use `pnpm experiments` for the current list.
+
 ## Delivery runs
 
 `delivery-runs/` holds one summary per orchestrated delivery run, in the shape of

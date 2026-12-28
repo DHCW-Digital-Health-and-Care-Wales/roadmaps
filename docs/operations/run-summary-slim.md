@@ -13,4 +13,6 @@ if there's no retrospective change. Leave it open for me. If publication is bloc
 save the record and tell me where it is.
 
 Use comparable runs to spot recurring costs and suggest improvements. Explain how
-strong the evidence is before recommending a change to the workflow.
+strong the evidence is before recommending a change to the workflow. Tag relevant
+observations as the template describes. Reuse each item's observation key
+if the summary needs to cite the same incident.

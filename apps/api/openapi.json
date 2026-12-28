@@ -864,6 +864,271 @@
         "title": "IssuedInvitationResponse",
         "type": "object"
       },
+      "ItemAddedResponse": {
+        "description": "The item as the save that added it left it.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SnapshotRoadmapItemResponse"
+          },
+          "kind": {
+            "const": "added",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "item"
+        ],
+        "title": "ItemAddedResponse",
+        "type": "object"
+      },
+      "ItemEditedResponse": {
+        "description": "What a save changed on an item it kept: at least one of these.",
+        "properties": {
+          "kind": {
+            "const": "edited",
+            "title": "Kind",
+            "type": "string"
+          },
+          "organisations": {
+            "$ref": "#/components/schemas/ItemOrganisationsChangeResponse"
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemPlacementChangeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "$ref": "#/components/schemas/ItemTagsChangeResponse"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/ItemTextChangeResponse"
+            },
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "texts",
+          "placement",
+          "tags",
+          "organisations"
+        ],
+        "title": "ItemEditedResponse",
+        "type": "object"
+      },
+      "ItemHistoryResponse": {
+        "description": "The saves that changed an item, newest first, a page at a time.",
+        "properties": {
+          "nextBeforeRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbeforerevision"
+          },
+          "saves": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSaveResponse"
+            },
+            "title": "Saves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "saves",
+          "nextBeforeRevision"
+        ],
+        "title": "ItemHistoryResponse",
+        "type": "object"
+      },
+      "ItemOrganisationsChangeResponse": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "ItemOrganisationsChangeResponse",
+        "type": "object"
+      },
+      "ItemPlacementChangeResponse": {
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "before": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "ItemPlacementChangeResponse",
+        "type": "object"
+      },
+      "ItemRemovedResponse": {
+        "description": "The item as it was just before the save that removed it.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SnapshotRoadmapItemResponse"
+          },
+          "kind": {
+            "const": "removed",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "item"
+        ],
+        "title": "ItemRemovedResponse",
+        "type": "object"
+      },
+      "ItemSaveResponse": {
+        "description": "A save that changed the item: its saved version, as `GET …/snapshots` has it, and how.",
+        "properties": {
+          "change": {
+            "discriminator": {
+              "mapping": {
+                "added": "#/components/schemas/ItemAddedResponse",
+                "edited": "#/components/schemas/ItemEditedResponse",
+                "removed": "#/components/schemas/ItemRemovedResponse"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ItemAddedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/ItemRemovedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/ItemEditedResponse"
+              }
+            ],
+            "title": "Change"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/RoadmapSnapshotResponse"
+          }
+        },
+        "required": [
+          "snapshot",
+          "change"
+        ],
+        "title": "ItemSaveResponse",
+        "type": "object"
+      },
+      "ItemTagsChangeResponse": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapTagResponse"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapTagResponse"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "ItemTagsChangeResponse",
+        "type": "object"
+      },
+      "ItemTextChangeResponse": {
+        "description": "One language of a text, before and after the save; `null` where it had none.\n\n`hadWelsh` is whether the text had Welsh before or after the save.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "$ref": "#/components/schemas/ItemTextField"
+          },
+          "hadWelsh": {
+            "title": "Hadwelsh",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/TextLanguage"
+          }
+        },
+        "required": [
+          "field",
+          "language",
+          "before",
+          "after",
+          "hadWelsh"
+        ],
+        "title": "ItemTextChangeResponse",
+        "type": "object"
+      },
+      "ItemTextField": {
+        "enum": [
+          "title",
+          "description",
+          "expectedOutcome",
+          "phase",
+          "details"
+        ],
+        "type": "string"
+      },
       "LatestSnapshotResponse": {
         "description": "The roadmap's latest saved snapshot (STY-222, STY-184 D2).",
         "properties": {
@@ -4526,6 +4791,13 @@
         "title": "TagsResponse",
         "type": "object"
       },
+      "TextLanguage": {
+        "enum": [
+          "en",
+          "cy"
+        ],
+        "type": "string"
+      },
       "UnpublishRoadmapRequest": {
         "additionalProperties": false,
         "description": "Optional note when ending the roadmap's active publication (STY-185 D4).\n\nRequires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change\nset when it commits, or dropped when the roadmap is already unpublished.",
@@ -6354,6 +6626,95 @@
           }
         },
         "summary": "List Roadmap Items"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items/{itemId}/history": {
+      "get": {
+        "description": "Pages the saves that changed one item of a roadmap, newest first (STY-281).\n\nA save that left the item alone, or changed only its place in the order of its horizon\nor section, is not among them, and none gives that place as a change. Tags and\norganisations have today's names. An item removed since still has its history. An item\nnever on the roadmap answers `404`, as does a retired roadmap to all but who may edit\nit, before the item is looked up.",
+        "operationId": "list_item_history_api_v1_tenants__tenantSlug__roadmaps__roadmapId__items__itemId__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Itemid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beforerevision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Item History"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish": {

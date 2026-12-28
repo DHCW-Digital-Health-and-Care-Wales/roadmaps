@@ -457,6 +457,148 @@ export type IssuedInvitationResponse = {
 };
 
 /**
+ * ItemAddedResponse
+ *
+ * The item as the save that added it left it.
+ */
+export type ItemAddedResponse = {
+    item: SnapshotRoadmapItemResponse;
+    /**
+     * Kind
+     */
+    kind: 'added';
+};
+
+/**
+ * ItemEditedResponse
+ *
+ * What a save changed on an item it kept: at least one of these.
+ */
+export type ItemEditedResponse = {
+    /**
+     * Kind
+     */
+    kind: 'edited';
+    organisations: ItemOrganisationsChangeResponse;
+    placement: ItemPlacementChangeResponse | null;
+    tags: ItemTagsChangeResponse;
+    /**
+     * Texts
+     */
+    texts: Array<ItemTextChangeResponse>;
+};
+
+/**
+ * ItemHistoryResponse
+ *
+ * The saves that changed an item, newest first, a page at a time.
+ */
+export type ItemHistoryResponse = {
+    /**
+     * Nextbeforerevision
+     */
+    nextBeforeRevision: number | null;
+    /**
+     * Saves
+     */
+    saves: Array<ItemSaveResponse>;
+};
+
+/**
+ * ItemOrganisationsChangeResponse
+ */
+export type ItemOrganisationsChangeResponse = {
+    /**
+     * Added
+     */
+    added: Array<RoadmapOrganisationResponse>;
+    /**
+     * Removed
+     */
+    removed: Array<RoadmapOrganisationResponse>;
+};
+
+/**
+ * ItemPlacementChangeResponse
+ */
+export type ItemPlacementChangeResponse = {
+    after: RoadmapItemPlacement;
+    before: RoadmapItemPlacement;
+};
+
+/**
+ * ItemRemovedResponse
+ *
+ * The item as it was just before the save that removed it.
+ */
+export type ItemRemovedResponse = {
+    item: SnapshotRoadmapItemResponse;
+    /**
+     * Kind
+     */
+    kind: 'removed';
+};
+
+/**
+ * ItemSaveResponse
+ *
+ * A save that changed the item: its saved version, as `GET …/snapshots` has it, and how.
+ */
+export type ItemSaveResponse = {
+    /**
+     * Change
+     */
+    change: ({
+        kind: 'added';
+    } & ItemAddedResponse) | ({
+        kind: 'removed';
+    } & ItemRemovedResponse) | ({
+        kind: 'edited';
+    } & ItemEditedResponse);
+    snapshot: RoadmapSnapshotResponse;
+};
+
+/**
+ * ItemTagsChangeResponse
+ */
+export type ItemTagsChangeResponse = {
+    /**
+     * Added
+     */
+    added: Array<RoadmapTagResponse>;
+    /**
+     * Removed
+     */
+    removed: Array<RoadmapTagResponse>;
+};
+
+/**
+ * ItemTextChangeResponse
+ *
+ * One language of a text, before and after the save; `null` where it had none.
+ *
+ * `hadWelsh` is whether the text had Welsh before or after the save.
+ */
+export type ItemTextChangeResponse = {
+    /**
+     * After
+     */
+    after: string | null;
+    /**
+     * Before
+     */
+    before: string | null;
+    field: ItemTextField;
+    /**
+     * Hadwelsh
+     */
+    hadWelsh: boolean;
+    language: TextLanguage;
+};
+
+export type ItemTextField = 'title' | 'description' | 'expectedOutcome' | 'phase' | 'details';
+
+/**
  * LatestSnapshotResponse
  *
  * The roadmap's latest saved snapshot (STY-222, STY-184 D2).
@@ -2257,6 +2399,8 @@ export type TagsResponse = {
     tags: Array<RoadmapTagResponse>;
 };
 
+export type TextLanguage = 'en' | 'cy';
+
 /**
  * UnpublishRoadmapRequest
  *
@@ -3367,6 +3511,50 @@ export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetRespo
 };
 
 export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses[keyof ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses];
+
+export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+        /**
+         * Itemid
+         */
+        itemId: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Beforerevision
+         */
+        beforeRevision?: number | null;
+    };
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items/{itemId}/history';
+};
+
+export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetError = ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetErrors[keyof ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetErrors];
+
+export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemHistoryResponse;
+};
+
+export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponse = ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponses[keyof ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponses];
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData = {
     body: PublishRoadmapRequest;

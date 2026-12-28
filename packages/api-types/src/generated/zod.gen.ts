@@ -214,6 +214,14 @@ export const zIssuedInvitationResponse = z.object({
     token: z.nullable(z.string())
 });
 
+export const zItemTextField = z.enum([
+    'title',
+    'description',
+    'expectedOutcome',
+    'phase',
+    'details'
+]);
+
 /**
  * LatestSnapshotResponse
  *
@@ -649,6 +657,14 @@ export const zRoadmapItemPlacement = z.enum([
 ]);
 
 /**
+ * ItemPlacementChangeResponse
+ */
+export const zItemPlacementChangeResponse = z.object({
+    after: zRoadmapItemPlacement,
+    before: zRoadmapItemPlacement
+});
+
+/**
  * RoadmapOrganisationResponse
  */
 export const zRoadmapOrganisationResponse = z.object({
@@ -658,6 +674,14 @@ export const zRoadmapOrganisationResponse = z.object({
     national: z.boolean(),
     retiredAt: z.nullable(z.iso.datetime()),
     shortName: zLocalisedTextResponse
+});
+
+/**
+ * ItemOrganisationsChangeResponse
+ */
+export const zItemOrganisationsChangeResponse = z.object({
+    added: z.array(zRoadmapOrganisationResponse),
+    removed: z.array(zRoadmapOrganisationResponse)
 });
 
 /**
@@ -736,6 +760,14 @@ export const zRoadmapScratchResponse = z.object({
 export const zRoadmapTagResponse = z.object({
     id: z.uuid(),
     name: zLocalisedTextResponse
+});
+
+/**
+ * ItemTagsChangeResponse
+ */
+export const zItemTagsChangeResponse = z.object({
+    added: z.array(zRoadmapTagResponse),
+    removed: z.array(zRoadmapTagResponse)
 });
 
 /**
@@ -1390,6 +1422,26 @@ export const zSnapshotRoadmapItemResponse = z.object({
 });
 
 /**
+ * ItemAddedResponse
+ *
+ * The item as the save that added it left it.
+ */
+export const zItemAddedResponse = z.object({
+    item: zSnapshotRoadmapItemResponse,
+    kind: z.literal('added')
+});
+
+/**
+ * ItemRemovedResponse
+ *
+ * The item as it was just before the save that removed it.
+ */
+export const zItemRemovedResponse = z.object({
+    item: zSnapshotRoadmapItemResponse,
+    kind: z.literal('removed')
+});
+
+/**
  * SnapshotRoadmapResponse
  *
  * Saved roadmap fields in a single-snapshot preview (omitting `retired_at`; STY-184 D8).
@@ -1508,6 +1560,60 @@ export const zPutRoadmapScratchRequest = z.object({
  */
 export const zTagsResponse = z.object({
     tags: z.array(zRoadmapTagResponse)
+});
+
+export const zTextLanguage = z.enum(['en', 'cy']);
+
+/**
+ * ItemTextChangeResponse
+ *
+ * One language of a text, before and after the save; `null` where it had none.
+ *
+ * `hadWelsh` is whether the text had Welsh before or after the save.
+ */
+export const zItemTextChangeResponse = z.object({
+    after: z.nullable(z.string()),
+    before: z.nullable(z.string()),
+    field: zItemTextField,
+    hadWelsh: z.boolean(),
+    language: zTextLanguage
+});
+
+/**
+ * ItemEditedResponse
+ *
+ * What a save changed on an item it kept: at least one of these.
+ */
+export const zItemEditedResponse = z.object({
+    kind: z.literal('edited'),
+    organisations: zItemOrganisationsChangeResponse,
+    placement: z.nullable(zItemPlacementChangeResponse),
+    tags: zItemTagsChangeResponse,
+    texts: z.array(zItemTextChangeResponse)
+});
+
+/**
+ * ItemSaveResponse
+ *
+ * A save that changed the item: its saved version, as `GET …/snapshots` has it, and how.
+ */
+export const zItemSaveResponse = z.object({
+    change: z.discriminatedUnion('kind', [
+        zItemAddedResponse,
+        zItemRemovedResponse,
+        zItemEditedResponse
+    ]),
+    snapshot: zRoadmapSnapshotResponse
+});
+
+/**
+ * ItemHistoryResponse
+ *
+ * The saves that changed an item, newest first, a page at a time.
+ */
+export const zItemHistoryResponse = z.object({
+    nextBeforeRevision: z.nullable(z.int()),
+    saves: z.array(zItemSaveResponse)
 });
 
 /**
@@ -1948,6 +2054,22 @@ export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetPat
  * Successful Response
  */
 export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = zRoadmapItemsResponse;
+
+export const zListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid(),
+    itemId: z.uuid()
+});
+
+export const zListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetQuery = z.object({
+    limit: z._default(z.optional(z.int().check(z.gte(1), z.lte(100))), 50),
+    beforeRevision: z.nullish(z.int().check(z.gte(1), z.lte(9007199254740991)))
+});
+
+/**
+ * Successful Response
+ */
+export const zListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponse = zItemHistoryResponse;
 
 export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostBody = zPublishRoadmapRequest;
 

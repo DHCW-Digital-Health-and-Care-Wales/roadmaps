@@ -25,3 +25,7 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   steps, the count and the header that pins early in `STY-287`'s.
 - **In a browser test, scroll only once the page is still.** Chromium ignores a wheel turned
   during a glide.
+- **An item's history from the API is described in `STY-281`**, _Contract for dependents_: its
+  route, pages and changes, and the parts to reuse for the product details'.
+- **Time a history read on an item with 1,000 saves**: a query for each change is quick on a
+  test's few rows and takes seconds there.

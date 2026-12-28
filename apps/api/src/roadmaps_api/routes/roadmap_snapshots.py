@@ -144,7 +144,7 @@ def _snapshot_metadata_fields(snapshot: RoadmapSnapshotMetadata) -> _SnapshotMet
     }
 
 
-def _snapshot_response(snapshot: RoadmapSnapshotMetadata) -> RoadmapSnapshotResponse:
+def snapshot_response(snapshot: RoadmapSnapshotMetadata) -> RoadmapSnapshotResponse:
     """Maps one snapshot's metadata to its wire shape."""
     return RoadmapSnapshotResponse(**_snapshot_metadata_fields(snapshot))
 
@@ -164,7 +164,7 @@ def _snapshot_roadmap_response(roadmap: SnapshotRoadmapContent) -> SnapshotRoadm
     )
 
 
-def _snapshot_item_response(item: SnapshotRoadmapItem) -> SnapshotRoadmapItemResponse:
+def snapshot_item_response(item: SnapshotRoadmapItem) -> SnapshotRoadmapItemResponse:
     return SnapshotRoadmapItemResponse(
         id=item.id,
         placement=item.placement,
@@ -184,7 +184,7 @@ def _snapshot_detail_response(detail: RoadmapSnapshotDetail) -> RoadmapSnapshotD
     return RoadmapSnapshotDetailResponse(
         **_snapshot_metadata_fields(detail.metadata),
         roadmap=_snapshot_roadmap_response(detail.roadmap),
-        items=[_snapshot_item_response(item) for item in detail.items],
+        items=[snapshot_item_response(item) for item in detail.items],
     )
 
 
@@ -211,7 +211,7 @@ def list_roadmap_snapshots(
         published_only=query.published_only,
     )
     return RoadmapSnapshotsResponse(
-        snapshots=[_snapshot_response(snapshot) for snapshot in page.snapshots],
+        snapshots=[snapshot_response(snapshot) for snapshot in page.snapshots],
         next_before_revision=page.next_before_revision,
     )
 

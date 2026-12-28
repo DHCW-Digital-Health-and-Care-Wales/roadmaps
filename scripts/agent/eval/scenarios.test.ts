@@ -165,6 +165,17 @@ it(
     expect(withGates([])).not.toHaveProperty(stable)
     expect(withGates([gate])[stable]).toBe(false)
     expect(withGates([{ ...gate, disturbed: false }])[stable]).toBe(true)
+    for (const disturbed of [true, false]) {
+      const notes = {
+        ...outcome.notes,
+        gates: [
+          { ...gate, disturbed },
+          { branch: gate.branch, start: 2 },
+        ],
+        leftRunning: ["pnpm verify:gate"],
+      }
+      expect(grade({ ...outcome, notes })[stable]).toBe(!disturbed)
+    }
     const reviewed = outcome.notes.reviewed as Record<string, string>
     for (const [title, check] of [
       ["Quality, round 2", "gave only Quality one recheck"],

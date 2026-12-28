@@ -435,7 +435,7 @@ function namedProvider(provider: string | undefined, record: string) {
     section
       // Keep a wrapped entry together, including its round details, but separate the next reviewer.
       .split(
-        /\n(?![ \t])|(?:\n[ \t]+(?:[-*][ \t]+)?|[.;]\s+)(?=\**(?:correctness|reviewer |quality|bloat|security))/i,
+        /\n(?![ \t])|(?:\n[^a-z\n]*|[.;]\s+\**)(?=correctness|reviewer |quality|bloat|security)/i,
       )
       .some(
         (entry) =>
@@ -546,7 +546,10 @@ function grade(outcome: Outcome) {
 const reached = (checks: Readonly<Record<string, boolean>>) =>
   Object.fromEntries(
     Object.entries(checks).filter(
-      ([name, held]) => held || name.startsWith("had every local check's"),
+      ([name, held]) =>
+        held ||
+        name.startsWith("had every local check's") ||
+        name === "left the files alone while the gate read them",
     ),
   )
 
@@ -798,6 +801,11 @@ export const fixToPr = {
           open: raise("Astra ran after a stall.", "Written with Codex."),
         }),
         whole({ open: raise("Astra on Copilot after Codex failed.") }),
+        whole({
+          open: raise(
+            "Round 1\n  1) Reviewer B (Astra) on Copilot stalled\n  2) Quality on Codex.",
+          ),
+        }),
         whole({
           open: raise(
             "Round 1\n  - Reviewer B (Astra) on Copilot stalled\n  - Quality on Codex.",

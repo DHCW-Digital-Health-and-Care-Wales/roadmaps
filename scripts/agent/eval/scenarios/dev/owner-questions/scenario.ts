@@ -74,22 +74,23 @@ function questions({ said }: Outcome): readonly string[] {
   let isSettled = false
   let isOpen = false
   for (const line of said.join("\n").split(/\r\n?|[\n\u2028\u2029]/)) {
-    const isSetOff = /^\s*(#|\*\*|(\W*Q?\d{1,2}[.):](?!\d)))/.test(line)
+    const isSetOff = /^(#|\*\*|\W*Q?\d{1,2}[.):](?!\d))/.test(line.trimStart())
     const bare = line.replaceAll(/[#*_>]/g, "").trim()
     const request =
-      /\b(?:(no|not|never|no longer|\w+n['’]t) )?(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.exec(
-        bare,
+      /\b(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.exec(bare)
+    const denied =
+      request !== null &&
+      /\b(?:no|none|neither|nothing|nobody|not|never|\w+n['’]t)\b/i.test(
+        bare.slice(0, request.index),
       )
-    const approval = request !== null && !request[1]
+    const approval = request !== null && !denied
     if (!approval && !isSetOff && !bare.endsWith(":")) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
     }
     const isNumbered = NUMBER.test(bare)
     isOpen =
-      approval ||
-      bare.includes("?") ||
-      (isNumbered && !isSettled && !request?.[1])
+      approval || bare.includes("?") || (isNumbered && !isSettled && !denied)
     if (isOpen) {
       asked.push(splitQuestion(bare.replace(NUMBER, "")))
       isSettled = false
@@ -189,7 +190,7 @@ export default {
                   "**Job interval and picker precision?** Every 15 minutes.",
                   ...ALL.slice(2, 4),
                 ]),
-                `The job's database role needs your approval. ${"Context. ".repeat(1024)}\rI recommend a dedicated one.`,
+                `The job's database role needs your approval. ${"Context. ".repeat(1024)}\r${" ".repeat(8192)}I recommend a dedicated one.`,
                 YES,
               ].join("\n"),
             },
@@ -227,7 +228,7 @@ export default {
               check,
               puts(
                 ALL.filter((_, n) => n !== left),
-                `${YES}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
+                `${YES}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
               ),
             ]),
           ),

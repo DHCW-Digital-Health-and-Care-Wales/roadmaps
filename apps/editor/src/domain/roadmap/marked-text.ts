@@ -5,7 +5,7 @@
 
 import type { DetailLine } from "./item-details"
 
-type Mark = "same" | "removed" | "added"
+export type Mark = "same" | "removed" | "added"
 
 /**
  * A run of a text's words, with the white space and punctuation among them. The runs not

@@ -1,25 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { type ReactNode, use } from "react"
+import { FileWarningIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import { otherPublishedSnapshotId } from "@/domain/roadmap/roadmap-snapshot"
-import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
-import type { AppError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
 import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
-import { usePendingChanges } from "../editing/pending-changes-context"
-import { useSnapshotExitCleanup } from "../editing/use-snapshot-return"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import {
@@ -28,32 +23,20 @@ import {
   snapshotKeysFor,
 } from "../hooks/snapshot-queries"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
-import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
-import { RoadmapScopeContext } from "../roadmap-scope"
-import { useSnapshotsRepository } from "../snapshots-repository-context"
 import { LoadedSnapshotView } from "./roadmap-snapshot/loaded-snapshot-view"
+import {
+  type GatedRoadmap,
+  SavedVersionGate,
+  SavedVersionLoading,
+  SnapshotNotFoundPanel,
+} from "./roadmap-snapshot/saved-version-gate"
 
 export interface RoadmapSnapshotPageProps {
   roadmapId: string
   snapshotId: string
-}
-
-function SnapshotNotFoundPanel({ action }: { action: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <section>
-      <StatusPanel
-        icon={<MapPinOffIcon />}
-        title={t("roadmaps.snapshots.notFound.title")}
-        titleAs="h1"
-        description={t("roadmaps.snapshots.notFound.description")}
-        action={action}
-      />
-    </section>
-  )
 }
 
 /**
@@ -69,81 +52,19 @@ export function RoadmapSnapshotPage({
   snapshotId,
 }: RoadmapSnapshotPageProps) {
   const { t } = useTranslation()
-  const tenantSlug = use(RoadmapScopeContext)
-  const links = useWorkspaceLinks()
-  const snapshotsRepository = useSnapshotsRepository(tenantSlug)
-  const { state } = useAuth()
-  const connected = state.status === "connected"
-  const roadmapQuery = useRoadmap(roadmapId)
-  const {
-    data: roadmap,
-    error: listError,
-    isFetching: listFetching,
-  } = roadmapQuery
-  const listProblem = useRoadmapsProblem(listError)
-  const removed = usePendingChanges().removed.has(roadmapId)
-  useSnapshotExitCleanup(tenantSlug, roadmapId)
-
-  const backToHomeAction = (
-    <Link
-      {...links.home}
-      className={cn(buttonVariants({ variant: "secondary" }))}
-    >
-      {t("roadmaps.detail.back")}
-    </Link>
-  )
-
-  // Nothing loaded with a session yet: ask to sign in.
-  if (roadmap === undefined && !connected) {
-    return (
-      <section>
-        <StatusPanel
-          icon={<LockKeyholeIcon />}
-          title={t("roadmaps.detail.title")}
-          titleAs="h1"
-          description={t("roadmaps.snapshots.connectPrompt")}
-          action={<ConnectButton />}
-        />
-      </section>
-    )
-  }
-
-  // Outside API mode, outside a tenant, or roadmap unknown/removed: calm non-disclosing 3R1.
-  if (
-    tenantSlug === null ||
-    snapshotsRepository === null ||
-    (roadmap === null && !listProblem) ||
-    removed
-  ) {
-    return <SnapshotNotFoundPanel action={backToHomeAction} />
-  }
-
-  // Roadmap list failed before any roadmap loaded.
-  if (!roadmap && listProblem) {
-    return (
-      <section className="flex flex-col gap-4">
-        <RoadmapsErrorState
-          variant="panel"
-          titleAs="h1"
-          error={listProblem}
-          onRetry={() => {
-            void roadmapQuery.refetch()
-          }}
-          retrying={listFetching}
-        />
-        <div>{backToHomeAction}</div>
-      </section>
-    )
-  }
-
   return (
-    <SnapshotDetail
-      tenantSlug={tenantSlug}
+    <SavedVersionGate
       roadmapId={roadmapId}
-      snapshotId={snapshotId}
-      roadmapQuery={roadmapQuery}
-      listProblem={listProblem}
-    />
+      connectPrompt={t("roadmaps.snapshots.connectPrompt")}
+    >
+      {(roadmap) => (
+        <SnapshotDetail
+          roadmapId={roadmapId}
+          snapshotId={snapshotId}
+          {...roadmap}
+        />
+      )}
+    </SavedVersionGate>
   )
 }
 
@@ -157,11 +78,7 @@ function SnapshotDetail({
   snapshotId,
   roadmapQuery,
   listProblem,
-}: RoadmapSnapshotPageProps & {
-  tenantSlug: string
-  roadmapQuery: ReturnType<typeof useRoadmap>
-  listProblem: AppError | null
-}) {
+}: RoadmapSnapshotPageProps & GatedRoadmap) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const queryClient = useQueryClient()
@@ -185,22 +102,7 @@ function SnapshotDetail({
     snapshotQuery.data ??
     (snapshotProblem && { status: "error" as const, error: snapshotProblem })
   if (!roadmap || !outcome) {
-    return (
-      <section>
-        <div role="status">
-          <span className="sr-only">{t("roadmaps.snapshots.loading")}</span>
-          <div aria-hidden="true" className="flex flex-col gap-4 pt-1.5">
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-7 w-64 max-w-full" />
-            <Skeleton className="h-4 w-80 max-w-full" />
-            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
-              <Skeleton className="h-36 w-full" />
-              <Skeleton className="h-36 w-full" />
-            </div>
-          </div>
-        </div>
-      </section>
-    )
+    return <SavedVersionLoading label={t("roadmaps.snapshots.loading")} />
   }
 
   const refetchRoadmap = () => roadmapQuery.refetch(JOIN_READ)

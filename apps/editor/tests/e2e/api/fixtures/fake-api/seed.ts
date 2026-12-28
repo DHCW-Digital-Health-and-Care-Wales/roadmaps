@@ -496,3 +496,47 @@ export const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
     },
   }),
 ]
+
+/**
+ * What the public sees of the NHS Wales App while `FakeApi.draftAhead` is active, so a
+ * comparison has each kind of change to an item but a new order (STY-278): one edited, one
+ * moved, one the draft removed and one it added, beside three the same.
+ */
+export const NHS_WALES_APP_PUBLISHED_ITEMS: readonly RoadmapItemResponse[] = [
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000103",
+    placement: "now",
+    position: 2,
+    title: { en: "Message your practice", cy: "Anfon neges at eich practis" },
+    description: {
+      en: "Send a question without phoning.",
+      cy: "Anfon cwestiwn heb ffonio.",
+    },
+  }),
+  ...NHS_WALES_APP_ITEMS.flatMap((current): RoadmapItemResponse[] => {
+    switch (current.title.en) {
+      case "Book GP appointments":
+        return [
+          {
+            ...current,
+            description: {
+              en: "See the appointments your practice offers online.",
+              cy: "Gweld yr apwyntiadau y mae eich practis yn eu cynnig ar-lein.",
+            },
+            details: {
+              en: "Choose a time that suits you\n- See free appointments at your practice",
+              cy: "Dewiswch amser sy'n addas i chi\n- Gweld apwyntiadau rhydd yn eich practis",
+            },
+            tags: [ACCESSIBILITY, PATIENT_SAFETY],
+            organisationIds: [CARDIFF_AND_VALE],
+          },
+        ]
+      case "Proxy access for carers":
+        return [{ ...current, placement: "later" }]
+      case "Share data from wearable devices":
+        return []
+      default:
+        return [current]
+    }
+  }),
+]

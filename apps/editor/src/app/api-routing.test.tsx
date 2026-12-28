@@ -63,6 +63,10 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
       "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
       "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
     ],
+    [
+      "/dhcw/roadmaps/producta/compare/019b0000-0000-7000-8000-000000001002/019b0000-0000-7000-8000-000000001001",
+      "/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId",
+    ],
     ["/invitations/accept", "/invitations/accept"],
   ])(
     "matches %s to %s: a page of its own beats a tenant (D15)",
@@ -711,14 +715,24 @@ describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
     expect(invitationToken.read()).toBeNull()
   })
 
-  it("redirects a signed-out visitor on a snapshot link to sign-in with returnTo preserving the snapshot path and stripping query params (STY-188 D5, STY-229 S8)", async () => {
-    const snapPath =
-      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001"
-    const { location } = await renderApi(`${snapPath}?from=meeting`, {
-      status: "ready",
-    })
+  it.each([
+    [
+      "a snapshot link (STY-188 D5, STY-229 S8)",
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
+    ],
+    [
+      "a comparison link, both its versions kept (STY-278 S7)",
+      "/dhcw/roadmaps/producta/compare/019b0000-0000-7000-8000-000000001002/019b0000-0000-7000-8000-000000001001",
+    ],
+  ])(
+    "redirects a signed-out visitor on %s to sign-in with returnTo preserving the path and stripping query params",
+    async (_, savedPath) => {
+      const { location } = await renderApi(`${savedPath}?from=meeting`, {
+        status: "ready",
+      })
 
-    expect(location().pathname).toBe("/sign-in")
-    expect(location().search).toEqual({ returnTo: snapPath })
-  })
+      expect(location().pathname).toBe("/sign-in")
+      expect(location().search).toEqual({ returnTo: savedPath })
+    },
+  )
 })

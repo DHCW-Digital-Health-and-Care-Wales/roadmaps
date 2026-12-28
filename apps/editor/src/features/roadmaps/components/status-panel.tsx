@@ -13,7 +13,7 @@ export interface StatusPanelProps {
   icon?: ReactNode
   title: string
   /** The title's heading level: `h1` when the panel is the whole page. */
-  titleAs?: "h1" | "h2" | undefined
+  titleAs?: "h1" | "h2" | "h3" | undefined
   description: string
   /** Buttons or links, e.g. Retry. */
   action?: ReactNode

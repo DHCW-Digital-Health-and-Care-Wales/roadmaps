@@ -27,6 +27,7 @@ export type LoadSubject =
   | "roadmaps"
   | "items"
   | "snapshot"
+  | "comparison"
   | "snapshotHistory"
   | "snapshotHistoryMore"
   | "families"

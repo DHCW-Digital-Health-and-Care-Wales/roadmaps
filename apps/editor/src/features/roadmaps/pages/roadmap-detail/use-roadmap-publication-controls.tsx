@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { buttonVariants } from "@/components/ui/button"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { cn } from "@/lib/utils"
 
 import { SnapshotsButton } from "../../components/snapshots-button"
@@ -29,7 +29,7 @@ interface RoadmapPublicationControlsOptions {
 /**
  * Coordinates `RoadmapView`'s publication and version-history controls: derives
  * `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
- * (`View published version`, `Publish latest`, `History`), owns their snapshot-return
+ * (`See what's changed`, `View published version`, `Publish latest`, `History`), owns their snapshot-return
  * focus refs (`useDraftSnapshotReturn`), and exposes `historyPanel` and
  * `selectHistorySnapshot` from which `RoadmapView` renders the page-body
  * `SnapshotHistoryPanel`.
@@ -55,12 +55,14 @@ export function useRoadmapPublicationControls({
   )
 
   const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
+  const seeChangesLinkRef = useRef<HTMLAnchorElement>(null)
   const publishRoadmapButtonRef = useRef<HTMLButtonElement>(null)
   const publishLatestLinkRef = useRef<HTMLAnchorElement>(null)
   const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
 
   const {
     recordTriggerVisit,
+    recordSeeChangesVisit,
     recordHistoryVisit,
     recordPublishRoadmapVisit,
     recordPublishLatestVisit,
@@ -69,6 +71,7 @@ export function useRoadmapPublicationControls({
     roadmapId: roadmap.id,
     contentReady,
     triggerRef: viewPublishedLinkRef,
+    seeChangesTriggerRef: seeChangesLinkRef,
     snapshotsTriggerRef: snapshotsButtonRef,
     publishRoadmapTriggerRef: publishRoadmapButtonRef,
     publishLatestTriggerRef: publishLatestLinkRef,
@@ -106,17 +109,35 @@ export function useRoadmapPublicationControls({
   const activePublication = roadmap.draftStatus?.publication ?? null
   const publicationActions =
     tenantSlug !== null && activePublication !== null ? (
-      <Link
-        ref={viewPublishedLinkRef}
-        {...tenantLinks(tenantSlug).snapshot(
-          roadmap.id,
-          activePublication.snapshotId,
-        )}
-        onClick={recordTriggerVisit}
-        className={cn(actionLinkClasses, "hover:text-link-hover")}
-      >
-        {t("roadmaps.draftStatus.viewPublished")}
-      </Link>
+      <>
+        {/* What the public sees against the latest draft, never private edits (STY-278 S11). */}
+        {publicationState(roadmap)?.kind === "draft-ahead" &&
+          latestSnapshotId !== undefined && (
+            <Link
+              ref={seeChangesLinkRef}
+              {...tenantLinks(tenantSlug).comparison(
+                roadmap.id,
+                latestSnapshotId,
+                activePublication.snapshotId,
+              )}
+              onClick={recordSeeChangesVisit}
+              className={cn(actionLinkClasses, "hover:text-link-hover")}
+            >
+              {t("roadmaps.draftStatus.seeChanges")}
+            </Link>
+          )}
+        <Link
+          ref={viewPublishedLinkRef}
+          {...tenantLinks(tenantSlug).snapshot(
+            roadmap.id,
+            activePublication.snapshotId,
+          )}
+          onClick={recordTriggerVisit}
+          className={cn(actionLinkClasses, "hover:text-link-hover")}
+        >
+          {t("roadmaps.draftStatus.viewPublished")}
+        </Link>
+      </>
     ) : undefined
 
   const publishLatestAction =

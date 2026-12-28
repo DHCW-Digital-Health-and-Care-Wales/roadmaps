@@ -15,20 +15,25 @@ type AppRouter = ReturnType<typeof useRouter>
 type AppRouteId = RouteIds<RegisteredRouter["routeTree"]>
 
 const DRAFT_ROUTE_ID = "/$tenantSlug/roadmaps/$roadmapId" satisfies AppRouteId
-const SNAPSHOT_ROUTE_ID =
-  "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId" satisfies AppRouteId
+/** The pages of a roadmap's saved versions, one at a time or two compared (STY-278). */
+const SAVED_VERSION_ROUTE_IDS = [
+  "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
+  "/$tenantSlug/roadmaps/$roadmapId_/compare/$snapshotId/$otherSnapshotId",
+] satisfies AppRouteId[]
 
 function matchesDestination(
   router: AppRouter,
-  routeId: typeof DRAFT_ROUTE_ID | typeof SNAPSHOT_ROUTE_ID,
+  routeIds: readonly AppRouteId[],
   tenantSlug: string,
   roadmapId: string,
 ): boolean {
   return router.state.matches.some(
-    (match) =>
-      match.routeId === routeId &&
-      match.params.tenantSlug === tenantSlug &&
-      match.params.roadmapId === roadmapId,
+    ({ routeId, params }) =>
+      routeIds.includes(routeId) &&
+      "tenantSlug" in params &&
+      "roadmapId" in params &&
+      params.tenantSlug === tenantSlug &&
+      params.roadmapId === roadmapId,
   )
 }
 
@@ -37,9 +42,11 @@ function isOnRoadmapRoute(
   tenantSlug: string,
   roadmapId: string,
 ): boolean {
-  return (
-    matchesDestination(router, DRAFT_ROUTE_ID, tenantSlug, roadmapId) ||
-    matchesDestination(router, SNAPSHOT_ROUTE_ID, tenantSlug, roadmapId)
+  return matchesDestination(
+    router,
+    [DRAFT_ROUTE_ID, ...SAVED_VERSION_ROUTE_IDS],
+    tenantSlug,
+    roadmapId,
   )
 }
 
@@ -49,6 +56,8 @@ export interface DraftSnapshotReturnOptions {
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
+  readonly seeChangesTriggerRef?:
+    RefObject<HTMLAnchorElement | null> | undefined
   readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly publishRoadmapTriggerRef?:
     RefObject<HTMLButtonElement | null> | undefined
@@ -66,12 +75,12 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
- * - On return, restores keyboard focus to the trigger (**View published version** or
- *   **History** (`STY-251`), or heading if absent/stuck) and restores `scrollY` once the
+ * - On return, restores keyboard focus to the trigger (**View published version**,
+ *   **See what's changed** (`STY-278`) or **History** (`STY-251`), or heading if absent/stuck) and restores `scrollY` once the
  *   draft's items and organisations have rendered (after TanStack Router's `scrollRestoration`
  *   `onRendered` reset, and even if the queries were garbage-collected during a long
  *   snapshot reading).
- * - On leaving the draft for a snapshot of the same roadmap (via click, history panel
+ * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click, history panel
  *   selection, or browser Forward), keeps `saveInputs` and history filter/position and
  *   records return state; on leaving for any other route, clears them so nothing leaks
  *   across unrelated navigations.
@@ -81,6 +90,7 @@ export function useDraftSnapshotReturn({
   roadmapId,
   contentReady,
   triggerRef,
+  seeChangesTriggerRef,
   snapshotsTriggerRef,
   publishRoadmapTriggerRef,
   publishLatestTriggerRef,
@@ -100,6 +110,8 @@ export function useDraftSnapshotReturn({
       switch (returned.focusTarget) {
         case "view-published-version":
           return triggerRef.current
+        case "see-changes":
+          return seeChangesTriggerRef?.current ?? null
         case "snapshots":
           return snapshotsTriggerRef?.current ?? null
         case "publish-roadmap":
@@ -125,6 +137,7 @@ export function useDraftSnapshotReturn({
     publishRoadmapTriggerRef,
     roadmapId,
     saveTriggerRef,
+    seeChangesTriggerRef,
     snapshotsTriggerRef,
     tenantSlug,
     triggerRef,
@@ -160,7 +173,12 @@ export function useDraftSnapshotReturn({
     () => () => {
       if (tenantSlug === null) return
       if (
-        matchesDestination(router, SNAPSHOT_ROUTE_ID, tenantSlug, roadmapId)
+        matchesDestination(
+          router,
+          SAVED_VERSION_ROUTE_IDS,
+          tenantSlug,
+          roadmapId,
+        )
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
@@ -171,7 +189,7 @@ export function useDraftSnapshotReturn({
         return
       }
       // Stay quiet if still on this draft route (e.g. React StrictMode effect re-run).
-      if (matchesDestination(router, DRAFT_ROUTE_ID, tenantSlug, roadmapId)) {
+      if (matchesDestination(router, [DRAFT_ROUTE_ID], tenantSlug, roadmapId)) {
         return
       }
       draftSession.forgetRoadmap(tenantSlug, roadmapId)
@@ -193,6 +211,11 @@ export function useDraftSnapshotReturn({
     saveTarget("view-published-version")
   }
 
+  const recordSeeChangesVisit = (event: MouseEvent) => {
+    if (event.defaultPrevented || !isPlainClick(event)) return
+    saveTarget("see-changes")
+  }
+
   const recordHistoryVisit = () => {
     saveTarget("snapshots")
   }
@@ -211,6 +234,7 @@ export function useDraftSnapshotReturn({
 
   return {
     recordTriggerVisit,
+    recordSeeChangesVisit,
     recordHistoryVisit,
     recordPublishRoadmapVisit,
     recordPublishLatestVisit,

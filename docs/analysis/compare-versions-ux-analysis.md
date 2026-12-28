@@ -293,6 +293,7 @@ redrawn, so it differs from the stories in these places:
 | Cards only                                                            | **Compact** has **History** at the end of each row of a saved version (STY-282)                                               |
 | English only                                                          | In Welsh, an edit to an English text is marked "(Saesneg)" only where that text has Welsh too (EPC-032, _Words_)              |
 | A short word between two changed ones is marked as removed and added  | A word that stays the same is never marked, which was the agent's choice (STY-285)                                            |
+| What is the same in the product details is counted in "details"       | It is counted in "fields", as in an item (STY-278)                                                                            |
 | A removed item is at the foot of its horizon or section               | It sits where it was (STY-278), after the item it followed, which was the agent's choice (STY-285)                            |
 
 They also chose to build item history before **Before and after**, and to remember which of

@@ -1121,6 +1121,8 @@ export const en = {
         "You're viewing the latest shared draft and your private edits. The public site shows the version currently published.",
       /** Draft header and earlier-version link opening the active published snapshot (STY-229 S2). */
       viewPublished: "View published version",
+      /** Draft header (`3A2`) link comparing the published version with the latest draft (STY-278 S11). */
+      seeChanges: "See what's changed",
       /** Draft header (`3A2`) action opening the latest saved snapshot for publication review (STY-218 D2). */
       publishLatest: "Publish latest",
     },
@@ -1214,6 +1216,88 @@ export const en = {
           viewing: "Viewing",
         },
         done: "Done",
+      },
+    },
+    /**
+     * Two saved versions of a roadmap compared, on one page: the older as From, the newer
+     * as To, with changed words marked where they sit (`STY-278`).
+     */
+    comparison: {
+      title: "Compare versions",
+      /** Expanded accessible name for Copy link, starting with its visible label (WCAG 2.5.3). */
+      copyLinkName: "Copy link to this comparison",
+      connectPrompt: "Sign in to compare these versions.",
+      loading: "Loading the two versions…",
+      expired: "Sign in again to check these two versions.",
+      refreshFailed: "Couldn't refresh the version saved on {{date}}",
+      /** Leaves the comparison for the page it was started from. */
+      stop: "Stop comparing",
+      from: "From",
+      to: "To",
+      /** On a phone, opens who saved the two versions and their notes. */
+      savers: "Who saved them and why",
+      saver: {
+        from: "From: {{author}}",
+        to: "To: {{author}}",
+      },
+      noNote: "No note",
+      showSame: "Show what's the same",
+      hideSame: "Hide what's the same",
+      /** The label of a panel that folds away what doesn't differ. */
+      same: {
+        items_one: "{{count, number}} item the same",
+        items_other: "{{count, number}} items the same",
+        fields_one: "{{count, number}} field the same",
+        fields_other: "{{count, number}} fields the same",
+        productDetails: "Product details the same",
+      },
+      /** An item's label, beside "Removed", "Moved from Next" and "Order changed". */
+      added: "Added",
+      edited: "Edited",
+      /** Heard around marked words by a screen reader; the last two stand for white space. */
+      marks: {
+        removed: "removed:",
+        added: "added:",
+        end: "end of change",
+        lineBreak: "line break",
+        space: "space",
+      },
+      /** A changed field's name, with its language where the text has both. */
+      fields: {
+        title: {
+          item: "Title",
+          product: "Product name",
+        },
+        statusLabel: "Status",
+        in: {
+          en: "{{field}} (English)",
+          cy: "{{field}} (Welsh)",
+        },
+      },
+      identical: {
+        title: "These two versions are the same",
+        description: "Both hold the same roadmap items and product details.",
+      },
+      /** When nothing differs but Last updated, which one of the versions may not have. */
+      onlyDate: {
+        changed:
+          "Only the date the roadmap was last updated has changed, from {{from}} to {{to}}.",
+        added:
+          "Only the date the roadmap was last updated has been added: {{to}}.",
+        removed:
+          "Only the date the roadmap was last updated has been removed: {{from}}.",
+      },
+      /** In place of a comparison, when a version couldn't be read. */
+      failure: {
+        one: "One of these versions couldn't be opened, so they can't be compared.",
+        both: "Neither of these versions could be opened, so they can't be compared.",
+        /** Heads what is said of a version: which it is and when it was saved, if known. */
+        dated: "{{name}}, {{date}}",
+        place: {
+          first: "First version in this link",
+          second: "Second version in this link",
+        },
+        open: "Open the version saved on {{date}}",
       },
     },
     /**

@@ -58,13 +58,15 @@ export interface RoadmapsErrorStateProps {
    * whose own heading is smaller than a heading's title would be (STY-170 D22). An
    * `alert`'s title is never a heading.
    */
-  titleAs?: "h1" | "h2" | "div" | undefined
+  titleAs?: "h1" | "h2" | "h3" | "div" | undefined
   /**
    * What couldn't be read: the roadmap list (the default), one roadmap's items, the
    * roadmaps with the family and category lists, a tenant's members, the assigned leads
    * of a roadmap or of the roadmap list's cards, or the reader's assigned roadmaps.
    */
   subject?: LoadSubject
+  /** In place of the subject's own title, where several of a kind are on one page. */
+  title?: string | undefined
 }
 
 const titleKeys = {
@@ -77,6 +79,11 @@ const titleKeys = {
     alert: "roadmaps.items.refreshFailed",
   },
   snapshot: {
+    panel: "roadmaps.snapshots.loadFailed",
+    alert: "roadmaps.snapshots.refreshFailed",
+  },
+  // Two saved versions: each one's own failure has the title and subject of a snapshot.
+  comparison: {
     panel: "roadmaps.snapshots.loadFailed",
     alert: "roadmaps.snapshots.refreshFailed",
   },
@@ -125,6 +132,7 @@ export function RoadmapsErrorState({
   retrying,
   titleAs,
   subject = "roadmaps",
+  title,
 }: RoadmapsErrorStateProps) {
   const { t } = useTranslation()
   const titleElement = variant === "panel" ? (titleAs ?? "h2") : "div"
@@ -166,7 +174,7 @@ export function RoadmapsErrorState({
       <Icon aria-hidden="true" />
       <AlertContent>
         <AlertTitle as={titleElement}>
-          {t(titleKeys[subject][variant])}
+          {title ?? t(titleKeys[subject][variant])}
         </AlertTitle>
         <LoadFailureDescription kind={error.kind} subject={subject} />
       </AlertContent>
@@ -222,6 +230,11 @@ function ExpiredDescription({ subject }: { subject: LoadSubject }) {
   if (subject === "snapshot") {
     return (
       <AlertDescription>{t("roadmaps.snapshots.expired")}</AlertDescription>
+    )
+  }
+  if (subject === "comparison") {
+    return (
+      <AlertDescription>{t("roadmaps.comparison.expired")}</AlertDescription>
     )
   }
   if (subject === "snapshotHistory" || subject === "snapshotHistoryMore") {

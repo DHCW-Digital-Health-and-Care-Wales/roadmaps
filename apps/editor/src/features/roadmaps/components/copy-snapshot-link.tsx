@@ -8,15 +8,18 @@ import type { CopyLinkFeedback } from "../hooks/use-copy-snapshot-link"
 
 export interface CopySnapshotLinkButtonProps {
   copied: boolean
+  /** Its accessible name: which link it copies, starting with its visible label. */
+  name: string
   onCopy: () => void
 }
 
 /**
- * Copy link button for a saved snapshot. Keeps its visible label `"Copy link"` unchanged
- * while its accessible name starts with it (WCAG 2.5.3).
+ * Copy link button for a saved snapshot or a comparison of two. Keeps its visible label
+ * `"Copy link"` unchanged while its accessible name starts with it (WCAG 2.5.3).
  */
 export function CopySnapshotLinkButton({
   copied,
+  name,
   onCopy,
 }: CopySnapshotLinkButtonProps) {
   const { t } = useTranslation()
@@ -26,7 +29,7 @@ export function CopySnapshotLinkButton({
       type="button"
       variant="frame"
       size="sm"
-      aria-label={t("roadmaps.snapshots.copyLinkName")}
+      aria-label={name}
       onClick={onCopy}
     >
       <Icon data-icon="inline-start" aria-hidden="true" />

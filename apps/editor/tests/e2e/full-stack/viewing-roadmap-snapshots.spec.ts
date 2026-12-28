@@ -136,6 +136,65 @@ test("opens published snapshot via real API, restores scroll and focus on return
   ).toBeVisible()
 })
 
+test("compares what the public sees with the latest draft, and a signed-out colleague follows its link to the same comparison (STY-278 S7, S11)", async ({
+  page,
+  otherPage,
+  context,
+}) => {
+  test.slow()
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const { title, suffix, slug } = await addRoadmapAs(
+    page,
+    CARYS,
+    "Pathology Results",
+  )
+  const publicItem = `Blood results ${suffix}`
+  const draftItem = `Scan results ${suffix}`
+  await addItem(page, publicItem, "Now")
+  await editStatus(page, "Beta")
+  await saveAndPublish(page, title, { markUpdated: true })
+  await addItem(page, draftItem, "Next")
+  await saveDraft(page, { note: `Scans next ${suffix}` })
+
+  await backToTop(page)
+  const seeChanges = main(page).getByRole("link", {
+    name: "See what's changed",
+  })
+  await seeChanges.click()
+  await expect(
+    main(page).getByRole("region", { name: "Compare versions" }),
+  ).toBeFocused()
+
+  const expectSameComparison = async (reader: Page) => {
+    const card = main(reader).getByRole("article")
+    await expect(card).toHaveCount(1)
+    await expect(card.getByRole("heading")).toContainText(draftItem)
+    await expect(card.getByText("Added", { exact: true })).toBeVisible()
+    await expect(
+      main(reader).getByRole("button", { name: "1 item the same" }),
+    ).toBeVisible()
+  }
+  await expectSameComparison(page)
+
+  await main(page)
+    .getByRole("button", { name: "Copy link to this comparison" })
+    .click()
+  await expect(main(page).getByText("Link copied to clipboard.")).toBeVisible()
+  const copiedUrl = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copiedUrl).toBe(page.url())
+
+  await main(page).getByRole("link", { name: "Stop comparing" }).click()
+  await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
+  await expect(seeChanges).toBeFocused()
+
+  await otherPage.goto(copiedUrl)
+  await signInAs(otherPage, DAFYDD)
+  await expect(otherPage).toHaveURL(copiedUrl)
+  await expectSameComparison(otherPage)
+  await main(otherPage).getByRole("link", { name: "Stop comparing" }).click()
+  await expect(otherPage).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
+})
+
 const SM_BREAKPOINT = 640
 
 async function expectStampLayout(

@@ -1,6 +1,9 @@
 import { Fragment } from "react"
 
-import type { ComparedField } from "@/domain/roadmap/compared-fields"
+import {
+  type ComparedField,
+  comparedFieldKey,
+} from "@/domain/roadmap/compared-fields"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Mark } from "@/domain/roadmap/marked-text"
 import { useLanguage } from "@/i18n"
@@ -32,11 +35,7 @@ export function ComparedFieldList({
     <dl className="flex flex-col gap-2.5 text-body-xs">
       {fields.map((field) => (
         <div
-          key={
-            "language" in field
-              ? `${field.field}-${field.language}`
-              : field.field
-          }
+          key={comparedFieldKey(field)}
           className="flex flex-col gap-x-4 gap-y-0.5 @lg:grid @lg:grid-cols-[10rem_minmax(0,26rem)]"
         >
           <dt className="font-bold">

@@ -7,7 +7,15 @@ import type {
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { openEditItemDialog } from "../fixtures/form-dialogs"
 import { boxesOf, scrollsSideways } from "../fixtures/layout"
-import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
+import {
+  focusColours,
+  indicatorOf,
+  THEMES,
+  tokenColour,
+  useLanguage,
+  useTheme,
+  type Theme,
+} from "../fixtures/look"
 import { openMenu } from "../fixtures/menus"
 import {
   BETHAN,
@@ -1317,7 +1325,7 @@ test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY
   await expectNoAxeViolations(page, "light")
 })
 
-test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to its change, clear of the pinned header (STY-279 S3, S6)", async ({
+test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to its change, clear of the pinned header and outlined (STY-279 S3, S6)", async ({
   page,
   api,
 }) => {
@@ -1336,6 +1344,7 @@ test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to 
   expect(await scrollsSideways(page)).toBe(false)
 
   const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  const colours = await focusColours(page)
   for (const [name, target] of [
     ["Mynediad dirprwy i ofalwyr", "article"],
     ["Manylion y cynnyrch", "region"],
@@ -1344,12 +1353,23 @@ test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to 
     await page.keyboard.press("Enter")
     const change = page.getByRole(target, { name })
     await expect(change).toBeFocused()
+    await expect.poll(() => indicatorOf(change, colours)).toBe("ring")
     await expect(async () => {
       const [pinned, start] = await boxesOf(header, change)
       expect(start.y).toBeGreaterThanOrEqual(pinned.bottom)
       expect(start.y).toBeLessThan(pinned.bottom + 40)
     }).toPass()
   }
+
+  // A pointer leaves no focus ring, so the change has an outline of its own.
+  await note.getByRole("link", { name: "Manylion y cynnyrch" }).click()
+  const details = page.getByRole("region", { name: "Manylion y cynnyrch" })
+  await expect(details).toBeFocused()
+  await expect(details).toHaveCSS("outline-style", "solid")
+  await expect(details).toHaveCSS(
+    "outline-color",
+    await tokenColour(page, "--link"),
+  )
   await expectNoAxeViolations(page, "light")
 })
 

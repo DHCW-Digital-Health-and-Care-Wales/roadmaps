@@ -107,11 +107,11 @@ _Audited at `e7dd73190`._
 Everything is under `apps/editor/src/`.
 
 - **Where a change is:** `changeTargetId(change)`
-  (`features/roadmaps/comparison/use-change-jump.ts`) is the DOM ID of the element that starts a
-  change: `change-product-details`, `change-order-<placement>` or `change-item-<item ID>`. It is
-  exported once something outside that file needs it. Each entry of `comparison.changes` has one and only one, and both bullets of an item moved and
-  edited go to it. `comparison.changes` is in page order, so `STY-287` counts and steps
-  through it as it is.
+  (`features/roadmaps/comparison/use-change-jump.ts`) is the DOM ID of the element that starts
+  a change: `change-product-details`, `change-order-<placement>` or `change-item-<item ID>`. It
+  is exported once something outside that file needs it. Each entry of `comparison.changes`
+  has one and only one, and both bullets of an item moved and edited go to it.
+  `comparison.changes` is in page order, so `STY-287` counts and steps through it as it is.
 - **Going there:** `LoadedComparisonView` calls `useChangeJump()` once and passes it on as
   `jump`. `goTo(change)` moves focus, scrolls and outlines; an element that starts a change
   takes `targetProps(change)`, and merges its `className`. `STY-280`'s layout needs the same on

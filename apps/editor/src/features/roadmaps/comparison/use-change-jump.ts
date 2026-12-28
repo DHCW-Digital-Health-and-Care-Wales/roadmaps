@@ -26,7 +26,7 @@ export interface ChangeJump {
     readonly id: string
     readonly tabIndex: -1
     readonly className: string
-    readonly onBlur: ((event: FocusEvent) => void) | undefined
+    readonly onBlur: (event: FocusEvent) => void
   }
 }
 
@@ -67,15 +67,13 @@ export function useChangeJump(): ChangeJump {
             ? "outline-3 outline-offset-2 outline-link"
             : "outline-none",
         ),
-        onBlur: isOutlined
-          ? ({ currentTarget, relatedTarget }) => {
-              // A window that loses focus gives it back to the change.
-              const left =
-                document.activeElement !== currentTarget &&
-                !currentTarget.contains(relatedTarget)
-              if (left) setOutlined(null)
-            }
-          : undefined,
+        onBlur: ({ currentTarget, relatedTarget }) => {
+          // A window that loses focus gives it back to what had it.
+          if (currentTarget.contains(document.activeElement)) return
+          // The page no longer follows the change once focus is on something else.
+          stopScrollRef.current?.()
+          if (!currentTarget.contains(relatedTarget)) setOutlined(null)
+        },
       }
     },
   }

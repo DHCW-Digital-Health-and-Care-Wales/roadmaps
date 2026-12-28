@@ -1305,12 +1305,12 @@ export const en = {
           },
           /** The last of several places whose order changed. */
           andPlace: {
-            "recently-delivered": "{{places}} and Recently delivered",
-            now: "{{places}} and Now",
-            next: "{{places}} and Next",
-            later: "{{places}} and Later",
-            "delivered-this-year": "{{places}} and Delivered this year",
-            "not-doing": "{{places}} and Not doing",
+            "recently-delivered": "{{places}} and {{place}}",
+            now: "{{places}} and {{place}}",
+            next: "{{places}} and {{place}}",
+            later: "{{places}} and {{place}}",
+            "delivered-this-year": "{{places}} and {{place}}",
+            "not-doing": "{{places}} and {{place}}",
           } satisfies Record<RoadmapPlacement, string>,
           end: "{{changes}}.",
         },

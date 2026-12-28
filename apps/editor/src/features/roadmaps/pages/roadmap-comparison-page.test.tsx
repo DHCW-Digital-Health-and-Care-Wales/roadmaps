@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
@@ -508,9 +508,42 @@ describe("the briefing (STY-279)", () => {
     await user.tab()
     expect(card).toContainElement(document.activeElement as HTMLElement)
     expect(card).toHaveClass("outline-link")
+    // Leaving the window blurs what has focus, which it gets back.
+    fireEvent.blur(document.activeElement as HTMLElement)
+    expect(card).toHaveClass("outline-link")
     await user.tab()
     expect(card).not.toContainElement(document.activeElement as HTMLElement)
     expect(card).not.toHaveClass("outline-link")
+  })
+
+  it("follows a change as the header pins, until focus is on something else (S3)", async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await renderPage()
+    const note = await briefing()
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+    const { style } = document.documentElement
+    onTestFinished(() => {
+      style.removeProperty("--pinned-top")
+    })
+    const name = note.getByRole("link", { name: "Letters" })
+    await user.click(name)
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+    })
+    style.setProperty("--pinned-top", "100px")
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    })
+
+    act(() => {
+      name.focus()
+    })
+    const calls = scrollIntoView.mock.calls.length
+    style.setProperty("--pinned-top", "120px")
+    // A mutation is reported in a microtask, queued before this one.
+    await Promise.resolve()
+    expect(scrollIntoView).toHaveBeenCalledTimes(calls)
   })
 
   it("goes straight to a change where motion is reduced (S6)", async () => {

@@ -1,7 +1,10 @@
 import { Fragment } from "react"
 import { Trans } from "react-i18next"
 
-import type { ComparedField } from "@/domain/roadmap/compared-fields"
+import {
+  type ComparedField,
+  comparedFieldKey,
+} from "@/domain/roadmap/compared-fields"
 import type { MarkedText } from "@/domain/roadmap/marked-text"
 
 import { WrittenText } from "../components/content-text"
@@ -26,13 +29,7 @@ export function EditedFields({
       const name = lowerFirst(nameOf(field, of))
       const was = field.field === "title" ? olderText(field.words) : ""
       return (
-        <Fragment
-          key={
-            "language" in field
-              ? `${field.field}-${field.language}`
-              : field.field
-          }
-        >
+        <Fragment key={comparedFieldKey(field)}>
           {at > 0 && PART_SEPARATOR}
           {field.field === "title" && was !== "" ? (
             <Trans

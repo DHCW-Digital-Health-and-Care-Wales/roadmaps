@@ -80,6 +80,11 @@ export type ComparedProductField =
 /** A field of an item or of the product details, as two versions hold it. */
 export type ComparedField = ComparedItemField | ComparedProductField
 
+/** Tells a field from the others compared with it: a text's two languages are two. */
+export function comparedFieldKey(field: ComparedField): string {
+  return "language" in field ? `${field.field}-${field.language}` : field.field
+}
+
 /** What an item holds that is no field: its ID, its place and a spreadsheet's own. */
 type NoItemField =
   | "id"

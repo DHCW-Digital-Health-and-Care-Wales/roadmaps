@@ -125,8 +125,8 @@ function OrderChanged({
     <div
       role="group"
       aria-labelledby={`${headingId} ${labelId}`}
-      // Room between the words and the outline of a change gone to.
       {...target}
+      // Room between the words and the outline of a change gone to.
       className={cn("-m-2 flex flex-col gap-3 p-2", target.className)}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

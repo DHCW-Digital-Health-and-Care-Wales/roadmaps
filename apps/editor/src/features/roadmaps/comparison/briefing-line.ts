@@ -137,6 +137,7 @@ function listOfPlaces(
   if (last === undefined) return ""
   if (placements.length === 1) return jumpTargetName(last, t)
   return t(`roadmaps.comparison.briefing.line.andPlace.${last}`, {
+    place: jumpTargetName(last, t),
     places: placements
       .slice(0, -1)
       .map((placement) => jumpTargetName(placement, t))

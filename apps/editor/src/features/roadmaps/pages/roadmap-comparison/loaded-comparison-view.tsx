@@ -74,8 +74,10 @@ export function LoadedComparisonView({
     focusPageTarget(bannerRef.current, { preventScroll: true })
   }, [])
 
-  const toggle = comparison.lastUpdated === null &&
-    page.panelIds.length > 0 && <SameToggle panels={panels} />
+  const differs = comparison.lastUpdated === null
+  const toggle = differs && page.panelIds.length > 0 && (
+    <SameToggle panels={panels} />
+  )
 
   return (
     <section className="flex flex-1 flex-col">
@@ -104,11 +106,9 @@ export function LoadedComparisonView({
             roadmapQuery={roadmapQuery}
             listProblem={listProblem}
           />
-          {comparison.lastUpdated === null && (
-            <CoverNote comparison={comparison} goTo={jump.goTo} />
-          )}
+          {differs && <CoverNote comparison={comparison} goTo={jump.goTo} />}
           {!tablet && toggle}
-          {comparison.lastUpdated === null ? (
+          {differs ? (
             <MarkedUpComparison
               page={page}
               from={from}

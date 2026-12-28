@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useScrolledPast } from "./pinning"
 
@@ -9,6 +9,10 @@ function crossing(isIntersecting: boolean, bottom: number) {
     boundingClientRect: { bottom },
   } as IntersectionObserverEntry
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe("useScrolledPast", () => {
   it("goes by the latest of several crossings delivered at once", () => {

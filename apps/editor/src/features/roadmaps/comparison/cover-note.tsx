@@ -186,35 +186,31 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** What an entry says of its change, and what it needs to say it. */
+type Said =
+  | { says: "moved"; from: string; to: string }
+  | { says: "added" | "removed"; place: string }
+  | { says: "order" }
+  | { says: "edited"; fields: ReactElement }
+
 /** A changed thing by its name, which goes to it on the page (S3), then what `says` of it. */
 function Entry({
   change,
   goTo,
   name,
-  says,
-  place = "",
-  from = "",
-  to = "",
-  fields = <></>,
+  ...said
 }: {
   change: VersionChange
   goTo: GoTo
   name: ReactNode
-  says: "moved" | "order" | "added" | "removed" | "edited"
-  /** Where it was added to or removed from. */
-  place?: string
-  /** Where it moved from and to. */
-  from?: string
-  to?: string
-  /** The fields that were edited. */
-  fields?: ReactElement
-}) {
+} & Said) {
   const here = usePageHref()
   return (
     <li>
       <Trans
-        i18nKey={`roadmaps.comparison.briefing.entries.${says}`}
-        values={{ place, from, to }}
+        i18nKey={`roadmaps.comparison.briefing.entries.${said.says}`}
+        // One key's type stands for every key, so it wants all their values.
+        values={{ place: "", from: "", to: "", ...said }}
         components={{
           name: (
             <a
@@ -230,7 +226,7 @@ function Entry({
             </a>
           ),
           route: <span className="inline-block" />,
-          fields,
+          fields: said.says === "edited" ? said.fields : <></>,
         }}
       />
     </li>

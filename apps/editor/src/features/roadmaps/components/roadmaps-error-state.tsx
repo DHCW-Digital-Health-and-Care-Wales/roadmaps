@@ -12,6 +12,7 @@ import {
   WifiOffIcon,
   type LucideIcon,
 } from "lucide-react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -82,11 +83,6 @@ const titleKeys = {
     panel: "roadmaps.snapshots.loadFailed",
     alert: "roadmaps.snapshots.refreshFailed",
   },
-  // Two saved versions: each one's own failure has the title and subject of a snapshot.
-  comparison: {
-    panel: "roadmaps.snapshots.loadFailed",
-    alert: "roadmaps.snapshots.refreshFailed",
-  },
   snapshotHistory: {
     panel: "roadmaps.snapshots.history.loadFailed",
     alert: "roadmaps.snapshots.history.refreshFailed",
@@ -138,18 +134,9 @@ export function RoadmapsErrorState({
   const titleElement = variant === "panel" ? (titleAs ?? "h2") : "div"
   if (error.kind === "unauthenticated") {
     return (
-      <Alert variant="warning">
-        <KeyRoundIcon aria-hidden="true" />
-        <AlertContent>
-          <AlertTitle as={titleElement}>
-            {t("roadmaps.expired.title")}
-          </AlertTitle>
-          <ExpiredDescription subject={subject} />
-        </AlertContent>
-        <AlertAction>
-          <ReconnectButton size="sm" />
-        </AlertAction>
-      </Alert>
+      <ExpiredSessionAlert titleAs={titleElement}>
+        <ExpiredDescription subject={subject} />
+      </ExpiredSessionAlert>
     )
   }
 
@@ -205,6 +192,29 @@ export function RoadmapsErrorState({
   )
 }
 
+/** That the session has expired, with Reconnect; `children` is what that would do. */
+export function ExpiredSessionAlert({
+  titleAs = "div",
+  children,
+}: {
+  titleAs?: RoadmapsErrorStateProps["titleAs"]
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <Alert variant="warning">
+      <KeyRoundIcon aria-hidden="true" />
+      <AlertContent>
+        <AlertTitle as={titleAs}>{t("roadmaps.expired.title")}</AlertTitle>
+        <AlertDescription>{children}</AlertDescription>
+      </AlertContent>
+      <AlertAction>
+        <ReconnectButton size="sm" />
+      </AlertAction>
+    </Alert>
+  )
+}
+
 /** Why it couldn't be read, in the words of the tab's data source (DEF-046). */
 function LoadFailureDescription({
   kind,
@@ -224,33 +234,19 @@ function LoadFailureDescription({
 function ExpiredDescription({ subject }: { subject: LoadSubject }) {
   const { t } = useTranslation()
   const { mode } = useAuth()
-  if (subject === "members") {
-    return <AlertDescription>{t("members.expired")}</AlertDescription>
-  }
-  if (subject === "snapshot") {
-    return (
-      <AlertDescription>{t("roadmaps.snapshots.expired")}</AlertDescription>
-    )
-  }
-  if (subject === "comparison") {
-    return (
-      <AlertDescription>{t("roadmaps.comparison.expired")}</AlertDescription>
-    )
-  }
-  if (subject === "snapshotHistory" || subject === "snapshotHistoryMore") {
-    return (
-      <AlertDescription>
-        {t("roadmaps.snapshots.history.expired")}
-      </AlertDescription>
-    )
-  }
-  return (
-    <AlertDescription>
-      {t(
+  switch (subject) {
+    case "members":
+      return t("members.expired")
+    case "snapshot":
+      return t("roadmaps.snapshots.expired")
+    case "snapshotHistory":
+    case "snapshotHistoryMore":
+      return t("roadmaps.snapshots.history.expired")
+    default:
+      return t(
         mode === "api"
           ? "roadmaps.expired.descriptionApi"
           : "roadmaps.expired.description",
-      )}
-    </AlertDescription>
-  )
+      )
+  }
 }

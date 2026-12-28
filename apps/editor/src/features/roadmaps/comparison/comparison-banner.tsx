@@ -165,7 +165,7 @@ function SavedByAndWhy({
   const { t } = useTranslation()
   return (
     <>
-      <p className="text-body-xs">
+      <p className="text-body-xs wrap-anywhere">
         {t("roadmaps.snapshots.savedBy", { author })}
       </p>
       {note !== null && (
@@ -217,10 +217,10 @@ function SaverAndNote({
   const { t } = useTranslation()
   return (
     <div>
-      <dt className="font-bold">
+      <dt className="font-bold wrap-anywhere">
         {t(`roadmaps.comparison.saver.${end}`, { author })}
       </dt>
-      <dd className="wrap-anywhere whitespace-pre-line text-muted-foreground">
+      <dd className="max-w-prose wrap-anywhere whitespace-pre-line text-muted-foreground">
         {note ?? t("roadmaps.comparison.noNote")}
       </dd>
     </div>

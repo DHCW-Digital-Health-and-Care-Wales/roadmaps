@@ -1284,6 +1284,8 @@ export const cy = {
           second: "Yr ail fersiwn yn y ddolen hon",
         },
         open: "Agor y fersiwn a gadwyd ar {{date}}",
+        unreadable:
+          "Mae'r fersiwn hon a gadwyd mewn fformat na all y golygydd hwn ei agor.",
       },
     },
     readOnly:

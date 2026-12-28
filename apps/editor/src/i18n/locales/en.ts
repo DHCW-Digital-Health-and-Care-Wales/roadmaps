@@ -1298,6 +1298,7 @@ export const en = {
           second: "Second version in this link",
         },
         open: "Open the version saved on {{date}}",
+        unreadable: "This saved version can't be opened in its current format.",
       },
     },
     /**

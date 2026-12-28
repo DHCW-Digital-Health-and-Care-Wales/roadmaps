@@ -32,7 +32,7 @@ import {
   SavedVersionGate,
   SavedVersionLoading,
   SnapshotNotFoundPanel,
-} from "./roadmap-snapshot/saved-version-gate"
+} from "../components/saved-version-gate"
 
 export interface RoadmapSnapshotPageProps {
   roadmapId: string

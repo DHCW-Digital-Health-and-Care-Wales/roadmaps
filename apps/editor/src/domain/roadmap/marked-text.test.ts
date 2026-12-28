@@ -93,6 +93,15 @@ describe("markedWords (STY-285 S3)", () => {
   ])("marks %s", (_, before, after, expected) => {
     expect(shown(before, after)).toBe(expected)
   })
+
+  it("marks a text of too many single letters to weigh up as rewritten whole", () => {
+    const before = "a b ".repeat(1_000)
+    const after = "b c ".repeat(1_000)
+    expect(markedWords(before, after)).toEqual([
+      { mark: "removed", text: before },
+      { mark: "added", text: after },
+    ])
+  })
 })
 
 /** An outline from lines each nested by its leading hyphens. */

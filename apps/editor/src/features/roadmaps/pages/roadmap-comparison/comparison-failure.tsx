@@ -13,9 +13,15 @@ import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 
-import { RoadmapsErrorState } from "../../components/roadmaps-error-state"
+import {
+  ExpiredSessionAlert,
+  RoadmapsErrorState,
+} from "../../components/roadmaps-error-state"
 import { StatusPanel } from "../../components/status-panel"
-import { formatSnapshotTime } from "../../format-snapshot-time"
+import {
+  formatSnapshotTime,
+  snapshotTimePrecisions,
+} from "../../format-snapshot-time"
 import {
   cachedSnapshotMetadata,
   snapshotKeysFor,
@@ -48,14 +54,16 @@ export function ComparisonFailure({
 }) {
   const { t } = useTranslation()
   const links = tenantLinks(tenantSlug)
-  const nameOf = useVersionName(tenantSlug, roadmap)
+  const names = useVersionNames(
+    tenantSlug,
+    roadmap,
+    versions.map(({ snapshotId }) => snapshotId),
+  )
   // An expired session is at fault, not either version.
-  const expired = versions
-    .map(({ outcome }) => (outcome.status === "error" ? outcome.error : null))
-    .find((error) => error?.kind === "unauthenticated")
-  const shown = expired
-    ? versions.filter(({ outcome }) => outcome.status === "loaded")
-    : versions
+  const expired = versions.some(
+    ({ outcome }) =>
+      outcome.status === "error" && outcome.error.kind === "unauthenticated",
+  )
   const failed = versions.filter(({ outcome }) => outcome.status !== "loaded")
 
   return (
@@ -73,40 +81,36 @@ export function ComparisonFailure({
         )}
       </div>
       {expired && (
-        <RoadmapsErrorState
-          variant="panel"
-          subject="comparison"
-          error={expired}
-          onRetry={() => undefined}
-          retrying={false}
-        />
+        <ExpiredSessionAlert titleAs="h2">
+          {t("roadmaps.comparison.expired")}
+        </ExpiredSessionAlert>
       )}
-      {shown.map((version) => (
-        <section
-          key={version.snapshotId}
-          className="flex flex-col items-start gap-3"
-        >
-          <h2 className="text-heading-s">
-            {nameOf(version, version === versions[0] ? "first" : "second")}
-          </h2>
-          {version.outcome.status === "loaded" ? (
-            <Link
-              {...links.snapshot(roadmap.id, version.snapshotId)}
-              className={cn(actionLinkClasses, "hover:text-link-hover")}
+      {versions.map(
+        ({ snapshotId, outcome, query }, at) =>
+          (!expired || outcome.status === "loaded") && (
+            <section
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- A link can name one version twice, so only the place is an identity.
+              key={at}
+              className="flex flex-col items-start gap-3"
             >
-              {t("roadmaps.comparison.failure.open", {
-                date:
-                  formatSnapshotTime(version.outcome.snapshot.createdAt, t) ??
-                  version.outcome.snapshot.createdAt,
-              })}
-            </Link>
-          ) : (
-            <div className="w-full">
-              <VersionFault outcome={version.outcome} query={version.query} />
-            </div>
-          )}
-        </section>
-      ))}
+              <h2 className="text-heading-s">{names[at]?.heading}</h2>
+              {outcome.status === "loaded" ? (
+                <Link
+                  {...links.snapshot(roadmap.id, snapshotId)}
+                  className={cn(actionLinkClasses, "hover:text-link-hover")}
+                >
+                  {t("roadmaps.comparison.failure.open", {
+                    date: names[at]?.savedTime ?? outcome.snapshot.createdAt,
+                  })}
+                </Link>
+              ) : (
+                <div className="w-full">
+                  <VersionFault outcome={outcome} query={query} />
+                </div>
+              )}
+            </section>
+          ),
+      )}
       <Link
         {...links.roadmap(roadmap.id)}
         className={cn(buttonVariants({ variant: "secondary" }), "w-fit")}
@@ -142,7 +146,7 @@ function VersionFault({
           icon={<FileWarningIcon />}
           title={t("roadmaps.snapshots.unreadable.title")}
           titleAs="h3"
-          description={t("roadmaps.snapshots.unreadable.description")}
+          description={t("roadmaps.comparison.failure.unreadable")}
         />
       )
     case "error":
@@ -162,32 +166,51 @@ function VersionFault({
 }
 
 /**
- * Names a version by what is known of it without reading it: whether it is the published
- * one or the latest draft, and when it was saved if a list or a page has shown it.
- * Otherwise by its place in the link.
+ * Names each version by what is known of it without reading it: whether it is the
+ * published one or the latest draft, and when it was saved if a list or a page has shown
+ * it, told apart from the other. Otherwise by its place in the link.
  */
-function useVersionName(tenantSlug: string, { id, draftStatus }: Roadmap) {
+function useVersionNames(
+  tenantSlug: string,
+  { id, draftStatus }: Roadmap,
+  snapshotIds: readonly string[],
+): { heading: string; savedTime: string | undefined }[] {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const personId = heldApiSessionOf(useAuth().state)?.personId ?? null
-  return ({ snapshotId }: ReadVersion, place: "first" | "second"): string => {
-    const known = cachedSnapshotMetadata(
-      queryClient,
-      snapshotKeysFor(personId, tenantSlug),
-      id,
-      snapshotId,
+  const keys = snapshotKeysFor(personId, tenantSlug)
+  const known = [...new Set(snapshotIds)].flatMap(
+    (snapshotId) =>
+      cachedSnapshotMetadata(queryClient, keys, id, snapshotId) ?? [],
+  )
+  const precisions = snapshotTimePrecisions(known)
+  return snapshotIds.map((snapshotId, at) => {
+    const savedTime = formatSnapshotTime(
+      known.find((version) => version.id === snapshotId)?.createdAt,
+      t,
+      precisions.get(snapshotId),
     )
     const kind = snapshotKind({
       isPublished: draftStatus?.publication?.snapshotId === snapshotId,
       isLatestDraft: draftStatus?.latestSnapshotId === snapshotId,
     })
-    if (kind === "earlier" && !known) {
-      return t(`roadmaps.comparison.failure.place.${place}`)
-    }
     const name = t(`roadmaps.snapshots.kind.${kind}`)
-    const savedTime = formatSnapshotTime(known?.createdAt, t)
-    return savedTime === undefined
-      ? name
-      : t("roadmaps.comparison.failure.dated", { name, date: savedTime })
-  }
+    if (savedTime !== undefined) {
+      return {
+        heading: t("roadmaps.comparison.failure.dated", {
+          name,
+          date: savedTime,
+        }),
+        savedTime,
+      }
+    }
+    const place = at === 0 ? "first" : "second"
+    return {
+      heading:
+        kind === "earlier"
+          ? t(`roadmaps.comparison.failure.place.${place}`)
+          : name,
+      savedTime,
+    }
+  })
 }

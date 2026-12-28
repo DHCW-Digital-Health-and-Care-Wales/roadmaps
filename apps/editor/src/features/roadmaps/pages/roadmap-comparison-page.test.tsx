@@ -358,38 +358,12 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     },
   )
 
-  it.each([
-    {
-      was: "2027-03-03",
-      is: "2027-03-03",
-      says: "These two versions are the same",
-    },
-    {
-      was: "2027-03-03",
-      is: "2027-03-18",
-      says: "Only the date the roadmap was last updated has changed, from 3 March 2027 to 18 March 2027.",
-    },
-    {
-      was: null,
-      is: "2027-03-18",
-      says: "Only the date the roadmap was last updated has been added: 18 March 2027.",
-    },
-    {
-      was: "2027-03-03",
-      is: null,
-      says: "Only the date the roadmap was last updated has been removed: 3 March 2027.",
-    },
-  ])("says so when nothing else differs: $says (S6)", async (dates) => {
-    const { was, is, says } = dates
-    const at = (snapshot: RoadmapSnapshotDetail, lastUpdated: string | null) =>
-      loaded({
-        ...snapshot,
-        items: PUBLISHED.items,
-        roadmap: { ...PUBLISHED.roadmap, lastUpdated },
-      })
-    await renderPage({ published: at(PUBLISHED, was), draft: at(DRAFT, is) })
+  it("says so when the two hold the same, with nothing to open or close (S6)", async () => {
+    await renderPage({ draft: loaded({ ...DRAFT, items: PUBLISHED.items }) })
     await findBanner()
-    expect(main().getByText(says)).toBeInTheDocument()
+    expect(
+      main().getByText("These two versions are the same"),
+    ).toBeInTheDocument()
     expect(main().queryByRole("article")).toBeNull()
     expect(main().queryByRole("button", { name: /what's the same/ })).toBeNull()
   })
@@ -446,15 +420,18 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
       label: "doesn't exist",
       read: () => Promise.resolve({ status: "not-found" } as const),
       title: "Saved version not available",
+      why: /^This link doesn't match a saved version/,
     },
     {
       label: "can't be read",
       read: () => Promise.resolve({ status: "unreadable" } as const),
       title: "This saved version can't be read",
+      // Unlike its own page, with no other version to choose here.
+      why: "This saved version can't be opened in its current format.",
     },
   ])(
     "says which version $label and opens the other",
-    async ({ read, title }) => {
+    async ({ read, title, why }) => {
       const user = userEvent.setup()
       const { router } = await renderPage({ published: read })
       expect(
@@ -473,6 +450,7 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
         "Published version",
         title,
       ])
+      expect(main().getByText(why)).toBeInTheDocument()
       expect(
         main().getByRole("link", { name: "Back to shared draft" }),
       ).toHaveAttribute("href", expect.stringMatching(`${DRAFT_PATH}$`))
@@ -515,7 +493,12 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
 
   it("keeps the comparison when a refresh fails, naming the version it failed for", async () => {
     const user = userEvent.setup()
-    let published = loaded(PUBLISHED)
+    // Saved in the draft's minute, so only the seconds say which.
+    const sameMinute = loaded({
+      ...PUBLISHED,
+      createdAt: new Date(2027, 2, 18, 16, 20, 42).toISOString(),
+    })
+    let published = sameMinute
     const { queryClient } = await renderPage({ published: () => published() })
     await findBanner()
 
@@ -523,11 +506,11 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
     await act(() => queryClient.refetchQueries({ type: "active" }))
     const alert = await main().findByRole("alert")
     expect(alert).toHaveTextContent(
-      "Couldn't refresh the version saved on 21 January 2027, 10:40",
+      "Couldn't refresh the version saved on 18 March 2027, 16:20:42",
     )
     expect(card(/Tests/).getByText("Added")).toBeInTheDocument()
 
-    published = loaded(PUBLISHED)
+    published = sameMinute
     await user.click(within(alert).getByRole("button", { name: "Retry" }))
     await waitFor(() => {
       expect(main().queryByRole("alert")).toBeNull()

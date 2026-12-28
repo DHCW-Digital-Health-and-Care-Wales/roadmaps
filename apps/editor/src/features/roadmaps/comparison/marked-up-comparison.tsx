@@ -9,7 +9,7 @@ import { ContentText } from "../components/content-text"
 import { JumpTargetLabel } from "../placement-navigation/jump-target-label"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import type { ComparedVersion } from "./compared-versions"
-import type { MarkedUpPage } from "./marked-up"
+import type { MarkedUpCard, MarkedUpPage } from "./marked-up"
 import {
   MarkedUpItemCard,
   MarkedUpProductDetails,
@@ -79,12 +79,7 @@ export function MarkedUpComparison({
   )
 }
 
-function keyOf(
-  entry: Extract<
-    MarkedUpPage["sections"][number]["parts"][number],
-    { kind: "card" }
-  >["entry"],
-): string {
+function keyOf(entry: MarkedUpCard["entry"]): string {
   return entry.kind === "changed" ? entry.after.id : entry.item.id
 }
 

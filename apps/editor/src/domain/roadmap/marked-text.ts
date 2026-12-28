@@ -39,6 +39,11 @@ export function markedWords(before: string, after: string): MarkedText[] {
   }
   const older = [...WORDS.segment(before)]
   const newer = [...WORDS.segment(after)]
+  if (older.length * newer.length > MOST_PAIRS) {
+    add("removed", older)
+    add("added", newer)
+    return runs
+  }
   // One word outweighs all the punctuation and line breaks, which settle a tie. A space
   // counts for nothing, so words replaced together stay together.
   const wordWeight = older.length + 1
@@ -63,6 +68,13 @@ export function markedWords(before: string, after: string): MarkedText[] {
   }
   return runs
 }
+
+/**
+ * How many pairs of words, spaces and marks to weigh up before a text is marked as
+ * rewritten whole, so that none can hold up the page. Ordinary words fill the longest
+ * field, 4,000 characters, with about half as many.
+ */
+const MOST_PAIRS = 4_000_000
 
 type Segment = Pick<Intl.SegmentData, "segment" | "isWordLike">
 

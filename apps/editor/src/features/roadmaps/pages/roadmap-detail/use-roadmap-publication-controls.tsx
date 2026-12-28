@@ -29,9 +29,9 @@ interface RoadmapPublicationControlsOptions {
 /**
  * Coordinates `RoadmapView`'s publication and version-history controls: derives
  * `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
- * (`See what's changed`, `View published version`, `Publish latest`, `History`), owns their snapshot-return
- * focus refs (`useDraftSnapshotReturn`), and exposes `historyPanel` and
- * `selectHistorySnapshot` from which `RoadmapView` renders the page-body
+ * (`See what's changed`, `View published version`, `Publish latest`, `History`), owns
+ * their snapshot-return focus refs (`useDraftSnapshotReturn`), and exposes `historyPanel`
+ * and `selectHistorySnapshot` from which `RoadmapView` renders the page-body
  * `SnapshotHistoryPanel`.
  */
 export function useRoadmapPublicationControls({

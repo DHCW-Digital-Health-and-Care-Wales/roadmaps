@@ -76,14 +76,14 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
  * - On return, restores keyboard focus to the trigger (**View published version**,
- *   **See what's changed** (`STY-278`) or **History** (`STY-251`), or heading if absent/stuck) and restores `scrollY` once the
- *   draft's items and organisations have rendered (after TanStack Router's `scrollRestoration`
- *   `onRendered` reset, and even if the queries were garbage-collected during a long
- *   snapshot reading).
- * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click, history panel
- *   selection, or browser Forward), keeps `saveInputs` and history filter/position and
- *   records return state; on leaving for any other route, clears them so nothing leaks
- *   across unrelated navigations.
+ *   **See what's changed** (`STY-278`) or **History** (`STY-251`), or heading if
+ *   absent/stuck) and restores `scrollY` once the draft's items and organisations have
+ *   rendered (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if
+ *   the queries were garbage-collected during a long snapshot reading).
+ * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click,
+ *   history panel selection, or browser Forward), keeps `saveInputs` and history
+ *   filter/position and records return state; on leaving for any other route, clears them
+ *   so nothing leaks across unrelated navigations.
  */
 export function useDraftSnapshotReturn({
   tenantSlug,
@@ -243,8 +243,8 @@ export function useDraftSnapshotReturn({
 
 /**
  * Clears held same-roadmap draft return state and save inputs if the reader leaves a
- * snapshot page for a different roadmap or section rather than returning to this
- * roadmap's draft or opening another snapshot of the same roadmap.
+ * snapshot or a comparison for a different roadmap or section rather than returning to
+ * this roadmap's draft or opening another of its snapshots or comparisons.
  */
 export function useSnapshotExitCleanup(
   tenantSlug: string | null,

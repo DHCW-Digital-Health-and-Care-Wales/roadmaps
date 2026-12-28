@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import type { ComparedField } from "@/domain/roadmap/compared-fields"
 import { useLanguage } from "@/i18n"
-
-import type { ComparedField } from "./marked-up"
 
 const FIELD_KEYS = {
   phase: "roadmaps.items.fields.phase",

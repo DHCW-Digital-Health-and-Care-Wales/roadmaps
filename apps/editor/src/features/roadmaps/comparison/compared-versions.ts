@@ -7,12 +7,12 @@ import {
   snapshotKind,
 } from "@/domain/roadmap/roadmap-snapshot"
 
-import { formatSnapshotAuthor } from "../format-snapshot-author"
 import {
   formatSnapshotTime,
   snapshotTimePrecisions,
 } from "../format-snapshot-time"
 import { formatTimestampDate } from "../format-timestamp-date"
+import { snapshotBannerFacts } from "../snapshot-banner-facts"
 
 /** One of the two versions compared, in the words that say which it is (STY-278 S2). */
 export interface ComparedVersion {
@@ -32,13 +32,15 @@ interface VersionToCompare {
   readonly query: { readonly dataUpdatedAt: number }
 }
 
+interface RoadmapRead {
+  readonly data?: Roadmap | null | undefined
+  readonly dataUpdatedAt: number
+}
+
 /** Says when, by whom and why each of two versions was saved, told apart from the other. */
 export function comparedVersions(
   versions: readonly [VersionToCompare, VersionToCompare],
-  roadmap: {
-    readonly data?: Roadmap | null | undefined
-    readonly dataUpdatedAt: number
-  },
+  roadmap: RoadmapRead,
   t: TFunction,
 ): [ComparedVersion, ComparedVersion] {
   const [one, other] = versions
@@ -51,24 +53,49 @@ export function comparedVersions(
   const dayOf = ({ snapshot }: VersionToCompare) =>
     formatTimestampDate(snapshot.createdAt, t)
   const oneDay = dayOf(one) === dayOf(other)
-  const describe = (version: VersionToCompare): ComparedVersion => {
-    const { id, createdAt, author, note } = version.snapshot
+  const describe = (
+    version: VersionToCompare,
+    rival: VersionToCompare,
+  ): ComparedVersion => {
+    const { id, createdAt } = version.snapshot
     const savedTime =
       formatSnapshotTime(createdAt, t, precisions.get(id)) ?? createdAt
+    const { author, note } = snapshotBannerFacts(version.snapshot, t)
     return {
       createdAt,
       savedTime,
       savedDay: oneDay ? savedTime : (dayOf(version) ?? savedTime),
-      kind: snapshotKind(
-        resolveSnapshotStatus(version.snapshot, {
-          currentDraftStatus: roadmap.data?.draftStatus,
-          snapshotUpdatedAt: version.query.dataUpdatedAt,
-          roadmapUpdatedAt: roadmap.dataUpdatedAt,
-        }),
-      ),
-      author: formatSnapshotAuthor(author, t),
-      note: note?.trim() ? note : null,
+      kind: kindBeside(version, rival, roadmap),
+      author,
+      note,
     }
   }
-  return [describe(one), describe(other)]
+  return [describe(one, other), describe(other, one)]
+}
+
+/**
+ * Which `version` is, as far as was known when it was read. Only one version is published
+ * and one the latest draft, so where `rival` was read later and says it is, it is.
+ */
+function kindBeside(
+  version: VersionToCompare,
+  rival: VersionToCompare,
+  roadmap: RoadmapRead,
+): ComparedVersion["kind"] {
+  const statusOf = ({ snapshot, query }: VersionToCompare) =>
+    resolveSnapshotStatus(snapshot, {
+      currentDraftStatus: roadmap.data?.draftStatus,
+      snapshotUpdatedAt: query.dataUpdatedAt,
+      roadmapUpdatedAt: roadmap.dataUpdatedAt,
+    })
+  const status = statusOf(version)
+  const later =
+    rival.snapshot.id !== version.snapshot.id &&
+    rival.query.dataUpdatedAt > version.query.dataUpdatedAt
+      ? statusOf(rival)
+      : null
+  return snapshotKind({
+    isPublished: status.isPublished && !later?.isPublished,
+    isLatestDraft: status.isLatestDraft && !later?.isLatestDraft,
+  })
 }

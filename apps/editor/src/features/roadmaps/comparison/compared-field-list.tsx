@@ -1,5 +1,6 @@
 import { Fragment } from "react"
 
+import type { ComparedField } from "@/domain/roadmap/compared-fields"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Mark } from "@/domain/roadmap/marked-text"
 import { useLanguage } from "@/i18n"
@@ -9,8 +10,7 @@ import { DetailList } from "../components/detail-list"
 import { FieldName } from "../components/field-name"
 import { useWritten } from "../hooks/use-content"
 import { PART_SEPARATOR } from "../shown-content"
-import { organisationsAmong } from "../sort-organisations"
-import type { ComparedField } from "./marked-up"
+import { shortNamesOf } from "../sort-organisations"
 import { Marked, MarkedWords } from "./marks"
 import { useComparedFieldName } from "./use-compared-field-name"
 
@@ -69,11 +69,11 @@ function ComparedValue({ field }: { field: ComparedField }) {
       return <MarkedNames {...field} />
     case "organisations": {
       const names = (organisations: typeof field.same) =>
-        organisationsAmong(
+        shortNamesOf(
           organisations,
           organisations.map(({ id }) => id),
           language,
-        ).map(({ shortName }) => shortName)
+        )
       return (
         <MarkedNames
           same={names(field.same)}

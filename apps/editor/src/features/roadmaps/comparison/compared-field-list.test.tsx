@@ -1,11 +1,11 @@
 import { screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import type { ComparedField } from "@/domain/roadmap/compared-fields"
 import type { MarkedText } from "@/domain/roadmap/marked-text"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import { ComparedFieldList } from "./compared-field-list"
-import type { ComparedField } from "./marked-up"
 
 function description(
   language: "en" | "cy",
@@ -43,8 +43,7 @@ describe("ComparedFieldList (STY-278 S4, S9)", () => {
   ] as const)(
     "with the interface in $shown, names a text $name",
     ({ shown, field, name }) => {
-      expect(renderField(field, shown).name).toHaveTextContent(name)
-      expect(screen.getByRole("term").textContent).toBe(name)
+      expect(renderField(field, shown).name.textContent).toBe(name)
     },
   )
 

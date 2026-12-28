@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import { compareVersions } from "@/domain/roadmap/compare-versions"
+import type { ComparedField } from "@/domain/roadmap/compared-fields"
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapSnapshotContent } from "@/domain/roadmap/roadmap-snapshot"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 
-import { type ComparedField, markedUpPage } from "./marked-up"
+import { markedUpPage } from "./marked-up"
 
 function item(id: string, overrides: Partial<RoadmapItem> = {}): RoadmapItem {
   return createTestRoadmapItem(id, { id, ...overrides })
@@ -127,6 +128,18 @@ describe("markedUpPage (STY-278 S3 to S5)", () => {
     )
     expect(partsOf(page)).toEqual([
       { title: "Records", fields: ["title cy"], same: [] },
+    ])
+  })
+
+  it("still folds away the English a Welsh reader is left with once its Welsh is removed", () => {
+    const description = { en: "Book online", cy: "Archebu ar-lein" }
+    const page = pageOf(
+      [item("a", { description })],
+      [item("a", { description: { ...description, cy: "" } })],
+      { language: "cy" },
+    )
+    expect(partsOf(page)).toEqual([
+      { title: "a", fields: ["description cy"], same: ["description en"] },
     ])
   })
 

@@ -13,7 +13,7 @@ import {
   type GatedRoadmap,
   SavedVersionGate,
   SavedVersionLoading,
-} from "./roadmap-snapshot/saved-version-gate"
+} from "../components/saved-version-gate"
 
 export interface RoadmapComparisonPageProps {
   roadmapId: string

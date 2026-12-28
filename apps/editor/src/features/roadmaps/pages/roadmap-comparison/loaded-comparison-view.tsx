@@ -21,11 +21,13 @@ import {
   useSamePanels,
 } from "../../comparison/use-same-panels"
 import { FramedPaper } from "../../components/framed-paper"
-import { RoadmapsErrorState } from "../../components/roadmaps-error-state"
-import { formatSnapshotTime } from "../../format-snapshot-time"
+import {
+  ExpiredSessionAlert,
+  RoadmapsErrorState,
+} from "../../components/roadmaps-error-state"
 import { JOIN_READ } from "../../hooks/roadmap-queries"
 import type { useRoadmapSnapshot } from "../../hooks/use-roadmap-snapshot"
-import type { GatedRoadmap } from "../roadmap-snapshot/saved-version-gate"
+import type { GatedRoadmap } from "../../components/saved-version-gate"
 
 interface LoadedVersion {
   readonly snapshot: RoadmapSnapshotDetail
@@ -90,7 +92,10 @@ export function LoadedComparisonView({
       >
         <div className="flex flex-col gap-5">
           <RefreshProblems
-            versions={versions}
+            versions={[
+              { ...older, savedTime: from.savedTime },
+              { ...newer, savedTime: to.savedTime },
+            ]}
             roadmapQuery={roadmapQuery}
             listProblem={listProblem}
           />
@@ -137,40 +142,37 @@ function RefreshProblems({
   versions,
   roadmapQuery,
   listProblem,
-}: Pick<
-  LoadedComparisonViewProps,
-  "versions" | "roadmapQuery" | "listProblem"
->) {
+}: Pick<LoadedComparisonViewProps, "roadmapQuery" | "listProblem"> & {
+  /** Each with its time as the banner gives it. */
+  versions: readonly (LoadedVersion & { readonly savedTime: string })[]
+}) {
   const { t } = useTranslation()
   const retryRoadmap = () => {
     void roadmapQuery.refetch(JOIN_READ)
   }
   // One session reads them all, so its end is said once.
-  const expired = [listProblem, ...versions.map(({ problem }) => problem)].find(
+  const expired = [listProblem, ...versions.map(({ problem }) => problem)].some(
     (problem) => problem?.kind === "unauthenticated",
   )
   if (expired) {
     return (
-      <RoadmapsErrorState
-        variant="alert"
-        subject="comparison"
-        error={expired}
-        onRetry={retryRoadmap}
-        retrying={roadmapQuery.isFetching}
-      />
+      <ExpiredSessionAlert>
+        {t("roadmaps.comparison.expired")}
+      </ExpiredSessionAlert>
     )
   }
   return (
     <>
       {versions.map(
-        ({ snapshot: { id, createdAt }, query, problem }) =>
+        ({ savedTime, query, problem }, at) =>
           problem && (
             <RoadmapsErrorState
-              key={id}
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- A link can name one version twice, so only the place is an identity.
+              key={at}
               variant="alert"
               subject="snapshot"
               title={t("roadmaps.comparison.refreshFailed", {
-                date: formatSnapshotTime(createdAt, t) ?? createdAt,
+                date: savedTime,
               })}
               error={problem}
               onRetry={() => {

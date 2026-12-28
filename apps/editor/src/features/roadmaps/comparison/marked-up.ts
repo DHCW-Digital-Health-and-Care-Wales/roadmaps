@@ -5,14 +5,11 @@ import type {
   VersionComparison,
 } from "@/domain/roadmap/compare-versions"
 import type {
+  ComparedField,
   ComparedItemField,
-  ComparedProductField,
 } from "@/domain/roadmap/compared-fields"
 import { type ContentLanguage, resolve } from "@/domain/roadmap/localised-text"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
-
-/** A field of an item or of the product details, as two versions hold it. */
-export type ComparedField = ComparedItemField | ComparedProductField
 
 type ItemTitle = Extract<ComparedItemField, { words: unknown }> & {
   readonly field: "title"
@@ -181,19 +178,33 @@ const isBelowTitle = ({ field }: ComparedField) => field !== "title"
 
 /**
  * The fields that are the same, each once: of a text in both languages, the one its
- * reader sees, which in Welsh is the English where there is no Welsh (EPC-032 _Words_).
+ * reader sees, which in Welsh is the English where the newer version has no Welsh.
  */
 function unchangedOf(
   fields: readonly ComparedField[],
   language: ContentLanguage,
 ): ComparedField[] {
+  const noLongerInWelsh = new Set(
+    fields.flatMap((field) =>
+      "language" in field && field.language === "cy" && isRemoved(field)
+        ? field.field
+        : [],
+    ),
+  )
   return fields.filter(
     (field) =>
       !field.changed &&
       (!("language" in field) ||
         field.language === language ||
-        (field.language === "en" && !field.hasWelsh)),
+        (field.language === "en" &&
+          (!field.hasWelsh || noLongerInWelsh.has(field.field)))),
   )
+}
+
+/** Whether the newer version has none of a text. */
+function isRemoved(field: Extract<ComparedField, { language: unknown }>) {
+  const parts = field.field === "details" ? field.lines : field.words
+  return parts.every(({ mark }) => mark === "removed")
 }
 
 function samePanel(

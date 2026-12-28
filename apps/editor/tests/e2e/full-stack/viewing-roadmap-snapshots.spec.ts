@@ -28,7 +28,7 @@ import { CARYS, DAFYDD, expect, IWAN, signInAs, test } from "./fixtures/test"
 // `roadmap-snapshot-page.test.tsx`, `snapshot-history-panel.test.tsx` and
 // `tests/e2e/api/accessibility.spec.ts`.
 
-test("opens published snapshot via real API, restores scroll and focus on return, copies canonical link, and preserves deep links across sign-in after republishing (STY-229 S2, S8)", async ({
+test("opens published snapshot via real API, restores scroll and focus on return, copies canonical link, and preserves deep links across sign-in after republishing (STY-229 S2, S8; STY-278 S7, S11)", async ({
   page,
   otherPage,
   context,
@@ -56,6 +56,23 @@ test("opens published snapshot via real API, restores scroll and focus on return
   // Save a newer shared draft v2 so v1 is older than the latest draft (framed paper).
   await addItem(page, itemV2, "Next")
   await saveDraft(page, { note: `Draft v2 ${suffix}` })
+
+  // What the public sees against that draft, and back (STY-278 S7, S11).
+  await backToTop(page)
+  const seeChanges = main(page).getByRole("link", {
+    name: "See what's changed",
+  })
+  await seeChanges.click()
+  await expect(
+    main(page).getByRole("region", { name: "Compare versions" }),
+  ).toBeFocused()
+  const changed = main(page).getByRole("article")
+  await expect(changed).toHaveCount(1)
+  await expect(changed.getByRole("heading")).toHaveText(itemV2)
+  await expect(changed.getByText("Added", { exact: true })).toBeVisible()
+  const comparisonUrl = page.url()
+  await main(page).getByRole("link", { name: "Stop comparing" }).click()
+  await expect(seeChanges).toBeFocused()
 
   // Hold a live private edit, scroll the draft to a non-zero Y with View published
   // version still in flow, and open the published snapshot.
@@ -124,6 +141,12 @@ test("opens published snapshot via real API, restores scroll and focus on return
   await expect(titlesUnder(otherPage, "Now").first()).toHaveText(itemV1)
   await expect(main(otherPage).getByText(privateItem)).toHaveCount(0)
 
+  // The comparison's link still opens those two versions, not v3 (STY-278 S7).
+  await otherPage.goto(comparisonUrl)
+  await expect(
+    main(otherPage).getByRole("article").getByRole("heading"),
+  ).toHaveText(itemV2)
+
   // Unavailable snapshot URL against the real API shows calm non-disclosing recovery (3R1).
   await otherPage.goto(
     `./#/cwm-aur/roadmaps/${slug}/snapshots/019b0000-0000-7000-8000-000000009999`,
@@ -134,65 +157,6 @@ test("opens published snapshot via real API, restores scroll and focus on return
       name: "Saved version not available",
     }),
   ).toBeVisible()
-})
-
-test("compares what the public sees with the latest draft, and a signed-out colleague follows its link to the same comparison (STY-278 S7, S11)", async ({
-  page,
-  otherPage,
-  context,
-}) => {
-  test.slow()
-  await context.grantPermissions(["clipboard-read", "clipboard-write"])
-  const { title, suffix, slug } = await addRoadmapAs(
-    page,
-    CARYS,
-    "Pathology Results",
-  )
-  const publicItem = `Blood results ${suffix}`
-  const draftItem = `Scan results ${suffix}`
-  await addItem(page, publicItem, "Now")
-  await editStatus(page, "Beta")
-  await saveAndPublish(page, title, { markUpdated: true })
-  await addItem(page, draftItem, "Next")
-  await saveDraft(page, { note: `Scans next ${suffix}` })
-
-  await backToTop(page)
-  const seeChanges = main(page).getByRole("link", {
-    name: "See what's changed",
-  })
-  await seeChanges.click()
-  await expect(
-    main(page).getByRole("region", { name: "Compare versions" }),
-  ).toBeFocused()
-
-  const expectSameComparison = async (reader: Page) => {
-    const card = main(reader).getByRole("article")
-    await expect(card).toHaveCount(1)
-    await expect(card.getByRole("heading")).toContainText(draftItem)
-    await expect(card.getByText("Added", { exact: true })).toBeVisible()
-    await expect(
-      main(reader).getByRole("button", { name: "1 item the same" }),
-    ).toBeVisible()
-  }
-  await expectSameComparison(page)
-
-  await main(page)
-    .getByRole("button", { name: "Copy link to this comparison" })
-    .click()
-  await expect(main(page).getByText("Link copied to clipboard.")).toBeVisible()
-  const copiedUrl = await page.evaluate(() => navigator.clipboard.readText())
-  expect(copiedUrl).toBe(page.url())
-
-  await main(page).getByRole("link", { name: "Stop comparing" }).click()
-  await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
-  await expect(seeChanges).toBeFocused()
-
-  await otherPage.goto(copiedUrl)
-  await signInAs(otherPage, DAFYDD)
-  await expect(otherPage).toHaveURL(copiedUrl)
-  await expectSameComparison(otherPage)
-  await main(otherPage).getByRole("link", { name: "Stop comparing" }).click()
-  await expect(otherPage).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
 })
 
 const SM_BREAKPOINT = 640

@@ -260,6 +260,30 @@ describe("Compare with… opened again (STY-286 S1)", () => {
     ])
   })
 
+  it("offers none until the roadmap is read again, which says what a comparison calls them (S2)", async () => {
+    const user = userEvent.setup()
+    const { repository } = await renderPage(`${DRAFT_PATH}/snapshots/${id(6)}`)
+    const pending = deferred<never>()
+    const listRoadmaps = vi
+      .spyOn(repository, "listRoadmaps")
+      .mockReturnValue(pending.promise)
+    await user.click(await findTrigger())
+    await waitFor(() => {
+      expect(listRoadmaps).toHaveBeenCalled()
+    })
+    const menu = within(screen.getByRole("menu"))
+    expect(itemsOf(menu)).toEqual(["Loading versions…"])
+
+    act(() => {
+      pending.reject(new AppError("unknown"))
+    })
+    await menu.findByRole("menuitem", { name: "Another version…" })
+    expect(itemsOf(menu)).toEqual([
+      "Couldn't load the versions to compare with.",
+      "Another version…",
+    ])
+  })
+
   it("asks once where the versions are refused", async () => {
     const user = userEvent.setup()
     const { listSnapshots } = await renderPage(

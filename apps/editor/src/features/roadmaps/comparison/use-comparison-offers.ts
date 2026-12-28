@@ -7,6 +7,7 @@ import type { RoadmapSnapshotMetadata } from "@/domain/roadmap/roadmap-snapshot"
 import type { RoadmapSnapshotsRepository } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { useAuth } from "@/features/auth/use-auth"
 
+import type { RefetchRoadmap } from "../hooks/roadmap-queries"
 import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { RoadmapScopeContext } from "../roadmap-scope"
@@ -18,11 +19,13 @@ type Kept = Pick<RoadmapSnapshotMetadata, "id" | "revision">
 /**
  * Reads the versions to offer beside `kept` while **Compare with…** is open (STY-286 S1).
  * Nothing is kept once it closes, so it never offers as public or latest a version that
- * has since been replaced: a read that fails or is refused offers none.
+ * has since been replaced: a read that fails or is refused offers none. The roadmap is
+ * read again too, since a comparison says by it which version is public (S2).
  */
 export function useComparisonOffers(
   roadmap: Roadmap,
   kept: Kept,
+  refetchRoadmap: RefetchRoadmap,
 ):
   | ({ readonly status: "loaded" } & ReturnType<typeof comparisonOffers>)
   | { readonly status: "loading" | "failed" } {
@@ -32,13 +35,15 @@ export function useComparisonOffers(
   const personId = heldApiSessionOf(state)?.personId ?? null
   const { data, error } = useQuery({
     queryKey: snapshotKeysFor(personId, tenantSlug).offers(roadmap.id, kept.id),
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       if (!repository) {
         throw new Error(
           "useComparisonOffers ran without a snapshots repository",
         )
       }
-      return readOffers(repository, roadmap, kept, signal)
+      const offers = await readOffers(repository, roadmap, kept, signal)
+      // After the lists, so that it is no older than they are.
+      return offers && !(await refetchRoadmap()).isError ? offers : null
     },
     enabled:
       state.status === "connected" && repository !== null && personId !== null,

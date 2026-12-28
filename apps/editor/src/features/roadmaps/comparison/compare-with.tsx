@@ -34,8 +34,8 @@ export interface CompareWithProps {
   roadmap: Roadmap
   roadmapUpdatedAt: number
   /**
-   * Run as either list of versions opens, so the page and the comparison chosen agree with
-   * it on which version is public (STY-286 S2).
+   * Reads the roadmap again with the versions to choose from, so the comparison chosen
+   * agrees with them on which is public (STY-286 S2).
    */
   refetchRoadmap: RefetchRoadmap
   /** The version kept: the one open, or the one the comparison was started from. */
@@ -74,18 +74,9 @@ export function CompareWith({
     },
   )
 
-  const refreshStatus = () => {
-    void refetchRoadmap()
-  }
-
   return (
     <>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) refreshStatus()
-        }}
-        onOpenChangeComplete={onOpenChangeComplete}
-      >
+      <DropdownMenu onOpenChangeComplete={onOpenChangeComplete}>
         <DropdownMenuTrigger
           ref={triggerRef}
           render={<Button variant="secondary" size="sm" />}
@@ -102,6 +93,7 @@ export function CompareWith({
             roadmap={roadmap}
             kept={kept}
             shownId={shownId}
+            refetchRoadmap={refetchRoadmap}
             onChoose={choose}
           />
         </DropdownMenuContent>
@@ -122,7 +114,9 @@ export function CompareWith({
             else picker.navigateAway()
           }}
           onClose={picker.close}
-          onReopenRefresh={refreshStatus}
+          onReopenRefresh={() => {
+            void refetchRoadmap()
+          }}
           finalFocus={picker.finalFocus}
         />
       )}
@@ -135,12 +129,13 @@ function Choices({
   roadmap,
   kept,
   shownId,
+  refetchRoadmap,
   onChoose,
-}: Pick<CompareWithProps, "roadmap" | "kept" | "shownId"> & {
+}: Pick<CompareWithProps, "roadmap" | "kept" | "shownId" | "refetchRoadmap"> & {
   onChoose: (chosen: string | typeof ANOTHER) => void
 }) {
   const { t } = useTranslation()
-  const read = useComparisonOffers(roadmap, kept)
+  const read = useComparisonOffers(roadmap, kept, refetchRoadmap)
   const offers = read.status === "loaded" ? read.offers : []
   const precisions = snapshotTimePrecisions([
     kept,

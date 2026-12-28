@@ -9,6 +9,7 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
@@ -17,10 +18,7 @@ import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { WriteHoldContext } from "../write-hold/write-hold-context"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import {
-  createInMemorySnapshotsRepository,
-  makeSnapshotDetail,
-} from "../testing/in-memory-snapshots-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { createControlledScratchRepository } from "./testing/controlled-scratch-repository"
 import { useScratchSyncController } from "./use-scratch-sync"

@@ -10,15 +10,13 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import {
-  createInMemorySnapshotsRepository,
-  makeSnapshotDetail,
-} from "../testing/in-memory-snapshots-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import {
   createControlledScratchRepository,
   loaded,

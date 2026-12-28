@@ -7,13 +7,11 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
-import {
-  createInMemorySnapshotsRepository,
-  makeSnapshotDetail,
-} from "../testing/in-memory-snapshots-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import { snapshotKeysFor } from "./snapshot-queries"
 import { useSnapshotMetadataLookup } from "./use-snapshot-metadata-lookup"
 

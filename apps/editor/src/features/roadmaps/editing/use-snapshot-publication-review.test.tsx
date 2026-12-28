@@ -14,16 +14,14 @@ import type {
 } from "@/domain/roadmap/roadmap-snapshot"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { type RefetchRoadmap, roadmapKeysFor } from "../hooks/roadmap-queries"
 import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import {
-  createInMemorySnapshotsRepository,
-  makeSnapshotDetail,
-} from "../testing/in-memory-snapshots-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import { WriteHoldContext } from "../write-hold/write-hold-context"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { createControlledScratchRepository } from "./testing/controlled-scratch-repository"

@@ -10,14 +10,12 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import {
-  createInMemorySnapshotsRepository,
-  makeSnapshotDetail,
-} from "../testing/in-memory-snapshots-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 const SESSION = createTestApiSession()
 const SNAP_V1 = "0190f1c2-0000-7000-8000-0000000000a1"

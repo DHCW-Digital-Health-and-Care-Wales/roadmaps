@@ -1,6 +1,6 @@
 # Comparing two versions of a roadmap — UX analysis
 
-**25–28 December 2026 · Pass 2 · Design settled · Base `c2a79a0d9`**
+**25–28 December 2026 · Pass 2 · Design settled, except Before and after on a phone · Base `c2a79a0d9`**
 
 [Open the chosen design](compare-versions-ux-analysis/compare-versions-chosen-design.html),
 or [the 30 designs it came from](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
@@ -14,7 +14,7 @@ save is the other half. Designs 23–25 only explore it.
 ## Settled design
 
 The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30 and its
-words (STY-192 D6–D13).
+words (STY-192 D6–D14).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
   version's page. Its menu offers the version before, what the public sees now, the latest
@@ -25,10 +25,10 @@ words (STY-192 D6–D13).
   "moved from Next to Now".
 - The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
   counts the changes. **Show full briefing** opens **Moved**, **Added or removed** and
-  **Edited**; a name there jumps to its change.
+  **Edited**, a bullet for each change; a name there jumps to it.
 - **Marked up** collapses what is the same to strips worded **Show** and **Hide**. **Before
-  and after** shows both versions side by side, or one date at a time on a phone.
-  Switching keeps the reader at the same change.
+  and after** shows both versions side by side. Its phone version is still open
+  (_Outcome_). Switching keeps the reader at the same change.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9". They follow the page's order and stop at either end. The product details
   count as one change, and so does each horizon's or section's order, at its heading.
@@ -181,19 +181,40 @@ next change that stay in the pinned header.
 
 Pass 2 put them together in one design and tried it on seven comparisons at 1280, 1024,
 375 and 320 px, stepping through every change in both views and both directions. That
-trial led to two details the owner has not yet reviewed: the header pins sooner than the
-saved version's, and a moved item's older wording shows where it landed. _Not tested_ above still applies.
+trial led to two details the owner has since agreed (D14): the header pins sooner than the
+saved version's, and a moved item's older wording shows where it landed. _Not tested_ above
+still applies.
 
 On 28 December the owner dropped the line about today's names and found the full briefing
 too much a part of the page to hold attention. Of five containers (a cover note, a titled
 box, a tinted band, the app's notice and a side panel), they chose the cover note with
-three headed groups, and brought item history into the design (STY-192 D9, D10). The
+three headed groups, and brought item history into the design (D9, D10).
 
 The owner then asked for every text to be reviewed: "brought forward from Next to Now" says
 work started sooner, when its time may simply have come. A saved version holds no reasons,
-so the words now give none (STY-192 D11–D13). The review also found that the briefing hid
+so the words now give none (D11–D13). The review also found that the briefing hid
 the edits to items that had moved, and that it called an item "stopped" whose own text said
 "paused". DEF-082 corrects the same slip in the editor's Remove dialog.
 
-Inside the briefing, the owner chose a line for each change over sentences. The mock-up
-offers it two ways, as plain lines or as bullets (recommended), and they have yet to choose.
+Inside the briefing, the owner chose bullets over plain lines and sentences (D14).
+
+### Before and after on a phone
+
+A phone showed one date at a time, with a switch in the header. The owner found that hard
+to follow, and asked whether turning over one card (14) would work better there, keeping
+side by side wherever two cards fit. The switch redraws the whole page: in the usual case
+its length jumps between 4,900 and 6,000 px, and each moved item sits in two places.
+
+The mock-up now turns cards over, with four changes to 14, for the owner to try:
+
+- Each item appears once, where it is now, in the same order as **Marked up**.
+- Both sides share their rows, so the tags, title and each field keep their height and only
+  the words change. A field one version lacks says "Not filled in" there.
+- An item only one version has doesn't turn over. Its card says "Only in this version".
+- There is no **Turn all over**, which would bring the first problem back. A changed order
+  lists both orders at once, as **Marked up** does.
+
+It still never shows both sides of a card together; **Marked up** does that. It also doesn't
+show the older roadmap as a whole, which means opening that saved version. Two versions
+saved on the same day need their times on the card and in the pinned header, which the
+sample history doesn't show.

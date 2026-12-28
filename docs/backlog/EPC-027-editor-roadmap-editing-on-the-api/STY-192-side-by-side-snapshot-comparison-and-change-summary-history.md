@@ -114,3 +114,8 @@ _Not acceptance criteria._
   credited to an item. Product name, family, category and Welsh text count too, a
   Welsh-only edit as "description (Welsh)". **Last updated** doesn't count, unless it is
   the only difference, when the page says so.
+- **D14** (owner, 2026-12-28, comparison UX round 4 Q1 #a and Q2): the full briefing gives
+  each change a bullet, the item's name first. The comparison's header pins as soon as its
+  slim form fits, sooner than a saved version's. In **Before and after**, the older side
+  shows a moved item's older wording where it landed, marked "Was in Next". How that view
+  works on a phone, where two cards don't fit side by side, is still open.

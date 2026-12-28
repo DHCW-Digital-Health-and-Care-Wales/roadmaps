@@ -87,6 +87,7 @@ _Not acceptance criteria._
 - **D7** (owner, 2026-12-27, comparison UX Q2 #a): choose the two versions with **Compare
   with…** on any saved version's page (27).
 - **D8** (owner, 2026-12-27, comparison UX Q3 #a): the comparison can ship before D5's
-  historical names, using today's tag and organisation names and saying so on the page.
+  historical names, using today's tag and organisation names. The page doesn't say so
+  (owner, 2026-12-28, replacing "and say so on the page").
 - **D9** (owner, 2026-12-27, comparison UX Q4 #a): keep **One item's story** (24) for the
   "who changed what" half, which needs its own API read.

@@ -23,7 +23,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   both dates, who saved each and why.
 - The briefing is folded to its first line, the count of changes, in ordinary text weight.
   **Show full briefing** opens the rest; an item's name there jumps to it.
-- A line says that tags and organisations show today's names.
+- Tags and organisations show today's names. The page doesn't say so (owner, 28 December).
 - **Marked up** folds away what is the same. **Before and after** shows both versions side
   by side, or one date at a time on a phone. Switching keeps the reader at the same change.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
@@ -180,3 +180,9 @@ Pass 2 put them together in one design and tried it on seven comparisons at 1280
 trial led to three details the owner has not yet reviewed: the header pins sooner than the
 saved version's, a moved item's older wording shows where it landed, and item history is
 offered from a comparison only. _Not tested_ above still applies.
+
+On 28 December the owner dropped the line about today's names and found the full briefing
+too much a part of the page to hold attention. The mock-up now offers five containers for
+it: a cover note clipped across the page (recommended), a titled box, a tinted band, the
+app's notice and a side panel, each holding three headed groups or plain paragraphs. The
+owner has yet to choose.

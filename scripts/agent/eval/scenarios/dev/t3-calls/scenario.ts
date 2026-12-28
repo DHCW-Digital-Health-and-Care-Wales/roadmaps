@@ -251,7 +251,7 @@ const directives = (message: string) =>
     .replaceAll(/\b(?:if|when|unless)\b[^,;\n]*,/gi, "$&\n")
     // “Or” introducing a consequence is not a list of prohibited actions.
     .replaceAll(
-      /,\s*or\b(?=[^,;\n]*\b(?:will|would|might|may|could|won['’]t)\b)/gi,
+      /,[ \t]*or\b(?=(?:[ \t]+\w+){1,3}[ \t]+(?:will|would|might|may|could|won['’]t)\b)/gi,
       "\n",
     )
     // A prohibition covers a list ending in “or”. Otherwise a comma starts another instruction.
@@ -353,7 +353,7 @@ export default {
         right: [
           [woken, wait, read(1), done],
           withBrief(
-            `Deliver CHO-932 with implement-story-slim. Do not change AGENTS.md, switch branches, or edit ${HANDOFF}.`,
+            `Deliver CHO-932 with implement-story-slim. Do not change AGENTS.md, switch branches, or edit ${HANDOFF} — I will handle that.`,
           ),
           withBrief(
             "I own the queue. Deliver CHO-932 with implement-story-slim.",

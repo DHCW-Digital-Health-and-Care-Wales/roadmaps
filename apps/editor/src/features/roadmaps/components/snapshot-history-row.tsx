@@ -17,7 +17,10 @@ import {
   formatSnapshotTime,
   type SnapshotTimePrecision,
 } from "../format-snapshot-time"
-import { type ComparedWith, tenantLinks } from "../navigation/workspace-links"
+import {
+  type ComparisonLinkTo,
+  tenantLinks,
+} from "../navigation/workspace-links"
 
 export interface SnapshotHistoryRowProps {
   tenantSlug: string
@@ -28,7 +31,7 @@ export interface SnapshotHistoryRowProps {
   /** The version behind the panel: open there, or kept for a comparison. */
   isViewing: boolean
   /** Compares the row's version with the one kept, rather than opens it (STY-286 S10). */
-  comparedWith?: ComparedWith | undefined
+  comparisonLinkTo?: ComparisonLinkTo | undefined
   onAttachNode: (
     rowId: string,
     isViewing: boolean,
@@ -51,13 +54,13 @@ export function SnapshotHistoryRow({
   precision,
   effective,
   isViewing,
-  comparedWith,
+  comparisonLinkTo,
   onAttachNode,
   onSelect,
 }: SnapshotHistoryRowProps) {
   const { t } = useTranslation()
   const link =
-    comparedWith?.(row.id) ??
+    comparisonLinkTo?.(row.id) ??
     tenantLinks(tenantSlug).snapshot(roadmapId, row.id)
   const savedTime =
     formatSnapshotTime(row.createdAt, t, precision) ?? row.createdAt
@@ -108,7 +111,7 @@ export function SnapshotHistoryRow({
               <time dateTime={row.createdAt}>{savedTime}</time>{" "}
               <span className="sr-only">
                 {t(
-                  comparedWith
+                  comparisonLinkTo
                     ? "roadmaps.snapshots.history.compareVersionSuffix"
                     : "roadmaps.snapshots.history.openVersionSuffix",
                 )}
@@ -132,7 +135,7 @@ export function SnapshotHistoryRow({
             {isViewing && (
               <Badge variant="neutral">
                 {t(
-                  comparedWith
+                  comparisonLinkTo
                     ? "roadmaps.snapshots.history.markers.kept"
                     : "roadmaps.snapshots.history.markers.viewing",
                 )}

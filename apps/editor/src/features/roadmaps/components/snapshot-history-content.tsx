@@ -9,7 +9,7 @@ import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
 import type { SnapshotTimePrecision } from "../format-snapshot-time"
 import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
-import type { ComparedWith } from "../navigation/workspace-links"
+import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SnapshotHistoryRow } from "./snapshot-history-row"
@@ -23,7 +23,7 @@ interface SnapshotHistoryContentProps {
   readonly view: HistoryPanelView
   readonly precisions: ReadonlyMap<string, SnapshotTimePrecision>
   readonly snapshots: RoadmapSnapshots
-  readonly comparedWith: ComparedWith | undefined
+  readonly comparisonLinkTo: ComparisonLinkTo | undefined
   readonly onLoadOlder: () => void
   readonly onShowAll: () => void
   readonly onAttachRow: (
@@ -41,7 +41,7 @@ export function SnapshotHistoryContent({
   view,
   precisions,
   snapshots,
-  comparedWith,
+  comparisonLinkTo,
   onLoadOlder,
   onShowAll,
   onAttachRow,
@@ -136,7 +136,7 @@ export function SnapshotHistoryContent({
             precision={precisions.get(row.id) ?? "minute"}
             effective={effective}
             isViewing={isViewing}
-            comparedWith={comparedWith}
+            comparisonLinkTo={comparisonLinkTo}
             onAttachNode={onAttachRow}
             onSelect={onSelectRow}
           />

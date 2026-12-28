@@ -25,7 +25,7 @@ import {
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useHistoryPanelPosition } from "../hooks/use-history-panel-position"
 import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
-import type { ComparedWith } from "../navigation/workspace-links"
+import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import { ContentText } from "./content-text"
 import {
   type CurrentHistorySnapshot,
@@ -54,7 +54,7 @@ export interface SnapshotHistoryPanelProps {
    * Chooses a version to compare with `currentSnapshot`, which is marked and can't be
    * chosen, rather than one to open (`STY-286` S10): where each choice leads.
    */
-  comparedWith?: ComparedWith | undefined
+  comparisonLinkTo?: ComparisonLinkTo | undefined
   /** Called right before navigating to a chosen snapshot (closes panel & records return focus). */
   onSelectSnapshot: (snapshotId: string) => void
   onClose: () => void
@@ -65,7 +65,7 @@ export interface SnapshotHistoryPanelProps {
 
 /**
  * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a `SidePanel` of the
- * roadmap's saved versions, to open one or, with `comparedWith`, to compare one with the
+ * roadmap's saved versions, to open one or, with `comparisonLinkTo`, to compare one with the
  * version behind the panel (`STY-286` S10).
  */
 export function SnapshotHistoryPanel({
@@ -77,7 +77,7 @@ export function SnapshotHistoryPanel({
   onChangeFilter,
   currentSnapshot,
   snapshotUpdatedAt,
-  comparedWith,
+  comparisonLinkTo,
   onSelectSnapshot,
   onClose,
   onReopenRefresh,
@@ -176,14 +176,14 @@ export function SnapshotHistoryPanel({
         <DialogDescription className="wrap-anywhere">
           <ContentText value={roadmapTitle} />
         </DialogDescription>
-        {comparedWith && viewingDate !== undefined && (
+        {comparisonLinkTo && viewingDate !== undefined && (
           <p className="text-body-xs">
             {t("roadmaps.snapshots.history.chooseToCompare", {
               date: viewingDate,
             })}
           </p>
         )}
-        {!comparedWith &&
+        {!comparisonLinkTo &&
           view.showViewingBeyondLoaded &&
           viewingDate !== undefined && (
             <p
@@ -234,7 +234,7 @@ export function SnapshotHistoryPanel({
           />
         )}
 
-        {view.showNeverPublishedNotice && !comparedWith && (
+        {view.showNeverPublishedNotice && !comparisonLinkTo && (
           <Alert variant="info" role="status">
             <InfoIcon aria-hidden="true" />
             <AlertContent>
@@ -269,7 +269,7 @@ export function SnapshotHistoryPanel({
           view={view}
           precisions={precisions}
           snapshots={snapshots}
-          comparedWith={comparedWith}
+          comparisonLinkTo={comparisonLinkTo}
           onLoadOlder={handleLoadOlder}
           onShowAll={handleShowAll}
           onAttachRow={attachRow}

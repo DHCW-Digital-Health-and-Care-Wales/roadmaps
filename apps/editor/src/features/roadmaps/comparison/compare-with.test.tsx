@@ -18,6 +18,7 @@ import { AppError } from "@/lib/errors"
 import { deferred } from "@/test/deferred"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
 
 const DRAFT_PATH = "/dhcw/roadmaps/nhs-wales-app"
@@ -87,12 +88,14 @@ async function renderPage(
       })
     },
   )
+  const repository = createInMemoryRoadmapRepository([ROADMAP], {
+    [ROADMAP.id]: [],
+  })
   const rendered = await renderWithProviders({
     path,
     authMode: "api",
     authState: apiConnected(createTestApiSession()),
-    roadmaps: [ROADMAP],
-    roadmapItems: { [ROADMAP.id]: [] },
+    repository,
     snapshotsRepositoryFor: () => ({
       getSnapshot: (_roadmap, wanted) => {
         const snapshot = versions.find((version) => version.id === wanted)
@@ -105,6 +108,7 @@ async function renderPage(
   })
   return {
     ...rendered,
+    repository,
     listSnapshots,
     path: () => rendered.router.state.location.pathname,
   }
@@ -404,6 +408,52 @@ describe("Compare with… on a comparison (STY-286)", () => {
       })
     },
   )
+
+  it("says a version is what the public sees now as the menu does, though it was last read as the draft (S2)", async () => {
+    const user = userEvent.setup()
+    const versions = [...VERSIONS]
+    const { repository } = await renderPage(
+      `${DRAFT_PATH}/snapshots/${id(6)}/compare/${id(12)}`,
+      versions,
+    )
+    await expectComparison("6 March 2027, 10:00", "12 March 2027, 10:00")
+    expect(main().getByText("Latest draft")).toBeInTheDocument()
+    await user.click(
+      (await openMenu(user)).getByRole("menuitem", {
+        name: /version before it/,
+      }),
+    )
+    await expectComparison("5 March 2027, 10:00", "6 March 2027, 10:00")
+
+    // A colleague publishes the draft.
+    const publishedAt = "2027-03-13T09:00:00Z"
+    for (const [at, version] of versions.entries()) {
+      const isPublished = version.revision === 12
+      versions[at] = {
+        ...version,
+        isPublished,
+        lastPublishedAt: isPublished ? publishedAt : version.lastPublishedAt,
+      }
+    }
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
+      {
+        ...ROADMAP,
+        draftStatus: {
+          latestSnapshotId: id(12),
+          publication: { snapshotId: id(12), publishedAt },
+          hasUnpublishedChanges: false,
+        },
+      },
+    ])
+    await user.click(
+      (await openMenu(user)).getByRole("menuitem", {
+        name: /^What the public sees now12 March/,
+      }),
+    )
+    await expectComparison("6 March 2027, 10:00", "12 March 2027, 10:00")
+    expect(main().getByText("Published version")).toBeInTheDocument()
+    expect(main().queryByText("Latest draft")).toBeNull()
+  })
 
   it("changes a version that couldn't be opened, but not beside one that couldn't be kept (S8)", async () => {
     const user = userEvent.setup()

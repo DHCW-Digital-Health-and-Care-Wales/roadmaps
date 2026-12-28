@@ -12,6 +12,7 @@ import {
   SavedVersionGate,
   SavedVersionLoading,
 } from "../components/saved-version-gate"
+import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import {
@@ -81,9 +82,10 @@ function ComparisonDetail({
           tenantSlug={tenantSlug}
           roadmap={roadmap}
           roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+          refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
           kept={outcome.snapshot}
           shownId={otherSnapshotId}
-          comparedWith={links.comparedWith}
+          comparisonLinkTo={links.comparisonLinkTo}
         />
       )}
       <Link

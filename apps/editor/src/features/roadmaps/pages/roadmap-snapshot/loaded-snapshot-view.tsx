@@ -139,14 +139,15 @@ export function LoadedSnapshotView({
             tenantSlug={tenantSlug}
             roadmap={roadmap}
             roadmapUpdatedAt={roadmapUpdatedAt}
+            refetchRoadmap={refetchRoadmap}
             kept={snapshot}
-            comparedWith={
+            comparisonLinkTo={
               comparisonLinks(
                 tenantSlug,
                 roadmap.id,
                 snapshot.id,
                 "savedVersion",
-              ).comparedWith
+              ).comparisonLinkTo
             }
           />
         }

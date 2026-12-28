@@ -98,8 +98,8 @@ export type ComparisonStart = "draft" | "savedVersion"
 
 /**
  * Where the controls of a comparison lead, by where it was started: `stop` goes back
- * there, and `comparedWith` keeps `snapshotId` and changes the other version (STY-278 D7,
- * STY-286 S7, S11).
+ * there, and `comparisonLinkTo` keeps `snapshotId` and changes the other version
+ * (STY-278 D7, STY-286 S7, S11).
  */
 export function comparisonLinks(
   tenantSlug: string,
@@ -111,18 +111,20 @@ export function comparisonLinks(
   return startedFrom === "draft"
     ? {
         stop: links.roadmap(roadmapId),
-        comparedWith: (otherSnapshotId: string) =>
+        comparisonLinkTo: (otherSnapshotId: string) =>
           links.comparison(roadmapId, snapshotId, otherSnapshotId),
       }
     : {
         stop: links.snapshot(roadmapId, snapshotId),
-        comparedWith: (otherSnapshotId: string) =>
+        comparisonLinkTo: (otherSnapshotId: string) =>
           links.snapshotComparison(roadmapId, snapshotId, otherSnapshotId),
       }
 }
 
 /** The address of a comparison of one version with the version whose ID it is given. */
-export type ComparedWith = ReturnType<typeof comparisonLinks>["comparedWith"]
+export type ComparisonLinkTo = ReturnType<
+  typeof comparisonLinks
+>["comparisonLinkTo"]
 
 export type WorkspaceLinks = typeof sheetsLinks | ReturnType<typeof tenantLinks>
 

@@ -24,19 +24,25 @@ import {
   formatSnapshotTime,
   snapshotTimePrecisions,
 } from "../format-snapshot-time"
+import type { RefetchRoadmap } from "../hooks/roadmap-queries"
 import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
-import type { ComparedWith } from "../navigation/workspace-links"
+import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import { useComparisonOffers } from "./use-comparison-offers"
 
 export interface CompareWithProps {
   tenantSlug: string
   roadmap: Roadmap
   roadmapUpdatedAt: number
+  /**
+   * Run as either list of versions opens, so the page and the comparison chosen agree with
+   * it on which version is public (STY-286 S2).
+   */
+  refetchRoadmap: RefetchRoadmap
   /** The version kept: the one open, or the one the comparison was started from. */
   kept: RoadmapSnapshotDetail
   /** The version it is compared with already, if it is. */
   shownId?: string | undefined
-  comparedWith: ComparedWith
+  comparisonLinkTo: ComparisonLinkTo
 }
 
 /** **Another version…**, among the IDs of the versions offered. */
@@ -52,9 +58,10 @@ export function CompareWith({
   tenantSlug,
   roadmap,
   roadmapUpdatedAt,
+  refetchRoadmap,
   kept,
   shownId,
-  comparedWith,
+  comparisonLinkTo,
 }: CompareWithProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -63,13 +70,22 @@ export function CompareWith({
   const { choose, onOpenChangeComplete } = useMenuChoice(
     (chosen: string | typeof ANOTHER) => {
       if (chosen === ANOTHER) picker.open(triggerRef.current)
-      else void navigate(comparedWith(chosen))
+      else void navigate(comparisonLinkTo(chosen))
     },
   )
 
+  const refreshStatus = () => {
+    void refetchRoadmap()
+  }
+
   return (
     <>
-      <DropdownMenu onOpenChangeComplete={onOpenChangeComplete}>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) refreshStatus()
+        }}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
         <DropdownMenuTrigger
           ref={triggerRef}
           render={<Button variant="secondary" size="sm" />}
@@ -99,13 +115,14 @@ export function CompareWith({
           filter={picker.filter}
           onChangeFilter={picker.setFilter}
           currentSnapshot={kept}
-          comparedWith={comparedWith}
+          comparisonLinkTo={comparisonLinkTo}
           onSelectSnapshot={(snapshotId) => {
             // Choosing the version already shown goes nowhere, so focus comes back.
             if (snapshotId === shownId) picker.close()
             else picker.navigateAway()
           }}
           onClose={picker.close}
+          onReopenRefresh={refreshStatus}
           finalFocus={picker.finalFocus}
         />
       )}

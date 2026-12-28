@@ -26,6 +26,7 @@ thread once, when `.agents/lanes.md` has you check that a worker started, and re
 success only if its first run has. If a launch fails or its reply is lost, look for a
 thread it created before launching again.
 
-Keep the handoff yourself, and ask to be told when an item's thread ends. Only a session
+Keep the handoff yourself. For each item and retry, set
+`notifyOnCompletion: true` so T3 wakes you when the first run ends. Only a session
 that takes the whole queue over from you changes the handoff and any checkout you share,
 from its launch on, unless that check shows it never started and you have stopped it.

@@ -38,8 +38,8 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   it has scrolled away, as the saved version's does, would hide the buttons for a moment.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
-- **History** on an item in a comparison opens its story (24) in a
-  side panel: each save that touched it, by whom and why.
+- **History** on an item, in a comparison or on a saved version's page, opens its story
+  (24) in a side panel: each save that touched it, by whom and why.
 
 ## Readers and what they ask
 
@@ -190,4 +190,6 @@ too much a part of the page to hold attention. Of five containers (a cover note,
 box, a tinted band, the app's notice and a side panel), they chose the cover note with
 three headed groups, and brought item history into the design (STY-192 D9, D10). The
 mock-up compares three layouts for each group: sentences, a line for each kind of change,
-and a bullet for each change (recommended). The owner has yet to choose.
+and a bullet for each change (recommended). The owner chose sentences, and asked for
+every text in the briefing to be reviewed first: "brought forward from Next to Now" says
+work started sooner, when its time may simply have come.

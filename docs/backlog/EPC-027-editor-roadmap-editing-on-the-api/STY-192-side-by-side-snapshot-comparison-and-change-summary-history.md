@@ -91,8 +91,8 @@ _Not acceptance criteria._
   (owner, 2026-12-28, replacing "and say so on the page").
 - **D9** (owner, 2026-12-27, comparison UX Q4 #a): keep **One item's story** (24) for the
   "who changed what" half, which needs its own API read. It is part of the agreed design,
-  opened by **History** on an item; its stories are added once the final design is agreed
-  (owner, 2026-12-28).
+  opened by **History** on an item in a comparison and on a saved version's page; its
+  stories are added once the final design is agreed (owner, 2026-12-28).
 - **D10** (owner, 2026-12-28, comparison UX round 2): the briefing is a cover note clipped
   across the page, with three headed groups inside and more space below it. What is the
   same collapses to a strip without side notches, its arrow the size of the one on a

@@ -63,6 +63,9 @@ short name or retiring the roadmap, and leaves out a save that changed nothing e
 
 _Audited at `e7dd73190`._
 
+- For an English edit, check the Welsh field's change in the same save for both values.
+  If it didn't change, use its nearest earlier change or, failing that, the value at
+  creation. The English row alone can't tell the editor whether to say “(Saesneg)”.
 - Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,
   `last_updated` and `retired_at`, and `published` before migration `0011`, which S5 leaves
   out.

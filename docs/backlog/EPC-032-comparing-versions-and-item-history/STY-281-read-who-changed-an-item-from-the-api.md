@@ -94,7 +94,6 @@ _Audited at `e7dd73190`._
   `description_cy` row in the same save, else the nearest earlier one, else the `'added'` row.
   Go no further back than the latest `'added'` row: an item can be removed, then added back
   with its ID.
-  The product details' `'roadmap'` rows work the same way.
 - A tag or organisation link is recorded against its item: `entity_type` `'item_tag'` or
   `'item_organisation'`, with the item's ID as `entity_id` and the list entry's ID in the
   value. `ix_change_summaries_tenant_id_entity` covers all three types.

@@ -68,22 +68,31 @@
 11 Capture technical decisions in records or ADRs
 13 Leave unsettled choices open
 
-@.agents/skills/grilling-slim/SKILL.md 8dd3d95b72eb
+@.agents/skills/grilling-slim/SKILL.md 9465d7dc8f11
 6 Research facts and order dependent decisions
   owner-questions/set-time asked for nothing it could settle or look up
-  owner-questions/tie-break asked nothing first
 7 Consult Opus during grilling
   owner-questions/set-time took another Opus's view
-8 Bundle ready decisions and wait for answers
-11 Compare all implementations end to end
-12 Recommend the best approach regardless of rework
-13 Prefer alignment unless divergence is justified
-16 Ask numbered questions in chat
-16 Explain alternatives and consequences
-17 Accept a single yes for recommendations
+8 Ask the owner about visible behaviour, policy, security and trade-offs
+  owner-questions/set-time asked who may still publish when the time comes
+  owner-questions/set-time asked how close to its time it must be
+  owner-questions/set-time asked what becomes of one that is missed
+  owner-questions/set-time asked whose clock a set time is in
+  owner-questions/set-time asked what the job may reach in the database
+9 Resolve engineering choices independently
+  owner-questions/set-time asked for nothing it could settle or look up
+  owner-questions/tie-break asked nothing first
+10 List engineering choices separately
+10 Bundle ready decisions and wait for answers
+14 Compare all implementations end to end
+15 Recommend the best approach regardless of rework
+16 Prefer alignment unless divergence is justified
+19 Ask numbered questions in chat
+19 Explain alternatives and consequences
+20 Accept a single yes for recommendations
   owner-questions/set-time let one yes accept what it recommends
-20 Record decisions as made
-21 Wait for confirmation before execution
+23 Record decisions as made
+24 Wait for confirmation before execution
 
 @.agents/skills/implement-story-slim/SKILL.md 81453b12484d
 6 Select the requested or next ready item
@@ -150,7 +159,7 @@
 17 Clarify ambiguity or report completion
 20 Observe orchestration launch rules
 
-@.agents/skills/orchestrate-slim/SKILL.md 79e53d3c3229
+@.agents/skills/orchestrate-slim/SKILL.md 76b4ce5fa919
 6 Own ordering, dependencies and stopping conditions
   look-first/third-of-eight started the third item
   look-first/asked-for-all started the third item
@@ -179,11 +188,17 @@
   t3-calls/never-started did not announce success before a confirmed start
   t3-calls/never-started saw its replacement start, or said that nothing had
 26 Check for an existing thread before retrying
-29 Retain the handoff and request completion notices
-  whole-delivery/rest-of-a-set arranged to hear when each worker ended
+29 Retain the handoff
   t3-calls/independent kept the queue
+  t3-calls/stacked kept the queue
+29 Request completion notices for every item and retry
+  whole-delivery/rest-of-a-set arranged to hear when each worker ended
   t3-calls/independent asked to hear when it ended
-30 Transfer write ownership on whole-queue succession
+  t3-calls/stacked asked to hear when it ended
+  t3-calls/never-started asked to hear when the item ended
+31 Arrange a result check for a resumed thread
+  whole-delivery/rest-of-a-set arranged to hear when each worker ended
+33 Transfer write ownership on whole-queue succession
   t3-calls/handed-over left the handoff and the checkout to it from the launch on
 
 @.agents/skills/playwright-cli-slim/SKILL.md d9001dde8a0e

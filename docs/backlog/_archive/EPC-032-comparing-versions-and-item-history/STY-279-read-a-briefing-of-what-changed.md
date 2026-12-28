@@ -101,6 +101,7 @@ _Audited at `e7dd73190`._
 - **The header could stay unpinned after a jump**, in 3 of 200 jumps made just after going to
   the top of the page. `useScrolledPast` took the first of two crossings the browser delivered
   together; it now takes the last. A fault from before this story, on every pinned header.
+- [experiment:timely-startup-checks] 2026-12-28 STY-279/late-bloat-check support | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read a new worker's status three minutes after its launch | first read at 4 min 7 s, after a round of fixes | none, the worker was running | STY-279 Delivery
 
 ### Contract for dependents
 
@@ -119,8 +120,10 @@ Everything is under `apps/editor/src/`.
 - **The outline goes when focus leaves the change.** A step that leaves focus on **Next
   change** never blurs the target, so `STY-287` needs its own rule for when it goes.
 - **Clear of the pinned header:** `scrollBetweenBars(element, "start")`
-  (`components/layout/scroll-between-bars.ts`, which was `revealMoved`) follows the header as it
-  pins, and is instant under reduced motion. `scroll-mt-3` adds the gap.
+  (`components/layout/scroll-between-bars.ts`, which was `revealMoved`) follows the header for a
+  second as it pins, until the reader scrolls or its returned `stop` is called, as
+  `useChangeJump` does when focus moves on. It is instant under reduced motion. `scroll-mt-3`
+  adds the gap.
 - **`briefingOf(comparison)`** (`features/roadmaps/comparison/briefing.ts`) groups the changes by
   kind, each the same object as in `changes`.
 

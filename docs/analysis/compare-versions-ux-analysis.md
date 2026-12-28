@@ -13,14 +13,13 @@ save is the other half. Designs 23–25 only explore it.
 
 ## Settled design
 
-The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30 and its
-words (STY-192 D6–D16).
+The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
+(STY-192 D6–D17).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
   version's page. Its menu offers the version before, what the public sees now, the latest
   draft, then every other version. **Stop comparing** goes back.
-- The comparison uses the saved version's framed paper, with both dates, who saved each
-  and why.
+- It uses the saved version's framed paper, with both dates, who saved each and why.
 - It says only what differs, never why, or whether it is early, late or good. Moves read
   "moved from Next to Now".
 - The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
@@ -28,19 +27,20 @@ words (STY-192 D6–D16).
   **Edited**, a bullet for each change, whose name jumps to it.
 - **Marked up** marks the words in place, in one column with each field's name beside its
   words, no line over 80 characters. **Before and after** puts both versions side by
-  side or, where two cards don't fit, on cards that turn over. Switching keeps the reader
-  at the same change.
+  side or, where two cards don't fit, on cards that turn over. Switching keeps the change
+  in view.
 - In both views, what is the same sits in quiet grey panels that say only how much:
-  "2 items the same". An opened panel holds its items, flat and grey.
+  "2 items the same". The whole row opens one; its items sit inside, flat and grey.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
-  "Change 3 of 9". They follow the page's order. The product details
-  count as one change, and so does each horizon's or section's order, at its heading.
+  "Change 3 of 9", in page order. The product details count as one change, as does each
+  horizon's or section's order, at its heading.
 - Those buttons and the view switch stay in the header, which pins as soon as its slim
   form fits.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
-- **History**, in the top-right corner of a card in a comparison or a saved version, opens
-  the item's story (24) in a side panel: each save that touched it, by whom and why.
+- A card, here or in a saved version, starts with its title, any labels below, and
+  **History** top right, opening the item's story (24) in a side panel: each save that
+  touched it, by whom and why.
 - Tags and organisations show today's names, unsaid.
 
 ## Readers and what they ask
@@ -235,10 +235,14 @@ and half a row would look like one side. Every horizon keeps its heading, so no 
 to name it. **Show what's the same** opens or closes them all in either view.
 
 The owner then suggested dropping the panels' **Show** and **Hide** links, as too prominent
-for something quiet and rarely used. The mock-up does, and we recommend it: the whole row
-was already the button, and the app's compact item rows open the same way, by the whole
-line, with a chevron that turns. The toolbar's button still says it in words. A "The same"
-label on each opened item went too, at the owner's request: its panel already says so.
+for something quiet and rarely used (D17). Nothing is lost: the whole row was already the
+button, and the app's compact item rows open the same way, by the whole line, with a chevron
+that turns. The toolbar's button still says it in words. A "The same" label on each opened
+item went too, at the owner's request: its panel already says so.
+
+A panel of whole items has the bar that sits under every card (D17). Without it, one directly
+below a changed card looked less significant than the panel at that card's foot. The cards
+inside it have none.
 
 ### How wide Marked up should be
 
@@ -260,11 +264,11 @@ Two layouts did too, at 1024, 1280, 1440 and 1920 px. The owner chose one column
 The owner asked for **History** in the top-right corner of every card (D16), and whether the
 title should come before the labels, such as **Edited**, with those beside or below it.
 
-Title first is recommended: it says which item this is before what happened to it, and the
-app's own item and roadmap cards do the same, with any label directly below. The mock-up
-offers both places for the labels, and the owner has yet to choose:
+The title comes first (D17): it says which item this is before what happened to it, and the
+app's own item and roadmap cards do the same, with any label directly below. The owner
+compared two places for the labels, and chose below:
 
-- **Below the title** (recommended). Labels start in the same place on every card, and the
+- **Below the title**. Labels start in the same place on every card, and the
   two sides of **Before and after** stay level.
 - **Beside the title**. It saves a row in **Marked up** on a desktop. In **Before and after**
   the labels often fit beside the title on one side but not the other, so the sides stop

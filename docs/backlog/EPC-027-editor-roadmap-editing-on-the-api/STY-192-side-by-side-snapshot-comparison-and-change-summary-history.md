@@ -127,3 +127,7 @@ _Not acceptance criteria._
 - **D16** (owner, 2026-12-28, comparison UX round 6): **Marked up** is one column, no line
   over 80 characters, with each field's name beside its words where there is room.
   **History** sits in the top-right corner of a card.
+- **D17** (owner, 2026-12-28, comparison UX round 7 Q1 #a and Q2): a card starts with its
+  title, with its labels directly below. A panel for what is the same opens and closes by
+  its whole row, with a chevron and no **Show** or **Hide** link (replacing D10's wording).
+  A panel of whole items has the same bar under it as a card; the cards inside it have none.

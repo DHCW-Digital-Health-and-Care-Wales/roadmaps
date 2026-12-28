@@ -1,7 +1,15 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
+import { usePinnedInset } from "@/components/layout/pinning"
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
   apiConnected,
@@ -633,6 +641,7 @@ describe("stepping through the changes (STY-287)", () => {
         return new DOMRect(0, startOf(this.id) - scrollY, 100, 100)
       },
     )
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(FOOT)
     const nextFrames = () =>
       act(async () => {
         await new Promise((drawn) => requestAnimationFrame(drawn))
@@ -659,7 +668,7 @@ describe("stepping through the changes (STY-287)", () => {
       scrollIntoView.mockClear()
       await scrollThrough((scrollY + to) / 2, to)
     }
-    return { scrollThrough, scrollIntoView, glide }
+    return { nextFrames, scrollThrough, scrollIntoView, glide }
   }
 
   const button = (name: string) => main().getByRole("button", { name })
@@ -741,6 +750,56 @@ describe("stepping through the changes (STY-287)", () => {
 
     await scrollThrough(1000)
     expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+  })
+
+  it("stays at the last change when the header grows and shrinks again (S4)", async () => {
+    const user = userEvent.setup()
+    const { nextFrames, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    // As **Copy link** saying it has copied does.
+    const { rerender } = renderHook(
+      ({ height }) => {
+        usePinnedInset("top", height, true)
+      },
+      { initialProps: { height: 187 } },
+    )
+    await nextFrames()
+    rerender({ height: 161 })
+    await nextFrames()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual(["change-item-Tests"])
+  })
+
+  it("counts from where the page is once focus moves on before it gets there (S4)", async () => {
+    const user = userEvent.setup()
+    const { nextFrames, scrollThrough, scrollIntoView, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    act(() => {
+      button("Next change").focus()
+      button("Next change").click()
+    })
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    await nextFrames()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+
+    await user.click(button("Next change"))
+    await glide()
+    await user.click(button("Next change"))
+    await scrollThrough(1500)
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
   })
 
   it("still goes to a change when focus is on the other step before it has set off", async () => {

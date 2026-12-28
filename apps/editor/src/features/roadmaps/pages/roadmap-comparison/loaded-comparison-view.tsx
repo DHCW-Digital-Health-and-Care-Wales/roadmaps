@@ -87,7 +87,13 @@ export function LoadedComparisonView({
         label={t("roadmaps.comparison.title")}
         bannerRef={bannerRef}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
-        slimContent={`${from.savedDay} ${to.savedDay}`}
+        slimContent={[
+          from.savedDay,
+          to.savedDay,
+          panels.allOpen,
+          // The total is shorter than the count, whose own numbers change nothing.
+          jump.at < 0,
+        ].join(" ")}
         banner={(stuck) => (
           <ComparisonBanner
             title={newer.snapshot.roadmap.title}

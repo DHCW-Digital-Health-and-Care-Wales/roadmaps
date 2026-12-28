@@ -12,6 +12,7 @@ import {
   usePinnedInset,
   usePinning,
   useScrolledPast,
+  useWatchedHeight,
 } from "./pinning"
 
 /** Fixed top-band positioning shared by pinned headers beside the shell navigation. */
@@ -30,24 +31,25 @@ export function usePinnedHeader(slimContent?: string) {
   const pinning = usePinning()
   const placeRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
-  const { trying, triedHeight } = useTriedHeight(
+  // Last measured on trying the stuck form, or while stuck, when words may change it.
+  const [stuckHeight, setStuckHeight] = useState<number>()
+  const trying = useStuckTrial(
     placeRef,
     headerRef,
     pinning ? slimContent : undefined,
+    setStuckHeight,
   )
-  const past = useScrolledPast(placeRef, pinning, triedHeight)
+  const past = useScrolledPast(
+    placeRef,
+    pinning,
+    slimContent === undefined ? 0 : stuckHeight,
+  )
   const stuck = past || trying
   // Two heights of the one row: its place keeps the height the row had in the flow,
   // last measured before it stuck, while the inset follows the row's stuck height.
   const flowHeight = useMeasuredHeight(headerRef, pinning && !stuck)
-  const stuckHeight = useMeasuredHeight(headerRef, past)
-  // While stuck it is watched, so it follows words that change; otherwise the height last
-  // tried on goes first, as the one it last stuck at may be of another width or words.
-  usePinnedInset(
-    "top",
-    past ? (stuckHeight ?? triedHeight) : (triedHeight ?? stuckHeight),
-    pinning,
-  )
+  useWatchedHeight(headerRef, past, setStuckHeight)
+  usePinnedInset("top", stuckHeight, pinning)
 
   // Letting go for focus on a left-out part shows the whole header, which can be taller
   // than the screen: the control is only where it will be once that is drawn.
@@ -86,18 +88,19 @@ export function usePinnedHeader(slimContent?: string) {
 }
 
 /**
- * The header's stuck height, before it has ever stuck: `trying` has it drawn stuck and
- * measured before the browser paints, once its place has a width, and again at each new
- * width or `content`. Without `content`, it is never tried.
+ * Whether the header is to be drawn stuck to learn that height before it sticks, given
+ * to the stable `onHeight` before the browser paints: once its place has a width, and
+ * again at each new width or `content`. Without `content`, it never is.
  */
-function useTriedHeight(
+function useStuckTrial(
   placeRef: RefObject<HTMLElement | null>,
   headerRef: RefObject<HTMLElement | null>,
   content: string | undefined,
-): { trying: boolean; triedHeight: number | undefined } {
+  onHeight: (height: number) => void,
+): boolean {
   const active = content !== undefined
   const [width, setWidth] = useState<number>()
-  const [tried, setTried] = useState<{ as: string; height: number }>()
+  const [measuredFor, setMeasuredFor] = useState<string>()
   useLayoutEffect(() => {
     const place = placeRef.current
     if (!active || !place) return
@@ -110,11 +113,13 @@ function useTriedHeight(
     }
   }, [placeRef, active])
 
-  const as = `${String(width)} ${String(content)}`
-  const trying = active && width !== undefined && tried?.as !== as
+  const measuring = `${String(width)} ${String(content)}`
+  const trying = active && width !== undefined && measuredFor !== measuring
   useLayoutEffect(() => {
     const header = headerRef.current
-    if (trying && header) setTried({ as, height: header.offsetHeight })
-  }, [headerRef, trying, as])
-  return { trying, triedHeight: active ? tried?.height : undefined }
+    if (!trying || !header) return
+    onHeight(header.offsetHeight)
+    setMeasuredFor(measuring)
+  }, [headerRef, trying, measuring, onHeight])
+  return trying
 }

@@ -62,6 +62,11 @@ two buttons
   moving focus off it and off the two buttons. Focus stays on the button that was pressed, so
   focus alone couldn't say when. The same rule now holds for a change the briefing went to,
   which `STY-279` had outlined until focus left it.
+- **Moving focus on before the page gets to a change stops it there**, and the count is read
+  from where it stopped. Otherwise the page would run on past the control just reached, or
+  the count would name a change the page never went to.
+- **Only a scroll by the reader ends a step's hold on the count**, not the header growing or
+  shrinking, as when **Copy link** says it has copied.
 - **A step also says the change's name** to a screen reader ("Change 4 of 9: Book GP
   appointments"), as in the mock-up, since focus doesn't go there to read it. Following a
   scroll says nothing.
@@ -83,7 +88,10 @@ two buttons
 
 ### Contract for dependents
 
-For `STY-280`. Everything is under `apps/editor/src/features/roadmaps/comparison/`.
+For `STY-280`. Everything is under `apps/editor/src/features/roadmaps/`: the hook and
+`ChangeSteps` in `comparison/`, `LoadedComparisonView` in `pages/roadmap-comparison/`,
+`FramedPaper` in `components/`, and `usePlacementNavigation` and
+`useKeepInViewOnViewChange` in `placement-navigation/`.
 
 - **One hook does it all:** `LoadedComparisonView` calls `useChangeJump(comparison.changes)`
   once. `at` is the place in `changes` of the change the reader is at, or -1 above the first,
@@ -101,9 +109,10 @@ For `STY-280`. Everything is under `apps/editor/src/features/roadmaps/comparison
 - **`ChangeSteps`** is in the header's `toolbar`, at the end of a row that wraps. The view
   switch goes before **Show what's the same** in that row.
 - **`FramedPaper`'s `slimContent`** pins the header once its slim form fits, and
-  `--pinned-top` holds that height from the start. It is the words of the slim form that can
-  change its height, which is measured again when they or the page's width change. Add
-  whatever the view switch can change there.
+  `--pinned-top` holds that height from the start. It is what in the slim form can change its
+  height, which is measured again when that or the page's width changes: the dates, whether
+  **Show what's the same** reads **Hide**, and whether the count is still the total. Add
+  whatever the view switch can change.
 
 ### Scenario evidence
 

@@ -63,28 +63,37 @@ export function usePinnedHeight(edge: Edge): number {
   )
 }
 
-/**
- * `element`'s height while `measuring`, as it last was: kept once measuring stops. Its
- * border box is watched, so the padding and border an element gains as it sticks are
- * measured too.
- */
+/** `element`'s height while `measuring`, as it last was: kept once measuring stops. */
 export function useMeasuredHeight(
   element: RefObject<HTMLElement | null>,
   measuring: boolean,
 ): number | undefined {
   const [height, setHeight] = useState<number>()
+  useWatchedHeight(element, measuring, setHeight)
+  return height
+}
+
+/**
+ * Calls the stable `onHeight` with `element`'s height, and each new one, while
+ * `watching`. Its border box is watched, so the padding and border an element gains as
+ * it sticks are measured too.
+ */
+export function useWatchedHeight(
+  element: RefObject<HTMLElement | null>,
+  watching: boolean,
+  onHeight: (height: number) => void,
+): void {
   useLayoutEffect(() => {
-    const measured = element.current
-    if (!measuring || !measured) return
+    const watched = element.current
+    if (!watching || !watched) return
     const observer = new ResizeObserver(() => {
-      setHeight(measured.offsetHeight)
+      onHeight(watched.offsetHeight)
     })
-    observer.observe(measured, { box: "border-box" })
+    observer.observe(watched, { box: "border-box" })
     return () => {
       observer.disconnect()
     }
-  }, [element, measuring])
-  return height
+  }, [element, watching, onHeight])
 }
 
 /**

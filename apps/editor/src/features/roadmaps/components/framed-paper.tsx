@@ -31,8 +31,8 @@ export interface FramedPaperProps {
   copyLinkName: string
   /**
    * Given, the header pins as soon as its slim form fits, so that the controls it keeps
-   * never leave the screen: the words in that form that can change its height, bar the
-   * plum bar's own.
+   * never leave the screen: what in that form can change its height, bar the plum
+   * bar's own words.
    */
   slimContent?: string
   /** The top of the paper, slimmed while `stuck` to the top of the screen. */

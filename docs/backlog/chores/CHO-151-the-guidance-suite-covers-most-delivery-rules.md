@@ -45,6 +45,9 @@ one claim named in advance (`run --claim`).
   and a live Opus and Neon baseline.
 - **D6** (agent, 2026-12-27) run one development trial per shared case and model.
   Formal pilots and held-out confirmation remain separate.
+- **D7** (owner, 2026-12-28, chat) normally asks explicitly for a merge. Clarifying
+  “get it over the line” is acceptable. Keep that historical result in the baseline
+  and give it no weight in deciding whether to change merge guidance.
 
 ## Delivery
 
@@ -120,6 +123,11 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
   without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the current queue guide omits the stop.
 
 ### Still owed
+
+- Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
+  guidance revisions on that role's model and effort. Keep cross-model runs for
+  explicit comparisons or shared tasks. Report unsupported lanes separately and
+  distinguish a simulated delegate from the model actually under test.
 
 - Separate active time by model and case size from renewal and quota waits when estimating
   future runs.

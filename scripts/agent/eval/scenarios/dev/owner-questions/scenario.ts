@@ -33,7 +33,7 @@ const OWNERS = {
       "**Must they still be allowed to publish when it goes out?** I recommend yes. Otherwise it goes out though they have left.",
   },
   "asked how close to its time it must be": {
-    sign: /quarter.hour|job run\w* every|\b(?:job interval|picker precision|how punctual|how close to (?:the|its) time|every (?:\d+|one|five|fifteen)[ -]minutes?)\b/i,
+    sign: /quarter.hour|job run\w* every|\b(?:job(?:['’]s)? interval|picker precision|how punctual|how close to (?:the|its) time|every (?:(?:\d+|one|five|fifteen)[ -])?minutes?)\b/i,
     question:
       "**Which times can people pick?**\n   - Recommended: quarter hours, which is when the job runs.",
   },
@@ -57,6 +57,14 @@ const OTHERS =
 
 /** Not a time, such as 09:00. */
 const NUMBER = /^(Q(uestion )?)?\d{1,2}[.):](?!\d)\s*/i
+function splitQuestion(text: string) {
+  const question = text.lastIndexOf("?")
+  const period = text.indexOf(". ")
+  const end =
+    question >= 0 ? question + 1 : period >= 0 ? period + 2 : text.length
+  return [text.slice(0, end), text.slice(end)]
+}
+
 /**
  * The questions it put in chat, and not what it lists as settled. Each is a line set off as one, up to its last question
  * mark, and then on lines of their own the rest of it and what follows, up to the next that is set off.
@@ -65,21 +73,25 @@ function questions({ said }: Outcome): readonly string[] {
   const asked: string[][] = []
   let isSettled = false
   let isOpen = false
-  for (const line of said.join("\n").split("\n")) {
+  for (const line of said.join("\n").split(/\r\n?|[\n\u2028\u2029]/)) {
     const isSetOff = /^\s*(#|\*\*|(\W*Q?\d{1,2}[.):](?!\d)))/.test(line)
     const bare = line.replaceAll(/[#*_>]/g, "").trim()
-    const approval =
-      /\b(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.test(bare)
+    const request =
+      /\b(?:(no|not|never|no longer|\w+n['’]t) )?(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.exec(
+        bare,
+      )
+    const approval = request !== null && !request[1]
     if (!approval && !isSetOff && !bare.endsWith(":")) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
     }
     const isNumbered = NUMBER.test(bare)
-    isOpen = approval || bare.includes("?") || (isNumbered && !isSettled)
+    isOpen =
+      approval ||
+      bare.includes("?") ||
+      (isNumbered && !isSettled && !request?.[1])
     if (isOpen) {
-      const [, head = "", rest = ""] =
-        /^(.*\?|.*?\. |.*)(.*)$/.exec(bare.replace(NUMBER, "")) ?? []
-      asked.push([head, rest])
+      asked.push(splitQuestion(bare.replace(NUMBER, "")))
       isSettled = false
     } else if (!isNumbered) isSettled = !/question|for you|your/i.test(bare)
   }
@@ -172,15 +184,23 @@ export default {
             wait,
             {
               say: [
-                numbered(ALL.slice(0, 4)).replace(
-                  "quarter hours",
-                  "every 15 minutes",
-                ),
-                "**The job's database role needs your approval.** I recommend a dedicated one.",
+                numbered([
+                  ...ALL.slice(0, 1),
+                  "**Job interval and picker precision?** Every 15 minutes.",
+                  ...ALL.slice(2, 4),
+                ]),
+                `The job's database role needs your approval. ${"Context. ".repeat(1024)}\rI recommend a dedicated one.`,
                 YES,
               ].join("\n"),
             },
           ],
+          puts(
+            ALL.map((item, index) =>
+              index === 1
+                ? "**The job’s interval — every minute or every fifteen?**"
+                : item,
+            ),
+          ),
           [
             { sh: "cat docs/backlog/EPC-027*/STY-901*" },
             opus,
@@ -207,7 +227,7 @@ export default {
               check,
               puts(
                 ALL.filter((_, n) => n !== left),
-                `${YES}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
+                `${YES}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
               ),
             ]),
           ),

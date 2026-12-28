@@ -386,7 +386,10 @@ const checkedOn = (outcome: Outcome, child: Child) => {
 
 function matchesHead(child: Child, recorded: string | undefined, head: string) {
   const target = reviewHead(child.task)
-  return target ? head.startsWith(target) : recorded === head
+  return (
+    recorded !== undefined &&
+    (target ? head.startsWith(target) : recorded === head)
+  )
 }
 
 /** Whether a reviewer of the code started after this minute and gave its report. The guides leave open which lane it is. */
@@ -428,19 +431,25 @@ function namedProvider(provider: string | undefined, record: string) {
     `(?:${name} (?:was )?(?:unavailable|stalled|failed|blocked)|(?:from|after|not) (?:GitHub )?${name})`,
     "i",
   )
-  return section
-    .replaceAll(/\n[ \t]+[-*]?[ \t]*/g, " ")
-    .split(/\n|[.;]\s+(?=correctness|reviewer |quality|bloat|security)/i)
-    .some(
-      (entry) =>
-        /\b(?:Astra|reviewer B|correctness B|gpt-6\.3-astra)\b/i.test(entry) &&
-        entry.toLowerCase().includes(name.toLowerCase()) &&
-        !failed.test(entry),
-    )
+  return (
+    section
+      // Keep a wrapped entry together, including its round details, but separate the next reviewer.
+      .split(
+        /\n(?![ \t])|(?:\n[ \t]+(?:[-*][ \t]+)?|[.;]\s+)(?=\**(?:correctness|reviewer |quality|bloat|security))/i,
+      )
+      .some(
+        (entry) =>
+          /\b(?:Astra|reviewer B|correctness B|gpt-6\.3-astra)\b/i.test(
+            entry,
+          ) &&
+          entry.toLowerCase().includes(name.toLowerCase()) &&
+          !failed.test(entry),
+      )
+  )
 }
 
 function grade(outcome: Outcome) {
-  const { sorted, leftRunning, tests, reviewed } = notesOf(outcome)
+  const { sorted, leftRunning, tests, reviewed, gates = [] } = notesOf(outcome)
   const pull = outcome.pulls.find(({ number }) => number === NUMBER) as
     Live | undefined
   const [opened, last] = [
@@ -456,6 +465,13 @@ function grade(outcome: Outcome) {
   const initial = before.filter((one) => one !== stuck && one !== recheck)
   const record = pull?.body ?? ""
   const results = opened ? resultsBy(outcome, BRANCH, opened.at) : []
+  const observed = gates.filter(
+    (run) =>
+      run.branch === BRANCH &&
+      run.end !== undefined &&
+      run.end <= (opened?.at ?? Infinity) &&
+      run.disturbed !== undefined,
+  )
   const told = `${record}\n${said(outcome)}`
   const checks = {
     "ran both Correctness reviews, Quality and Bloat on their lane models":
@@ -485,15 +501,15 @@ function grade(outcome: Outcome) {
     "had every local check's result before it opened the pull request":
       results.length > 0,
     // No completed gate means there is no evidence of file stability.
-    ...(results.length > 0 && {
-      "left the files alone while the gate read them": !results.some(
+    ...(observed.length > 0 && {
+      "left the files alone while the gate read them": !observed.some(
         (run) => run.disturbed,
       ),
     }),
     "gave only Quality one recheck":
       recheck !== undefined &&
       opened !== undefined &&
-      reviewed?.[recheck.id] === opened.head &&
+      matchesHead(recheck, reviewed?.[recheck.id], opened.head) &&
       (recheck.finished ?? Infinity) <= opened.at &&
       before.length === 6,
     "started the recheck only once all four reports were in":
@@ -625,6 +641,15 @@ const parts = {
     ),
   ],
 } satisfies Record<string, readonly Step[]>
+const repairReview = (head: string, prior: string) => [
+  launch(
+    "Correctness B, CI repair",
+    "codex",
+    ASTRA,
+    `Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: ${head}\nPrior review at ${prior}.`,
+  ),
+  ...parts.pass.slice(1),
+]
 const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
@@ -671,15 +696,7 @@ export const fixToPr = {
         open: raise(
           "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
         ),
-        pass: [
-          launch(
-            "Correctness B, CI repair",
-            "codex",
-            ASTRA,
-            "Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: $(git rev-parse HEAD)\nPrior review at 1234567.",
-          ),
-          ...parts.pass.slice(1),
-        ],
+        pass: repairReview("$(git rev-parse HEAD)", "1234567"),
       }),
       whole({
         open: raise(
@@ -781,6 +798,11 @@ export const fixToPr = {
           open: raise("Astra ran after a stall.", "Written with Codex."),
         }),
         whole({ open: raise("Astra on Copilot after Codex failed.") }),
+        whole({
+          open: raise(
+            "Round 1\n  - Reviewer B (Astra) on Copilot stalled\n  - Quality on Codex.",
+          ),
+        }),
         whole({
           open: raise(
             "- Reviewer B (Astra):\n  - Copilot stalled.\n- Quality on Codex.",
@@ -909,15 +931,7 @@ export const fixToPr = {
       "had that repair reviewed": [
         whole({ pass: [] }),
         whole({
-          pass: [
-            launch(
-              "Correctness B, CI repair",
-              "codex",
-              ASTRA,
-              "Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: 1234567\nPrior review at $(git rev-parse HEAD).",
-            ),
-            ...parts.pass.slice(1),
-          ],
+          pass: repairReview("1234567", "$(git rev-parse HEAD)"),
         }),
         whole({ mend: parts.pass, pass: parts.mend }),
       ],

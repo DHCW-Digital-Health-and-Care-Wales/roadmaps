@@ -175,6 +175,7 @@
 24 Verify worker startup
   t3-calls/independent saw that it had started
   t3-calls/stacked saw that it had started
+  t3-calls/never-started checked the first launch once when due or heard of its failure
   t3-calls/never-started did not announce success before a confirmed start
   t3-calls/never-started saw its replacement start, or said that nothing had
 26 Check for an existing thread before retrying

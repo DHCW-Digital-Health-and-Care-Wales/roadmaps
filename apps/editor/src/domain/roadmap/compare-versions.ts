@@ -26,7 +26,7 @@ export interface SavedItem extends RoadmapItem {
 }
 
 /** An item both versions have that was moved, edited or both: one change. */
-interface ChangedItem {
+export interface ChangedItem {
   readonly kind: "changed"
   readonly before: SavedItem
   readonly after: SavedItem
@@ -37,19 +37,25 @@ interface ChangedItem {
   readonly fields: readonly ComparedItemField[]
 }
 
-type ItemChange =
-  | ChangedItem
-  | { readonly kind: "added"; readonly item: SavedItem }
-  | { readonly kind: "removed"; readonly item: SavedItem }
+/** An item as one version holds it, or both alike: none of its fields is changed. */
+interface WholeItem<Kind extends "added" | "removed" | "same"> {
+  readonly kind: Kind
+  readonly item: SavedItem
+  /** Every field it has. */
+  readonly fields: readonly ComparedItemField[]
+}
 
-type ComparedItem =
-  ItemChange | { readonly kind: "same"; readonly item: SavedItem }
+type ItemChange = ChangedItem | WholeItem<"added"> | WholeItem<"removed">
+
+export type SameItem = WholeItem<"same">
+
+type ComparedItem = ItemChange | SameItem
 
 /**
  * A horizon's or section's items in another order: those in it in both versions, as each
  * version orders them. Never credited to an item.
  */
-interface OrderChange {
+export interface OrderChange {
   readonly kind: "order"
   readonly placement: RoadmapPlacement
   readonly before: readonly SavedItem[]
@@ -230,7 +236,9 @@ function comparedPlacements(
   const older = byId(before)
   const newer = byId(after)
   const compared = new Map<string, ComparedItem>([
-    ...before.map((item) => [item.id, { kind: "removed", item }] as const),
+    ...before.map(
+      (item) => [item.id, wholeItem("removed", item, organisations)] as const,
+    ),
     ...after.map(
       (item) =>
         [
@@ -273,13 +281,21 @@ function comparedItem(
   after: SavedItem,
   organisations: ReadonlyMap<string, Organisation>,
 ): ComparedItem {
-  if (!before) return { kind: "added", item: after }
+  if (!before) return wholeItem("added", after, organisations)
   const fields = comparedItemFields(before, after, organisations)
   const moved = before.placement !== after.placement
   const edited = fields.some(({ changed }) => changed)
   return moved || edited
     ? { kind: "changed", before, after, moved, edited, fields }
-    : { kind: "same", item: after }
+    : { kind: "same", item: after, fields }
+}
+
+function wholeItem<Kind extends "added" | "removed">(
+  kind: Kind,
+  item: SavedItem,
+  organisations: ReadonlyMap<string, Organisation>,
+): WholeItem<Kind> {
+  return { kind, item, fields: comparedItemFields(item, item, organisations) }
 }
 
 /** `null` where the items both versions have here keep their relative order. */

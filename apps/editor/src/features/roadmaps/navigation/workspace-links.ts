@@ -34,11 +34,11 @@ const sheetsLinks = {
 
 /**
  * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), including
- * API-only tenant routes (`members`, STY-113 D18; `snapshot`, STY-229 S2) that Sheets
- * mode has none of. Within the current workspace, link through `useWorkspaceLinks()`
- * (narrowing API-only routes with `"<route>" in links`). Use `tenantLinks(tenantSlug)`
- * when naming another tenant (as Account names each membership's, STY-170 D22) or on a
- * page that already holds its route's slug.
+ * API-only tenant routes (`members`, STY-113 D18; `snapshot`, STY-229 S2; `comparison`,
+ * STY-278) that Sheets mode has none of. Within the current workspace, link through
+ * `useWorkspaceLinks()` (narrowing API-only routes with `"<route>" in links`). Use
+ * `tenantLinks(tenantSlug)` when naming another tenant (as Account names each
+ * membership's, STY-170 D22) or on a page that already holds its route's slug.
  */
 export function tenantLinks(tenantSlug: string) {
   return {
@@ -60,6 +60,21 @@ export function tenantLinks(tenantSlug: string) {
       linkOptions({
         to: "/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId",
         params: { tenantSlug, roadmapId, snapshotId },
+      }),
+    /**
+     * Two saved versions compared, started from the shared draft, which its address says
+     * so that **Stop comparing** goes back there for whoever opens it (STY-278 D2, D7):
+     * `snapshotId` is the latest draft as the reader started, `otherSnapshotId` what it is
+     * compared with. All of it is in the path, since a sign-in keeps nothing else.
+     */
+    comparison: (
+      roadmapId: string,
+      snapshotId: string,
+      otherSnapshotId: string,
+    ) =>
+      linkOptions({
+        to: "/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId",
+        params: { tenantSlug, roadmapId, snapshotId, otherSnapshotId },
       }),
   }
 }

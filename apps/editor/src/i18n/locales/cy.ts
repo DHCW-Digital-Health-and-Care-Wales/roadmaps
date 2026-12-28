@@ -1118,6 +1118,7 @@ export const cy = {
       unpublishedChangesWithPrivateNoteFallback:
         "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
       viewPublished: "Gweld y fersiwn a gyhoeddwyd",
+      seeChanges: "Gweld beth sydd wedi newid",
       publishLatest: "Cyhoeddi'r diweddaraf",
     },
     snapshots: {
@@ -1206,6 +1207,85 @@ export const cy = {
           viewing: "Wrthi'n gweld",
         },
         done: "Wedi gorffen",
+      },
+    },
+    comparison: {
+      title: "Cymharu fersiynau",
+      copyLinkName: "Copïo'r ddolen i'r gymhariaeth hon",
+      connectPrompt: "Mewngofnodwch i gymharu'r fersiynau hyn.",
+      loading: "Wrthi'n llwytho'r ddwy fersiwn…",
+      expired: "Mewngofnodwch eto i wirio'r ddwy fersiwn hyn.",
+      refreshFailed: "Doedd dim modd adnewyddu'r fersiwn a gadwyd ar {{date}}",
+      stop: "Rhoi'r gorau i gymharu",
+      from: "O",
+      to: "I",
+      savers: "Pwy a'u cadwodd a pham",
+      saver: {
+        from: "O: {{author}}",
+        to: "I: {{author}}",
+      },
+      noNote: "Dim nodyn",
+      showSame: "Dangos beth sydd yr un fath",
+      hideSame: "Cuddio beth sydd yr un fath",
+      same: {
+        items_zero: "{{count, number}} eitem yr un fath",
+        items_one: "{{count, number}} eitem yr un fath",
+        items_two: "{{count, number}} eitem yr un fath",
+        items_few: "{{count, number}} eitem yr un fath",
+        items_many: "{{count, number}} eitem yr un fath",
+        items_other: "{{count, number}} eitem yr un fath",
+        fields_zero: "{{count, number}} maes yr un fath",
+        fields_one: "{{count, number}} maes yr un fath",
+        fields_two: "{{count, number}} faes yr un fath",
+        fields_few: "{{count, number}} maes yr un fath",
+        fields_many: "{{count, number}} maes yr un fath",
+        fields_other: "{{count, number}} maes yr un fath",
+        productDetails: "Manylion y cynnyrch yr un fath",
+      },
+      added: "Ychwanegwyd",
+      edited: "Golygwyd",
+      marks: {
+        removed: "tynnwyd:",
+        added: "ychwanegwyd:",
+        end: "diwedd y newid",
+        lineBreak: "toriad llinell",
+        space: "bwlch",
+      },
+      fields: {
+        title: {
+          item: "Teitl",
+          product: "Enw'r cynnyrch",
+        },
+        statusLabel: "Statws",
+        in: {
+          en: "{{field}} (Saesneg)",
+          cy: "{{field}} (Cymraeg)",
+        },
+      },
+      identical: {
+        title: "Mae'r ddwy fersiwn hyn yr un fath",
+        description:
+          "Mae'r un eitemau map trywydd a'r un manylion cynnyrch yn y ddwy.",
+      },
+      onlyDate: {
+        changed:
+          "Dim ond y dyddiad y cafodd y map trywydd ei ddiweddaru ddiwethaf sydd wedi newid, o {{from}} i {{to}}.",
+        added:
+          "Dim ond y dyddiad y cafodd y map trywydd ei ddiweddaru ddiwethaf sydd wedi'i ychwanegu: {{to}}.",
+        removed:
+          "Dim ond y dyddiad y cafodd y map trywydd ei ddiweddaru ddiwethaf sydd wedi'i dynnu: {{from}}.",
+      },
+      failure: {
+        one: "Doedd dim modd agor un o'r fersiynau hyn, felly does dim modd eu cymharu.",
+        both: "Doedd dim modd agor yr un o'r fersiynau hyn, felly does dim modd eu cymharu.",
+        dated: "{{name}}, {{date}}",
+        place: {
+          first: "Y fersiwn gyntaf yn y ddolen hon",
+          second: "Yr ail fersiwn yn y ddolen hon",
+        },
+        open: "Agor y fersiwn a gadwyd ar {{date}}",
+        unreadable:
+          "Mae'r fersiwn hon a gadwyd mewn fformat na all y golygydd hwn ei agor.",
       },
     },
     readOnly:

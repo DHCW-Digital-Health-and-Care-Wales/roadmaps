@@ -1,18 +1,10 @@
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
+import { EyeIcon, HistoryIcon } from "lucide-react"
 import type { ReactNode, RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
-import {
-  PAGE_CONTAINER_BLEED_CLASSES,
-  PAGE_CONTAINER_WIDTH_CLASSES,
-} from "@/components/layout/page-container"
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
-import {
-  STICKY_HEADER_FIXED_CLASSES,
-  usePinnedHeader,
-} from "@/components/layout/use-pinned-header"
 import {
   snapshotKind,
   type EffectiveSnapshotStatus,
@@ -21,7 +13,6 @@ import {
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
-import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
 import type { ItemsView } from "../hooks/use-items-view"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -30,10 +21,7 @@ import {
   type SnapshotBannerFacts,
 } from "../snapshot-banner-facts"
 import { ContentText } from "./content-text"
-import {
-  CopySnapshotLinkButton,
-  CopySnapshotLinkStatus,
-} from "./copy-snapshot-link"
+import { FramedPaper } from "./framed-paper"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { PublishVersionButton } from "./publish-version-button"
@@ -186,173 +174,91 @@ export function FramedPaperSnapshot({
 }: FramedPaperSnapshotProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const links = useWorkspaceLinks()
-  const copyLink = useCopySnapshotLink()
-  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
 
   const kindLabel = t(`roadmaps.snapshots.kind.${snapshotKind(status)}`)
   const facts = snapshotBannerFacts(snapshot, t)
 
   return (
-    <div
-      data-slot="framed-paper-snapshot"
-      className={cn(
-        PAGE_CONTAINER_BLEED_CLASSES,
-        "flex flex-1 flex-col bg-snapshot-frame px-2 pb-2 sm:px-2.5 sm:pb-2.5",
-      )}
-    >
-      <div ref={placeRef} style={stuck ? { height: flowHeight } : undefined}>
-        <div
-          ref={headerRef}
-          data-slot="snapshot-sticky-header"
-          data-stuck={stuck || undefined}
-          onFocus={onFocus}
-          className={cn(stuck && STICKY_HEADER_FIXED_CLASSES)}
-        >
-          <div
-            className={cn(
-              stuck && PAGE_CONTAINER_WIDTH_CLASSES,
-              stuck && "bg-snapshot-frame px-2 shadow-popup sm:px-2.5",
-            )}
-          >
-            {/* Plum top bar: Back to shared draft + Copy link stay pinned while scrolling. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-2.5 py-2 text-snapshot-frame-foreground sm:px-5 sm:py-2.5">
-              <Link
-                {...links.roadmap(roadmapId)}
-                className={cn(
-                  actionLinkClasses,
-                  "text-snapshot-frame-foreground hover:decoration-2",
-                )}
-              >
-                <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-                {t("roadmaps.snapshots.backToDraft")}
-              </Link>
-              <CopySnapshotLinkButton
-                copied={copyLink.feedback?.kind === "copied"}
-                onCopy={copyLink.copy}
-              />
-              <CopySnapshotLinkStatus
-                feedback={copyLink.feedback}
-                message={copyLink.message}
-                className="w-full font-bold text-snapshot-frame-foreground"
-              />
-            </div>
-
-            {/* Stacked sheets above the folded paper. */}
-            <div aria-hidden="true" className="relative mx-2.5 h-3 sm:mx-4">
-              <div className="absolute top-0 right-6 left-4 h-1 bg-border sm:right-9 sm:left-7" />
-              <div className="absolute top-1.5 right-4 left-0 h-1 bg-secondary" />
-            </div>
-
-            {/* Top of the paper sheet with folded top-right dog-ear corner, ending at the dotted line. */}
-            <div
-              className={cn(
-                "relative bg-card text-card-foreground",
-                !stuck && "shadow-popup",
-              )}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 32 32"
-                className="pointer-events-none absolute top-0 right-0 z-10 size-6 sm:size-8"
-              >
-                <polygon
-                  points="0,0 32,0 32,32"
-                  className="fill-snapshot-frame"
-                />
-                <polygon points="0,0 32,32 0,32" className="fill-border" />
-              </svg>
-
-              {/* Version banner (arrival focus landmark). */}
-              <div
-                ref={bannerRef}
-                role="region"
-                aria-label={kindLabel}
-                tabIndex={-1}
-                className={cn(
-                  "flex flex-col gap-2.5 border-b-2 border-dotted border-input px-4 outline-none focus-visible:focus-ring sm:px-7",
-                  stuck ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4",
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 pr-6 sm:flex-nowrap sm:gap-3 sm:pr-9">
-                  <div className="@container min-w-0 flex-[1_1_10rem]">
-                    <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
-                      <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
-                        <HistoryIcon
-                          aria-hidden="true"
-                          className="size-4 shrink-0 sm:size-6"
-                        />
-                        <span className="wrap-break-word">{kindLabel}</span>
-                      </div>
-                      {facts.savedTime !== undefined && (
-                        <time
-                          dateTime={snapshot.createdAt}
-                          className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body @lg:border-l @lg:border-border @lg:pl-4"
-                        >
-                          {facts.savedTime}
-                        </time>
-                      )}
-                    </div>
-                  </div>
-                  <span
-                    data-slot="read-only-stamp"
-                    className={cn(
-                      "inline-flex shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase max-sm:ml-auto sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
-                      stuck && "max-sm:sr-only",
-                    )}
-                  >
-                    <EyeIcon
-                      aria-hidden="true"
-                      className="size-4 shrink-0 sm:size-5"
-                    />
-                    {t("roadmaps.snapshots.readOnlyStamp")}
-                  </span>
+    <FramedPaper
+      roadmapId={roadmapId}
+      label={kindLabel}
+      bannerRef={bannerRef}
+      copyLinkName={t("roadmaps.snapshots.copyLinkName")}
+      banner={(stuck) => (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-6 sm:flex-nowrap sm:gap-3 sm:pr-9">
+            <div className="@container min-w-0 flex-[1_1_10rem]">
+              <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
+                <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
+                  <HistoryIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 sm:size-6"
+                  />
+                  <span className="wrap-break-word">{kindLabel}</span>
                 </div>
-
-                <SnapshotBannerSummary
-                  roadmapId={roadmapId}
-                  stuck={stuck}
-                  facts={facts}
-                  otherPublishedSnapshotId={status.otherPublishedSnapshotId}
-                  onOpenHistory={onOpenHistory}
-                  onPublishVersion={onPublishVersion}
-                  publishingVersion={publishingVersion}
-                />
+                {facts.savedTime !== undefined && (
+                  <time
+                    dateTime={snapshot.createdAt}
+                    className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body @lg:border-l @lg:border-border @lg:pl-4"
+                  >
+                    {facts.savedTime}
+                  </time>
+                )}
               </div>
             </div>
+            <span
+              data-slot="read-only-stamp"
+              className={cn(
+                "inline-flex shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase max-sm:ml-auto sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
+                stuck && "max-sm:sr-only",
+              )}
+            >
+              <EyeIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 sm:size-5"
+              />
+              {t("roadmaps.snapshots.readOnlyStamp")}
+            </span>
           </div>
-        </div>
-      </div>
 
-      {/* Continuation of the folded paper sheet: notices, title, details, leads, jump nav, and saved items. */}
-      <div className="relative flex flex-1 flex-col bg-card px-4 pt-4 pb-8 text-card-foreground shadow-popup sm:px-7">
-        {notice !== undefined && notice !== null && (
-          <div className="pb-4">{notice}</div>
+          <SnapshotBannerSummary
+            roadmapId={roadmapId}
+            stuck={stuck}
+            facts={facts}
+            otherPublishedSnapshotId={status.otherPublishedSnapshotId}
+            onOpenHistory={onOpenHistory}
+            onPublishVersion={onPublishVersion}
+            publishingVersion={publishingVersion}
+          />
+        </>
+      )}
+    >
+      {notice !== undefined && notice !== null && (
+        <div className="pb-4">{notice}</div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <h1 className="min-w-0 text-heading-l text-pretty wrap-break-word sm:text-heading-xl">
+            <ContentText value={snapshot.roadmap.title} />
+          </h1>
+          <RefreshButton fetching={fetching} onRefresh={onRefresh} />
+        </div>
+
+        <ProductDetails roadmap={snapshot.roadmap} />
+        {access}
+
+        {navigation && (
+          <PlacementJumpRow
+            tablet={tablet}
+            navigation={navigation}
+            itemsView={itemsView}
+            onChooseView={onChooseView}
+          />
         )}
-
-        <div className="flex flex-col gap-3">
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <h1 className="min-w-0 text-heading-l text-pretty wrap-break-word sm:text-heading-xl">
-              <ContentText value={snapshot.roadmap.title} />
-            </h1>
-            <RefreshButton fetching={fetching} onRefresh={onRefresh} />
-          </div>
-
-          <ProductDetails roadmap={snapshot.roadmap} />
-          {access}
-
-          {navigation && (
-            <PlacementJumpRow
-              tablet={tablet}
-              navigation={navigation}
-              itemsView={itemsView}
-              onChooseView={onChooseView}
-            />
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col pt-6">{children}</div>
       </div>
-    </div>
+
+      <div className="flex flex-1 flex-col pt-6">{children}</div>
+    </FramedPaper>
   )
 }

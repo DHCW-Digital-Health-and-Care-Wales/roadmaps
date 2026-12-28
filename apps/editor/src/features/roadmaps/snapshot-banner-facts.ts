@@ -13,7 +13,7 @@ export interface SnapshotBannerFacts {
   readonly note: string | null
 }
 
-/** Shared display formatting for snapshot banners (`FramedPaperSnapshot`, `PublishVersionDialog`). */
+/** Shared display formatting for a saved version's banner facts, wherever they are shown. */
 export function snapshotBannerFacts(
   snapshot: Pick<
     RoadmapSnapshotMetadata,

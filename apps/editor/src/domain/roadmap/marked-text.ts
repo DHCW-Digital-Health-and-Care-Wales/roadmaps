@@ -5,7 +5,7 @@
 
 import type { DetailLine } from "./item-details"
 
-type Mark = "same" | "removed" | "added"
+export type Mark = "same" | "removed" | "added"
 
 /**
  * A run of a text's words, with the white space and punctuation among them. The runs not
@@ -23,7 +23,8 @@ export interface MarkedLine extends DetailLine {
 /**
  * Two texts as one, its words marked. A word both keep in the same order is never marked
  * for a change to the punctuation around it. Neighbouring words replaced together
- * are one removed run and one added, so a rewritten phrase reads as one change.
+ * are one removed run and one added, so a rewritten phrase reads as one change. In texts
+ * too long to weigh up mark by mark (`MOST_PAIRS`), so is the punctuation among them.
  */
 export function markedWords(before: string, after: string): MarkedText[] {
   if (before === after) {
@@ -39,16 +40,11 @@ export function markedWords(before: string, after: string): MarkedText[] {
   }
   const older = [...WORDS.segment(before)]
   const newer = [...WORDS.segment(after)]
-  // One word outweighs all the punctuation and line breaks, which settle a tie. A space
-  // counts for nothing, so words replaced together stay together.
-  const wordWeight = older.length + 1
-  const weightOf = ({ segment, isWordLike }: Segment) => {
-    if (isWordLike === true) return wordWeight
-    return segment === " " ? 0 : 1
-  }
-  for (const { removed, added, pair } of linedUp(older, newer, (was, is) =>
-    sameSegment(was, is) ? weightOf(is) : 0,
-  )) {
+  const stretches =
+    older.length * newer.length > MOST_PAIRS
+      ? linedUpByWord(older, newer)
+      : linedUpBySegment(older, newer)
+  for (const { removed, added, pair } of stretches) {
     // What both have at either end isn't part of the change.
     const lead = sharedAtStart(removed, added)
     const trail = sharedAtStart(
@@ -64,7 +60,73 @@ export function markedWords(before: string, after: string): MarkedText[] {
   return runs
 }
 
+/**
+ * How many pairs to weigh up at most, so that no text can hold up the page. In the longest
+ * field, 4,000 characters, ordinary prose has about half as many pairs of words, spaces
+ * and marks. Two of nothing but words of one letter, with a space between, have this many
+ * pairs of words: up to 2,000 in each, and a mark after the last.
+ */
+const MOST_PAIRS = 2_001 ** 2
+
 type Segment = Pick<Intl.SegmentData, "segment" | "isWordLike">
+
+function linedUpBySegment(
+  older: readonly Segment[],
+  newer: readonly Segment[],
+): Stretch<Segment>[] {
+  // One word outweighs all the punctuation and line breaks, which settle a tie. A space
+  // counts for nothing, so words replaced together stay together.
+  const wordWeight = older.length + 1
+  const weightOf = ({ segment, isWordLike }: Segment) => {
+    if (isWordLike === true) return wordWeight
+    return segment === " " ? 0 : 1
+  }
+  return linedUp(older, newer, (was, is) =>
+    sameSegment(was, is) ? weightOf(is) : 0,
+  )
+}
+
+/** Lines up the words alone, each keeping what comes before it, so there are fewer pairs. */
+function linedUpByWord(
+  older: readonly Segment[],
+  newer: readonly Segment[],
+): Stretch<Segment>[] {
+  const was = upToEachWord(older)
+  const is = upToEachWord(newer)
+  // Only a script written without spaces has as many words as this.
+  if (was.length * is.length > MOST_PAIRS) {
+    return [{ removed: older, added: newer, pair: null }]
+  }
+  return linedUp(was, is, (a, b) => (sameSegment(a.word, b.word) ? 1 : 0)).map(
+    ({ removed, added, pair }) => ({
+      removed: [...removed.flatMap(segmentsOf), ...(pair?.was.before ?? [])],
+      added: [...added.flatMap(segmentsOf), ...(pair?.is.before ?? [])],
+      pair: pair && { was: pair.was.word, is: pair.is.word },
+    }),
+  )
+}
+
+/** A word, or a text's last segment, with the spaces and marks before it. */
+interface WordWithLead {
+  readonly before: readonly Segment[]
+  readonly word: Segment
+}
+
+function upToEachWord(segments: readonly Segment[]): WordWithLead[] {
+  const words: WordWithLead[] = []
+  let before: Segment[] = []
+  for (const [at, segment] of segments.entries()) {
+    if (segment.isWordLike === true || at === segments.length - 1) {
+      words.push({ before, word: segment })
+      before = []
+    } else before.push(segment)
+  }
+  return words
+}
+
+function segmentsOf({ before, word }: WordWithLead): Segment[] {
+  return [...before, word]
+}
 
 /** Unicode's word boundaries, which keep "don’t", "i’r" and "3.5" whole. */
 const WORDS = new Intl.Segmenter("en", { granularity: "word" })

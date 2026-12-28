@@ -1,9 +1,9 @@
 # STY-278: Compare two saved versions of a roadmap
 
-- **Status**: Proposed — the design and its details are agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Routing + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: [EPC-032-comparing-versions-and-item-history](../../EPC-032-comparing-versions-and-item-history/README.md)
 - **Depends on**: STY-285 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §Publication, §STY-147
   amendments
@@ -161,3 +161,79 @@ _Audited at `e7dd73190`._
 - **Before and after** on wide and narrow screens: STY-280 and STY-290.
 - **History** in a comparison: STY-289.
 - The names tags and organisations had at the time: STY-283.
+
+## Delivery
+
+### Observations
+
+- **The address carries everything.** `safeReturnPath` drops a query string, so both saved
+  IDs are in the path, and so is where the comparison started:
+  `/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId` is one started
+  from the shared draft (D7). The order in the address never decides **From** and **To**,
+  which come from the versions' revisions.
+- **No Refresh button.** S2 to S11 name none and the mock-up has none. Saved versions never
+  change, and which one is published refreshes with the roadmap list.
+- **Product details count as "fields"**, as S5 words it, where the mock-up says "details".
+- **A heading is never all struck through** for an edited item. A card is headed by the title
+  its reader sees on the newer version, so Welsh that was removed is a field below it.
+- **White space that is a change alone is shown**, as a marked gap or a "↵" for each line
+  break, since `compareVersions` can give a run of nothing else.
+- **The one published last is the published version.** The two versions and the roadmap are
+  read apart, so after someone publishes the draft two versions can each seem to be the
+  published one. `kindBeside` goes by when each was published, and never calls a version the
+  latest draft beside a newer one. The page in place of a comparison names its versions by
+  the same rule.
+- **A very long text is marked by its words alone.** Lining up two texts takes time that
+  grows with the square of their length, so past a limit ordinary prose doesn't reach,
+  `markedWords` lines up the words and not the marks between them. Only a text of thousands
+  of words in a script written without spaces is marked as rewritten between its ends.
+- **Text of 14 px is at most 26rem wide**, and of 16 px, such as a card's title, 30rem. At
+  30rem, 14 px prose of narrow letters ran to 86 characters, over the 80 of S4. Of about
+  1,700 lines of this repository's prose and the editor's Welsh copy, set at these widths,
+  none is over 80.
+- **One expired session is one message**, over the comparison or in its place, though three
+  reads meet it.
+
+### Contract for dependents
+
+Everything is under `apps/editor/src/features/roadmaps/`.
+
+- **`STY-286`, a comparison started from a saved version:** add a second route,
+  `…/snapshots/$snapshotId/compare/$otherSnapshotId`, to the same `RoadmapComparisonPage`.
+  `snapshotId` is the version kept when the other is changed, in both. Two places lead back
+  to the shared draft and need where the comparison started instead: **Stop comparing** in
+  `ComparisonBanner`, and the link at the foot of `ComparisonFailure`. List the route in
+  `SAVED_VERSION_ROUTE_IDS` (`editing/use-snapshot-return.ts`). `tenantLinks().comparison`
+  makes the draft's address. **Compare with…** goes beside **Stop comparing**, and
+  `ComparisonFailure` offers no other version until then, so its words for one that can't be read
+  (`roadmaps.comparison.failure.unreadable`) don't suggest choosing one.
+- **`STY-279` and `STY-287`, the briefing and the steps:** `LoadedComparisonView`
+  (`pages/roadmap-comparison/`) calls `compareVersions` once and gives the result to
+  `markedUpPage` (`comparison/marked-up.ts`), which sorts it for **Marked up** without
+  comparing again. Each card's `entry` is the same object as in `changes`, so its index
+  there is its number. So is each section's `order`, and the product details' entry is
+  `comparison.productDetails` itself. Every horizon's heading has its
+  `jumpTargetHeadingId`. Neither the cards nor the product details have an ID or a focus
+  target yet. `ComparisonBanner`'s `toolbar` is what stays in the pinned header.
+- **`STY-280` and `STY-290`, Before and after:** `ComparedFieldList` and `MarkedWords`
+  (`comparison/`) mark one text of both versions. A side of its own leaves out the other's
+  runs first. `useSamePanels` holds which panels are open for either view, and
+  `comparedVersions` names the two versions, with times where they share a day.
+- **`STY-282` and `STY-289`, item history:** reuse `Marked`, `MarkedWords`,
+  `ComparedFieldList` and `useComparedFieldName`, which applies the epic's _Words_ to a
+  field's name. **History** goes at the end of a card's title row in `marked-up-card.tsx`.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S2 | `roadmap-comparison-page.test.tsx` (`goes from the older version to the newer`, `on a phone, opens who saved them`, `gives the times of versions saved on one day`); `compared-versions.test.ts`; `version-kinds.test.ts` |
+| S3 | `roadmap-comparison-page.test.tsx` (`shows each difference once`); `marked-up.test.ts` |
+| S4 | `compared-field-list.test.tsx`; screenshots in the PR for the column and its width |
+| S5 | `marked-up.test.ts`; `roadmap-comparison-page.test.tsx` (`folds away what is the same`) |
+| S6 | `roadmap-comparison-page.test.tsx` (`says so when the two hold the same`); `same-versions-message.test.tsx` |
+| S7 | `roadmap-comparison-page.test.tsx` (`comes back to it`, `copies its own address`); `api-routing.test.tsx`; `return-path.test.ts`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
+| S8 | `roadmap-comparison-page.test.tsx` (`loading and failures`); `version-kinds.test.ts` |
+| S9 | `compared-field-list.test.tsx`; `roadmap-comparison-page.test.tsx` (`names edits as a Welsh reader sees them`); `api/accessibility.spec.ts` (320 px in Welsh by keyboard, and axe in both themes) |
+| S11 | `roadmap-comparison-page.test.tsx` (`See what's changed on the shared draft`); `full-stack/viewing-roadmap-snapshots.spec.ts` |

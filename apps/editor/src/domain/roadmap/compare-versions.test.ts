@@ -139,6 +139,26 @@ describe("compareVersions: items (STY-285 S1)", () => {
     expect(next?.movedAway).toEqual([])
   })
 
+  it("gives an added, removed or unchanged item every field it has, none of them changed", () => {
+    const described = { description: { en: "Words", cy: "" } }
+    const { placements } = compareVersions(
+      version(1, [item("gone", "now", described), item("stays", "now")]),
+      version(2, [item("stays", "now"), item("new", "now", described)]),
+    )
+    const fields = placements
+      .flatMap(({ items }) => items)
+      .map((entry) => [
+        entry.kind,
+        entry.fields.map(({ field, changed }) => [field, changed]),
+      ])
+    const title = ["title", false]
+    expect(fields).toEqual([
+      ["removed", [title, ["description", false]]],
+      ["same", [title]],
+      ["added", [title, ["description", false]]],
+    ])
+  })
+
   it("doesn't call an item that only moved edited", () => {
     const { changes } = compareVersions(
       version(1, [item("a", "now")]),

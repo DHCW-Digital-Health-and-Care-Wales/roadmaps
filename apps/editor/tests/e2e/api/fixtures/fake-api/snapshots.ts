@@ -15,6 +15,7 @@ import {
   NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_EARLIER_SNAPSHOT,
   NHS_WALES_APP_ITEMS,
+  NHS_WALES_APP_PUBLISHED_ITEMS,
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
 } from "./seed"
@@ -282,7 +283,13 @@ export function readRoadmapSnapshotDetail(
   )
   if (!meta) return null
 
-  const rawItems = roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : []
+  // With the draft ahead, the published version is what it was before the draft's changes.
+  const beforeDraft =
+    snapshotId === NHS_WALES_APP_PUBLISHED_SNAPSHOT && !meta.isLatestDraft
+  const nhsWalesAppItems = beforeDraft
+    ? NHS_WALES_APP_PUBLISHED_ITEMS
+    : NHS_WALES_APP_ITEMS
+  const rawItems = roadmapId === NHS_WALES_APP ? nhsWalesAppItems : []
   const snapshotItems = rawItems.map(({ organisationIds, ...rest }) => ({
     ...rest,
     organisations: organisationIds
@@ -304,7 +311,12 @@ export function readRoadmapSnapshotDetail(
         snapshotId === NHS_WALES_APP_EARLIER_SNAPSHOT
           ? "2026-11-18"
           : roadmap.lastUpdated,
-      vision: roadmap.vision,
+      vision: beforeDraft
+        ? {
+            en: "Everyone in Wales can manage their health.",
+            cy: "Gall pawb yng Nghymru reoli eu hiechyd.",
+          }
+        : roadmap.vision,
       serviceDescription: roadmap.serviceDescription,
       family: roadmap.family,
       category: roadmap.category,

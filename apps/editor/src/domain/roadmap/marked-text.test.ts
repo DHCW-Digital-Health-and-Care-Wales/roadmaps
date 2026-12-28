@@ -93,6 +93,44 @@ describe("markedWords (STY-285 S3)", () => {
   ])("marks %s", (_, before, after, expected) => {
     expect(shown(before, after)).toBe(expected)
   })
+
+  /** Too many words, spaces and marks to weigh up one by one. */
+  const list = (from: number, to: number) =>
+    Array.from(
+      { length: to - from },
+      (_, at) => `GP-${String(from + at)} (A)`,
+    ).join(", ")
+
+  it("marks only the words changed in a long list, and the marks around them", () => {
+    expect(
+      shown(
+        `${list(1, 300)}, end.`,
+        `First, ${list(1, 100)}, GP-100 (B), ${list(101, 200)} ${list(200, 300)}, end`,
+      ),
+    ).toBe(
+      `{+First, +}${list(1, 100)}, GP-100 ([-A-]{+B+}), ${list(101, 200)}[-,-] ${list(200, 300)}, end[-.-]`,
+    )
+  })
+
+  it("marks only the words changed in as many as the longest field holds", () => {
+    const kept = " A".repeat(1_998)
+    expect(shown(`B${kept} C.`, `D${kept} E.`)).toBe(
+      `[-B-]{+D+}${kept} [-C-]{+E+}.`,
+    )
+  })
+
+  it("marks a text without spaces as rewritten between its ends when too long to weigh up", () => {
+    const before = "预约".repeat(2_000)
+    const after = "约诊".repeat(2_000)
+    const runs = markedWords(`Start ${before} end`, `Start ${after} end`)
+    expect(runs).toHaveLength(4)
+    expect(runs.map(({ mark }) => mark)).toEqual([
+      "same",
+      "removed",
+      "added",
+      "same",
+    ])
+  })
 })
 
 /** An outline from lines each nested by its leading hyphens. */

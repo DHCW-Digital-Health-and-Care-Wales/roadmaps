@@ -6,7 +6,7 @@ import type {
 
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { openEditItemDialog } from "../fixtures/form-dialogs"
-import { scrollsSideways } from "../fixtures/layout"
+import { boxesOf, scrollsSideways } from "../fixtures/layout"
 import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
 import { openMenu } from "../fixtures/menus"
 import {
@@ -735,6 +735,41 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
+    test("a comparison from the shared draft, arrived at, opened out and scrolled, then with a version missing (STY-278)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
+      await main.getByRole("link", { name: "See what's changed" }).click()
+      await expect(
+        main.getByRole("heading", { level: 1, name: "Compare versions" }),
+      ).toBeVisible()
+      await main.getByRole("button", { name: "Show what's the same" }).click()
+      await expect(
+        main.getByRole("heading", { name: "Order repeat prescriptions" }),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+
+      await page.evaluate(() => {
+        window.scrollTo(0, 700)
+      })
+      await expect(
+        page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_UNREADABLE_SNAPSHOT}`,
+      )
+      await expect(
+        main.getByRole("heading", { name: "This saved version can't be read" }),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+    })
+
     test("read-only published latest-draft snapshot and earlier/unavailable/unreadable recovery states (STY-229, STY-250)", async ({
       page,
       api,
@@ -1224,6 +1259,46 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
     expect(await scrollsSideways(page)).toBe(false)
     await expectNoAxeViolations(page, "light")
   }
+})
+
+test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY-278 S9)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("region", { name: "Cymharu fersiynau" }),
+  ).toBeFocused()
+  await main.getByRole("button", { name: "Pwy a'u cadwodd a pham" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(main.getByText("O: Carys Evans")).toBeVisible()
+  await main
+    .getByRole("button", { name: "Dangos beth sydd yr un fath" })
+    .focus()
+  await page.keyboard.press("Enter")
+
+  // Tabbing on, each panel opened comes out from under the pinned header.
+  const panels = main.getByRole("button", { name: /yr un fath$/ })
+  for (let at = 1; at < (await panels.count()); at += 1) {
+    await page.keyboard.press("Tab")
+    await expect(panels.nth(at)).toBeFocused()
+    await expect(panels.nth(at)).toBeInViewport({ ratio: 1 })
+    const [pinned, panel] = await boxesOf(
+      page.locator('[data-slot="snapshot-sticky-header"]'),
+      panels.nth(at),
+    )
+    expect(panel.y).toBeGreaterThanOrEqual(pinned.bottom)
+  }
+  expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "light")
 })
 
 test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({

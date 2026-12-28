@@ -4,31 +4,26 @@
 - **Type**: Feature
 - **Area**: Domain + Routing + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: none
+- **Depends on**: STY-285 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §Publication, §STY-147
   amendments
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Anyone in the organisation can choose **Compare with…** on a saved version and see what
-differs between it and another. The roadmap appears once, with changed words marked where
-they sit. Whatever is the same is folded into quiet panels. **See what's changed**, on the
-shared draft's page, answers "What will the public see that they don't see now?" in one step.
-The briefing and the steps between changes follow in STY-279, and **Before and after** in
-STY-280.
+**See what's changed** on the shared draft compares the published version with the latest
+saved draft. The roadmap appears once, with changed words marked where they sit and what
+stayed the same folded away. Anyone in the organisation can share the comparison and return
+to the shared draft.
+
+## Scope
+
+Enter through the shared draft (S11) or a copied link. In S2 show the pair the link chose.
+In S7 and S11 keep both saved IDs and the return to the shared draft through sign-in.
+STY-286 adds the menu in S2 and S9, changing the other version in S7 and S11, and the
+saved-version return journey.
 
 ## Acceptance criteria
-
-### S1: Compare with… offers the useful versions first
-
-**Given** a roadmap with several saved versions, and one of them open
-**When** a member opens **Compare with…**
-**Then** the menu offers the version before it, what the public sees now and the latest
-draft, where there is one, each named, dated and listed once, then **Another version…** where
-there are more (S10)
-**And** it never offers the version that is open
-**And** when there is no other version, it says so.
 
 ### S2: The comparison says which two versions it shows
 
@@ -115,19 +110,6 @@ view, and nothing scrolls sideways
 edit to an English description that has no Welsh is "Disgrifiad", and one that has Welsh is
 "Disgrifiad (Saesneg)".
 
-### S10: Another version… chooses from Version history (grilling Q3)
-
-**Given** a roadmap saved every week for a year
-**When** a member chooses **Another version…**
-**Then** the **Version history** panel opens, and says which version the one they choose will be
-compared with
-**And** it shows each save's date, author and note, with **Published versions** and **Load older
-versions**, as it does today
-**And** choosing a version opens the comparison, and the version it would be compared with is
-marked and can't be chosen
-**And** closing the panel instead returns focus to **Compare with…**
-**And** opened by **History**, the panel still opens the version chosen.
-
 ### S11: The shared draft's page leads straight to what has changed (grilling Q2)
 
 **Given** a published roadmap whose shared draft is ahead of what the public sees
@@ -163,25 +145,19 @@ latest draft and changes the other version.
 - **D7** (agent, 2026-12-28): a comparison opened from the shared draft goes back there, and
   its address says so for a colleague too (S7), over going back to the latest draft's saved
   page, which the member never opened.
+- **D8** (owner, 2026-12-28, EPC-032 sizing): use `STY-285` for the differences
+  and deliver **Marked up** from the draft first. Move S1 and S10 to `STY-286`, sharing S2,
+  S7, S9 and S11 as set out in Scope. This keeps the picker separate from showing changes.
 
 ## Starting point
 
 _Audited at `e7dd73190`._
 
-- `changedFields` in `domain/roadmap/find-edited-item.ts` compares an item with its edited
-  copy for publishing. It treats some differences as nothing (tags by ID alone) and others as
-  more than a reader sees (`writtenHorizon`), so check each field before reusing it.
-- The API's `position` counts within a placement, and removing one item moves every later
-  one up. Compare the order of the items both versions keep, never the numbers.
 - `snapshotTimePrecisions` already tells apart versions saved in the same minute.
-- `GET …/snapshots?beforeRevision=<revision>&limit=1` finds the version before any other in
-  one read, however old it is.
-- `SnapshotHistoryRow` draws the version marked **Viewing** as plain text, not a link, which is
-  what S10 needs for the version that can't be chosen.
 
 ## Out of scope
 
-- The briefing, **Previous change** and **Next change**: STY-279.
-- **Before and after**, and the switch between the views: STY-280.
-- **History** on a card: STY-282.
+- The briefing and its links: STY-279. Stepping between changes: STY-287.
+- **Before and after** on wide and narrow screens: STY-280 and STY-290.
+- **History** in a comparison: STY-289.
 - The names tags and organisations had at the time: STY-283.

@@ -1,20 +1,23 @@
-# STY-280: See both versions, before and after
+# STY-280: See both versions side by side
 
 - **Status**: Proposed — the design and its details are agreed
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: STY-278 (hard), STY-279 (hard), STY-282 (hard)
+- **Depends on**: STY-287 (hard), STY-289 (hard)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Some people find marked-up text hard to read. A switch on a comparison, **Before and after**,
-shows each version's own words instead: side by side where two cards fit, and on a phone as
-one card for each item, which turns over to the older version. Switching keeps the reader at
-the same change, and the view chosen is remembered on that device. The same quiet panels hold
-whatever didn't change.
+Where two cards fit, **Before and after** puts the versions side by side. Readers can
+switch back to **Marked up** without losing their place. The device remembers their choice.
+
+## Scope
+
+S1–S3 and S7 apply where two cards fit, with the wide layout in S6 and S8. Until
+STY-290, a narrower window shows only **Marked up**, keeping the current change in view
+and leaving the stored choice intact for when there is room again.
 
 ## Acceptance criteria
 
@@ -47,28 +50,6 @@ where it left, a note says where it went
 row
 **And** a panel that was open stays open when the view changes
 **And** a changed card shows its fields that are the same too, unmarked.
-
-### S4: On a phone, a card turns over
-
-**Given** a screen too narrow for two cards
-**When** a member reads **Before and after**
-**Then** each item has one card, where the item is in the newer version, showing the newer
-words and that version's date
-**And** **Show older**, or a tap anywhere on the card, turns it to the older words and date,
-and **Show newer** turns it back
-**And** each field stays at the same height on both sides, and one that a version lacks says
-"Not filled in"
-**And** an item only one version has doesn't turn, and says "Only in this version"
-**And** a changed order lists both orders at once.
-
-### S5: Turning a card works for everyone
-
-**Given** a keyboard, a screen reader, or a device set to reduce motion
-**When** a member turns a card
-**Then** the side facing away can't be reached or read out, the button says what it will show
-next, and focus stays on it
-**And** with motion reduced, the card changes without turning
-**And** selecting text, or choosing a button on the card, doesn't turn it.
 
 ### S6: It works in Welsh and at any width
 
@@ -103,3 +84,6 @@ version's where the newer lacks the item
   its own cards. Adds S8 and the dependency on `STY-282`.
 - **D3** (owner, 2026-12-28, EPC-032 grilling Q5 #a): the view chosen is remembered on that
   device, as **Cards** or **Compact** is. Adds S7.
+- **D4** (owner, 2026-12-28, EPC-032 sizing): move S4 and S5 to `STY-290`
+  and share S6 and S8. Check alignment and place on wide screens first. `STY-287` supplies
+  numbered changes and `STY-289` the comparison's History controls (D2).

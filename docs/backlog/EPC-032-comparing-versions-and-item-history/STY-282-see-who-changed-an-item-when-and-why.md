@@ -4,17 +4,20 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: STY-278 (hard), STY-281 (hard), STY-279 (preferred order)
+- **Depends on**: STY-278 (hard), STY-281 (hard), STY-287 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §History
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-A comparison shows what differs between two versions, but not who changed it or why.
-**History**, on every item of a comparison or a saved version, opens a side panel with that
-item's story: each save that changed it, newest first, who made it, their note, and the words
-they changed. The product details have one too. It is read-only, for everyone in the
-organisation. The shared draft's own page doesn't have it.
+On a saved version, **History** on each card or compact row opens a side panel with the
+saves that changed the item. Readers see who saved each change, when, their note and the
+words they changed. The shared draft's own page stays as it is.
+
+## Scope
+
+Use the words and marks from STY-278. S1 and S3 apply here to a saved version, including
+**Viewing** when the open version left the item alone. STY-289 adds comparison markers.
 
 ## Acceptance criteria
 
@@ -79,14 +82,6 @@ still named for a screen reader with its item
 **And** choosing it opens the same panel, without opening or closing the row
 **And** a press anywhere else on the row still opens and closes it.
 
-### S8: The product details have a history too (grilling Q9)
-
-**Given** a roadmap whose product details have changed
-**When** a member chooses **History** for them, in the top-right corner of their card on a
-comparison, or at the foot of the opened **Product details** on a saved version's page
-**Then** the panel opens headed **Product details history**, and works as an item's does
-**And** **Last updated** is never listed.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-28): this story takes its design from `STY-192` D9, D16 and D17.
@@ -104,6 +99,9 @@ comparison, or at the foot of the opened **Product details** on a saved version'
   left the item alone, as in the mock-up, because they show which saves fall between them. The
   open version's mark is **Viewing**, over the mock-up's "This version", to match **Version
   history**.
+- **D7** (owner, 2026-12-28, EPC-032 sizing): keep Cards and Compact together
+  on saved versions. Share S1–S6 with `STY-289`, which adds comparisons and takes S8.
+  Both precede **Before and after** (D2).
 
 ## Starting point
 

@@ -98,14 +98,24 @@ D4).
 
 ## Sequencing
 
-The owner chose this order: comparing, the briefing, item history, then **Before and after**.
+The owner chose this order and approved eleven deliveries on 28 December 2026.
+Shared scenarios keep their original numbers and wording. Each story's Scope says which
+part it delivers.
 
-1. `STY-278` brings the comparison and its **Marked up** view, which is useful by itself.
-2. `STY-279` (the briefing and the steps between changes) builds on it.
-3. `STY-281` reads the history from the API, needs nothing here and can run beside either.
-   `STY-282` shows it in the editor, so it needs `STY-278` and `STY-281`.
-4. `STY-280` (**Before and after**) needs `STY-279`, since switching views keeps the reader at
-   the same numbered change, and `STY-282`, since its cards carry **History** too.
+1. **Comparing.** `STY-285` works out the differences once. `STY-278` shows them in
+   **Marked up** from the shared draft. `STY-286` adds **Compare with…** on saved versions
+   and comparisons, including **Another version…** in Version history.
+2. **The briefing.** After the chooser, `STY-279` adds the briefing and links to changes.
+   It needs only `STY-278`. `STY-287` uses those destinations for the pinned controls and
+   the count that follows the reader.
+3. **Item history.** The API reads can run alongside comparing or the briefing. `STY-281`
+   reads item history independently, then `STY-288` extends the same rules to product
+   details. Prefer to finish stepping first in the editor. `STY-282` needs `STY-278` and
+   `STY-281` for item history in Cards and Compact on saved versions. `STY-289` builds on
+   that panel and `STY-288` for comparison cards and product details on both pages.
+4. **Before and after.** `STY-280` needs the numbered changes from `STY-287` and History
+   from `STY-289`. It adds side-by-side cards where they fit. Until `STY-290` adds turning
+   cards, narrower screens keep **Marked up** without overwriting the reader's preference.
 
 `STY-283` (the names lists had at the time) and `STY-284` (when each version was public) are
 placeholders that nothing else waits for.

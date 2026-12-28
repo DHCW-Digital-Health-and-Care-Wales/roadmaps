@@ -24,7 +24,7 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 (owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
-once `STY-188` has landed. The comparison half's design is settled (D6–D8;
+once `STY-188` has landed. The comparison half's design is settled (D6–D10;
 [Comparing two versions](../../analysis/compare-versions-ux-analysis.md#settled-design)).
 
 ## Rough shape of the work
@@ -90,4 +90,10 @@ _Not acceptance criteria._
   historical names, using today's tag and organisation names. The page doesn't say so
   (owner, 2026-12-28, replacing "and say so on the page").
 - **D9** (owner, 2026-12-27, comparison UX Q4 #a): keep **One item's story** (24) for the
-  "who changed what" half, which needs its own API read.
+  "who changed what" half, which needs its own API read. It is part of the agreed design,
+  opened by **History** on an item; its stories are added once the final design is agreed
+  (owner, 2026-12-28).
+- **D10** (owner, 2026-12-28, comparison UX round 2): the briefing is a cover note clipped
+  across the page, with three headed groups inside and more space below it. What is the
+  same collapses to a strip without side notches, its arrow the size of the one on a
+  card, worded **Show** and **Hide** as elsewhere in the app.

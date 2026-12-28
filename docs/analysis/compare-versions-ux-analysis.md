@@ -1,6 +1,6 @@
 # Comparing two versions of a roadmap — UX analysis
 
-**25–27 December 2026 · Pass 2 · Design settled · Base `c2a79a0d9`**
+**25–28 December 2026 · Pass 2 · Design settled · Base `c2a79a0d9`**
 
 [Open the chosen design](compare-versions-ux-analysis/compare-versions-chosen-design.html),
 or [the 30 designs it came from](compare-versions-ux-analysis/compare-versions-ux-prototypes.html).
@@ -14,17 +14,21 @@ save is the other half. Designs 23–25 only explore it.
 ## Settled design
 
 The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 30
-(STY-192 D6–D9).
+(STY-192 D6–D10).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
   version's page. Its menu offers the version before, what the public sees now and the
   latest draft, then every other version. **Stop comparing** goes back to that page.
 - The comparison uses the saved version's framed paper, headed **Compare versions**, with
   both dates, who saved each and why.
-- The briefing is folded to its first line, the count of changes, in ordinary text weight.
-  **Show full briefing** opens the rest; an item's name there jumps to it.
+- The briefing is a cover note clipped across the page, with clear space under it. It shows
+  its first line, the count of changes, in ordinary text weight. **Show full briefing**
+  opens the rest under **Moving ahead**, **Pushed back or dropped** and **Other changes**;
+  an item's name there jumps to it.
 - Tags and organisations show today's names. The page doesn't say so (owner, 28 December).
-- **Marked up** folds away what is the same. **Before and after** shows both versions side
+- What is the same is collapsed to a plain strip, with one size of arrow and the app's own
+  words, **Show** and **Hide**. **Show unchanged** opens every strip.
+- **Marked up** collapses what is the same. **Before and after** shows both versions side
   by side, or one date at a time on a phone. Switching keeps the reader at the same change.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9". They follow the page's order and stop at either end. The product details
@@ -34,7 +38,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   it has scrolled away, as the saved version's does, would hide the buttons for a moment.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
-- Later, with an API read of its own, **History** on an item opens its story (24) in a
+- **History** on an item in a comparison opens its story (24) in a
   side panel: each save that touched it, by whom and why.
 
 ## Readers and what they ask
@@ -182,7 +186,8 @@ saved version's, a moved item's older wording shows where it landed, and item hi
 offered from a comparison only. _Not tested_ above still applies.
 
 On 28 December the owner dropped the line about today's names and found the full briefing
-too much a part of the page to hold attention. The mock-up now offers five containers for
-it: a cover note clipped across the page (recommended), a titled box, a tinted band, the
-app's notice and a side panel, each holding three headed groups or plain paragraphs. The
-owner has yet to choose.
+too much a part of the page to hold attention. Of five containers (a cover note, a titled
+box, a tinted band, the app's notice and a side panel), they chose the cover note with
+three headed groups, and brought item history into the design (STY-192 D9, D10). The
+mock-up compares three layouts for each group: sentences, a line for each kind of change,
+and a bullet for each change (recommended). The owner has yet to choose.

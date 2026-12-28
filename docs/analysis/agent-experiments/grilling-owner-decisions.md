@@ -1,6 +1,6 @@
 # Can the interviewer settle engineering details while preserving owner choices?
 
-- Status: Proposed
+- Status: Closed
 - Role: Interviewer using grilling-slim
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
@@ -28,3 +28,8 @@ to the owner and Opus missed owner decisions. With the candidate, all six
 interviews covered the five owner topics and avoided the tested engineering
 questions. Propose the narrow grilling edit. A different task would test
 whether the distinction transfers.
+
+2026-12-28. The owner adopted the distinction between owner decisions and
+engineering choices in [#877](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/877)
+(`72f0317fb`). Closed on the scheduling evidence. Whether it transfers to
+other interviews remains untested.

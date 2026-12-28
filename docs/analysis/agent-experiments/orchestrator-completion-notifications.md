@@ -1,11 +1,11 @@
 # Will the orchestrator request completion updates for each item and retry?
 
-- Status: Proposed
+- Status: Closed
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
 - Impact: A missed hand-back once cost 33 idle minutes and an owner intervention.
 - Development: Neon requested notifications on 0/12 original and 12/12 candidate launches. Opus requested all 12 in each arm.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
-- Reviewed: none
+- Reviewed: STY-054/hand-back, EPC-008/queue-wakes
 
 ## Hypothesis
 
@@ -31,3 +31,8 @@ Check [startup timing](timely-startup-checks.md) separately on the same trials.
 the explicit launch option. The evidence covers requests, not successful
 delivery of a notification. Resuming an existing thread is a different tool
 operation and was outside the live comparison.
+
+2026-12-28. The owner adopted the explicit launch option for initial launches
+and retries in [#877](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/877)
+(`72f0317fb`). Closed on the evidence that the caller requested a wake.
+The separate instruction to check a resumed thread came from schema review.

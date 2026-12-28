@@ -289,8 +289,7 @@ redrawn, so it differs from the stories in these places:
 | A comparison starts from a saved version only                         | **See what's changed**, on the shared draft's page, compares what the public sees with the latest draft (STY-278)             |
 | An item's history starts with the oldest save, and its dates are text | The newest comes first, and a date opens that version (STY-281, STY-282)                                                      |
 | "4 saves without a change" opens to their dates and authors           | Those saves aren't mentioned, since the dates already show the gaps (STY-281)                                                 |
-| The version open behind an item's history is marked "This version"    | It is marked **Viewing**, as in **Version history** (STY-282)                                                                 |
-| The product details have **History** on a comparison only             | A saved version has it too, at the foot of the opened **Product details** (STY-282)                                           |
+| The version open behind an item's history is marked "This version"    | It is marked **Viewing**, as in **Version history**, which was the agent's choice (STY-282)                                   |
 | Cards only                                                            | **Compact** has **History** at the end of each row of a saved version (STY-282)                                               |
 | English only                                                          | In Welsh, an edit to an English text is marked "(Saesneg)" only where that text has Welsh too (EPC-032, _Words_)              |
 

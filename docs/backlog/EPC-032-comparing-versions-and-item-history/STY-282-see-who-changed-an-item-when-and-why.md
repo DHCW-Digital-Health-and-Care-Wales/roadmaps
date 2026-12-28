@@ -95,12 +95,15 @@ comparison, or at the foot of the opened **Product details** on a saved version'
   the dependencies.
 - **D3** (owner, 2026-12-28, EPC-032 grilling Q8 #a and Q10 #a): the newest save comes first,
   its date opens that version, and saves that didn't touch the item aren't mentioned. Changes
-  S2 to S4. A version on the page still shows where it falls, even if it left the item alone.
+  S2 to S4.
 - **D4** (owner, 2026-12-28, EPC-032 grilling Q9 #a): the product details have a history too.
-  Adds S8. On a saved version they have no card, so **History** goes at the foot of what
-  **Product details** opens (agent).
+  Adds S8. On a saved version they have no card, so **History** goes where the mock-up has it.
 - **D5** (owner, 2026-12-28, EPC-032 grilling Q11 #a, with Opus): **Compact** has **History** at
   the end of each row, over making people switch to **Cards**. Adds S7.
+- **D6** (agent, 2026-12-28): the versions on the page keep their marks in S3 even where they
+  left the item alone, as in the mock-up, because they show which saves fall between them. The
+  open version's mark is **Viewing**, over the mock-up's "This version", to match **Version
+  history**.
 
 ## Starting point
 

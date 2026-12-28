@@ -33,7 +33,8 @@ organisations, and the one that removed it gives the same as it was just before
 list holds today
 **And** a change to a text's English says whether that text had Welsh before or after the save
 **And** a save that didn't touch the item is not among them, nor counted
-**And** nor is one that only changed the item's place in the order of its horizon or section.
+**And** nor is one that only changed the item's place in the order of its horizon or section,
+and a listed save never gives that as a change.
 
 ### S2: A history belongs to one roadmap
 
@@ -68,7 +69,9 @@ looked up
 **Then** the API returns the three, and the save that created the roadmap with the details as
 they were then, as S1 returns an item's, in S3's pages
 **And** it covers every field a comparison counts as product details: name, status, product
-lead, vision, service description, family and category, in English and Welsh
+lead, vision, service description, family and category, in both languages but for the product
+lead, who has one name
+**And** a change to a text's English says whether that text had Welsh, as in S1
 **And** a family or category has the name its list holds today
 **And** it never lists **Last updated**, or anything else a comparison leaves out, such as the
 short name or retiring the roadmap, and leaves out a save that changed nothing else.
@@ -97,8 +100,9 @@ _Audited at `e7dd73190`._
   `position` on every item a save pushes along, so a read that doesn't leave it out shows
   items no one touched (D5).
 - A `'changed'` row names one language's column, such as `description_en`, and says nothing of
-  the other. Whether there was Welsh at that save (D6) comes from the item's nearest earlier
-  `description_cy` row, or its `'added'` row.
+  the other. Whether there was Welsh before or after that save (D6) comes from a
+  `description_cy` row in the same save, else the nearest earlier one, else the `'added'` row.
+  The product details' `'roadmap'` rows work the same way.
 - A tag or organisation link is recorded against its item: `entity_type` `'item_tag'` or
   `'item_organisation'`, with the item's ID as `entity_id` and the list entry's ID in the
   value. `ix_change_summaries_tenant_id_entity` covers all three types.

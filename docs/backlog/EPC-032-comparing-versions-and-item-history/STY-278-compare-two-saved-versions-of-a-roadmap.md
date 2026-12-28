@@ -83,8 +83,9 @@ none
 **When** the comparison opens
 **Then** it says "These two versions are the same", with no empty list of changes
 **And** when only **Last updated** differs, it says "Only the date the roadmap was last updated
-has changed, from 3 March 2027 to 18 March 2027.", with "not set" in place of a date that a
-version lacks.
+has changed, from 3 March 2027 to 18 March 2027."
+**And** where one version has no such date, it says "Only the date the roadmap was last updated
+has been added: 18 March 2027.", or "removed" with the date it was.
 
 ### S7: A comparison can be left, changed and shared
 
@@ -156,6 +157,7 @@ latest draft and changes the other version.
   because the panel shows each save's note and already pages and filters. Changes S1, adds S10.
 - **D5** (owner, 2026-12-28, EPC-032 grilling Q6 #a and Q7 #a): the words when only the date
   differs (S6), and how an edit to English text is named in Welsh (S9 and the epic's _Words_).
+  S6's words for a missing date are the agent's, to match.
 - **D6** (owner, 2026-12-28, EPC-032 grilling Q4 #a): comparing a version with the one before
   it is enough to show what one save changed, so there is no list of every save's changes.
 - **D7** (agent, 2026-12-28): a comparison opened from the shared draft goes back there, and

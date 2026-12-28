@@ -1100,8 +1100,6 @@
         list: '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
         "arrow-right-left":
           '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
-        equal:
-          '<line x1="5" x2="19" y1="9" y2="9"/><line x1="5" x2="19" y1="15" y2="15"/>',
       }
       /** A Lucide icon by its kebab-case name. `cls` sets its size, such as "size-4". */
       const icon = (name, cls = "size-4", attrs = "") =>
@@ -1842,9 +1840,9 @@
         return `<div class="same-panel ${inset ? "same-inset" : ""}"><button type="button" data-fold="${esc(id)}" data-key="${esc(id)}" aria-expanded="${String(open)}" class="same-head group/same text-body-xs outline-none focus-visible:focus-ring"><span class="flex min-w-0 items-center gap-1.5">${icon(open ? "chevron-up" : "chevrons-up-down", "size-3.5")}<span>${esc(label)}</span></span><span class="shrink-0 font-bold text-link underline underline-offset-4 group-hover/same:text-link-hover group-hover/same:decoration-2">${open ? "Hide" : "Show"}</span></button>${open ? `<div class="same-body">${body()}</div>` : ""}</div>`
       }
 
-      /** Something that is the same, inside an open panel: flat, grey and labelled. */
+      /** Something that is the same, inside an open panel: flat and grey. */
       const sameCard = ({ title, fields, story }, tag = "li") =>
-        `<${tag} class="same-card flex flex-col gap-3 p-4"><p class="inline-flex items-center gap-1 text-body-xs font-bold">${icon("equal", "size-3.5")}The same</p><div class="flex items-start justify-between gap-3"><h3 class="min-w-0 text-heading-xs wrap-break-word whitespace-pre-line text-foreground">${esc(title)}</h3>${story}</div>${fields}</${tag}>`
+        `<${tag} class="same-card flex flex-col gap-3 p-4"><div class="flex items-start justify-between gap-3"><h3 class="min-w-0 text-heading-xs wrap-break-word whitespace-pre-line text-foreground">${esc(title)}</h3>${story}</div>${fields}</${tag}>`
 
       const sameItems = ({ same, id }, { state, story }) =>
         samePanel({

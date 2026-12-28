@@ -30,7 +30,7 @@ words (STY-192 D6–D15).
   side or, where two cards don't fit, on cards that turn over. Switching keeps the reader
   at the same change.
 - In both views, what is the same sits in quiet grey panels that say only how much:
-  "2 items the same". An opened panel holds its items, flat, grey and labelled **The same**.
+  "2 items the same". An opened panel holds its items, flat and grey.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9". They follow the page's order and stop at either end. The product details
   count as one change, and so does each horizon's or section's order, at its heading.
@@ -231,4 +231,5 @@ lost on hover, and an opened strip's items cut off from it and as bright as chan
 The strips became panels with one soft edge all round, which hovering leaves alone. Opened
 items sit inside, one to a row: in **Before and after** a panel lies across both versions,
 and half a row would look like one side. Every horizon keeps its heading, so no panel has
-to name it. **Show what's the same** opens or closes them all in either view.
+to name it. **Show what's the same** opens or closes them all in either view. A "The same"
+label on each opened item went too, at the owner's request: its panel already says so.

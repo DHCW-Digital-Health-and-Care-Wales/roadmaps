@@ -1356,7 +1356,9 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
   await page.keyboard.press("Escape")
   await expect(trigger).toBeFocused()
 
+  // Read afresh, so the first item is the message until the versions are in.
   await page.keyboard.press("Enter")
+  await expect(items).toHaveCount(4)
   await expect(items.first()).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(

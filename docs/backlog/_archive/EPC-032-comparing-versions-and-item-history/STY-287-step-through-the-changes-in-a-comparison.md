@@ -66,7 +66,7 @@ two buttons
   from where it stopped. Otherwise the page would run on past the control just reached, or
   the count would name a change the page never went to.
 - **Only a scroll by the reader ends a step's hold on the count**, not the header growing or
-  shrinking, as when **Copy link** says it has copied.
+  shrinking, as when **Copy link** says it has copied, or the window changing size.
 - **A step also says the change's name** to a screen reader ("Change 4 of 9: Book GP
   appointments"), as in the mock-up, since focus doesn't go there to read it. Following a
   scroll says nothing.
@@ -85,6 +85,7 @@ two buttons
   and as a tooltip.
 - **Chromium ignores a wheel turned while the page glides**, on any page. A browser test that
   scrolls after a step first turns on reduced motion.
+- [experiment:timely-startup-checks] 2026-12-28 STY-287/three-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | all three launches read within seconds of three minutes, with short local checks run in between | none, every worker was running or finished | STY-287 Delivery
 
 ### Contract for dependents
 

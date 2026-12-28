@@ -60,11 +60,11 @@ interface Place {
 /** The change gone to, until the reader scrolls away from it. */
 interface Held {
   readonly id: string
-  /** How far down the page scrolls to rest at it, which a change of layout moves. */
+  /** Where the page rests at it, or ends short of it, which a change of layout moves. */
   readonly rest: number
   /** The nearest the page has come to resting there. */
   readonly nearest: number
-  /** Whether the page has got there, or as near as its end lets it. */
+  /** Whether the page has got there. */
   readonly arrived: boolean
 }
 
@@ -99,16 +99,16 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
         const held = heldRef.current
         const target = held && document.getElementById(held.id)
         if (target) {
-          const rest = restOf(target, top)
+          const rest = reachable(restOf(target, top))
           const distance = Math.abs(rest - window.scrollY)
-          // A header that wraps, or lets go of a message, moves the change, not the reader.
+          // A header that wraps or a window made taller moves this, not the reader.
           const moved = Math.abs(rest - held.rest)
           if (distance <= held.nearest + moved + LEEWAY) {
             heldRef.current = {
               id: held.id,
               rest,
               nearest: Math.min(held.nearest + moved, distance),
-              arrived: held.arrived || isAt(rest),
+              arrived: held.arrived || distance <= LEEWAY,
             }
             return
           }
@@ -135,13 +135,9 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
     // A glide still on its way to another change would look like the reader leaving this one.
     halt()
     if (by === "jump") target.focus({ preventScroll: true })
-    const rest = restOf(target, top)
-    heldRef.current = {
-      id,
-      rest,
-      nearest: Math.abs(rest - window.scrollY),
-      arrived: isAt(rest),
-    }
+    const rest = reachable(restOf(target, top))
+    const nearest = Math.abs(rest - window.scrollY)
+    heldRef.current = { id, rest, nearest, arrived: nearest <= LEEWAY }
     setPlace({ id, by })
     stopScrollRef.current = scrollBetweenBars(target, "start")
   }
@@ -151,7 +147,11 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
     if (currentTarget.contains(document.activeElement)) return
     // The page no longer goes to the change once focus is on something else.
     const held = heldRef.current
-    if (held && !held.arrived && !isAt(held.rest)) {
+    if (
+      held &&
+      !held.arrived &&
+      Math.abs(held.rest - window.scrollY) > LEEWAY
+    ) {
       halt()
       heldRef.current = null
       setPlace({ id: changeAtTop(changes, top), by: "reading" })
@@ -211,11 +211,10 @@ function restOf(target: Element, top: number): number {
   )
 }
 
-/** Whether the page is scrolled to `rest`, or to its end where that is short of it. */
-function isAt(rest: number): boolean {
+/** `rest`, or as far down as the page scrolls where that is short of it. */
+function reachable(rest: number): number {
   const { scrollHeight, clientHeight } = document.documentElement
-  const reachable = Math.min(rest, scrollHeight - clientHeight)
-  return Math.abs(reachable - window.scrollY) <= LEEWAY
+  return Math.min(rest, scrollHeight - clientHeight)
 }
 
 /** The id of the last of `changes` to have reached the pinned header, if any has. */

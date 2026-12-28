@@ -641,7 +641,10 @@ describe("stepping through the changes (STY-287)", () => {
         return new DOMRect(0, startOf(this.id) - scrollY, 100, 100)
       },
     )
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(FOOT)
+    let foot = FOOT
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+      () => foot,
+    )
     const nextFrames = () =>
       act(async () => {
         await new Promise((drawn) => requestAnimationFrame(drawn))
@@ -650,7 +653,7 @@ describe("stepping through the changes (STY-287)", () => {
     /** Scrolls through each of `stops`, a frame or more apart. */
     const scrollThrough = async (...stops: number[]) => {
       for (const stop of stops) {
-        scrollY = Math.min(stop, FOOT)
+        scrollY = Math.min(stop, foot)
         fireEvent.scroll(window)
         await nextFrames()
       }
@@ -668,7 +671,14 @@ describe("stepping through the changes (STY-287)", () => {
       scrollIntoView.mockClear()
       await scrollThrough((scrollY + to) / 2, to)
     }
-    return { nextFrames, scrollThrough, scrollIntoView, glide }
+    /** Makes the window `by` taller, so the page ends, and is scrolled, that much sooner. */
+    const growWindow = async (by: number) => {
+      foot -= by
+      scrollY = Math.min(scrollY, foot)
+      fireEvent(window, new Event("resize"))
+      await nextFrames()
+    }
+    return { growWindow, nextFrames, scrollThrough, scrollIntoView, glide }
   }
 
   const button = (name: string) => main().getByRole("button", { name })
@@ -773,6 +783,25 @@ describe("stepping through the changes (STY-287)", () => {
     await nextFrames()
     expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
     expect(outlined()).toEqual(["change-item-Tests"])
+  })
+
+  it("stays at the last change in a window made taller, until the reader scrolls away (S4)", async () => {
+    const user = userEvent.setup()
+    const { growWindow, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    await growWindow(800)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual(["change-item-Tests"])
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "true")
+
+    await scrollThrough(4600)
+    expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
   })
 
   it("counts from where the page is once focus moves on before it gets there (S4)", async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
+import { followScroll } from "@/components/layout/follow-scroll"
 import { usePinnedHeight } from "@/components/layout/pinning"
 import type { PlacementOrder } from "@/domain/roadmap/roadmap-changes"
 
@@ -59,11 +60,9 @@ export function usePlacementNavigation(
   const lastJumpRef = useRef<Jump | null>(null)
   const [current, setCurrent] = useState<JumpTarget | null>(null)
 
-  useEffect(() => {
-    let frame = 0
-    const follow = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
+  useEffect(
+    () =>
+      followScroll(() => {
         // A scroll that moved the page from where a jump left it ends the jump, as
         // does its target leaving the page (the unplaced items, once placed).
         const jumped = lastJumpRef.current
@@ -74,17 +73,9 @@ export function usePlacementNavigation(
           lastJumpRef.current = null
         }
         setCurrent(lastJumpRef.current?.target ?? targetAtTop(targets, top))
-      })
-    }
-    follow()
-    window.addEventListener("scroll", follow, { passive: true })
-    window.addEventListener("resize", follow)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", follow)
-      window.removeEventListener("resize", follow)
-    }
-  }, [targets, top])
+      }),
+    [targets, top],
+  )
 
   // The stuck header's height is known, or has changed: the jump's heading goes under it.
   useLayoutEffect(() => {

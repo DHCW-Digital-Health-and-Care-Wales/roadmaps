@@ -63,53 +63,68 @@ export function usePinnedHeight(edge: Edge): number {
   )
 }
 
-/**
- * `element`'s height while `measuring`, as it last was: kept once measuring stops. Its
- * border box is watched, so the padding and border an element gains as it sticks are
- * measured too.
- */
+/** `element`'s height while `measuring`, as it last was: kept once measuring stops. */
 export function useMeasuredHeight(
   element: RefObject<HTMLElement | null>,
   measuring: boolean,
 ): number | undefined {
   const [height, setHeight] = useState<number>()
-  useLayoutEffect(() => {
-    const measured = element.current
-    if (!measuring || !measured) return
-    const observer = new ResizeObserver(() => {
-      setHeight(measured.offsetHeight)
-    })
-    observer.observe(measured, { box: "border-box" })
-    return () => {
-      observer.disconnect()
-    }
-  }, [element, measuring])
+  useWatchedHeight(element, measuring, setHeight)
   return height
 }
 
 /**
- * Whether `element` has scrolled wholly above the viewport, followed while `watching`
- * (and `false` otherwise).
+ * Calls the stable `onHeight` with `element`'s height, and each new one, while
+ * `watching`. Its border box is watched, so the padding and border an element gains as
+ * it sticks are measured too.
+ */
+export function useWatchedHeight(
+  element: RefObject<HTMLElement | null>,
+  watching: boolean,
+  onHeight: (height: number) => void,
+): void {
+  useLayoutEffect(() => {
+    const watched = element.current
+    if (!watching || !watched) return
+    const observer = new ResizeObserver(() => {
+      onHeight(watched.offsetHeight)
+    })
+    observer.observe(watched, { box: "border-box" })
+    return () => {
+      observer.disconnect()
+    }
+  }, [element, watching, onHeight])
+}
+
+/**
+ * Whether `element` has scrolled wholly above the viewport, or above `line` pixels down
+ * it, followed while `watching` (and `false` otherwise).
  */
 export function useScrolledPast(
   element: RefObject<HTMLElement | null>,
   watching: boolean,
+  line = 0,
 ): boolean {
   const [past, setPast] = useState(false)
   useEffect(() => {
     const watched = element.current
     if (!watching || !watched) return
-    const observer = new IntersectionObserver((entries) => {
-      // The latest: a page that jumps away and back can deliver both crossings at once.
-      const entry = entries.at(-1)
-      if (entry) {
-        setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0)
-      }
-    })
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // The latest: a page that jumps away and back can deliver both crossings at once.
+        const entry = entries.at(-1)
+        if (entry) {
+          setPast(
+            !entry.isIntersecting && entry.boundingClientRect.bottom <= line,
+          )
+        }
+      },
+      { rootMargin: `${String(-line)}px 0px 0px` },
+    )
     observer.observe(watched)
     return () => {
       observer.disconnect()
     }
-  }, [element, watching])
+  }, [element, watching, line])
   return watching && past
 }

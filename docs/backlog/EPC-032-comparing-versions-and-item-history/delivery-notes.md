@@ -20,5 +20,8 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - `FakeApi.draftAhead("nhs-wales-app")` makes the published version and the latest draft
   differ in each kind of change to an item but a new order, for accessibility specs and
   screenshots.
-- **Go to a change with `useChangeJump`**, whose targets, one for each change, are described in
-  `STY-279`, _Contract for dependents_.
+- **Go to a change with `useChangeJump`**, which also knows the one the reader is at. Its
+  targets, one for each change, are described in `STY-279`, _Contract for dependents_, and the
+  steps, the count and the header that pins early in `STY-287`'s.
+- **In a browser test, scroll only once the page is still.** Chromium ignores a wheel turned
+  during a glide.

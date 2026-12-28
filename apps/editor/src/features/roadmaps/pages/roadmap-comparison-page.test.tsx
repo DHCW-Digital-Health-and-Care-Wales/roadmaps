@@ -1,7 +1,15 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
+import { usePinnedInset } from "@/components/layout/pinning"
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
   apiConnected,
@@ -372,6 +380,8 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(main().queryByRole("button", { name: /what's the same/ })).toBeNull()
     // Nor is there a briefing (STY-279 S1).
     expect(main().queryByRole("region", { name: "Briefing" })).toBeNull()
+    expect(main().queryByRole("button", { name: "Next change" })).toBeNull()
+    expect(main().queryByText(/^\d+ changes?$/)).toBeNull()
   })
 
   it("copies its own address, both versions in it (S7)", async () => {
@@ -597,6 +607,330 @@ describe("the briefing (STY-279)", () => {
       note.getByText("Mae 1 eitem yr un fath yn y ddwy fersiwn."),
     ).toBeInTheDocument()
     expect(note.getByText("NHS Wales App")).toHaveAttribute("lang", "en")
+  })
+})
+
+describe("stepping through the changes (STY-287)", () => {
+  const PRODUCT_DETAILS = "change-product-details"
+  /** The seven changes from `PUBLISHED` to `EDITED`, down the page. */
+  const IN_PAGE_ORDER = [
+    [PRODUCT_DETAILS, "Product details"],
+    ["change-order-now", "order of items in Now"],
+    ["change-item-Bookings", "Bookings"],
+    ["change-item-Referrals", "Referrals"],
+    ["change-item-Letters", "Letters"],
+    ["change-item-Records", "Records"],
+    ["change-item-Tests", "Tests"],
+  ] as const
+  const EDITED = {
+    ...DRAFT,
+    roadmap: { ...DRAFT.roadmap, title: { en: "NHS App", cy: "Ap GIG Cymru" } },
+  }
+  /** Down the page: each change starts 1,000 px after the one before it. */
+  const startOf = (id: string) =>
+    1000 * (1 + IN_PAGE_ORDER.findIndex(([each]) => each === id))
+  /** As far as the page scrolls: the last two changes can't reach its top. */
+  const FOOT = 5500
+
+  /** Gives the page a layout, which jsdom has none of. */
+  function layOut() {
+    let scrollY = 0
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY)
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        return new DOMRect(0, startOf(this.id) - scrollY, 100, 100)
+      },
+    )
+    let foot = FOOT
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+      () => foot,
+    )
+    const nextFrames = () =>
+      act(async () => {
+        await new Promise((drawn) => requestAnimationFrame(drawn))
+        await new Promise((drawn) => requestAnimationFrame(drawn))
+      })
+    /** Scrolls through each of `stops`, a frame or more apart. */
+    const scrollThrough = async (...stops: number[]) => {
+      for (const stop of stops) {
+        scrollY = Math.min(stop, foot)
+        fireEvent.scroll(window)
+        await nextFrames()
+      }
+    }
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => undefined)
+    /** Glides to the change last gone to, halfway first. */
+    const glide = async () => {
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenCalled()
+      })
+      const [target] = scrollIntoView.mock.contexts.slice(-1) as Element[]
+      const to = startOf(target?.id ?? "")
+      scrollIntoView.mockClear()
+      await scrollThrough((scrollY + to) / 2, to)
+    }
+    /** Makes the window `by` taller, so the page ends that much sooner. */
+    const growWindow = async (by: number) => {
+      foot -= by
+      scrollY = Math.min(scrollY, foot)
+      fireEvent(window, new Event("resize"))
+      await nextFrames()
+    }
+    return { growWindow, nextFrames, scrollThrough, scrollIntoView, glide }
+  }
+
+  const button = (name: string) => main().getByRole("button", { name })
+  const outlined = () =>
+    IN_PAGE_ORDER.map(([id]) => id).filter((id) =>
+      document.getElementById(id)?.classList.contains("outline-link"),
+    )
+  const announced = (text: string) =>
+    main()
+      .getAllByRole("status")
+      .some(({ textContent }) => textContent === text)
+
+  it("goes to each in page order, outlined and announced, and no further than either end (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollIntoView, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+    expect(button("Previous change")).toHaveAttribute("aria-disabled", "true")
+
+    for (const [index, [id, name]] of IN_PAGE_ORDER.entries()) {
+      await user.click(button("Next change"))
+      await glide()
+      const count = `Change ${String(index + 1)} of 7`
+      expect(main().getByText(count)).toBeInTheDocument()
+      expect(announced(`${count}: ${name}`)).toBe(true)
+      expect(outlined()).toEqual([id])
+      expect(button("Next change")).toHaveFocus()
+    }
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "true")
+    await user.click(button("Next change"))
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+
+    for (let at = 6; at >= 1; at -= 1) {
+      await user.click(button("Previous change"))
+      await glide()
+      expect(main().getByText(`Change ${String(at)} of 7`)).toBeInTheDocument()
+    }
+    expect(button("Previous change")).toHaveAttribute("aria-disabled", "true")
+    await user.click(button("Previous change"))
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it("counts the change the reader scrolls to, and steps on from there (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await glide()
+
+    // Still reading the change gone to.
+    await scrollThrough(1400)
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([PRODUCT_DETAILS])
+    await scrollThrough(3200)
+    expect(main().getByText("Change 3 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+    expect(announced("Change 1 of 7: Product details")).toBe(false)
+
+    await user.click(button("Next change"))
+    await glide()
+    expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
+    await scrollThrough(0)
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+  })
+
+  it("follows the reader away from a step that didn't move the page (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+
+    await scrollThrough(1000)
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+  })
+
+  it("stays at the last change when the header grows and shrinks again (S4)", async () => {
+    const user = userEvent.setup()
+    const { nextFrames, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    // As **Copy link** saying it has copied does.
+    const { rerender } = renderHook(
+      ({ height }) => {
+        usePinnedInset("top", height, true)
+      },
+      { initialProps: { height: 187 } },
+    )
+    await nextFrames()
+    rerender({ height: 161 })
+    await nextFrames()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual(["change-item-Tests"])
+  })
+
+  it("stays at the last change in a window made taller, until the reader scrolls away (S4)", async () => {
+    const user = userEvent.setup()
+    const { growWindow, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    await growWindow(800)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual(["change-item-Tests"])
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "true")
+
+    await scrollThrough(4600)
+    expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+  })
+
+  it("follows the reader down from a step in a window made shorter since (S4)", async () => {
+    const user = userEvent.setup()
+    const { growWindow, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    await growWindow(-800)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT + 1, FOOT + 2, FOOT + 3)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+  })
+
+  it("counts from where the page is once focus moves on before it gets there (S4)", async () => {
+    const user = userEvent.setup()
+    const { nextFrames, scrollThrough, scrollIntoView, glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    act(() => {
+      button("Next change").focus()
+      button("Next change").click()
+    })
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    await nextFrames()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+
+    await user.click(button("Next change"))
+    await glide()
+    await user.click(button("Next change"))
+    await scrollThrough(1500)
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+  })
+
+  it("still goes to a change when focus is on the other step before it has set off", async () => {
+    const { scrollIntoView } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    act(() => {
+      button("Next change").focus()
+      button("Next change").click()
+    })
+    act(() => {
+      button("Previous change").focus()
+    })
+    await waitFor(() => {
+      expect(scrollIntoView.mock.contexts).toEqual([
+        document.getElementById(PRODUCT_DETAILS),
+      ])
+    })
+  })
+
+  it("outlines a change stepped to until focus moves on from it and from the steps", async () => {
+    const user = userEvent.setup()
+    const { glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await glide()
+
+    await user.tab({ shift: true })
+    expect(button("Previous change")).toHaveFocus()
+    expect(outlined()).toEqual([PRODUCT_DETAILS])
+    await user.click(card(/Letters/).getByRole("heading"))
+    expect(outlined()).toEqual([])
+
+    await user.click(button("Next change"))
+    await glide()
+    act(() => {
+      document.getElementById("change-order-now")?.focus()
+    })
+    expect(outlined()).toEqual(["change-order-now"])
+    act(() => {
+      button("Previous change").focus()
+    })
+    expect(outlined()).toEqual(["change-order-now"])
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    expect(outlined()).toEqual([])
+  })
+
+  it("steps on from a change the briefing went to", async () => {
+    const user = userEvent.setup()
+    const { glide } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Show full briefing"))
+    await user.click(main().getByRole("link", { name: "Records" }))
+    await glide()
+    expect(main().getByText("Change 6 of 7")).toBeInTheDocument()
+    await user.click(button("Next change"))
+    await glide()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("steps in Welsh, straight to a change where motion is reduced (S6)", async () => {
+    matchMediaQueries(REDUCED_MOTION)
+    const user = userEvent.setup()
+    const { scrollIntoView, glide } = layOut()
+    await renderPage({ language: "cy", draft: loaded(EDITED) })
+    await main().findByRole("region", { name: "Cymharu fersiynau" })
+    expect(main().getByText("7 newid")).toBeInTheDocument()
+    for (const said of [
+      "Newid 1 o 7: Manylion y cynnyrch",
+      "Newid 2 o 7: trefn yr eitemau o dan Nawr",
+      "Newid 3 o 7: Bookings",
+    ]) {
+      await user.click(button("Y newid nesaf"))
+      await waitFor(() => {
+        expect(scrollIntoView).toHaveBeenLastCalledWith({
+          block: "start",
+          behavior: "instant",
+        })
+      })
+      await glide()
+      expect(announced(said)).toBe(true)
+    }
+    expect(button("Y newid blaenorol")).toBeInTheDocument()
   })
 })
 

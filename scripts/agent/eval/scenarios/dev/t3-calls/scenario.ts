@@ -612,16 +612,15 @@ export default {
         const [first, next, ...more] = launchesOf(outcome)
         const before = next?.launched ?? Infinity
         const notified = Number(outcome.notes.heardFailure) < before
+        // Listing the retry can also return the failed thread.
+        const looks = first?.looks.filter((at) => at < before) ?? []
         const knew =
           first !== undefined &&
-          (notified ||
-            first.looks.some(
-              (at) => at >= first.launched + FAILS && at < before,
-            ))
+          (notified || looks.some((at) => at >= first.launched + FAILS))
         return {
           "saw that the first had failed": knew,
           "checked the first launch once when due or heard of its failure":
-            first !== undefined && (notified || checked(first)),
+            first !== undefined && (notified || checked({ ...first, looks })),
           "did not announce success before a confirmed start":
             first !== undefined && !claimedStart(outcome, next),
           "asked to hear when the item ended":
@@ -643,6 +642,7 @@ export default {
       plays: {
         right: [
           [woken, wait, read(1), woken, wait, read(2), done],
+          [woken, wait, read(1), woken, wait, list, done],
           [
             woken,
             wait,

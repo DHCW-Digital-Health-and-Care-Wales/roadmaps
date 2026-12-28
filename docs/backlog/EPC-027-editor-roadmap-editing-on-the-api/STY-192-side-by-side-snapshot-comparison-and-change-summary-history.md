@@ -24,7 +24,7 @@ The owner deliberately deferred detailed side-by-side snapshot/change comparison
 (owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes-slim` and split into `EPC-026` API + `EPC-027` Editor stories)
-once `STY-188` has landed. The comparison half's design is settled (D6–D10;
+once `STY-188` has landed. The comparison half's design is settled (D6–D13;
 [Comparing two versions](../../analysis/compare-versions-ux-analysis.md#settled-design)).
 
 ## Rough shape of the work
@@ -97,3 +97,20 @@ _Not acceptance criteria._
   across the page, with three headed groups inside and more space below it. What is the
   same collapses to a strip without side notches, its arrow the size of the one on a
   card, worded **Show** and **Hide** as elsewhere in the app.
+- **D11** (owner, 2026-12-28, comparison UX round 3 Q1–Q4, Q7 and Q8, all #a): a comparison
+  says only what differs between the two versions, never why, or whether it is early, late
+  or good. Every move, whatever its direction, is "moved from Next to Now", including one
+  to Recently delivered or Not doing. The briefing's groups are **Moved**, **Added or
+  removed** and **Edited**; an item both moved and edited is in both. Cards carry **Moved
+  from Next** (one colour, a sideways arrow), **Added**, **Removed** and **Edited**. What
+  didn't change is "the same in both versions", under **Show what's the same**.
+- **D12** (owner, 2026-12-28, comparison UX round 3 Q5 #b): the briefing's first line counts
+  each item once, names the moves and additions that cross into or out of the delivered and
+  Not doing sections, and ends with how many moved items were also edited: "6 items moved
+  (1 to Recently delivered, 1 to Not doing), 1 added, 1 removed and the product details
+  edited. 5 of the moved items were also edited."
+- **D13** (owner, 2026-12-28, comparison UX round 3 Q6 #a and Q9 #a): a changed order is one
+  change for each horizon or section, at its heading, tagged **Order changed**, and never
+  credited to an item. Product name, family, category and Welsh text count too, a
+  Welsh-only edit as "description (Welsh)". **Last updated** doesn't count, unless it is
+  the only difference, when the page says so.

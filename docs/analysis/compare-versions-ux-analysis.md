@@ -13,26 +13,25 @@ save is the other half. Designs 23–25 only explore it.
 
 ## Settled design
 
-The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 30
-(STY-192 D6–D10).
+The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30 and its
+words (STY-192 D6–D13).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
-  version's page. Its menu offers the version before, what the public sees now and the
-  latest draft, then every other version. **Stop comparing** goes back to that page.
+  version's page. Its menu offers the version before, what the public sees now, the latest
+  draft, then every other version. **Stop comparing** goes back.
 - The comparison uses the saved version's framed paper, headed **Compare versions**, with
   both dates, who saved each and why.
-- The briefing is a cover note clipped across the page, with clear space under it. It shows
-  its first line, the count of changes, in ordinary text weight. **Show full briefing**
-  opens the rest under **Moving ahead**, **Pushed back or dropped** and **Other changes**;
-  an item's name there jumps to it.
-- Tags and organisations show today's names. The page doesn't say so.
-- What is the same is collapsed to a plain strip, with one size of arrow and the app's own
-  words, **Show** and **Hide**.
-- **Marked up** collapses what is the same. **Before and after** shows both versions side
-  by side, or one date at a time on a phone. Switching keeps the reader at the same change.
+- It says only what differs, never why, or whether it is early, late or good. Every move is
+  "moved from Next to Now".
+- The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
+  counts the changes. **Show full briefing** opens **Moved**, **Added or removed** and
+  **Edited**; a name there jumps to its change.
+- **Marked up** collapses what is the same to strips worded **Show** and **Hide**. **Before
+  and after** shows both versions side by side, or one date at a time on a phone.
+  Switching keeps the reader at the same change.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9". They follow the page's order and stop at either end. The product details
-  count as one change.
+  count as one change, and so does each horizon's or section's order, at its heading.
 - Those buttons and the view switch stay in the pinned header, under **Back to shared
   draft** and **Copy link**. The header pins as soon as its slim form fits: waiting until
   it has scrolled away would hide the buttons for a moment.
@@ -40,6 +39,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   older side shows its older wording, marked "Was in Next".
 - **History** on an item, in a comparison or on a saved version's page, opens its story
   (24) in a side panel: each save that touched it, by whom and why.
+- Tags and organisations show today's names. The page doesn't say so.
 
 ## Readers and what they ask
 
@@ -181,15 +181,19 @@ next change that stay in the pinned header.
 
 Pass 2 put them together in one design and tried it on seven comparisons at 1280, 1024,
 375 and 320 px, stepping through every change in both views and both directions. That
-trial led to three details the owner has not yet reviewed: the header pins sooner than the
-saved version's, a moved item's older wording shows where it landed, and item history is
-offered from a comparison only. _Not tested_ above still applies.
+trial led to two details the owner has not yet reviewed: the header pins sooner than the
+saved version's, and a moved item's older wording shows where it landed. _Not tested_ above still applies.
 
 On 28 December the owner dropped the line about today's names and found the full briefing
 too much a part of the page to hold attention. Of five containers (a cover note, a titled
 box, a tinted band, the app's notice and a side panel), they chose the cover note with
 three headed groups, and brought item history into the design (STY-192 D9, D10). The
-mock-up compares three layouts for each group: sentences, a line for each kind of change,
-and a bullet for each change (recommended). The owner chose sentences, and asked for
-every text in the briefing to be reviewed first: "brought forward from Next to Now" says
-work started sooner, when its time may simply have come.
+
+The owner then asked for every text to be reviewed: "brought forward from Next to Now" says
+work started sooner, when its time may simply have come. A saved version holds no reasons,
+so the words now give none (STY-192 D11–D13). The review also found that the briefing hid
+the edits to items that had moved, and that it called an item "stopped" whose own text said
+"paused". DEF-082 corrects the same slip in the editor's Remove dialog.
+
+Inside the briefing, the owner chose a line for each change over sentences. The mock-up
+offers it two ways, as plain lines or as bullets (recommended), and they have yet to choose.

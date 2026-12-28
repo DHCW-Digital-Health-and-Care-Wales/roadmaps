@@ -5,8 +5,9 @@ Through the real app over PostgreSQL, whose triggers write the `change_summaries
 its pages, and a retired roadmap refused before its item is looked up.
 """
 
+import itertools
 import uuid
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -21,12 +22,10 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ItemOrganisation, ItemTag, RoadmapItem, Tag
 from tests import harness, seeding
-from tests.seeding import SEED_TIME, TEST_SEED
+from tests.seeding import TEST_SEED
 from tests.support import before_first, make_principal, statements_run
 from tools.seed.factories import (
     ChangeSetRequest,
-    RoadmapItemInput,
-    create_roadmap_item,
     internal_roadmap_change_set,
     person_roadmap_change_set,
 )
@@ -43,7 +42,7 @@ class Env:
     other: uuid.UUID
     tag: uuid.UUID
     organisation: uuid.UUID
-    _keys: list[int] = field(default_factory=list)
+    _keys: Iterator[int] = field(default_factory=itertools.count)
 
     @contextmanager
     def save(
@@ -55,46 +54,29 @@ class Env:
         note: str | None = None,
     ) -> Generator[None]:
         """A `'save'` by the person, of the writes in its block."""
-        self._keys.append(1)
         with person_roadmap_change_set(
             session,
             self.alpha,
             self.people[by],
             roadmap or self.roadmap,
-            ChangeSetRequest.seeded(TEST_SEED, f"save-{len(self._keys)}", note=note),
+            ChangeSetRequest.seeded(TEST_SEED, f"save-{next(self._keys)}", note=note),
             kind="save",
         ):
             yield
             session.flush()
 
-    def add_item(  # noqa: PLR0913 - where the item goes, and what it holds
+    def add_item(
         self,
         session: Session,
         placement: str = "now",
         position: int = 1,
         *,
         roadmap: uuid.UUID | None = None,
-        linked: bool = False,
-        title_en: str = "Item",
-        **fields: Any,  # noqa: ANN401 - any of `RoadmapItemInput`'s
+        **fields: Any,  # noqa: ANN401 - any of `seeding.roadmap_item`'s
     ) -> uuid.UUID:
-        """A new item, with the tag and the organisation where `linked`."""
-        row = create_roadmap_item(
-            session,
-            RoadmapItemInput(
-                tenant_id=self.alpha,
-                roadmap_id=roadmap or self.roadmap,
-                placement=placement,
-                position=position,
-                created_at=SEED_TIME,
-                title_en=title_en,
-                **fields,
-            ),
-        )
-        if linked:
-            seeding.item_tag(session, row, self.tag)
-            seeding.item_organisation(session, row, self.organisation)
-        return row.id
+        return seeding.roadmap_item(
+            session, self.alpha, roadmap or self.roadmap, placement, position, **fields
+        ).id
 
 
 @pytest.fixture
@@ -227,8 +209,8 @@ def test_a_history_lists_each_save_that_changed_the_item(
                 title_en="Booking",
                 title_cy="Archebu",
                 details_en="Plan\n- Build",
+                organisation_ids=[env.organisation],
             )
-            seeding.item_organisation(session, session.get_one(RoadmapItem, item), env.organisation)
         row = session.get_one(RoadmapItem, item)
         with env.save(session, by="admin"):
             row.title_en, row.phase_en = "Book online", "Alpha"
@@ -342,7 +324,7 @@ def test_a_tag_or_organisation_taken_away_is_a_change_to_the_item(
 ) -> None:
     with harness.admin_session(worker_database) as session:
         with env.save(session):
-            item = env.add_item(session, linked=True)
+            item = env.add_item(session, tag_ids=[env.tag], organisation_ids=[env.organisation])
         with env.save(session):
             session.delete(session.scalars(select(ItemTag)).one())
             session.delete(session.scalars(select(ItemOrganisation)).one())

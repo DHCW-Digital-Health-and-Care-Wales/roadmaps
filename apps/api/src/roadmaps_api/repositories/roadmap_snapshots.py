@@ -205,7 +205,7 @@ def _join_change_set_and_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
     )
 
 
-def saved_snapshots_select(
+def _saved_select(
     tenant_id: UUID,
     roadmap_id: UUID,
     *,
@@ -294,18 +294,6 @@ def _read_snapshot(row: _SnapshotRow | _StoredSnapshotRow) -> ReadSnapshot:
     )
 
 
-def read_snapshots_page(
-    session: Session, statement: _SnapshotSelect, *, limit: int
-) -> ReadSnapshotsPage:
-    """Runs a `limit + 1` select: its first `limit` snapshots and the next cursor, if any."""
-    rows = session.execute(statement).all()
-    emitted = rows[:limit]
-    return ReadSnapshotsPage(
-        snapshots=tuple(_read_snapshot(row) for row in emitted),
-        next_before_revision=emitted[-1].cursor_revision if len(rows) > limit else None,
-    )
-
-
 class RoadmapSnapshotsRepository:
     """One tenant's stored roadmap snapshots, paged or read individually."""
 
@@ -364,8 +352,31 @@ class RoadmapSnapshotsRepository:
                 self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
             )
             if published_only
-            else saved_snapshots_select(
+            else _saved_select(
                 self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
             )
         )
-        return read_snapshots_page(self._session, statement, limit=limit)
+        return self._page(statement, limit=limit)
+
+    def list_saves_where(
+        self,
+        roadmap_id: UUID,
+        condition: ColumnElement[bool],
+        *,
+        limit: int,
+        before_revision: int | None,
+    ) -> ReadSnapshotsPage:
+        """As `list_snapshots`, of the saves whose `ChangeSet` meets `condition` alone."""
+        statement = _saved_select(
+            self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
+        )
+        return self._page(statement.where(condition), limit=limit)
+
+    def _page(self, statement: _SnapshotSelect, *, limit: int) -> ReadSnapshotsPage:
+        """Runs a `limit + 1` select: its first `limit` snapshots, and the cursor if more exist."""
+        rows = self._session.execute(statement).all()
+        emitted = rows[:limit]
+        return ReadSnapshotsPage(
+            snapshots=tuple(_read_snapshot(row) for row in emitted),
+            next_before_revision=emitted[-1].cursor_revision if len(rows) > limit else None,
+        )

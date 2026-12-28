@@ -142,7 +142,7 @@ def _linked_ids(
 def _whole_item(
     item_id: UUID,
     row: ReadItemChange,
-    changes: Sequence[ReadItemChange],
+    links: Sequence[ReadItemChange],
     lists: ResolvedSnapshotLists,
 ) -> SnapshotRoadmapItem:
     """An item added or removed, with the links added or removed with it."""
@@ -150,8 +150,8 @@ def _whole_item(
         {
             **(row.new_value or row.old_value),
             "id": item_id,
-            "tag_ids": list(_linked_ids(changes, ITEM_TAG, row.action)),
-            "organisation_ids": list(_linked_ids(changes, ITEM_ORGANISATION, row.action)),
+            "tag_ids": list(_linked_ids(links, ITEM_TAG, row.action)),
+            "organisation_ids": list(_linked_ids(links, ITEM_ORGANISATION, row.action)),
         }
     )
     return snapshot_roadmap_item(resolved_item(content, lists))
@@ -160,12 +160,14 @@ def _whole_item(
 def _welsh_after(welsh: frozenset[str], rows: Iterable[ReadItemChange]) -> frozenset[str]:
     """The Welsh columns that hold text once `rows` are written, in order, over `welsh`.
 
+    `rows` are of one thing alone, the item, never its links.
+
     An adding starts afresh, so an item removed and then added back with its id keeps none
     of the Welsh it had before.
     """
     held = set(welsh)
     for row in rows:
-        if row.entity_type == ITEM and row.action == "added":
+        if row.action == "added":
             held = {column for column, text in row.new_value.items() if text is not None}
         elif row.field is not None and row.new_value is None:
             held.discard(row.field)
@@ -198,27 +200,27 @@ def _text_changes(
 
 def _item_change(
     item_id: UUID,
-    changes: Sequence[ReadItemChange],
+    rows: Sequence[ReadItemChange],
+    links: Sequence[ReadItemChange],
     lists: ResolvedSnapshotLists,
     welsh_before: frozenset[str],
 ) -> ItemChange:
-    """One save's rows as the change they make together.
+    """One save's rows, the item's own and its links', as the change they make together.
 
     A save adds an item, removes it or keeps it, never two of these (`roadmap_merge.merge`).
     """
-    rows = [change for change in changes if change.entity_type == ITEM]
     for row in rows:
         if row.action == "added":
-            return ItemAdded(_whole_item(item_id, row, changes, lists))
+            return ItemAdded(_whole_item(item_id, row, links, lists))
         if row.action == "removed":
-            return ItemRemoved(_whole_item(item_id, row, changes, lists))
+            return ItemRemoved(_whole_item(item_id, row, links, lists))
 
     def tags(action: str) -> tuple[RoadmapTag, ...]:
-        ids = _linked_ids(changes, ITEM_TAG, action)
+        ids = _linked_ids(links, ITEM_TAG, action)
         return tuple(tag_entry(tag) for tag in lists.item_tags(ids))
 
     def organisations(action: str) -> tuple[RoadmapOrganisation, ...]:
-        ids = _linked_ids(changes, ITEM_ORGANISATION, action)
+        ids = _linked_ids(links, ITEM_ORGANISATION, action)
         return tuple(organisation_entry(entry) for entry in lists.item_organisations(ids))
 
     moves = [row for row in rows if row.field == "placement"]
@@ -266,9 +268,10 @@ class RoadmapHistoryService:
                 tag_ids=_linked_ids(changes, ITEM_TAG),
                 organisation_ids=_linked_ids(changes, ITEM_ORGANISATION),
             )
-            by_save: defaultdict[UUID, list[ReadItemChange]] = defaultdict(list)
+            rows: defaultdict[UUID, list[ReadItemChange]] = defaultdict(list)
+            links: defaultdict[UUID, list[ReadItemChange]] = defaultdict(list)
             for change in changes:
-                by_save[change.snapshot_id].append(change)
+                (rows if change.entity_type == ITEM else links)[change.snapshot_id].append(change)
             # Oldest first, to carry which texts have Welsh from each save to the next: a
             # save that changes any Welsh is on the page, as it changes the item.
             welsh = _welsh_after(
@@ -277,14 +280,15 @@ class RoadmapHistoryService:
             )
             saves: list[ItemSave] = []
             for snapshot in reversed(page.snapshots):
-                rows = by_save[snapshot.id]
                 saves.append(
                     ItemSave(
                         snapshot=snapshot_metadata(snapshot, roadmap),
-                        change=_item_change(item_id, rows, lists, welsh),
+                        change=_item_change(
+                            item_id, rows[snapshot.id], links[snapshot.id], lists, welsh
+                        ),
                     )
                 )
-                welsh = _welsh_after(welsh, rows)
+                welsh = _welsh_after(welsh, rows[snapshot.id])
             return ItemHistoryPage(
                 saves=tuple(reversed(saves)), next_before_revision=page.next_before_revision
             )

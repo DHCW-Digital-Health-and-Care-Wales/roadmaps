@@ -51,7 +51,11 @@ class _SnapshotModel(BaseModel):
 
 
 class SnapshotItem(_SnapshotModel):
-    """One item inside a v2 roadmap snapshot (`0010`/`0011`)."""
+    """One item inside a v2 roadmap snapshot (`0010`/`0011`).
+
+    An item's history reads its `change_summaries` rows as one too (STY-281), and those have
+    no schema version: give a field added here a default, or older histories cannot be read.
+    """
 
     id: UUID
     placement: RoadmapItemPlacement

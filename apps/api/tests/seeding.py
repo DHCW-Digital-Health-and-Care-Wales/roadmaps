@@ -721,11 +721,11 @@ def roadmap_item(  # noqa: PLR0913 - one keyword per field a test sets
     title_en: str | None = None,
     tag_ids: Iterable[UUID] = (),
     organisation_ids: Iterable[UUID] = (),
-    **fields: str,
+    **fields: Any,  # noqa: ANN401 - any of `RoadmapItemInput`'s
 ) -> RoadmapItem:
     """An item titled after its place, with its links; call inside `roadmap_change_set`.
 
-    `fields` sets its other text, by column (`title_cy`, `details_en`, `phase_cy`, …).
+    `fields` sets its `item_id` or other text, by column (`title_cy`, `details_en`, …).
     """
     data = RoadmapItemInput(
         tenant_id=tenant_id,

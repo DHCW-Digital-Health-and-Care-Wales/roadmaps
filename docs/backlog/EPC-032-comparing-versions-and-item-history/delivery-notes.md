@@ -29,3 +29,5 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   route, pages and changes, and the parts to reuse for the product details'.
 - **Time a history read on an item with 1,000 saves**: a query for each change is quick on a
   test's few rows and takes seconds there.
+- **A new read of `change_summaries` widens what a manual redaction must rewrite**: extend
+  ADR-015 _STY-281 amendments_ with the rows it opens.

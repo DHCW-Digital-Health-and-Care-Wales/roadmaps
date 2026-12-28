@@ -20,8 +20,7 @@ from sqlalchemy.orm import Session
 from roadmaps_api.models import ChangeSet, ChangeSummary, Snapshot
 from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshotsPage,
-    read_snapshots_page,
-    saved_snapshots_select,
+    RoadmapSnapshotsRepository,
 )
 
 ITEM: Final = "roadmap_item"
@@ -64,12 +63,14 @@ class RoadmapHistoryRepository:
         self, roadmap_id: UUID, item_id: UUID, *, limit: int, before_revision: int | None
     ) -> ReadSnapshotsPage:
         """Up to `limit` of the saves that changed the item, newest first, and the next cursor."""
-        statement = saved_snapshots_select(
-            self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
-        ).where(
-            exists().where(self._changes_item(item_id), ChangeSummary.change_set_id == ChangeSet.id)
+        return RoadmapSnapshotsRepository(self._session, self._tenant_id).list_saves_where(
+            roadmap_id,
+            exists().where(
+                self._changes_item(item_id), ChangeSummary.change_set_id == ChangeSet.id
+            ),
+            limit=limit,
+            before_revision=before_revision,
         )
-        return read_snapshots_page(self._session, statement, limit=limit)
 
     def item_changes(
         self, roadmap_id: UUID, item_id: UUID, snapshot_ids: Collection[UUID]

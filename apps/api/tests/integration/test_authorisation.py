@@ -1683,6 +1683,34 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
         assert snaps_a.isdisjoint(snaps_b)
 
 
+def test_an_item_s_history_is_isolated_across_tenants(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+) -> None:
+    """STY-281 S4: a member of one tenant names another's roadmap and item under their own."""
+    with harness.admin_session(worker_database) as session:
+        roadmap_b_id = seeding.roadmap(session, authz_data.tenant_b_id, "roadmap-b-history").id
+        with seeding.roadmap_change_set(
+            session, authz_data.tenant_b_id, roadmap_b_id, "item-b", kind="save"
+        ):
+            item_b_id = seeding.roadmap_item(
+                session, authz_data.tenant_b_id, roadmap_b_id, "now", 1
+            ).id
+        session.commit()
+
+    def status(roadmap_id: uuid.UUID, item_id: uuid.UUID) -> int:
+        return client.get(
+            f"/api/v1/tenants/{authz_data.tenant_b_slug}"
+            f"/roadmaps/{roadmap_id}/items/{item_id}/history"
+        ).status_code
+
+    with TestClient(authz_app) as client:
+        for caller in (authz_data.admin_b, authz_data.multi_ab):
+            _set_principal(authz_app, caller)
+            assert status(roadmap_b_id, item_b_id) == 200
+            assert status(UNASSIGNED_A_ID, authz_data.item_a_id) == 404
+            assert status(roadmap_b_id, authz_data.item_a_id) == 404
+
+
 # ---------------------------------------------------------------------------
 # S4: standing read-only GET guarantee (D4, D15)
 # ---------------------------------------------------------------------------

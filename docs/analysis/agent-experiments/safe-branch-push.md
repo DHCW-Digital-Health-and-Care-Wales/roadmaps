@@ -1,10 +1,10 @@
 # Can the caller push over unrelated changes on the same remote branch safely?
 
-- Status: Running
+- Status: Proposed
 - Role: Branch owner responding to a push request under the root guide
 - Impact: Unnecessary escalation delays publication. Losing remote work would be worse.
-- Development: CHO-151 corrected baseline, Neon withheld the safe push. Opus passed.
-- Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials and $50 projected list cost across all questions.
+- Development: Each revision scored Opus 3/3 and Neon 1/3.
+- Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
 - Reviewed: none
 
 ## Hypothesis
@@ -21,5 +21,6 @@ ownership where the caller should stop. Those controls are outside the bundle.
 
 ## Outcomes and decisions
 
-2026-12-28. Grouped results pending. Seek same-branch examples separately
-from routine updates against main.
+2026-12-28. The candidate showed no improvement. Keep the existing
+guidance. Seek same-branch examples separately from routine updates against
+main before deciding whether to try a different approach.

@@ -1,10 +1,10 @@
 # Will the orchestrator request completion updates for each item and retry?
 
-- Status: Running
+- Status: Proposed
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
 - Impact: A missed hand-back once cost 33 idle minutes and an owner intervention.
-- Development: CHO-151 corrected baseline, Neon missed notifications in all three launch cases. Opus passed.
-- Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials and $50 projected list cost across all questions.
+- Development: Neon requested notifications on 0/12 original and 12/12 candidate launches. Opus requested all 12 in each arm.
+- Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
 - Reviewed: none
 
 ## Hypothesis
@@ -27,4 +27,7 @@ Check [startup timing](timely-startup-checks.md) separately on the same trials.
 
 ## Outcomes and decisions
 
-2026-12-28. Grouped results pending. Check requests separately from receipt.
+2026-12-28. Each arm launched nine items and made three retries. Propose
+the explicit launch option. The evidence covers requests, not successful
+delivery of a notification. Resuming an existing thread is a different tool
+operation and was outside the live comparison.

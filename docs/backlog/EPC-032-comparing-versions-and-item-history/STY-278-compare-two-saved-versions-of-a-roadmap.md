@@ -1,6 +1,6 @@
 # STY-278: Compare two saved versions of a roadmap
 
-- **Status**: Needs grilling — the design is settled; three details are left for the owner
+- **Status**: Proposed — the design and its details are agreed
 - **Type**: Feature
 - **Area**: Domain + Routing + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
@@ -13,10 +13,10 @@
 
 Anyone in the organisation can choose **Compare with…** on a saved version and see what
 differs between it and another. The roadmap appears once, with changed words marked where
-they sit. Whatever is the same is folded into quiet panels. It answers "What will the public
-see that they don't see now?" without reading two versions and remembering. The briefing and
-the steps between changes follow in STY-279, and **Before and after** in STY-280. Three
-details wait for the owner.
+they sit. Whatever is the same is folded into quiet panels. **See what's changed**, on the
+shared draft's page, answers "What will the public see that they don't see now?" in one step.
+The briefing and the steps between changes follow in STY-279, and **Before and after** in
+STY-280.
 
 ## Acceptance criteria
 
@@ -25,8 +25,8 @@ details wait for the owner.
 **Given** a roadmap with several saved versions, and one of them open
 **When** a member opens **Compare with…**
 **Then** the menu offers the version before it, what the public sees now and the latest
-draft, where there is one, each named, dated and listed once, then the rest under **Another
-version…**
+draft, where there is one, each named, dated and listed once, then **Another version…** where
+there are more (S10)
 **And** it never offers the version that is open
 **And** when there is no other version, it says so.
 
@@ -82,8 +82,10 @@ none
 **Given** two versions with the same items and product details
 **When** the comparison opens
 **Then** it says "These two versions are the same", with no empty list of changes
-**And** when only **Last updated** differs, it says so and gives both dates, or says one is not
-set.
+**And** when only **Last updated** differs, it says "Only the date the roadmap was last updated
+has changed, from 3 March 2027 to 18 March 2027."
+**And** where one version has no such date, it says "Only the date the roadmap was last updated
+has been added: 18 March 2027.", or "removed" with the date it was.
 
 ### S7: A comparison can be left, changed and shared
 
@@ -108,28 +110,34 @@ fault
 **Given** the interface in Welsh, or a 320 px screen, or no mouse
 **When** a member makes a comparison
 **Then** all of it has Welsh copy, the menu and panels work by keyboard with focus always in
-view, and nothing scrolls sideways.
+view, and nothing scrolls sideways
+**And** a changed text is named as the epic's _Words_ sets out: with the interface in Welsh, an
+edit to an English description that has no Welsh is "Disgrifiad", and one that has Welsh is
+"Disgrifiad (Saesneg)".
 
-## Open questions
+### S10: Another version… chooses from Version history (grilling Q3)
 
-- **Q1**: How does the menu list versions when there are many? A roadmap saved every week
-  for a year has 52.
-  - (a) Ten at a time under **Another version…**, with **Load older versions** at the end
-    (recommended) — the same steps as **Version history**, and what the mock-up shows for a
-    short list
-  - (b) **Another version…** opens **Version history** to choose from — shows each note and
-    the **Published versions** filter, but takes the reader to a second place to choose
-- **Q2**: In the Welsh interface, which words are "the description"? Carys changes only the
-  English description, and Huw compares in Welsh.
-  - (a) The names swap (recommended) — in Welsh, the Welsh text is "Disgrifiad" and the edit
-    shows as the description in English; in English, it is the other way round, as D13 says
-  - (b) The names stay — English text is always the description, and Welsh text is always
-    marked as Welsh
-- **Q3**: Are these the right words when only **Last updated** differs? "Only the Last
-  updated date differs: 3 March 2027 in the older version, 18 March 2027 in the newer." A
-  version may have no date, as a new roadmap does: "not set in the older version".
-  - (a) Yes (recommended)
-  - (b) Different words, given by the owner
+**Given** a roadmap saved every week for a year
+**When** a member chooses **Another version…**
+**Then** the **Version history** panel opens, and says which version the one they choose will be
+compared with
+**And** it shows each save's date, author and note, with **Published versions** and **Load older
+versions**, as it does today
+**And** choosing a version opens the comparison, and the version it would be compared with is
+marked and can't be chosen
+**And** closing the panel instead returns focus to **Compare with…**
+**And** opened by **History**, the panel still opens the version chosen.
+
+### S11: The shared draft's page leads straight to what has changed (grilling Q2)
+
+**Given** a published roadmap whose shared draft is ahead of what the public sees
+**When** any member opens the shared draft's page
+**Then** the strip that says so offers **See what's changed**, which compares the published
+version with the latest draft
+**And** it isn't offered when the draft has nothing unpublished, or the roadmap isn't published
+**And** the member's own private edits are not in the comparison
+**And** there, **Stop comparing** goes back to the shared draft, and **Compare with…** keeps the
+latest draft and changes the other version.
 
 ## Decisions
 
@@ -140,6 +148,21 @@ view, and nothing scrolls sideways.
   linked to and shared (`STY-229` S8). It also says which of the two was opened first (S7).
   Comparing with the latest draft links to that version, not to whichever is latest later
   on.
+- **D3** (owner, 2026-12-28, EPC-032 grilling Q2 #a): the shared draft's page gets a link
+  straight to the comparison, beside "Unpublished draft changes". Adds S11. The strip's words
+  differ for a member with private edits ("Unpublished changes"), and it has the link either
+  way.
+- **D4** (owner, 2026-12-28, EPC-032 grilling Q3 #a, with Opus): **Another version…** opens the
+  **Version history** panel, over listing every version in the menu as the mock-up does,
+  because the panel shows each save's note and already pages and filters. Changes S1, adds S10.
+- **D5** (owner, 2026-12-28, EPC-032 grilling Q6 #a and Q7 #a): the words when only the date
+  differs (S6), and how an edit to English text is named in Welsh (S9 and the epic's _Words_).
+  S6's words for a missing date are the agent's, to match.
+- **D6** (owner, 2026-12-28, EPC-032 grilling Q4 #a): comparing a version with the one before
+  it is enough to show what one save changed, so there is no list of every save's changes.
+- **D7** (agent, 2026-12-28): a comparison opened from the shared draft goes back there, and
+  its address says so for a colleague too (S7), over going back to the latest draft's saved
+  page, which the member never opened.
 
 ## Starting point
 
@@ -151,6 +174,10 @@ _Audited at `e7dd73190`._
 - The API's `position` counts within a placement, and removing one item moves every later
   one up. Compare the order of the items both versions keep, never the numbers.
 - `snapshotTimePrecisions` already tells apart versions saved in the same minute.
+- `GET …/snapshots?beforeRevision=<revision>&limit=1` finds the version before any other in
+  one read, however old it is.
+- `SnapshotHistoryRow` draws the version marked **Viewing** as plain text, not a link, which is
+  what S10 needs for the version that can't be chosen.
 
 ## Out of scope
 

@@ -8,15 +8,18 @@ Both work at 1280 and 375 px, in light and dark, on any two of the eight sample 
 
 **What changed between any two saved versions of a roadmap?** This covers showing the
 differences and choosing the two versions, with one item's history beside them. EPC-032
-holds the stories, and STY-192 the owner's decisions (D6–D18).
+holds the stories, and STY-192 the owner's decisions on the design (D6–D18). Their answers on
+the stories changed a few details that the mock-up still shows the old way
+([what changed](#what-the-stories-changed)).
 
 ## Settled design
 
 The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
 (STY-192 D6–D17).
 
-- **Compare with…** joins **History** on every saved version's page. Its menu offers the version before, what the public sees now, the latest
-  draft, then every other version. **Stop comparing** goes back.
+- **Compare with…** joins **History** on every saved version's page. Its menu offers the
+  version before, what the public sees now and the latest draft; **Another version…** opens
+  **Version history**. The shared draft's page has **See what's changed**.
 - It uses the saved version's framed paper, with both dates, who saved each and why.
 - It says only what differs, never why, or whether it is early, late or good. Moves read
   "moved from Next to Now".
@@ -32,13 +35,12 @@ The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
 - **Previous change** and **Next change** go to the start of a change, outline it and say
   "Change 3 of 9", in page order. The product details count as one change, as does each
   horizon's or section's order, at its heading.
-- Those buttons and the view switch stay in the header, which pins as soon as its slim
-  form fits.
+- Those buttons and the view switch stay in the header, which pins once its slim form fits.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
 - A card, here or in a saved version, starts with its title, any labels below, and
   **History** top right, opening the item's story (24) in a side panel: each save that
-  touched it, by whom and why.
+  changed it, newest first, by whom and why.
 - Tags and organisations show today's names, unsaid.
 
 ## Readers and what they ask
@@ -275,3 +277,21 @@ compared two places for the labels, and chose below:
   lining up, and on a phone they mostly drop below anyway.
 
 Both sides of **Before and after** now carry the labels, so that their fields start level.
+
+### What the stories changed
+
+On 28 December the owner answered eleven questions about the stories. The mock-up was not
+redrawn, so it differs from the stories in these places:
+
+| In the mock-up                                                        | In the stories                                                                                                                |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Another version…** lists the rest in the menu, by date and author   | It opens the **Version history** panel, which shows each save's note, since a roadmap saved weekly has 52 in a year (STY-278) |
+| A comparison starts from a saved version only                         | **See what's changed**, on the shared draft's page, compares what the public sees with the latest draft (STY-278)             |
+| An item's history starts with the oldest save, and its dates are text | The newest comes first, and a date opens that version (STY-281, STY-282)                                                      |
+| "4 saves without a change" opens to their dates and authors           | Those saves aren't mentioned, since the dates already show the gaps (STY-281)                                                 |
+| The version open behind an item's history is marked "This version"    | It is marked **Viewing**, as in **Version history**, which was the agent's choice (STY-282)                                   |
+| Cards only                                                            | **Compact** has **History** at the end of each row of a saved version (STY-282)                                               |
+| English only                                                          | In Welsh, an edit to an English text is marked "(Saesneg)" only where that text has Welsh too (EPC-032, _Words_)              |
+
+They also chose to build item history before **Before and after**, and to remember which of
+the two views a reader last chose on their device (STY-280).

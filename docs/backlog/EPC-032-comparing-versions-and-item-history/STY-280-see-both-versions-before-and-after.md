@@ -1,10 +1,10 @@
 # STY-280: See both versions, before and after
 
-- **Status**: Needs grilling — the design is settled; one detail is left for the owner
+- **Status**: Proposed — the design and its details are agreed
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
-- **Depends on**: STY-278 (hard), STY-279 (hard)
+- **Depends on**: STY-278 (hard), STY-279 (hard), STY-282 (hard)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
@@ -13,8 +13,8 @@
 Some people find marked-up text hard to read. A switch on a comparison, **Before and after**,
 shows each version's own words instead: side by side where two cards fit, and on a phone as
 one card for each item, which turns over to the older version. Switching keeps the reader at
-the same change. The same quiet panels hold whatever didn't change. One detail waits for the
-owner: whether to remember the view chosen.
+the same change, and the view chosen is remembered on that device. The same quiet panels hold
+whatever didn't change.
 
 ## Acceptance criteria
 
@@ -77,14 +77,29 @@ next, and focus stays on it
 **Then** all of it has Welsh copy and nothing scrolls sideways
 **And** resizing the window changes between the two layouts without losing the reader's place.
 
-## Open questions
+### S7: The view chosen is remembered (grilling Q5)
 
-- **Q1**: Should a comparison remember the view you chose? Carys always wants **Before and
-  after**.
-  - (a) Yes, on that device (recommended) — as the app remembers **Cards** or **Compact**
-  - (b) No — every comparison opens in **Marked up**
+**Given** a member who last chose **Before and after**
+**When** they open any comparison on the same device, now or on a later visit
+**Then** it opens in **Before and after**
+**And** someone who has never chosen sees **Marked up**
+**And** a copied link doesn't carry the view, so each reader sees it in their own.
+
+### S8: Each card has its History (grilling Q1)
+
+**Given** **Before and after**, in either layout
+**When** a member looks at the card of any item, changed or the same, or of the product details
+**Then** **History** is in the corner as in **Marked up**, and opens the same panel
+**And** side by side, each item has it once: on the newer version's card, or on the older
+version's where the newer lacks the item
+**And** a card that turns has it on both sides.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-28): this story takes its design from `STY-192` D6, D14, D15 and
   D17.
+- **D2** (owner, 2026-12-28, EPC-032 grilling Q1 #a, with Opus): item history is built before
+  this story, because it answers something nothing else does. So this story adds **History** to
+  its own cards. Adds S8 and the dependency on `STY-282`.
+- **D3** (owner, 2026-12-28, EPC-032 grilling Q5 #a): the view chosen is remembered on that
+  device, as **Cards** or **Compact** is. Adds S7.

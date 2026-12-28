@@ -1,7 +1,6 @@
 # EPC-032: Comparing versions and item history — what changed, and who changed it
 
-- **Status**: Needs grilling — the design is settled; the split into stories and a few details
-  wait for the owner
+- **Status**: Active — the design and the split into stories are agreed
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-017, ADR-019
 
 ## Summary
@@ -9,17 +8,12 @@
 Staff can already list a roadmap's saved versions and open any one of them. They can't see
 what differs between two, or who changed an item and why, except by reading both and
 remembering. This epic adds **Compare with…** to a saved version's page: a short briefing,
-then the roadmap with its changes marked, or both versions side by side. It also adds
-**History** to each item, showing every save that touched it. Everyone in the organisation
-can use both. Nothing here changes a roadmap or what the public sees. Private edits, putting
-an old version back and Google Sheets mode are left out.
-
-## Owner decisions waiting
-
-- Whether this split into stories and its order (_Sequencing_) is right
-- Whether comparing a version with the one before it is enough to show what one save changed
-  across a whole roadmap. `STY-192` first described a list of every save's changes as well,
-  and no story here holds that
+then the roadmap with its changes marked, or both versions side by side. **See what's
+changed**, on the shared draft's page, goes straight from what the public sees to the latest
+draft. The epic also adds **History** to each item and to the product details, showing every
+save that changed them. Everyone in the organisation can use both. Nothing here changes a
+roadmap or what the public sees. Private edits, putting an old version back and Google Sheets
+mode are left out.
 
 ## Findings
 
@@ -55,8 +49,9 @@ change sets keep a note. The API returns only the last publication time.
 1. **The comparison follows the
    [settled design](../../analysis/compare-versions-ux-analysis.md#settled-design)** and its
    [mock-up](../../analysis/compare-versions-ux-analysis/compare-versions-chosen-design.html)
-   (F1), which the owner agreed over seven rounds, recorded as `STY-192` D6–D17. Where the
-   mock-up and a story's scenario differ, the scenario holds.
+   (F1), which the owner agreed over seven rounds, recorded as `STY-192` D6–D17. The answers
+   they gave on the stories came after it, so where the mock-up and a story's scenario differ,
+   the scenario holds (the analysis lists where, under _What the stories changed_).
 2. **The editor works out the difference**, in one place in `domain/`, from the two versions
    as read. The briefing, both views and the steps between changes show that one result, so
    they can't disagree (F1).
@@ -64,7 +59,8 @@ change sets keep a note. The API returns only the last publication time.
    pair of versions in turn would be slow for a long history.
 4. **Today's names, unsaid**, in both (F3).
 5. **Unchanged:** a saved version's page apart from the two new buttons, the shared draft's
-   page, publishing, the public site, and Google Sheets mode, which has no saved versions.
+   page apart from one new link, publishing, the public site, and Google Sheets mode, which
+   has no saved versions.
 
 ## Shared assumptions and contracts
 
@@ -77,7 +73,8 @@ change sets keep a note. The API returns only the last publication time.
 - A changed order is one change for each horizon or section, comparing only the items both
   versions keep there. It is never credited to an item (`STY-192` D13).
 - The product details are one change, however many of their fields differ. Name, family,
-  category and Welsh text count. **Last updated** doesn't, unless nothing else differs.
+  category and Welsh text count. **Last updated** doesn't, unless nothing else differs, and
+  their history never lists it.
 
 ### Words
 
@@ -85,6 +82,11 @@ change sets keep a note. The API returns only the last publication time.
   Now", whichever way it went (`STY-192` D11).
 - What didn't change is "the same". Interface copy says **version**, never "snapshot"
   (`STY-251`).
+- A changed text is named in the reader's language. In English, an edit to the English is
+  "description" and to the Welsh "description (Welsh)". In Welsh, an edit to the Welsh is
+  "disgrifiad". An edit to the English is too, unless the same text has Welsh in either
+  version, when it is "disgrifiad (Saesneg)". In a history, "either version" is before or
+  after that save.
 - Colour is never the only sign: every kind of change has a word and an icon, removed words
   are struck through and added words underlined.
 
@@ -96,11 +98,15 @@ D4).
 
 ## Sequencing
 
-`STY-278` comes first: it brings the comparison and its **Marked up** view, which is useful
-by itself. `STY-279` (the briefing and the steps between changes) builds on it, and
-`STY-280` (**Before and after**) on both, since switching views keeps the reader at the same
-numbered change. `STY-281` is API only and can run beside any of them. `STY-282` shows its
-history in the editor, on the cards of both views, so it needs `STY-280` and `STY-281`.
+The owner chose this order: comparing, the briefing, item history, then **Before and after**.
+
+1. `STY-278` brings the comparison and its **Marked up** view, which is useful by itself.
+2. `STY-279` (the briefing and the steps between changes) builds on it.
+3. `STY-281` reads the history from the API, needs nothing here and can run beside either.
+   `STY-282` shows it in the editor, so it needs `STY-278` and `STY-281`.
+4. `STY-280` (**Before and after**) needs `STY-279`, since switching views keeps the reader at
+   the same numbered change, and `STY-282`, since its cards carry **History** too.
+
 `STY-283` (the names lists had at the time) and `STY-284` (when each version was public) are
 placeholders that nothing else waits for.
 
@@ -111,6 +117,8 @@ placeholders that nothing else waits for.
 - **Putting an old version back into the shared draft**: `STY-190`.
 - **History on the shared draft's own page**: the owner placed it on a comparison and on a
   saved version (`STY-192` D9). The cards there already carry their editing controls.
+- **A list of what every save changed, across a whole roadmap**: comparing a version with the
+  one before it shows what one save changed (`STY-278` D6).
 - **Everything one person changed**, across roadmaps: no one has asked for it.
 
 ## Related

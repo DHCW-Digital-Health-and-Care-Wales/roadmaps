@@ -131,6 +131,31 @@ describe("markedLines (STY-285 S3)", () => {
         "added -By text",
       ],
     },
+    {
+      label: "a heading as renamed to the one that keeps the most of its lines",
+      before: outline("Bookings", "-Online", "-By phone"),
+      after: outline(
+        "Reminders",
+        "-Delivery",
+        "--Online",
+        "Letters",
+        "-Online",
+        "Appointments",
+        "-Online",
+        "-By phone",
+      ),
+      expected: [
+        "added Reminders",
+        "added -Delivery",
+        "added --Online",
+        "added Letters",
+        "added -Online",
+        "removed Bookings",
+        "added Appointments",
+        "same -Online",
+        "same -By phone",
+      ],
+    },
   ])("marks $label", ({ before, after, expected }) => {
     expect(
       markedLines(before, after).map(

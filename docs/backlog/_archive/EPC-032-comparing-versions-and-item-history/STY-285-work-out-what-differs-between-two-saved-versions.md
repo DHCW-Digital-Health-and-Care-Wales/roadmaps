@@ -95,8 +95,8 @@ Paths are from `apps/editor/src/domain/roadmap/`. Each story exports the types i
 name, since `pnpm knip` refuses one that nothing imports.
 
 - **`compareVersions(one, other)`** (`compare-versions.ts`) takes two `VersionRead`s in
-  either order, each a `RoadmapSnapshotDetail` and its query's `dataUpdatedAt`, and gives a
-  `VersionComparison`. It throws where a saved item has no ID or placement, which
+  either order, each a `RoadmapSnapshotDetail` with its query's `dataUpdatedAt` as `readAt`,
+  and gives a `VersionComparison`. It throws where a saved item has no ID or placement, which
   `toRoadmapItem` never lets through.
 - **`changes`** holds each change once, in page order, so a change's index gives its number
   and an empty list means the versions are the same. Its entries are the same objects as in
@@ -114,8 +114,9 @@ name, since `pnpm knip` refuses one that nothing imports.
   English it is the `en` one. Tags, organisations, family, category and product lead have one
   entry, with no language.
 - **`words`** and **`lines`** are marked `same`, `removed` or `added`. Leave out `added` for
-  the older side and `removed` for the newer. A run can start or end with white space, or be
-  nothing else where only a line break changed, so `STY-278` decides how to show that.
+  the older side and `removed` for the newer. A run can start or end with white space, or
+  be white space or punctuation alone, as where a hyphen became a space, so `STY-278`
+  decides how to show that.
 - **`lastUpdated`** is `null` unless `changes` is empty, then says what happened to the date
   (`STY-278` S6).
 - **Show names from the comparison**, not from the two versions as read: a list entry renamed

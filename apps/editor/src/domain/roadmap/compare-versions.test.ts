@@ -22,7 +22,7 @@ function item(
   return createTestRoadmapItem(id, { id, placement, ...overrides })
 }
 
-/** A version read when its revision was saved, the later one last. */
+/** A version read in turn: `readAt` is its revision, so the higher is the later read. */
 function version(
   revision: number,
   items: readonly RoadmapItem[],
@@ -36,7 +36,7 @@ function version(
   const id = `version-${String(revision)}`
   const snapshot = makeSnapshotDetail(id, { revision, items, organisations })
   const roadmap = { ...snapshot.roadmap, ...details }
-  return { snapshot: { ...snapshot, roadmap }, updatedAt: revision }
+  return { snapshot: { ...snapshot, roadmap }, readAt: revision }
 }
 
 type Entry = VersionComparison["placements"][number]["items"][number]
@@ -325,12 +325,12 @@ describe("compareVersions: an item's fields (STY-285 S3)", () => {
   ])(
     "takes every name from the later read, here the $label version's, with no change for it",
     ({ olderReadAt, newerReadAt }) => {
-      const readAt = (
+      const versionRead = (
         revision: number,
-        updatedAt: number,
+        readAt: number,
         removed: string[],
       ) => {
-        const name = { en: updatedAt === 2 ? "Today" : "Before", cy: "" }
+        const name = { en: readAt === 2 ? "Today" : "Before", cy: "" }
         const holding = {
           tags: [{ id: "t1", ...name }],
           organisationIds: ["phw"],
@@ -346,11 +346,11 @@ describe("compareVersions: an item's fields (STY-285 S3)", () => {
             category: name,
           },
         )
-        return { snapshot, updatedAt }
+        return { snapshot, readAt }
       }
       const comparison = compareVersions(
-        readAt(1, olderReadAt, ["gone"]),
-        readAt(2, newerReadAt, []),
+        versionRead(1, olderReadAt, ["gone"]),
+        versionRead(2, newerReadAt, []),
       )
       expect(comparison.changes).toMatchObject([
         { kind: "removed", item: { tags: [{ en: "Today" }] } },

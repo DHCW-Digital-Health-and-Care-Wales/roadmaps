@@ -108,7 +108,7 @@ export interface VersionComparison {
 export interface VersionRead {
   readonly snapshot: RoadmapSnapshotDetail
   /** In milliseconds since the epoch, as a query's `dataUpdatedAt`. */
-  readonly updatedAt: number
+  readonly readAt: number
 }
 
 /**
@@ -120,7 +120,7 @@ export function compareVersions(
   other: VersionRead,
 ): VersionComparison {
   const reads = [one, other]
-    .toSorted((a, b) => a.updatedAt - b.updatedAt)
+    .toSorted((a, b) => a.readAt - b.readAt)
     .map(({ snapshot }) => snapshot)
   const names: ListNames = {
     tags: byId(reads.flatMap(({ items }) => items.flatMap(({ tags }) => tags))),

@@ -30,26 +30,18 @@ export function markedWords(before: string, after: string): MarkedText[] {
     return before === "" ? [] : [{ mark: "same", text: after }]
   }
   const runs: { mark: Mark; text: string }[] = []
-  const add = (mark: Mark, segments: readonly string[]) => {
-    const text = segments.join("")
+  const add = (mark: Mark, segments: readonly Segment[]) => {
+    const text = segments.map(({ segment }) => segment).join("")
     if (text === "") return
     const last = runs.at(-1)
     if (last?.mark === mark) last.text += text
     else runs.push({ mark, text })
   }
-
-  const older = segmentsOf(before)
-  const newer = segmentsOf(after)
-  // The words both keep, then the end of both texts.
-  const kept = [
-    ...commonPairs(older.words, newer.words, ({ word }) => word),
-    [{ at: older.all.length }, { at: newer.all.length }],
-  ] as const
-  let olderEnd = 0
-  let newerEnd = 0
-  for (const [was, is] of kept) {
-    const removed = older.all.slice(olderEnd, was.at)
-    const added = newer.all.slice(newerEnd, is.at)
+  for (const { removed, added, pair } of linedUp(
+    [...WORDS.segment(before)],
+    [...WORDS.segment(after)],
+    (was, is) => (is.isWordLike === true && sameSegment(was, is) ? 1 : 0),
+  )) {
     // What both have at either end isn't part of the change.
     const lead = sharedAtStart(removed, added)
     const trail = sharedAtStart(
@@ -60,70 +52,62 @@ export function markedWords(before: string, after: string): MarkedText[] {
     add("removed", removed.slice(lead, removed.length - trail))
     add("added", added.slice(lead, added.length - trail))
     add("same", added.slice(added.length - trail))
-    add("same", newer.all.slice(is.at, is.at + 1))
-    olderEnd = was.at + 1
-    newerEnd = is.at + 1
+    if (pair) add("same", [pair.is])
   }
   return runs
 }
 
+type Segment = Pick<Intl.SegmentData, "segment" | "isWordLike">
+
+/** Unicode's word boundaries, which keep "don’t", "i’r" and "3.5" whole. */
+const WORDS = new Intl.Segmenter("en", { granularity: "word" })
+
+function sameSegment(a: Segment | undefined, b: Segment | undefined): boolean {
+  return a?.segment === b?.segment
+}
+
+/** How many segments two lists start with in common. */
+function sharedAtStart(a: readonly Segment[], b: readonly Segment[]): number {
+  const end = a.findIndex((segment, at) => !sameSegment(segment, b[at]))
+  return end < 0 ? a.length : end
+}
+
 /**
- * Two outlines as one. A line is the same only under the same line, or under one that
- * replaced it, which holds some of its lines; any other is removed or added, with those
- * nested under it.
+ * Two outlines as one. A line is the same only under the same line, or under the one that
+ * replaced it, which is the one that keeps the most of its lines. Any other is removed or
+ * added, with those nested under it.
  */
 export function markedLines(
   before: readonly DetailLine[],
   after: readonly DetailLine[],
 ): MarkedLine[] {
-  const older = branchesOf(before)
-  const newer = branchesOf(after)
-  const lines: MarkedLine[] = []
-  const addAll = (mark: Mark, { line, nested }: Branch) => {
-    lines.push(...[line, ...nested].map((each) => ({ ...each, mark })))
-  }
-  const addReplaced = (
-    removed: readonly Branch[],
-    added: readonly Branch[],
-  ) => {
-    let next = 0
-    for (const was of removed) {
-      const texts = new Set(was.nested.map(({ text }) => text))
-      const at = added.findIndex(
-        ({ nested }, index) =>
-          index >= next && nested.some(({ text }) => texts.has(text)),
-      )
-      const is = added[at]
-      if (is === undefined) {
-        addAll("removed", was)
-        continue
-      }
-      for (const each of added.slice(next, at)) addAll("added", each)
-      lines.push({ ...was.line, mark: "removed" })
-      lines.push({ ...is.line, mark: "added" })
-      lines.push(...markedLines(was.nested, is.nested))
-      next = at + 1
-    }
-    for (const each of added.slice(next)) addAll("added", each)
-  }
-  let olderEnd = 0
-  let newerEnd = 0
-  for (const [was, is] of commonPairs(older, newer, ({ line }) => line.text)) {
-    addReplaced(older.slice(olderEnd, was.at), newer.slice(newerEnd, is.at))
-    lines.push({ ...is.line, mark: "same" })
-    lines.push(...markedLines(was.nested, is.nested))
-    olderEnd = was.at + 1
-    newerEnd = is.at + 1
-  }
-  addReplaced(older.slice(olderEnd), newer.slice(newerEnd))
-  return lines
+  return linedUp(branchesOf(before), branchesOf(after), (was, is) =>
+    was.line.text === is.line.text ? 1 + linesKept(was, is) : 0,
+  ).flatMap(({ removed, added, pair }) => [
+    ...linedUp(removed, added, linesKept).flatMap((stretch) => [
+      ...stretch.removed.flatMap((branch) => marked("removed", branch)),
+      ...stretch.added.flatMap((branch) => marked("added", branch)),
+      ...(stretch.pair
+        ? [
+            { ...stretch.pair.was.line, mark: "removed" as const },
+            { ...stretch.pair.is.line, mark: "added" as const },
+            ...markedLines(stretch.pair.was.nested, stretch.pair.is.nested),
+          ]
+        : []),
+    ]),
+    ...(pair
+      ? [
+          { ...pair.is.line, mark: "same" as const },
+          ...markedLines(pair.was.nested, pair.is.nested),
+        ]
+      : []),
+  ])
 }
 
-/** A line of an outline with those nested under it, and its place among its siblings. */
+/** A line of an outline with those nested under it. */
 interface Branch {
   readonly line: DetailLine
   readonly nested: DetailLine[]
-  readonly at: number
 }
 
 function branchesOf(lines: readonly DetailLine[]): Branch[] {
@@ -131,63 +115,90 @@ function branchesOf(lines: readonly DetailLine[]): Branch[] {
   for (const line of lines) {
     const last = branches.at(-1)
     if (last && line.level > last.line.level) last.nested.push(line)
-    else branches.push({ line, nested: [], at: branches.length })
+    else branches.push({ line, nested: [] })
   }
   return branches
 }
 
-/** Unicode's word boundaries, which keep "don’t", "i’r" and "3.5" whole. */
-const WORDS = new Intl.Segmenter("en", { granularity: "word" })
-
-/** A text cut at its word boundaries, and its words alone, each with its place in that. */
-function segmentsOf(text: string) {
-  const segments = [...WORDS.segment(text)]
-  return {
-    all: segments.map(({ segment }) => segment),
-    words: segments.flatMap(({ segment, isWordLike }, at) =>
-      isWordLike === true ? [{ word: segment, at }] : [],
-    ),
-  }
+function marked(mark: Mark, { line, nested }: Branch): MarkedLine[] {
+  return [line, ...nested].map((each) => ({ ...each, mark }))
 }
 
-/** How many entries two lists start with in common. */
-function sharedAtStart(a: readonly string[], b: readonly string[]): number {
-  const end = a.findIndex((entry, at) => entry !== b[at])
-  return end < 0 ? a.length : end
+/** How many of the lines nested under `was` are the same under `is`. */
+function linesKept(was: Branch, is: Branch): number {
+  if (was.nested.length === 0 || is.nested.length === 0) return 0
+  return markedLines(was.nested, is.nested).filter(
+    ({ mark }) => mark === "same",
+  ).length
 }
 
-/** The longest run of entries two lists hold in the same order, told apart by `keyOf`. */
-function commonPairs<Entry>(
+/** What two lists hold up to an entry they share, or after the last they do. */
+interface Stretch<Entry> {
+  readonly removed: readonly Entry[]
+  readonly added: readonly Entry[]
+  readonly pair: { readonly was: Entry; readonly is: Entry } | null
+}
+
+/**
+ * Two lists lined up in order, so that the entries paired match by as much as they can in
+ * all. `matchOf` says how well two match: 0 for a pair never made.
+ */
+function linedUp<Entry>(
   older: readonly Entry[],
   newer: readonly Entry[],
-  keyOf: (entry: Entry) => string,
-): (readonly [Entry, Entry])[] {
-  const a = older.map(keyOf)
-  const b = newer.map(keyOf)
-  // `longest[i * width + j]`: how many entries `a` from `i` and `b` from `j` share.
-  const width = b.length + 1
-  const longest = new Uint16Array((a.length + 1) * width)
-  const from = (i: number, j: number) => longest[i * width + j] ?? 0
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      longest[i * width + j] =
-        a[i] === b[j]
-          ? from(i + 1, j + 1) + 1
-          : Math.max(from(i + 1, j), from(i, j + 1))
-    }
-  }
-  const pairs: (readonly [Entry, Entry])[] = []
+  matchOf: (was: Entry, is: Entry) => number,
+): Stretch<Entry>[] {
+  const from = bestMatches(older, newer, matchOf)
+  const stretches: Stretch<Entry>[] = []
+  let removed: Entry[] = []
+  let added: Entry[] = []
   let i = 0
   let j = 0
   for (;;) {
     const was = older[i]
     const is = newer[j]
-    if (was === undefined || is === undefined) return pairs
-    if (a[i] === b[j]) {
-      pairs.push([was, is])
+    if (was === undefined || is === undefined) break
+    if (from(i, j) === from(i + 1, j)) {
+      removed.push(was)
+      i += 1
+    } else if (from(i, j) === from(i, j + 1)) {
+      added.push(is)
+      j += 1
+    } else {
+      stretches.push({ removed, added, pair: { was, is } })
+      removed = []
+      added = []
       i += 1
       j += 1
-    } else if (from(i + 1, j) >= from(i, j + 1)) i += 1
-    else j += 1
+    }
   }
+  stretches.push({
+    removed: [...removed, ...older.slice(i)],
+    added: [...added, ...newer.slice(j)],
+    pair: null,
+  })
+  return stretches
+}
+
+/** The most that `older` from `i` and `newer` from `j` can match by, for every two. */
+function bestMatches<Entry>(
+  older: readonly Entry[],
+  newer: readonly Entry[],
+  matchOf: (was: Entry, is: Entry) => number,
+): (i: number, j: number) => number {
+  const width = newer.length + 1
+  const best = new Uint16Array((older.length + 1) * width)
+  const from = (i: number, j: number) => best[i * width + j] ?? 0
+  for (const [i, was] of [...older.entries()].reverse()) {
+    for (let j = newer.length - 1; j >= 0; j -= 1) {
+      const is = newer[j]
+      const match = is === undefined ? 0 : matchOf(was, is)
+      best[i * width + j] = Math.max(
+        match > 0 ? match + from(i + 1, j + 1) : 0,
+        from(i + 1, j),
+        from(i, j + 1),
+      )
+    }
+  }
+  return from
 }

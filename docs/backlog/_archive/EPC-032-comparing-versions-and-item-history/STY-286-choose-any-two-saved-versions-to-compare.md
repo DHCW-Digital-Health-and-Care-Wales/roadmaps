@@ -122,9 +122,10 @@ _Audited at `e7dd73190`._
   of them from Version history's cache, which could name as public a version since replaced.
   Four versions at most are kept or offered, so any other is among the five newest, and
   **Another version…** needs no count.
-- **The menu reads the roadmap again too**, after the lists, and offers nothing until it has: a
-  comparison says by the roadmap which version is public, so it can't call one the latest draft
-  that the menu has just called public. The panel reads it again as **History** does.
+- **The menu reads the roadmap again too**, after the lists, and offers nothing until it has,
+  nor where the two differ on which version is public or latest: a comparison says by the
+  roadmap which version is public, so it can't call one the latest draft that the menu has
+  just called public. The panel reads it again as **History** does.
 - **When the versions can't be read, Another version… is still there**, since the panel says
   why, tries again and handles an expired session.
 - **A message in the menu isn't `aria-disabled`.** Base UI passes over such an item as the
@@ -156,7 +157,7 @@ Everything is under `apps/editor/src/features/roadmaps/`.
 | Scenario | Held by |
 | --- | --- |
 | S1 | `comparison-offers.test.ts`; `compare-with.test.tsx` (`offers the useful versions first`, `says when the version before`, `says so when there is no other version`, `offers no version it read before`) |
-| S2 | `compare-with.test.tsx` (`offers the useful versions first`, `tells apart saves of one minute`, `says a version is what the public sees now`, `offers none until the roadmap is read again`); `STY-278`'s tests of the page |
+| S2 | `compare-with.test.tsx` (`offers the useful versions first`, `tells apart saves of one minute`, `says a version is what the public sees now`, `offers none until the roadmap is read again`, `offers none where a version was published`); `STY-278`'s tests of the page |
 | S7 | `compare-with.test.tsx` (`comes back`, `changes the other version and keeps the saved version`); `api-routing.test.tsx`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
 | S8, changing the pair | `compare-with.test.tsx` (`changes a version that couldn't be opened`, `keeps the keyboard's place while the versions load`, `asks once where the versions are refused`) |
 | S9 | `api/accessibility.spec.ts` (320 px in Welsh by keyboard, and axe in both themes) |

@@ -45,14 +45,32 @@ const VERSIONS = Array.from({ length: 12 }, (_, index) => {
   })
 })
 
-const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-  published: true,
-  draftStatus: {
-    latestSnapshotId: id(12),
-    publication: { snapshotId: id(9), publishedAt: "2027-03-09T11:00:00Z" },
-    hasUnpublishedChanges: true,
-  },
-})
+/** The roadmap as the API lists it once it has `versions`. */
+function roadmapOf(versions: readonly RoadmapSnapshotDetail[]) {
+  const latest = versions.find(({ isLatestDraft }) => isLatestDraft)
+  const active = versions.find(({ isPublished }) => isPublished)
+  return createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+    published: active !== undefined,
+    draftStatus: {
+      latestSnapshotId: latest?.id ?? "",
+      publication: active
+        ? { snapshotId: active.id, publishedAt: active.lastPublishedAt ?? "" }
+        : null,
+      hasUnpublishedChanges: latest !== active,
+    },
+  })
+}
+
+/** `VERSIONS` once a colleague has published `revision`. */
+const publishing = (revision: number) =>
+  VERSIONS.map((version) => ({
+    ...version,
+    isPublished: version.revision === revision,
+    lastPublishedAt:
+      version.revision === revision
+        ? "2027-03-13T09:00:00Z"
+        : version.lastPublishedAt,
+  }))
 
 /** Renders `path` over `versions`, oldest first, listed as the API does. */
 async function renderPage(
@@ -88,8 +106,9 @@ async function renderPage(
       })
     },
   )
-  const repository = createInMemoryRoadmapRepository([ROADMAP], {
-    [ROADMAP.id]: [],
+  const roadmap = roadmapOf(versions)
+  const repository = createInMemoryRoadmapRepository([roadmap], {
+    [roadmap.id]: [],
   })
   const rendered = await renderWithProviders({
     path,
@@ -202,7 +221,9 @@ describe("Compare with… on a saved version (STY-286)", () => {
 
   it("says so when there is no other version (S1)", async () => {
     const user = userEvent.setup()
-    await renderPage(`${DRAFT_PATH}/snapshots/${id(1)}`, VERSIONS.slice(0, 1))
+    await renderPage(`${DRAFT_PATH}/snapshots/${id(1)}`, [
+      makeSnapshotDetail(id(1), { isLatestDraft: true }),
+    ])
     expect(itemsOf(await openMenu(user))).toEqual([
       "This roadmap has no other saved version yet.",
     ])
@@ -283,6 +304,35 @@ describe("Compare with… opened again (STY-286 S1)", () => {
       "Another version…",
     ])
   })
+
+  it.each([
+    {
+      label: "before the versions were (S2)",
+      listed: publishing(12),
+      roadmap: VERSIONS,
+    },
+    {
+      label: "after they were (S2)",
+      listed: VERSIONS,
+      roadmap: publishing(12),
+    },
+  ])(
+    "offers none where a version was published and the roadmap was read $label",
+    async ({ listed, roadmap }) => {
+      const user = userEvent.setup()
+      const { repository } = await renderPage(
+        `${DRAFT_PATH}/snapshots/${id(6)}`,
+        listed,
+      )
+      vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
+        roadmapOf(roadmap),
+      ])
+      expect(itemsOf(await openMenu(user))).toEqual([
+        "Couldn't load the versions to compare with.",
+        "Another version…",
+      ])
+    },
+  )
 
   it("asks once where the versions are refused", async () => {
     const user = userEvent.setup()
@@ -450,24 +500,9 @@ describe("Compare with… on a comparison (STY-286)", () => {
     await expectComparison("5 March 2027, 10:00", "6 March 2027, 10:00")
 
     // A colleague publishes the draft.
-    const publishedAt = "2027-03-13T09:00:00Z"
-    for (const [at, version] of versions.entries()) {
-      const isPublished = version.revision === 12
-      versions[at] = {
-        ...version,
-        isPublished,
-        lastPublishedAt: isPublished ? publishedAt : version.lastPublishedAt,
-      }
-    }
+    versions.splice(0, versions.length, ...publishing(12))
     vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
-      {
-        ...ROADMAP,
-        draftStatus: {
-          latestSnapshotId: id(12),
-          publication: { snapshotId: id(12), publishedAt },
-          hasUnpublishedChanges: false,
-        },
-      },
+      roadmapOf(versions),
     ])
     await user.click(
       (await openMenu(user)).getByRole("menuitem", {

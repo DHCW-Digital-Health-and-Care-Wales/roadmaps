@@ -35,15 +35,13 @@ export function useComparisonOffers(
   const personId = heldApiSessionOf(state)?.personId ?? null
   const { data, error } = useQuery({
     queryKey: snapshotKeysFor(personId, tenantSlug).offers(roadmap.id, kept.id),
-    queryFn: async ({ signal }) => {
+    queryFn: ({ signal }) => {
       if (!repository) {
         throw new Error(
           "useComparisonOffers ran without a snapshots repository",
         )
       }
-      const offers = await readOffers(repository, roadmap, kept, signal)
-      // After the lists, so that it is no older than they are.
-      return offers && !(await refetchRoadmap()).isError ? offers : null
+      return readOffers(repository, roadmap, kept, refetchRoadmap, signal)
     },
     enabled:
       state.status === "connected" && repository !== null && personId !== null,
@@ -54,11 +52,15 @@ export function useComparisonOffers(
   return data ? { status: "loaded", ...data } : { status: "loading" }
 }
 
-/** `null` where the roadmap's versions are refused. */
+/**
+ * `null` where the roadmap's versions are refused, or the roadmap can't be read or says
+ * otherwise than they do of which is public or latest, as when one is published meanwhile.
+ */
 async function readOffers(
   repository: RoadmapSnapshotsRepository,
   roadmap: Roadmap,
   { id, revision }: Kept,
+  refetchRoadmap: RefetchRoadmap,
   signal: AbortSignal,
 ) {
   const [before, lastPublished, newest] = await Promise.all([
@@ -78,9 +80,19 @@ async function readOffers(
   ) {
     return null
   }
-  return comparisonOffers(id, {
+  const reads = {
     before: before.page.snapshots[0],
     lastPublished: lastPublished.page.snapshots,
     newest: newest.page.snapshots,
-  })
+  }
+  const { isError, data } = await refetchRoadmap()
+  const status = data?.draftStatus
+  const agreed =
+    !isError &&
+    status !== undefined &&
+    status.latestSnapshotId ===
+      reads.newest.find(({ isLatestDraft }) => isLatestDraft)?.id &&
+    status.publication?.snapshotId ===
+      reads.lastPublished.find(({ isPublished }) => isPublished)?.id
+  return agreed ? comparisonOffers(id, reads) : null
 }

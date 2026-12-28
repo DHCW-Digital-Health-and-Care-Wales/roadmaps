@@ -2,6 +2,11 @@ import { useTranslation } from "react-i18next"
 
 import type { AppError } from "@/lib/errors"
 
+import {
+  type GatedRoadmap,
+  SavedVersionGate,
+  SavedVersionLoading,
+} from "../components/saved-version-gate"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import {
@@ -9,11 +14,6 @@ import {
   type VersionOutcome,
 } from "./roadmap-comparison/comparison-failure"
 import { LoadedComparisonView } from "./roadmap-comparison/loaded-comparison-view"
-import {
-  type GatedRoadmap,
-  SavedVersionGate,
-  SavedVersionLoading,
-} from "../components/saved-version-gate"
 
 export interface RoadmapComparisonPageProps {
   roadmapId: string
@@ -66,6 +66,8 @@ function ComparisonDetail({
       <ComparisonFailure
         tenantSlug={tenantSlug}
         roadmap={roadmap}
+        roadmapQuery={roadmapQuery}
+        listProblem={listProblem}
         versions={[
           { snapshotId, outcome, query },
           {

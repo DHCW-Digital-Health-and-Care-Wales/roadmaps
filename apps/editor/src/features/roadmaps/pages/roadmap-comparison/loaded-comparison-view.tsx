@@ -25,9 +25,9 @@ import {
   ExpiredSessionAlert,
   RoadmapsErrorState,
 } from "../../components/roadmaps-error-state"
+import type { GatedRoadmap } from "../../components/saved-version-gate"
 import { JOIN_READ } from "../../hooks/roadmap-queries"
 import type { useRoadmapSnapshot } from "../../hooks/use-roadmap-snapshot"
-import type { GatedRoadmap } from "../../components/saved-version-gate"
 
 interface LoadedVersion {
   readonly snapshot: RoadmapSnapshotDetail
@@ -151,10 +151,7 @@ function RefreshProblems({
     void roadmapQuery.refetch(JOIN_READ)
   }
   // One session reads them all, so its end is said once.
-  const expired = [listProblem, ...versions.map(({ problem }) => problem)].some(
-    (problem) => problem?.kind === "unauthenticated",
-  )
-  if (expired) {
+  if (listProblem?.kind === "unauthenticated") {
     return (
       <ExpiredSessionAlert>
         {t("roadmaps.comparison.expired")}

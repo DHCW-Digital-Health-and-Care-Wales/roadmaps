@@ -12,6 +12,12 @@ import { useAuth } from "@/features/auth/use-auth"
 import { cn } from "@/lib/utils"
 
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
+import {
+  type GatedRoadmap,
+  SavedVersionGate,
+  SavedVersionLoading,
+  SnapshotNotFoundPanel,
+} from "../components/saved-version-gate"
 import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
 import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
@@ -27,12 +33,6 @@ import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { LoadedSnapshotView } from "./roadmap-snapshot/loaded-snapshot-view"
-import {
-  type GatedRoadmap,
-  SavedVersionGate,
-  SavedVersionLoading,
-  SnapshotNotFoundPanel,
-} from "../components/saved-version-gate"
 
 export interface RoadmapSnapshotPageProps {
   roadmapId: string

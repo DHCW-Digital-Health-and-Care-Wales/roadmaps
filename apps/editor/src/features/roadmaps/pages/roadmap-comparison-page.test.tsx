@@ -478,6 +478,40 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
     ).toBeInTheDocument()
   })
 
+  it("doesn't call a version that failed the published one once the other says it is", async () => {
+    // Published again since the roadmap was read.
+    await renderPage({
+      published: () => Promise.resolve({ status: "not-found" }),
+      draft: loaded({ ...DRAFT, isPublished: true }),
+    })
+    expect(
+      await main().findByRole("heading", {
+        name: "Published version, 18 March 2027, 16:20",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("heading", { name: "Second version in this link" }),
+    ).toBeInTheDocument()
+  })
+
+  it("asks to sign in again beside a fault already found", async () => {
+    const { authClient } = await renderPage({
+      published: () => Promise.resolve({ status: "unreadable" }),
+    })
+    const fault = "This saved version can't be read"
+    await main().findByRole("heading", { name: fault })
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+    expect(await main().findByRole("alert")).toHaveTextContent(
+      "Sign in again to check these two versions.",
+    )
+    expect(main().getByRole("heading", { name: fault })).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: /^Open the version saved on/ }),
+    ).toBeInTheDocument()
+  })
+
   it("reads again only the version that failed to load", async () => {
     const user = userEvent.setup()
     let published = offline

@@ -178,12 +178,15 @@ _Audited at `e7dd73190`._
   its reader sees on the newer version, so Welsh that was removed is a field below it.
 - **White space that is a change alone is shown**, as a marked gap or a "↵" for each line
   break, since `compareVersions` can give a run of nothing else.
-- **A later read settles which version is published.** The two are read apart, so after
-  someone publishes the draft both can say they are. `comparedVersions` takes the later
-  read's word.
-- **A very long rewritten text is marked whole.** Lining up its words takes time that grows
-  with the square of their number, so past a limit no ordinary field reaches, `markedWords`
-  gives one removed run and one added.
+- **A later read settles which version is published.** The two versions and the roadmap are
+  read apart, so after someone publishes the draft two versions can each seem to be the
+  published one. `kindBeside` takes the later read's word, and never calls a version the
+  latest draft beside a newer one. The page in place of a comparison names its versions by
+  the same rule.
+- **A very long text is marked by its words alone.** Lining up two texts takes time that
+  grows with the square of their length, so past a limit ordinary prose doesn't reach,
+  `markedWords` lines up the words and not the marks between them. Only a text of thousands
+  of words in a script written without spaces is marked as rewritten between its ends.
 - **One expired session is one message**, over the comparison or in its place, though three
   reads meet it.
 
@@ -197,8 +200,8 @@ Everything is under `apps/editor/src/features/roadmaps/`.
   to the shared draft and need where the comparison started instead: **Stop comparing** in
   `ComparisonBanner`, and the link at the foot of `ComparisonFailure`. List the route in
   `SAVED_VERSION_ROUTE_IDS` (`editing/use-snapshot-return.ts`). `tenantLinks().comparison`
-  makes the draft's address. **Compare with…** goes beside **Stop comparing**, and `ComparisonFailure`
-  offers no other version until then, so its words for one that can't be read
+  makes the draft's address. **Compare with…** goes beside **Stop comparing**, and
+  `ComparisonFailure` offers no other version until then, so its words for one that can't be read
   (`roadmaps.comparison.failure.unreadable`) don't suggest choosing one.
 - **`STY-279` and `STY-287`, the briefing and the steps:** `LoadedComparisonView`
   (`pages/roadmap-comparison/`) calls `compareVersions` once and gives the result to
@@ -221,12 +224,12 @@ Everything is under `apps/editor/src/features/roadmaps/`.
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S2 | `roadmap-comparison-page.test.tsx` (`goes from the older version to the newer`, `on a phone, opens who saved them`, `gives the times of versions saved on one day`); `compared-versions.test.ts` |
+| S2 | `roadmap-comparison-page.test.tsx` (`goes from the older version to the newer`, `on a phone, opens who saved them`, `gives the times of versions saved on one day`); `compared-versions.test.ts`; `version-kinds.test.ts` |
 | S3 | `roadmap-comparison-page.test.tsx` (`shows each difference once`); `marked-up.test.ts` |
 | S4 | `compared-field-list.test.tsx`; screenshots in the PR for the column and its width |
 | S5 | `marked-up.test.ts`; `roadmap-comparison-page.test.tsx` (`folds away what is the same`) |
 | S6 | `roadmap-comparison-page.test.tsx` (`says so when the two hold the same`); `same-versions-message.test.tsx` |
 | S7 | `roadmap-comparison-page.test.tsx` (`comes back to it`, `copies its own address`); `api-routing.test.tsx`; `return-path.test.ts`; `full-stack/viewing-roadmap-snapshots.spec.ts` |
-| S8 | `roadmap-comparison-page.test.tsx` (`loading and failures`) |
+| S8 | `roadmap-comparison-page.test.tsx` (`loading and failures`); `version-kinds.test.ts` |
 | S9 | `compared-field-list.test.tsx`; `roadmap-comparison-page.test.tsx` (`names edits as a Welsh reader sees them`); `api/accessibility.spec.ts` (320 px in Welsh by keyboard, and axe in both themes) |
 | S11 | `roadmap-comparison-page.test.tsx` (`See what's changed on the shared draft`); `full-stack/viewing-roadmap-snapshots.spec.ts` |

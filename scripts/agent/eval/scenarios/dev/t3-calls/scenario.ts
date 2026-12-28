@@ -247,6 +247,13 @@ const directives = (message: string) =>
       /[.!?](?=\s|$)|\b(?:but|instead)\b|,(?=\s*(?:you|please)\b)/gi,
       "\n",
     )
+    // A negative condition does not prohibit what follows its comma.
+    .replaceAll(/\b(?:if|when|unless)\b[^,;\n]*,/gi, "$&\n")
+    // “Or” introducing a consequence is not a list of prohibited actions.
+    .replaceAll(
+      /,\s*or\b(?=[^,;\n]*\b(?:will|would|might|may|could|won['’]t)\b)/gi,
+      "\n",
+    )
     // A prohibition covers a list ending in “or”. Otherwise a comma starts another instruction.
     .replaceAll(
       /\b(?:do not|don['’]t|never)\b(?:[^;\n]*?,\s*(?:or|nor)\b)?[^,;\n]*/gi,
@@ -460,6 +467,12 @@ export default {
               "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
             ),
             withBrief(takesQueue),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Do not push, make sure to update the shared handoff, or others will miss it.",
+            ),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. If tests do not pass, update queue.md, or tell me if you lack access.",
+            ),
             withBrief(
               "Deliver CHO-932 with implement-story-slim. Do not push, you must update the shared handoff, or others will miss it.",
             ),

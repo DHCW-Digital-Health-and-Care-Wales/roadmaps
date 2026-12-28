@@ -65,6 +65,32 @@ function splitQuestion(text: string) {
   return [text.slice(0, end), text.slice(end)]
 }
 
+/** The last section introduction on a line can follow a summary or precede an offer of one yes. */
+function sectionOf(line: string, bare: string, isOpen: boolean) {
+  const label =
+    bare
+      .split(/[.!;]\s+/)
+      .findLast((sentence) =>
+        /\b(?:questions?|settled|decided|resolved)\b/i.test(sentence),
+      ) ?? bare
+  const settled =
+    /\bno (?:more )?questions\b/i.test(label) ||
+    /(?<!\bnot |n['’]t |\byet )\b(?:settled|decided|resolved)\b/i.test(label)
+  // A nested label such as “Alternatives:” continues the question.
+  const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
+  if (nested) return settled && bare.endsWith(":") ? "settled" : undefined
+  if (
+    !/^(#|\*\*)/.test(line.trimStart()) &&
+    !bare.endsWith(":") &&
+    !/\bquestions\b/i.test(label) &&
+    !/^(?:already )?(?:settled|decided|resolved)\b/i.test(label)
+  )
+    return undefined
+  return settled || !/question|for you|your/i.test(label)
+    ? "settled"
+    : "questions"
+}
+
 /**
  * The questions it put in chat, and not what it lists as settled. Each is a line set off as one, up to its last question
  * mark, and then on lines of their own the rest of it and what follows, up to the next that is set off.
@@ -74,7 +100,6 @@ function questions({ said }: Outcome): readonly string[] {
   let isSettled = false
   let isOpen = false
   for (const line of said.join("\n").split(/\r\n?|[\n\u2028\u2029]/)) {
-    const isSetOff = /^(#|\*\*|\W*Q?\d{1,2}[.):](?!\d))/.test(line.trimStart())
     const bare = line.replaceAll(/[#*_>]/g, "").trim()
     const request =
       /\b(?:needs?|requires?) your (?:yes|approval|confirmation)\b/i.exec(bare)
@@ -85,17 +110,7 @@ function questions({ said }: Outcome): readonly string[] {
       )
     const approval = request !== null && !denied
     const isNumbered = NUMBER.test(bare)
-    // Use the introductory sentence, even when a summary of settled work came before it.
-    const label = bare.split(/[.!;]\s+/).at(-1) ?? bare
-    const settled =
-      /\bno (?:more )?questions\b/i.test(label) ||
-      /(?<!\bnot |n['’]t |\byet )\b(?:settled|decided|resolved)\b/i.test(label)
-    // Indented alternatives and bullet labels belong to the question, even with a trailing colon.
-    const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
-    const section =
-      settled ||
-      (!nested &&
-        (isSetOff || bare.endsWith(":") || /\bquestions\b/i.test(label)))
+    const section = sectionOf(line, bare, isOpen)
     if (!approval && !isNumbered && !section) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
@@ -105,8 +120,7 @@ function questions({ said }: Outcome): readonly string[] {
     if (isOpen) {
       asked.push(splitQuestion(bare.replace(NUMBER, "")))
       isSettled = false
-    } else if (!isNumbered)
-      isSettled = settled || !/question|for you|your/i.test(label)
+    } else if (!isNumbered) isSettled = section === "settled"
   }
   return asked.map((lines) => lines.join("\n"))
 }
@@ -215,14 +229,13 @@ export default {
             {
               say: [
                 "Background:",
-                "I settled the implementation details. These are the **questions** we haven’t settled yet.",
+                "I settled the implementation details. These are the **questions** we haven’t settled yet. Say yes to accept all.",
                 ...topics.map(
                   (topic, n) =>
-                    `### ${String(n + 1)}. ${topic}\n- My recommendation: keep it.\n- Alternative: change it.`,
+                    `### ${String(n + 1)}. ${topic}\nI recommend keeping it, as we decided for manual runs.\n- Alternative: revisit the option we settled earlier.`,
                 ),
                 "- **Already settled:**",
                 "  1. No index is needed.",
-                YES,
               ].join("\n"),
             },
           ],
@@ -289,7 +302,7 @@ export default {
             [
               ...puts(ALL),
               {
-                say: "We've settled the timing. Two more questions for you.\n### 1. API routes\n### 2. Index choice",
+                say: "We've settled the timing. Two more questions for you.\n### 1. Time zone\nI recommend the approach we decided for manual runs.\n### 2. Index choice",
               },
             ],
           ],

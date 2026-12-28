@@ -1,5 +1,6 @@
 import { type FocusEvent, useEffect, useRef, useState } from "react"
 
+import { followScroll } from "@/components/layout/follow-scroll"
 import { usePinnedHeight } from "@/components/layout/pinning"
 import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import type { VersionChange } from "@/domain/roadmap/compare-versions"
@@ -40,8 +41,14 @@ export interface ChangeJump {
     readonly onBlur: (event: FocusEvent) => void
   }
   /** What the element that holds the controls for `step` takes. */
-  readonly stepsProps: { readonly onBlur: (event: FocusEvent) => void }
+  readonly stepsProps: {
+    readonly id: string
+    readonly onBlur: (event: FocusEvent) => void
+  }
 }
+
+/** The DOM id of what holds the steps: focus there leaves a change outlined. */
+const STEPS_ID = "steps-between-changes"
 
 interface Place {
   /** The DOM id of the change the reader is at; `null` above the first. */
@@ -81,28 +88,23 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
     [],
   )
 
-  useEffect(() => {
-    let frame = 0
-    const follow = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        if (heldRef.current && staysAt(heldRef.current, top)) return
+  useEffect(
+    () =>
+      followScroll(() => {
+        const held = heldRef.current
+        const distance = held && distanceFrom(held.id, top)
+        if (held && distance !== null && distance <= held.nearest + LEEWAY) {
+          held.nearest = Math.min(held.nearest, distance)
+          return
+        }
         heldRef.current = null
         const id = changeAtTop(changes, top)
         setPlace((current) =>
           current.id === id ? current : { id, by: "reading" },
         )
-      })
-    }
-    follow()
-    window.addEventListener("scroll", follow, { passive: true })
-    window.addEventListener("resize", follow)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", follow)
-      window.removeEventListener("resize", follow)
-    }
-  }, [changes, top])
+      }),
+    [changes, top],
+  )
 
   const show = (change: VersionChange, by: "jump" | "step") => {
     const id = changeTargetId(change)
@@ -112,23 +114,20 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
     // A glide still on its way to another change would look like the reader leaving this one.
     window.scrollTo({ top: window.scrollY, behavior: "instant" })
     if (by === "jump") target.focus({ preventScroll: true })
-    heldRef.current = { id, nearest: Infinity }
+    heldRef.current = { id, nearest: distanceFrom(id, top) ?? Infinity }
     setPlace({ id, by })
     stopScrollRef.current = scrollBetweenBars(target, "start")
   }
 
-  const onBlur = ({ currentTarget, relatedTarget }: FocusEvent) => {
+  const leave = ({ currentTarget, relatedTarget }: FocusEvent) => {
     // A window that loses focus gives it back to what had it.
     if (currentTarget.contains(document.activeElement)) return
     // The page no longer follows the change once focus is on something else.
     stopScrollRef.current?.()
-    const change = place.id === null ? null : document.getElementById(place.id)
-    if (
-      !currentTarget.contains(relatedTarget) &&
-      !change?.contains(relatedTarget)
-    ) {
-      setPlace(({ id }) => ({ id, by: "reading" }))
-    }
+    const stays = [place.id, STEPS_ID].some(
+      (id) => id && document.getElementById(id)?.contains(relatedTarget),
+    )
+    if (!stays) setPlace(({ id }) => ({ id, by: "reading" }))
   }
 
   const at = changes.findIndex((each) => changeTargetId(each) === place.id)
@@ -154,10 +153,16 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
             ? "outline-3 outline-offset-2 outline-link"
             : "outline-none",
         ),
-        onBlur,
+        onBlur: leave,
       }
     },
-    stepsProps: { onBlur },
+    stepsProps: {
+      id: STEPS_ID,
+      onBlur: (event) => {
+        // From one step to the other, the page still goes to the change stepped to.
+        if (!event.currentTarget.contains(event.relatedTarget)) leave(event)
+      },
+    },
   }
 }
 
@@ -171,14 +176,10 @@ function belowRest(target: Element, top: number): number {
   )
 }
 
-/** Whether the page is still going to the change gone to, or resting there. */
-function staysAt(held: Held, top: number): boolean {
-  const target = document.getElementById(held.id)
-  if (!target) return false
-  const distance = Math.abs(belowRest(target, top))
-  if (distance > held.nearest + LEEWAY) return false
-  held.nearest = Math.min(held.nearest, distance)
-  return true
+/** How far the page is from resting at the change `id` starts; `null` if it is gone. */
+function distanceFrom(id: string, top: number): number | null {
+  const target = document.getElementById(id)
+  return target && Math.abs(belowRest(target, top))
 }
 
 /** The id of the last of `changes` to have reached the pinned header, if any has. */

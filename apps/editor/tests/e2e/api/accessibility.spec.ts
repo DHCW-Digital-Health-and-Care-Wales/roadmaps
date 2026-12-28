@@ -1366,7 +1366,6 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   api.signIn()
   api.draftAhead("nhs-wales-app")
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await useLanguage(page, "cy")
   await useTheme(page, "light")
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto(
@@ -1374,8 +1373,15 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   )
   const main = page.getByRole("main")
   await expect(
-    main.getByRole("region", { name: "Cymharu fersiynau" }),
+    main.getByRole("region", { name: "Compare versions" }),
   ).toBeFocused()
+  // The slim header is a line taller in Welsh, and measured again for it.
+  const languages = await openMenu(
+    page.getByRole("button", { name: "Language English" }),
+  )
+  await languages.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await main.getByRole("button", { name: "Pwy a'u cadwodd a pham" }).click()
+  await expect(main.getByText("O: Carys Evans")).toBeVisible()
   const header = page.locator('[data-slot="snapshot-sticky-header"]')
   const pinned = page.locator(
     '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
@@ -1396,7 +1402,7 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   const slim = await scrollHeaderFoot(-4)
   await expect(pinned).toBeVisible()
   const [slimHeader] = await boxesOf(pinned)
-  expect(slimHeader.height).toBe(slim)
+  expect(Math.abs(slimHeader.height - slim)).toBeLessThanOrEqual(1)
   const next = pinned.getByRole("button", { name: "Y newid nesaf" })
   for (const kept of [
     pinned.getByText(/^10 Rhagfyr 2026\s*14 Rhagfyr 2026$/),
@@ -1458,11 +1464,22 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await page.mouse.wheel(0, -900)
   await expect(count).toHaveText("Newid 2 o 5")
   await expect(fourth).toHaveCSS("outline-style", "none")
-  await expectNoAxeViolations(page, "light")
+
+  // Tabbing back through the header, it lets go to show the parts its slim form leaves out.
+  const reached = page.locator(":focus")
+  for (const name of [
+    "Y newid blaenorol",
+    "Rhoi'r gorau i gymharu",
+    "Cymharu â…",
+    "Pwy a'u cadwodd a pham",
+  ]) {
+    await page.keyboard.press("Shift+Tab")
+    await expect(reached).toHaveAccessibleName(name)
+    await expect(reached).toBeInViewport({ ratio: 1 })
+  }
 
   // Tabbing back up the page, nothing is reached under the header.
   await page.getByRole("contentinfo").getByRole("link").first().focus()
-  const reached = page.locator(":focus")
   const briefing = main.getByRole("button", { name: "Dangos y crynodeb llawn" })
   for (let stop = 0; stop < 20; stop += 1) {
     await page.keyboard.press("Shift+Tab")

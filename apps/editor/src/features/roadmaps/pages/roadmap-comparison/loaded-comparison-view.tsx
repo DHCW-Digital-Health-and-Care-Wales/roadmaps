@@ -87,7 +87,7 @@ export function LoadedComparisonView({
         label={t("roadmaps.comparison.title")}
         bannerRef={bannerRef}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
-        pinsEarly
+        slimContent={`${from.savedDay} ${to.savedDay}`}
         banner={(stuck) => (
           <ComparisonBanner
             title={newer.snapshot.roadmap.title}

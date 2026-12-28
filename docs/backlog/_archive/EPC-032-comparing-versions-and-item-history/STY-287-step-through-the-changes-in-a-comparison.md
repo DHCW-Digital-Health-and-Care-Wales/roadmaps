@@ -69,9 +69,11 @@ two buttons
 - **At the foot of the page the count can stop short of the last change by scrolling alone**,
   as in the mock-up: the last changes can't reach the header there. **Next change** still goes
   to each and counts it.
-- **The header is drawn slim once, unseen, to learn its height**, and again at each new width.
-  That is how it can pin exactly when the slim form fits, and why the first jump no longer
-  waits for a header it hasn't measured.
+- **The header is drawn slim once, unseen, to learn its height**, and again at each new width,
+  language or pair of dates. That is how it can pin exactly when the slim form fits, and why
+  the first jump no longer waits for a header it hasn't measured.
+- **A control reached in the part a pinned header leaves out is now brought into view** once
+  the header lets go, on every pinned header. The whole header can be taller than a phone.
 - **Nothing pins on a screen under 500 px tall**, as on every page (`STY-052` D18).
 - **On a phone the pinned header drops the comparison's icon with its heading**, which had a
   row to itself. The two buttons show their arrows alone, with their names for a screen reader
@@ -91,13 +93,17 @@ For `STY-280`. Everything is under `apps/editor/src/features/roadmaps/comparison
   change, merging its `className`. The count, the steps, the outline and the briefing all find
   a change by that element's ID, so only one layout can be on the page at a time, with its
   changes going down the page in the order of `changes`.
-- **Keeping the change in view when the layout switches is not built.** The count is read
-  again on a scroll, a resize or a new `changes`, not when elements move without one. Take
-  `changes[at]` before the switch and go to it after.
+- **Keeping the change in view when the layout switches is not built.** `goTo` is the wrong
+  call for it, since it takes focus, outlines and glides. Add a way to hold `changes[at]` in
+  place at once, without focus or an outline, as `align` does in `usePlacementNavigation`
+  and `useKeepInViewOnViewChange` for Cards and Compact. The count is read again on a
+  scroll, a resize or a new `changes`, not when elements move without one.
 - **`ChangeSteps`** is in the header's `toolbar`, at the end of a row that wraps. The view
   switch goes before **Show what's the same** in that row.
-- **`FramedPaper`'s `pinsEarly`** pins the header once its slim form fits. `--pinned-top` holds
-  that height from the start.
+- **`FramedPaper`'s `slimContent`** pins the header once its slim form fits, and
+  `--pinned-top` holds that height from the start. It is the words of the slim form that can
+  change its height, which is measured again when they or the page's width change. Add
+  whatever the view switch can change there.
 
 ### Scenario evidence
 
@@ -105,5 +111,5 @@ For `STY-280`. Everything is under `apps/editor/src/features/roadmaps/comparison
 | Scenario | Held by |
 | --- | --- |
 | S4 | `roadmap-comparison-page.test.tsx` (`stepping through the changes (STY-287)`, and no steps where the versions are the same); `api/accessibility.spec.ts` (the count while the page glides, and a step back halfway) |
-| S5 | `api/accessibility.spec.ts` (320 px in Welsh: where the header pins and what it keeps, and every stop from the footer back to the header; axe in both themes) |
+| S5 | `api/accessibility.spec.ts` (320 px in Welsh: where the header pins and what it keeps, and every stop back through the header and from the footer up to it; axe in both themes) |
 | S6 | `roadmap-comparison-page.test.tsx` (`steps in Welsh, straight to a change where motion is reduced`); `api/accessibility.spec.ts` |

@@ -12,6 +12,7 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
+import { useLanguage } from "@/i18n"
 import { cn } from "@/lib/utils"
 
 import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
@@ -28,8 +29,12 @@ export interface FramedPaperProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Copy link's accessible name, starting with its visible label. */
   copyLinkName: string
-  /** Pins as soon as the slim form fits, so that controls it keeps never leave the screen. */
-  pinsEarly?: boolean
+  /**
+   * Given, the header pins as soon as its slim form fits, so that the controls it keeps
+   * never leave the screen: the words in that form that can change its height, bar the
+   * plum bar's own.
+   */
+  slimContent?: string
   /** The top of the paper, slimmed while `stuck` to the top of the screen. */
   banner: (stuck: boolean) => ReactNode
   children: ReactNode
@@ -47,16 +52,19 @@ export function FramedPaper({
   label,
   bannerRef,
   copyLinkName,
-  pinsEarly = false,
+  slimContent,
   banner,
   children,
 }: FramedPaperProps) {
   const { t } = useTranslation()
+  const language = useLanguage()
   const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
-  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader({
-    early: pinsEarly,
-  })
+  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader(
+    slimContent === undefined
+      ? undefined
+      : [language, copyLink.message, slimContent].join(" "),
+  )
 
   return (
     <div

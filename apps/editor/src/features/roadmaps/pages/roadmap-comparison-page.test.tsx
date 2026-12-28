@@ -728,6 +728,39 @@ describe("stepping through the changes (STY-287)", () => {
     expect(main().getByText("7 changes")).toBeInTheDocument()
   })
 
+  it("follows the reader away from a step that didn't move the page (S4)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+
+    await scrollThrough(1000)
+    expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+  })
+
+  it("still goes to a change when focus is on the other step before it has set off", async () => {
+    const { scrollIntoView } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    act(() => {
+      button("Next change").focus()
+      button("Next change").click()
+    })
+    act(() => {
+      button("Previous change").focus()
+    })
+    await waitFor(() => {
+      expect(scrollIntoView.mock.contexts).toEqual([
+        document.getElementById(PRODUCT_DETAILS),
+      ])
+    })
+  })
+
   it("outlines a change stepped to until focus moves on from it and from the steps", async () => {
     const user = userEvent.setup()
     const { glide } = layOut()
@@ -748,7 +781,13 @@ describe("stepping through the changes (STY-287)", () => {
       document.getElementById("change-order-now")?.focus()
     })
     expect(outlined()).toEqual(["change-order-now"])
-    await user.tab()
+    act(() => {
+      button("Previous change").focus()
+    })
+    expect(outlined()).toEqual(["change-order-now"])
+    act(() => {
+      button("Show full briefing").focus()
+    })
     expect(outlined()).toEqual([])
   })
 

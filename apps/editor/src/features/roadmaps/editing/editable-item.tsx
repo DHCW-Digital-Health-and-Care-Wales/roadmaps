@@ -7,6 +7,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import { undoRemoval } from "@/domain/roadmap/item-removal"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -38,7 +39,6 @@ import {
 } from "./pending-changes-context"
 import { discardable } from "./pending-changes-store"
 import { type OrderMove, positionAfter, reorderItem } from "./pending-orders"
-import { revealMoved } from "./reveal-moved"
 
 export interface EditableItemProps {
   roadmapId: string
@@ -102,7 +102,7 @@ function pendingOf(pageItem: PageItem): Pending {
   return pageItem.entry ? "changed" : undefined
 }
 
-/** The reveal of an item's mark under way (`revealMoved`), and how to stop it. */
+/** The reveal of an item's mark under way (`scrollBetweenBars`), and how to stop it. */
 interface Revealing {
   mark: MovedMark
   stop: () => void
@@ -116,7 +116,7 @@ function startReveal(
 ): void {
   if (revealing.current?.mark === mark) return
   revealing.current?.stop()
-  revealing.current = { mark, stop: revealMoved(item) }
+  revealing.current = { mark, stop: scrollBetweenBars(item, "nearest") }
 }
 
 /** A control of an item's card or row that focus can return to. */
@@ -124,7 +124,7 @@ export type ItemControl = "edit" | "move" | "remove" | "undo-removal"
 
 /**
  * Owns control refs, post-render focus return (`focusRequest`) and moved-mark scroll
- * reveal (`revealMoved`, STY-071 / STY-072) for one `EditableItem`.
+ * reveal (`scrollBetweenBars`, STY-071 / STY-072) for one `EditableItem`.
  */
 function useEditableItemFocus({
   focusRequest,

@@ -1,6 +1,7 @@
 import type {
   ChangedItem,
   OrderChange,
+  ProductDetails,
   SameItem,
   VersionComparison,
 } from "@/domain/roadmap/compare-versions"
@@ -56,6 +57,7 @@ interface MarkedUpSection {
 /** What **Marked up** shows, top to bottom (STY-278 S3 to S5). */
 export interface MarkedUpPage {
   readonly productDetails: {
+    readonly entry: ProductDetails
     readonly fields: readonly ComparedField[]
     readonly same: SamePanel | null
   }
@@ -72,6 +74,7 @@ export function markedUpPage(
 ): MarkedUpPage {
   const details = comparison.productDetails.fields
   const productDetails = {
+    entry: comparison.productDetails,
     fields: details.filter(({ changed }) => changed),
     same: samePanel("product-details", unchangedOf(details, language)),
   }

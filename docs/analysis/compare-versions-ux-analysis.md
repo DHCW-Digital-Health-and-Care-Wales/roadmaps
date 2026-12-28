@@ -283,19 +283,21 @@ Both sides of **Before and after** now carry the labels, so that their fields st
 On 28 December the owner answered eleven questions about the stories. The mock-up was not
 redrawn, so it differs from the stories in these places:
 
-| In the mock-up                                                        | In the stories                                                                                                                |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Another version…** lists the rest in the menu, by date and author   | It opens the **Version history** panel, which shows each save's note, since a roadmap saved weekly has 52 in a year (STY-286) |
-| The menu of versions doesn't say which one stays                      | It is headed by the version kept, which was the agent's choice (STY-286)                                                      |
-| A comparison starts from a saved version only                         | **See what's changed**, on the shared draft's page, compares what the public sees with the latest draft (STY-278)             |
-| An item's history starts with the oldest save, and its dates are text | The newest comes first, and a date opens that version (STY-281, STY-282)                                                      |
-| "4 saves without a change" opens to their dates and authors           | Those saves aren't mentioned, since the dates already show the gaps (STY-281)                                                 |
-| The version open behind an item's history is marked "This version"    | It is marked **Viewing**, as in **Version history**, which was the agent's choice (STY-282)                                   |
-| Cards only                                                            | **Compact** has **History** at the end of each row of a saved version (STY-282)                                               |
-| English only                                                          | In Welsh, an edit to an English text is marked "(Saesneg)" only where that text has Welsh too (EPC-032, _Words_)              |
-| A short word between two changed ones is marked as removed and added  | A word that stays the same is never marked, which was the agent's choice (STY-285)                                            |
-| What is the same in the product details is counted in "details"       | It is counted in "fields", as in an item (STY-278)                                                                            |
-| A removed item is at the foot of its horizon or section               | It sits where it was (STY-278), after the item it followed, which was the agent's choice (STY-285)                            |
+| In the mock-up                                                        | In the stories                                                                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Another version…** lists the rest in the menu, by date and author   | It opens the **Version history** panel, which shows each save's note, since a roadmap saved weekly has 52 in a year (STY-286)  |
+| The menu of versions doesn't say which one stays                      | It is headed by the version kept, which was the agent's choice (STY-286)                                                       |
+| A comparison starts from a saved version only                         | **See what's changed**, on the shared draft's page, compares what the public sees with the latest draft (STY-278)              |
+| An item's history starts with the oldest save, and its dates are text | The newest comes first, and a date opens that version (STY-281, STY-282)                                                       |
+| "4 saves without a change" opens to their dates and authors           | Those saves aren't mentioned, since the dates already show the gaps (STY-281)                                                  |
+| The version open behind an item's history is marked "This version"    | It is marked **Viewing**, as in **Version history**, which was the agent's choice (STY-282)                                    |
+| Cards only                                                            | **Compact** has **History** at the end of each row of a saved version (STY-282)                                                |
+| English only                                                          | In Welsh, an edit to an English text is marked "(Saesneg)" only where that text has Welsh too (EPC-032, _Words_)               |
+| A short word between two changed ones is marked as removed and added  | A word that stays the same is never marked, which was the agent's choice (STY-285)                                             |
+| What is the same in the product details is counted in "details"       | It is counted in "fields", as in an item (STY-278)                                                                             |
+| A removed item is at the foot of its horizon or section               | It sits where it was (STY-278), after the item it followed, which was the agent's choice (STY-285)                             |
+| The briefing is inside the pinned header, on a plum tint              | It is under the header's dotted line, so it scrolls away, on the theme's muted surface, which was the agent's choice (STY-279) |
+| A change gone to has one outline however it was reached               | By keyboard it has the yellow focus ring, and by pointer a blue outline, which was the agent's choice (STY-279)                |
 
 They also chose to build item history before **Before and after**, and to remember which of
 the two views a reader last chose on their device (STY-280 and STY-290).

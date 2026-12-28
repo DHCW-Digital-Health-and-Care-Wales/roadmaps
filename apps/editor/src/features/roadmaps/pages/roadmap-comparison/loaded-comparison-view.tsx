@@ -13,9 +13,11 @@ import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
+import { CoverNote } from "../../comparison/cover-note"
 import { markedUpPage } from "../../comparison/marked-up"
 import { MarkedUpComparison } from "../../comparison/marked-up-comparison"
 import { SameVersionsMessage } from "../../comparison/same-versions-message"
+import { useChangeJump } from "../../comparison/use-change-jump"
 import {
   type SamePanels,
   useSamePanels,
@@ -63,6 +65,7 @@ export function LoadedComparisonView({
   )
   const page = markedUpPage(comparison, language)
   const panels = useSamePanels(page.panelIds)
+  const jump = useChangeJump()
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
   const [from, to] = comparedVersions([older, newer], roadmapQuery, t)
@@ -71,8 +74,10 @@ export function LoadedComparisonView({
     focusPageTarget(bannerRef.current, { preventScroll: true })
   }, [])
 
-  const toggle = comparison.lastUpdated === null &&
-    page.panelIds.length > 0 && <SameToggle panels={panels} />
+  const differs = comparison.lastUpdated === null
+  const toggle = differs && page.panelIds.length > 0 && (
+    <SameToggle panels={panels} />
+  )
 
   return (
     <section className="flex flex-1 flex-col">
@@ -101,13 +106,15 @@ export function LoadedComparisonView({
             roadmapQuery={roadmapQuery}
             listProblem={listProblem}
           />
+          {differs && <CoverNote comparison={comparison} goTo={jump.goTo} />}
           {!tablet && toggle}
-          {comparison.lastUpdated === null ? (
+          {differs ? (
             <MarkedUpComparison
               page={page}
               from={from}
               to={to}
               panels={panels}
+              jump={jump}
             />
           ) : (
             <SameVersionsMessage lastUpdated={comparison.lastUpdated} />

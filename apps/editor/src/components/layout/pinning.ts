@@ -99,7 +99,9 @@ export function useScrolledPast(
   useEffect(() => {
     const watched = element.current
     if (!watching || !watched) return
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
+      // The latest: a page that jumps away and back can deliver both crossings at once.
+      const entry = entries.at(-1)
       if (entry) {
         setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0)
       }

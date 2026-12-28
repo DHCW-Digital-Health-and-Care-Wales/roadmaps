@@ -45,7 +45,11 @@ interface WholeItem<Kind extends "added" | "removed" | "same"> {
   readonly fields: readonly ComparedItemField[]
 }
 
-type ItemChange = ChangedItem | WholeItem<"added"> | WholeItem<"removed">
+export type AddedItem = WholeItem<"added">
+
+export type RemovedItem = WholeItem<"removed">
+
+type ItemChange = ChangedItem | AddedItem | RemovedItem
 
 export type SameItem = WholeItem<"same">
 
@@ -63,12 +67,15 @@ export interface OrderChange {
 }
 
 /** The product details, one change however many of their fields differ. */
-interface ProductDetails {
+export interface ProductDetails {
   readonly kind: "product-details"
   readonly edited: boolean
   /** Every field either version has, changed or not. */
   readonly fields: readonly ComparedProductField[]
 }
+
+/** One change, which has one place and one number in a comparison. */
+export type VersionChange = ProductDetails | OrderChange | ItemChange
 
 interface ComparedPlacement {
   readonly placement: RoadmapPlacement
@@ -103,7 +110,7 @@ export interface VersionComparison {
    * The changes above in page order, each once and the same object: the product details,
    * then at each horizon or section its order and its items.
    */
-  readonly changes: readonly (ProductDetails | OrderChange | ItemChange)[]
+  readonly changes: readonly VersionChange[]
   /** Only where `changes` is empty; otherwise `null`, as the date is no change. */
   readonly lastUpdated: LastUpdatedChange | null
   /** The organisations either version's items name. */

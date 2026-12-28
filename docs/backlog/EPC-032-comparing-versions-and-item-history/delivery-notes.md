@@ -20,3 +20,5 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - `FakeApi.draftAhead("nhs-wales-app")` makes the published version and the latest draft
   differ in each kind of change to an item but a new order, for accessibility specs and
   screenshots.
+- **Go to a change with `useChangeJump`**, whose targets, one for each change, are described in
+  `STY-279`, _Contract for dependents_.

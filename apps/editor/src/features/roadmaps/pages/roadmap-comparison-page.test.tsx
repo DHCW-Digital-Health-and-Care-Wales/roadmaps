@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
@@ -16,7 +16,11 @@ import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-ite
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
-import { TABLET_WIDTH, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
+import {
+  REDUCED_MOTION,
+  TABLET_WIDTH,
+  WIDER_THAN_A_PHONE,
+} from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -366,6 +370,8 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     ).toBeInTheDocument()
     expect(main().queryByRole("article")).toBeNull()
     expect(main().queryByRole("button", { name: /what's the same/ })).toBeNull()
+    // Nor is there a briefing (STY-279 S1).
+    expect(main().queryByRole("region", { name: "Briefing" })).toBeNull()
   })
 
   it("copies its own address, both versions in it (S7)", async () => {
@@ -393,6 +399,204 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(
       main().getByRole("link", { name: "Rhoi'r gorau i gymharu" }),
     ).toBeInTheDocument()
+  })
+})
+
+describe("the briefing (STY-279)", () => {
+  const briefing = async (name = "Briefing") =>
+    within(await main().findByRole("region", { name }))
+  const NAMED = {
+    ...DRAFT,
+    roadmap: { ...DRAFT.roadmap, title: { en: "NHS App", cy: "Ap GIG Cymru" } },
+    items: DRAFT.items.map((each) =>
+      each.id === "Records"
+        ? { ...each, title: { en: "Health records", cy: "" } }
+        : each,
+    ),
+  }
+
+  it("counts the changes, then lists each by name under what happened to it (S1, S2)", async () => {
+    const user = userEvent.setup()
+    await renderPage({ draft: loaded(NAMED) })
+    const note = await briefing()
+    expect(
+      note.getByText(
+        "1 item moved, 1 added, 1 removed, 2 edited, the product details edited and the order of items in Now changed. The moved item was also edited.",
+      ),
+    ).toBeInTheDocument()
+    expect(note.queryByRole("list")).toBeNull()
+
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+    const groups = note.getAllByRole("list").map((list) => [
+      list.previousElementSibling?.textContent,
+      ...within(list)
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent),
+    ])
+    expect(groups).toEqual([
+      ["Moved", "Health records: Next to Now", "Now: order of items changed"],
+      [
+        "Added or removed",
+        "Tests: added to Next",
+        "Letters: removed, was in Now",
+      ],
+      [
+        "Edited",
+        "Bookings: description",
+        "Referrals: description",
+        "Health records: title (was “Records”)",
+        "Product details: product name (was “NHS Wales App”)",
+      ],
+    ])
+    expect(
+      note.getByText("1 item is the same in both versions."),
+    ).toBeInTheDocument()
+
+    await user.click(note.getByRole("button", { name: "Hide full briefing" }))
+    expect(note.queryByRole("list")).toBeNull()
+  })
+
+  it("leaves out a group with nothing in it, and a count of none (S2)", async () => {
+    const user = userEvent.setup()
+    await renderPage({
+      published: loaded({ ...PUBLISHED, items: [] }),
+      draft: loaded({ ...DRAFT, items: DRAFT.items.slice(0, 1) }),
+    })
+    const note = await briefing()
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+    expect(
+      note
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent),
+    ).toEqual(["Added or removed"])
+    expect(note.queryByText(/the same in both versions/)).toBeNull()
+  })
+
+  it("goes from a name to its change, outlined until focus leaves it (S3)", async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await renderPage({ draft: loaded(NAMED) })
+    const note = await briefing()
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+
+    // Both of a moved and edited item's names go to its one card.
+    const places = [
+      ["Health records", 2, /^removed: ?Records.*Health records/],
+      ["Now", 1, "Now, 3 items Order changed"],
+      ["Letters", 1, "Letters"],
+      ["Product details", 1, "Product details"],
+    ] as const
+    for (const [name, count, place] of places) {
+      const links = note.getAllByRole("link", { name })
+      expect(links).toHaveLength(count)
+      for (const link of links) {
+        await user.click(link)
+        const target = document.activeElement
+        expect(target).toHaveAccessibleName(place)
+        expect(target).toHaveClass("outline-link")
+        await waitFor(() => {
+          expect(scrollIntoView.mock.contexts.at(-1)).toBe(target)
+        })
+        expect(scrollIntoView).toHaveBeenLastCalledWith({
+          block: "start",
+          behavior: "smooth",
+        })
+      }
+    }
+    // It stays while focus is on something within the change.
+    const card = document.activeElement
+    await user.tab()
+    expect(card).toContainElement(document.activeElement as HTMLElement)
+    expect(card).toHaveClass("outline-link")
+    // Leaving the window blurs what has focus, which it gets back.
+    fireEvent.blur(document.activeElement as HTMLElement)
+    expect(card).toHaveClass("outline-link")
+    await user.tab()
+    expect(card).not.toContainElement(document.activeElement as HTMLElement)
+    expect(card).not.toHaveClass("outline-link")
+  })
+
+  it.each([
+    [
+      "focus is on something else",
+      (name: HTMLElement) => {
+        name.focus()
+      },
+    ],
+    [
+      "the reader scrolls",
+      () => {
+        fireEvent.wheel(window)
+      },
+    ],
+  ])("follows a change as the header pins, until %s (S3)", async (_, leave) => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await renderPage()
+    const note = await briefing()
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+    const { style } = document.documentElement
+    onTestFinished(() => {
+      style.removeProperty("--pinned-top")
+    })
+    const name = note.getByRole("link", { name: "Letters" })
+    await user.click(name)
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+    })
+    style.setProperty("--pinned-top", "100px")
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    })
+
+    act(() => {
+      leave(name)
+    })
+    style.setProperty("--pinned-top", "120px")
+    // A mutation is reported in a microtask, queued before this one.
+    await Promise.resolve()
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+  })
+
+  it("goes straight to a change where motion is reduced (S6)", async () => {
+    matchMediaQueries(REDUCED_MOTION)
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await renderPage()
+    const note = await briefing()
+    await user.click(note.getByRole("button", { name: "Show full briefing" }))
+    await user.click(note.getByRole("link", { name: "Letters" }))
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenLastCalledWith({
+        block: "start",
+        behavior: "instant",
+      })
+    })
+  })
+
+  it("names places and edits as a Welsh reader sees them (S6)", async () => {
+    const user = userEvent.setup()
+    await renderPage({ language: "cy", draft: loaded(NAMED) })
+    const note = await briefing("Crynodeb")
+    await user.click(
+      note.getByRole("button", { name: "Dangos y crynodeb llawn" }),
+    )
+    expect(
+      note.getAllByRole("listitem").map(({ textContent }) => textContent),
+    ).toEqual([
+      "Health records: o Nesaf i Nawr",
+      "Nawr: newidiwyd trefn yr eitemau",
+      "Tests: ychwanegwyd o dan Nesaf",
+      "Letters: tynnwyd, roedd o dan Nawr",
+      "Bookings: disgrifiad (Saesneg)",
+      "Referrals: disgrifiad",
+      "Health records: teitl (“Records” gynt)",
+      "Manylion y cynnyrch: enw'r cynnyrch (Saesneg) (“NHS Wales App” gynt)",
+    ])
+    expect(
+      note.getByText("Mae 1 eitem yr un fath yn y ddwy fersiwn."),
+    ).toBeInTheDocument()
+    expect(note.getByText("NHS Wales App")).toHaveAttribute("lang", "en")
   })
 })
 

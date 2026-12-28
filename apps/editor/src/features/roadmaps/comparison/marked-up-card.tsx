@@ -4,6 +4,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "lucide-react"
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +15,7 @@ import { ComparedFieldList } from "./compared-field-list"
 import type { MarkedUpCard, MarkedUpPage, MarkedUpSameItems } from "./marked-up"
 import { MarkedWords } from "./marks"
 import { SamePanel } from "./same-panel"
+import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 
 const CARD_CLASSES = "flex flex-col gap-3 border p-4"
@@ -29,22 +31,32 @@ const CARD_TITLE_CLASSES =
 export function MarkedUpItemCard({
   card: { entry, title, fields, same },
   panels,
+  jump,
 }: {
   card: MarkedUpCard
   panels: SamePanels
+  jump: ChangeJump
 }) {
   const { t } = useTranslation()
+  const nameId = useId()
+  const target = jump.targetProps(entry)
   const removed = entry.kind === "removed"
   return (
     <article
+      aria-labelledby={nameId}
+      {...target}
       className={cn(
         CARD_CLASSES,
         removed
           ? "border-dashed bg-muted text-muted-foreground"
           : "bg-card text-card-foreground shadow-card-bar",
+        target.className,
       )}
     >
-      <h3 className={cn(CARD_TITLE_CLASSES, removed && STRUCK_TEXT_CLASSES)}>
+      <h3
+        id={nameId}
+        className={cn(CARD_TITLE_CLASSES, removed && STRUCK_TEXT_CLASSES)}
+      >
         <MarkedWords words={title.words} written={title.language} />
       </h3>
       <div className="flex flex-wrap gap-1.5">
@@ -117,14 +129,17 @@ function EditedLabel() {
 
 /** The product details, one card where any differ and otherwise a panel (S5). */
 export function MarkedUpProductDetails({
-  productDetails: { fields, same },
+  productDetails: { entry, fields, same },
   panels,
+  jump,
 }: {
   productDetails: MarkedUpPage["productDetails"]
   panels: SamePanels
+  jump: ChangeJump
 }) {
   const { t } = useTranslation()
-  const edited = fields.length > 0
+  const nameId = useId()
+  const { edited } = entry
   const samePanel = same && (
     <SamePanel
       panelId={same.panelId}
@@ -140,14 +155,18 @@ export function MarkedUpProductDetails({
     </SamePanel>
   )
   if (!edited) return samePanel
+  const target = jump.targetProps(entry)
   return (
     <section
+      aria-labelledby={nameId}
+      {...target}
       className={cn(
         CARD_CLASSES,
         "bg-card text-card-foreground shadow-card-bar",
+        target.className,
       )}
     >
-      <h2 className={CARD_TITLE_CLASSES}>
+      <h2 id={nameId} className={CARD_TITLE_CLASSES}>
         {t("roadmaps.productDetails.title")}
       </h2>
       <div className="flex flex-wrap gap-1.5">

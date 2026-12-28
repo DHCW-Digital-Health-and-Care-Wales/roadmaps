@@ -1,6 +1,6 @@
 # EPC-018 delivery notes
 
-- `revealMoved` (`editing/reveal-moved.ts`) scrolls the moved item into view two
+- `scrollBetweenBars` (`components/layout/`) scrolls the moved item into view two
   frames after focus reaches it, and again for a second as the document's style
   changes (the first change's foot bar measures itself late, and a menu's or dialog's
   scroll lock lets go late), until its `stop` runs as the item loses the mark. A slide

@@ -7,7 +7,15 @@ import type {
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { openEditItemDialog } from "../fixtures/form-dialogs"
 import { boxesOf, scrollsSideways } from "../fixtures/layout"
-import { THEMES, useLanguage, useTheme, type Theme } from "../fixtures/look"
+import {
+  focusColours,
+  indicatorOf,
+  THEMES,
+  tokenColour,
+  useLanguage,
+  useTheme,
+  type Theme,
+} from "../fixtures/look"
 import { openMenu } from "../fixtures/menus"
 import {
   BETHAN,
@@ -735,7 +743,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-286)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-279, STY-286)", async ({
       page,
       api,
     }) => {
@@ -750,6 +758,10 @@ for (const theme of THEMES) {
       await main.getByRole("button", { name: "Show what's the same" }).click()
       await expect(
         main.getByRole("heading", { name: "Order repeat prescriptions" }),
+      ).toBeVisible()
+      await main.getByRole("button", { name: "Show full briefing" }).click()
+      await expect(
+        main.getByRole("heading", { name: "Added or removed" }),
       ).toBeVisible()
       await expectAccessible(page, theme)
 
@@ -1273,7 +1285,7 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
   }
 })
 
-test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY-278 S9)", async ({
+test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard (STY-278 S9, STY-279 S3, S6)", async ({
   page,
   api,
 }) => {
@@ -1297,18 +1309,49 @@ test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY
     .focus()
   await page.keyboard.press("Enter")
 
+  const header = page.locator('[data-slot="snapshot-sticky-header"]')
   // Tabbing on, each panel opened comes out from under the pinned header.
   const panels = main.getByRole("button", { name: /yr un fath$/ })
   for (let at = 1; at < (await panels.count()); at += 1) {
     await page.keyboard.press("Tab")
     await expect(panels.nth(at)).toBeFocused()
     await expect(panels.nth(at)).toBeInViewport({ ratio: 1 })
-    const [pinned, panel] = await boxesOf(
-      page.locator('[data-slot="snapshot-sticky-header"]'),
-      panels.nth(at),
-    )
+    const [pinned, panel] = await boxesOf(header, panels.nth(at))
     expect(panel.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
+
+  // Each name in the briefing goes to its change, clear of that header.
+  const note = page.getByRole("region", { name: "Crynodeb" })
+  await note.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(note.getByRole("heading", { name: "Golygwyd" })).toBeVisible()
+
+  const colours = await focusColours(page)
+  for (const [name, target] of [
+    ["Mynediad dirprwy i ofalwyr", "article"],
+    ["Manylion y cynnyrch", "region"],
+  ] as const) {
+    await note.getByRole("link", { name }).focus()
+    await page.keyboard.press("Enter")
+    const change = page.getByRole(target, { name })
+    await expect(change).toBeFocused()
+    await expect.poll(() => indicatorOf(change, colours)).toBe("ring")
+    await expect(async () => {
+      const [pinned, start] = await boxesOf(header, change)
+      expect(start.y).toBeGreaterThanOrEqual(pinned.bottom)
+      expect(start.y).toBeLessThan(pinned.bottom + 40)
+    }).toPass()
+  }
+
+  // A pointer leaves no focus ring, so the change has an outline of its own.
+  await note.getByRole("link", { name: "Manylion y cynnyrch" }).click()
+  const details = page.getByRole("region", { name: "Manylion y cynnyrch" })
+  await expect(details).toBeFocused()
+  await expect(details).toHaveCSS("outline-style", "solid")
+  await expect(details).toHaveCSS(
+    "outline-color",
+    await tokenColour(page, "--link"),
+  )
   expect(await scrollsSideways(page)).toBe(false)
   await expectNoAxeViolations(page, "light")
 })

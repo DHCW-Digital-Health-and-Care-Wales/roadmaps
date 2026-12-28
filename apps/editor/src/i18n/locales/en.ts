@@ -1263,6 +1263,95 @@ export const en = {
         to: "To: {{author}}",
       },
       noNote: "No note",
+      /**
+       * The note over a comparison that says how much changed, then what (`STY-279`).
+       * `line` is one sentence of whole phrases, each count or changed thing once: the
+       * first of them opens it, and each other takes what is said so far as `before`.
+       */
+      briefing: {
+        title: "Briefing",
+        show: "Show full briefing",
+        hide: "Hide full briefing",
+        line: {
+          moved_one: "{{count, number}} item moved",
+          moved_other: "{{count, number}} items moved",
+          added: {
+            first_one: "{{count, number}} item added",
+            first_other: "{{count, number}} items added",
+            next: "{{before}}, {{count, number}} added",
+            last: "{{before}} and {{count, number}} added",
+          },
+          removed: {
+            first_one: "{{count, number}} item removed",
+            first_other: "{{count, number}} items removed",
+            next: "{{before}}, {{count, number}} removed",
+            last: "{{before}} and {{count, number}} removed",
+          },
+          edited: {
+            first_one: "{{count, number}} item edited",
+            first_other: "{{count, number}} items edited",
+            next: "{{before}}, {{count, number}} edited",
+            last: "{{before}} and {{count, number}} edited",
+          },
+          productDetails: {
+            first: "The product details were edited",
+            next: "{{before}}, the product details edited",
+            last: "{{before}} and the product details edited",
+          },
+          /** Always last, unless it is all that changed. */
+          order: {
+            first: "The order of items in {{places}} changed",
+            last: "{{before}} and the order of items in {{places}} changed",
+          },
+          /** The last of several places whose order changed. */
+          andPlace: {
+            "recently-delivered": "{{places}} and {{place}}",
+            now: "{{places}} and {{place}}",
+            next: "{{places}} and {{place}}",
+            later: "{{places}} and {{place}}",
+            "delivered-this-year": "{{places}} and {{place}}",
+            "not-doing": "{{places}} and {{place}}",
+          } satisfies Record<RoadmapPlacement, string>,
+          end: "{{changes}}.",
+        },
+        /**
+         * Where the moved or added items just counted went, only for those that crossed
+         * into or out of the delivered and Not doing sections: "(1 to Not doing)", or
+         * "(to Not doing)" for the one item there is.
+         */
+        crossings: {
+          all: "{{changes}} ({{places}})",
+          some: "{{count, number}} {{place}}",
+          movedTo: "to {{place}}",
+          movedFrom: "from {{place}}",
+          addedTo: "to {{place}}",
+        },
+        /** After the line, how many of the moved items were edited too. */
+        alsoEdited: {
+          one: "The moved item was also edited.",
+          both: "Both moved items were also edited.",
+          all: "All {{count, number}} moved items were also edited.",
+          some_one: "{{count, number}} of the moved items was also edited.",
+          some_other: "{{count, number}} of the moved items were also edited.",
+        },
+        groups: {
+          moved: "Moved",
+          addedOrRemoved: "Added or removed",
+          edited: "Edited",
+        },
+        /** One change in a group, by its name, which goes to it. */
+        entries: {
+          moved: "<name />: <route>{{from}} to {{to}}</route>",
+          order: "<name />: order of items changed",
+          added: "<name />: added to {{place}}",
+          removed: "<name />: removed, was in {{place}}",
+          edited: "<name />: <fields />",
+          /** A changed title among an entry's fields, with what it was. */
+          renamed: "{{field}} (was “<title />”)",
+        },
+        same_one: "{{count, number}} item is the same in both versions.",
+        same_other: "{{count, number}} items are the same in both versions.",
+      },
       showSame: "Show what's the same",
       hideSame: "Hide what's the same",
       /** The label of a panel that folds away what doesn't differ. */

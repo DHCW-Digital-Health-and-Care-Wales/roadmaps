@@ -1,8 +1,8 @@
-import { useLocation, useRouter } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 
+import { usePageHref } from "../navigation/use-page-href"
 import { JumpTargetLabel } from "./jump-target-label"
 import type { PlacementNavigation } from "./use-placement-navigation"
 
@@ -17,17 +17,14 @@ export interface PlacementLinksProps {
  * each with its count and pending mark, the current one bold and underlined (STY-053
  * S2, S3). It starts on the page's left edge, over a rule. Short of room, as in Cymraeg
  * on a tablet, the links wrap onto another line, so none passes the edge. A link jumps
- * without changing the address, as the skip link does (D8, ADR-004); its address is the
- * page's own, since the router owns the fragment, so one opened in a new tab opens the
- * roadmap.
+ * without changing the address, as the skip link does (D8, ADR-004).
  */
 export function PlacementLinks({
   navigation: { summaries, current, jump },
   className,
 }: PlacementLinksProps) {
   const { t } = useTranslation()
-  const router = useRouter()
-  const here = router.history.createHref(useLocation().href)
+  const here = usePageHref()
   return (
     <nav
       aria-label={t("roadmaps.jumpTo.links")}

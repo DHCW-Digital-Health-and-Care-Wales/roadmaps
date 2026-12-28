@@ -124,3 +124,6 @@ _Not acceptance criteria._
   panels for what is the same, which say only how much ("2 items the same"). An opened
   panel is visibly joined to its items, which are styled as the same. Panels are quiet:
   no dark lines, and an edge that stays whole when open or hovered.
+- **D16** (owner, 2026-12-28, comparison UX round 6): **Marked up** is one column, no line
+  over 80 characters, with each field's name beside its words where there is room.
+  **History** sits in the top-right corner of a card.

@@ -14,33 +14,34 @@ save is the other half. Designs 23–25 only explore it.
 ## Settled design
 
 The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30 and its
-words (STY-192 D6–D15).
+words (STY-192 D6–D16).
 
 - **Compare with…** joins **History** and **Publish this version** on every saved
   version's page. Its menu offers the version before, what the public sees now, the latest
   draft, then every other version. **Stop comparing** goes back.
-- The comparison uses the saved version's framed paper, headed **Compare versions**, with
-  both dates, who saved each and why.
+- The comparison uses the saved version's framed paper, with both dates, who saved each
+  and why.
 - It says only what differs, never why, or whether it is early, late or good. Every move is
   "moved from Next to Now".
 - The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
   counts the changes. **Show full briefing** opens **Moved**, **Added or removed** and
   **Edited**, a bullet for each change, whose name jumps to it.
-- **Marked up** marks the words in place. **Before and after** puts both versions side by
+- **Marked up** marks the words in place, in one column with each field's name beside its
+  words, no line over 80 characters. **Before and after** puts both versions side by
   side or, where two cards don't fit, on cards that turn over. Switching keeps the reader
   at the same change.
 - In both views, what is the same sits in quiet grey panels that say only how much:
   "2 items the same". An opened panel holds its items, flat and grey.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
-  "Change 3 of 9". They follow the page's order and stop at either end. The product details
+  "Change 3 of 9". They follow the page's order. The product details
   count as one change, and so does each horizon's or section's order, at its heading.
 - Those buttons and the view switch stay in the header, which pins as soon as its slim
   form fits.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
-- **History** on an item, in a comparison or on a saved version's page, opens its story
-  (24) in a side panel: each save that touched it, by whom and why.
-- Tags and organisations show today's names. The page doesn't say so.
+- **History**, in the top-right corner of a card in a comparison or a saved version, opens
+  the item's story (24) in a side panel: each save that touched it, by whom and why.
+- Tags and organisations show today's names, unsaid.
 
 ## Readers and what they ask
 
@@ -242,10 +243,26 @@ in a 1600 px one. The [NHS service manual](https://service-manual.nhs.uk/design-
 asks for 70 to 80, and [WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)
 for no more than 80. **Before and after** already stays within 80.
 
-The mock-up offers two layouts that do too, at 1024, 1280, 1440 and 1920 px, beside the full
-width for comparison. The owner has yet to choose:
+Two layouts did too, at 1024, 1280, 1440 and 1920 px. The owner chose one column (D16):
 
-| Layout                                                                       | Best at                                                                                               | Falls short                                                                                                                                                              |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **One column** (recommended): 46rem wide, each field's name beside its words | One path straight down, in the roadmap's own order; 12% shorter than the full width in the usual case | Leaves about a third of a wide page empty                                                                                                                                |
-| **Two columns**: cards two to a row, as on a saved version's page            | Fills the page; 17% shorter than the full width in the usual case                                     | Looks like **Before and after**, where left means older; a short card beside a long one leaves a gap; what is the same must move to one panel at the end of each horizon |
+| Layout                                                            | Best at                                                                                               | Falls short                                                                                                                                                              |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **One column**: 46rem wide, each field's name beside its words    | One path straight down, in the roadmap's own order; 12% shorter than the full width in the usual case | Leaves about a third of a wide page empty                                                                                                                                |
+| **Two columns**: cards two to a row, as on a saved version's page | Fills the page; 17% shorter than the full width in the usual case                                     | Looks like **Before and after**, where left means older; a short card beside a long one leaves a gap; what is the same must move to one panel at the end of each horizon |
+
+### How a card starts
+
+The owner asked for **History** in the top-right corner of every card (D16), and whether the
+title should come before the labels, such as **Edited**, with those beside or below it.
+
+Title first is recommended: it says which item this is before what happened to it, and the
+app's own item and roadmap cards do the same, with any label directly below. The mock-up
+offers both places for the labels, and the owner has yet to choose:
+
+- **Below the title** (recommended). Labels start in the same place on every card, and the
+  two sides of **Before and after** stay level.
+- **Beside the title**. It saves a row in **Marked up** on a desktop. In **Before and after**
+  the labels often fit beside the title on one side but not the other, so the sides stop
+  lining up, and on a phone they mostly drop below anyway.
+
+Both sides of **Before and after** now carry the labels, so that their fields start level.

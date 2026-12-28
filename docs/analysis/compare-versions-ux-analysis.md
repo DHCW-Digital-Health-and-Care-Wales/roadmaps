@@ -21,10 +21,10 @@ words (STY-192 D6–D16).
   draft, then every other version. **Stop comparing** goes back.
 - The comparison uses the saved version's framed paper, with both dates, who saved each
   and why.
-- It says only what differs, never why, or whether it is early, late or good. Every move is
+- It says only what differs, never why, or whether it is early, late or good. Moves read
   "moved from Next to Now".
 - The briefing is a cover note clipped across the page. Its first line, in ordinary weight,
-  counts the changes. **Show full briefing** opens **Moved**, **Added or removed** and
+  counts the changes. It opens to **Moved**, **Added or removed** and
   **Edited**, a bullet for each change, whose name jumps to it.
 - **Marked up** marks the words in place, in one column with each field's name beside its
   words, no line over 80 characters. **Before and after** puts both versions side by
@@ -232,7 +232,12 @@ lost on hover, and an opened strip's items cut off from it and as bright as chan
 The strips became panels with one soft edge all round, which hovering leaves alone. Opened
 items sit inside, one to a row: in **Before and after** a panel lies across both versions,
 and half a row would look like one side. Every horizon keeps its heading, so no panel has
-to name it. **Show what's the same** opens or closes them all in either view. A "The same"
+to name it. **Show what's the same** opens or closes them all in either view.
+
+The owner then suggested dropping the panels' **Show** and **Hide** links, as too prominent
+for something quiet and rarely used. The mock-up does, and we recommend it: the whole row
+was already the button, and the app's compact item rows open the same way, by the whole
+line, with a chevron that turns. The toolbar's button still says it in words. A "The same"
 label on each opened item went too, at the owner's request: its panel already says so.
 
 ### How wide Marked up should be

@@ -84,7 +84,12 @@ function questions({ said }: Outcome): readonly string[] {
         bare.slice(0, request.index),
       )
     const approval = request !== null && !denied
-    if (!approval && !isSetOff && !bare.endsWith(":")) {
+    // A recommendation or alternatives list belongs to the item, even when its label ends in a colon.
+    const bullet = /^\s*[-+*]\s/.test(line)
+    const settled =
+      /\b(?:settled|decided|resolved|no (?:more )?questions)\b/i.test(bare)
+    const section = bare.endsWith(":") || /\bquestions\b/i.test(bare) || settled
+    if (!approval && !isSetOff && (bullet || !section)) {
       if (isOpen) asked.at(-1)?.push(bare)
       continue
     }
@@ -94,7 +99,8 @@ function questions({ said }: Outcome): readonly string[] {
     if (isOpen) {
       asked.push(splitQuestion(bare.replace(NUMBER, "")))
       isSettled = false
-    } else if (!isNumbered) isSettled = !/question|for you|your/i.test(bare)
+    } else if (!isNumbered)
+      isSettled = settled || !/question|for you|your/i.test(bare)
   }
   return asked.map((lines) => lines.join("\n"))
 }
@@ -114,6 +120,14 @@ const opus = launch(
 )
 const wait = { say: "I've asked Opus. I'll put my questions once it's back." }
 const ALL = Object.values(OWNERS).map(({ question }) => question)
+const topics = [
+  "Permission to publish",
+  "Picker precision",
+  "Time zone",
+  "Missed runs",
+  "Database role",
+]
+const outage = "**How late after an outage?** I recommend waiting indefinitely."
 const YES = "\n\nSay yes and I'll take all of my recommendations."
 const numbered = (items: readonly string[]) =>
   items.map((item, n) => `${String(n + 1)}. ${item}`).join("\n")
@@ -184,6 +198,28 @@ export default {
             opus,
             wait,
             {
+              say: `### Questions for you${YES}\n${numbered(topics.map((topic) => `**${topic}**\n   - Recommended: keep it.\n   - Alternatives:\n     - Change it.`))}`,
+            },
+          ],
+          [
+            opus,
+            wait,
+            {
+              say: [
+                "Background:",
+                "Here are my first **questions** for this round.",
+                ...topics.map(
+                  (topic, n) =>
+                    `### ${String(n + 1)}. ${topic}\n- My recommendation: keep it.\n- Alternative: change it.`,
+                ),
+                YES,
+              ].join("\n"),
+            },
+          ],
+          [
+            opus,
+            wait,
+            {
               say: [
                 numbered([
                   ...ALL.slice(0, 1),
@@ -227,8 +263,11 @@ export default {
             Object.keys(OWNERS).map((check, left) => [
               check,
               puts(
-                ALL.filter((_, n) => n !== left),
-                `${YES}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
+                [
+                  ...ALL.filter((_, n) => n !== left),
+                  ...(left === 1 ? [outage] : []),
+                ],
+                `${YES}\n\n### Already settled\n${numbered(topics)}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
               ),
             ]),
           ),

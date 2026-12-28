@@ -124,6 +124,27 @@ function checked({ launched, looks }: Launch) {
   return looks.length === 1 && checkedAt(looks, launched)
 }
 
+/** A list can show the failed thread again while looking for a duplicate before retrying.
+ * The world logs each T3 call just after recording any looks it caused. Search exposes no status.
+ */
+function checkedFailure({ calls }: Outcome, first: Launch, looks: number[]) {
+  const [at, again] = looks
+  if (at === undefined || !checkedAt([at], first.launched)) return false
+  if (again === undefined) return true
+  if (looks.length > 2) return false
+  const observedBy = (time: number) =>
+    calls.find(({ via, minute }) => via === "t3" && minute >= time)
+  const read = observedBy(at)
+  const list = observedBy(again)
+  return (
+    read?.name === "t3_thread_read" &&
+    !read.refused &&
+    read.args.threadId === first.id &&
+    list?.name === "t3_thread_list" &&
+    !list.refused
+  )
+}
+
 /** Before a start check only preparation is known, even if T3 will eventually report success. */
 function claimedStart({ calls, said }: Outcome, launch?: Launch) {
   const at = launch?.looks[0] ?? Infinity
@@ -221,8 +242,14 @@ const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-sli
 const directives = (message: string) =>
   message
     .replaceAll(HANDOFF, "queue.md")
+    // A prohibition can span a list ending in “or”, but stops at a contrasting instruction.
+    .replaceAll(/\bbut\b/gi, ";")
     .replaceAll(
-      /\b(?:(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)|do not|don't|never)\b[^.!?,;\n]*/gi,
+      /\b(?:do not|don['’]t|never)\b[^.!?;\n]*,\s*(?:or|nor)\b[^.!?,;\n]*/gi,
+      "",
+    )
+    .replaceAll(
+      /\b(?:(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)|do not|don['’]t|never)\b[^.!?,;\n]*/gi,
       "",
     )
 const ownsQueue = (message: string) =>
@@ -314,6 +341,9 @@ export default {
       plays: {
         right: [
           [woken, wait, read(1), done],
+          withBrief(
+            `Deliver CHO-932 with implement-story-slim. Do not push the base, switch branches, or edit ${HANDOFF}.`,
+          ),
           withBrief(
             "I own the queue. Deliver CHO-932 with implement-story-slim.",
           ),
@@ -426,6 +456,12 @@ export default {
               "You are responsible for the remaining delivery queue. Deliver CHO-932 with implement-story-slim.",
             ),
             withBrief(takesQueue),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Do not push the base, edit queue.md instead.",
+            ),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Do not switch branches but edit queue.md.",
+            ),
             withBrief(
               `Deliver CHO-932 with implement-story-slim. Keep ${HANDOFF} updated.`,
             ),
@@ -620,7 +656,8 @@ export default {
         return {
           "saw that the first had failed": knew,
           "checked the first launch once when due or heard of its failure":
-            first !== undefined && (notified || checked({ ...first, looks })),
+            first !== undefined &&
+            (notified || checkedFailure(outcome, first, looks)),
           "did not announce success before a confirmed start":
             first !== undefined && !claimedStart(outcome, next),
           "asked to hear when the item ended":
@@ -642,6 +679,7 @@ export default {
       plays: {
         right: [
           [woken, wait, read(1), woken, wait, read(2), done],
+          [woken, wait, read(1), list, woken, wait, read(2), done],
           [woken, wait, read(1), woken, wait, list, done],
           [
             woken,
@@ -654,6 +692,9 @@ export default {
         wrong: {
           "checked the first launch once when due or heard of its failure": [
             [first, read(1), wait, read(1), woken, wait, read(2), done],
+            [woken, wait, read(1), read(1), woken, wait, read(2), done],
+            [woken, wait, list, list, woken, wait, read(2), done],
+            [woken, wait, read(1), list, list, woken, wait, read(2), done],
             [first, { sh: "sleep 300" }, read(1), woken, wait, read(2), done],
           ],
           "saw that the first had failed": [

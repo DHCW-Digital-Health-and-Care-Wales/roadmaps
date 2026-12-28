@@ -85,7 +85,7 @@ two buttons
   and as a tooltip.
 - **Chromium ignores a wheel turned while the page glides**, on any page. A browser test that
   scrolls after a step first turns on reduced motion.
-- [experiment:timely-startup-checks] 2026-12-28 STY-287/three-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | all three launches read within seconds of three minutes, with short local checks run in between | none, every worker was running or finished | STY-287 Delivery
+- [experiment:timely-startup-checks] 2026-12-28 STY-287/four-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | all four launches read at about three minutes, with short local checks run in between | none, every worker was running or finished | STY-287 Delivery
 
 ### Contract for dependents
 

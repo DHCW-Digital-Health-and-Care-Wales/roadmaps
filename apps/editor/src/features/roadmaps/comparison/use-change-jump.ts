@@ -60,6 +60,8 @@ interface Place {
 /** The change gone to, until the reader scrolls away from it. */
 interface Held {
   readonly id: string
+  /** The pinned header's height it rests under: at a new one, the page goes to it again. */
+  readonly top: number
   /** Where the page rests at it, or ends short of it, which a change of layout moves. */
   readonly rest: number
   /** The nearest the page has come to resting there. */
@@ -103,12 +105,18 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
           const distance = Math.abs(rest - window.scrollY)
           // A header that wraps or a window made taller moves this, not the reader.
           const moved = Math.abs(rest - held.rest)
-          if (distance <= held.nearest + moved + LEEWAY) {
+          // On its way the page may come nearer. Once there, either way is the reader's.
+          const settled = held.arrived && held.top === top
+          const further = distance - held.nearest
+          if ((settled ? Math.abs(further) : further) <= moved + LEEWAY) {
+            // Else a slow scroll would never add up to leaving.
+            if (settled && moved <= LEEWAY) return
             heldRef.current = {
               id: held.id,
+              top,
               rest,
               nearest: Math.min(held.nearest + moved, distance),
-              arrived: held.arrived || distance <= LEEWAY,
+              arrived: settled || distance <= LEEWAY,
             }
             return
           }
@@ -137,7 +145,7 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
     if (by === "jump") target.focus({ preventScroll: true })
     const rest = reachable(restOf(target, top))
     const nearest = Math.abs(rest - window.scrollY)
-    heldRef.current = { id, rest, nearest, arrived: nearest <= LEEWAY }
+    heldRef.current = { id, top, rest, nearest, arrived: nearest <= LEEWAY }
     setPlace({ id, by })
     stopScrollRef.current = scrollBetweenBars(target, "start")
   }

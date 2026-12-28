@@ -671,7 +671,7 @@ describe("stepping through the changes (STY-287)", () => {
       scrollIntoView.mockClear()
       await scrollThrough((scrollY + to) / 2, to)
     }
-    /** Makes the window `by` taller, so the page ends, and is scrolled, that much sooner. */
+    /** Makes the window `by` taller, so the page ends that much sooner. */
     const growWindow = async (by: number) => {
       foot -= by
       scrollY = Math.min(scrollY, foot)
@@ -802,6 +802,21 @@ describe("stepping through the changes (STY-287)", () => {
     await scrollThrough(4600)
     expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
     expect(outlined()).toEqual([])
+  })
+
+  it("follows the reader down from a step in a window made shorter since (S4)", async () => {
+    const user = userEvent.setup()
+    const { growWindow, scrollThrough } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT)
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+
+    await growWindow(-800)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT + 1, FOOT + 2, FOOT + 3)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
   })
 
   it("counts from where the page is once focus moves on before it gets there (S4)", async () => {

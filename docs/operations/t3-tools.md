@@ -65,6 +65,7 @@ Read `summary` when `workState` is `result_available`.
 ```json
 {
   "title": "<title>",
+  "notifyOnCompletion": true,
   "modelSelection": {
     "instanceId": "antigravity",
     "model": "<model ID>",

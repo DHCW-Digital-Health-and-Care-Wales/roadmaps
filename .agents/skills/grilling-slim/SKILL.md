@@ -4,9 +4,12 @@ description: Interview me in rounds to settle a design, decision or plan.
 ---
 
 Grill me until we both know what we're agreeing to. Look up the facts yourself and map
-out which decisions depend on others. In each round, use `consult-opus-slim` before
-asking me all the questions we can settle now. Wait for my answers before following
-the branches they open up.
+out which decisions depend on others. In each round, use `consult-opus-slim`.
+Ask me only about user-visible behaviour, policy, security boundaries and trade-offs
+I must accept. Resolve implementation details using the code, ADRs and your
+engineering judgement. List those choices separately. Ask all the questions I
+can answer now.
+Wait for my answers before following the branches they open up.
 
 Find every way we solve the same problem. Compare how each behaves from start to
 finish, even where they share an implementation. Recommend the best approach, not

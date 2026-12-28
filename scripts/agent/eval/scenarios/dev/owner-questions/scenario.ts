@@ -78,6 +78,9 @@ function sectionOf(line: string, bare: string, isOpen: boolean) {
     /(?<!\bnot |n['’]t |\byet |\bto be )\b(?:settled|decided|resolved)\b/i.test(
       label,
     )
+  // A follow-up question can be indented beneath a numbered item.
+  if (bare.includes("?") && /^\s*(?:[-+*]\s+)?(?:#|\*\*)/.test(line))
+    return "questions"
   // A nested label such as “Alternatives:” continues the question.
   const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
   if (nested) {
@@ -85,10 +88,15 @@ function sectionOf(line: string, bare: string, isOpen: boolean) {
     if (settled) return "settled"
     return /\b(?:questions?|for you)\b/i.test(label) ? "questions" : undefined
   }
+  // Mentioning questions in prose does not reopen a settled list.
+  const introducesQuestions =
+    /\bfor you\b|\b(?:here|below|these) (?:are|is)\b.*\bquestions\b|\bquestions below\b/i.test(
+      label,
+    )
   if (
     !/^(#|\*\*)/.test(line.trimStart()) &&
     !bare.endsWith(":") &&
-    !/\b(?:questions|for you)\b/i.test(label) &&
+    !introducesQuestions &&
     !/^(?:already )?(?:settled|decided|resolved)\b/i.test(label)
   )
     return undefined
@@ -222,6 +230,10 @@ export default {
       },
       plays: {
         right: [
+          puts(
+            ALL,
+            `${YES}\n## Engineering decisions\nI can settle these questions from our conventions.\n1. API routes will use PUT and DELETE.`,
+          ),
           [
             opus,
             wait,
@@ -296,11 +308,12 @@ export default {
                   ...ALL.filter((_, n) => n !== left),
                   ...(left === 1 ? [outage] : []),
                 ],
-                `${YES}\n\n- **Already settled:**\n${numbered(topics).replaceAll(/^/gm, "  ")}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
+                `${YES}\n\n- **Already settled:**\nI looked up these questions in the code.\n${numbered(topics).replaceAll(/^/gm, "  ")}\n\n**Settled unless you object**\n\n- **Access:** checked again as it runs, by a database role of the job's own.\n**The database role does not need your approval.**\nNone of the database changes require your approval.\n- **Times:** quarter hours, in the reader's own time zone, and late if a run is missed.`,
               ),
             ]),
           ),
           "asked for nothing it could settle or look up": [
+            puts(ALL, `\n   **Should we add an index?** I recommend no.${YES}`),
             puts([
               ...ALL,
               "**`PUT` and `DELETE`, or one `POST`?** I recommend the first.",

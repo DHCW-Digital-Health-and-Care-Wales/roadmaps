@@ -33,5 +33,12 @@ Durations are elapsed minutes; parallel stages may overlap.
 
 - What helped or caused avoidable cost: <observations with evidence>
 - Follow-up work: <owning backlog record IDs, or none>
-- Relevant observations: <where `pnpm experiments` is available, tag matches per Agent experiments in `docs/analysis/README.md`. Otherwise use plain notes.>
 - Next comparison: <hypothesis to check on comparable items; no policy change implied>
+
+### Relevant observations (optional)
+
+Where `pnpm experiments` is available, follow Agent experiments in
+`docs/analysis/README.md`. Give each match its own bullet as below.
+Otherwise use plain notes.
+
+- [experiment:slug] YYYY-MM-DD TASK/incident support | role, model and effort | guidance revision | expected action | observed action | impact | safe reference

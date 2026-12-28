@@ -1,9 +1,10 @@
 import { ArrowUpDownIcon } from "lucide-react"
-import { useId } from "react"
+import { type ReactNode, useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import type { OrderChange } from "@/domain/roadmap/compare-versions"
+import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
 import { JumpTargetLabel } from "../placement-navigation/jump-target-label"
@@ -15,6 +16,7 @@ import {
   MarkedUpProductDetails,
   MarkedUpSameItemsPanel,
 } from "./marked-up-card"
+import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 
 /**
@@ -26,35 +28,51 @@ export function MarkedUpComparison({
   from,
   to,
   panels,
+  jump,
 }: {
   page: MarkedUpPage
   from: ComparedVersion
   to: ComparedVersion
   panels: SamePanels
+  jump: ChangeJump
 }) {
   return (
     <div className="@container flex w-full max-w-184 flex-col gap-7">
-      <MarkedUpProductDetails productDetails={productDetails} panels={panels} />
+      <MarkedUpProductDetails
+        productDetails={productDetails}
+        panels={panels}
+        jump={jump}
+      />
       {sections.map(({ placement, count, order, parts }) => {
         const headingId = jumpTargetHeadingId(placement)
+        const heading = (
+          <h2
+            id={headingId}
+            className="inline-flex items-center gap-2 text-heading-m"
+          >
+            <JumpTargetLabel
+              summary={{ target: placement, count, pending: false }}
+            />
+          </h2>
+        )
         return (
           <section
             key={placement}
             aria-labelledby={headingId}
             className="flex flex-col gap-3"
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <h2
-                id={headingId}
-                className="inline-flex items-center gap-2 text-heading-m"
-              >
-                <JumpTargetLabel
-                  summary={{ target: placement, count, pending: false }}
-                />
-              </h2>
-              {order && <OrderChangedLabel />}
-            </div>
-            {order && <BothOrders order={order} from={from} to={to} />}
+            {order ? (
+              <OrderChanged
+                order={order}
+                heading={heading}
+                headingId={headingId}
+                from={from}
+                to={to}
+                jump={jump}
+              />
+            ) : (
+              heading
+            )}
             <div className="flex flex-col gap-4">
               {parts.map((part) =>
                 part.kind === "card" ? (
@@ -62,6 +80,7 @@ export function MarkedUpComparison({
                     key={keyOf(part.entry)}
                     card={part}
                     panels={panels}
+                    jump={jump}
                   />
                 ) : (
                   <MarkedUpSameItemsPanel
@@ -83,30 +102,44 @@ function keyOf(entry: MarkedUpCard["entry"]): string {
   return entry.kind === "changed" ? entry.after.id : entry.item.id
 }
 
-function OrderChangedLabel() {
-  const { t } = useTranslation()
-  return (
-    <Badge variant="info">
-      <ArrowUpDownIcon aria-hidden="true" />
-      {t("roadmaps.edit.order.changed")}
-    </Badge>
-  )
-}
-
-/** The items both versions have in one place, in each version's order (S3). */
-function BothOrders({
+/** A place's heading over the items both versions have in it, in each version's order (S3). */
+function OrderChanged({
   order,
+  heading,
+  headingId,
   from,
   to,
+  jump,
 }: {
   order: OrderChange
+  heading: ReactNode
+  headingId: string
   from: ComparedVersion
   to: ComparedVersion
+  jump: ChangeJump
 }) {
+  const { t } = useTranslation()
+  const labelId = useId()
+  const target = jump.targetProps(order)
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-3 @lg:grid-cols-2">
-      <OneOrder version={from} items={order.before} />
-      <OneOrder version={to} items={order.after} />
+    <div
+      role="group"
+      aria-labelledby={`${headingId} ${labelId}`}
+      // Room between the words and the outline of a change gone to.
+      {...target}
+      className={cn("-m-2 flex flex-col gap-3 p-2", target.className)}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {heading}
+        <Badge id={labelId} variant="info">
+          <ArrowUpDownIcon aria-hidden="true" />
+          {t("roadmaps.edit.order.changed")}
+        </Badge>
+      </div>
+      <div className="grid grid-cols-1 gap-x-8 gap-y-3 @lg:grid-cols-2">
+        <OneOrder version={from} items={order.before} />
+        <OneOrder version={to} items={order.after} />
+      </div>
     </div>
   )
 }

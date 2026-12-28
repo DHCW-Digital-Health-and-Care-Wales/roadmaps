@@ -735,7 +735,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-286)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, scrolled, then with a version missing (STY-278, STY-279, STY-286)", async ({
       page,
       api,
     }) => {
@@ -750,6 +750,10 @@ for (const theme of THEMES) {
       await main.getByRole("button", { name: "Show what's the same" }).click()
       await expect(
         main.getByRole("heading", { name: "Order repeat prescriptions" }),
+      ).toBeVisible()
+      await main.getByRole("button", { name: "Show full briefing" }).click()
+      await expect(
+        main.getByRole("heading", { name: "Added or removed" }),
       ).toBeVisible()
       await expectAccessible(page, theme)
 
@@ -1310,6 +1314,42 @@ test("a Welsh comparison fits a 320px screen, its panels opened by keyboard (STY
     expect(panel.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
   expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "light")
+})
+
+test("on a 320px screen in Welsh, each name in the briefing goes by keyboard to its change, clear of the pinned header (STY-279 S3, S6)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const note = page.getByRole("region", { name: "Crynodeb" })
+  await note.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(note.getByRole("heading", { name: "Golygwyd" })).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+
+  const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  for (const [name, target] of [
+    ["Mynediad dirprwy i ofalwyr", "article"],
+    ["Manylion y cynnyrch", "region"],
+  ] as const) {
+    await note.getByRole("link", { name }).focus()
+    await page.keyboard.press("Enter")
+    const change = page.getByRole(target, { name })
+    await expect(change).toBeFocused()
+    await expect(async () => {
+      const [pinned, start] = await boxesOf(header, change)
+      expect(start.y).toBeGreaterThanOrEqual(pinned.bottom)
+      expect(start.y).toBeLessThan(pinned.bottom + 40)
+    }).toPass()
+  }
   await expectNoAxeViolations(page, "light")
 })
 

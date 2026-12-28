@@ -66,6 +66,7 @@ const TEXT_PAIRS: readonly (readonly [
   ["snapshot-frame-foreground", "snapshot-frame-hover"],
   ["snapshot-frame", "card"],
   ["snapshot-frame", "background"],
+  ["snapshot-frame", "muted"],
   ["link-hover", "status-info-bg"],
 ]
 

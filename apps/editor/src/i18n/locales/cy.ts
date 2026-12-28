@@ -1242,6 +1242,121 @@ export const cy = {
         to: "I: {{author}}",
       },
       noNote: "Dim nodyn",
+      // Each phrase starts with its verb, so what follows a number is the same for every
+      // number, and "a" or "ac" goes by the verb alone. No place name changes its first
+      // letter after "i", "o" or "o dan".
+      briefing: {
+        title: "Crynodeb",
+        show: "Dangos y crynodeb llawn",
+        hide: "Cuddio'r crynodeb llawn",
+        line: {
+          moved_zero: "Symudwyd {{count, number}} eitem",
+          moved_one: "Symudwyd {{count, number}} eitem",
+          moved_two: "Symudwyd {{count, number}} eitem",
+          moved_few: "Symudwyd {{count, number}} eitem",
+          moved_many: "Symudwyd {{count, number}} eitem",
+          moved_other: "Symudwyd {{count, number}} eitem",
+          added: {
+            first_zero: "Ychwanegwyd {{count, number}} eitem",
+            first_one: "Ychwanegwyd {{count, number}} eitem",
+            first_two: "Ychwanegwyd {{count, number}} eitem",
+            first_few: "Ychwanegwyd {{count, number}} eitem",
+            first_many: "Ychwanegwyd {{count, number}} eitem",
+            first_other: "Ychwanegwyd {{count, number}} eitem",
+            next: "{{before}}, ychwanegwyd {{count, number}}",
+            last: "{{before}} ac ychwanegwyd {{count, number}}",
+          },
+          removed: {
+            first_zero: "Tynnwyd {{count, number}} eitem",
+            first_one: "Tynnwyd {{count, number}} eitem",
+            first_two: "Tynnwyd {{count, number}} eitem",
+            first_few: "Tynnwyd {{count, number}} eitem",
+            first_many: "Tynnwyd {{count, number}} eitem",
+            first_other: "Tynnwyd {{count, number}} eitem",
+            next: "{{before}}, tynnwyd {{count, number}}",
+            last: "{{before}} a thynnwyd {{count, number}}",
+          },
+          edited: {
+            first_zero: "Golygwyd {{count, number}} eitem",
+            first_one: "Golygwyd {{count, number}} eitem",
+            first_two: "Golygwyd {{count, number}} eitem",
+            first_few: "Golygwyd {{count, number}} eitem",
+            first_many: "Golygwyd {{count, number}} eitem",
+            first_other: "Golygwyd {{count, number}} eitem",
+            next: "{{before}}, golygwyd {{count, number}}",
+            last: "{{before}} a golygwyd {{count, number}}",
+          },
+          productDetails: {
+            first: "Golygwyd manylion y cynnyrch",
+            next: "{{before}}, golygwyd manylion y cynnyrch",
+            last: "{{before}} a golygwyd manylion y cynnyrch",
+          },
+          order: {
+            first: "Newidiwyd trefn yr eitemau o dan {{places}}",
+            last: "{{before}} a newidiwyd trefn yr eitemau o dan {{places}}",
+          },
+          andPlace: {
+            "recently-delivered": "{{places}} ac Wedi'u cyflawni'n ddiweddar",
+            now: "{{places}} a Nawr",
+            next: "{{places}} a Nesaf",
+            later: "{{places}} a Hwyrach",
+            "delivered-this-year": "{{places}} ac Wedi'u cyflawni eleni",
+            "not-doing": "{{places}} a Ddim yn bwrw ymlaen",
+          },
+          end: "{{changes}}.",
+        },
+        crossings: {
+          all: "{{changes}} ({{places}})",
+          some: "{{count, number}} {{place}}",
+          movedTo: "i {{place}}",
+          movedFrom: "o {{place}}",
+          addedTo: "o dan {{place}}",
+        },
+        alsoEdited: {
+          all_zero:
+            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
+          all_one: "Cafodd yr eitem a symudwyd ei golygu hefyd.",
+          all_two: "Cafodd y ddwy eitem a symudwyd eu golygu hefyd.",
+          all_few:
+            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
+          all_many:
+            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
+          all_other:
+            "Cafodd pob un o'r {{count, number}} eitem a symudwyd ei golygu hefyd.",
+          both: "Cafodd y ddwy eitem a symudwyd eu golygu hefyd.",
+          some_zero:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
+          some_one:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd ei golygu hefyd.",
+          some_two:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
+          some_few:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
+          some_many:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
+          some_other:
+            "Cafodd {{count, number}} o'r eitemau a symudwyd eu golygu hefyd.",
+        },
+        groups: {
+          moved: "Symudwyd",
+          addedOrRemoved: "Ychwanegwyd neu tynnwyd",
+          edited: "Golygwyd",
+        },
+        entries: {
+          moved: "<name />: <route>o {{from}} i {{to}}</route>",
+          order: "<name />: newidiwyd trefn yr eitemau",
+          added: "<name />: ychwanegwyd o dan {{place}}",
+          removed: "<name />: tynnwyd, roedd o dan {{place}}",
+          edited: "<name />: <fields />",
+          renamed: "{{field}} (“<title />” gynt)",
+        },
+        same_zero: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+        same_one: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+        same_two: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+        same_few: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+        same_many: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+        same_other: "Mae {{count, number}} eitem yr un fath yn y ddwy fersiwn.",
+      },
       showSame: "Dangos beth sydd yr un fath",
       hideSame: "Cuddio beth sydd yr un fath",
       same: {

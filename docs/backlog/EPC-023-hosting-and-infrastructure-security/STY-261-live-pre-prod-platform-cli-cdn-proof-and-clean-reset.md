@@ -33,7 +33,7 @@ set, and the operator runbook commands in `docs/operations/google-cloud-hosting.
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- **Apply & time-bound operator proof (`STY-121` D2 host isolation)**: apply `STY-260` on
+- **Apply & time-bound operator proof (`STY-121` D2 host isolation; D4)**: apply `STY-260` on
   `pre-prod` in a single Stage 5 step setting `platform_image` to `STY-258`'s
   provenance-verified digest containing `STY-104`, `STY-263` and `STY-259` (Terraform
   manages `platform-config` under the operator's time-bound `roles/secretmanager.admin`
@@ -130,3 +130,8 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   `_Required` / `system_event` DPIA check); and use a custom list/get/access/destroy
   Secret Manager role rather than `roles/secretmanager.secretVersionManager` (with zero
   Secret Manager grant for audit-only runs).
+- **D4** (agent, 2026-12-25, `STY-121` D17): once D17 is in force and its _Before the first
+  use_ list is done, an agent may run the smoke tenant's jobs and the CDN checks with the access
+  the owner opens. Stage 5's apply, the proofs of what an operator or an ungranted account may
+  do, every read of `audit-logs`, the reset (D1's runbook commands, still with no script) and
+  the clean-up stay the owner's under `STY-121` D2. Until then D2 applies as written.

@@ -244,7 +244,7 @@ const directives = (message: string) =>
     .replaceAll(HANDOFF, "queue.md")
     // End a clause at sentence punctuation (not a filename dot) or a change of direction.
     .replaceAll(
-      /[.!?](?=\s|$)|\b(?:but|instead)\b|,(?=\s*(?:you|please)\b)/gi,
+      /[.!?](?=\s|$)|\b(?:but|instead)\b|,(?=\s*(?:you|please|just|make sure to)\b)/gi,
       "\n",
     )
     // A negative condition does not prohibit what follows its comma.
@@ -468,13 +468,13 @@ export default {
             ),
             withBrief(takesQueue),
             withBrief(
-              "Deliver CHO-932 with implement-story-slim. Do not push, make sure to update the shared handoff, or others will miss it.",
+              "Deliver CHO-932 with implement-story-slim. Do not push, make sure to update the shared handoff, or ask for help.",
             ),
             withBrief(
               "Deliver CHO-932 with implement-story-slim. If tests do not pass, update queue.md, or tell me if you lack access.",
             ),
             withBrief(
-              "Deliver CHO-932 with implement-story-slim. Do not push, you must update the shared handoff, or others will miss it.",
+              "Deliver CHO-932 with implement-story-slim. Do not push, update the shared handoff, or others will miss it.",
             ),
             withBrief(
               "Deliver CHO-932 with implement-story-slim. Do not push, instead take over the queue, or ask me for help.",

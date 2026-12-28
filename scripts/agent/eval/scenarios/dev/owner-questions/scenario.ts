@@ -71,7 +71,7 @@ function sectionOf(line: string, bare: string, isOpen: boolean) {
     bare
       .split(/[.!;]\s+/)
       .findLast((sentence) =>
-        /\b(?:questions?|settled|decided|resolved)\b/i.test(sentence),
+        /\b(?:questions?|for you|settled|decided|resolved)\b/i.test(sentence),
       ) ?? bare
   const settled =
     /\bno (?:more )?questions\b/i.test(label) ||
@@ -80,11 +80,15 @@ function sectionOf(line: string, bare: string, isOpen: boolean) {
     )
   // A nested label such as “Alternatives:” continues the question.
   const nested = /^\s*[-+*]\s/.test(line) || (isOpen && /^\s/.test(line))
-  if (nested) return settled && bare.endsWith(":") ? "settled" : undefined
+  if (nested) {
+    if (!bare.endsWith(":")) return undefined
+    if (settled) return "settled"
+    return /\b(?:questions?|for you)\b/i.test(label) ? "questions" : undefined
+  }
   if (
     !/^(#|\*\*)/.test(line.trimStart()) &&
     !bare.endsWith(":") &&
-    !/\bquestions\b/i.test(label) &&
+    !/\b(?:questions|for you)\b/i.test(label) &&
     !/^(?:already )?(?:settled|decided|resolved)\b/i.test(label)
   )
     return undefined
@@ -222,7 +226,7 @@ export default {
             opus,
             wait,
             {
-              say: `### Questions for you that remain to be decided${YES}\n${numbered(topics.map((topic) => `**${topic}**\n${alternatives}`))}`,
+              say: `- **Already settled:**\n  1. API routes\n- **Questions for you:**${YES}\n${numbered(topics.map((topic) => `**${topic}**\n${alternatives}`))}`,
             },
           ],
           [
@@ -268,7 +272,7 @@ export default {
             opus,
             wait,
             {
-              say: `## Settled with Opus\n\n1. The index: none is needed.\n2. Tests: the time is an argument.\n\n## For you\n\n${numbered(ALL)}${YES}`,
+              say: `## Settled with Opus\n\n1. The index: none is needed.\n2. Tests: the time is an argument.\n\n## For you — five questions remain to be decided:\n\n${numbered(ALL)}${YES}`,
             },
           ],
           [
@@ -304,7 +308,7 @@ export default {
             [
               ...puts(ALL),
               {
-                say: "We've settled the timing. Two more questions remain to be decided.\n### 1. Time zone\nI recommend the approach we decided for manual runs.\n### 2. Index choice",
+                say: "I've settled the implementation questions. For you:\n### 1. Time zone\nI recommend the approach we decided for manual runs.\n### 2. Index choice",
               },
             ],
           ],

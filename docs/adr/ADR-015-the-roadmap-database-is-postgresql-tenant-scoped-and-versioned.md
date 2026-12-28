@@ -63,18 +63,17 @@ _Synced through: STY-281 amendments; sections below are authoritative on conflic
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` alongside other hashed inputs); `note` never enters logs
-  or error `params`.
+  or error `params`. Interim owner redaction also rewrites item `change_summaries`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
   `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read
   latest `<= lists_revision`). Tag history: `change_summaries` alone. Live-only item-ID
-  checks (open `'save'`) let removed IDs recur (accepted residual): history uses
-  `(roadmap, id)`; restores mint new IDs only on live conflict. Manual redaction
-  also rewrites item `change_summaries`.
+  checks (open `'save'`) let removed IDs recur (accepted): history uses
+  `(roadmap, id)`; restores mint new IDs only on live conflict.
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
   `POST …/publish` pins a valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when already active, else `409 roadmap.publication_conflict`), and
-  every publish path validates via the shared v2 parser and list resolver
+  (converging `200` when already active, else `409 roadmap.publication_conflict` on
+  mismatch), and every publish path validates via the shared v2 parser and list resolver
   (`409 roadmap.snapshot_unreadable`, rolling back saves, preserving scratches).
   Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
@@ -1301,9 +1300,11 @@ covers is unchanged.
 - **Until `content:redact` ships, the manual fix rewrites those rows as well**: each
   `old_value` and `new_value` of a `'roadmap_item'` row holding the withdrawn text, beside the
   stored snapshots, keeping the row and the shape of its value as _CHO-134 amendments_ keep a
-  tag's. `forbid_immutable_history_mutation` refuses this to the application's roles, so it is
-  an owner-level database fix, as one for `change_sets.note` is. Accepting that manual
-  procedure, or shipping `content:redact`, still belongs before cut-over (`EPC-028`).
+  tag's. They are rewritten last: taking the text out of the draft itself records it, as
+  the `old_value` of a new row. `forbid_immutable_history_mutation` refuses this to the
+  application's roles, so it is an owner-level database fix, as one for `change_sets.note`
+  is. Accepting that manual procedure, or shipping `content:redact`, still belongs before
+  cut-over (`EPC-028`).
 
 ## Consequences
 

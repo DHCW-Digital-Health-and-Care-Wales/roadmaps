@@ -725,7 +725,7 @@ def roadmap_item(  # noqa: PLR0913 - one keyword per field a test sets
 ) -> RoadmapItem:
     """An item titled after its place, with its links; call inside `roadmap_change_set`.
 
-    `fields` sets its `item_id` or other text, by column (`title_cy`, `details_en`, …).
+    `fields` sets its `item_id`, or its other text by column (`title_cy`, `details_en`, …).
     """
     data = RoadmapItemInput(
         tenant_id=tenant_id,

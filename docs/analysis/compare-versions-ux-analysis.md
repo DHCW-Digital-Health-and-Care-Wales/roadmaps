@@ -25,9 +25,9 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   its first line, the count of changes, in ordinary text weight. **Show full briefing**
   opens the rest under **Moving ahead**, **Pushed back or dropped** and **Other changes**;
   an item's name there jumps to it.
-- Tags and organisations show today's names. The page doesn't say so (owner, 28 December).
+- Tags and organisations show today's names. The page doesn't say so.
 - What is the same is collapsed to a plain strip, with one size of arrow and the app's own
-  words, **Show** and **Hide**. **Show unchanged** opens every strip.
+  words, **Show** and **Hide**.
 - **Marked up** collapses what is the same. **Before and after** shows both versions side
   by side, or one date at a time on a phone. Switching keeps the reader at the same change.
 - **Previous change** and **Next change** go to the start of a change, outline it and say
@@ -35,7 +35,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, with changes to 3
   count as one change.
 - Those buttons and the view switch stay in the pinned header, under **Back to shared
   draft** and **Copy link**. The header pins as soon as its slim form fits: waiting until
-  it has scrolled away, as the saved version's does, would hide the buttons for a moment.
+  it has scrolled away would hide the buttons for a moment.
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
 - **History** on an item, in a comparison or on a saved version's page, opens its story

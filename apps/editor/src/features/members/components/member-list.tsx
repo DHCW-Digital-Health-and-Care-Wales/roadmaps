@@ -83,10 +83,11 @@ type MemberRowsProps = Omit<
 
 /**
  * The tenant's members, as the API orders them, under a count of members by role
- * (STY-178): a table from a tablet's width, with the roadmaps each leads (STY-182), and a
- * last sign-in column for a member who may manage members, and stacked cards where it
- * doesn't fit (STY-113 D12, D18). Which members show all their roadmaps lasts while the
- * list does, across the two layouts; the page starts a new list for each tenant.
+ * (STY-178), with the roadmaps each leads (STY-182): a table from a tablet's width, or for
+ * a member who may manage members, whose table has a last sign-in column too, wherever it
+ * has room (DEF-083), and stacked cards elsewhere (STY-113 D12, D18). Which members show
+ * all their roadmaps lasts while the list does, across the two layouts; the page starts a
+ * new list for each tenant.
  */
 export function MemberList({
   members,

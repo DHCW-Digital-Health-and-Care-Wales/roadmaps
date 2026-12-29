@@ -104,7 +104,7 @@ the page does not scroll sideways
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | A throwaway Chromium sweep of 21 widths from 320px to 1600px, with the navigation at 256px, at 400px and folded, in both languages: no tag in a table wrapped. No lasting test, as only a browser can see it (D1)                              |
-| S2       | The same sweep, where nothing scrolled sideways; `members-page.test.tsx` (the cards where the table has no room, and more room needed in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1360px, not 1024px) |
+| Scenario | Held by                                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | A throwaway Chromium sweep of 21 widths from 320px to 1600px, with the navigation at 256px, at 400px and folded, in both languages, as an Admin and as a Product Lead: no tag in a table wrapped. No lasting test, as only a browser can see it (D1) |
+| S2       | The same sweep, where nothing scrolled sideways; `members-page.test.tsx` (the cards where the table has no room, and more room needed in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1360px, not 1024px)       |

@@ -10,6 +10,7 @@ import { SignInAgainLink } from "./sign-in-again-link"
 export interface ReconnectButtonProps {
   /** Sheets mode's button; API mode's link takes none (no caller there needs one). */
   ref?: Ref<HTMLButtonElement> | undefined
+  /** Applies only to the Sheets button. The API sign-in link has one size. */
   size?: ComponentProps<typeof Button>["size"]
   /** Called after reconnecting has started, inside the same click. */
   onReconnect?: (() => void) | undefined
@@ -27,12 +28,7 @@ export function ReconnectButton({
   const { mode } = useAuth()
   // API mode signs in again in a new tab, keeping this one as it is (STY-109 D12).
   if (mode === "api") {
-    return (
-      <SignInAgainLink
-        size={size === "sm" ? "sm" : "default"}
-        onClick={onReconnect}
-      />
-    )
+    return <SignInAgainLink onClick={onReconnect} />
   }
   return (
     <SheetsReconnectButton ref={ref} size={size} onReconnect={onReconnect} />

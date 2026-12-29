@@ -3,7 +3,6 @@ import { type RefObject, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
-import { buttonVariants } from "@/components/ui/button"
 import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { cn } from "@/lib/utils"
 
@@ -13,6 +12,8 @@ import { useDraftSnapshotReturn } from "../../editing/use-snapshot-return"
 import { useSnapshotHistoryPanel } from "../../hooks/use-snapshot-history-panel"
 import { tenantLinks } from "../../navigation/workspace-links"
 import { useSnapshotsRepository } from "../../snapshots-repository-context"
+
+const publicationLinkClasses = cn(actionLinkClasses, "hover:text-link-hover")
 
 interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
@@ -121,7 +122,7 @@ export function useRoadmapPublicationControls({
                 activePublication.snapshotId,
               )}
               onClick={recordSeeChangesVisit}
-              className={cn(actionLinkClasses, "hover:text-link-hover")}
+              className={publicationLinkClasses}
             >
               {t("roadmaps.draftStatus.seeChanges")}
             </Link>
@@ -133,7 +134,7 @@ export function useRoadmapPublicationControls({
             activePublication.snapshotId,
           )}
           onClick={recordTriggerVisit}
-          className={cn(actionLinkClasses, "hover:text-link-hover")}
+          className={publicationLinkClasses}
         >
           {t("roadmaps.draftStatus.viewPublished")}
         </Link>
@@ -149,7 +150,7 @@ export function useRoadmapPublicationControls({
         ref={publishLatestLinkRef}
         {...tenantLinks(tenantSlug).snapshot(roadmap.id, latestSnapshotId)}
         onClick={recordPublishLatestVisit}
-        className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+        className={publicationLinkClasses}
       >
         {t("roadmaps.draftStatus.publishLatest")}
       </Link>

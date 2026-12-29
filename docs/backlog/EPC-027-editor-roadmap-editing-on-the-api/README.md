@@ -114,8 +114,9 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   both kinds of change (never counting **Not published** alone).
 - **Post-delivery drafting & snapshot tidy-up (`STY-249`, `STY-250`, `STY-251`, 2026-12-19)**:
   `STY-249` incorporates the signed-in editor's private edits into the `draft-ahead`
-  header banner and aligns `Not published`'s **Publish roadmap** button to match
-  **Publish latest** (compact `size="sm"`, no globe icon, sentence case); `STY-250`
+  header banner and gives `Not published` a compact **Publish roadmap** button
+  (`size="sm"`, no globe icon, sentence case). **Publish latest** is now an
+  underlined link to the version for review (`DEF-087`). `STY-250`
   extends `F · Framed paper` with three mutually exclusive headings (**Published
   version**, **Latest draft**, **Earlier version**) to every read-only snapshot view,
   removes the plain latest-draft view and drops the **Latest draft** marker from

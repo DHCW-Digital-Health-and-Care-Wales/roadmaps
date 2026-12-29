@@ -159,7 +159,7 @@ function ApiAccountMenu() {
           <>
             <DropdownMenuSeparator />
             {state.status === "expired" && (
-              <DropdownMenuItem render={<SignInAgainLink variant={null} />} />
+              <DropdownMenuItem render={<SignInAgainLink />} />
             )}
             <DropdownMenuItem
               onClick={() => {

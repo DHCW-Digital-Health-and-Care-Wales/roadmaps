@@ -4,12 +4,11 @@ import { FileWarningIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { buttonVariants } from "@/components/ui/button"
+import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import { otherPublishedSnapshotId } from "@/domain/roadmap/roadmap-snapshot"
 import { useAuth } from "@/features/auth/use-auth"
-import { cn } from "@/lib/utils"
 
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import {
@@ -107,10 +106,7 @@ function SnapshotDetail({
 
   const refetchRoadmap = () => roadmapQuery.refetch(JOIN_READ)
   const backToDraftAction = (
-    <Link
-      {...links.roadmap(roadmapId)}
-      className={cn(buttonVariants({ variant: "secondary" }))}
-    >
+    <Link {...links.roadmap(roadmapId)} className={textLinkClasses}>
       {t("roadmaps.snapshots.backToDraft")}
     </Link>
   )
@@ -289,7 +285,7 @@ function UnreadableSnapshotPanel({
             {"snapshot" in links && publishedId !== null && (
               <Link
                 {...links.snapshot(roadmapId, publishedId)}
-                className={cn(buttonVariants({ variant: "secondary" }))}
+                className={textLinkClasses}
               >
                 {t("roadmaps.draftStatus.viewPublished")}
               </Link>

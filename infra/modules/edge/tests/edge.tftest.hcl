@@ -295,6 +295,32 @@ run "a_reader_that_is_everyone_is_refused" {
   expect_failures = [var.request_log_readers]
 }
 
+run "allow_the_workspace_domain_alone_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:wales.nhs.uk"]
+  }
+  assert {
+    condition = alltrue([
+      for name in ["editor", "public-read"] : google_iap_web_backend_service_iam_binding.accessor[name].members == var.temporary_iap_members
+    ])
+    error_message = "Both backends must grant access to exactly the requested members."
+  }
+}
+
+run "allow_the_workspace_domain_and_a_user_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:wales.nhs.uk", "user:operator@wales.nhs.uk"]
+  }
+  assert {
+    condition = alltrue([
+      for name in ["editor", "public-read"] : google_iap_web_backend_service_iam_binding.accessor[name].members == var.temporary_iap_members
+    ])
+    error_message = "Both backends must grant access to exactly the requested members."
+  }
+}
+
 run "refuse_everyone_for_iap" {
   command = plan
   variables {
@@ -311,10 +337,18 @@ run "refuse_all_signed_in_users_for_iap" {
   expect_failures = [var.temporary_iap_members]
 }
 
-run "refuse_a_domain_for_iap" {
+run "refuse_another_domain_for_iap" {
   command = plan
   variables {
-    temporary_iap_members = ["user:operator@wales.nhs.uk", "domain:wales.nhs.uk"]
+    temporary_iap_members = ["domain:wales.nhs.uk", "domain:example.com"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_an_uppercase_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:WALES.NHS.UK"]
   }
   expect_failures = [var.temporary_iap_members]
 }
@@ -335,7 +369,7 @@ run "refuse_uppercase_for_iap" {
   expect_failures = [var.temporary_iap_members]
 }
 
-run "refuse_another_domain_for_iap" {
+run "refuse_a_user_from_another_domain_for_iap" {
   command = plan
   variables {
     temporary_iap_members = ["user:operator@wales.nhs.uk", "user:outsider@example.com"]

@@ -146,6 +146,11 @@ with zero private identifiers committed anywhere (`infra/AGENTS.md`).
 - **D4** (agent, 2026-12-29): follow `STY-121` D7 strictly — declare no `TESTING`-support
   IAP custom roles in `pre-prod`. Verify `terraform graph` edges (`infra/AGENTS.md`) so
   `iap.googleapis.com` enablement orders cleanly before IAP IAM bindings and audit config.
+- **D5** (owner, 2026-12-29): for PR #895, amend D3, S2 and S3 to allow
+  `domain:wales.nhs.uk` alone or alongside lowercase `user:<name>@wales.nhs.uk`
+  entries in `temporary_iap_members`. Behind IAP, `pre-prod` protects editor access
+  with real OIDC sign-in, single-use invitations and forced row-level security,
+  unlike `dev`'s mock picker. `roadmaps-public` serves only published roadmaps.
 
 ## Starting point
 
@@ -185,7 +190,9 @@ requires isolation because the apply roles can read the OAuth secret.
 ### Contract for dependents
 
 `STY-258` can apply stage 4 with the private allow-list once the operator has ensured
-the service agent exists. IAP is separate from application sign-in. Follow
+the service agent exists. Both hosts accept lowercase `user:<name>@wales.nhs.uk`
+entries, `domain:wales.nhs.uk` or both (D5). Only the IAP service agent can
+invoke Cloud Run. IAP is separate from application sign-in. Follow
 [the hosting runbook](../../../operations/google-cloud-hosting.md#retire-temporary-iap)
 before clearing the list. The API stays enabled after Terraform releases it.
 `STY-258` D12 and `STY-261` D4 defer anonymous reads and CDN proof until then.
@@ -197,7 +204,7 @@ Path B needs a separate approved invocation policy before retirement. No change 
 | Scenario | Held by |
 | --- | --- |
 | S1 | `one_container_that_only_the_load_balancer_reaches`, `the_public_read_alone_is_cached_and_never_stale` and `each_service_takes_its_own_settings` in the three Terraform suites |
-| S2 | `temporary_iap_for_both_services`, `only_iap_invokes_the_service` and `only_named_hosts_use_iap_and_neither_is_cached`. The verbose stack plan showed both pairs of grants. The backend-free graph orders both behind audit configuration and API enablement. |
-| S3 | Individual refusal runs for each invalid principal in the service, edge and stack suites, the two inconsistent invoker settings and empty allow-lists |
+| S2 (D5) | `allow_the_workspace_domain_alone_for_iap` runs in both suites. The edge checks exact grants in `only_named_hosts_use_iap_and_neither_is_cached` and `allow_the_workspace_domain_and_a_user_for_iap`. The mixed stack plan (`temporary_iap_for_both_services`) and service test (`only_iap_invokes_the_service`) cover service-agent invocation. The backend-free graph orders both pairs of grants behind audit configuration and API enablement. |
+| S3 (D5) | Edge and stack refusal runs cover other domains, users outside the domain, uppercase entries, groups, `allUsers`, `allAuthenticatedUsers` and empty sets. `refuse_another_domain_for_iap` includes the allowed domain too. The service suite still refuses domain invokers, other invalid principals and both inconsistent invoker settings. |
 | S4 | `retiring_iap_removes_the_invoker` and `the_public_read_alone_is_cached_and_never_stale` after mocked applies check the configuration only. An isolated stack re-plan removed all four grants. The pinned provider with synthetic state refused still-enabled IAP under the guard and accepted disabled IAP. |
 | S5 | [Operator steps](../../../operations/google-cloud-hosting.md#temporary-iap-on-the-two-pre-prod-hosts), `build/public-identifiers.test.ts` and manual review of public text. Live verification belongs to `STY-258`. |

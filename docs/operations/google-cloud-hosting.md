@@ -1442,20 +1442,26 @@ apply and revoke credentials even at a pause (D11).
    ```
 
 2. **Set the allow-list in private `pre-prod.tfvars.json` alongside `service_image`.**
-   Give `temporary_iap_members` a non-empty list of individual `user:` members by
-   lowercase primary address at `wales.nhs.uk`. Review the addresses privately
-   because the plan hides them. Check for other access, including conditional
-   grants, group membership and inherited grants at the IAP, project, folder and
-   organisation levels. Stop on any unexpected access. Check the saved plan and
-   compare the applied policies with the list. Expect only the following changes
-   beyond normal stage 4.
+   Give `temporary_iap_members` a non-empty list of lowercase primary addresses
+   in the form `user:<name>@wales.nhs.uk`, the exact member `domain:wales.nhs.uk`,
+   or both. The domain admits Google Workspace accounts in the `wales.nhs.uk`
+   Google domain to both hosts. Entra-only accounts cannot sign in to IAP.
+   [IAM includes secondary domains under the same Workspace customer](https://docs.cloud.google.com/iam/docs/principals-overview#secondary-domains).
+   Confirm that scope before using the domain. Adding individual users alongside
+   it does not narrow access.
+
+   Review the list privately because the plan hides it. Check for other access,
+   including conditional grants, group membership and inherited grants at the
+   IAP, project, folder and organisation levels. Stop on any unexpected access.
+   Check the saved plan and compare the applied policies with the list. Expect
+   only the following changes beyond normal stage 4.
 
    - IAP API and `DATA_WRITE` audit logging through the existing `audit-logs` sink.
    - Cloud Run checks invokers on both services. Only this project's IAP service
      agent has `roles/run.invoker`. Ingress stays restricted and both default URLs
      stay disabled.
    - `editor` and `public-read` use Google's managed IAP client and grant
-     `roles/iap.httpsResourceAccessor` only to the listed users. No IAP on `deny`,
+     `roles/iap.httpsResourceAccessor` only to the listed members. No IAP on `deny`,
      no custom IAP role and no Cloud CDN or cache policy on either host.
 
    On every apply through retirement, have administrators check IAP settings on the
@@ -1474,11 +1480,13 @@ apply and revoke credentials even at a pause (D11).
    ```
 
 3. **Verify both hosts after the certificates are active.** In a clean browser
-   session confirm that each host challenges an anonymous visitor and refuses an
-   unlisted account. Sign in to IAP on each host with a listed account. Check the
-   final responses in the browser's Network panel. The editor's `/` must have
-   strict CSP, frame protection and HSTS, and `/api/v1/auth/providers` must list
-   only Google. Application sign-in is separate and may prompt again. On the
+   session confirm that each host challenges an anonymous visitor and refuses a
+   Google account outside the allow-list. For a domain grant, use an account
+   outside the Workspace customer for this refusal check. Sign in to IAP on each
+   host with an allowed account. Check the final responses in the browser's
+   Network panel. The editor's `/` must have strict CSP, frame protection and
+   HSTS, and `/api/v1/auth/providers` must list only Google.
+   Application sign-in is separate and may prompt again. On the
    public host, `/api/v1/public/<unknown-slug>/roadmaps` must give the API's
    `404` with `Cache-Control: no-store` and `Access-Control-Allow-Origin: *`.
    Defer anonymous public reads and CDN checks until retirement (`STY-258` D12

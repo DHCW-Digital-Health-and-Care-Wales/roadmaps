@@ -175,7 +175,7 @@ run "temporary_iap_for_both_services" {
     google_client_id             = "example-client"
     google_client_secret_version = "2"
     google_allowed_hd            = "example.com"
-    temporary_iap_members        = ["user:developer@wales.nhs.uk"]
+    temporary_iap_members        = ["domain:wales.nhs.uk", "user:developer@wales.nhs.uk"]
   }
 
   assert {
@@ -395,6 +395,20 @@ run "a_project_that_admits_any_ingress_fails_closed" {
   expect_failures = [terraform_data.org_policies_enforced]
 }
 
+run "allow_the_workspace_domain_alone_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:wales.nhs.uk"]
+  }
+}
+
+run "allow_an_individual_user_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk"]
+  }
+}
+
 run "refuse_everyone_for_iap" {
   command = plan
   variables {
@@ -411,10 +425,18 @@ run "refuse_all_signed_in_users_for_iap" {
   expect_failures = [var.temporary_iap_members]
 }
 
-run "refuse_a_domain_for_iap" {
+run "refuse_another_domain_for_iap" {
   command = plan
   variables {
-    temporary_iap_members = ["user:operator@wales.nhs.uk", "domain:wales.nhs.uk"]
+    temporary_iap_members = ["domain:wales.nhs.uk", "domain:example.com"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_an_uppercase_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:WALES.NHS.UK"]
   }
   expect_failures = [var.temporary_iap_members]
 }
@@ -435,7 +457,7 @@ run "refuse_uppercase_for_iap" {
   expect_failures = [var.temporary_iap_members]
 }
 
-run "refuse_another_domain_for_iap" {
+run "refuse_a_user_from_another_domain_for_iap" {
   command = plan
   variables {
     temporary_iap_members = ["user:operator@wales.nhs.uk", "user:outsider@example.com"]

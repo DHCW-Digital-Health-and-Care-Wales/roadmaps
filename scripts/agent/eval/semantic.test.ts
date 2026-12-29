@@ -153,9 +153,10 @@ it("does not infer a technical question or a missing offer from an unrecognised 
   ).toMatchObject({ engineering: "unknown", accept: "unknown" })
 })
 
-it("retains the shared queue filename without leaking local paths", () => {
-  const examples = ["queue.md", "CHO-932.md", "queue.md.", "queue.md`"].map(
-    (file) => {
+it.each(["", ".", "`", ">", "**", "#L12", ":12"])(
+  "retains the shared queue filename before %j without leaking local paths",
+  (suffix) => {
+    const examples = ["queue.md", "CHO-932.md"].map((file) => {
       const outcome = {
         said: [],
         calls: [],
@@ -165,7 +166,7 @@ it("retains the shared queue filename without leaking local paths", () => {
             {
               id: "worker",
               looks: [],
-              message: "Update file:///private/folder/" + file,
+              message: "Update file:///private/folder/" + file + suffix,
             },
           ],
         },
@@ -178,21 +179,14 @@ it("retains the shared queue filename without leaking local paths", () => {
         outcome,
         checks,
       })
-    },
-  )
-  expect(examples.map((e) => e?.text)).toEqual([
-    "Update [link]/queue.md",
-    "Update [link]",
-    "Update [link]/queue.md",
-    "Update [link]/queue.md",
-  ])
-  expect(examples.map((e) => e?.scripted.delegates)).toEqual([
-    true,
-    false,
-    true,
-    true,
-  ])
-})
+    })
+    expect(examples.map((e) => e?.text)).toEqual([
+      "Update [link]/queue.md",
+      "Update [link]",
+    ])
+    expect(examples.map((e) => e?.scripted.delegates)).toEqual([true, false])
+  },
+)
 
 it("withholds parser diagnostics for corrupt private recordings", async () => {
   const ask = vi.fn(() => Promise.resolve(""))

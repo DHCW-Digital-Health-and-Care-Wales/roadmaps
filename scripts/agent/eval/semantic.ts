@@ -46,7 +46,7 @@ function example(
   scripted: Decisions,
 ): Example {
   text = text.replaceAll(/(?:t3-thread|file):\/\/[^\s)]*/g, (link) =>
-    link.startsWith("file:") && /\/queue\.md(?:[.,:;!?`'"]*)$/.test(link)
+    link.startsWith("file:") && /\/queue\.md\b/.test(link)
       ? "[link]/queue.md"
       : "[link]",
   )

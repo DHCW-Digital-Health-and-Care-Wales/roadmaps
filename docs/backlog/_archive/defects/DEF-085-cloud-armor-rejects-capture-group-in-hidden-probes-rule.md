@@ -90,20 +90,25 @@ and fails if any `.matches(...)` expression contains an RE2 capture group.
   This keeps exact decoded-path prefix semantics (`^/(health|ready)` and the two `startsWith`
   checks match the same set of strings, including `/health%0A` and `/ready%0A`) without using
   a regular expression or capture group.
-- Added a `lifecycle { precondition }` directly on `google_compute_security_policy.this` in
-  `infra/modules/edge/security-policies.tf` that inspects every rule expression in `each.value`
-  (`local.hidden_probes`, `local.virtual_patches` and `local.throttles`) during both
-  `terraform plan` and `terraform test` and refuses any RE2 capture group (`(...)`,
-  `(?P<name>...)` or `(?<name>...)`) inside `.matches(...)` across raw and non-raw CEL
-  string literals, while allowing non-capturing groups, character classes and escaped literal
-  parentheses.
+- Departure from D1's test-file location: added a `lifecycle { precondition }` directly on
+  `google_compute_security_policy.this` in `infra/modules/edge/security-policies.tf` instead
+  of a test-only assertion in `edge.tftest.hcl`, so every rule expression in `each.value`
+  (`local.hidden_probes`, operator-supplied `local.virtual_patches` and `local.throttles`)
+  is checked during both `terraform plan` and `terraform test` without duplication. The
+  precondition extracts single- and double-quoted raw and non-raw `.matches(...)` string
+  literals and evaluates `can(tostring(regex("|${pattern}", "")))` through Terraform's own
+  RE2 engine, refusing RE2 capture groups (`(...)`, `(?P<name>...)` and `(?<name>...)`)
+  while natively accepting non-capturing groups, `\Q…\E` quoted literals, POSIX character
+  classes and escaped literal parentheses (exotic forms such as triple-quoted literals or
+  hex-escaped parentheses remain guarded by Google Cloud's apply-time validation).
 - Updated `each_policy_refuses_the_probes_then_limits_then_denies` in
   `infra/modules/edge/tests/edge.tftest.hcl` to assert the exact `startsWith` expression on
   both `editor` and `public-read`, and added `virtual_patches` test runs proving the
-  precondition refuses `([0-9]?)` and `(?<route>foo|bar)` (with space before `(`) while
-  accepting non-capturing and escaped-parenthesis forms. Verified the precondition and the
-  updated rule-order assertion both fail red against the unpatched `c418b879b` expression
-  and pass green after the fix.
+  precondition refuses capture groups across all four literal forms (including `([0-9]?)`,
+  `(?<route>foo|bar)` with space before `(` and `\Q[\E(foo|bar)\Q]\E`) while accepting
+  non-capturing groups, `\Qfoo(bar)\E`, POSIX classes with `(` and escaped-parenthesis
+  forms. Verified the precondition and the updated rule-order assertion both fail red
+  against the unpatched `c418b879b` expression and pass green after the fix.
 - Added a one-sentence reminder against RE2 capture groups in `.matches()` to the
   emergency-rule procedure in `docs/operations/google-cloud-hosting.md` and recorded
   `DEF-085` as a hard dependency of `STY-258` (and in `EPC-023`'s sequencing).

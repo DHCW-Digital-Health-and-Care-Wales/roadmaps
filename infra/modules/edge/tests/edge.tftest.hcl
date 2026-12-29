@@ -122,6 +122,36 @@ run "a_virtual_patch_with_a_named_capture_group_is_refused" {
   expect_failures = [google_compute_security_policy.this]
 }
 
+run "a_virtual_patch_with_a_raw_or_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(r'^/items\\Q[\\E(foo|bar)\\Q]\\E')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_double_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(\"^/(foo|bar)\")", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_raw_double_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(R\"^/(foo|bar)\")", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
 run "a_virtual_patch_with_non_capturing_and_literal_parentheses_is_accepted" {
   command = plan
 
@@ -129,6 +159,10 @@ run "a_virtual_patch_with_non_capturing_and_literal_parentheses_is_accepted" {
     virtual_patches = [
       { expression = "request.path.matches(r'^/(?:a|b)\\(c\\)[(]')", preview = true },
       { expression = "request.path.matches('a\\\\(b')", preview = true },
+      { expression = "request.path.matches(r'^/\\Qfoo(bar)\\E')", preview = true },
+      { expression = "request.path.matches('^/[[:alnum:]()]+')", preview = true },
+      { expression = "request.path.matches('^/[[:space:](]select')", preview = true },
+      { expression = "request.path.matches('(?i:(?:sub\\.)?test\\.example\\.com)')", preview = true },
     ]
   }
 }

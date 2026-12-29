@@ -114,10 +114,11 @@ resource "google_compute_security_policy" "this" {
 
   lifecycle {
     precondition {
-      # Cloud Armor rejects RE2 capture groups in .matches(). Extract raw (r'…'/r"…") and
-      # non-raw ('…'/"…") literals, unescape \\ in non-raw CEL strings, then replace escapes
-      # and character classes with "x" so literal "(" is ignored without turning ([0-9]?)
-      # into (?).
+      # Cloud Armor rejects RE2 capture groups in .matches(). Extract single- or
+      # double-quoted raw (r'…'/r"…") and non-raw ('…'/"…") literals, unescape \\ in
+      # non-raw literals, and let Terraform's own RE2 engine judge: regex("|<p>", "")
+      # returns a string only when <p> is valid RE2 with zero capture groups (lists/maps
+      # otherwise), handling \Q...\E and POSIX classes like [[:alnum:]()]+ natively.
       condition = alltrue(flatten([
         for rule in each.value : [
           for pattern in concat(
@@ -125,7 +126,7 @@ resource "google_compute_security_policy" "this" {
             [for m in regexall("\\.matches\\s*\\(\\s*[rR]\"([^\"]*)\"", rule.expression) : m[0]],
             [for m in regexall("\\.matches\\s*\\(\\s*'((?:[^'\\\\]|\\\\.)*)'", rule.expression) : replace(m[0], "\\\\", "\\")],
             [for m in regexall("\\.matches\\s*\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", rule.expression) : replace(m[0], "\\\\", "\\")],
-          ) : !can(regex("\\((?:[^?]|\\?P?<|$)", replace(pattern, "/\\\\.|\\[\\^?\\]?(?:[^\\]\\\\]|\\\\.)*\\]/", "x")))
+          ) : can(tostring(regex("|${pattern}", "")))
         ] if rule.expression != null
       ]))
       error_message = "Cloud Armor rejects RE2 capture groups in .matches(); use startsWith/contains or non-capturing (?:...) (DEF-085)."

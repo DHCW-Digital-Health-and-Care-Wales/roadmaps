@@ -1,17 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query"
 
-import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
 
 import { usePublishRoadmapChanges } from "../hooks/use-publish-roadmap-changes"
 import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
 import { countChanges } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
-import {
-  type PinnedDraftPublish,
-  publishAction,
-  type PublishNotice,
-} from "./pending-changes-store"
+import { publishAction, type PublishNotice } from "./pending-changes-store"
 import { runSheetsPublish } from "./sheets-publish"
 import {
   type ControllerSaveResult,
@@ -20,40 +16,22 @@ import {
 } from "./use-controller-save"
 import { useScratchSyncController } from "./use-scratch-sync"
 
-/** Returns the pinned target when `status` holds an unpublished latest snapshot. */
-function unpublishedDraftPin(
-  status: RoadmapDraftStatus | undefined,
-): PinnedDraftPublish | undefined {
-  if (
-    status === undefined ||
-    status.publication?.snapshotId === status.latestSnapshotId
-  ) {
-    return undefined
-  }
-  return {
-    snapshotId: status.latestSnapshotId,
-    expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
-  }
-}
-
-/**
- * Builds the `2C2` post-save notice for an API-mode Save to shared draft (STY-187 D8, D9):
- * pins `{ snapshotId, expectedPublishedSnapshotId }` from the `POST …/save` response only
- * when `replayed === false` (failing closed when omitted) and the saved version is not
- * already the active publication.
- */
+/** Pin the original response's save, even on convergence. A replay may name a later save. */
 function draftSavedNotice(
   savedRoadmap?: Roadmap,
   replayed?: boolean,
 ): PublishNotice {
-  const pinnedPublish =
-    replayed === false
-      ? unpublishedDraftPin(savedRoadmap?.draftStatus)
+  const status = savedRoadmap?.draftStatus
+  const savedSnapshotId =
+    replayed === false &&
+    status &&
+    status.latestSnapshotId !== status.publication?.snapshotId
+      ? status.latestSnapshotId
       : undefined
   return {
     action: "draft",
     kind: "published",
-    ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
+    ...(savedSnapshotId !== undefined ? { savedSnapshotId } : {}),
   }
 }
 
@@ -72,13 +50,7 @@ function savedNotice(
     : draftSavedNotice(savedRoadmap, replayed)
 }
 
-/**
- * Builds the notice when an uncertain earlier save had already consumed the scratch.
- * If the lead explicitly asked for `Save and publish` while only an earlier `save-draft`
- * landed, never silently publish an unwitnessed snapshot — explicitly warn that nothing
- * was published yet (`saved-not-published`) and pin `Publish now…` to the freshly read
- * shared draft so the lead can confirm publication through `PublishSnapshotDialog` (STY-217).
- */
+/** Recovery can confirm that edits landed, but cannot identify the original save. */
 function alreadySavedNotice(
   requestedMode: SaveScratchMode,
   earlierMode: SaveScratchMode,
@@ -87,15 +59,10 @@ function alreadySavedNotice(
   if (earlierMode === "save-and-publish") return savedAndPublishedNotice()
   if (requestedMode !== "save-and-publish") return draftSavedNotice()
   const status = freshRoadmap?.draftStatus
-  const pinnedPublish = unpublishedDraftPin(status)
-  if (status !== undefined && pinnedPublish === undefined) {
+  if (status && status.latestSnapshotId === status.publication?.snapshotId) {
     return draftSavedNotice()
   }
-  return {
-    action: "draft",
-    kind: "saved-not-published",
-    ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
-  }
+  return { action: "draft", kind: "saved-not-published" }
 }
 
 function mapControllerSaveResult(

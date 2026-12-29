@@ -1123,8 +1123,10 @@ export const en = {
       viewPublished: "View published version",
       /** Draft header (`3A2`) link comparing the published version with the latest draft (STY-278 S11). */
       seeChanges: "See what's changed",
-      /** Draft header (`3A2`) action opening the latest saved snapshot for publication review (STY-218 D2). */
-      publishLatest: "Publish latest",
+      reviewDraft: "Review draft",
+      publishAfterReview: "You can publish after reviewing the changes.",
+      privateExcluded:
+        "Your private edits won't be included when you review or publish the shared draft.",
     },
     /**
      * Read-only saved roadmap snapshot view, shareable links and recovery states
@@ -2475,6 +2477,8 @@ export const en = {
             "Already saved to shared draft — not published",
           savedNotPublishedBody:
             "An earlier save had already added your edits to the shared draft, so nothing was published.",
+          forbidden:
+            "You can't publish this roadmap. Ask an admin if you need permission to publish.",
           failed: "Couldn't save and publish your changes",
           snapshotUnreadable:
             "This roadmap couldn't be read for publishing. Refresh the page and try again.",
@@ -2490,26 +2494,6 @@ export const en = {
           "Colleagues can review these changes. This roadmap isn't published yet.",
         alreadyPublished:
           "The shared draft matches the version on the public site.",
-        publishNow: "Publish now…",
-      },
-    },
-    /** API-mode standalone publishing of a saved shared-draft version (STY-187 S6, D8–D9). */
-    publishSnapshot: {
-      coLeadDisclosure:
-        "This publishes the shared draft at this saved version, including any changes co-leads merged or saved to it.",
-      draftMovedAhead:
-        "A newer version of the shared draft has been saved since then. Confirming publishes that saved version, not the newer shared draft.",
-      privateEditsWarning_one:
-        "Your {{count, number}} private edit stays private and won't be included in this publication.",
-      privateEditsWarning_other:
-        "Your {{count, number}} private edits stay private and won't be included in this publication.",
-      notice: {
-        changed:
-          "Someone else changed what's published for <title />. Nothing was published. The page has been refreshed.",
-        snapshotUnreadable:
-          "This saved version of <title /> couldn't be read for publishing. Refresh the page and try again.",
-        forbidden:
-          "You can't publish this roadmap. Ask an admin if you need permission to publish.",
       },
     },
     /** Strings shared across API-mode publication and unpublish confirmation and recovery (STY-218 D3, D5, D7). */

@@ -9,7 +9,6 @@ export interface RefreshButtonProps {
   /** A read is in flight: the button is busy and spins. */
   fetching: boolean
   onRefresh: () => void
-  className?: string | undefined
 }
 
 /**
@@ -17,11 +16,7 @@ export interface RefreshButtonProps {
  * After the session has expired it asks to reconnect first, then reads (STY-057). On a
  * phone, below 640px, it is a square icon button, still named "Refresh" (STY-058).
  */
-export function RefreshButton({
-  fetching,
-  onRefresh,
-  className,
-}: RefreshButtonProps) {
+export function RefreshButton({ fetching, onRefresh }: RefreshButtonProps) {
   const { t } = useTranslation()
   const refresh = useSessionAction(onRefresh)
   return (
@@ -30,7 +25,6 @@ export function RefreshButton({
       iconBelow="sm"
       disabled={fetching}
       focusableWhenDisabled
-      className={className}
       aria-busy={fetching}
       onClick={(event) => {
         refresh(event.currentTarget)

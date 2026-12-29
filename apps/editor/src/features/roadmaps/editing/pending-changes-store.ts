@@ -47,22 +47,7 @@ export function editAction(
   return draftMode ? "draft" : publishAction(roadmap)
 }
 
-/**
- * Confirmed saved snapshot pinned by `POST …/save` for post-save `Publish now…` (`2C2`,
- * STY-187 D8, D9): `expectedPublishedSnapshotId` stays frozen from the save response so
- * a co-lead publish in the meantime still trips `409 roadmap.publication_conflict`.
- */
-export interface PinnedDraftPublish {
-  readonly snapshotId: string
-  readonly expectedPublishedSnapshotId: string | null
-}
-
-/**
- * Whether `notice` is a draft-save outcome (`2C2` confirmation or `not-published`
- * incomplete-publication warning) that carries a draft-scoped `Publish now…` lifecycle
- * (cleared on a new user edit, controller reset, or once its pinned snapshot publishes;
- * STY-187 D9, STY-217).
- */
+/** Clear the confirmation and incomplete-publication warning on edit, reset or leave. */
 function isDraftSavedNotice(
   notice: PublishNotice | undefined,
 ): notice is
@@ -76,13 +61,6 @@ function isDraftSavedNotice(
   )
 }
 
-/** Returns the pinned publish target of a draft-save notice (`2C2` or `saved-not-published`), or `undefined`. */
-export function pinnedDraftPublish(
-  notice: PublishNotice | undefined,
-): PinnedDraftPublish | undefined {
-  return isDraftSavedNotice(notice) ? notice.pinnedPublish : undefined
-}
-
 /**
  * What the last publish or draft save of a roadmap came to, as its page says it.
  * Note: `kind: "published"` means the write succeeded — published, saved, or saved to
@@ -91,18 +69,13 @@ export function pinnedDraftPublish(
 export type PublishNotice = { action: PublishAction } & (
   | {
       kind: "published"
-      readonly pinnedPublish?: PinnedDraftPublish | undefined
+      /** Exact unpublished save from a confirmed, non-replayed response. */
+      readonly savedSnapshotId?: string | undefined
       /** True for API-mode atomic `POST …/save-and-publish` (`2B4`, STY-217). */
       readonly savedAndPublished?: true | undefined
     }
-  /**
-   * An earlier draft save had already landed when `Save and publish` ran, so nothing was
-   * published yet (`Publish now…` offers guarded confirmation when pinned, STY-217).
-   */
-  | {
-      kind: "saved-not-published"
-      readonly pinnedPublish?: PinnedDraftPublish | undefined
-    }
+  /** A previous save consumed the edits before the combined action could publish them. */
+  | { kind: "saved-not-published" }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,
    * those still to decide in the review), or edited items are gone (`removed`, as
@@ -367,7 +340,7 @@ export function createPendingChangesStore(
       if (!isDraftSavedNotice(current)) return
       if (
         snapshotId !== undefined &&
-        current.pinnedPublish?.snapshotId !== snapshotId
+        (current.kind !== "published" || current.savedSnapshotId !== snapshotId)
       ) {
         return
       }

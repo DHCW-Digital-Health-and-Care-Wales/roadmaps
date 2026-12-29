@@ -60,7 +60,7 @@ async function signInOn(
   ).toBeVisible()
 }
 
-/** The page as one who may only read it: Refresh alone, `cue` and no change. */
+/** The page as one who may only read it: Refresh, History, `cue` and no change. */
 async function expectReadOnly(page: Page, cue: string) {
   await expect(main(page).getByText(cue)).toBeVisible()
   await expect(
@@ -68,6 +68,12 @@ async function expectReadOnly(page: Page, cue: string) {
   ).toBeVisible()
   await expect(
     main(page).getByRole("button", { name: "More", exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    main(page).getByRole("button", { name: "History", exact: true }),
+  ).toBeVisible()
+  await expect(
+    main(page).getByRole("link", { name: /^Review (draft|changes)$/ }),
   ).toHaveCount(0)
   await expect(main(page).getByRole("button", { name: CHANGES })).toHaveCount(0)
 }
@@ -166,9 +172,9 @@ test("an Admin may change and publish a roadmap they don't lead (S4)", async ({
       "Assigned leads: Lowri Williams",
     ),
   )
-  // Not published: Publish roadmap is in its notice.
+  // Not published: Review draft is in its notice.
   await expect(
-    main(page).getByRole("button", { name: "Publish roadmap" }),
+    main(page).getByRole("link", { name: "Review draft" }),
   ).toBeVisible()
 })
 
@@ -196,7 +202,7 @@ test("a Product Lead may change and publish the roadmaps they lead, and only rea
     ),
   )
   await expect(
-    main(page).getByRole("button", { name: "Publish roadmap" }),
+    main(page).getByRole("link", { name: "Review draft" }),
   ).toBeVisible()
 
   await open(page, "welsh-nursing-care-record", "Welsh Nursing Care Record")

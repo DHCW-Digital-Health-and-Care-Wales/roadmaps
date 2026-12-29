@@ -1119,7 +1119,10 @@ export const cy = {
         "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
       viewPublished: "Gweld y fersiwn a gyhoeddwyd",
       seeChanges: "Gweld beth sydd wedi newid",
-      publishLatest: "Cyhoeddi'r diweddaraf",
+      reviewDraft: "Adolygu'r drafft",
+      publishAfterReview: "Gallwch gyhoeddi ar ôl adolygu'r newidiadau.",
+      privateExcluded:
+        "Fydd eich golygiadau preifat ddim yn cael eu cynnwys pan fyddwch chi'n adolygu neu'n cyhoeddi'r drafft a rennir.",
     },
     snapshots: {
       dateTime: "{{date}}, {{time}}",
@@ -2337,6 +2340,8 @@ export const cy = {
             "Wedi'i gadw i'r drafft a rennir eisoes — heb ei gyhoeddi",
           savedNotPublishedBody:
             "Roedd cadwad cynharach eisoes wedi ychwanegu eich golygiadau at y drafft a rennir, felly chafodd dim byd ei gyhoeddi.",
+          forbidden:
+            "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
           failed: "Doedd dim modd cadw a chyhoeddi eich newidiadau",
           snapshotUnreadable:
             "Doedd dim modd darllen y map trywydd hwn i'w gyhoeddi. Adnewyddwch y dudalen a rhowch gynnig arall arni.",
@@ -2352,33 +2357,6 @@ export const cy = {
           "Gall cydweithwyr adolygu'r newidiadau hyn. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi eto.",
         alreadyPublished:
           "Mae'r drafft a rennir yn cyfateb i'r fersiwn ar y wefan gyhoeddus.",
-        publishNow: "Cyhoeddi nawr…",
-      },
-    },
-    publishSnapshot: {
-      coLeadDisclosure:
-        "Mae hyn yn cyhoeddi'r drafft a rennir ar y fersiwn hwn a gadwyd, gan gynnwys unrhyw newidiadau y mae cyd-arweinwyr wedi'u huno neu eu cadw iddo.",
-      draftMovedAhead:
-        "Cafodd fersiwn mwy diweddar o'r drafft a rennir ei chadw ers hynny. Mae cadarnhau yn cyhoeddi'r fersiwn honno a gadwyd, nid y drafft a rennir mwy diweddar.",
-      privateEditsWarning_zero:
-        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      privateEditsWarning_one:
-        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fydd yn cael ei gynnwys yn y cyhoeddiad hwn.",
-      privateEditsWarning_two:
-        "Bydd eich {{count, number}} olygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      privateEditsWarning_few:
-        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      privateEditsWarning_many:
-        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      privateEditsWarning_other:
-        "Bydd eich {{count, number}} o olygiadau preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      notice: {
-        changed:
-          "Mae rhywun arall wedi newid yr hyn sydd wedi'i gyhoeddi ar gyfer <title />. Chafodd dim byd ei gyhoeddi. Mae'r dudalen wedi'i hadnewyddu.",
-        snapshotUnreadable:
-          "Doedd dim modd darllen y fersiwn hon o <title /> a gadwyd i'w chyhoeddi. Adnewyddwch y dudalen a rhowch gynnig arall arni.",
-        forbidden:
-          "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
       },
     },
     publication: {

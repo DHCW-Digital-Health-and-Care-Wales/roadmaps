@@ -11,7 +11,7 @@ export interface StatusStripProps {
   tone: keyof typeof TONE_CLASSES
   icon: ReactNode
   title: string
-  note: string
+  note: ReactNode
   action?: ReactNode
 }
 

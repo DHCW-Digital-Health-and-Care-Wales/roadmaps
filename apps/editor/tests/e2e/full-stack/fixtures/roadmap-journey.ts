@@ -146,49 +146,40 @@ export async function saveAndPublish(
   return status
 }
 
-function publishedNoticeText(title: string): string {
-  return `${title} is published. The public site shows it after its next update.`
-}
-
 async function expectStatusNotice(page: Page, text: string): Promise<void> {
   await expect(
     main(page).getByRole("status").filter({ hasText: text }),
   ).toBeVisible()
 }
 
-async function confirmSnapshotPublish(
+/** Publish from the confirmed save, following its exact review link. */
+export async function publishSavedChanges(
   page: Page,
-  title: string,
-  expectedNotice = publishedNoticeText(title),
+  notice: Locator,
 ): Promise<void> {
-  const dialog = page.getByRole("alertdialog", { name: `Publish ${title}?` })
-  await dialog.getByRole("button", { name: "Publish roadmap" }).click()
-  await expect(dialog).toBeHidden()
-  await expectStatusNotice(page, expectedNotice)
+  await notice.getByRole("link", { name: "Review changes" }).click()
+  await main(page)
+    .getByRole("button", { name: "Publish this draft…" })
+    .first()
+    .click()
+  const dialog = page.getByRole("dialog", { name: "Publish this draft?" })
+  await dialog.getByRole("button", { name: "Publish draft" }).click()
+  await expect(
+    main(page).getByText(/Published the version saved on/),
+  ).toBeVisible()
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused()
 }
 
-/**
- * Publishes the just-saved version via `2C2`'s `Publish now…` action and confirms the
- * standalone snapshot publish dialog (STY-187 S6).
- */
-export async function publishNow(
+/** Review and publish the full draft from the header or the save notice. */
+export async function publishRoadmap(
   page: Page,
-  postSaveNotice: Locator,
   title: string,
-  expectedNotice?: string,
+  notice?: Locator,
 ): Promise<void> {
-  await postSaveNotice.getByRole("button", { name: "Publish now…" }).click()
-  await confirmSnapshotPublish(page, title, expectedNotice)
-}
-
-/**
- * Publishes an unpublished API-mode roadmap through Pass 2 review (`STY-218` D2):
- * **Publish roadmap** -> latest saved snapshot page -> **Publish this version** ->
- * confirm **Publish version** -> **Back to shared draft**.
- */
-export async function publishRoadmap(page: Page, title: string): Promise<void> {
-  await backToTop(page)
-  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
+  if (!notice) await backToTop(page)
+  const entry = notice ?? main(page).locator("[data-slot=sticky-header]")
+  await entry.getByRole("link", { name: "Review draft" }).click()
   await main(page)
     .getByRole("button", { name: /^Publish this version/ })
     .click()

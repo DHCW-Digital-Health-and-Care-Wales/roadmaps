@@ -804,7 +804,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     })
   })
 
-  it("preserves private edits, save note, date choice, scroll position and return focus across draft -> View published version -> Back to shared draft while clearing 2C2 Publish now… and isolating caches (STY-229 S8)", async () => {
+  it("preserves private edits, save note, date choice, scroll position and return focus across draft -> View published version -> Back to shared draft while clearing the save notice and isolating caches (STY-229 S8)", async () => {
     const user = userEvent.setup()
     const scrollToSpy = vi
       .spyOn(window, "scrollTo")
@@ -835,7 +835,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       scratchDouble.reads[0]?.control.resolve({ status: "absent" })
     })
 
-    // First make an edit and save to draft so 2C2 `Publish now…` is visible, then make a
+    // First make an edit and save to draft so the save notice is visible, then make a
     // second edit and type a save note + tick Mark as updated today before cancelling.
     await user.click(main().getByRole("button", { name: /Edit / }))
     const editDialog = await screen.findByRole("dialog")
@@ -876,10 +876,10 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       scratchDouble.draftSaves[0]?.control.resolve(saved(ROADMAP))
     })
     expect(
-      await (await findMain()).findByRole("button", { name: "Publish now…" }),
+      await (await findMain()).findByText("Saved to shared draft"),
     ).toBeInTheDocument()
 
-    // Leaving the draft for a snapshot clears 2C2 Publish now… even without a new edit (STY-229 D1).
+    // Leaving the draft for a snapshot clears the save notice even without a new edit (STY-229 D1).
     await user.click(
       main().getByRole("link", { name: "View published version" }),
     )
@@ -890,7 +890,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     ).findByRole("link", {
       name: "View published version",
     })
-    expect(main().queryByRole("button", { name: "Publish now…" })).toBeNull()
+    expect(main().queryByText("Saved to shared draft")).toBeNull()
     // Returning to the draft queues a background scratch refresh; settle it before the next edit.
     await waitFor(() => {
       expect(scratchDouble.reads).toHaveLength(2)

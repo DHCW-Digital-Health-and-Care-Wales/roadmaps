@@ -457,20 +457,6 @@ describe("UI phase predicates (STY-186)", () => {
       "destructive",
     ],
     [
-      "API-mode snapshot publish failure uses destructive tone",
-      { phase: "synced", draftMode: true, publishSnapshotKind: "failed" },
-      "destructive",
-    ],
-    [
-      "API-mode snapshot unreadable uses destructive tone",
-      {
-        phase: "synced",
-        draftMode: true,
-        publishSnapshotKind: "snapshot-unreadable",
-      },
-      "destructive",
-    ],
-    [
       "API-mode co-lead conflict refusal (2B3) uses warning tone",
       { phase: "synced", draftMode: true, outcomeKind: "refused" },
       "warning",
@@ -489,11 +475,6 @@ describe("UI phase predicates (STY-186)", () => {
       "API-mode incomplete-publication recovery notice uses warning tone",
       { phase: "synced", draftMode: true, outcomeKind: "saved-not-published" },
       "warning",
-    ],
-    [
-      "API-mode publication conflict info notice keeps info tone",
-      { phase: "synced", draftMode: true, publishSnapshotKind: "changed" },
-      "info",
     ],
   ] as const)("roadmapFootTone: %s", (_label, input, expected) => {
     expect(roadmapFootTone(input)).toBe(expected)

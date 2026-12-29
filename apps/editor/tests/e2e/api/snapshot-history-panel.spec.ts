@@ -223,3 +223,46 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
     reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
   ).not.toBeFocused()
 })
+
+for (const width of [375, 1280]) {
+  test(`returning from a version at ${String(width)}px keeps sticky History in view (STY-294 S2)`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn()
+    api.draftAhead("nhs-wales-app")
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+    const main = page.getByRole("main")
+    const history = main.getByRole("button", { name: "History", exact: true })
+    const header = main.locator('[data-slot="sticky-header"]')
+    const now = main.getByRole("heading", { name: "Now", exact: true })
+    await expect(now).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    // Just past the desktop header, the taller phone header would still be in flow.
+    const offset = await header.evaluate((element) => {
+      window.scrollTo(0, element.getBoundingClientRect().bottom + 6)
+      return window.scrollY
+    })
+    await expect(header).toHaveAttribute("data-stuck", "true")
+    await history.click()
+    await page
+      .getByRole("dialog", { name: "Version history" })
+      .getByRole("link")
+      .first()
+      .click()
+    const back = main.getByRole("link", { name: "Back to shared draft" })
+    await expect(back).toBeVisible()
+    await page.setViewportSize({ width, height: 600 })
+    await back.click()
+
+    await expect(now).toBeVisible()
+    await expect(history).toBeFocused()
+    await expect(history).toBeInViewport({ ratio: 1 })
+    if (width === 1280) {
+      await expect(header).toHaveAttribute("data-stuck", "true")
+      expect(await page.evaluate(() => window.scrollY)).toBe(offset)
+    }
+  })
+}

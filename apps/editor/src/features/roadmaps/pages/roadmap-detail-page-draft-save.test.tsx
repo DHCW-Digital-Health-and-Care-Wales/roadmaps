@@ -372,7 +372,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     const notice = await findSavedNotice()
     expect(notice).toHaveTextContent("Saved to shared draft")
     expect(
-      within(notice).getByRole("button", { name: "Publish now…" }),
+      within(notice).getByRole("link", { name: "Review changes" }),
     ).toBeVisible()
     expect(document.body.textContent).not.toMatch(/\bscratch\b/i)
 
@@ -383,9 +383,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       "Book GP appointments quickly",
       "0190f1c2-0000-7000-8000-0000000000b4",
     )
-    expect(
-      main().queryByRole("button", { name: "Publish now…" }),
-    ).not.toBeInTheDocument()
+    expect(main().queryByText("Saved to shared draft")).not.toBeInTheDocument()
 
     await user.click(
       main().getByRole("button", { name: "Save to shared draft" }),
@@ -403,7 +401,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).not.toBeChecked()
   })
 
-  it("omits Publish now… without canPublish (S6, D9)", async () => {
+  it("omits Review changes without canPublish (S6, D9)", async () => {
     const user = userEvent.setup()
     const nonPublisher: Roadmap = { ...PUBLISHED_ROADMAP, canPublish: false }
     const { scratchDouble } = await openDraftRoadmap({ roadmap: nonPublisher })
@@ -440,122 +438,90 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     const notice = await findSavedNotice()
     expect(notice).toHaveTextContent("Saved to shared draft")
     expect(
-      within(notice).queryByRole("button", { name: "Publish now…" }),
+      within(notice).queryByRole("link", { name: "Review changes" }),
     ).not.toBeInTheDocument()
   })
 
-  it("opens PublishSnapshotDialog from 2C2 Publish now…, discloses co-lead changes and moved-ahead draft, and handles 409 publication conflict (S6, D8, D9)", async () => {
-    const user = userEvent.setup()
-    const { scratchDouble, queryClient } = await openDraftRoadmap()
+  it.each([
+    {
+      roadmap: PUBLISHED_ROADMAP,
+      label: "Review changes",
+      path: (id: string) => `/compare/${id}/${SNAP_PUBLISHED}`,
+    },
+    {
+      roadmap: UNPUBLISHED_ROADMAP,
+      label: "Review draft",
+      path: (id: string) => `/snapshots/${id}`,
+    },
+  ])(
+    "keeps $label on the confirmed save after a newer save and returns to the heading (STY-294 S4, S5)",
+    async ({ roadmap, label, path }) => {
+      const user = userEvent.setup()
+      const { scratchDouble, queryClient } = await openDraftRoadmap({ roadmap })
 
-    await editItemTitleAndSync(user, scratchDouble, "Saved draft v2")
-    await user.click(
-      main().getByRole("button", { name: "Save to shared draft" }),
-    )
-    const saveDialog = await screen.findByRole("dialog", {
-      name: "Save to shared draft?",
-    })
-    await user.click(
-      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
-    )
-    await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(1)
-    })
-    const savedV2: Roadmap = {
-      ...PUBLISHED_ROADMAP,
-      draftStatus: {
-        latestSnapshotId: SNAP_SAVED,
-        publication: {
-          snapshotId: SNAP_PUBLISHED,
-          publishedAt: "2026-12-10T09:00:00Z",
-        },
-        hasUnpublishedChanges: true,
-      },
-    }
-    act(() => {
-      scratchDouble.draftSaves[0]?.control.resolve(saved(savedV2))
-    })
-
-    const postSave = await findSavedNotice()
-    const publishNowButton = within(postSave).getByRole("button", {
-      name: "Publish now…",
-    })
-
-    // Co-lead saves SNAP_NEWER in the background before the user clicks Publish now…
-    act(() => {
-      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
-        {
-          ...savedV2,
-          draftStatus: {
-            latestSnapshotId: SNAP_NEWER,
-            publication: {
-              snapshotId: SNAP_PUBLISHED,
-              publishedAt: "2026-12-10T09:00:00Z",
-            },
-            hasUnpublishedChanges: true,
-          },
-        },
-      ])
-    })
-
-    await user.click(publishNowButton)
-    const publishDialog = await screen.findByRole("alertdialog", {
-      name: "Publish NHS Wales App?",
-    })
-    expect(publishDialog).toHaveTextContent(
-      "This publishes the shared draft at this saved version, including any changes co-leads merged or saved to it.",
-    )
-    expect(publishDialog).toHaveTextContent(
-      "A newer version of the shared draft has been saved since then. Confirming publishes that saved version, not the newer shared draft.",
-    )
-    // Never offers Mark as updated today or a save note.
-    expect(
-      within(publishDialog).queryByRole("checkbox", {
-        name: "Mark as updated today",
-      }),
-    ).not.toBeInTheDocument()
-    expect(
-      within(publishDialog).queryByLabelText(/Note for version history/i),
-    ).not.toBeInTheDocument()
-
-    await user.click(
-      within(publishDialog).getByRole("button", { name: "Publish roadmap" }),
-    )
-    await waitFor(() => {
-      expect(scratchDouble.publishSnapshots).toHaveLength(1)
-    })
-    expect(scratchDouble.publishSnapshots[0]?.input).toEqual({
-      snapshotId: SNAP_SAVED,
-      expectedPublishedSnapshotId: SNAP_PUBLISHED,
-    })
-
-    act(() => {
-      scratchDouble.publishSnapshots[0]?.control.resolve({
-        status: "changed",
-        roadmap: {
-          ...savedV2,
-          draftStatus: {
-            latestSnapshotId: SNAP_NEWER,
-            publication: {
-              snapshotId: SNAP_NEWER,
-              publishedAt: "2026-12-18T11:00:00Z",
-            },
-            hasUnpublishedChanges: false,
-          },
+      await editItemTitleAndSync(user, scratchDouble, "Saved draft v2")
+      await user.click(
+        main().getByRole("button", { name: "Save to shared draft" }),
+      )
+      const saveDialog = await screen.findByRole("dialog", {
+        name: "Save to shared draft?",
+      })
+      await user.click(
+        within(saveDialog).getByRole("button", {
+          name: "Save to shared draft",
+        }),
+      )
+      await waitFor(() => {
+        expect(scratchDouble.draftSaves).toHaveLength(1)
+      })
+      const withLatest = (id: string): Roadmap => ({
+        ...roadmap,
+        draftStatus: {
+          latestSnapshotId: id,
+          publication: roadmap.draftStatus?.publication ?? null,
+          hasUnpublishedChanges: true,
         },
       })
-    })
+      act(() => {
+        scratchDouble.draftSaves[0]?.control.resolve(
+          saved(withLatest(SNAP_SAVED)),
+        )
+      })
 
-    await waitFor(() => {
-      expect(
-        main().getByText(
-          /Someone else changed what's published for NHS Wales App\. Nothing was published\. The page has been refreshed\./,
-        ),
-      ).toBeVisible()
-    })
-  })
+      const postSave = await findSavedNotice()
+      // A co-lead saves a newer version while this notice is still on screen.
+      act(() => {
+        queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+          withLatest(SNAP_NEWER),
+        ])
+      })
+      const header = screen
+        .getByRole("main")
+        .querySelector<HTMLElement>("[data-slot=sticky-header]")
+      if (!header) throw new Error("Missing roadmap header")
+      await waitFor(() => {
+        expect(
+          within(header).getByRole("link", { name: label }),
+        ).toHaveAttribute("href", expect.stringContaining(path(SNAP_NEWER)))
+      })
+      const link = within(postSave).getByRole("link", { name: label })
+      expect(link).toHaveAttribute(
+        "href",
+        expect.stringContaining(path(SNAP_SAVED)),
+      )
+      await user.click(link)
+      await user.click(
+        await main().findByRole("link", { name: "Back to shared draft" }),
+      )
+      await waitFor(() => {
+        expect(main().getByRole("heading", { level: 1 })).toHaveFocus()
+      })
+      expect(main().queryByText("Saved to shared draft")).toBeNull()
+      expect(scratchDouble.publishSnapshots).toHaveLength(0)
+    },
+  )
 
-  it("opens the latest saved snapshot page from Publish roadmap, warns about private edits in PublishVersionDialog, and returns to the draft with no publish intent (STY-218 D2, D4, D8)", async () => {
+  it("opens the latest saved snapshot page from Review draft, warns about private edits in PublishVersionDialog, and returns to the draft with no publish intent (STY-218 D2, D4, D8)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await openDraftRoadmap({
       roadmap: UNPUBLISHED_ROADMAP,
@@ -564,8 +530,8 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
 
     await editItemTitleAndSync(user, scratchDouble, "Unpublished private edit")
 
-    const publishTrigger = main().getByRole("button", {
-      name: "Publish roadmap",
+    const publishTrigger = main().getByRole("link", {
+      name: "Review draft",
     })
     await user.click(publishTrigger)
 
@@ -608,9 +574,9 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       }),
     ).toBeVisible()
 
-    // Returning via Back to shared draft restores focus to the Publish roadmap trigger (D2).
-    const nextPublishTrigger = main().getByRole("button", {
-      name: "Publish roadmap",
+    // Returning via Back to shared draft restores focus to the Review draft trigger (D2).
+    const nextPublishTrigger = main().getByRole("link", {
+      name: "Review draft",
     })
     await user.click(nextPublishTrigger)
     await (
@@ -618,9 +584,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).findByRole("button", { name: /^Publish this version/ })
     await user.click(main().getByRole("link", { name: "Back to shared draft" }))
     await waitFor(() => {
-      expect(
-        main().getByRole("button", { name: "Publish roadmap" }),
-      ).toHaveFocus()
+      expect(main().getByRole("link", { name: "Review draft" })).toHaveFocus()
     })
   })
 
@@ -670,7 +634,36 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(cyScratch.writes).toHaveLength(0)
   })
 
-  it("clears 2C2 Publish now… as soon as live cache shows the saved snapshot is already published (S6, D9)", async () => {
+  it("clears the recovered save warning when a co-lead publishes the draft", async () => {
+    const { heldState, queryClient } = await openDraftRoadmap({
+      roadmap: UNPUBLISHED_ROADMAP,
+    })
+    const warning = "Already saved to shared draft — not published"
+    act(() => {
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .showNotice(UNPUBLISHED_ROADMAP.id, {
+          action: "draft",
+          kind: "saved-not-published",
+        })
+    })
+    expect(await main().findByText(warning)).toBeVisible()
+
+    act(() => {
+      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+        {
+          ...UNPUBLISHED_ROADMAP,
+          published: true,
+          draftStatus: PUBLISHED_ROADMAP.draftStatus,
+        },
+      ])
+    })
+    await waitFor(() => {
+      expect(main().queryByText(warning)).not.toBeInTheDocument()
+    })
+  })
+
+  it("clears 2C2 Review changes as soon as live cache shows the saved snapshot is already published (S6, D9)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, queryClient } = await openDraftRoadmap()
 
@@ -705,8 +698,19 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
 
     const notice = await findSavedNotice()
     expect(
-      within(notice).getByRole("button", { name: "Publish now…" }),
+      within(notice).getByRole("link", { name: "Review changes" }),
     ).toBeVisible()
+
+    // Withdrawing permission also removes the shortcut from an open notice.
+    act(() => {
+      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+        { ...savedV2, canPublish: false },
+      ])
+    })
+    await waitFor(() => {
+      expect(within(notice).queryByRole("link")).toBeNull()
+    })
+    expect(notice).toBeVisible()
 
     // Live cache update showing SNAP_SAVED is now published clears 2C2 immediately.
     act(() => {
@@ -725,9 +729,6 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       ])
     })
     await waitFor(() => {
-      expect(
-        main().queryByRole("button", { name: "Publish now…" }),
-      ).not.toBeInTheDocument()
       expect(
         main().queryByText("Saved to shared draft"),
       ).not.toBeInTheDocument()
@@ -1051,15 +1052,15 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).not.toBeChecked()
   })
 
-  it("updates the 3A header status cue immediately across publish, save to shared draft, Publish now… and unpublish (STY-228 S2)", async () => {
+  it("updates the 3A header status cue immediately across publish, save to shared draft and unpublish (STY-228 S2)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, repository } = await openDraftRoadmap({
       roadmap: UNPUBLISHED_ROADMAP,
     })
 
-    // 1. Starts unpublished (3A4) with Publish roadmap button -> opens latest saved snapshot page.
+    // 1. Starts unpublished (3A4) with Review draft link -> opens latest saved snapshot page.
     expect(main().getByText("Not published")).toBeInTheDocument()
-    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
+    await user.click(main().getByRole("link", { name: "Review draft" }))
     const publishVersionBtn = await (
       await findMain()
     ).findByRole("button", { name: /^Publish this version/ })
@@ -1175,51 +1176,8 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       ),
     ).toBeInTheDocument()
 
-    // 3. Publish via 2C2 Publish now… -> immediately returns to 3A1 with new date.
-    const postSave = await findSavedNotice()
-    await user.click(
-      within(postSave).getByRole("button", { name: "Publish now…" }),
-    )
-    const publishNowDialog = await screen.findByRole("alertdialog", {
-      name: "Publish National Data Resource?",
-    })
-    await user.click(
-      within(publishNowDialog).getByRole("button", { name: "Publish roadmap" }),
-    )
-    await waitFor(() => {
-      expect(scratchDouble.publishSnapshots).toHaveLength(2)
-    })
-
-    const republishedV2: Roadmap = {
-      ...draftAheadV2,
-      draftStatus: {
-        latestSnapshotId: SNAP_SAVED,
-        publication: {
-          snapshotId: SNAP_SAVED,
-          publishedAt: "2026-12-14T12:00:00Z",
-        },
-        hasUnpublishedChanges: false,
-      },
-    }
-    repository.coLead((list) => {
-      Object.assign(list[0] ?? {}, republishedV2)
-    })
-    act(() => {
-      scratchDouble.publishSnapshots[1]?.control.resolve({
-        status: "published",
-        roadmap: republishedV2,
-        replayed: false,
-      })
-    })
-
-    await waitFor(() => {
-      expect(screen.getByRole("main")).toHaveTextContent(
-        "Published · 14 December 2026 · No unpublished draft changes.",
-      )
-    })
-    expect(main().queryByText("Unpublished draft changes")).toBeNull()
-
-    // 4. Unpublish via More -> API-mode 2B5 dialog -> immediately returns to 3A4 Not published.
+    // The draft can be taken off the public site from More even with changes awaiting review.
+    // 3. Unpublish via More -> API-mode 2B5 dialog -> immediately returns to 3A4 Not published.
     await user.click(main().getByRole("button", { name: "More" }))
     await user.click(
       within(await screen.findByRole("menu")).getByRole("menuitem", {
@@ -1238,7 +1196,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       expect(scratchDouble.unpublishes).toHaveLength(1)
     })
     const unpublishedAfter: Roadmap = {
-      ...republishedV2,
+      ...draftAheadV2,
       published: false,
       draftStatus: {
         latestSnapshotId: SNAP_SAVED,
@@ -1345,7 +1303,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     listSpy.mockRestore()
   })
 
-  it("saves and publishes atomically from 2A1 -> 2A2 with note & tick, updates 3A1 immediately, and shows 2B4 without Publish now… (STY-217 S1, D2)", async () => {
+  it("saves and publishes atomically from 2A1 -> 2A2 with note & tick, updates 3A1 immediately, and shows 2B4 without Review changes (STY-217 S1, D2)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, repository } = await openDraftRoadmap()
 
@@ -1446,8 +1404,8 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       ).toBeVisible()
     })
     expect(
-      main().queryByRole("button", { name: "Publish now…" }),
-    ).not.toBeInTheDocument()
+      main().queryByRole("link", { name: /^Review (draft|changes)$/ }),
+    ).toBeNull()
     listSpy.mockRestore()
   })
 

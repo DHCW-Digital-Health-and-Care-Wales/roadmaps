@@ -169,19 +169,9 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
     expect(screen.getByText(expectedNote)).toBeInTheDocument()
   })
 
-  it("incorporates private edits into 3A2 draft-ahead in English without a live region, keeping actions intact (STY-249 S1)", () => {
+  it("incorporates private edits into 3A2 draft-ahead and explains what can be published without a live region (STY-249 S1)", () => {
     const { container } = renderWithI18n(
-      <PublicationStatus
-        status={DRAFT_AHEAD}
-        hasPrivateEdits
-        action={
-          <>
-            <a href="#/published">View published version</a>
-            <button type="button">History</button>
-            <a href="#/latest">Publish latest</a>
-          </>
-        }
-      />,
+      <PublicationStatus status={DRAFT_AHEAD} hasPrivateEdits canPublish />,
     )
     expect(screen.getByText("Unpublished changes")).toBeInTheDocument()
     expect(screen.queryByText("Unpublished draft changes")).toBeNull()
@@ -190,13 +180,12 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
         "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
       ),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "View published version" }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "Publish latest" }),
-    ).toBeInTheDocument()
+    expect(container).toHaveTextContent(
+      "Your private edits won't be included when you review or publish the shared draft.",
+    )
+    expect(container).toHaveTextContent(
+      "You can publish after reviewing the changes.",
+    )
     expect(container.querySelector("[role='status'], [aria-live]")).toBeNull()
   })
 

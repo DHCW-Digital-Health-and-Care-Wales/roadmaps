@@ -13,7 +13,6 @@ import {
   createPendingChangesStore,
   discardable,
   editAction,
-  pinnedDraftPublish,
   publishAction,
 } from "./pending-changes-store"
 import { reorderItem } from "./pending-orders"
@@ -334,10 +333,7 @@ describe("createPendingChangesStore", () => {
     store.showNotice("producta", {
       kind: "published",
       action: "draft",
-      pinnedPublish: {
-        snapshotId: "snap-1",
-        expectedPublishedSnapshotId: null,
-      },
+      savedSnapshotId: "snap-1",
     })
     store.showNotice("productb", {
       kind: "published",
@@ -365,23 +361,13 @@ describe("createPendingChangesStore", () => {
     })
   })
 
-  it("extracts pinnedDraftPublish and clears draft notices selectively via clearDraftNotice (STY-187 D9)", () => {
+  it("clears draft notices selectively via clearDraftNotice (STY-187 D9)", () => {
     const store = createPendingChangesStore()
-    const pinned = { snapshotId: "snap-1", expectedPublishedSnapshotId: null }
-    const draftNotice = {
-      kind: "published" as const,
-      action: "draft" as const,
-      pinnedPublish: pinned,
-    }
-    expect(pinnedDraftPublish(draftNotice)).toEqual(pinned)
-    expect(
-      pinnedDraftPublish({ kind: "published", action: "publish" }),
-    ).toBeUndefined()
-    expect(
-      pinnedDraftPublish({ kind: "failed", action: "draft", error: "network" }),
-    ).toBeUndefined()
-
-    store.showNotice("producta", draftNotice)
+    store.showNotice("producta", {
+      kind: "published",
+      action: "draft",
+      savedSnapshotId: "snap-1",
+    })
     store.showNotice("productb", {
       kind: "failed",
       action: "draft",

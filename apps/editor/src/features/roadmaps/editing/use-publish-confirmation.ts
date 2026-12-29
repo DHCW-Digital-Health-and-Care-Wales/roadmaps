@@ -16,7 +16,6 @@ import { usePendingChangesStore } from "./pending-changes-context"
 import type { SaveDraftStep } from "./save-draft-dialog"
 import { useDraftSaveInputs } from "./use-draft-save-inputs"
 import { usePublish } from "./use-publish"
-import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -35,7 +34,6 @@ interface UsePublishConfirmationOptions {
   readonly count: number
   readonly publishing: boolean
   readonly scratchSync: RoadmapScratchSync
-  readonly publishSnapshot: PublishSnapshotState
   readonly unpublishRoadmap: UnpublishRoadmapState
   readonly saveButtonRef: RefObject<HTMLButtonElement | null>
   readonly moreButtonRef: RefObject<HTMLButtonElement | null>
@@ -53,7 +51,6 @@ export function usePublishConfirmation({
   count,
   publishing,
   scratchSync,
-  publishSnapshot,
   unpublishRoadmap,
   saveButtonRef,
   moreButtonRef,
@@ -81,7 +78,7 @@ export function usePublishConfirmation({
   const [reviewing, setReviewing] = useState(false)
   // "Publish changes" / "Save to shared draft" in the review: reopens the save dialog.
   const publishAfterReviewRef = useRef(false)
-  // Original trigger when `SaveDraftDialog` opens from `2B1` `▾` or `PublishSnapshotDialog`.
+  // Original trigger when `SaveDraftDialog` opens from `2B1` `▾`.
   const draftReturnToRef = useRef<HTMLElement | null>(null)
 
   const draftInputs = useDraftSaveInputs(
@@ -142,7 +139,6 @@ export function usePublishConfirmation({
 
   const confirmDraft = (step: SaveDraftStep) => {
     if (!canConfirmDraftStep(step, roadmap, scratchHoldsPublish)) return
-    publishSnapshot.dismissNotice()
     unpublishRoadmap.dismissNotice()
     setConfirmed(changes ?? NO_CHANGES)
     const today = draftInputs.markUpdated ? localToday() : undefined

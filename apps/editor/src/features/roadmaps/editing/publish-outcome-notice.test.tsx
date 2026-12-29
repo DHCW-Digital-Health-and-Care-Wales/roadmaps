@@ -6,7 +6,7 @@ import { renderInScope } from "@/test/render-with-providers"
 import { PublishOutcomeNotice } from "./publish-outcome-notice"
 
 describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
-  it("disables the 8s auto-dismiss dwell while Publish now… is offered", async () => {
+  it("disables the 8s auto-dismiss dwell while Review changes is offered", async () => {
     vi.useFakeTimers()
     const onDismiss = vi.fn()
     await renderInScope(
@@ -15,21 +15,16 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
         notice={{
           kind: "published",
           action: "draft",
-          pinnedPublish: {
-            snapshotId: "snap-2",
-            expectedPublishedSnapshotId: "snap-1",
-          },
         }}
         roadmapPublished
         publishedAt="2026-12-10T09:00:00Z"
-        canPublishNow
-        onPublishNow={vi.fn()}
+        reviewLink={<a href="#/review">Review changes</a>}
         onDismiss={onDismiss}
       />,
     )
 
     expect(
-      screen.getByRole("button", { name: "Publish now…" }),
+      screen.getByRole("link", { name: "Review changes" }),
     ).toBeInTheDocument()
     act(() => {
       vi.advanceTimersByTime(15_000)
@@ -49,13 +44,12 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
         }}
         roadmapPublished
         alreadyMatchesPublished
-        canPublishNow={false}
         onDismiss={onDismiss}
       />,
     )
 
     expect(
-      screen.queryByRole("button", { name: "Publish now…" }),
+      screen.queryByRole("link", { name: "Review changes" }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByText(
@@ -68,7 +62,7 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
     expect(onDismiss).toHaveBeenCalledOnce()
   })
 
-  it("renders 2B4 save-and-publish confirmation with 8s auto-dismiss dwell and no Publish now… button (STY-217)", async () => {
+  it("renders 2B4 save-and-publish confirmation with 8s auto-dismiss dwell and no review link (STY-217)", async () => {
     vi.useFakeTimers()
     const onDismiss = vi.fn()
     await renderInScope(
@@ -80,8 +74,6 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
           savedAndPublished: true,
         }}
         roadmapPublished
-        canPublishNow
-        onPublishNow={vi.fn()}
         onDismiss={onDismiss}
       />,
     )
@@ -91,7 +83,7 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
       "Changes saved and published. The public site shows them after its next update.",
     )
     expect(
-      screen.queryByRole("button", { name: "Publish now…" }),
+      screen.queryByRole("link", { name: "Review changes" }),
     ).not.toBeInTheDocument()
 
     act(() => {
@@ -130,25 +122,17 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
     )
   })
 
-  it("renders a persistent warning alert with Publish now… when save-and-publish recovers an earlier draft save (STY-217)", async () => {
+  it("renders a persistent warning alert without a review link when save-and-publish recovers an earlier draft save (STY-217)", async () => {
     vi.useFakeTimers()
     const onDismiss = vi.fn()
-    const onPublishNow = vi.fn()
-    const pinned = {
-      snapshotId: "0190f1c2-0000-7000-8000-000000000091",
-      expectedPublishedSnapshotId: "0190f1c2-0000-7000-8000-000000000090",
-    }
     await renderInScope(
       <PublishOutcomeNotice
         ref={{ current: null }}
         notice={{
           kind: "saved-not-published",
           action: "draft",
-          pinnedPublish: pinned,
         }}
         roadmapPublished
-        canPublishNow
-        onPublishNow={onPublishNow}
         onDismiss={onDismiss}
       />,
     )
@@ -157,10 +141,7 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
     expect(alert).toHaveTextContent(
       /Already saved to shared draft — not published.*An earlier save had already added your edits to the shared draft, so nothing was published\./,
     )
-    expect(
-      screen.getByRole("button", { name: "Publish now…" }),
-    ).toBeInTheDocument()
-
+    expect(screen.queryByRole("link")).toBeNull()
     act(() => {
       vi.advanceTimersByTime(10_000)
     })

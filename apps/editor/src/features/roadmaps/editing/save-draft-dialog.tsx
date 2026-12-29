@@ -50,7 +50,7 @@ export interface SaveDraftDialogProps {
   step: SaveDraftStep
   /**
    * True only when the user moved from `2A1` to `2A2` via `"Save and publish…"`, so
-   * `2A2` renders `Back`; false when `2A2` opened directly from `2B1` or `PublishSnapshotDialog`.
+   * `2A2` renders `Back`; false when `2A2` opened directly from `2B1`.
    */
   enteredFromDraft: boolean
   /** Roadmap title as shown in the interface's language (named in `2A2`'s title). */

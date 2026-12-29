@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { StatusStrip } from "./status-strip"
 
 export interface NotPublishedNoticeProps {
-  /** "Publish roadmap", at the notice's end, for a member who may publish it. */
+  /** "Review draft" ("Publish roadmap" in Sheets), for a member who may publish it. */
   action?: ReactNode
 }
 

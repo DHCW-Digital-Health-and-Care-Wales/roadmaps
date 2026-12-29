@@ -6,6 +6,7 @@ import {
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
+import { usePinning } from "@/components/layout/pinning"
 import { isPlainClick } from "@/lib/plain-click"
 
 import type { DraftReturnFocusTarget } from "./draft-session-store"
@@ -57,13 +58,8 @@ export interface DraftSnapshotReturnOptions {
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
-  readonly seeChangesTriggerRef?:
-    RefObject<HTMLAnchorElement | null> | undefined
+  readonly reviewTriggerRef?: RefObject<HTMLAnchorElement | null> | undefined
   readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
-  readonly publishRoadmapTriggerRef?:
-    RefObject<HTMLButtonElement | null> | undefined
-  readonly publishLatestTriggerRef?:
-    RefObject<HTMLAnchorElement | null> | undefined
   readonly saveTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
@@ -72,15 +68,20 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
   return element?.closest('[data-stuck="true"]') === null
 }
 
+// The intersection observer runs after the scroll. A fully passed header will
+// bring History back into view without losing the reader's place.
+function historyWillPin(button: Element, pinning: boolean): boolean {
+  const header = button.closest('[data-slot="sticky-header"]')
+  return pinning && header !== null && header.getBoundingClientRect().bottom < 0
+}
+
 /**
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
- * - On return, restores keyboard focus to the trigger (**View published version**,
- *   **See what's changed** (`STY-278`) or **History** (`STY-251`), or heading if
- *   absent/stuck) and restores `scrollY` once the draft's items and organisations have
- *   rendered (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if
- *   the queries were garbage-collected during a long snapshot reading).
+ * - On return, restores focus to the trigger and the saved scroll position once
+ *   items and organisations render, adjusting for a link that moved. If the trigger
+ *   went away or is hidden in a pinned header, show and focus the heading at the top.
  * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click,
  *   history panel selection, or browser Forward), keeps `saveInputs` and history
  *   filter/position and records return state; on leaving for any other route, clears them
@@ -91,54 +92,49 @@ export function useDraftSnapshotReturn({
   roadmapId,
   contentReady,
   triggerRef,
-  seeChangesTriggerRef,
+  reviewTriggerRef,
   snapshotsTriggerRef,
-  publishRoadmapTriggerRef,
-  publishLatestTriggerRef,
   saveTriggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
   const router = useRouter()
   const { draftSession } = useHeldState()
+  const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
 
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned) return
-    pendingScrollYRef.current = returned.scrollY
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
           return triggerRef.current
-        case "see-changes":
-          return seeChangesTriggerRef?.current ?? null
+        case "review":
+          return reviewTriggerRef?.current ?? null
         case "snapshots":
           return snapshotsTriggerRef?.current ?? null
-        case "publish-roadmap":
-          return publishRoadmapTriggerRef?.current ?? null
-        case "publish-latest":
-          return publishLatestTriggerRef?.current ?? null
         case "save":
           return saveTriggerRef?.current ?? null
         case "heading":
           return null
       }
     })()
-    focusPageTarget(
-      isReturnTargetAvailable(trigger) ? trigger : headingRef.current,
-      {
-        preventScroll: true,
-      },
-    )
+    const restoreTrigger = isReturnTargetAvailable(trigger)
+    // Publication can remove the review link. Its old offset may hide the heading.
+    pendingScrollYRef.current =
+      restoreTrigger || returned.focusTarget === "heading"
+        ? returned.scrollY
+        : 0
+    focusPageTarget(restoreTrigger ? trigger : headingRef.current, {
+      preventScroll: true,
+    })
   }, [
     draftSession,
     headingRef,
-    publishLatestTriggerRef,
-    publishRoadmapTriggerRef,
     roadmapId,
     saveTriggerRef,
-    seeChangesTriggerRef,
+    reviewTriggerRef,
     snapshotsTriggerRef,
     tenantSlug,
     triggerRef,
@@ -154,6 +150,18 @@ export function useDraftSnapshotReturn({
       const top = pendingScrollYRef.current
       pendingScrollYRef.current = null
       window.scrollTo({ top, behavior: "instant" })
+      // Product details remounts closed and the viewport may have changed size.
+      // Either can leave the focused control above the restored viewport.
+      const active = document.activeElement
+      if (
+        active &&
+        (active === triggerRef.current ||
+          active === reviewTriggerRef?.current ||
+          (active === snapshotsTriggerRef?.current &&
+            !historyWillPin(active, pinning)))
+      ) {
+        active.scrollIntoView({ block: "nearest", behavior: "instant" })
+      }
     }
     // TanStack Router's `scrollRestoration` listens on `onRendered` (registered when the
     // router is created) and resets scroll to `{ top: 0 }` on forward `<Link>` clicks.
@@ -168,7 +176,14 @@ export function useDraftSnapshotReturn({
     }
     applyScroll()
     return undefined
-  }, [contentReady, router])
+  }, [
+    contentReady,
+    pinning,
+    reviewTriggerRef,
+    router,
+    snapshotsTriggerRef,
+    triggerRef,
+  ])
 
   useEffect(
     () => () => {
@@ -202,7 +217,7 @@ export function useDraftSnapshotReturn({
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      scrollY: window.scrollY,
+      scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })
   }
@@ -212,33 +227,26 @@ export function useDraftSnapshotReturn({
     saveTarget("view-published-version")
   }
 
-  const recordSeeChangesVisit = (event: MouseEvent) => {
+  const recordReviewVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
-    saveTarget("see-changes")
+    saveTarget("review")
   }
 
   const recordHistoryVisit = () => {
     saveTarget("snapshots")
   }
 
-  const recordPublishRoadmapVisit = (from?: HTMLElement | null) => {
-    const trigger = publishRoadmapTriggerRef?.current ?? null
-    saveTarget(
-      trigger !== null && from === trigger ? "publish-roadmap" : "heading",
-    )
-  }
-
-  const recordPublishLatestVisit = (event: MouseEvent) => {
+  // A save notice clears on leave and More closes. Return to the visible title.
+  const recordTransientVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
-    saveTarget("publish-latest")
+    saveTarget("heading")
   }
 
   return {
     recordTriggerVisit,
-    recordSeeChangesVisit,
+    recordReviewVisit,
     recordHistoryVisit,
-    recordPublishRoadmapVisit,
-    recordPublishLatestVisit,
+    recordTransientVisit,
   }
 }
 

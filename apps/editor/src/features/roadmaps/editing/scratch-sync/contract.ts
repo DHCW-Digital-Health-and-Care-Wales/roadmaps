@@ -82,7 +82,7 @@ export interface ScratchSyncSnapshot {
   readonly resolvedTags: readonly ScratchTag[]
   /**
    * Monotonic counter incremented on every controller reset, detach or access-loss halt
-   * (`STY-186` D15) so page-local save note, `2C2` `Publish now…` and publish notices
+   * (`STY-186` D15) so page-local save note, post-save review and publish notices
    * clear immediately across `person-mismatch`, `tenant-removed`, sign-out or `403`
    * (STY-187 D9, D10).
    */

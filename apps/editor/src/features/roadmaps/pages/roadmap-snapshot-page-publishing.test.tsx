@@ -366,57 +366,6 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
   })
 
-  it("opens latest draft via 3A2 Publish latest, preserves unsaved private edits across Back to shared draft, and restores focus to Publish latest (D2)", async () => {
-    const user = userEvent.setup()
-    const { scratchDouble } = await renderRoadmapPage({
-      path: "/dhcw/roadmaps/nhs-wales-app",
-    })
-    await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(1)
-    })
-    scratchDouble.reads[0]?.control.resolve({ status: "absent" })
-
-    await user.click(await main().findByRole("button", { name: "Add an item" }))
-    const addDialog = await screen.findByRole("dialog", { name: "Add an item" })
-    await user.type(
-      within(addDialog).getByLabelText("Title"),
-      "Held private draft item",
-    )
-    await user.selectOptions(
-      within(addDialog).getByLabelText("Horizon or section"),
-      "now",
-    )
-    await user.click(
-      within(addDialog).getByRole("button", { name: "Add item" }),
-    )
-    await waitFor(() => {
-      expect(scratchDouble.writes).toHaveLength(1)
-    })
-    scratchDouble.writes[0]?.control.resolve({
-      status: "written",
-      version: "v-1",
-      updatedAt: Date.parse("2026-12-19T04:00:00Z"),
-      pendingTags: [],
-      resolvedTags: [],
-    })
-
-    const publishLatest = main().getByRole("link", { name: "Publish latest" })
-    await user.click(publishLatest)
-    await main().findByRole("region", { name: "Latest draft" })
-    await main().findByRole("button", { name: /^Publish this version/ })
-
-    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
-    await waitFor(() => {
-      expect(
-        main().getByRole("heading", {
-          level: 3,
-          name: "Held private draft item",
-        }),
-      ).toBeVisible()
-    })
-    expect(main().getByRole("link", { name: "Publish latest" })).toHaveFocus()
-  })
-
   it("wires API-mode More -> Unpublish roadmap confirmation with active-voice race warning and Cancel focus return (S3, S7, D5)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await renderRoadmapPage({

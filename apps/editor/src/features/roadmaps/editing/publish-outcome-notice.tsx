@@ -5,25 +5,19 @@ import {
   type LucideIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { Fragment, type ReactNode, type RefObject, useRef } from "react"
+import { Fragment, type ReactNode, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AlertVariant } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import { useSessionAction } from "@/features/auth/session-action"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
 import { formatTimestampDate } from "../format-timestamp-date"
 import { usePublishTimingKey } from "../publish-timing-key"
-import {
-  type PinnedDraftPublish,
-  pinnedDraftPublish,
-  type PublishNotice,
-} from "./pending-changes-store"
+import type { PublishNotice } from "./pending-changes-store"
 import type { UnlistedNames } from "./unlisted-names"
 
 export interface PublishOutcomeNoticeProps {
@@ -36,16 +30,7 @@ export interface PublishOutcomeNoticeProps {
   publishedAt?: string | undefined
   /** Whether the saved shared draft already matches the published version (for `2C2`). */
   alreadyMatchesPublished?: boolean | undefined
-  /**
-   * Whether `2C2` offers secondary `Publish now…`: only when `canPublish`, not replayed,
-   * and live cache shows the saved snapshot is not yet published (STY-187 D9). Disables
-   * the 8s dwell while offered.
-   */
-  canPublishNow?: boolean | undefined
-  /** Opens standalone snapshot publication for the pinned save response. */
-  onPublishNow?:
-    | ((pinned: PinnedDraftPublish, from?: HTMLElement | null) => void)
-    | undefined
+  reviewLink?: ReactNode
   onDismiss: () => void
 }
 
@@ -154,7 +139,7 @@ function buildFailedContent(
     : t(`roadmaps.publish.notice.failed.${notice.action}`)
   const reason =
     isAtomicSave && notice.error === "forbidden"
-      ? t("roadmaps.publishSnapshot.notice.forbidden")
+      ? t("roadmaps.draftSave.saveAndPublish.notice.forbidden")
       : failures.write("publish", notice.error)
   return {
     variant: "destructive",
@@ -274,26 +259,15 @@ export function PublishOutcomeNotice({
   roadmapPublished = false,
   publishedAt,
   alreadyMatchesPublished = false,
-  canPublishNow = false,
-  onPublishNow,
+  reviewLink,
   onDismiss,
 }: PublishOutcomeNoticeProps) {
   const { t } = useTranslation()
   const failures = useFailureMessages()
   const timingKey = usePublishTimingKey()
   const published = notice.kind === "published"
-  const pinnedPublish = pinnedDraftPublish(notice)
-  const publishNowButtonRef = useRef<HTMLButtonElement>(null)
-  const runPublishNow = useSessionAction(() => {
-    if (pinnedPublish) {
-      onPublishNow?.(pinnedPublish, publishNowButtonRef.current)
-    }
-  })
-  const offersPublishNow =
-    canPublishNow && pinnedPublish !== undefined && onPublishNow !== undefined
-  // STY-187 D9: disable 8s auto-dismiss dwell while actionable `Publish now…` is offered,
-  // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
-  const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
+  // Keep a confirmed save on screen while it offers review.
+  const dwell = useNoticeDwell(published && !reviewLink, onDismiss)
 
   const content = buildNoticeContent({
     notice,
@@ -311,20 +285,7 @@ export function PublishOutcomeNotice({
       variant={content.variant}
       Icon={content.Icon}
       title={content.title}
-      action={
-        offersPublishNow && (
-          <Button
-            ref={publishNowButtonRef}
-            size="sm"
-            variant="secondary"
-            onClick={(event) => {
-              runPublishNow(event.currentTarget)
-            }}
-          >
-            {t("roadmaps.draftSave.postSave.publishNow")}
-          </Button>
-        )
-      }
+      action={reviewLink}
       onDismiss={onDismiss}
       {...(published ? dwell : {})}
     >

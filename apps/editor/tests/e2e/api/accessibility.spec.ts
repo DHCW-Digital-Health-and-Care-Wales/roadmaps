@@ -751,7 +751,10 @@ for (const theme of THEMES) {
       api.draftAhead("nhs-wales-app")
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
-      await main.getByRole("link", { name: "See what's changed" }).click()
+      const review = main.getByRole("link", { name: "Review changes" })
+      await expect(review).toHaveCSS("text-decoration-line", "underline")
+      await review.focus()
+      await page.keyboard.press("Enter")
       await expect(
         main.getByRole("heading", { level: 1, name: "Review changes" }),
       ).toBeVisible()
@@ -947,7 +950,7 @@ for (const theme of THEMES) {
         ndrMain.getByText("Not published", { exact: true }),
       ).toBeVisible()
       await expect(
-        ndrMain.getByRole("button", { name: "Publish roadmap" }),
+        ndrMain.getByRole("link", { name: "Review draft" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
       await ndrMain
@@ -1111,7 +1114,7 @@ for (const theme of THEMES) {
       api.withPrivateScratch("nhs-wales-app")
       api.failScratchRead("national-data-resource")
 
-      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Publish latest, plus More -> Unpublish roadmap (2B5).
+      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Review changes, plus More -> Unpublish roadmap (2B5).
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
       await expect(
@@ -1123,7 +1126,7 @@ for (const theme of THEMES) {
         ),
       ).toBeVisible()
       await expect(
-        main.getByRole("link", { name: "Publish latest" }),
+        main.getByRole("link", { name: "Review changes" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -1289,6 +1292,75 @@ for (const theme of THEMES) {
   })
 }
 
+test("keeps the focused review link visible when Product details closes on return (STY-294 S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const main = page.getByRole("main")
+  const link = main.getByRole("link", { name: "Review changes" })
+  await expect(link).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const pastLink = await link.evaluate(
+    (el) => el.getBoundingClientRect().bottom + 8,
+  )
+  await main
+    .getByRole("button", { name: "Product details", exact: true })
+    .click()
+  await expect(
+    main.getByRole("button", { name: "Edit product details" }),
+  ).toBeVisible()
+  await page.evaluate((top) => {
+    window.scrollTo(0, top)
+  }, pastLink)
+  await expect(link).toBeInViewport({ ratio: 1 })
+  await link.click()
+  await main.getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(link).toBeFocused()
+  await expect(
+    main.getByRole("heading", { name: "Now", exact: true }),
+  ).toBeVisible()
+  await expect(link).toBeInViewport({ ratio: 1 })
+})
+
+for (const [language, history, jump, headings] of [
+  ["en", "History", "Jump to", ["Now", "Next", "Later"]],
+  ["cy", "Hanes", "Neidio i", ["Nawr", "Nesaf", "Hwyrach"]],
+] as const) {
+  test(`sticky History leaves room for the current section at 375px in ${language} (STY-294 S2)`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn()
+    await useLanguage(page, language)
+    await page.setViewportSize({ width: 375, height: 600 })
+    await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+    const strip = page.locator("[data-slot=sticky-header][data-stuck]")
+    for (const name of headings) {
+      await page
+        .getByRole("heading", { level: 2, name, exact: true })
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" })
+        })
+      const button = strip.getByRole("button", {
+        name: `${jump}: ${name}`,
+        exact: true,
+      })
+      await expect(button).toBeInViewport({ ratio: 1 })
+      const label = button.getByText(`${jump}: ${name}`, { exact: true })
+      expect(
+        await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+    }
+    await expect(strip.getByRole("button", { name: history })).toBeInViewport({
+      ratio: 1,
+    })
+  })
+}
+
 test("Welsh 375px reflow on combined draft-ahead and Not published header banners (STY-249 S3)", async ({
   page,
   api,
@@ -1312,7 +1384,7 @@ test("Welsh 375px reflow on combined draft-ahead and Not published header banner
     ),
   ).toBeInViewport({ ratio: 1 })
   await expect(
-    main.getByRole("link", { name: "Cyhoeddi'r diweddaraf" }),
+    main.getByRole("link", { name: "Adolygu'r newidiadau" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 
@@ -1321,7 +1393,7 @@ test("Welsh 375px reflow on combined draft-ahead and Not published header banner
     main.getByText("Heb ei gyhoeddi", { exact: true }),
   ).toBeInViewport({ ratio: 1 })
   await expect(
-    main.getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
+    main.getByRole("link", { name: "Adolygu'r drafft" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 })

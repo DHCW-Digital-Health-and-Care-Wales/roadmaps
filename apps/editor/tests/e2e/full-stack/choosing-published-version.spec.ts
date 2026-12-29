@@ -23,7 +23,7 @@ import { CARYS, IWAN, expect, signInAs, test } from "./fixtures/test"
 // PostgreSQL 18 and public-mode `GET /api/v1/public/{tenantSlug}/roadmaps` (`STY-218`
 // S5, S6, D1, D9): scratch hydration across reload, save v1 -> publish v1 -> save v2
 // (public stays v1, Viewer sees 3A2 and v1 read-only with zero publish/unpublish
-// controls) -> publish v2 via Publish latest -> revert to v1 (draft stays v2, both
+// controls) -> publish v2 via Review changes -> revert to v1 (draft stays v2, both
 // history filters reconcile with v1 first in Published versions) -> unpublish via More
 // (public omits roadmap, saved versions & draft remain intact) -> mid-edit 403 access
 // loss recovery (3W3) and 375px Welsh dialog reflow.
@@ -43,7 +43,7 @@ async function openSnapshotsPanel(page: Page) {
   return panel
 }
 
-test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), publishes v2 via Publish latest, reverts to v1 keeping v2 draft, and unpublishes via More — checking GET /api/v1/public/cwm-aur/roadmaps at every step (STY-218 S5, D1, D9)", async ({
+test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), publishes v2 via Review changes, reverts to v1 keeping v2 draft, and unpublishes via More — checking GET /api/v1/public/cwm-aur/roadmaps at every step (STY-218 S5, D1, D9)", async ({
   page,
   otherPage,
 }) => {
@@ -56,7 +56,7 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
   const noteV2 = `Winter draft v2 ${suffix}`
 
   // 1. Add an item (auto-syncing private scratch), reload to prove scratch hydration,
-  //    save v1 to shared draft, then publish v1 via Publish roadmap -> Publish this version.
+  //    save v1 to shared draft, then publish v1 via Review draft -> Publish this version.
   await addItem(page, v1Item, "Now")
   await expect(main(page).getByText(/Saved privately/)).toBeVisible()
 
@@ -72,12 +72,13 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
 
   // 2. Save a second draft change (v2): public read MUST stay v1.
   await addItem(page, v2Item, "Next")
-  await saveDraft(page, { note: noteV2 })
+  const notice = await saveDraft(page, { note: noteV2 })
+  await notice.getByRole("button", { name: "Dismiss" }).click()
   await expect(
     main(page).getByText("Unpublished draft changes", { exact: true }),
   ).toBeVisible()
   await expect(
-    main(page).getByRole("link", { name: "Publish latest" }),
+    main(page).getByRole("link", { name: "Review changes" }),
   ).toBeVisible()
 
   const stillV1 = await publicRoadmapFor(slug)
@@ -111,12 +112,15 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
     main(otherPage).getByText("Unpublished draft changes", { exact: true }),
   ).toBeVisible()
   await expect(
-    main(otherPage).getByRole("link", { name: "Publish latest" }),
+    main(otherPage).getByRole("link", { name: "Review changes" }),
   ).toHaveCount(0)
   await expect(
     main(otherPage).getByRole("button", { name: /Publish|Unpublish/i }),
   ).toHaveCount(0)
 
+  await expect(
+    main(otherPage).getByRole("link", { name: "See what's changed" }),
+  ).toBeVisible()
   await main(otherPage)
     .getByRole("link", { name: "View published version" })
     .click()
@@ -129,35 +133,29 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
     main(otherPage).getByRole("button", { name: /Publish this version/i }),
   ).toHaveCount(0)
 
-  // 3. Assigned lead publishes v2 via 3A2 Publish latest -> Publish this version (D1; STY-250 D1 framed paper).
+  // 3. Review v2 against v1 and confirm publication once.
   await backToTop(page)
-  await main(page).getByRole("link", { name: "Publish latest" }).click()
-  await expect(
-    main(page).locator('[data-slot="framed-paper-snapshot"]'),
-  ).toBeVisible()
-  await expect(
-    main(page).getByRole("region", { name: "Latest draft" }),
-  ).toBeVisible()
+  await main(page).getByRole("link", { name: "Review changes" }).click()
+  await expect(main(page).getByRole("article").getByRole("heading")).toHaveText(
+    v2Item,
+  )
   await main(page)
-    .getByRole("button", { name: /^Publish this version/ })
+    .getByRole("button", { name: "Publish this draft…" })
+    .first()
     .click()
   const publishV2Dialog = page.getByRole("dialog", {
-    name: "Publish the latest draft?",
+    name: "Publish this draft?",
   })
   await expect(publishV2Dialog).toContainText(noteV2)
   await expect(publishV2Dialog).toContainText("2 public items")
-  await publishV2Dialog.getByRole("button", { name: "Publish version" }).click()
-  await expect(publishV2Dialog).toBeHidden()
+  await publishV2Dialog.getByRole("button", { name: "Publish draft" }).click()
   await expect(
-    main(page)
-      .getByRole("status")
-      .filter({ hasText: "The public site shows it after its next update." }),
+    main(page).getByText(/Published the version saved on/),
   ).toBeVisible()
-  const v2PublishedBanner = main(page).getByRole("region", {
-    name: "Published version",
-  })
-  await expect(v2PublishedBanner).toBeVisible()
-  await expect(v2PublishedBanner.getByText("Latest draft")).toHaveCount(0)
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(
+    main(page).getByRole("heading", { level: 1, name: title }),
+  ).toBeFocused()
 
   const publicV2 = await publicRoadmapFor(slug)
   expect(publicV2?.items.map((item) => item.title.en)).toEqual([v1Item, v2Item])
@@ -263,8 +261,21 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
   // Carys holds a private edit and opens PublishVersionDialog on the saved snapshot.
   await addItem(page, privateEdit, "Next")
   await expect(main(page).getByText(/Saved privately/)).toBeVisible()
-  await backToTop(page)
-  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
+  // The sticky menu keeps the same destination when the notice has scrolled away.
+  await page.setViewportSize({ width: 375, height: 600 })
+  const review = main(page).getByRole("link", { name: "Review draft" })
+  const destination = await review.getAttribute("href")
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  })
+  const sticky = page.locator('[data-slot="sticky-header"][data-stuck]')
+  const menu = await openMenu(
+    sticky.getByRole("button", { name: "More", exact: true }),
+  )
+  const item = menu.getByRole("menuitem", { name: "Review draft" })
+  await expect(item).toHaveAttribute("href", destination ?? "")
+  await expect(item).toHaveCSS("text-decoration-line", "underline")
+  await item.press("Enter")
   await main(page)
     .getByRole("button", { name: /^Publish this version/ })
     .click()
@@ -305,9 +316,7 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
   await otherPage.setViewportSize({ width: 375, height: 812 })
   await backToTop(otherPage)
 
-  await main(otherPage)
-    .getByRole("button", { name: "Cyhoeddi'r map trywydd" })
-    .click()
+  await main(otherPage).getByRole("link", { name: "Adolygu'r drafft" }).click()
   await main(otherPage)
     .getByRole("button", { name: /^Cyhoeddi'r fersiwn hon/ })
     .click()

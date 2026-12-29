@@ -1577,7 +1577,7 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
-  api.moreSnapshots(12)
+  api.moreSnapshots(22)
   await useLanguage(page, "cy")
   await useTheme(page, "light")
   await page.setViewportSize({ width: 320, height: 640 })
@@ -1617,9 +1617,16 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
   const before = await scrollTop()
   expect(before).toBeGreaterThan(0)
   await page.keyboard.press("Enter")
-  await expect(loadOlder).toHaveCount(0)
-  await expect(panel.locator("a:focus")).toHaveCount(1)
+  // The first save added is where the button was, which is now out of view.
+  const dates = panel.getByRole("list", { name: "Fersiynau a gadwyd" })
+  await expect(dates.locator("strong, a").nth(11)).toBeFocused()
+  await expect(panel.locator(":focus")).toBeInViewport({ ratio: 1 })
   expect(await scrollTop()).toBe(before)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
 
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
@@ -1646,6 +1653,38 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
     .getByRole("heading", { name: "Trefnu apwyntiadau meddyg teulu" })
     .click({ force: true })
   await expect(row).toHaveAttribute("aria-expanded", "true")
+})
+
+test("an item's one save, with no link to reach, is scrolled by keyboard in larger text (STY-282 S6)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 800, height: 500 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
+  )
+  await page.addStyleTag({ content: "html { font-size: 200% }" })
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "History of Share data from wearable" })
+    .click()
+  const panel = page.getByRole("dialog", { name: "Item history" })
+  await expect(panel.getByText("Added to Later")).toBeAttached()
+  await expect(
+    panel.getByRole("heading", { name: "Item history" }),
+  ).toBeFocused()
+
+  const body = panel.getByRole("region", { name: "Item history" }).last()
+  await body.press("ArrowDown")
+  await expect(body).toBeFocused()
+  expect(await indicatorOf(body, await focusColours(page))).toBe("ring")
+  await expect
+    .poll(() => body.evaluate(({ scrollTop }) => scrollTop))
+    .toBeGreaterThan(0)
+  await expectNoAxeViolations(page, "light")
 })
 
 test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({

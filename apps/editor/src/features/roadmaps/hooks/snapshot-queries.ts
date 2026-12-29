@@ -122,39 +122,6 @@ export function roadmapSnapshotsInfiniteQueryOptions(
 }
 
 /**
- * The saves that changed one item, page by page (STY-282). Read afresh each time its panel
- * opens, so nothing is kept of it once closed.
- */
-export function itemHistoryInfiniteQueryOptions(
-  repository: RoadmapSnapshotsRepository | null,
-  keys: SnapshotKeys,
-  roadmap: Pick<Roadmap, "id" | "itemsLocation">,
-  itemId: string,
-) {
-  return infiniteQueryOptions({
-    queryKey: keys.itemHistory(roadmap.id, itemId),
-    initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam, signal }) => {
-      if (!repository) {
-        throw new Error(
-          "itemHistoryInfiniteQueryOptions ran without a snapshots repository",
-        )
-      }
-      return repository.listItemHistory(roadmap, itemId, {
-        beforeRevision: pageParam,
-        signal,
-      })
-    },
-    getNextPageParam: (lastPage) =>
-      lastPage.status === "loaded"
-        ? (lastPage.page.nextBeforeRevision ?? undefined)
-        : undefined,
-    refetchInterval: false as const,
-    gcTime: 0,
-  })
-}
-
-/**
  * Looks up metadata for `snapshotId` from already-loaded snapshot detail or history
  * pages in the query cache without issuing any network fetch (`3R2` unreadable recovery
  * and `STY-218` D3 replaced-version summary).
@@ -186,8 +153,8 @@ export function cachedSnapshotMetadata(
 }
 
 /**
- * Invalidates every cached snapshot query (detail, both history filters and what
- * **Compare with…** offers) for one roadmap under `(personId, tenantSlug)` without
+ * Invalidates every cached snapshot query (each detail and everything under `lists`) for
+ * one roadmap under `(personId, tenantSlug)` without
  * touching draft `roadmapKeysFor` (`STY-188` D14). Inactive queries are merely marked
  * stale (zero idle requests).
  */
@@ -204,9 +171,8 @@ export function invalidateRoadmapSnapshots(
 }
 
 /**
- * Invalidates only what is listed of one roadmap's snapshots, the history lists (`all`
- * and `published`) and what **Compare with…** offers, without refetching an
- * already-explicitly-refetched detail query.
+ * Invalidates only what is listed of one roadmap's snapshots, everything under `lists`,
+ * without refetching an already-explicitly-refetched detail query.
  */
 export function invalidateRoadmapSnapshotLists(
   queryClient: QueryClient,

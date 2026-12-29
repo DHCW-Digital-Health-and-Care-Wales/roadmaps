@@ -122,15 +122,20 @@ Nothing the editor or the public site writes has changed.
 - **The page's own version waits for the saves around it.** Where it left the item alone it
   joins the list only once an older save is loaded, or no more are left, so no save is ever
   added above it. It says "No change to this item."
-- **Focus stays on Load older versions**, over **Version history**'s move to the first date it
-  added, because S4 has focus stay put. Once no page is left the button goes, so focus moves to
-  the first date added, without scrolling. A failed page puts it on **Retry**.
+- **Loading older saves leaves the page still and moves focus to the first date added**, which
+  takes the button's place on the screen. The new saves push the button itself out of view, so
+  focus kept on it would be lost to a keyboard user. A failed page puts focus on **Retry**.
 - **Each opening reads the history afresh**, and nothing of it is kept once the panel closes.
   The page behind isn't read again, so the panel works out which version is the latest draft,
   or the published one, from every version it lists.
 - **The save that added an item shows each text once**, in the reader's language where it has
   it, as a comparison shows an added item. An edit shows both languages.
+- **The panel's body is a stop for the keyboard while it scrolls** (`DialogTextBody`). An item's
+  only save can be the version behind the panel, whose date is no link, leaving nothing else in
+  the body to scroll it from.
 - **The messages say "this history"**, so they serve the product details' history too.
+
+- [experiment:timely-startup-checks] 2026-12-29 STY-282/five-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | all five read together at just over three minutes, after screenshots were retaken in between | none, every worker was running | STY-282 Delivery
 
 ### Contract for dependents
 
@@ -140,12 +145,14 @@ For `STY-289`, and the cards in `STY-280` and `STY-290`. Paths are under
 - **To add History to a card**: call `useItemHistoryPanel()` once on the page, give each card an
   `ItemHistoryButton` with its `open`, and render `ItemHistoryPanel` while `item` is set, as
   `LoadedSnapshotView` does. The item is only an `id` and a `title`, so a removed one works.
+  The page must unmount when the person signed in changes, as a saved version's does, or the
+  heading would keep the last person's item.
   `RoadmapItemCard` takes the button as its `corner`.
-- **To mark other versions**: `historyEntries` already takes any number of versions on the page,
-  each with when it was read, and puts each in its place. An entry says only whether it is
-  `onPage`, and `ItemHistoryPanel` takes the one version it is `viewing`, marks it **Viewing**
-  and gives its date no link. "Comparing from" and "Comparing to" need the panel to take both
-  and to say which is which. `SavedVersionEntry` shows whatever `mark` it is given.
+- **To mark other versions**: `historyEntries` takes the one version the panel is `viewing`, puts
+  it in its place and says which entry it is (`isViewing`). The panel marks that one **Viewing**
+  and gives its date no link. A comparison needs both to take two versions and say which is
+  which. `kindBeside` already weighs any number of versions, and `SavedVersionEntry` shows
+  whatever `mark` it is given.
 - **For the product details**: `useOlderSaves`, `HistoryLoading`, `HistoryUnavailable`,
   `LoadOlderButton` and `historyReadState` know nothing of items. `historyEntries`,
   `useItemHistory` and `ItemChangeDetails` are typed for an item's changes.
@@ -169,7 +176,7 @@ For `STY-289`, and the cards in `STY-280` and `STY-290`. Paths are under
 | S1 | `page` (`opens from an item's card and gives focus back to its button`); `accessibility` (the page's scroll position, and a phone's icon) |
 | S2 | `page` (`says who, when, why and what of each save`, `opens the version a date names`); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listItemHistory`); `viewing-roadmap-snapshots.spec.ts` (against the real API) |
 | S3 | `history-entries.test.ts`; `page` |
-| S4 | `page` (`loads older saves at the end and leaves focus where it was`); `accessibility` (the panel's scroll position) |
-| S5 | `page` (failed, expired and refused reads) |
-| S6 | `page` (`reads in Welsh, marking the English it shows`); `accessibility` (320 px in Welsh by keyboard, and axe in both themes) |
+| S4 | `page` (`loads older saves at the end, focus going to the first of them`); `accessibility` (the panel's scroll position, and that focus is in view) |
+| S5 | `page` (failed, expired and refused reads, and a change of person) |
+| S6 | `page` (`reads in Welsh, marking the English it shows`); `accessibility` (320 px in Welsh by keyboard, larger text, and axe in both themes) |
 | S7 | `page` (`is at the end of a compact row`, on a desktop and a phone); `accessibility` |

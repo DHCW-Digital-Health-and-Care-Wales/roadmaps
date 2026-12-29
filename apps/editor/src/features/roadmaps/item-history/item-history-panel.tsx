@@ -1,13 +1,13 @@
-import { type MouseEvent, useRef } from "react"
+import { type MouseEvent, useId, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SidePanel } from "@/components/layout/side-panel"
 import {
-  DialogBody,
   DialogClose,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogTextBody,
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -25,7 +25,7 @@ import { SavedVersionEntry } from "../components/saved-version-entry"
 import { snapshotTimePrecisions } from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { tenantLinks } from "../navigation/workspace-links"
-import { historyEntries, type VersionOnPage } from "./history-entries"
+import { historyEntries, type ViewedVersion } from "./history-entries"
 import { ItemChangeDetails } from "./item-change-details"
 import { useItemHistory } from "./use-item-history"
 import type { HistoryItem } from "./use-item-history-panel"
@@ -37,7 +37,7 @@ interface ItemHistoryPanelProps {
   roadmapUpdatedAt: number
   item: HistoryItem
   /** The version the page behind shows, marked **Viewing** (S3). */
-  viewing: VersionOnPage
+  viewing: ViewedVersion
   onClose: () => void
   /** A version was chosen, so the page behind is about to change. */
   onNavigateAway: () => void
@@ -56,7 +56,9 @@ export function ItemHistoryPanel({
   finalFocus,
 }: ItemHistoryPanelProps) {
   const { t } = useTranslation()
+  const titleId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const { query, problem, connected } = useItemHistory(roadmap, item.id)
 
   const pages = query.data?.pages ?? []
@@ -76,7 +78,7 @@ export function ItemHistoryPanel({
             complete: !query.hasNextPage,
             readAt: query.dataUpdatedAt,
           },
-          [viewing],
+          viewing,
           { data: roadmap, dataUpdatedAt: roadmapUpdatedAt },
         )
       : []
@@ -103,14 +105,15 @@ export function ItemHistoryPanel({
       finalFocus={finalFocus}
     >
       <DialogHeader>
-        <DialogTitle ref={titleRef} tabIndex={-1}>
+        <DialogTitle ref={titleRef} id={titleId} tabIndex={-1}>
           {t("roadmaps.itemHistory.title")}
         </DialogTitle>
         <DialogDescription className="wrap-anywhere">
           <ContentText value={item.title} />
         </DialogDescription>
       </DialogHeader>
-      <DialogBody>
+      {/* A stop for the keyboard while it scrolls, since its one save may hold no link. */}
+      <DialogTextBody ref={bodyRef} aria-labelledby={titleId}>
         <p role="status" className="sr-only">
           {announcement}
         </p>
@@ -148,19 +151,19 @@ export function ItemHistoryPanel({
               aria-label={t("roadmaps.snapshots.history.listLabel")}
               className="flex flex-col border-t border-border"
             >
-              {entries.map(({ snapshot, change, kind, onPage }) => (
+              {entries.map(({ snapshot, change, kind, isViewing }) => (
                 <SavedVersionEntry
                   key={snapshot.id}
                   version={snapshot}
                   precision={precisions.get(snapshot.id) ?? "minute"}
                   kind={kind}
                   mark={
-                    onPage
+                    isViewing
                       ? t("roadmaps.snapshots.history.markers.viewing")
                       : undefined
                   }
                   link={
-                    onPage
+                    isViewing
                       ? null
                       : {
                           to: tenantLinks(tenantSlug).snapshot(
@@ -203,7 +206,7 @@ export function ItemHistoryPanel({
             </div>
           </div>
         )}
-      </DialogBody>
+      </DialogTextBody>
       <DialogFooter>
         <DialogClose variant="default">
           {t("roadmaps.snapshots.history.done")}

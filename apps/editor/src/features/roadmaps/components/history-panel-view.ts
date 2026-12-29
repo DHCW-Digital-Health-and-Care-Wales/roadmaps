@@ -35,7 +35,10 @@ export interface HistoryPanelViewInput {
   readonly roadmapUpdatedAt?: number | undefined
 }
 
-/** How the read of a history stands: only one is true, or none once it is loaded. */
+/**
+ * How the read of a history stands: none is true once it is loaded. `notFound` can be true
+ * beside a refresh or older-page error, where a session expires after a page is refused.
+ */
 interface HistoryReadState {
   readonly notFound: boolean
   readonly initialLoading: boolean

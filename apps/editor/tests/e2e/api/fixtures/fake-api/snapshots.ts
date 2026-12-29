@@ -32,6 +32,11 @@ const EXTRA_SNAPSHOT_AUTHORS = [
   { kind: "person" as const, displayName: CARYS.displayName },
   { kind: "person" as const, displayName: GARETH.displayName },
   { kind: "system" as const, displayName: null },
+  // An address in place of a name has nowhere to wrap.
+  {
+    kind: "person" as const,
+    displayName: "bethan.llewellyn-richards@gofal-iechyd-digidol.example.com",
+  },
   { kind: "platform_job" as const, displayName: null },
 ] as const
 
@@ -278,13 +283,20 @@ const missingFrom = <Entry extends { id: string }>(
   from: readonly Entry[],
 ) => entries.filter(({ id }) => !from.some((other) => other.id === id))
 
-const ITEM_TEXTS = ["title", "description", "details"] as const
+const ITEM_TEXTS = [
+  "title",
+  "phase",
+  "description",
+  "expectedOutcome",
+  "details",
+] as const
 
 /** What the shared draft changed of `after`, an item of the published version, `before`. */
 function draftChange(
   before: RoadmapItemResponse | undefined,
   after: RoadmapItemResponse,
 ): object | null {
+  // The seed uses an unchanged item's own object in both versions.
   if (before === after) return null
   const item = asSaved(after)
   if (before === undefined) return { kind: "added", item }

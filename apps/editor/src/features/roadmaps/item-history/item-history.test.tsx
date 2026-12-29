@@ -266,7 +266,7 @@ describe("Item history on a saved version (STY-282)", () => {
     })
   })
 
-  it("loads older saves at the end and leaves focus where it was (S4)", async () => {
+  it("loads older saves at the end, focus going to the first of them (S4)", async () => {
     const user = userEvent.setup()
     const { listItemHistory } = await openVersion({
       history: (_itemId, options) =>
@@ -284,10 +284,11 @@ describe("Item history on a saved version (STY-282)", () => {
     await waitFor(async () => {
       expect(await entries(panel)).toHaveLength(3)
     })
-    expect(await loadOlder(panel)).toHaveFocus()
+    expect(
+      panel.getByRole("link", { name: /^6 November 2026, 09:30/ }),
+    ).toHaveFocus()
     expect(panel.getByText("Loaded 2 older versions.")).toBeInTheDocument()
 
-    // The last page takes the button away, so focus goes to what it added.
     await user.click(await loadOlder(panel))
     await waitFor(async () => {
       expect(await entries(panel)).toHaveLength(5)
@@ -362,6 +363,20 @@ describe("Item history on a saved version (STY-282)", () => {
     expect(
       panel.getByText("Sign in again to load this history."),
     ).toBeInTheDocument()
+  })
+
+  it("goes with its item once the person signed in changes", async () => {
+    const user = userEvent.setup()
+    const { authClient } = await openVersion()
+    await openHistory(user)
+
+    act(() => {
+      authClient.setState({ status: "ready" })
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Item history" })).toBeNull()
+    })
+    expect(screen.queryByText("Appointment reminders")).toBeNull()
   })
 
   it("says a history that is refused isn't available (S5)", async () => {

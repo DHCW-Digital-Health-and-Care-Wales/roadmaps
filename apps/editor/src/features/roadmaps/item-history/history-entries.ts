@@ -10,8 +10,8 @@ import {
   versionAsRead,
 } from "../comparison/version-kinds"
 
-/** A saved version on the page behind the panel, and when it was read. */
-export interface VersionOnPage {
+/** The version the page behind the panel shows, and when it was read. */
+export interface ViewedVersion {
   readonly snapshot: RoadmapSnapshotMetadata
   readonly readAt: number
 }
@@ -26,31 +26,29 @@ export interface LoadedSaves {
 
 export interface HistoryEntry {
   readonly snapshot: RoadmapSnapshotMetadata
-  /** `null` for a version on the page that left the item alone. */
+  /** `null` for the version on the page where it left the item alone. */
   readonly change: ItemSave["change"] | null
   readonly kind: ReturnType<typeof snapshotKind>
-  readonly onPage: boolean
+  readonly isViewing: boolean
 }
 
 /**
- * The saves that changed an item with the versions on the page among them, newest first
- * (STY-282 S3). A version that left the item alone waits until the saves on both sides of
- * it are loaded, so no save is ever added above it.
+ * The saves that changed an item with the version on the page among them, newest first
+ * (STY-282 S3). Where that version left the item alone it waits until the saves on both
+ * sides of it are loaded, so no save is ever added above it.
  */
 export function historyEntries(
   { saves, complete, readAt }: LoadedSaves,
-  versionsOnPage: readonly VersionOnPage[],
+  viewing: ViewedVersion,
   roadmap: RoadmapRead,
 ): HistoryEntry[] {
-  const listed = new Set(saves.map(({ snapshot }) => snapshot.id))
+  const { id, revision } = viewing.snapshot
   const oldest = saves.at(-1)?.snapshot.revision ?? Infinity
-  const untouched = versionsOnPage.filter(
-    ({ snapshot }) =>
-      !listed.has(snapshot.id) && (complete || snapshot.revision > oldest),
-  )
+  const isListed = saves.some(({ snapshot }) => snapshot.id === id)
+  const waits = !complete && revision < oldest
   const versions = [
     ...saves.map((save) => ({ ...save, readAt })),
-    ...untouched.map((version) => ({ ...version, change: null })),
+    ...(isListed || waits ? [] : [{ ...viewing, change: null }]),
   ]
     .toSorted((left, right) => right.snapshot.revision - left.snapshot.revision)
     .map(({ snapshot, change, readAt: at }) => ({
@@ -59,11 +57,10 @@ export function historyEntries(
       known: versionAsRead(snapshot, at, roadmap),
     }))
   const all = versions.map(({ known }) => known)
-  const onPage = new Set(versionsOnPage.map(({ snapshot }) => snapshot.id))
   return versions.map(({ snapshot, change, known }) => ({
     snapshot,
     change,
     kind: kindBeside(known, ...all),
-    onPage: onPage.has(snapshot.id),
+    isViewing: snapshot.id === id,
   }))
 }

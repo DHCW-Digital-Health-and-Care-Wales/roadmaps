@@ -129,14 +129,16 @@ export function comparedItemFields(
   return Object.values(fields).flat()
 }
 
-/** One language of an item's text as one save changed it, `null` where there was none. */
+/**
+ * One language of an item's text as one save changed it, `null` where there was none. A
+ * `details` text is an outline as `detailsOf` reads it.
+ */
 interface ItemTextEdit {
   readonly field: ItemText | "details"
   readonly language: ContentLanguage
   /** Whether the text had Welsh before or after the save. */
   readonly hadWelsh: boolean
   readonly before: string | null
-  /** A `details` text is an outline as `detailsOf` reads it. */
   readonly after: string | null
 }
 

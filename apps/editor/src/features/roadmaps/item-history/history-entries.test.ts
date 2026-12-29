@@ -17,15 +17,15 @@ const saves = (...revisions: number[]): LoadedSaves["saves"] =>
 
 const UNREAD_ROADMAP = { data: null, dataUpdatedAt: 0 }
 
-/** Each entry's revision, with `*` for a version on the page and `-` for no change. */
-function shown(loaded: Omit<LoadedSaves, "readAt">, ...onPage: number[]) {
+/** Each entry's revision, with `*` for the version on the page and `-` for no change. */
+function shown(loaded: Omit<LoadedSaves, "readAt">, viewing: number) {
   return historyEntries(
     { ...loaded, readAt: 1 },
-    onPage.map((revision) => ({ snapshot: version(revision), readAt: 1 })),
+    { snapshot: version(viewing), readAt: 1 },
     UNREAD_ROADMAP,
   ).map(
     (entry) =>
-      `${String(entry.snapshot.revision)}${entry.onPage ? "*" : ""}${entry.change ? "" : "-"}`,
+      `${String(entry.snapshot.revision)}${entry.isViewing ? "*" : ""}${entry.change ? "" : "-"}`,
   )
 }
 
@@ -81,7 +81,7 @@ describe("historyEntries (STY-282 S3)", () => {
         complete: true,
         readAt: 2,
       },
-      [{ snapshot: version(7, { isLatestDraft: true }), readAt: 1 }],
+      { snapshot: version(7, { isLatestDraft: true }), readAt: 1 },
       UNREAD_ROADMAP,
     )
     expect(entries.map(({ kind }) => kind)).toEqual(["latestDraft", "earlier"])

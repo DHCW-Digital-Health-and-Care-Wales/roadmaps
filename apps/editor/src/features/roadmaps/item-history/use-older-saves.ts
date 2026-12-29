@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 /**
- * Loads older saves without moving the reader (STY-282 S4): focus stays on the button and
- * the scroll where it is. Where the button goes, focus goes to what replaces it, **Retry**
- * or **Load older versions**, and after the last page to the first save it added.
+ * Loads older saves without moving the reader (STY-282 S4). The scroll stays where it is,
+ * and focus goes from the button, which the new saves push out of view, to the first of
+ * them, which takes its place. Where the read fails, it goes to **Retry**.
  */
 export function useOlderSaves({
   ids,
@@ -29,15 +29,19 @@ export function useOlderSaves({
     listedBeforeRef.current = null
     const added = ids.filter((id) => !listedBefore.has(id))
     const firstAdded = added[0]
-    if (document.activeElement === document.body) {
+    const { activeElement } = document
+    // A reader who has moved on while it loaded stays where they are.
+    if (
+      activeElement === document.body ||
+      footRef.current?.contains(activeElement)
+    ) {
       const target =
-        footRef.current?.querySelector("button") ??
-        (firstAdded === undefined
-          ? undefined
-          : datesRef.current.get(firstAdded))
+        firstAdded === undefined
+          ? footRef.current?.querySelector("button")
+          : datesRef.current.get(firstAdded)
       target?.focus({ preventScroll: true })
     }
-    if (added.length > 0) {
+    if (firstAdded !== undefined) {
       setAnnouncement(
         t("roadmaps.snapshots.history.loadedOlder", { count: added.length }),
       )

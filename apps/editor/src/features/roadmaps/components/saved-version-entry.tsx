@@ -87,7 +87,7 @@ export function SavedVersionEntry({
               {savedTime} <span className="sr-only">{link.suffix}</span>
             </Link>
           )}
-          <span className="text-body-xs text-muted-foreground">
+          <span className="text-body-xs wrap-anywhere text-muted-foreground">
             {formatSnapshotAuthor(author, t)}
           </span>
         </div>

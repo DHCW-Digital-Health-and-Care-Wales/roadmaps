@@ -58,6 +58,6 @@ None.
 | Scenario | Held by |
 | --- | --- |
 | S1 | `adding-an-item.spec.ts` checks Tab from Title. `roadmap-detail-page-adding.test.tsx` adds an item with just a title and Next. |
-| S2 | `editing.spec.ts` checks Tab from Title in the phone keyboard journey. |
+| S2 | `editing.spec.ts` checks Tab from Title in “opens, ticks and shuts by keyboard on a phone”. |
 | S1, S2 | `structure.spec.ts` checks field order and selected placement in the Add and Edit dialogs. |
 | S3 | Browser captures of both forms on desktop and phone, including Welsh, with the dropdown and Title aligned. |

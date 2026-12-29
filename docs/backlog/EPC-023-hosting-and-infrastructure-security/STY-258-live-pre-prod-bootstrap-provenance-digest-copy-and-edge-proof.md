@@ -14,7 +14,8 @@
   [STY-259](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-259-platform-operator-cli-for-person-lookup-disable-enable-and-identity-removal.md) (hard), [STY-263](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-263-platform-operator-cli-to-reissue-and-revoke-invitations.md)
   (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
   digest already holds all seven platform CLIs),
-  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard)
+  [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard),
+  `STY-291` (hard while administrators settle the long-term invocation policy, D12)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
@@ -28,6 +29,11 @@ client, migrates the database, brings up the edge, and proves every TLS, header,
 rate-limit, CDN, egress and restricted-logging control live.
 
 ## Scope
+
+D11 qualifies the earlier D2 and the host-isolation references below for the
+empty-project sessions only. The operator must use an isolated host and account
+once the OAuth secret is in place. Complete the D11 audit and re-qualification
+before any real data enters.
 
 Operator-executed live `pre-prod` apply and verification strictly under `STY-121` D2 host
 isolation (no live credentials on any agent host, clean checkout of `main`, reviewed saved
@@ -177,6 +183,21 @@ lessons and verified threat-model rows are updated without touching §7.
   `/%2e/health`, `/x/../health` and `//api/v1/auth/sign-in` reach no route. A client that names neither host in its TLS
   handshake is refused there, before any `404`. A plan that changes nothing runs with the
   runbook's roles alone; drop from later applies any that it shows are not needed.
+- **D11** (owner, 2026-12-25, session start): accept a one-time exception to `STY-121` D2's
+  operator-host isolation rule strictly for `STY-258`'s zero-real-data `pre-prod` session
+  (zero tenants, zero users, zero invitations, mirroring `STY-264` D11 and recorded in
+  `STY-121` D17): explicit owner approval before every `terraform apply`, the Internal
+  Google Workspace OAuth client secret created and uploaded directly by the owner out of
+  agent reach, private evidence staged outside the checkout (`0700`/`0600`), temporary IAM
+  clean-up and `gcloud`/ADC credential revocation whenever paused or closed, and `STY-121`
+  D15's re-qualification, browser sign-out and `CHO-147` cross-scope audit-log review
+  extended to cover `STY-258`'s session window(s) before real data enters `pre-prod`.
+- **D12** (owner, 2026-12-29): after Stage 3's `validateOnly` check, keep its output
+  private. While administrators settle the long-term invocation policy, Stage 4 proceeds
+  through `STY-291`'s temporary `pre-prod` Load Balancer IAP toggle (`temporary_iap_members`
+  set; zero API auth changes so §7 Phase 1 sign-off stands). S3's `public-read` Cloud CDN
+  backend-config proof and anonymous public-read check are deferred until `temporary_iap_members`
+  returns to `null` under the [retirement procedure](../../operations/google-cloud-hosting.md#retire-temporary-iap).
 
 ## Out of scope
 

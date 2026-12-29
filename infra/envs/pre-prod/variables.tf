@@ -131,3 +131,22 @@ variable "audit_log_readers" {
     error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
   }
 }
+
+variable "temporary_iap_members" {
+  description = "Private IAP allow-list from stage 4 accepts domain:wales.nhs.uk or lowercase user:<name>@wales.nhs.uk members. Follow the hosting runbook before returning to null (STY-291)."
+  type        = set(string)
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.temporary_iap_members == null || length(var.temporary_iap_members) > 0
+    error_message = "Supply at least one IAP member. To retire IAP, follow the hosting runbook and set the list to null."
+  }
+  validation {
+    condition = var.temporary_iap_members == null || alltrue([
+      for member in var.temporary_iap_members :
+      member == "domain:wales.nhs.uk" || can(regex("^user:[a-z0-9._%+-]+@wales[.]nhs[.]uk$", member))
+    ])
+    error_message = "Use domain:wales.nhs.uk or an individual lowercase primary address in the form user:<name>@wales.nhs.uk for each IAP member."
+  }
+}

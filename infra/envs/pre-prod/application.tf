@@ -67,10 +67,14 @@ module "service" {
   sql_ca          = local.sql_ca
   vpc             = each.value.vpc
 
+  invoker_iam_disabled = !local.temporary_iap
+  invoker_members      = local.invoker_members
+
   # A revision starts only once its account can read its secrets and log in.
   depends_on = [
     google_secret_manager_secret_iam_binding.readers,
     google_project_iam_member.database_login,
+    google_project_iam_audit_config.iap,
   ]
 }
 

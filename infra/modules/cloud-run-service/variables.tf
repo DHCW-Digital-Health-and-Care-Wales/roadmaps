@@ -95,3 +95,26 @@ variable "probe_host" {
   description = "The Host header the startup probe sends to /ready, the one HTTP probe: one of the API's allowed hosts (STY-118 D2)."
   type        = string
 }
+
+variable "invoker_iam_disabled" {
+  description = "Whether Cloud Run skips the invoker check. Only pre-prod's temporary IAP mode needs the check (STY-291)."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "invoker_members" {
+  description = "The project's IAP service agent while the invoker check is on, nobody otherwise."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = length(var.invoker_members) == (var.invoker_iam_disabled ? 0 : 1)
+    error_message = "Give exactly one invoker when Cloud Run checks IAM and none when it does not."
+  }
+  validation {
+    condition     = alltrue([for member in var.invoker_members : can(regex("^serviceAccount:service-[0-9]+@gcp-sa-iap[.]iam[.]gserviceaccount[.]com$", member))])
+    error_message = "Only an IAP service agent may invoke this service."
+  }
+}

@@ -3,10 +3,9 @@
 # `dev`'s alone, defined in infra/envs/dev/ (ADR-018 EPC-023 amendments), so this module
 # offers no input that could add one.
 #
-# The load balancer alone reaches it. Cloud Run's own invoker check is off, since the
-# organisation admits no `allUsers` grant, so the ingress setting, which an organisation
-# policy also holds, and the disabled run.app address keep everyone else out (ADR-021
-# STY-120 amendments).
+# Ingress and the disabled run.app address keep the load balancer as the only way in
+# (ADR-021). Normally Cloud Run skips the invoker check so no allUsers grant is
+# needed. While pre-prod uses IAP, Cloud Run checks that the agent invokes it.
 
 resource "google_cloud_run_v2_service" "this" {
   project              = var.project_id
@@ -14,7 +13,7 @@ resource "google_cloud_run_v2_service" "this" {
   name                 = var.name
   ingress              = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
   default_uri_disabled = true
-  invoker_iam_disabled = true
+  invoker_iam_disabled = var.invoker_iam_disabled
 
   template {
     service_account       = var.service_account
@@ -108,4 +107,14 @@ resource "google_cloud_run_v2_service" "this" {
       }
     }
   }
+}
+
+resource "google_cloud_run_v2_service_iam_binding" "invoker" {
+  count = var.invoker_iam_disabled ? 0 : 1
+
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.this.name
+  role     = "roles/run.invoker"
+  members  = var.invoker_members
 }

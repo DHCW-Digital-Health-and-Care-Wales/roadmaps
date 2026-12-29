@@ -34,6 +34,20 @@ resource "google_project_iam_audit_config" "job_starts" {
   depends_on = [terraform_data.org_policies_enforced]
 }
 
+# Log IAP settings writes before either grant. Reads would log each person's access
+# by address, so leave them out as in dev (STY-162 D3, STY-291).
+#trivy:ignore:AVD-GCP-0079
+resource "google_project_iam_audit_config" "iap" {
+  count = local.temporary_iap ? 1 : 0
+
+  project = var.project_id
+  service = google_project_service.iap[0].service
+
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
+}
+
 # Unlocked: STY-267 locks this same bucket once it holds everything that must be kept, for
 # as long as it must be.
 resource "google_logging_project_bucket_config" "audit" {

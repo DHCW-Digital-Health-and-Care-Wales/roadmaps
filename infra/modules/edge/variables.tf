@@ -95,3 +95,21 @@ variable "request_log_readers" {
     error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
   }
 }
+
+variable "temporary_iap_members" {
+  description = "Temporary IAP on both pre-prod hosts accepts domain:wales.nhs.uk or lowercase user:<name>@wales.nhs.uk members. Null keeps normal access and Cloud CDN (STY-291)."
+  type        = set(string)
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition = var.temporary_iap_members == null || (
+      length(var.temporary_iap_members) > 0 &&
+      alltrue([
+        for member in var.temporary_iap_members :
+        member == "domain:wales.nhs.uk" || can(regex("^user:[a-z0-9._%+-]+@wales[.]nhs[.]uk$", member))
+      ])
+    )
+    error_message = "Use null or a non-empty set of domain:wales.nhs.uk or individual lowercase user:<name>@wales.nhs.uk primary addresses."
+  }
+}

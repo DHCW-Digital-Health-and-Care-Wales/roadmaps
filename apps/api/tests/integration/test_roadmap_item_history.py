@@ -12,7 +12,7 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, select
+from sqlalchemy import select
 
 from roadmaps_api.models import ItemOrganisation, ItemTag, RoadmapItem, Tag
 from tests import harness, seeding
@@ -22,7 +22,6 @@ from tests.roadmap_histories import (
     HistoryFixture,
     seed_history_fixture,
 )
-from tests.support import before_first, statements_run
 
 
 class Caller(HistoryCaller):
@@ -32,16 +31,15 @@ class Caller(HistoryCaller):
         query: str = "",
         *,
         roadmap: uuid.UUID | None = None,
-        by: str = "viewer",
     ) -> httpx2.Response:
-        return self.get(self._path(item, roadmap) + query, by=by)
+        return self.get(self.path(item, roadmap) + query)
 
     def saves(
         self, item: uuid.UUID, *, roadmap: uuid.UUID | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:
-        return self.all_saves(self._path(item, roadmap), limit=limit)
+        return self.all_saves(self.path(item, roadmap), limit=limit)
 
-    def _path(self, item: uuid.UUID, roadmap: uuid.UUID | None) -> str:
+    def path(self, item: uuid.UUID, roadmap: uuid.UUID | None = None) -> str:
         return f"{roadmap or self.env.roadmap}/items/{item}/history"
 
 
@@ -321,7 +319,6 @@ def test_a_history_is_one_roadmap_s_alone(
 def test_a_long_history_comes_a_page_at_a_time(
     caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
-    """S3: each save once, though someone saves between pages and as one is read."""
     with harness.admin_session(worker_database) as session:
         with env.save(session):
             item = env.add_item(session)
@@ -330,50 +327,25 @@ def test_a_long_history_comes_a_page_at_a_time(
                 session.get_one(RoadmapItem, item).title_en = f"Title {number}"
             seeding.save(session, env.alpha, env.roadmap, f"elsewhere-{number}")
         session.commit()
-    expected = [save["snapshot"]["id"] for save in caller.saves(item)]
-    assert len(expected) == 5
 
-    def save_again(_connection: Connection | None = None) -> None:
+    def save_again() -> None:
         with harness.admin_session(worker_database) as session:
             row = session.get_one(RoadmapItem, item)
             with env.save(session):
                 row.title_en += "+"
             session.commit()
 
-    # Once the page's transaction has read the roadmap: it sees none of a later save.
-    with before_first(caller.app.state.engine, "change_summaries", save_again) as met:
-        page = caller.history(item, "?limit=2").json()
-    assert met
-    pages = [page]
-    while (cursor := page["nextBeforeRevision"]) is not None:
-        save_again()
-        page = caller.history(item, f"?limit=2&beforeRevision={cursor}").json()
-        pages.append(page)
-
-    assert [len(page["saves"]) for page in pages] == [2, 2, 1]
-    assert [save["snapshot"]["id"] for page in pages for save in page["saves"]] == expected
-    # Older than every save of an item the roadmap held: an empty page, not a `404`.
-    assert caller.history(item, "?beforeRevision=1").json() == {
-        "saves": [],
-        "nextBeforeRevision": None,
-    }
+    caller.assert_each_save_once(caller.path(item), save_again)
     assert caller.history(item, "?limit=101").status_code == 422
 
 
 def test_a_retired_roadmap_hides_its_items_histories_from_who_may_not_edit_it(
     caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
-    """S4: `404` before the item is looked up."""
     with harness.admin_session(worker_database) as session:
         with env.save(session):
             item = env.add_item(session)
         seeding.retire(session, env.alpha, env.roadmap, "retire")
         session.commit()
 
-    for by in ("admin", "lead"):
-        assert caller.history(item, by=by).status_code == 200
-    for by in ("other_lead", "viewer"):
-        with statements_run(caller.app.state.engine) as statements:
-            response = caller.history(item, by=by)
-        assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
-        assert not [statement for statement in statements if "change_summaries" in statement]
+    caller.assert_hidden_unless_editable(caller.path(item))

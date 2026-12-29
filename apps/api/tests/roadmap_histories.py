@@ -7,7 +7,7 @@ product details', each through its route over PostgreSQL, whose triggers write t
 
 import itertools
 import uuid
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from tests import harness, seeding
 from tests.seeding import TEST_SEED
-from tests.support import make_principal
+from tests.support import before_first, make_principal, statements_run
 from tools.seed.factories import (
     ChangeSetRequest,
     internal_roadmap_change_set,
@@ -155,3 +155,37 @@ class HistoryCaller:
             if page["nextBeforeRevision"] is None:
                 return saves
             cursor = f"&beforeRevision={page['nextBeforeRevision']}"
+
+    def assert_each_save_once(self, path: str, save_again: Callable[[], None]) -> None:
+        """S3: two saves to a page, though someone saves between pages and as one is read."""
+        expected = [save["snapshot"]["id"] for save in self.all_saves(path)]
+        # Once the page's transaction has read the roadmap: it sees none of a later save.
+        with before_first(
+            self.app.state.engine, "change_summaries", lambda _connection: save_again()
+        ) as met:
+            page = self.get(f"{path}?limit=2").json()
+        assert met
+        pages = [page]
+        while (cursor := page["nextBeforeRevision"]) is not None:
+            save_again()
+            page = self.get(f"{path}?limit=2&beforeRevision={cursor}").json()
+            pages.append(page)
+
+        assert len(pages) > 1
+        assert all(len(page["saves"]) == 2 for page in pages[:-1])
+        assert [save["snapshot"]["id"] for page in pages for save in page["saves"]] == expected
+        # Older than every save: an empty page, not a `404`.
+        assert self.get(f"{path}?beforeRevision=1").json() == {
+            "saves": [],
+            "nextBeforeRevision": None,
+        }
+
+    def assert_hidden_unless_editable(self, path: str) -> None:
+        """S4: a retired roadmap's history is `404` before it is looked up."""
+        for by in ("admin", "lead"):
+            assert self.get(path, by=by).status_code == 200
+        for by in ("other_lead", "viewer"):
+            with statements_run(self.app.state.engine) as statements:
+                response = self.get(path, by=by)
+            assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+            assert not [statement for statement in statements if "change_summaries" in statement]

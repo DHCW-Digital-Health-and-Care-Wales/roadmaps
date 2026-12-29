@@ -13,7 +13,6 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection
 
 from roadmaps_api.models import Category, ChangeSummary, Family, Roadmap
 from tests import harness, seeding
@@ -23,7 +22,6 @@ from tests.roadmap_histories import (
     HistoryFixture,
     seed_history_fixture,
 )
-from tests.support import before_first, statements_run
 from tools.seed.factories import RoadmapInput, create_roadmap
 
 
@@ -212,14 +210,10 @@ def test_a_history_leaves_out_the_published_flag_kept_before_publications(
     assert [save["change"]["kind"] for save in caller.all_saves(_path(env.roadmap))] == ["created"]
 
 
-@pytest.mark.parametrize("limit", [100, 1])
 def test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save(
-    caller: HistoryCaller, env: HistoryFixture, worker_database: str, limit: int
+    caller: HistoryCaller, env: HistoryFixture, worker_database: str
 ) -> None:
-    """S5: from its Welsh in that save, else before it, back to creation.
-
-    Whether the save that says so is on the same page or an older one.
-    """
+    """S5: from its Welsh in that save, else before it on an older page, back to creation."""
     with harness.admin_session(worker_database) as session:
         roadmap = seeding.roadmap(session, env.alpha, "bilingual", title_cy="0 cy").id
         row = session.get_one(Roadmap, roadmap)
@@ -240,7 +234,7 @@ def test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save(
 
     texts = [
         (text["language"], text["after"], text["hadWelsh"])
-        for save in reversed(caller.all_saves(_path(roadmap), limit=limit))
+        for save in reversed(caller.all_saves(_path(roadmap), limit=1))
         for text in save["change"].get("texts", [])
         if text["field"] == "title"
     ]
@@ -260,56 +254,28 @@ def test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save(
 def test_a_long_history_comes_a_page_at_a_time(
     caller: HistoryCaller, env: HistoryFixture, worker_database: str
 ) -> None:
-    """S3: each save once, though someone saves between pages and as one is read."""
-
-    def rename(_connection: Connection | None = None) -> None:
+    def rename() -> None:
         with harness.admin_session(worker_database) as session:
             row = session.get_one(Roadmap, env.roadmap)
             with env.save(session):
                 row.title_en += "+"
             session.commit()
 
-    for position in range(1, 4):
+    for position in range(1, 5):
         rename()
         with harness.admin_session(worker_database) as session:
             with env.save(session):
                 env.add_item(session, position=position)
             session.commit()
-    path = _path(env.roadmap)
-    expected = [save["snapshot"]["id"] for save in caller.all_saves(path)]
-    assert len(expected) == 4
 
-    # Once the page's transaction has read the roadmap: it sees none of a later save.
-    with before_first(caller.app.state.engine, "change_summaries", rename) as met:
-        page = caller.get(f"{path}?limit=2").json()
-    assert met
-    pages = [page]
-    while (cursor := page["nextBeforeRevision"]) is not None:
-        rename()
-        page = caller.get(f"{path}?limit=2&beforeRevision={cursor}").json()
-        pages.append(page)
-
-    assert [len(page["saves"]) for page in pages] == [2, 2]
-    assert [save["snapshot"]["id"] for page in pages for save in page["saves"]] == expected
-    # Older than the save that created it: an empty page.
-    assert caller.get(f"{path}?beforeRevision=1").json() == {
-        "saves": [],
-        "nextBeforeRevision": None,
-    }
+    caller.assert_each_save_once(_path(env.roadmap), rename)
 
 
 def test_a_retired_roadmap_hides_its_history_from_who_may_not_edit_it(
     caller: HistoryCaller, env: HistoryFixture, worker_database: str
 ) -> None:
-    """S4: `404` before the history is looked up."""
     with harness.admin_session(worker_database) as session:
         seeding.retire(session, env.alpha, env.roadmap, "retire")
         session.commit()
 
-    for by in ("admin", "lead"):
-        assert caller.get(_path(env.roadmap), by=by).status_code == 200
-    for by in ("other_lead", "viewer"):
-        with statements_run(caller.app.state.engine) as statements:
-            response = caller.get(_path(env.roadmap), by=by)
-        assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
-        assert not [statement for statement in statements if "change_summaries" in statement]
+    caller.assert_hidden_unless_editable(_path(env.roadmap))

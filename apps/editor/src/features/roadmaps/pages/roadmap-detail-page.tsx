@@ -372,7 +372,6 @@ function RoadmapView({
             hasPrivateEdits={hasPrivateEdits}
             publicationActions={publicationControls.publicationActions}
             history={publicationControls.history}
-            reviewDraftAction={publicationControls.reviewDraftAction}
             reviewDraftMenuLink={publicationControls.reviewDraftMenuLink}
             assignedLeads={
               leads.canManageLeads

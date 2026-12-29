@@ -84,7 +84,8 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 - **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: `STY-228` adds one
   slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
   strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
-  unpublished (`3A4`). Reserve room for `STY-188` history and `STY-218` publication review.
+  unpublished (`3A4`). [STY-294](review-before-publishing-ux-analysis.md#settled-design)
+  moves History to the roadmap tools and starts review from the status slot.
   Keep shipped card markers until `STY-189` and sidebar markers until `STY-219`.
 
 ## Readers and where they are

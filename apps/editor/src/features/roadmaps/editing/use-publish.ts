@@ -16,7 +16,7 @@ import {
 } from "./use-controller-save"
 import { useScratchSyncController } from "./use-scratch-sync"
 
-/** A replay or a later read may name a co-lead's save. Only the original response identifies ours. */
+/** Pin the latest save named by the original response, including a converged save. */
 function draftSavedNotice(
   savedRoadmap?: Roadmap,
   replayed?: boolean,

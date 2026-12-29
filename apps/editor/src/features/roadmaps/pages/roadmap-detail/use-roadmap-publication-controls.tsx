@@ -74,7 +74,7 @@ export function useRoadmapPublicationControls({
       ? links.snapshot(roadmap.id, status.latestSnapshotId)
       : undefined
 
-  const publicationActions =
+  const publishedActions =
     links && status && publishedId ? (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {publicationState(roadmap)?.kind === "draft-ahead" && (
@@ -141,8 +141,7 @@ export function useRoadmapPublicationControls({
       : roadmap.published
         ? unpublishHeaderTrigger
         : null,
-    publicationActions,
-    reviewDraftAction: reviewDraft && (
+    publicationActions: reviewDraft ? (
       <Link
         {...reviewDraft}
         ref={reviewLinkRef}
@@ -151,6 +150,8 @@ export function useRoadmapPublicationControls({
       >
         {t("roadmaps.draftStatus.reviewDraft")}
       </Link>
+    ) : (
+      publishedActions
     ),
     reviewDraftMenuLink: reviewDraft && (
       <Link

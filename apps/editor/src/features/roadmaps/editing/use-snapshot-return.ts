@@ -99,7 +99,6 @@ export function useDraftSnapshotReturn({
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned) return
-    pendingScrollYRef.current = returned.scrollY
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
@@ -114,12 +113,15 @@ export function useDraftSnapshotReturn({
           return null
       }
     })()
-    focusPageTarget(
-      isReturnTargetAvailable(trigger) ? trigger : headingRef.current,
-      {
-        preventScroll: true,
-      },
-    )
+    const restoreTrigger = isReturnTargetAvailable(trigger)
+    // Publication can remove the review link. Its old offset may hide the heading.
+    pendingScrollYRef.current =
+      restoreTrigger || returned.focusTarget === "heading"
+        ? returned.scrollY
+        : 0
+    focusPageTarget(restoreTrigger ? trigger : headingRef.current, {
+      preventScroll: true,
+    })
   }, [
     draftSession,
     headingRef,

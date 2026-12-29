@@ -14,11 +14,15 @@ export interface SnapshotsButtonProps {
 }
 
 /** Opens the same version history panel from roadmap tools and saved pages. */
-export function SnapshotsButton(props: SnapshotsButtonProps) {
+export function SnapshotsButton({
+  onOpenHistory,
+  variant = "secondary",
+  size = "sm",
+  ref,
+  children,
+}: SnapshotsButtonProps) {
   const { t } = useTranslation()
-  const label = props.children ?? t("roadmaps.snapshots.history.trigger")
-
-  const { onOpenHistory, variant = "secondary", size = "sm", ref } = props
+  const label = children ?? t("roadmaps.snapshots.history.trigger")
   return (
     <Button
       ref={ref}

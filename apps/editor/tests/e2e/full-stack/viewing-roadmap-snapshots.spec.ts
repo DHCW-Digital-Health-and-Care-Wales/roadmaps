@@ -61,10 +61,8 @@ test("opens published snapshot via real API, restores scroll and focus on return
   // What the public sees against that draft, and back (STY-278 S7, S11).
   await backToTop(page)
   const seeChanges = main(page)
-    .getByRole("link", {
-      name: "Review changes",
-    })
-    .first()
+    .locator("[data-slot=sticky-header]")
+    .getByRole("link", { name: "Review changes" })
   await seeChanges.click()
   await expect(
     main(page).getByRole("region", { name: "Review changes" }),
@@ -187,6 +185,13 @@ test("opens published snapshot via real API, restores scroll and focus on return
   await addItem(page, `Reminders ${suffix}`, "Next")
   await saveDraft(page, { note: "Review reminders" })
   await backToTop(page)
+  // Publishing removes Review changes. Restore visible focus even from a partial scroll.
+  const heading = main(page).getByRole("heading", { level: 1 })
+  await heading.evaluate((el) => {
+    window.scrollBy(0, el.getBoundingClientRect().bottom + 4)
+  })
+  await expect(heading).not.toBeInViewport()
+  await expect(seeChanges).toBeInViewport()
   await seeChanges.click()
   await main(page)
     .getByRole("button", { name: "Publish this draft…" })
@@ -202,6 +207,8 @@ test("opens published snapshot via real API, restores scroll and focus on return
   ).toHaveCount(0)
   await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(seeChanges).toHaveCount(0)
+  await expect(heading).toBeFocused()
+  await expect(heading).toBeInViewport({ ratio: 1 })
 
   // Unavailable snapshot URL against the real API shows calm non-disclosing recovery (3R1).
   await otherPage.goto(

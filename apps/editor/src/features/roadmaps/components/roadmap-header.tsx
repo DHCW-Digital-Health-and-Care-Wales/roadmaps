@@ -52,7 +52,6 @@ export interface RoadmapHeaderProps {
    */
   hasPrivateEdits?: boolean | undefined
   publicationActions?: ReactNode
-  reviewDraftAction?: ReactNode
   reviewDraftMenuLink?: ReactElement | undefined
   history?: SnapshotsButtonProps | undefined
   /**
@@ -95,13 +94,14 @@ const LAYOUT_CLASSES = {
   stuck: {
     // From a tablet: the title, the controls on its right, then the links across.
     block:
-      "grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
+      "relative grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
     title: "",
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
     controls: "flex min-w-0 items-start gap-3",
     addItem: "",
     more: "",
+    history: "max-md:absolute max-md:top-0 max-md:right-0",
     jumpTo: "flex-1",
     jumpToAlone: "flex-1",
     links: "border-b-0 md:col-span-2",
@@ -114,6 +114,7 @@ const LAYOUT_CLASSES = {
     controls: "flex min-w-0 items-start gap-3",
     addItem: "",
     more: "",
+    history: "",
     jumpTo: "flex-1",
     jumpToAlone: "flex-1",
     links: "col-span-2 mt-3",
@@ -125,6 +126,7 @@ const LAYOUT_CLASSES = {
     controls: "contents",
     addItem: "row-start-3 mt-4",
     more: "col-start-3 row-start-1",
+    history: "",
     jumpTo: "col-span-2 col-start-2 row-start-3 mt-4",
     // With no "Add an item" before it, from the row's start (STY-139 S2).
     jumpToAlone: "col-span-3 row-start-3 mt-4",
@@ -165,8 +167,9 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * right, then the links.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and More holds
- * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7). A control among them reached from
- * after it, by Shift+Tab or a screen reader, scrolls the page back, so the block lets
+ * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7).
+ * A control among them reached from after it, by Shift+Tab or a screen reader,
+ * scrolls the page back, so the block lets
  * go and shows it; tabbed into from before, focus goes on past it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
  * (`StickyHeader`), but a read-only member's Refresh and More, which take each other's
@@ -174,8 +177,8 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
- * they are drawn, and after them narrower, where History and More are drawn out of that order
- * (STY-065 D8).
+ * they are drawn, and after them narrower, where History and More are drawn
+ * out of that order (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
  * no "Edit product details", and `access`, under the facts, says who can change it;
@@ -193,13 +196,12 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
   const tablet = useMediaQuery(TABLET_WIDTH)
   const publication = publicationState(roadmap)
   const publishInNotice = publication?.kind === "not-published"
-  const statusAction = !publishInNotice ? (
-    props.publicationActions
-  ) : roadmap.canPublish && props.publishedState ? (
-    <PublishRoadmapButton state={props.publishedState} />
-  ) : (
-    props.reviewDraftAction
-  )
+  const statusAction =
+    publishInNotice && props.publishedState
+      ? roadmap.canPublish && (
+          <PublishRoadmapButton state={props.publishedState} />
+        )
+      : props.publicationActions
 
   return (
     <StickyHeader>
@@ -242,7 +244,12 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
               stuck={stuck}
               headingRef={heading}
               focusable
-              className={layoutClasses.title}
+              className={cn(
+                layoutClasses.title,
+                // On narrow sticky headers History shares this row, leaving Jump to
+                // its full width. Reserve the icon button and the gap beside it.
+                stuck && props.history && "max-md:pr-13",
+              )}
               after={
                 <>
                   <ListMismatchBadges roadmap={roadmap} />
@@ -347,10 +354,12 @@ function RoadmapHeaderControls({
       )}
       <div className={cn("flex items-start gap-3", layoutClasses.more)}>
         {header.history && (
-          <SnapshotsButton
-            {...header.history}
-            size={compactMore ? "icon" : "default"}
-          />
+          <div className={layoutClasses.history}>
+            <SnapshotsButton
+              {...header.history}
+              size={tablet ? "default" : "icon"}
+            />
+          </div>
         )}
         {readOnly ? (
           // A read-only member's Refresh and More swap as the header sticks with a

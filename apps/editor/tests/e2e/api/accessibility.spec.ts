@@ -1292,6 +1292,41 @@ for (const theme of THEMES) {
   })
 }
 
+for (const [language, history, jump, headings] of [
+  ["en", "History", "Jump to", ["Now", "Next", "Later"]],
+  ["cy", "Hanes", "Neidio i", ["Nawr", "Nesaf", "Hwyrach"]],
+] as const) {
+  test(`sticky History leaves room for the current section at 375px in ${language} (STY-294 S2)`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn()
+    await useLanguage(page, language)
+    await page.setViewportSize({ width: 375, height: 600 })
+    await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+    const strip = page.locator("[data-slot=sticky-header][data-stuck]")
+    for (const name of headings) {
+      await page
+        .getByRole("heading", { level: 2, name, exact: true })
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" })
+        })
+      const button = strip.getByRole("button", {
+        name: `${jump}: ${name}`,
+        exact: true,
+      })
+      await expect(button).toBeInViewport({ ratio: 1 })
+      const label = button.getByText(`${jump}: ${name}`, { exact: true })
+      expect(
+        await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+    }
+    await expect(strip.getByRole("button", { name: history })).toBeInViewport({
+      ratio: 1,
+    })
+  })
+}
+
 test("Welsh 375px reflow on combined draft-ahead and Not published header banners (STY-249 S3)", async ({
   page,
   api,

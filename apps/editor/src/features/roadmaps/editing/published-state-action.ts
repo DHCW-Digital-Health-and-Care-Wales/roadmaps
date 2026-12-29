@@ -1,9 +1,6 @@
 /**
- * Narrow header trigger contract shared by Google Sheets `PublishedState`, API-mode
- * `Publish roadmap` navigation (opening the latest saved snapshot page for review;
- * STY-218 D2), and API-mode `useUnpublishRoadmap` (`More -> Unpublish roadmap`,
- * STY-218 D5). `NotPublishedNotice` and `More` pass their trigger element to `ask(from)`
- * so returning from a snapshot or cancelling unpublish restores focus accurately.
+ * Google Sheets publishing and unpublishing, and API unpublishing. The notice
+ * and More pass the trigger to `ask` so dismissing the dialog restores focus.
  */
 export interface PublishedStateTrigger {
   readonly publishing: boolean

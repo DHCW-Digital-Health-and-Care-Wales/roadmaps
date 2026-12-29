@@ -245,4 +245,5 @@ What agents delivering or reviewing this epic's stories need, beside
   from a confirmed, non-replayed save, even after a newer save. Both compare
   with the active publication or open the saved page when unpublished.
   **History** stays in the roadmap tools. When both links have the same name,
-  scope the post-save link to its status notice in tests.
+  scope the post-save link to its status notice and the header link to
+  `[data-slot=sticky-header]` in tests.

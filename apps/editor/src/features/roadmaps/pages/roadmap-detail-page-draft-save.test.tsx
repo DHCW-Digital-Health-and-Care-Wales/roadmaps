@@ -442,79 +442,81 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).not.toBeInTheDocument()
   })
 
-  it("keeps the notice on the confirmed save after a newer save and returns to the heading (STY-294 S4, S5)", async () => {
-    const user = userEvent.setup()
-    const { scratchDouble, queryClient } = await openDraftRoadmap()
+  it.each([
+    {
+      roadmap: PUBLISHED_ROADMAP,
+      label: "Review changes",
+      path: (id: string) => `/compare/${id}/${SNAP_PUBLISHED}`,
+    },
+    {
+      roadmap: UNPUBLISHED_ROADMAP,
+      label: "Review draft",
+      path: (id: string) => `/snapshots/${id}`,
+    },
+  ])(
+    "keeps $label on the confirmed save after a newer save and returns to the heading (STY-294 S4, S5)",
+    async ({ roadmap, label, path }) => {
+      const user = userEvent.setup()
+      const { scratchDouble, queryClient } = await openDraftRoadmap({ roadmap })
 
-    await editItemTitleAndSync(user, scratchDouble, "Saved draft v2")
-    await user.click(
-      main().getByRole("button", { name: "Save to shared draft" }),
-    )
-    const saveDialog = await screen.findByRole("dialog", {
-      name: "Save to shared draft?",
-    })
-    await user.click(
-      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
-    )
-    await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(1)
-    })
-    const savedV2: Roadmap = {
-      ...PUBLISHED_ROADMAP,
-      draftStatus: {
-        latestSnapshotId: SNAP_SAVED,
-        publication: {
-          snapshotId: SNAP_PUBLISHED,
-          publishedAt: "2026-12-10T09:00:00Z",
-        },
-        hasUnpublishedChanges: true,
-      },
-    }
-    act(() => {
-      scratchDouble.draftSaves[0]?.control.resolve(saved(savedV2))
-    })
-
-    const postSave = await findSavedNotice()
-    // A co-lead saves a newer version while this notice is still on screen.
-    act(() => {
-      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
-        {
-          ...savedV2,
-          draftStatus: {
-            latestSnapshotId: SNAP_NEWER,
-            publication: {
-              snapshotId: SNAP_PUBLISHED,
-              publishedAt: "2026-12-10T09:00:00Z",
-            },
-            hasUnpublishedChanges: true,
-          },
-        },
-      ])
-    })
-
-    const link = within(postSave).getByRole("link", { name: "Review changes" })
-    await waitFor(() => {
-      expect(
-        main().getAllByRole("link", { name: "Review changes" })[0],
-      ).toHaveAttribute(
-        "href",
-        expect.stringContaining(`/compare/${SNAP_NEWER}/${SNAP_PUBLISHED}`),
+      await editItemTitleAndSync(user, scratchDouble, "Saved draft v2")
+      await user.click(
+        main().getByRole("button", { name: "Save to shared draft" }),
       )
-    })
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining(`/compare/${SNAP_SAVED}/${SNAP_PUBLISHED}`),
-    )
-    await user.click(link)
-    await user.click(
-      await main().findByRole("link", { name: "Back to shared draft" }),
-    )
-    await waitFor(() => {
-      expect(main().getByRole("heading", { level: 1 })).toHaveFocus()
-    })
-    expect(main().queryByText("Saved to shared draft")).toBeNull()
-    expect(scratchDouble.publishSnapshots).toHaveLength(0)
-  })
+      const saveDialog = await screen.findByRole("dialog", {
+        name: "Save to shared draft?",
+      })
+      await user.click(
+        within(saveDialog).getByRole("button", {
+          name: "Save to shared draft",
+        }),
+      )
+      await waitFor(() => {
+        expect(scratchDouble.draftSaves).toHaveLength(1)
+      })
+      const withLatest = (id: string): Roadmap => ({
+        ...roadmap,
+        draftStatus: {
+          latestSnapshotId: id,
+          publication: roadmap.draftStatus?.publication ?? null,
+          hasUnpublishedChanges: true,
+        },
+      })
+      act(() => {
+        scratchDouble.draftSaves[0]?.control.resolve(
+          saved(withLatest(SNAP_SAVED)),
+        )
+      })
+
+      const postSave = await findSavedNotice()
+      // A co-lead saves a newer version while this notice is still on screen.
+      act(() => {
+        queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+          withLatest(SNAP_NEWER),
+        ])
+      })
+      await waitFor(() => {
+        expect(main().getAllByRole("link", { name: label })[0]).toHaveAttribute(
+          "href",
+          expect.stringContaining(path(SNAP_NEWER)),
+        )
+      })
+      const link = within(postSave).getByRole("link", { name: label })
+      expect(link).toHaveAttribute(
+        "href",
+        expect.stringContaining(path(SNAP_SAVED)),
+      )
+      await user.click(link)
+      await user.click(
+        await main().findByRole("link", { name: "Back to shared draft" }),
+      )
+      await waitFor(() => {
+        expect(main().getByRole("heading", { level: 1 })).toHaveFocus()
+      })
+      expect(main().queryByText("Saved to shared draft")).toBeNull()
+      expect(scratchDouble.publishSnapshots).toHaveLength(0)
+    },
+  )
 
   it("opens the latest saved snapshot page from Review draft, warns about private edits in PublishVersionDialog, and returns to the draft with no publish intent (STY-218 D2, D4, D8)", async () => {
     const user = userEvent.setup()
@@ -666,6 +668,17 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(
       within(notice).getByRole("link", { name: "Review changes" }),
     ).toBeVisible()
+
+    // Withdrawing permission also removes the shortcut from an open notice.
+    act(() => {
+      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+        { ...savedV2, canPublish: false },
+      ])
+    })
+    await waitFor(() => {
+      expect(within(notice).queryByRole("link")).toBeNull()
+    })
+    expect(notice).toBeVisible()
 
     // Live cache update showing SNAP_SAVED is now published clears 2C2 immediately.
     act(() => {

@@ -68,7 +68,6 @@ export interface RoadmapMoreMenuProps {
    * (STY-060 D2, D5; CHO-110).
    */
   compact?: boolean
-  className?: string | undefined
 }
 
 /**
@@ -92,7 +91,6 @@ export function RoadmapMoreMenu({
   viewChoice,
   assignedLeads,
   compact = false,
-  className,
 }: RoadmapMoreMenuProps) {
   const { t } = useTranslation()
   const { held: editingHeld } = useEditingHold()
@@ -131,11 +129,7 @@ export function RoadmapMoreMenu({
         ref={triggerRef}
         aria-busy={fetching}
         render={
-          <Button
-            variant="secondary"
-            size={compact ? "icon" : "default"}
-            className={className}
-          />
+          <Button variant="secondary" size={compact ? "icon" : "default"} />
         }
       >
         {fetching ? (

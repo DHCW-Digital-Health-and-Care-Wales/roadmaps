@@ -1126,7 +1126,7 @@ export const en = {
       reviewDraft: "Review draft",
       publishAfterReview: "You can publish after reviewing the changes.",
       privateExcluded:
-        "Your private edits won’t be included when you review or publish the shared draft.",
+        "Your private edits won't be included when you review or publish the shared draft.",
     },
     /**
      * Read-only saved roadmap snapshot view, shareable links and recovery states
@@ -2496,6 +2496,7 @@ export const en = {
           "The shared draft matches the version on the public site.",
       },
     },
+    /** Strings shared across API-mode publication and unpublish confirmation and recovery (STY-218 D3, D5, D7). */
     publication: {
       savedOnBy: "Saved on <time /> by {{author}}",
       savedByOnly: "Saved by {{author}}",

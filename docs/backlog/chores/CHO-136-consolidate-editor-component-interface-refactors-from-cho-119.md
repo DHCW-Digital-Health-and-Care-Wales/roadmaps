@@ -40,9 +40,9 @@ rg -n 'multiline:\s*false' apps/editor/src/features/roadmaps/
 ## Open questions
 
 - **Q1 (`RoadmapHeaderProps`, from [CHO-126](../_archive/chores/CHO-126-deepen-roadmap-detail-page-and-header.md))**: Should `RoadmapHeaderProps` group its publication-status props and header-action props into cohesive `publication` and `actions` objects?
-  _Example:_ Today `roadmap-detail-page.tsx` passes `22` flat props to `<RoadmapHeader>`, including `6` publication props (`publishedState`, `hasPrivateEdits`, `publicationActions`, `historyAction`, `publishLatestAction`, `publishRoadmapButton`) and `7` action props. The header renders the details directly and passes `header={props}` to its private controls.
+  _Example:_ Today `roadmap-detail-page.tsx` passes publication props (`publishedState`, `hasPrivateEdits`, `publicationActions`, `reviewDraftMenuLink`) alongside action props such as `history`, `onRefresh` and `onAddItem` directly to `<RoadmapHeader>`. The header renders the details directly and passes `header={props}` to its private controls.
   - (a) Group related props into `publication` and `actions` objects (recommended). This would let `useRoadmapPublicationControls` return the publication group directly and simplify the call in `roadmap-detail-page.tsx`. The page and `roadmap-header.test.tsx` would both need updating.
-  - (b) Keep the `22` flat props. Both callers stay unchanged and the header already shares its prop type with the controls.
+  - (b) Keep the flat props. Both callers stay unchanged and the header already shares its prop type with the controls.
 
 - **Q2 (`EditFormField<F>`, from [CHO-128](../_archive/chores/CHO-128-refactor-item-editing-and-form-field-modules.md))**: Should `EditFormField<F>` become a discriminated union by `kind` instead of a flat interface of optional mode flags?
   _Example:_ Today `item-form.tsx`, `edit-roadmap-form.tsx` and `use-roadmap-choices.tsx` write `multiline: false` on choice, date, tag and details fields and rely on `EditFormFieldRow`'s `if` chain order (`fixed` → `options && many` → `tags` → `details` → `options` → `date` → text) to interpret mutually-exclusive flags.

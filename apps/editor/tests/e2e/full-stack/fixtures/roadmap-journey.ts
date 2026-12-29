@@ -178,10 +178,8 @@ export async function publishRoadmap(
   notice?: Locator,
 ): Promise<void> {
   if (!notice) await backToTop(page)
-  await (notice ?? main(page))
-    .getByRole("link", { name: "Review draft" })
-    .first()
-    .click()
+  const entry = notice ?? main(page).locator("[data-slot=sticky-header]")
+  await entry.getByRole("link", { name: "Review draft" }).click()
   await main(page)
     .getByRole("button", { name: /^Publish this version/ })
     .click()

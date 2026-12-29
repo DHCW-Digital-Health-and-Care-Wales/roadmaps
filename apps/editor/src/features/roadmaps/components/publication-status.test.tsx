@@ -181,7 +181,7 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
       ),
     ).toBeInTheDocument()
     expect(container).toHaveTextContent(
-      "Your private edits won’t be included when you review or publish the shared draft.",
+      "Your private edits won't be included when you review or publish the shared draft.",
     )
     expect(container).toHaveTextContent(
       "You can publish after reviewing the changes.",

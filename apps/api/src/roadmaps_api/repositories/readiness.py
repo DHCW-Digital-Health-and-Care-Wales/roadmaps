@@ -11,10 +11,12 @@ from roadmaps_api.database import TIMEOUT_SECONDS
 # through another role and under any option, of no role but that caller role, held
 # without ADMIN, and those also admitted; and neither the login nor
 # any role it is a member of has a role attribute that passes row-level security or
-# administers roles or databases, owns an object, or may create on the database or on
-# any schema, or create a temporary table. Roles are found by their exact names, never
-# parsed as identifiers: Cloud SQL names an IAM login after its principal
-# (`name@project.iam`), which a `::regrole` cast refuses, and the cast folds case.
+# administers roles or databases, owns a cluster-wide object or one in this database
+# (Cloud SQL's `cloudsqliamserviceaccount` owns an internal object in `cloudsqladmin`,
+# which grants no authority here; DEF-086), or may create on the database or on any
+# schema, or create a temporary table. Roles are found by their exact names, never parsed
+# as identifiers: Cloud SQL names an IAM login after its principal (`name@project.iam`),
+# which a `::regrole` cast refuses, and the cast folds case.
 LOGIN_IS_SAFE: Final = text("""
 WITH RECURSIVE login AS (
     SELECT oid FROM pg_roles WHERE rolname = session_user
@@ -46,7 +48,9 @@ SELECT
     )
     AND NOT EXISTS (
         SELECT FROM pg_shdepend JOIN roles ON pg_shdepend.refobjid = roles.oid
-        WHERE refclassid = 'pg_authid'::regclass AND deptype = 'o'
+        WHERE refclassid = 'pg_authid'::regclass
+            AND deptype = 'o'
+            AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
     )
     AND NOT EXISTS (
         SELECT FROM roles

@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-24, STY-272)
+- Date: 2026-11-21 (last amended 2026-12-29, DEF-086)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY-272 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY-272 amendments, DEF-086 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -55,8 +55,9 @@ _Synced through: STY-221 amendments, STY-254 amendments, DEF-065 amendments, STY
   before serving (backward-compatible but for `0027`, pre-launch; explicit grants, CI checks). `bootstrap.sql`
   (pre-migration; re-run for `STY-166`) revokes `PUBLIC` `TEMPORARY`/routine `EXECUTE`;
   10 no-login roles (owner, 5 exclusive callers, 4 definers incl.
-  `roadmaps_scratch_definer`). `/ready` checks revision, least-privilege role
-  (`roadmaps_app`/`roadmaps_site_reader`).
+  `roadmaps_scratch_definer`). `/ready` checks revision and least-privilege role
+  (`roadmaps_app`/`roadmaps_site_reader`, no cluster-wide or current-database object
+  ownership).
 - **Tests and operation**: app-role PG 18 template-clone tests (`<=4` xdist workers,
   test-only superuser `TRUNCATE`); Ruff (`S`/banned-API), pinned `ty`; fail-closed
   settings, JSON logs (exception/third-party text dev-only; uvicorn `WARNING`+
@@ -662,6 +663,17 @@ _DEF-065 amendments_ above, they hold; the rest stands.
   revision alone.
 - **An organisation's `abbreviation` and `shortName` are `{en, cy}`** in the tenant API and
   the public read, `abbreviation` being `null` when there is none. `code` is gone from both.
+
+### DEF-086 amendments
+
+From `DEF-086` D1–D2. Where this refines _STY-091 amendments_'s `/ready` login check, it
+holds; the rest stands.
+
+- **`/ready`'s object-ownership check scopes `pg_shdepend` to cluster-wide shared objects
+  (`dbid = 0`) and `current_database()`** across the login and its transitively held roles:
+  owning a database-local object in an unrelated database grants no authority in
+  `current_database()`, and Cloud SQL PostgreSQL 18's built-in `cloudsqliamserviceaccount`
+  role owns an internal relation in `cloudsqladmin`.
 
 ## Consequences
 

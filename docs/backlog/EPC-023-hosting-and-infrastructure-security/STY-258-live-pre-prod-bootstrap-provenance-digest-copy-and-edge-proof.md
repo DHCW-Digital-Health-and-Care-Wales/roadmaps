@@ -15,7 +15,8 @@
   (hard — with `STY-259`, transitively covering `STY-104` and `STY-262`, so the copied
   digest already holds all seven platform CLIs),
   [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard),
-  `STY-291` (hard while administrators settle the long-term invocation policy, D12)
+  `STY-291` (hard while administrators settle the long-term invocation policy, D12),
+  [DEF-086](../_archive/defects/DEF-086-readiness-rejects-cloud-sql-iam-logins-owning-objects-in-cloudsqladmin.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 

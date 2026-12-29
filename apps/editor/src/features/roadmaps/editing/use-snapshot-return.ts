@@ -6,6 +6,7 @@ import {
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
+import { usePinning } from "@/components/layout/pinning"
 import { isPlainClick } from "@/lib/plain-click"
 
 import type { DraftReturnFocusTarget } from "./draft-session-store"
@@ -67,6 +68,13 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
   return element?.closest('[data-stuck="true"]') === null
 }
 
+// The intersection observer runs after the scroll. A fully passed header will
+// bring History back into view without losing the reader's place.
+function historyWillPin(button: Element, pinning: boolean): boolean {
+  const header = button.closest('[data-slot="sticky-header"]')
+  return pinning && header !== null && header.getBoundingClientRect().bottom < 0
+}
+
 /**
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
@@ -91,6 +99,7 @@ export function useDraftSnapshotReturn({
 }: DraftSnapshotReturnOptions) {
   const router = useRouter()
   const { draftSession } = useHeldState()
+  const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
 
@@ -141,11 +150,15 @@ export function useDraftSnapshotReturn({
       const top = pendingScrollYRef.current
       pendingScrollYRef.current = null
       window.scrollTo({ top, behavior: "instant" })
-      // Product details remounts closed. The saved offset can now hide the link.
+      // Product details remounts closed and the viewport may have changed size.
+      // Either can leave the focused control above the restored viewport.
       const active = document.activeElement
       if (
         active &&
-        (active === triggerRef.current || active === reviewTriggerRef?.current)
+        (active === triggerRef.current ||
+          active === reviewTriggerRef?.current ||
+          (active === snapshotsTriggerRef?.current &&
+            !historyWillPin(active, pinning)))
       ) {
         active.scrollIntoView({ block: "nearest", behavior: "instant" })
       }
@@ -163,7 +176,14 @@ export function useDraftSnapshotReturn({
     }
     applyScroll()
     return undefined
-  }, [contentReady, reviewTriggerRef, router, triggerRef])
+  }, [
+    contentReady,
+    pinning,
+    reviewTriggerRef,
+    router,
+    snapshotsTriggerRef,
+    triggerRef,
+  ])
 
   useEffect(
     () => () => {

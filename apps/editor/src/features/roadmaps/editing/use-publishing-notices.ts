@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { usePendingChangesStore } from "./pending-changes-context"
@@ -88,20 +88,40 @@ export function usePublishingNotices({
     outcome?.kind === "published" ? outcome.savedSnapshotId : undefined
   const publishedId = roadmap.draftStatus?.publication?.snapshotId
 
+  // A recovered save has no reliable snapshot ID. Only a fully current publication
+  // tells us that there is no longer anything to publish.
+  const recoveredNowPublic =
+    outcome?.kind === "saved-not-published" &&
+    publicationState(roadmap)?.kind === "up-to-date"
+
   // STY-187 D9: clear stale `2C2` post-save notice when the controller resets/lets go or
   // live cache shows the saved snapshot is already published (kept in an effect so store
   // subscribers are never mutated during render).
   useEffect(() => {
     const prev = prevGenerationRef.current
     prevGenerationRef.current = { controller, generation }
-    if (prev.controller !== controller || prev.generation !== generation) {
+    if (
+      prev.controller !== controller ||
+      prev.generation !== generation ||
+      (recoveredNowPublic &&
+        store.getSnapshot().notices.get(roadmap.id) === outcome)
+    ) {
       store.clearDraftNotice(roadmap.id)
       return
     }
     if (savedId !== undefined && savedId === publishedId) {
       store.clearDraftNotice(roadmap.id, savedId)
     }
-  }, [controller, generation, publishedId, savedId, roadmap.id, store])
+  }, [
+    controller,
+    generation,
+    outcome,
+    publishedId,
+    recoveredNowPublic,
+    savedId,
+    roadmap.id,
+    store,
+  ])
 
   // Polite live announcements when API-mode sync recovers from a failure or Load latest completes.
   useEffect(() => {

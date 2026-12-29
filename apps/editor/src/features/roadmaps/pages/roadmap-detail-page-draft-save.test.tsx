@@ -634,6 +634,35 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(cyScratch.writes).toHaveLength(0)
   })
 
+  it("clears the recovered save warning when a co-lead publishes the draft", async () => {
+    const { heldState, queryClient } = await openDraftRoadmap({
+      roadmap: UNPUBLISHED_ROADMAP,
+    })
+    const warning = "Already saved to shared draft — not published"
+    act(() => {
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .showNotice(UNPUBLISHED_ROADMAP.id, {
+          action: "draft",
+          kind: "saved-not-published",
+        })
+    })
+    expect(await main().findByText(warning)).toBeVisible()
+
+    act(() => {
+      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+        {
+          ...UNPUBLISHED_ROADMAP,
+          published: true,
+          draftStatus: PUBLISHED_ROADMAP.draftStatus,
+        },
+      ])
+    })
+    await waitFor(() => {
+      expect(main().queryByText(warning)).not.toBeInTheDocument()
+    })
+  })
+
   it("clears 2C2 Review changes as soon as live cache shows the saved snapshot is already published (S6, D9)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, queryClient } = await openDraftRoadmap()

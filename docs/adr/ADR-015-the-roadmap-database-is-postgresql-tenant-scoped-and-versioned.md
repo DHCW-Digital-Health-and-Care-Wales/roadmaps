@@ -1318,7 +1318,8 @@ stands.
   description, family and category, and all of these from the row of the save that created it.
 - **Until `content:redact` ships, the manual fix rewrites those rows as well**: each
   `old_value` and `new_value` of a `'roadmap'` row holding the withdrawn text, its `'added'`
-  row's included, in the same way and at the same point as an item's.
+  row's included, at the same point as an item's and likewise keeping the row and the shape of
+  its value. A history can't be read once an `'added'` row lacks a field or its English title.
 
 ## Consequences
 

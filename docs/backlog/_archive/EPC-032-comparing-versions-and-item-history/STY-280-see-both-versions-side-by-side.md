@@ -126,8 +126,9 @@ changed_.
   **Marked up** are still open there afterwards.
 - **A new width moves the page, not the reader.** The old layout is drawn at the new width before
   its room is measured, and a glide can go on after a jump, so the reader's change is held for
-  three frames. It goes back under the header if the layout changed, if it was no longer the one
-  there or no longer in view, or if the page was still on its way to it.
+  three frames. It goes back under the header if the layout changed, if the reader hadn't scrolled
+  since going to it, or if it was no longer the one there or in view. Folding the navigation is a
+  new width too, without a window resize.
 - **What had focus keeps it when the window changes the layout**, zooming in included, and stays on
   screen if it was, by moving the reader's change a little above the header. Where the two don't
   both fit, the change stays, as it is the one counted. Focus on the switch itself is lost, as it

@@ -1672,6 +1672,9 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await pinned.getByRole("button", { name: "Wedi'u marcio" }).click()
   await expect(older).toHaveCount(0)
   await expectAtThird()
+  // A new width can move it far without changing the layout.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expectAtThird()
 })
 
 test.describe("with motion", () => {

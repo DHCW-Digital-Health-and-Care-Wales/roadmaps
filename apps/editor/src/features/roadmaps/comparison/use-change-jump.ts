@@ -84,8 +84,6 @@ interface Held {
 /** A new width's reflow, from the frame it is seen on until the page keeps still. */
 interface Settling {
   readonly framesLeft: number
-  /** Whether the page was still on its way to the change, and won't get there now. */
-  readonly cutShort: boolean
   /** Whether any of the change was in view, to be kept there. */
   readonly shown: boolean
   /** What had focus in view, to be kept there too. */
@@ -157,7 +155,6 @@ export function useChangeJump(
         // The page moved, not the reader, and may yet be drawn in another layout.
         settlingRef.current = {
           framesLeft: SETTLING_FRAMES,
-          cutShort: heldRef.current?.arrived === false,
           shown: settlingRef.current?.shown ?? last.shown,
           focused: inViewRef.current,
           to: null,
@@ -166,13 +163,14 @@ export function useChangeJump(
       }
       const settling = settlingRef.current
       if (!settling) return false
-      const { framesLeft, cutShort, shown, focused } = settling
+      const { framesLeft, shown, focused } = settling
       let { to } = settling
       const target =
         place.id === null ? null : document.getElementById(place.id)
       const strayed =
         to === null
-          ? cutShort ||
+          ? // The reader hasn't left it, or a glide to it won't get there now.
+            heldRef.current !== null ||
             (shown && !drawn.shown) ||
             changeAtTop(changes, top) !== place.id
           : Math.abs(window.scrollY - to) > LEEWAY
@@ -222,8 +220,19 @@ export function useChangeJump(
       )
     }
     const stop = followScroll(follow)
+    // The page can be given another width without the window: by folding the navigation.
+    const target = place.id === null ? null : document.getElementById(place.id)
+    const observer =
+      target && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            cancelAnimationFrame(frame)
+            frame = requestAnimationFrame(follow)
+          })
+        : null
+    if (target) observer?.observe(target)
     return () => {
       stop()
+      observer?.disconnect()
       cancelAnimationFrame(frame)
     }
     // A new layout is followed from its first frame, as it settles.
@@ -246,7 +255,6 @@ export function useChangeJump(
     }
     settlingRef.current = {
       framesLeft: SETTLING_FRAMES,
-      cutShort: false,
       shown: true,
       focused,
       to,

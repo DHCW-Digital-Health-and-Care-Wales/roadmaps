@@ -213,19 +213,22 @@ export function panel(model: ModelName, file: string) {
     for (const [key, { prompt, shown, ids }] of owed) {
       if (calls === limit) break
       calls++
-      let reply: string | undefined
+      let reply: string
       asking = true
       try {
         reply = await ask(model, prompt)
       } catch {
-        // A rejected turn can be a usage limit. Count it, withhold diagnostics and stop.
+        // A failed preflight or a usage limit is not a verdict. Leave this example uncached.
+        throw new Error(
+          `Stopped on judge attempt ${String(calls)}. Check sign-in and usage limits before retrying.`,
+        )
+      } finally {
+        asking = false
       }
-      asking = false
       owed.delete(key)
-      const found = decisions(reply ?? "", ids, shown)
+      const found = decisions(reply, ids, shown)
       answers[key] = ids.map((id) => found?.[id] ?? "unknown")
       write(file, `${JSON.stringify(answers)}\n`)
-      if (reply === undefined) break
     }
     return calls
   }

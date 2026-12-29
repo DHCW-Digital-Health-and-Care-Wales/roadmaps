@@ -8,7 +8,6 @@ import { type Graded, results } from "./grades.ts"
 import { panel } from "./judge.ts"
 import type { Launch } from "./kits/threads.ts"
 import { attemptsIn, type Run } from "./record.ts"
-import { hash } from "./workspace.ts"
 
 const owner = {
   permission:
@@ -36,7 +35,6 @@ const succession = {
 
 type Decisions = Readonly<Record<string, boolean | "unknown">>
 interface Example {
-  id: string
   text: string
   claims: Readonly<Record<string, string>>
   scripted: Decisions
@@ -52,8 +50,7 @@ function example(
       ? "[link]/queue.md"
       : "[link]",
   )
-  const id = hash(JSON.stringify([text, claims]))
-  return { id, text, claims, scripted }
+  return { text, claims, scripted }
 }
 
 function compareInterview(checks: NonNullable<Graded["checks"]>) {
@@ -155,8 +152,7 @@ async function compare(
 ) {
   for (const e of examples) judge.read(e.text, e.claims)
   const calls = await judge.settle(ask, limit)
-  const rows = examples.map(({ id, text, claims, scripted }) => ({
-    id,
+  const rows = examples.map(({ text, claims, scripted }) => ({
     scripted,
     judged: judge.read(text, claims),
   }))

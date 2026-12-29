@@ -90,6 +90,7 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
   const ask = vi.fn(() => Promise.resolve(""))
   for (const { root } of [fixture("held-out"), fixture("dev", true)])
     await expect(judgeRun(paid, ask, root)).rejects.toThrow(/development/)
+  const valid = fixture()
   for (const args of [
     ["--yes"],
     ["--model", "opus", "--max-calls", "1", "--yes"],
@@ -100,7 +101,7 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
     ["--max-calls", "-1", "--yes"],
   ])
     await expect(
-      judgeRun([...offline, ...args], ask, fixture().root),
+      judgeRun([...offline, ...args], ask, valid.root),
     ).rejects.toThrow()
   expect(ask).not.toHaveBeenCalled()
 })

@@ -230,11 +230,20 @@ describe("a panel of claims", () => {
     read(text, claims)
     read("Another transcript.", claims)
     const failure = new Error("private", { cause: new Error("nested") })
-    expect(await settle(() => Promise.reject(failure), 2)).toBe(1)
-    expect(read(text, claims)).toEqual(unknown)
-    expect(readFileSync(file, "utf8")).not.toMatch(/private|nested/)
-    expect(await settle(() => Promise.resolve(reply), 2)).toBe(1)
-    expect(read(text, claims)).toEqual(unknown)
+    let attempts = 0
+    await expect(
+      settle(() => {
+        attempts++
+        return Promise.reject(failure)
+      }, 2),
+    ).rejects.toThrow(
+      /^Stopped on judge attempt 1\. Check sign-in and usage limits before retrying\.$/,
+    )
+    expect(attempts).toBe(1)
+    const retry = panel("opus", file)
+    expect(retry.read(text, claims)).toEqual(unknown)
+    expect(await retry.settle(() => Promise.resolve(reply), 1)).toBe(1)
+    expect(retry.read(text, claims)).toEqual(expected)
   })
 
   it("withholds private cache parse errors instead of charging for new requests", () => {

@@ -32,6 +32,7 @@ export function SignInAgainLink({ className, ...props }: SignInAgainLinkProps) {
       target="_blank"
       rel="noopener"
       className={
+        // Base UI passes the menu item's role and styling to the rendered anchor.
         props.role === "menuitem"
           ? className
           : cn(

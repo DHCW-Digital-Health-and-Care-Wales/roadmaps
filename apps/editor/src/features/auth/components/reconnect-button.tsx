@@ -10,6 +10,7 @@ import { SignInAgainLink } from "./sign-in-again-link"
 export interface ReconnectButtonProps {
   /** Sheets mode's button; API mode's link takes none (no caller there needs one). */
   ref?: Ref<HTMLButtonElement> | undefined
+  /** Applies only to the Sheets button. The API sign-in link has one size. */
   size?: ComponentProps<typeof Button>["size"]
   /** Called after reconnecting has started, inside the same click. */
   onReconnect?: (() => void) | undefined

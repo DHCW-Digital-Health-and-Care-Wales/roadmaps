@@ -30,6 +30,7 @@ export function SignedInPage() {
         {t("signIn.signedIn.title")}
       </h1>
       <p className="text-pretty">{t("signIn.signedIn.description")}</p>
+      {/* cn removes the base transparent border so the secondary outline shows. */}
       <Link to="/" className={cn(buttonVariants({ variant: "secondary" }))}>
         {t("signIn.signedIn.link")}
       </Link>

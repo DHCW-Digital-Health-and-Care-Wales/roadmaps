@@ -1,0 +1,37 @@
+# STY-292: Put Horizon or section immediately after Title
+
+- **Status**: In progress — `t3/reorder-roadmap-section-selection`
+- **Type**: Feature
+- **Area**: Features/UI + Domain + E2E
+- **Epic**: EPC-011-adding-roadmaps-and-items
+- **Depends on**: STY-044 (hard), STY-046 (hard)
+- **Binding ADRs**: ADR-006, ADR-008, ADR-014
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+A Product Lead can enter the two values needed for a new item without passing
+through optional fields. The same fields come first when editing an item.
+
+## Acceptance criteria
+
+### S1: Add an item
+
+**Given** a Product Lead opens Add an item
+**When** they enter a Title and press Tab
+**Then** Horizon or section is directly below Title and has focus
+**And** they can add the item with just a title and a placement.
+
+### S2: Edit an item
+
+**Given** a Product Lead opens Edit on a roadmap item
+**When** they press Tab from Title
+**Then** Horizon or section comes next on screen and has focus with the current placement
+**And** Description follows it, with the remaining fields in their existing order.
+
+## Decisions
+
+- **D1** (owner, 2026-12-29, delivery request): Group Title and Horizon or section
+  first in both forms because they are the only fields needed to add an item.
+- **D2** (agent, 2026-12-29): Keep existing validation, including the ability to
+  edit an older unplaced item without choosing a placement (ADR-014).

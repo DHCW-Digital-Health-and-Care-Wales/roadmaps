@@ -55,7 +55,9 @@ export function RolePicker({
             <label
               key={role.id}
               className={cn(
-                "flex items-start gap-3 rounded-sm border-2 border-border p-3 has-checked:border-primary has-focus-visible:focus-ring",
+                // `has-focus` rather than `has-focus-visible`: WebKit drops `:focus-visible`
+                // when arrow keys move between native radio buttons (DEF-084).
+                "flex items-start gap-3 rounded-sm border-2 border-border p-3 has-checked:border-primary has-focus:focus-ring",
                 // Guarded, it reads as unavailable, beside the reason it names.
                 guarded ? "cursor-not-allowed opacity-60" : "cursor-pointer",
               )}

@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router"
-import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { buttonVariants } from "@/components/ui/button"
+import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import type { AppError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 
@@ -92,9 +91,8 @@ function ComparisonDetail({
         {...links.stop}
         // Its address starts this page's, which doesn't make it the current one.
         activeOptions={{ exact: true }}
-        className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+        className={cn(actionLinkClasses, "text-link hover:text-link-hover")}
       >
-        <XIcon data-icon="inline-start" aria-hidden="true" />
         {t("roadmaps.comparison.stop")}
       </Link>
     </div>

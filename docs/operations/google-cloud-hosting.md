@@ -1629,8 +1629,10 @@ ready-made ones misread Welsh and English text sent as JSON, and refuse `PUT` an
 1. **Write the narrowest expression that matches the attack**, in [Cloud Armor's
    language](https://docs.cloud.google.com/armor/docs/rules-language-reference), decoding
    the path as the module's own rules do and matching how it starts. Decoding also turns a
-   `+` into a space, which the API does not. A ready-made set, such as
-   `evaluatePreconfiguredWaf('sqli-v422-stable')`, is the last resort.
+   `+` into a space, which the API does not. In `.matches()`, never use RE2 capture
+   groups — Cloud Armor refuses them; prefer `startsWith` or non-capturing `(?:…)`. A
+   ready-made set, such as `evaluatePreconfiguredWaf('sqli-v422-stable')`, is the last
+   resort.
 2. **Add it to `virtual_patches`** in `pre-prod.tfvars.json`, as
    `{"expression": "…", "preview": true}`, and [apply](#apply-infraenvspre-prod) with stage
    4's roles. The plan changes the `editor` and `public-read` policies alone. Never put the

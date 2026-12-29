@@ -61,22 +61,6 @@ run "each_policy_refuses_the_probes_then_limits_then_denies" {
     }
     error_message = "In order: the probes, each route's own limit, the host's ceiling, then refusal, none only previewed (STY-257 S2, S3)."
   }
-
-  assert {
-    condition = alltrue(flatten([
-      for policy in google_compute_security_policy.this : [
-        for r in policy.rule : [
-          for expr in r.match[0].expr : [
-            for m in concat(
-              regexall("\\.matches\\(\\s*[rR]?'((?:[^'\\\\]|\\\\.)*)'\\s*\\)", expr.expression),
-              regexall("\\.matches\\(\\s*[rR]?\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)", expr.expression),
-            ) : !can(regex("\\((?:[^?]|\\?P<|$)", replace(m[0], "/\\\\.|\\[\\^?\\]?(?:[^\\]\\\\]|\\\\.)*\\]/", "")))
-          ]
-        ]
-      ]
-    ]))
-    error_message = "Cloud Armor rejects RE2 capture groups in .matches(); use startsWith/contains or non-capturing (?:...) (DEF-085)."
-  }
 }
 
 run "a_virtual_patch_comes_before_every_limit" {
@@ -116,6 +100,37 @@ run "a_virtual_patch_that_would_match_everything_is_refused" {
   }
 
   expect_failures = [var.virtual_patches]
+}
+
+run "a_virtual_patch_with_a_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches('^/v([0-9]?)/')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_named_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches ('^/(?<route>foo|bar)')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_non_capturing_and_literal_parentheses_is_accepted" {
+  command = plan
+
+  variables {
+    virtual_patches = [
+      { expression = "request.path.matches(r'^/(?:a|b)\\(c\\)[(]')", preview = true },
+      { expression = "request.path.matches('a\\\\(b')", preview = true },
+    ]
+  }
 }
 
 run "only_the_two_named_hosts_reach_a_service" {

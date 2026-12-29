@@ -111,4 +111,24 @@ resource "google_compute_security_policy" "this" {
       }
     }
   }
+
+  lifecycle {
+    precondition {
+      # Cloud Armor rejects RE2 capture groups in .matches(). Extract raw (r'…'/r"…") and
+      # non-raw ('…'/"…") literals, unescape \\ in non-raw CEL strings, then replace escapes
+      # and character classes with "x" so literal "(" is ignored without turning ([0-9]?)
+      # into (?).
+      condition = alltrue(flatten([
+        for rule in each.value : [
+          for pattern in concat(
+            [for m in regexall("\\.matches\\s*\\(\\s*[rR]'([^']*)'", rule.expression) : m[0]],
+            [for m in regexall("\\.matches\\s*\\(\\s*[rR]\"([^\"]*)\"", rule.expression) : m[0]],
+            [for m in regexall("\\.matches\\s*\\(\\s*'((?:[^'\\\\]|\\\\.)*)'", rule.expression) : replace(m[0], "\\\\", "\\")],
+            [for m in regexall("\\.matches\\s*\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", rule.expression) : replace(m[0], "\\\\", "\\")],
+          ) : !can(regex("\\((?:[^?]|\\?P?<|$)", replace(pattern, "/\\\\.|\\[\\^?\\]?(?:[^\\]\\\\]|\\\\.)*\\]/", "x")))
+        ] if rule.expression != null
+      ]))
+      error_message = "Cloud Armor rejects RE2 capture groups in .matches(); use startsWith/contains or non-capturing (?:...) (DEF-085)."
+    }
+  }
 }

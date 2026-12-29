@@ -27,7 +27,7 @@ under direct checks.
 A tie on the recordings, an increase in either error type, or missing examples
 on either side of a decision leaves the case for replacement open. Before
 promoting any language check, obtain independent human labels on fresh balanced
-examples and meet the [runner's calibration standard](../../../scripts/agent/eval/README.md#calibration).
+examples and meet the [runner's calibration standard](../../../scripts/agent/eval/README.md#the-judge).
 Any new paid run needs its own approval.
 
 ## Outcomes and decisions

@@ -1639,13 +1639,24 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await expect(history).toBeFocused()
   await expectAtThird()
 
-  // So is the change the reader scrolled on into, rather than one stepped to.
-  await page.mouse.move(wide.width / 2, wide.height - 100)
-  await page.mouse.wheel(0, 60)
-  await expect(async () => {
-    const [bar, start] = await boxesOf(pinned, third)
-    expect(start.y).toBeLessThan(bar.bottom - 20)
-  }).toPass()
+  // So is the change the reader scrolled on into, rather than one stepped to: in a window
+  // too short for the header to stay pinned, then in a narrower one.
+  const scrollOn = async () => {
+    await page.mouse.move(wide.width / 2, wide.height - 100)
+    await page.mouse.wheel(0, 60)
+    await expect(async () => {
+      const [bar, start] = await boxesOf(pinned, third)
+      expect(start.y).toBeLessThan(bar.bottom - 20)
+    }).toPass()
+  }
+  await scrollOn()
+  await page.setViewportSize({ width: wide.width, height: 480 })
+  await expect(pinned).toHaveCount(0)
+  await expect(third).toBeInViewport()
+  await expect(main.getByText("Newid 3 o 5", { exact: true })).toBeVisible()
+  await page.setViewportSize(wide)
+  await expectAtThird()
+  await scrollOn()
   await page.setViewportSize({ width: 320, height: 700 })
   await expect(older).toHaveCount(0)
   await expectAtThird()

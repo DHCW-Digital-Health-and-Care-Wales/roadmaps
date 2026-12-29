@@ -132,8 +132,10 @@ export function useChangeJump(
   /** The change the reader is at, if any, as the page last drew it. */
   const drawnRef = useRef<Drawn>(null)
   useLayoutEffect(() => {
-    drawnRef.current = drawnAs(place.id, top)
-  }, [layout, place.id, top])
+    // Not again as the header's height changes, which a new size of window can bring: the
+    // size it was last drawn in would be lost. `settle` measures against the header.
+    drawnRef.current = drawnAs(place.id, 0)
+  }, [layout, place.id])
   const settlingRef = useRef<Settling | null>(null)
   // Before the effects that move the page: they read what this one gives focus back to.
   const { inViewRef, contentProps } = useFocusAcrossLayouts(

@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { type RefObject, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -6,7 +6,6 @@ import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { cn } from "@/lib/utils"
 
-import { SnapshotsButton } from "../../components/snapshots-button"
 import type { PublishedStateTrigger } from "../../editing/published-state-action"
 import { useDraftSnapshotReturn } from "../../editing/use-snapshot-return"
 import { useSnapshotHistoryPanel } from "../../hooks/use-snapshot-history-panel"
@@ -27,14 +26,7 @@ interface RoadmapPublicationControlsOptions {
   readonly saveButtonRef: RefObject<HTMLButtonElement | null>
 }
 
-/**
- * Coordinates `RoadmapView`'s publication and version-history controls: derives
- * `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
- * (`See what's changed`, `View published version`, `Publish latest`, `History`), owns
- * their snapshot-return focus refs (`useDraftSnapshotReturn`), and exposes `historyPanel`
- * and `selectHistorySnapshot` from which `RoadmapView` renders the page-body
- * `SnapshotHistoryPanel`.
- */
+/** Keeps the roadmap tools and notice links on the same routes and return-focus policy. */
 export function useRoadmapPublicationControls({
   roadmap,
   tenantSlug,
@@ -46,7 +38,6 @@ export function useRoadmapPublicationControls({
   saveButtonRef,
 }: RoadmapPublicationControlsOptions) {
   const { t } = useTranslation()
-  const router = useRouter()
   const snapshotsRepository = useSnapshotsRepository(tenantSlug)
   const hasSnapshots = tenantSlug !== null && snapshotsRepository !== null
   const historyPanel = useSnapshotHistoryPanel(
@@ -56,115 +47,88 @@ export function useRoadmapPublicationControls({
   )
 
   const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
-  const seeChangesLinkRef = useRef<HTMLAnchorElement>(null)
-  const publishRoadmapButtonRef = useRef<HTMLButtonElement>(null)
-  const publishLatestLinkRef = useRef<HTMLAnchorElement>(null)
+  const reviewLinkRef = useRef<HTMLAnchorElement>(null)
   const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
 
   const {
     recordTriggerVisit,
-    recordSeeChangesVisit,
+    recordReviewVisit,
+    recordTransientVisit,
     recordHistoryVisit,
-    recordPublishRoadmapVisit,
-    recordPublishLatestVisit,
   } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
     contentReady,
     triggerRef: viewPublishedLinkRef,
-    seeChangesTriggerRef: seeChangesLinkRef,
+    reviewTriggerRef: reviewLinkRef,
     snapshotsTriggerRef: snapshotsButtonRef,
-    publishRoadmapTriggerRef: publishRoadmapButtonRef,
-    publishLatestTriggerRef: publishLatestLinkRef,
     saveTriggerRef: saveButtonRef,
     headingRef,
   })
 
-  const latestSnapshotId = roadmap.draftStatus?.latestSnapshotId
-  const askOpenLatestForPublish = (from?: HTMLElement | null) => {
-    if (
-      tenantSlug === null ||
-      !roadmap.canPublish ||
-      latestSnapshotId === undefined
-    ) {
-      return
-    }
-    recordPublishRoadmapVisit(from)
-    void router.navigate(
-      tenantLinks(tenantSlug).snapshot(roadmap.id, latestSnapshotId),
-    )
-  }
+  const links = tenantSlug === null ? null : tenantLinks(tenantSlug)
+  const status = roadmap.draftStatus
+  const publishedId = status?.publication?.snapshotId
+  const reviewDraft =
+    draftMode && roadmap.canPublish && !roadmap.published && status && links
+      ? links.snapshot(roadmap.id, status.latestSnapshotId)
+      : undefined
 
-  // EPC-028: Google Sheets mode uses usePublishedState's trigger directly.
-  const headerPublishedState: PublishedStateTrigger = !draftMode
-    ? sheetsPublishedState
-    : tenantSlug === null || roadmap.published
-      ? unpublishHeaderTrigger
-      : {
-          publishing: true,
-          available: roadmap.canPublish && latestSnapshotId !== undefined,
-          pending: false,
-          ask: askOpenLatestForPublish,
-        }
-
-  const activePublication = roadmap.draftStatus?.publication ?? null
   const publicationActions =
-    tenantSlug !== null && activePublication !== null ? (
-      <>
-        {/* What the public sees against the latest draft, never private edits (STY-278 S11). */}
-        {publicationState(roadmap)?.kind === "draft-ahead" &&
-          latestSnapshotId !== undefined && (
-            <Link
-              ref={seeChangesLinkRef}
-              {...tenantLinks(tenantSlug).comparison(
-                roadmap.id,
-                latestSnapshotId,
-                activePublication.snapshotId,
-              )}
-              onClick={recordSeeChangesVisit}
-              className={publicationLinkClasses}
-            >
-              {t("roadmaps.draftStatus.seeChanges")}
-            </Link>
-          )}
+    links && status && publishedId ? (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {publicationState(roadmap)?.kind === "draft-ahead" && (
+          <Link
+            ref={reviewLinkRef}
+            {...links.comparison(
+              roadmap.id,
+              status.latestSnapshotId,
+              publishedId,
+            )}
+            onClick={recordReviewVisit}
+            className={publicationLinkClasses}
+          >
+            {roadmap.canPublish
+              ? t("roadmaps.review.title")
+              : t("roadmaps.draftStatus.seeChanges")}
+          </Link>
+        )}
         <Link
           ref={viewPublishedLinkRef}
-          {...tenantLinks(tenantSlug).snapshot(
-            roadmap.id,
-            activePublication.snapshotId,
-          )}
+          {...links.snapshot(roadmap.id, publishedId)}
           onClick={recordTriggerVisit}
           className={publicationLinkClasses}
         >
           {t("roadmaps.draftStatus.viewPublished")}
         </Link>
-      </>
+      </div>
     ) : undefined
 
-  const publishLatestAction =
-    draftMode &&
-    tenantSlug !== null &&
-    roadmap.canPublish &&
-    latestSnapshotId !== undefined ? (
+  // Only the baseline follows the live publication. Never substitute a later save.
+  const renderSavedReview = (snapshotId: string) => {
+    if (
+      !draftMode ||
+      !roadmap.canPublish ||
+      !links ||
+      !status ||
+      publishedId === snapshotId
+    ) {
+      return null
+    }
+    return (
       <Link
-        ref={publishLatestLinkRef}
-        {...tenantLinks(tenantSlug).snapshot(roadmap.id, latestSnapshotId)}
-        onClick={recordPublishLatestVisit}
+        {...(publishedId
+          ? links.comparison(roadmap.id, snapshotId, publishedId)
+          : links.snapshot(roadmap.id, snapshotId))}
+        onClick={recordTransientVisit}
         className={publicationLinkClasses}
       >
-        {t("roadmaps.draftStatus.publishLatest")}
+        {publishedId
+          ? t("roadmaps.review.title")
+          : t("roadmaps.draftStatus.reviewDraft")}
       </Link>
-    ) : undefined
-
-  const historyLinkTone = roadmap.published ? "inherit" : "link"
-  const historyAction = hasSnapshots ? (
-    <SnapshotsButton
-      ref={snapshotsButtonRef}
-      variant="link"
-      linkTone={historyLinkTone}
-      onOpenHistory={historyPanel.open}
-    />
-  ) : undefined
+    )
+  }
 
   const selectHistorySnapshot = () => {
     recordHistoryVisit()
@@ -172,11 +136,33 @@ export function useRoadmapPublicationControls({
   }
 
   return {
-    headerPublishedState,
+    headerPublishedState: !draftMode
+      ? sheetsPublishedState
+      : roadmap.published
+        ? unpublishHeaderTrigger
+        : null,
     publicationActions,
-    publishLatestAction,
-    historyAction,
-    publishRoadmapButtonRef,
+    reviewDraftAction: reviewDraft && (
+      <Link
+        {...reviewDraft}
+        ref={reviewLinkRef}
+        onClick={recordReviewVisit}
+        className={cn(publicationLinkClasses, "text-link")}
+      >
+        {t("roadmaps.draftStatus.reviewDraft")}
+      </Link>
+    ),
+    reviewDraftMenuLink: reviewDraft && (
+      <Link
+        {...reviewDraft}
+        onClick={recordTransientVisit}
+        className="underline underline-offset-4"
+      />
+    ),
+    renderSavedReview,
+    history: hasSnapshots
+      ? { ref: snapshotsButtonRef, onOpenHistory: historyPanel.open }
+      : undefined,
     historyPanel,
     selectHistorySnapshot,
   }

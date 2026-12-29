@@ -8,7 +8,7 @@ import { openProductDetails } from "../fixtures/product-details"
 import {
   main,
   move,
-  publishNow,
+  publishSavedChanges,
   publishRoadmap,
   quickAdd,
   roadmapFact,
@@ -101,7 +101,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
 
   // Publish the saved shared draft standalone, then make a second round of edits: an edit
   // with the tag another item holds, a move, a reorder and a removal, saved to the shared
-  // draft first (without auto-publishing) and then published via 2C2 `Publish now…`.
+  // draft first (without auto-publishing) and then published from the save notice.
   await publishRoadmap(page, title)
   const edit = await openEditItemDialog(page, letters)
   await edit.getByRole("textbox", { name: "Phase" }).fill("Beta")
@@ -123,7 +123,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   const postSave = await saveDraft(page, {
     note: `Second round draft ${suffix}`,
   })
-  await publishNow(page, postSave, title)
+  await publishSavedChanges(page, postSave)
 
   // Each change read back from the API.
   await reloadRoadmap(page, title)

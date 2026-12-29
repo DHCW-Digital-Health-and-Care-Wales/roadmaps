@@ -26,8 +26,6 @@ const TRIGGER: PublishedStateTrigger = {
 
 interface HeaderRenderOptions {
   readonly publicationActions?: ReactNode
-  readonly historyAction?: ReactNode
-  readonly publishLatestAction?: ReactNode
   readonly hasPrivateEdits?: boolean | undefined
   readonly publishedState?: PublishedStateTrigger
 }
@@ -35,8 +33,6 @@ interface HeaderRenderOptions {
 function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
   const {
     publicationActions,
-    historyAction,
-    publishLatestAction,
     hasPrivateEdits,
     publishedState = TRIGGER,
   } = options
@@ -53,8 +49,6 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
           access={<p>Assigned leads line</p>}
           hasPrivateEdits={hasPrivateEdits}
           publicationActions={publicationActions}
-          historyAction={historyAction}
-          publishLatestAction={publishLatestAction}
           fetching={false}
           onRefresh={() => undefined}
           onEditRoadmap={() => undefined}
@@ -118,17 +112,12 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     { canPublish: true, showsPublishButton: true },
     { canPublish: false, showsPublishButton: false },
   ])(
-    "renders 3A4 NotPublishedNotice with Publish roadmap only when canPublish=$canPublish",
+    "renders the Sheets notice with Publish roadmap only when canPublish=$canPublish",
     ({ canPublish, showsPublishButton }) => {
       const roadmap = createTestRoadmap("ndr", "National Data Resource", {
         published: false,
         canEdit: canPublish,
         canPublish,
-        draftStatus: {
-          latestSnapshotId: SNAP_1,
-          publication: null,
-          hasUnpublishedChanges: false,
-        },
       })
 
       renderHeader(roadmap)
@@ -222,142 +211,6 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     ).toBeNull()
   })
 
-  it("renders historyAction across 3A1, 3A2 and unpublished 3A4 (with or without Publish roadmap) while staying absent on published Sheets roadmaps (STY-188 D8, D17)", () => {
-    const viewPublished = (
-      <a href="#/dhcw/roadmaps/nhs-wales-app/snapshots/1">
-        View published version
-      </a>
-    )
-    const historyButton = <button type="button">History</button>
-
-    // 3A2 published draft-ahead: both View published version and History.
-    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: false,
-      canPublish: false,
-      draftStatus: {
-        latestSnapshotId: SNAP_2,
-        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
-        hasUnpublishedChanges: true,
-      },
-    })
-    const { rerender } = renderHeader(draftAhead, {
-      publicationActions: viewPublished,
-      historyAction: historyButton,
-    })
-    expect(
-      screen.getByRole("link", { name: "View published version" }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
-
-    // 3A4 unpublished with canPublish=true: History beside Publish roadmap (no View published version).
-    const unpublishedPublisher = createTestRoadmap(
-      "ndr",
-      "National Data Resource",
-      {
-        published: false,
-        canEdit: true,
-        canPublish: true,
-        draftStatus: {
-          latestSnapshotId: SNAP_1,
-          publication: null,
-          hasUnpublishedChanges: false,
-        },
-      },
-    )
-    rerender(
-      headerTree(unpublishedPublisher, {
-        publicationActions: viewPublished,
-        historyAction: historyButton,
-      }),
-    )
-    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Publish roadmap" }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole("link", { name: "View published version" }),
-    ).toBeNull()
-
-    // 3A4 unpublished with canPublish=false (Viewer): History alone.
-    rerender(
-      headerTree(
-        { ...unpublishedPublisher, canEdit: false, canPublish: false },
-        { historyAction: historyButton },
-      ),
-    )
-    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Publish roadmap" })).toBeNull()
-
-    // Published Google Sheets roadmap (draftStatus omitted): renders nothing.
-    const sheetsPublished = createTestRoadmap("sheets-app", "Sheets App", {
-      published: true,
-      canEdit: true,
-      canPublish: true,
-    })
-    rerender(headerTree(sheetsPublished, { historyAction: historyButton }))
-    expect(screen.queryByRole("button", { name: "History" })).toBeNull()
-  })
-
-  it("renders publishLatestAction only on 3A2 draft-ahead, never on 3A1, 3A4 or Google Sheets mode (STY-218 D2)", () => {
-    const publishLatest = (
-      <a href="#/dhcw/roadmaps/nhs-wales-app/snapshots/2">Publish latest</a>
-    )
-
-    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: true,
-      canPublish: true,
-      draftStatus: {
-        latestSnapshotId: SNAP_2,
-        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
-        hasUnpublishedChanges: true,
-      },
-    })
-    const { rerender } = renderHeader(draftAhead, {
-      publishLatestAction: publishLatest,
-    })
-    expect(
-      screen.getByRole("link", { name: "Publish latest" }),
-    ).toBeInTheDocument()
-
-    // 3A1 up-to-date omits Publish latest even if passed.
-    const upToDate: Roadmap = {
-      ...draftAhead,
-      draftStatus: {
-        latestSnapshotId: SNAP_1,
-        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
-        hasUnpublishedChanges: false,
-      },
-    }
-    rerender(headerTree(upToDate, { publishLatestAction: publishLatest }))
-    expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
-
-    // 3A4 unpublished omits Publish latest.
-    const unpublished: Roadmap = {
-      ...draftAhead,
-      published: false,
-      draftStatus: {
-        latestSnapshotId: SNAP_2,
-        publication: null,
-        hasUnpublishedChanges: true,
-      },
-    }
-    rerender(headerTree(unpublished, { publishLatestAction: publishLatest }))
-    expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
-
-    // Published Google Sheets roadmap omits Publish latest.
-    const sheetsPublished = createTestRoadmap("sheets-app", "Sheets App", {
-      published: true,
-      canEdit: true,
-      canPublish: true,
-    })
-    rerender(
-      headerTree(sheetsPublished, { publishLatestAction: publishLatest }),
-    )
-    expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
-  })
-
   it("wires hasPrivateEdits into 3A2 draft-ahead and reverts to shared-draft copy when false (STY-249 S1)", () => {
     const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
@@ -388,11 +241,6 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       published: false,
       canEdit: true,
       canPublish: true,
-      draftStatus: {
-        latestSnapshotId: SNAP_1,
-        publication: null,
-        hasUnpublishedChanges: false,
-      },
     })
 
     const { rerender } = renderHeader(unpublished)

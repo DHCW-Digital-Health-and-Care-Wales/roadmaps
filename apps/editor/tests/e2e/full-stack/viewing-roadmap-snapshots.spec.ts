@@ -60,9 +60,11 @@ test("opens published snapshot via real API, restores scroll and focus on return
 
   // What the public sees against that draft, and back (STY-278 S7, S11).
   await backToTop(page)
-  const seeChanges = main(page).getByRole("link", {
-    name: "See what's changed",
-  })
+  const seeChanges = main(page)
+    .getByRole("link", {
+      name: "Review changes",
+    })
+    .first()
   await seeChanges.click()
   await expect(
     main(page).getByRole("region", { name: "Review changes" }),

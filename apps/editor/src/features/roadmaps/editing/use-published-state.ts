@@ -102,9 +102,8 @@ export interface PublishedState {
  * by `items`, the roadmap's items once read (STY-042 D3). Unavailable while a write of the
  * roadmap is under way, and while a conflict is still to decide.
  *
- * In API mode, exact-version review and publishing live on the snapshot page
- * (`useSnapshotPublicationReview`, STY-218), post-save `2C2` `Publish now…` lives in
- * `usePublishSnapshot` (`askPinned`, STY-187), atomic `"Save and publish"` lives in
+ * In API mode, saved pages and comparisons use `useSnapshotPublicationReview`.
+ * Atomic "Save and publish" lives in
  * `usePublish` (`mode: "save-and-publish"`, STY-217), and `"Unpublish roadmap"` lives in
  * `useUnpublishRoadmap` (STY-218); this hook serves Google Sheets Publish/Unpublish.
  */

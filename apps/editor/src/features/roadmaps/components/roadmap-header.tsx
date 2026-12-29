@@ -1,13 +1,14 @@
-import { type ReactNode, type RefObject, useRef } from "react"
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useRef,
+} from "react"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import {
-  publicationState,
-  type Roadmap,
-  type RoadmapPublicationState,
-} from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import {
   TABLET_WIDTH,
   useMediaQuery,
@@ -29,6 +30,7 @@ import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PublicationStatus } from "./publication-status"
 import { RefreshButton } from "./refresh-button"
 import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
+import { SnapshotsButton, type SnapshotsButtonProps } from "./snapshots-button"
 
 export interface RoadmapHeaderProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
@@ -39,7 +41,7 @@ export interface RoadmapHeaderProps {
   titleChanged: boolean
   /** The heading, where focus can be sent. */
   heading: RefObject<HTMLHeadingElement | null>
-  publishedState: PublishedStateTrigger
+  publishedState: PublishedStateTrigger | null
   /** The line under the title: the roadmap's facts and its product details. */
   details: ReactNode
   /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
@@ -49,26 +51,10 @@ export interface RoadmapHeaderProps {
    * page in API mode (`STY-249` D3). Passed to `PublicationStatus` for `"draft-ahead"`.
    */
   hasPrivateEdits?: boolean | undefined
-  /**
-   * Trailing action(s) in `PublicationStatus` when published in API mode (STY-229
-   * `View published version`). Ignored when unpublished (`NotPublishedNotice` keeps
-   * `Publish roadmap`) and in Google Sheets mode.
-   */
   publicationActions?: ReactNode
-  /**
-   * API-mode **History** trigger rendered in `PublicationStatus` across both
-   * published (`3A1`–`3A3`) and unpublished (`3A4`) roadmaps (`STY-188` D8, D17; `STY-251` S1).
-   * Omitted in Google Sheets mode.
-   */
-  historyAction?: ReactNode
-  /**
-   * API-mode `Publish latest` action rendered at the trailing end of `PublicationStatus`
-   * on a draft ahead of publication (`3A2`, `roadmap.canPublish`; STY-218 D2). Omitted
-   * when up to date (`3A1`), unpublished (`3A4`), read-only, or in Sheets mode.
-   */
-  publishLatestAction?: ReactNode
-  /** Ref for `NotPublishedNotice`'s `Publish roadmap` button (`STY-218` D2 return focus). */
-  publishRoadmapButton?: RefObject<HTMLButtonElement | null> | undefined
+  reviewDraftAction?: ReactNode
+  reviewDraftMenuLink?: ReactElement | undefined
+  history?: SnapshotsButtonProps | undefined
   /**
    * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings More, even to a member who may neither change
@@ -179,7 +165,7 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * right, then the links.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and More holds
- * "Publish roadmap" at every width (STY-059 D7). A control among them reached from
+ * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7). A control among them reached from
  * after it, by Shift+Tab or a screen reader, scrolls the page back, so the block lets
  * go and shows it; tabbed into from before, focus goes on past it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
@@ -188,14 +174,14 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
- * they are drawn, and after them narrower, where only More is drawn out of that order
+ * they are drawn, and after them narrower, where History and More are drawn out of that order
  * (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
  * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
- * "Unpublish roadmap", and in Google Sheets mode the Not published notice has no action
- * (in API mode it still offers **History** to every member, STY-188 D8, STY-251 S1). With neither,
+ * "Unpublish roadmap", and the Not published notice has no action. In API mode
+ * History sits with the tools for every member (STY-294). With neither permission,
  * More would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3),
  * except from a tablet's width once stuck, while the items show under their headings,
  * where More holds the choice of view too, and for a member who may manage the roadmap's
@@ -207,7 +193,13 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
   const tablet = useMediaQuery(TABLET_WIDTH)
   const publication = publicationState(roadmap)
   const publishInNotice = publication?.kind === "not-published"
-  const statusAction = publicationStatusAction(publication, props)
+  const statusAction = !publishInNotice ? (
+    props.publicationActions
+  ) : roadmap.canPublish && props.publishedState ? (
+    <PublishRoadmapButton state={props.publishedState} />
+  ) : (
+    props.reviewDraftAction
+  )
 
   return (
     <StickyHeader>
@@ -218,7 +210,8 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
             key="controls"
             layoutClasses={layoutClasses}
             stuck={stuck}
-            phone={phone}
+            compactMore={stuck ? phone : !tablet}
+            compactAdd={stuck && phone}
             tablet={tablet}
             header={props}
             publishInNotice={publishInNotice}
@@ -237,6 +230,7 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
             <PublicationStatus
               status={publication}
               hasPrivateEdits={props.hasPrivateEdits}
+              canPublish={roadmap.canPublish}
               action={statusAction}
             />
           </div>
@@ -272,57 +266,6 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
   )
 }
 
-/** Wraps up to three present trailing status actions in one wrapping row, or returns a sole action unwrapped. */
-function joinSlotActions(
-  first?: ReactNode,
-  second?: ReactNode,
-  third?: ReactNode,
-): ReactNode {
-  const isPresent = (action: ReactNode) =>
-    action !== undefined && action !== null && action !== false
-  const present = [first, second, third].filter(isPresent)
-  if (present.length === 0) return undefined
-  if (present.length === 1) return present[0]
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {first}
-      {second}
-      {third}
-    </div>
-  )
-}
-
-/** Trailing control(s) for `PublicationStatus` by classified publication state. */
-function publicationStatusAction(
-  publication: RoadmapPublicationState | undefined,
-  {
-    roadmap,
-    publishedState,
-    publishRoadmapButton,
-    publicationActions,
-    historyAction,
-    publishLatestAction,
-  }: RoadmapHeaderProps,
-): ReactNode {
-  if (publication === undefined) return undefined
-  if (publication.kind === "not-published") {
-    return joinSlotActions(
-      historyAction,
-      roadmap.canPublish ? (
-        <PublishRoadmapButton
-          state={publishedState}
-          buttonRef={publishRoadmapButton}
-        />
-      ) : null,
-    )
-  }
-  return joinSlotActions(
-    publicationActions,
-    historyAction,
-    publication.kind === "draft-ahead" ? publishLatestAction : null,
-  )
-}
-
 /**
  * The action strip of `RoadmapHeader`: "Add an item", "More" (or standalone "Refresh"
  * for a read-only member when More has nothing else to hold, handing focus across the
@@ -334,14 +277,16 @@ function RoadmapHeaderControls({
   header,
   layoutClasses,
   stuck,
-  phone,
+  compactMore,
+  compactAdd,
   tablet,
   publishInNotice,
 }: {
   header: RoadmapHeaderProps
   layoutClasses: (typeof LAYOUT_CLASSES)[HeaderLayoutMode]
   stuck: boolean
-  phone: boolean
+  compactMore: boolean
+  compactAdd: boolean
   tablet: boolean
   publishInNotice: boolean
 }) {
@@ -369,14 +314,13 @@ function RoadmapHeaderControls({
   const readOnly = !canEdit && !canPublish
   const offersMore =
     !readOnly || viewChoice !== undefined || assignedLeads !== undefined
-  const compactMore = stuck ? phone : !tablet
   const moreOrRefresh = offersMore ? (
     <RoadmapMoreMenu
       fetching={fetching}
       onRefresh={onRefresh}
       onEdit={canEdit ? onEditRoadmap : undefined}
       compact={compactMore}
-      className={layoutClasses.more}
+      reviewDraftMenuLink={stuck ? header.reviewDraftMenuLink : undefined}
       // At the top the Not published notice owns Publish instead (STY-059 D7).
       publishedState={
         canPublish && (stuck || !publishInNotice) ? publishedState : null
@@ -385,11 +329,7 @@ function RoadmapHeaderControls({
       assignedLeads={assignedLeads}
     />
   ) : (
-    <RefreshButton
-      fetching={fetching}
-      onRefresh={onRefresh}
-      className={layoutClasses.more}
-    />
+    <RefreshButton fetching={fetching} onRefresh={onRefresh} />
   )
   const swapKey = offersMore ? "more" : "refresh"
   const jumpClasses = canEdit ? layoutClasses.jumpTo : layoutClasses.jumpToAlone
@@ -399,22 +339,30 @@ function RoadmapHeaderControls({
       {canEdit && (
         <AddItemButton
           ref={addItemButton}
-          compact={stuck && phone}
+          compact={compactAdd}
           disabled={!canAddItem}
           onAdd={onAddItem}
           className={layoutClasses.addItem}
         />
       )}
-      {readOnly ? (
-        // A read-only member's Refresh and More swap as the header sticks with a
-        // view to choose, or as "Assigned leads" comes or goes: focus on the one
-        // going goes to the one coming.
-        <span key={swapKey} ref={handOffFocus} className="contents">
-          {moreOrRefresh}
-        </span>
-      ) : (
-        moreOrRefresh
-      )}
+      <div className={cn("flex items-start gap-3", layoutClasses.more)}>
+        {header.history && (
+          <SnapshotsButton
+            {...header.history}
+            size={compactMore ? "icon" : "default"}
+          />
+        )}
+        {readOnly ? (
+          // A read-only member's Refresh and More swap as the header sticks with a
+          // view to choose, or as "Assigned leads" comes or goes: focus on the one
+          // going goes to the one coming.
+          <span key={swapKey} ref={handOffFocus} className="contents">
+            {moreOrRefresh}
+          </span>
+        ) : (
+          moreOrRefresh
+        )}
+      </div>
       {!tablet && (
         // "Jump to" fills the room up to "Compact view", at the row's end.
         <div className={cn("flex min-w-0 justify-end gap-3", jumpClasses)}>

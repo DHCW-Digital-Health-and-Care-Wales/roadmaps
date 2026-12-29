@@ -8,9 +8,9 @@
 Staff can already list a roadmap's saved versions and open any one of them. They can't see
 what differs between two, or who changed an item and why, except by reading both and
 remembering. This epic adds **Compare with…** to a saved version's page: a short briefing,
-then the roadmap with its changes marked, or both versions side by side. **See what's
-changed**, on the shared draft's page, goes straight from what the public sees to the latest
-draft. The epic also adds **History** to each item and to the product details, showing every
+then the roadmap with its changes marked, or both versions side by side. On the shared draft, **Review changes** for publishers
+or **See what's changed** for other members compares the latest save with the published
+version (STY-294). The epic also adds **History** to each item and to the product details, showing every
 save that changed them. Everyone in the organisation can use both. Nothing here changes a
 roadmap or what the public sees. Private edits, putting an old version back and Google Sheets
 mode are left out.

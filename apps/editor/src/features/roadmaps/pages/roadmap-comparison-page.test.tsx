@@ -60,7 +60,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
+describe("Review changes on the shared draft (STY-278 S11, S7)", () => {
   it("compares the published version with the latest draft, without private edits, and comes back to it", async () => {
     const user = userEvent.setup()
     const { heldState, router } = await renderPage({ path: DRAFT_PATH })
@@ -75,7 +75,7 @@ describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
       await main().findByRole("heading", { name: "My private title" }),
     ).toBeInTheDocument()
     await user.click(
-      await main().findByRole("link", { name: "See what's changed" }),
+      await main().findByRole("link", { name: "Review changes" }),
     )
 
     const banner = await findBanner()
@@ -91,9 +91,7 @@ describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
     expect(main().queryByRole("link", { name: "Stop comparing" })).toBeNull()
     await user.click(main().getByRole("link", { name: "Back to shared draft" }))
     await waitFor(() => {
-      expect(
-        main().getByRole("link", { name: "See what's changed" }),
-      ).toHaveFocus()
+      expect(main().getByRole("link", { name: "Review changes" })).toHaveFocus()
     })
     expect(router.state.location.pathname).toBe(DRAFT_PATH)
     expect(
@@ -117,7 +115,7 @@ describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
       await main().findByRole("button", { name: "History" }),
     ).toBeInTheDocument()
     expect(
-      main().queryByRole("link", { name: "See what's changed" }),
+      main().queryByRole("link", { name: /See what's changed|Review changes/ }),
     ).toBeNull()
   })
 
@@ -128,7 +126,9 @@ describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
     })
     expect(
       await main().findByRole("link", { name: "See what's changed" }),
-    ).toBeInTheDocument()
+    ).toHaveAttribute("href", expect.stringContaining(COMPARISON_PATH))
+    expect(main().queryByText(/You can publish/)).toBeNull()
+    expect(main().queryByRole("link", { name: "Review changes" })).toBeNull()
   })
 })
 

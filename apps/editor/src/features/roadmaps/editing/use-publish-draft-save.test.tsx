@@ -104,7 +104,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
   const SNAP_PUBLISHED = "0190f1c2-0000-7000-8000-0000000000s1"
   const SNAP_SAVED = "0190f1c2-0000-7000-8000-0000000000s2"
 
-  it("routes Save through ScratchSyncController.saveDraft with optional note and pins Publish now without auto-publishing (STY-187 S1, D6–D10)", async () => {
+  it("routes Save through ScratchSyncController.saveDraft with optional note and pins review without auto-publishing (STY-187 S1, D6–D10)", async () => {
     const { result, scratchDouble, repoPublishSpy, controller } =
       await renderControllerPublish(true)
 
@@ -145,15 +145,12 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
       action: "draft",
       kind: "published",
-      pinnedPublish: {
-        snapshotId: SNAP_SAVED,
-        expectedPublishedSnapshotId: SNAP_PUBLISHED,
-      },
+      savedSnapshotId: SNAP_SAVED,
     })
     expect(controller.getSnapshot().version).toBeNull()
   })
 
-  it("omits pinnedPublish on replayed answers or when the saved snapshot is already published (STY-187 D9)", async () => {
+  it("omits savedSnapshotId on replayed answers or when the saved snapshot is already published (STY-187 D9)", async () => {
     const { result, scratchDouble } = await renderControllerPublish(true)
 
     let saving: Promise<void> = Promise.resolve()
@@ -189,7 +186,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       kind: "published",
     })
 
-    // Converged save matching the already-published snapshot also omits pinnedPublish.
+    // Converged save matching the already-published snapshot also omits savedSnapshotId.
     act(() => {
       result.current.store.update(roadmap.id, () => CHANGES)
     })
@@ -235,7 +232,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
   })
 
-  it("pins Publish now when a save converges against an unpublished co-lead draft (STY-187 D9)", async () => {
+  it("pins review when a save converges against an unpublished co-lead draft (STY-187 D9)", async () => {
     const CO_LEAD_UNPUBLISHED = "0190f1c2-0000-7000-8000-0000000000s3"
     const { result, scratchDouble } = await renderControllerPublish(true)
 
@@ -269,10 +266,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
       action: "draft",
       kind: "published",
-      pinnedPublish: {
-        snapshotId: CO_LEAD_UNPUBLISHED,
-        expectedPublishedSnapshotId: SNAP_PUBLISHED,
-      },
+      savedSnapshotId: CO_LEAD_UNPUBLISHED,
     })
   })
 
@@ -389,7 +383,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     },
   )
 
-  it("defers settlement on WriteHold with draft label when read-back fails after Save and restores pinnedPublish on hold release", async () => {
+  it("defers settlement on WriteHold with draft label when read-back fails after Save and restores savedSnapshotId on hold release", async () => {
     const { result, scratchDouble, queryClient, heldState } =
       await renderControllerPublish(true)
 
@@ -449,10 +443,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
       action: "draft",
       kind: "published",
-      pinnedPublish: {
-        snapshotId: SNAP_SAVED,
-        expectedPublishedSnapshotId: SNAP_PUBLISHED,
-      },
+      savedSnapshotId: SNAP_SAVED,
     })
   })
 
@@ -711,7 +702,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
   })
 
-  it("warns that nothing was published and pins Publish now… when save-and-publish recovers an earlier 502 save-draft (STY-217)", async () => {
+  it("warns that nothing was published without offering review when save-and-publish recovers an earlier 502 save-draft (STY-217)", async () => {
     const onSaved = vi.fn()
     const { result, scratchDouble, repository } = await renderControllerPublish(
       true,
@@ -780,10 +771,6 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
       action: "draft",
       kind: "saved-not-published",
-      pinnedPublish: {
-        snapshotId: SNAP_SAVED,
-        expectedPublishedSnapshotId: SNAP_PUBLISHED,
-      },
     })
     listSpy.mockRestore()
   })

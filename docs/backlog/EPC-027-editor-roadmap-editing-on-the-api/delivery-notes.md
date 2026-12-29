@@ -126,7 +126,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `useLeadWrite` so Tenant Admins keep edits on self-unassignment. See archived `STY-198`
   _Contract for dependents_.
 - **A replayed save is not a fresh confirmation (`STY-227`)**: read `Roadmap.draftStatus`
-  directly (there is no `#snapshots` cache), withhold pinned `Publish now…` whenever
+  directly (there is no `#snapshots` cache), withhold post-save review whenever
   `replayed === true`, treat a replayed `409 scratch.version_conflict` as an `unconfirmed`
   write hold (not `1A3`) with a `!scope.letGo()` post-Refresh check, and send save `note`
   only on `POST …/save` / `…/save-and-publish`. See archived `STY-227` _Contract for
@@ -137,10 +137,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `publishAction(roadmap)`; bind any roadmap-local draft inputs or `2C2` notices to
   `ScratchSyncSnapshot.generation` and `consumedUncertainSaves` (via `useDraftSaveInputs`
   and `store.clearDraftNotice`) so nothing crosses `person-mismatch`, `tenant-removed` or
-  `403`; `usePublishSnapshot` (`askPinned` only) serves the post-save `2C2` **Publish
-  now…** shortcut, while header publishing opens the saved snapshot page (`STY-218`),
-  never `usePublishedState`. See archived `STY-187`
-  _Contract for dependents_.
+  `403`. See archived `STY-187` _Contract for dependents_ and STY-294 below.
 - **Unified `3A` header status slot and `draftStatus` cache invariant (`STY-228`)**:
   `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the roadmap for
   `RoadmapHeader` and `roadmap-publishing.tsx` (`alreadyMatchesPublished`), trusting
@@ -186,8 +183,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `Refresh` reconcile history via `invalidateRoadmapSnapshots` without touching
   `roadmapKeysFor`. See archived `STY-188` and `STY-251` _Contract for dependents_.
 - **Exact-version publication & API-mode unpublish (`STY-218`)**:
-  Header **Publish roadmap** and `3A2` **Publish latest** open the latest saved snapshot
-  page for review (`useSnapshotPublicationReview`, `PublishVersionDialog`), and API-mode
+  Saved pages and comparisons share publication checks. In API mode,
   **More → Unpublish roadmap** runs through `useUnpublishRoadmap` (never `usePublishedState`,
   which stays Google Sheets only). Both paths share `canConfirm` as the single confirm
   guard, `usePublicationRecheck` (`3R3`, central `401` reporting, never auto-submitting),
@@ -241,7 +237,12 @@ What agents delivering or reviewing this epic's stories need, beside
   its dialog closes, and would pass for fresh. Gate what the Tags field shows on the sign-in
   mode, never on whether the tags have been read. See archived `STY-253` _Contract for
   dependents_.
-- **Publication review (STY-293)** uses the existing comparison URL with both
+- **Publication review (STY-293, STY-294)** uses the existing comparison URL with both
   save IDs. Keep the draft first so **Compare with…** keeps that save. Only a
   verified current pair can publish. A single saved page still owns deliberate
   rollback. Both use `useSnapshotPublicationReview` and `PublishVersionDialog`.
+  The draft header uses the latest save. The notice uses only `savedSnapshotId`
+  from a confirmed, non-replayed save, even after a newer save. Both compare
+  with the active publication or open the saved page when unpublished.
+  **History** stays in the roadmap tools. When both links have the same name,
+  scope the post-save link to its status notice in tests.

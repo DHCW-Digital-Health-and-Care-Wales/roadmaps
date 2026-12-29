@@ -40,7 +40,6 @@ import {
 import { editAction } from "../editing/pending-changes-store"
 import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
-import { usePublishSnapshot } from "../editing/use-publish-snapshot"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
@@ -279,7 +278,6 @@ function RoadmapView({
   const publishedState = usePublishedState(roadmap, items.data, {
     scratchPublishHeld: scratchSync.publishHeld,
   })
-  const publishSnapshot = usePublishSnapshot(roadmap, items.data)
   const unpublishRoadmap = useUnpublishRoadmap(roadmap, refetchList)
   const navigation = usePlacementNavigation(groups, changes?.orders)
   const [itemsView, setItemsView] = useItemsView()
@@ -373,9 +371,9 @@ function RoadmapView({
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
             hasPrivateEdits={hasPrivateEdits}
             publicationActions={publicationControls.publicationActions}
-            historyAction={publicationControls.historyAction}
-            publishLatestAction={publicationControls.publishLatestAction}
-            publishRoadmapButton={publicationControls.publishRoadmapButtonRef}
+            history={publicationControls.history}
+            reviewDraftAction={publicationControls.reviewDraftAction}
+            reviewDraftMenuLink={publicationControls.reviewDraftMenuLink}
             assignedLeads={
               leads.canManageLeads
                 ? { count: leads.leads?.length, onShow: showLeads }
@@ -402,7 +400,7 @@ function RoadmapView({
             heading={headingRef}
             saveButtonRef={saveButtonRef}
             publishedState={publishedState}
-            publishSnapshot={publishSnapshot}
+            renderSavedReview={publicationControls.renderSavedReview}
             unpublishRoadmap={unpublishRoadmap}
             scratchSync={scratchSync}
             title={shown.title}

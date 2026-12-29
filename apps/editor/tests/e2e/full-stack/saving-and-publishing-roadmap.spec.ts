@@ -10,7 +10,8 @@ import {
   editStatus,
   main,
   move,
-  publishNow,
+  publishRoadmap,
+  publishSavedChanges,
   quickAdd,
   roadmapFact,
   saveAndPublish,
@@ -23,7 +24,7 @@ import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 
 // API-mode Save to shared draft (`2A1`), atomic Save and publish (`2A2`/`2B1`/`2B4`),
 // co-lead conflict review (`2B3`/`2C3`) keeping note and date choice, post-save `2C2`
-// `Publish now…` with `409` publication-conflict handling, Pass 2 `"Publish roadmap"`
+// review with `409` publication-conflict handling, first publication via full
 // snapshot review with private-edits warning (`STY-218` D2, D8), lost-answer replays,
 // real-API `3A` header status updates and axe + 375px Welsh reflow through the real API
 // (STY-187, STY-228, STY-217, STY-218). Copy and full role matrices are held by page tests.
@@ -40,7 +41,7 @@ function draftAheadNote(today: string) {
   return `You're viewing the shared draft. The public site shows the version published on ${today}.`
 }
 
-test("saves to shared draft with optional note (never in PUT scratch), reviews Publish roadmap on snapshot page with private edits, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10; STY-218 D2, D8)", async ({
+test("keeps the note out of scratch, reviews the exact save and handles a publication racing the final check (STY-294 S3–S5)", async ({
   page,
   otherPage,
 }) => {
@@ -61,12 +62,12 @@ test("saves to shared draft with optional note (never in PUT scratch), reviews P
   await addItem(page, board, "Now")
   await editStatus(page, "Beta")
 
-  // Pass 2 "Publish roadmap" opens the latest saved snapshot page for review (`STY-218` D2, D8):
+  // "Review draft" opens the latest saved snapshot page for review (`STY-218` D2, D8):
   // PublishVersionDialog warns that private edits stay private and offers "Return to draft to save"
   // with zero publish intent.
   await backToTop(page)
-  const publishTrigger = main(page).getByRole("button", {
-    name: "Publish roadmap",
+  const publishTrigger = main(page).getByRole("link", {
+    name: "Review draft",
   })
   await publishTrigger.click()
   await main(page)
@@ -85,7 +86,7 @@ test("saves to shared draft with optional note (never in PUT scratch), reviews P
   ).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  // Save to shared draft with note + Mark as updated today, then publish via 2C2 Publish now…
+  // Save to shared draft with note + Mark as updated today, then publish from the notice
   const firstNotice = await saveDraft(page, {
     markUpdated: true,
     note: secretNote,
@@ -93,7 +94,7 @@ test("saves to shared draft with optional note (never in PUT scratch), reviews P
   for (const body of scratchPutBodies) {
     expect(body).not.toContain(secretNote)
   }
-  await publishNow(page, firstNotice, title)
+  await publishRoadmap(page, title, firstNotice)
 
   const today = await shownToday(page)
   const upToDateText = `Published · ${today} · No unpublished draft changes.`
@@ -107,33 +108,40 @@ test("saves to shared draft with optional note (never in PUT scratch), reviews P
   }
   await expect(titlesUnder(page, "Now")).toHaveText([board])
 
-  // Pinned Publish now… conflict guard (409 roadmap.publication_conflict):
-  // Carys saves a draft on the published roadmap (pinning expectedPublishedSnapshotId = SNAP_1),
-  // while co-lead Iwan saves and publishes SNAP_3 first.
+  // Race another publication after the review has checked the pair and before the API receives the write.
   await openRoadmapAs(otherPage, IWAN, added)
   await editStatus(page, "Live")
   const carysPostSave = await saveDraft(page, { note: "Carys draft update" })
   await expect(draftAhead(page)).toBeVisible()
   await expect(main(page).getByText(draftAheadNote(today))).toBeVisible()
 
-  // Co-lead Iwan makes a non-overlapping edit (merges cleanly into the shared draft, S2)
-  // and publishes SNAP_3 first.
-  await addItem(otherPage, `Discharge summary ${suffix}`, "Next")
-  const iwanPostSave = await saveDraft(otherPage, {
-    note: "Iwan draft and publish",
-  })
-  await expect(draftAhead(otherPage)).toBeVisible()
-  await publishNow(otherPage, iwanPostSave, title)
-  await expect(main(otherPage).getByText(upToDateText)).toBeVisible()
-  await expect(draftAhead(otherPage)).toHaveCount(0)
-
-  // Carys clicks Publish now… -> 409 roadmap.publication_conflict -> refreshes page + info notice.
-  await publishNow(
-    page,
-    carysPostSave,
-    title,
-    `Someone else changed what's published for ${title}. Nothing was published. The page has been refreshed.`,
+  await carysPostSave.getByRole("link", { name: "Review changes" }).click()
+  await main(page)
+    .getByRole("button", { name: "Publish this draft…" })
+    .first()
+    .click()
+  const confirmation = page.getByRole("dialog", { name: "Publish this draft?" })
+  const publish = "**/roadmaps/*/publish"
+  await page.route(
+    publish,
+    async (route) => {
+      await addItem(otherPage, `Discharge summary ${suffix}`, "Next")
+      await saveAndPublish(otherPage, title)
+      await route.continue()
+    },
+    { times: 1 },
   )
+  const response = page.waitForResponse(publish)
+  await confirmation.getByRole("button", { name: "Publish draft" }).click()
+  expect((await response).status()).toBe(409)
+  await expect(
+    main(page).getByRole("button", { name: "Publish this draft…" }),
+  ).toHaveCount(0)
+  await expect(
+    main(page).getByRole("link", {
+      name: "Open the reviewed draft as an earlier version",
+    }),
+  ).toBeVisible()
 })
 
 test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms and preserves note and Mark as updated today (STY-187 S2, D10)", async ({
@@ -162,7 +170,7 @@ test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms a
   await editStatus(otherPage, "Live")
   await move(otherPage, discharges, "To the top")
   const iwanNotice = await saveDraft(otherPage)
-  await publishNow(otherPage, iwanNotice, title)
+  await publishRoadmap(otherPage, title, iwanNotice)
 
   // The Product Lead, on the stale page, changes both too, enters a note and ticks
   // Mark as updated today, and hits 409 roadmap.conflict.
@@ -225,7 +233,7 @@ test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms a
     .getByRole("status")
     .filter({ hasText: "Saved to shared draft" })
   await expect(postSave).toBeFocused()
-  await publishNow(page, postSave, title)
+  await publishSavedChanges(page, postSave)
 
   // Theirs for Status, mine for order, published and updated today.
   const today = await shownToday(page)
@@ -244,7 +252,7 @@ test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms a
   }
 })
 
-test("lost-answer save replays once under its Idempotency-Key and withholds Publish now… on replay (STY-187 D9, D11)", async ({
+test("lost-answer save replays once under its Idempotency-Key and withholds post-save review on replay (STY-187 D9, D11)", async ({
   page,
 }) => {
   const { title, suffix } = await addRoadmapAs(page, CARYS, "Bed Board")
@@ -265,10 +273,8 @@ test("lost-answer save replays once under its Idempotency-Key and withholds Publ
   expect(kept).toBe(200)
   expect(keys).toHaveLength(2)
   expect(keys[1]).toBe(keys[0])
-  // Replayed save never offers pinned Publish now… (D9).
-  await expect(
-    postSave.getByRole("button", { name: "Publish now…" }),
-  ).toHaveCount(0)
+  // Replayed save never offers pinned post-save review (D9).
+  await expect(postSave.getByRole("link")).toHaveCount(0)
 
   await reloadRoadmap(page, title)
   await expect(titlesUnder(page, "Now")).toHaveText([board])
@@ -415,7 +421,7 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
   const today = await shownToday(page)
   await addItem(page, `Triage ${suffix}`, "Now")
   const firstNotice = await saveDraft(page)
-  await publishNow(page, firstNotice, title)
+  await publishRoadmap(page, title, firstNotice)
   await editStatus(page, "Beta")
 
   // Light and dark axe on SaveDraftDialog (2A1) and Step 2 Save and publish (2A2).
@@ -492,7 +498,7 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
     .getByRole("status")
     .filter({ hasText: "Wedi'i gadw i'r drafft a rennir" })
   await expect(
-    cyNotice.getByRole("button", { name: "Cyhoeddi nawr…" }),
+    cyNotice.getByRole("link", { name: "Adolygu'r newidiadau" }),
   ).toBeInViewport({ ratio: 1 })
   await backToTop(page)
   await expect(

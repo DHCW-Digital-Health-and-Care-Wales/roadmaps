@@ -33,7 +33,6 @@ import { AppError, type AppErrorKind } from "@/lib/errors"
 
 import type { EditingHoldReason } from "./editing-hold-context"
 import type { PublishNotice } from "./pending-changes-store"
-import type { PublishSnapshotOutcome as PublishSnapshotNoticeOutcome } from "./publish-snapshot-notice"
 import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
 
 export type ScratchSyncPhase =
@@ -269,20 +268,17 @@ export function scratchFootTone(
 
 /**
  * `PinnedFoot` top-border tone combining scratch sync phase with API-mode save and
- * standalone publish outcomes (STY-186 Design `1A`, STY-187 `2B3`).
+ * unpublish outcomes (STY-186 Design `1A`, STY-187 `2B3`).
  */
 export function roadmapFootTone({
   phase,
   draftMode,
   outcomeKind,
-  publishSnapshotKind,
   unpublishKind,
 }: {
   readonly phase: ScratchSyncPhase | null
   readonly draftMode: boolean
   readonly outcomeKind?: PublishNotice["kind"] | undefined
-  readonly publishSnapshotKind?:
-    PublishSnapshotNoticeOutcome["kind"] | undefined
   readonly unpublishKind?: UnpublishRoadmapNoticeOutcome["kind"] | undefined
 }): PinnedFootTone {
   const base = scratchFootTone(phase)
@@ -290,8 +286,6 @@ export function roadmapFootTone({
   if (
     outcomeKind === "failed" ||
     outcomeKind === "snapshot-unreadable" ||
-    publishSnapshotKind === "failed" ||
-    publishSnapshotKind === "snapshot-unreadable" ||
     unpublishKind === "failed" ||
     unpublishKind === "refresh-failed" ||
     unpublishKind === "forbidden"

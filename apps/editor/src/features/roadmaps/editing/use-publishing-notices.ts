@@ -5,9 +5,8 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { usePendingChangesStore } from "./pending-changes-context"
-import type { PinnedDraftPublish, PublishNotice } from "./pending-changes-store"
+import type { PublishNotice } from "./pending-changes-store"
 import type { ScratchSyncPhase } from "./scratch-sync-policy"
-import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -52,9 +51,6 @@ interface UsePublishingNoticesOptions {
   readonly roadmap: Roadmap
   readonly scratchSync: RoadmapScratchSync
   readonly outcome: PublishNotice | undefined
-  readonly pinnedPublish: PinnedDraftPublish | undefined
-  readonly pinnedAlreadyPublished: boolean
-  readonly publishSnapshot: PublishSnapshotState
   readonly unpublishRoadmap: UnpublishRoadmapState
   readonly footFocusTarget: () => HTMLElement | null
 }
@@ -68,9 +64,6 @@ export function usePublishingNotices({
   roadmap,
   scratchSync,
   outcome,
-  pinnedPublish,
-  pinnedAlreadyPublished,
-  publishSnapshot,
   unpublishRoadmap,
   footFocusTarget,
 }: UsePublishingNoticesOptions) {
@@ -91,6 +84,10 @@ export function usePublishingNotices({
     setForbiddenDismissed(false)
   }
 
+  const savedId =
+    outcome?.kind === "published" ? outcome.savedSnapshotId : undefined
+  const publishedId = roadmap.draftStatus?.publication?.snapshotId
+
   // STY-187 D9: clear stale `2C2` post-save notice when the controller resets/lets go or
   // live cache shows the saved snapshot is already published (kept in an effect so store
   // subscribers are never mutated during render).
@@ -101,17 +98,10 @@ export function usePublishingNotices({
       store.clearDraftNotice(roadmap.id)
       return
     }
-    if (pinnedAlreadyPublished && pinnedPublish !== undefined) {
-      store.clearDraftNotice(roadmap.id, pinnedPublish.snapshotId)
+    if (savedId !== undefined && savedId === publishedId) {
+      store.clearDraftNotice(roadmap.id, savedId)
     }
-  }, [
-    controller,
-    generation,
-    pinnedAlreadyPublished,
-    pinnedPublish,
-    roadmap.id,
-    store,
-  ])
+  }, [controller, generation, publishedId, savedId, roadmap.id, store])
 
   // Polite live announcements when API-mode sync recovers from a failure or Load latest completes.
   useEffect(() => {
@@ -131,7 +121,7 @@ export function usePublishingNotices({
     )
   }, [controller, scratchPhase, t])
 
-  // A confirmation (including `2C2` / `saved-not-published` `Publish now…`, STY-187 D13,
+  // A confirmation (including `2C2` / `saved-not-published`, STY-187 D13,
   // STY-188 D11, STY-229 D1) is for the page it was given on and clears on leave.
   useEffect(
     () => () => {
@@ -180,13 +170,6 @@ export function usePublishingNotices({
           store.clearNotice(roadmap.id)
         },
         !roadmap.canEdit && outcome?.kind !== "published",
-        footFocusTarget,
-      )
-    },
-    dismissSnapshotNotice: () => {
-      dismissAndRefocus(
-        publishSnapshot.dismissNotice,
-        !roadmap.canEdit && publishSnapshot.notice?.kind !== "published",
         footFocusTarget,
       )
     },

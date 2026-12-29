@@ -5,7 +5,7 @@ import {
   RefreshCwIcon,
   UsersIcon,
 } from "lucide-react"
-import { useRef } from "react"
+import { type ReactElement, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,7 @@ export interface RoadmapMoreMenuProps {
   onEdit?: ((from: HTMLElement | null) => void) | undefined
   /** Publishing or unpublishing the roadmap, when More offers it. */
   publishedState: PublishedStateTrigger | null
+  reviewDraftMenuLink?: ReactElement | undefined
   /**
    * The view the items show in and the choice of the other, when More offers it: from a
    * tablet's width once the header has stuck, where the switch beside the first
@@ -73,7 +74,7 @@ export interface RoadmapMoreMenuProps {
 /**
  * "More", in a roadmap's header: "Edit product details", which opens the roadmap
  * dialog (STY-065 S5), Refresh, which reads the page's roadmap data again, and
- * "Unpublish roadmap", or "Publish roadmap" once the header has stuck (STY-052 D6,
+ * "Unpublish roadmap", or "Review draft" ("Publish roadmap" in Sheets) once stuck (STY-052 D6,
  * STY-059 D7), "Assigned leads" for a member who may manage them (STY-180), and, where
  * it is given `viewChoice`, the View group's Cards and Compact, the view in use checked;
  * shown as "…" where `compact`. A member who may not change the
@@ -87,6 +88,7 @@ export function RoadmapMoreMenu({
   onRefresh,
   onEdit,
   publishedState,
+  reviewDraftMenuLink,
   viewChoice,
   assignedLeads,
   compact = false,
@@ -186,6 +188,11 @@ export function RoadmapMoreMenu({
               : t("roadmaps.assignedLeads.menuCount", {
                   total: assignedLeads.count,
                 })}
+          </DropdownMenuItem>
+        )}
+        {reviewDraftMenuLink && (
+          <DropdownMenuItem render={reviewDraftMenuLink}>
+            {t("roadmaps.draftStatus.reviewDraft")}
           </DropdownMenuItem>
         )}
         {publishedState && (

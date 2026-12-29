@@ -751,7 +751,10 @@ for (const theme of THEMES) {
       api.draftAhead("nhs-wales-app")
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
-      await main.getByRole("link", { name: "See what's changed" }).click()
+      const review = main.getByRole("link", { name: "Review changes" })
+      await expect(review).toHaveCSS("text-decoration-line", "underline")
+      await review.focus()
+      await page.keyboard.press("Enter")
       await expect(
         main.getByRole("heading", { level: 1, name: "Review changes" }),
       ).toBeVisible()
@@ -947,7 +950,7 @@ for (const theme of THEMES) {
         ndrMain.getByText("Not published", { exact: true }),
       ).toBeVisible()
       await expect(
-        ndrMain.getByRole("button", { name: "Publish roadmap" }),
+        ndrMain.getByRole("link", { name: "Review draft" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
       await ndrMain
@@ -1111,7 +1114,7 @@ for (const theme of THEMES) {
       api.withPrivateScratch("nhs-wales-app")
       api.failScratchRead("national-data-resource")
 
-      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Publish latest, plus More -> Unpublish roadmap (2B5).
+      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Review changes, plus More -> Unpublish roadmap (2B5).
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
       await expect(
@@ -1123,7 +1126,7 @@ for (const theme of THEMES) {
         ),
       ).toBeVisible()
       await expect(
-        main.getByRole("link", { name: "Publish latest" }),
+        main.getByRole("link", { name: "Review changes" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -1312,7 +1315,7 @@ test("Welsh 375px reflow on combined draft-ahead and Not published header banner
     ),
   ).toBeInViewport({ ratio: 1 })
   await expect(
-    main.getByRole("link", { name: "Cyhoeddi'r diweddaraf" }),
+    main.getByRole("link", { name: "Adolygu'r newidiadau" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 
@@ -1321,7 +1324,7 @@ test("Welsh 375px reflow on combined draft-ahead and Not published header banner
     main.getByText("Heb ei gyhoeddi", { exact: true }),
   ).toBeInViewport({ ratio: 1 })
   await expect(
-    main.getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
+    main.getByRole("link", { name: "Adolygu'r drafft" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 })

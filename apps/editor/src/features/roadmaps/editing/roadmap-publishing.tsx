@@ -1,4 +1,4 @@
-import { type RefObject, useRef } from "react"
+import { type ReactNode, type RefObject, useRef } from "react"
 
 import { PinnedFoot } from "@/components/layout/pinned-foot"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
@@ -16,16 +16,12 @@ import { usePendingChanges } from "./pending-changes-context"
 import {
   discardable,
   editAction,
-  type PinnedDraftPublish,
-  pinnedDraftPublish,
   publishAction,
   type PublishNotice,
 } from "./pending-changes-store"
 import { PrivateEditsBar } from "./private-edits-bar"
 import { PublishDialog } from "./publish-dialog"
 import { PublishOutcomeNotice } from "./publish-outcome-notice"
-import { PublishSnapshotDialog } from "./publish-snapshot-dialog"
-import { PublishSnapshotNotice } from "./publish-snapshot-notice"
 import { PublishedStateDialog } from "./published-state-dialog"
 import { PublishedStateNotice } from "./published-state-notice"
 import { RefusalNotice } from "./refusal-notice"
@@ -35,7 +31,6 @@ import { roadmapFootTone } from "./scratch-sync-policy"
 import { UnpublishRoadmapDialog } from "./unpublish-roadmap-dialog"
 import { UnpublishRoadmapNotice } from "./unpublish-roadmap-notice"
 import { usePublishConfirmation } from "./use-publish-confirmation"
-import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { PublishedState } from "./use-published-state"
 import { usePublishingNotices } from "./use-publishing-notices"
 import { useRoadmapDiscard } from "./use-roadmap-discard"
@@ -55,8 +50,7 @@ export interface RoadmapPublishingProps {
   saveButtonRef: RefObject<HTMLButtonElement | null>
   /** Google Sheets-mode published-state toggle (`EPC-028`: retires with Sheets mode). */
   publishedState: PublishedState
-  /** API-mode `2C2` post-save `Publish now…` shortcut state. */
-  publishSnapshot: PublishSnapshotState
+  renderSavedReview: (snapshotId: string) => ReactNode
   /** API-mode `More -> Unpublish roadmap` state (`STY-218` D5). */
   unpublishRoadmap: UnpublishRoadmapState
   /** API-mode private-edit sync state and actions; its controller is `null` in Sheets mode. */
@@ -68,14 +62,14 @@ export interface RoadmapPublishingProps {
 function outcomeNoticeKey(
   outcome: PublishNotice,
   publishing: boolean,
-  pinnedPublish: PinnedDraftPublish | undefined,
+  savedId: string | undefined,
 ): string {
   const atomicTag =
     (outcome.kind === "published" || outcome.kind === "failed") &&
     outcome.savedAndPublished
       ? "atomic"
       : ""
-  return `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${atomicTag}`
+  return `${outcome.kind}-${String(publishing)}-${savedId ?? ""}-${atomicTag}`
 }
 
 /**
@@ -92,7 +86,7 @@ export function RoadmapPublishing({
   heading,
   saveButtonRef,
   publishedState,
-  publishSnapshot,
+  renderSavedReview,
   unpublishRoadmap,
   scratchSync,
   title,
@@ -107,23 +101,14 @@ export function RoadmapPublishing({
   // The store keeps a refusal only while it has something to say.
   const refused = outcome?.kind === "refused" ? outcome : null
   const open = refused ? openConflicts(refused.conflicts, changes) : []
-  const pinnedPublish = pinnedDraftPublish(outcome)
-  const pinnedAlreadyPublished =
-    pinnedPublish !== undefined &&
-    roadmap.draftStatus?.publication?.snapshotId === pinnedPublish.snapshotId
+  const savedId =
+    outcome?.kind === "published" ? outcome.savedSnapshotId : undefined
   const deciding = open.length > 0
   const action = editAction(roadmap, draftMode)
   const sheetsAction = publishAction(roadmap)
   const canDiscard = discardable(snapshot, roadmap.id)
-  const canPublishNow =
-    draftMode &&
-    roadmap.canPublish &&
-    pinnedPublish !== undefined &&
-    !pinnedAlreadyPublished
-
   const outcomeNoticeRef = useRef<HTMLDivElement>(null)
   const publishedStateNoticeRef = useRef<HTMLDivElement>(null)
-  const publishSnapshotNoticeRef = useRef<HTMLDivElement>(null)
   const unpublishNoticeRef = useRef<HTMLDivElement>(null)
   const scratchNoticeRef = useRef<HTMLDivElement>(null)
   const discardButtonRef = useRef<HTMLButtonElement>(null)
@@ -137,7 +122,6 @@ export function RoadmapPublishing({
     count,
     publishing,
     scratchSync,
-    publishSnapshot,
     unpublishRoadmap,
     saveButtonRef,
     moreButtonRef,
@@ -147,9 +131,6 @@ export function RoadmapPublishing({
     roadmap,
     scratchSync,
     outcome,
-    pinnedPublish,
-    pinnedAlreadyPublished,
-    publishSnapshot,
     unpublishRoadmap,
     footFocusTarget,
   })
@@ -160,7 +141,6 @@ export function RoadmapPublishing({
     heading,
     // EPC-028: Google Sheets-mode notice dismissal callback (retires with Sheets mode).
     dismissPublishedStateNotice: publishedState.dismissNotice,
-    publishSnapshot,
     unpublishRoadmap,
     clearDraftInputs: confirmation.draftInputs.clear,
     announce: notices.announce,
@@ -173,7 +153,6 @@ export function RoadmapPublishing({
     phase: scratchSnapshot?.phase ?? null,
     draftMode,
     outcomeKind: outcome?.kind,
-    publishSnapshotKind: publishSnapshot.notice?.kind,
     unpublishKind: unpublishRoadmap.notice?.kind,
   })
 
@@ -279,14 +258,6 @@ export function RoadmapPublishing({
                 onDismiss={notices.dismissUnpublishNotice}
               />
             )}
-            {draftMode && publishSnapshot.notice && (
-              <PublishSnapshotNotice
-                ref={publishSnapshotNoticeRef}
-                notice={publishSnapshot.notice}
-                title={title}
-                onDismiss={notices.dismissSnapshotNotice}
-              />
-            )}
             {refused && (
               <RefusalNotice
                 ref={outcomeNoticeRef}
@@ -305,7 +276,7 @@ export function RoadmapPublishing({
             {outcome && outcome.kind !== "refused" && (
               <PublishOutcomeNotice
                 // Each publish's notice is new: announced again, with a dwell of its own.
-                key={outcomeNoticeKey(outcome, publishing, pinnedPublish)}
+                key={outcomeNoticeKey(outcome, publishing, savedId)}
                 ref={outcomeNoticeRef}
                 notice={outcome}
                 roadmapPublished={roadmap.published}
@@ -313,8 +284,9 @@ export function RoadmapPublishing({
                 alreadyMatchesPublished={
                   publicationState(roadmap)?.kind === "up-to-date"
                 }
-                canPublishNow={canPublishNow}
-                onPublishNow={publishSnapshot.askPinned}
+                reviewLink={
+                  savedId !== undefined ? renderSavedReview(savedId) : null
+                }
                 onDismiss={notices.dismissOutcome}
               />
             )}
@@ -337,16 +309,6 @@ export function RoadmapPublishing({
           state={unpublishRoadmap}
           title={title}
           notice={() => unpublishNoticeRef.current ?? scratchNoticeRef.current}
-          returnTo={publishReturnTarget}
-        />
-      )}
-      {draftMode && (
-        <PublishSnapshotDialog
-          state={publishSnapshot}
-          title={title}
-          notice={() =>
-            publishSnapshotNoticeRef.current ?? scratchNoticeRef.current
-          }
           returnTo={publishReturnTarget}
         />
       )}

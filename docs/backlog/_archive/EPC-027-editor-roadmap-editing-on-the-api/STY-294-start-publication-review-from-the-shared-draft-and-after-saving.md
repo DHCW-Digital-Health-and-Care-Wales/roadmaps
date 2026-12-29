@@ -1,6 +1,6 @@
 # STY-294: Start publication review from the shared draft and after saving
 
-- **Status**: Proposed — follows the publication review in STY-293.
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: EPC-027-editor-roadmap-editing-on-the-api
@@ -67,7 +67,7 @@ the real API, including verification of which save is public.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-29, [Option B](../../analysis/review-before-publishing-ux-analysis.md#settled-design)):
+- **D1** (owner, 2026-12-29, [Option B](../../../analysis/review-before-publishing-ux-analysis.md#settled-design)):
   combine comparison and publication entry for publishers, keep the published link,
   move History out of the strip and start first publication in the full draft.
   Replaces the entry choices in STY-188 D8, STY-218 D2, STY-249 and STY-278 S11.
@@ -76,3 +76,33 @@ the real API, including verification of which save is public.
   the shared data contract.
 - **D3** (owner, 2026-12-29, styling instruction): keep DEF-087's navigation links
   underlined, including Review changes and Review draft. Reserve buttons for actions.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+`useRoadmapPublicationControls` uses the latest save for the header and
+`savedSnapshotId` for the notice. A later read can change the comparison's
+publication but cannot identify the save being reviewed. The notice clears on
+leave. Returning from it or a closed menu focuses the roadmap heading.
+History keeps its visible label on desktop and uses a named icon button on phones.
+The API, shared data format and Sheets behaviour are unchanged.
+
+### Scenario evidence
+
+- **S1** — `roadmap-comparison-page.test.tsx` covers both roles, private edits,
+  exact routes and return focus. `publication-status.test.tsx` covers missing dates.
+- **S2** — `snapshot-history-panel.spec.ts` exercises reading position and focus.
+  `viewing-roadmap-snapshots.spec.ts` checks selection and filters with the API.
+- **S3** — `roadmap-detail-page-draft-save.test.tsx` checks first review and a return
+  to private edits. `roadmap-rights.spec.ts` checks who gets the link.
+- **S4** — `use-publish-draft-save.test.tsx` covers replay and uncertain saves.
+  `roadmap-detail-page-draft-save.test.tsx` distinguishes the saved and later drafts.
+- **S5** — `accessibility.spec.ts` checks the header and Welsh phone layout.
+  `saving-and-publishing-roadmap.spec.ts` exercises conflicting publication,
+  replay and the atomic choice. `choosing-published-version.spec.ts` checks
+  the public API after saving, publication, rollback and unpublishing.

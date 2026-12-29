@@ -8,7 +8,6 @@ import type { DiscardDialogVariant } from "./discard-dialog"
 import { usePendingChangesStore } from "./pending-changes-context"
 import type { PendingChangesStore } from "./pending-changes-store"
 import type { DiscardActionOutcome } from "./scratch-sync-policy"
-import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -19,7 +18,6 @@ interface UseRoadmapDiscardOptions {
   readonly heading: RefObject<HTMLElement | null>
   /** EPC-028: clears the retiring Google Sheets `PublishedStateNotice` when edit access ended. */
   readonly dismissPublishedStateNotice: () => void
-  readonly publishSnapshot: PublishSnapshotState
   readonly unpublishRoadmap: UnpublishRoadmapState
   readonly clearDraftInputs: () => void
   readonly announce: (text: string) => void
@@ -47,7 +45,6 @@ function applyApiDiscardOutcome(
       if (ctx.mode === "tab-only" || !ctx.roadmap.canEdit) {
         ctx.store.clearNotice(ctx.roadmap.id)
         ctx.dismissPublishedStateNotice()
-        ctx.publishSnapshot.dismissNotice()
         ctx.unpublishRoadmap.dismissNotice()
         ctx.markForbiddenDismissed()
         ctx.announce(

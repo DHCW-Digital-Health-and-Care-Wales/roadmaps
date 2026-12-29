@@ -110,10 +110,7 @@ function settlePublishSnapshotResult(
   }
 }
 
-/**
- * Shared `POST …/publish` execution and settlement for `useSnapshotPublicationReview`
- * and `usePublishSnapshot` (`STY-187` D8–D9, `STY-218` D6–D7).
- */
+/** Publishes the reviewed version and settles its write in the originating scope. */
 export function executePublishSnapshotWrite(
   options: ExecutePublishSnapshotWriteOptions,
 ): Promise<PublicationDialogSettlement> {

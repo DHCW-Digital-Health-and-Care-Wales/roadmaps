@@ -96,8 +96,8 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   Tenant Admins (`editsAny`) keep edits on self-unassignment.
 - **Save to shared draft** (`STY-187` D1–D16): `STY-227` provides draft
   status, replay-aware outcomes and write holds. `STY-187` switches Save,
-  conflict review, notes, **Publish now…** and standalone publication
-  together. Only that deployment permits the later `CHO-111` cleanup.
+  conflict review, notes and standalone publication together. STY-294 routes
+  the follow-up link through review of the exact confirmed save.
 - **Header and shortcut** (`STY-217` D1–D8): `STY-228` adds the all-role
   status slot. `STY-217` adds atomic **Save and publish**, the split button,
   confirmation and two-row phone bar.
@@ -114,9 +114,9 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   both kinds of change (never counting **Not published** alone).
 - **Post-delivery drafting & snapshot tidy-up (`STY-249`, `STY-250`, `STY-251`, 2026-12-19)**:
   `STY-249` incorporates the signed-in editor's private edits into the `draft-ahead`
-  header banner and gives `Not published` a compact **Publish roadmap** button
-  (`size="sm"`, no globe icon, sentence case). **Publish latest** is now an
-  underlined link to the version for review (`DEF-087`). `STY-250`
+  header banner. STY-294 keeps DEF-087's underlined links for **Review draft** and
+  **Review changes**, and puts the **History** button beside the roadmap tools.
+  `STY-250`
   extends `F · Framed paper` with three mutually exclusive headings (**Published
   version**, **Latest draft**, **Earlier version**) to every read-only snapshot view,
   removes the plain latest-draft view and drops the **Latest draft** marker from

@@ -57,13 +57,8 @@ export interface DraftSnapshotReturnOptions {
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
-  readonly seeChangesTriggerRef?:
-    RefObject<HTMLAnchorElement | null> | undefined
+  readonly reviewTriggerRef?: RefObject<HTMLAnchorElement | null> | undefined
   readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
-  readonly publishRoadmapTriggerRef?:
-    RefObject<HTMLButtonElement | null> | undefined
-  readonly publishLatestTriggerRef?:
-    RefObject<HTMLAnchorElement | null> | undefined
   readonly saveTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
@@ -77,7 +72,7 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
  * - On return, restores keyboard focus to the trigger (**View published version**,
- *   **See what's changed** (`STY-278`) or **History** (`STY-251`), or heading if
+ *   review or **History** (`STY-251`), or heading if
  *   absent/stuck) and restores `scrollY` once the draft's items and organisations have
  *   rendered (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if
  *   the queries were garbage-collected during a long snapshot reading).
@@ -91,10 +86,8 @@ export function useDraftSnapshotReturn({
   roadmapId,
   contentReady,
   triggerRef,
-  seeChangesTriggerRef,
+  reviewTriggerRef,
   snapshotsTriggerRef,
-  publishRoadmapTriggerRef,
-  publishLatestTriggerRef,
   saveTriggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
@@ -111,14 +104,10 @@ export function useDraftSnapshotReturn({
       switch (returned.focusTarget) {
         case "view-published-version":
           return triggerRef.current
-        case "see-changes":
-          return seeChangesTriggerRef?.current ?? null
+        case "review":
+          return reviewTriggerRef?.current ?? null
         case "snapshots":
           return snapshotsTriggerRef?.current ?? null
-        case "publish-roadmap":
-          return publishRoadmapTriggerRef?.current ?? null
-        case "publish-latest":
-          return publishLatestTriggerRef?.current ?? null
         case "save":
           return saveTriggerRef?.current ?? null
         case "heading":
@@ -134,11 +123,9 @@ export function useDraftSnapshotReturn({
   }, [
     draftSession,
     headingRef,
-    publishLatestTriggerRef,
-    publishRoadmapTriggerRef,
     roadmapId,
     saveTriggerRef,
-    seeChangesTriggerRef,
+    reviewTriggerRef,
     snapshotsTriggerRef,
     tenantSlug,
     triggerRef,
@@ -202,7 +189,7 @@ export function useDraftSnapshotReturn({
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      scrollY: window.scrollY,
+      scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })
   }
@@ -212,33 +199,26 @@ export function useDraftSnapshotReturn({
     saveTarget("view-published-version")
   }
 
-  const recordSeeChangesVisit = (event: MouseEvent) => {
+  const recordReviewVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
-    saveTarget("see-changes")
+    saveTarget("review")
   }
 
   const recordHistoryVisit = () => {
     saveTarget("snapshots")
   }
 
-  const recordPublishRoadmapVisit = (from?: HTMLElement | null) => {
-    const trigger = publishRoadmapTriggerRef?.current ?? null
-    saveTarget(
-      trigger !== null && from === trigger ? "publish-roadmap" : "heading",
-    )
-  }
-
-  const recordPublishLatestVisit = (event: MouseEvent) => {
+  // A save notice clears on leave and More closes. Return to the visible title.
+  const recordTransientVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
-    saveTarget("publish-latest")
+    saveTarget("heading")
   }
 
   return {
     recordTriggerVisit,
-    recordSeeChangesVisit,
+    recordReviewVisit,
     recordHistoryVisit,
-    recordPublishRoadmapVisit,
-    recordPublishLatestVisit,
+    recordTransientVisit,
   }
 }
 

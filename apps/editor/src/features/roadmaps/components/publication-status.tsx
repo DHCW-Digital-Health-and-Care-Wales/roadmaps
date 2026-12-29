@@ -38,11 +38,8 @@ export interface PublicationStatusProps {
    * unchanged (`STY-249` D2).
    */
   hasPrivateEdits?: boolean | undefined
-  /**
-   * Trailing control(s) inside the status slot (`"Publish roadmap"` when unpublished and
-   * `canPublish`, or `"View published version"` when published). When up to date they take
-   * the link colour; in the info strip they inherit its tone.
-   */
+  canPublish?: boolean
+  /** Published links, draft review or the Sheets publication button. */
   action?: ReactNode
 }
 
@@ -63,6 +60,7 @@ export interface PublicationStatusProps {
 export function PublicationStatus({
   status,
   hasPrivateEdits = false,
+  canPublish = false,
   action,
 }: PublicationStatusProps) {
   const { t } = useTranslation()
@@ -88,9 +86,25 @@ export function PublicationStatus({
           }
           title={t(keys.title)}
           note={
-            publishedDate !== undefined
-              ? t(keys.note, { date: publishedDate })
-              : t(keys.fallback)
+            <>
+              <span>
+                {publishedDate !== undefined
+                  ? t(keys.note, { date: publishedDate })
+                  : t(keys.fallback)}
+              </span>
+              {hasPrivateEdits && (
+                <>
+                  {" "}
+                  <span>{t("roadmaps.draftStatus.privateExcluded")}</span>
+                </>
+              )}
+              {canPublish && (
+                <>
+                  {" "}
+                  <span>{t("roadmaps.draftStatus.publishAfterReview")}</span>
+                </>
+              )}
+            </>
           }
           action={action}
         />

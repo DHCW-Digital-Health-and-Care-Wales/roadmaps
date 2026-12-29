@@ -77,6 +77,11 @@ the page does not scroll sideways
 
 - **D1** (owner, 2026-12-29, triage of a screenshot): fix — tags in the Members table
   should never wrap. Without E2E tests.
+- **D2** (owner, 2026-12-29, on PR #896): `Not leading any roadmaps yet` is not a tag but
+  plain text, styled as a Viewer's `Read-only`, and may wrap. This takes it out of S1 and
+  replaces the tag of
+  [STY-169](../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)
+  D8, whose bar beside the row stays.
 
 ## Delivery
 
@@ -85,7 +90,7 @@ the page does not scroll sideways
 - **An Admin's table no longer shows from `md`**, as
   [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
   D18 has it, but where the page has room for it with tags whole, and the cards elsewhere.
-  With the navigation at its starting width that is from 1200px in English and 1344px in
+  With the navigation at its starting width that is from 1104px in English and 1232px in
   Welsh. The agent chose it to meet D1 and put it to the owner in the PR: the table can't
   hold whole tags at `md`, and scrolling it would hide `Manage`. Everyone else's table,
   without its last two columns, still shows from `md`.
@@ -95,8 +100,9 @@ the page does not scroll sideways
 - A tag (`Badge`) in a `ListTable` keeps to one line, so a table that gains a tag or a
   column needs its narrowest width checked in Welsh.
 - `hasRoomForManagedTable` in `member-list.tsx` holds the room an Admin's table needs in
-  each language: 54rem and 63rem, for a table that needs 815px and 978px at its widest,
-  and a 15px scrollbar. A new column, or a longer role or tag, needs them measured again.
+  each language: 48rem and 56rem, for a table that needs 714px and 857px at its widest
+  (without the tag D2 removed), and a 15px scrollbar. A new column, or a longer role or
+  tag, needs them measured again.
 - `hasRoomFor` in `apps/editor/src/lib/use-measure.ts`, taken from the comparison page's
   own check, tells whether an element has a given room. A layout beside the navigation
   needs it rather than a media query, since a person can fold the navigation or widen it
@@ -106,5 +112,5 @@ the page does not scroll sideways
 
 | Scenario | Held by                                                                                                                                                                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | A throwaway Chromium sweep of 21 widths from 320px to 1600px, with the navigation at 256px, at 400px and folded, in both languages, as an Admin and as a Product Lead: no tag in a table wrapped. No lasting test, as only a browser can see it (D1) |
-| S2       | The same sweep, where nothing scrolled sideways; `members-page.test.tsx` (the cards where the table has no room, and more room needed in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1360px, not 1024px)       |
+| S1       | A throwaway Chromium sweep of 23 widths from 320px to 1600px, with the navigation at 256px, at 400px and folded, in both languages, as an Admin and as a Product Lead: no tag in a table wrapped. No lasting test, as only a browser can see it (D1) |
+| S2       | The same sweep, where nothing scrolled sideways; `members-page.test.tsx` (the cards where the table has no room, and more room needed in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1280px, not 1024px)       |

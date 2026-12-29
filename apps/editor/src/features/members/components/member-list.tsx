@@ -69,8 +69,8 @@ const cueClasses = "border-l-4 border-l-status-info-border"
  * wider than others', with every tag on one line (DEF-083). Welsh tags are longer.
  */
 const hasRoomForManagedTable = {
-  en: (page: HTMLElement) => hasRoomFor(page, 54),
-  cy: (page: HTMLElement) => hasRoomFor(page, 63),
+  en: (page: HTMLElement) => hasRoomFor(page, 48),
+  cy: (page: HTMLElement) => hasRoomFor(page, 56),
 }
 
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
@@ -299,7 +299,6 @@ function MemberRoadmapsCell({
   return (
     <AssignedRoadmapsCell
       assigned={roadmaps.of(member)}
-      cue={roadmaps.cue(member)}
       name={member.displayName}
       expanded={roadmaps.expanded(member)}
       onToggle={() => {

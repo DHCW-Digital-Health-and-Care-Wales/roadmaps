@@ -239,6 +239,10 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
 - **D13** (owner, 2026-12-12, sizing split): `STY-182` takes S1, links and cache
   coherence. Keep the actionable empty cue, checklist and onboarding journey with S2 here.
   Both increments cover their S3 states; complete S3 here.
+- **D14** (owner, 2026-12-29, on PR #896; amends D8): `Not leading any roadmaps yet` is
+  muted plain text for an Admin too, like `Read-only`, not a tag. The bar beside the row
+  stays
+  ([DEF-083](../defects/DEF-083-tags-in-the-members-table-wrap-and-break-mid-word.md) D2).
 
 ## Starting point
 

@@ -45,7 +45,7 @@ test("the folded rail names Members in a tooltip, and its link moves focus to th
   await expect(members).toHaveAttribute("aria-current", "page")
 })
 
-test("an Admin's table of members, all of a member's roadmaps shown, fits beside the navigation at 1360px, in Welsh", async ({
+test("an Admin's table of members, all of a member's roadmaps shown, fits beside the navigation at 1280px, in Welsh", async ({
   page,
   api,
 }) => {
@@ -53,7 +53,7 @@ test("an Admin's table of members, all of a member's roadmaps shown, fits beside
   api.addUnassignedLead()
   api.moreRoadmaps(3)
   await useLanguage(page, "cy")
-  await page.setViewportSize({ width: 1360, height: 800 })
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto("./#/dhcw/members")
 
   const table = page.getByRole("main").getByRole("table", { name: "Aelodau" })

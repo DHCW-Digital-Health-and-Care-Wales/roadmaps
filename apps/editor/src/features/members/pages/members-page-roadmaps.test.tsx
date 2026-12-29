@@ -181,7 +181,7 @@ async function linksOf(name: string) {
 
 describe("MembersPage's assigned roadmaps (STY-182)", () => {
   it("shows an Admin a column of each member's roadmaps before Last sign-in, keeping Actions last", async () => {
-    giveRoom(54 * 16)
+    giveRoom(48 * 16)
     await renderMembers({ permissions: ADMIN })
 
     const headers = within(await table())

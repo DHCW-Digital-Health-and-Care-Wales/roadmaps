@@ -140,7 +140,7 @@ describe("MembersPage (STY-178)", () => {
 
   describe("to a member who may manage members", () => {
     it("adds each member's first email and how many more, a disabled account, the last sign-in's date and Manage (STY-113 D6, D12)", async () => {
-      giveRoom(54 * 16)
+      giveRoom(48 * 16)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
@@ -176,7 +176,7 @@ describe("MembersPage (STY-178)", () => {
 
     it("adds them to the cards where the table has no room, however wide the screen (DEF-083)", async () => {
       matchMediaQueries(TABLET_WIDTH)
-      giveRoom(54 * 16 - 1)
+      giveRoom(48 * 16 - 1)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
@@ -193,7 +193,7 @@ describe("MembersPage (STY-178)", () => {
     })
 
     it("needs more room for the table in Welsh, whose tags are longer (DEF-083)", async () => {
-      giveRoom(54 * 16)
+      giveRoom(48 * 16)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),

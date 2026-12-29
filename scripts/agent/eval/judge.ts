@@ -191,7 +191,7 @@ export function panel(model: ModelName, file: string) {
     const ids = Object.keys(claims).sort()
     if (!ids.length) return {}
     const shown = text.replaceAll(telling, "").trim()
-    if (!shown.replaceAll("[link]", "").trim())
+    if (!words(shown.replaceAll("[link]", "")))
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))
     const prompt = panelPrompt(JSON.stringify(claims, ids), shown)
     const key = hash(`${identity}\n${prompt}`)

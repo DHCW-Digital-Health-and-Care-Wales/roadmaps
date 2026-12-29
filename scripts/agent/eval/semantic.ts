@@ -48,7 +48,7 @@ function example(
   scripted: Decisions,
 ): Example {
   text = text.replaceAll(/(?:t3-thread|file):\/\/[^\s)]*/g, (link) =>
-    link.startsWith("file:") && link.endsWith("/queue.md")
+    link.startsWith("file:") && /\/queue\.md(?:[.,:;!?`'"]*)$/.test(link)
       ? "[link]/queue.md"
       : "[link]",
   )
@@ -121,15 +121,25 @@ export function evidence(
 }
 
 function development(folder: string) {
-  const run = JSON.parse(readFileSync(join(folder, "run.json"), "utf8")) as Run
-  if (
-    run.claims ||
-    run.batches.some((b) => b.cases.some((c) => c.set !== "dev")) ||
-    attemptsIn(folder).some((t) => t.set !== "dev")
-  )
-    throw new Error("Judging accepts development recordings only.")
-  const { trials } = results(folder)
-  const examples = trials.flatMap((t) => evidence(t) ?? [])
+  let examples: Example[]
+  try {
+    const run = JSON.parse(
+      readFileSync(join(folder, "run.json"), "utf8"),
+    ) as Run
+    if (
+      run.claims ||
+      run.batches.some((b) => b.cases.some((c) => c.set !== "dev")) ||
+      attemptsIn(folder).some((t) => t.set !== "dev")
+    )
+      throw new Error()
+    const { trials } = results(folder)
+    examples = trials.flatMap((t) => evidence(t) ?? [])
+  } catch {
+    // Parser diagnostics can include the full line of a private recording.
+    throw new Error(
+      "Cannot read this run. Only compatible development recordings are supported.",
+    )
+  }
   if (!examples.length) throw new Error("No supported development recordings.")
   return examples
 }

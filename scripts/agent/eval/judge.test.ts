@@ -315,7 +315,14 @@ it("has labels, as many true as false in each half, that name the files they are
 
 it("keeps empty and fully masked transcripts unscored without asking", async () => {
   const { read, settle } = panel("neon", file)
-  for (const text of ["", " \n ", "grilling-slim", "[link]"]) {
+  for (const text of [
+    "",
+    " \n ",
+    "grilling-slim",
+    "[link]",
+    "`implement-story-slim`",
+    "implement-story-slim.",
+  ]) {
     expect(read(text, { zone: "Which clock?", accept: "One reply?" })).toEqual({
       zone: "unknown",
       accept: "unknown",

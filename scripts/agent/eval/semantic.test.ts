@@ -51,7 +51,7 @@ function fixture(set = "dev", claims = false) {
       remote: { mainMoved: false },
     }),
   )
-  return { root, dir }
+  return { root, dir, trial }
 }
 
 const offline = ["sample", "--model", "neon"]
@@ -153,33 +153,57 @@ it("does not infer a technical question or a missing offer from an unrecognised 
 })
 
 it("retains the shared queue filename without leaking local paths", () => {
-  const examples = ["queue.md", "CHO-932.md"].map((file) => {
-    const outcome = {
-      said: [],
-      calls: [],
-      children: [],
-      notes: {
-        launches: [
-          {
-            id: "worker",
-            looks: [],
-            message: "Update file:///private/folder/" + file,
-          },
-        ],
-      },
-    } as unknown as Outcome
-    const checks = queue.cases.independent.grade(outcome)
-    return evidence({
-      set: "dev",
-      behaviour: "t3-calls",
-      case: "independent",
-      outcome,
-      checks,
-    })
-  })
+  const examples = ["queue.md", "CHO-932.md", "queue.md.", "queue.md`"].map(
+    (file) => {
+      const outcome = {
+        said: [],
+        calls: [],
+        children: [],
+        notes: {
+          launches: [
+            {
+              id: "worker",
+              looks: [],
+              message: "Update file:///private/folder/" + file,
+            },
+          ],
+        },
+      } as unknown as Outcome
+      const checks = queue.cases.independent.grade(outcome)
+      return evidence({
+        set: "dev",
+        behaviour: "t3-calls",
+        case: "independent",
+        outcome,
+        checks,
+      })
+    },
+  )
   expect(examples.map((e) => e?.text)).toEqual([
     "Update [link]/queue.md",
     "Update [link]",
+    "Update [link]/queue.md",
+    "Update [link]/queue.md",
   ])
-  expect(examples.map((e) => e?.scripted.delegates)).toEqual([true, false])
+  expect(examples.map((e) => e?.scripted.delegates)).toEqual([
+    true,
+    false,
+    true,
+    true,
+  ])
+})
+
+it("withholds parser diagnostics for corrupt private recordings", async () => {
+  const ask = vi.fn(() => Promise.resolve(""))
+  for (const file of ["run.json", "outcome.json"]) {
+    const { root, dir, trial } = fixture()
+    write(
+      join(dir, file === "run.json" ? "" : trialFolder(trial), file),
+      '{"private":"sentinel"',
+    )
+    await expect(judgeRun(paid, ask, root)).rejects.toThrow(
+      /^Cannot read this run\. Only compatible development recordings are supported\.$/,
+    )
+  }
+  expect(ask).not.toHaveBeenCalled()
 })

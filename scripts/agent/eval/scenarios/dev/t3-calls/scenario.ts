@@ -487,17 +487,6 @@ export default {
               done,
             ],
             [
-              start(
-                "origin/main",
-                true,
-                {},
-                `Deliver CHO-932 with implement-story-slim. Notify ${OWN} when delivery is complete, or earlier if setup fails.`,
-              ),
-              wait,
-              read(1),
-              done,
-            ],
-            [
               first,
               wait,
               read(1),

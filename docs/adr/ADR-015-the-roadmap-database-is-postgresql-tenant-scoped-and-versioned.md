@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-24, STY-244)
+- Date: 2026-11-20 (last amended 2026-12-28, STY-281)
 
 ## Binding rules
 
-_Synced through: STY-244 amendments; sections below are authoritative on conflict._
+_Synced through: STY-281 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -39,10 +39,10 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
   `disable-person`), refusing a disabled caller `404`; `'lists'` writes lock
   `tenant_scopes('lists')`, `memberships` alike, then entries. Platform and redemption
   routines lock access scopes by `tenant_id`, then `people`.
-- **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
+- **Scratch**: Owner-only JSONB per person/roadmap (no change set, schema v1);
   `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
   `REPEATABLE READ READ ONLY` snapshot (no row lock), returning `null` or typed payload
-  (including optional private `newTags` and dormant edits beneath removals) plus
+  (including private `newTags` and dormant edits beneath removals) plus
   referenced active/retired tenant `tags` (explicit `tenant_id` filter + RLS, excluding
   `newTags` IDs). `PUT /scratch` requires `expectedVersion` (`null` create-only, UUID
   update-only; mismatch `409`) and rotates `uuidv7()` `version`; `DELETE /scratch`
@@ -63,25 +63,25 @@ _Synced through: STY-244 amendments; sections below are authoritative on conflic
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` alongside other hashed inputs); `note` never enters logs
-  or error `params`.
+  or error `params`. Interim owner redaction also rewrites item `change_summaries`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
-  `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read the
+  `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read
   latest `<= lists_revision`). Tag history: `change_summaries` alone. Live-only item-ID
-  checks (open `'save'`) let removed IDs recur (accepted residual): history uses
+  checks (open `'save'`) let removed IDs recur (accepted): history uses
   `(roadmap, id)`; restores mint new IDs only on live conflict.
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
-  `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
-  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
-  on mismatch), and every publish path validates via the shared v2 parser and list
-  resolver (`409 roadmap.snapshot_unreadable`, rolling back saves, preserving scratches).
+  `POST …/publish` pins a valid v2 snapshot under `expectedPublishedSnapshotId`
+  (converging `200` when already active, else `409 roadmap.publication_conflict` on
+  mismatch), and every publish path validates via the shared v2 parser and list resolver
+  (`409 roadmap.snapshot_unreadable`, rolling back saves, preserving scratches).
   Public site reads only via API under `roadmaps_site_reader` (restrictive
   published-only RLS, live list names, exact-slug `tenants` GUC).
   `GET …/snapshots/{snapshotId}` previews with current tenant lists (retired included)
   through that parser/resolver (`PublicReadService` omits internal IDs and
   `short_name`; `lists_revision` history: `STY-283`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
-  `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
+  `EXECUTE`/slug policy) into an empty tenant (lists/roadmaps/publications,
   never access).
 
 ## Context
@@ -1285,6 +1285,26 @@ rest stands.
   residual: a Viewer, or someone who joined since, sees entries that no roadmap they may read
   uses. The lists are small and Admin-curated, and retiring an entry is not a way to hide it.
   The public read says nothing of retirement.
+
+### STY-281 amendments
+
+From `STY-281`'s security review (2026-12-28). It adds to the interim redaction bullets in
+_STY-184_, _STY-224_ and _STY-185 amendments_; the rest stands, and what `content:redact`
+covers is unchanged.
+
+- **An item's `change_summaries` values are readable by every active member**
+  (_History_): `GET …/roadmaps/{roadmapId}/items/{itemId}/history` returns the `old_value` and
+  `new_value` of the item's rows, so text withdrawn from the snapshots alone is still read
+  there: on the edits that brought it in and took it out, and in the whole item of the save
+  that added or removed it.
+- **Until `content:redact` ships, the manual fix rewrites those rows as well**: each
+  `old_value` and `new_value` of a `'roadmap_item'` row holding the withdrawn text, beside the
+  stored snapshots, keeping the row and the shape of its value as _CHO-134 amendments_ keep a
+  tag's. They are rewritten last: taking the text out of the draft itself records it, as
+  the `old_value` of a new row. `forbid_immutable_history_mutation` refuses this to the
+  application's roles, so it is an owner-level database fix, as one for `change_sets.note`
+  is. Accepting that manual procedure, or shipping `content:redact`, still belongs before
+  cut-over (`EPC-028`).
 
 ## Consequences
 

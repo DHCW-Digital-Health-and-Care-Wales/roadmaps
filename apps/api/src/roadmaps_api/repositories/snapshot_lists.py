@@ -1,8 +1,8 @@
 """Shared list-entries-by-ID lookup for stored roadmap snapshots (STY-184 D6, STY-185 D5).
 
 Reads one tenant's current list rows (active and retired) by ID in deterministic bytewise
-order so `PublicReadService`, `GET …/snapshots/{snapshotId}` and publish-time validation
-(`STY-185`) resolve list names identically while staying separate from `PublicReadRepository`.
+order, so every reader of what a save stored resolves list names identically, while staying
+separate from `PublicReadRepository`.
 Filters explicitly on `tenant_id` beside forced row-level security and works under both
 `roadmaps_site_reader` and `roadmaps_app`. Never ends a transaction (ADR-017 _Layering_).
 """

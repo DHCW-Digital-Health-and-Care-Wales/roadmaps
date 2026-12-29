@@ -172,8 +172,8 @@ _Reserved for later `EPC-026` stories:_
   `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
   scratch and publication per `STY-185` D7); must land before `EPC-028` production
   cut-over unless the owner accepts the manual procedure — a `'migration'` change set for
-  snapshots and an owner-level database fix for `change_sets.note` (`ADR-015` _STY-184_
-  and _STY-224 amendments_).
+  snapshots and an owner-level database fix for `change_sets.note` and an item's
+  `change_summaries` (`ADR-015` _STY-184_, _STY-224_ and _STY-281 amendments_).
 
 ## Shared assumptions and contracts
 

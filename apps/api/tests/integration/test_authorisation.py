@@ -167,6 +167,8 @@ class AuthzFixture:
     tenant_b_slug: str
     tag_b_id: uuid.UUID
     snapshot_a_id: uuid.UUID
+    # An item of `UNASSIGNED_A_ID`, whose history a member who may not edit it reads too.
+    item_a_id: uuid.UUID
     roles_a: dict[ShippedRoleKey, uuid.UUID]
     roles_b: dict[ShippedRoleKey, uuid.UUID]
     admin_a: uuid.UUID
@@ -296,6 +298,10 @@ def authz_data(
         )
         seeding.roadmap(session, tenant_a_id, "roadmap-a-scratch", roadmap_id=ROADMAP_A_SCRATCH_ID)
         seeding.roadmap(session, tenant_a_id, "unassigned", roadmap_id=UNASSIGNED_A_ID)
+        with seeding.roadmap_change_set(
+            session, tenant_a_id, UNASSIGNED_A_ID, "item-a", kind="save"
+        ):
+            item_a_id = seeding.roadmap_item(session, tenant_a_id, UNASSIGNED_A_ID, "now", 1).id
         # So the Product Lead, whose role publishes, may publish and edit these
         # (STY-141, STY-148, STY-220).
         with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
@@ -319,6 +325,7 @@ def authz_data(
         tenant_b_slug="tenant-b",
         tag_b_id=tag_b_id,
         snapshot_a_id=snapshot_a_id,
+        item_a_id=item_a_id,
         roles_a=roles_a,
         roles_b=roles_b,
         admin_a=admin_a,
@@ -732,6 +739,13 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/items",
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items/{itemId}/history"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}"
+            f"/roadmaps/{UNASSIGNED_A_ID}/items/{data.item_a_id}/history"
+        ),
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -1667,6 +1681,34 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
         assert snaps_a
         assert snaps_b
         assert snaps_a.isdisjoint(snaps_b)
+
+
+def test_an_item_s_history_is_isolated_across_tenants(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+) -> None:
+    """STY-281 S4: a member of one tenant names another's roadmap and item under their own."""
+    with harness.admin_session(worker_database) as session:
+        roadmap_b_id = seeding.roadmap(session, authz_data.tenant_b_id, "roadmap-b-history").id
+        with seeding.roadmap_change_set(
+            session, authz_data.tenant_b_id, roadmap_b_id, "item-b", kind="save"
+        ):
+            item_b_id = seeding.roadmap_item(
+                session, authz_data.tenant_b_id, roadmap_b_id, "now", 1
+            ).id
+        session.commit()
+
+    def status(roadmap_id: uuid.UUID, item_id: uuid.UUID) -> int:
+        return client.get(
+            f"/api/v1/tenants/{authz_data.tenant_b_slug}"
+            f"/roadmaps/{roadmap_id}/items/{item_id}/history"
+        ).status_code
+
+    with TestClient(authz_app) as client:
+        for caller in (authz_data.admin_b, authz_data.multi_ab):
+            _set_principal(authz_app, caller)
+            assert status(roadmap_b_id, item_b_id) == 200
+            assert status(UNASSIGNED_A_ID, authz_data.item_a_id) == 404
+            assert status(roadmap_b_id, authz_data.item_a_id) == 404
 
 
 # ---------------------------------------------------------------------------

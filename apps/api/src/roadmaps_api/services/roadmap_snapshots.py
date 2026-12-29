@@ -32,6 +32,7 @@ from roadmaps_api.repositories.roadmap_snapshots import (
     SnapshotAuthor,
     SnapshotKind,
 )
+from roadmaps_api.repositories.roadmaps import ReadRoadmap
 from roadmaps_api.repositories.snapshot_lists import SnapshotListsRepository
 from roadmaps_api.roadmap_snapshot import (
     ResolvedRoadmapSnapshot,
@@ -165,12 +166,7 @@ def _resolve_stored_snapshot(
         _refuse_unreadable(tenant_id, roadmap_id, snapshot_id, error)
 
 
-def _snapshot_metadata(
-    snapshot: ReadSnapshot,
-    *,
-    latest_snapshot_id: UUID,
-    published_snapshot_id: UUID | None,
-) -> RoadmapSnapshotMetadata:
+def snapshot_metadata(snapshot: ReadSnapshot, roadmap: ReadRoadmap) -> RoadmapSnapshotMetadata:
     """Attaches the roadmap's current publication and latest-draft markers to one snapshot."""
     return RoadmapSnapshotMetadata(
         id=snapshot.id,
@@ -180,8 +176,10 @@ def _snapshot_metadata(
         author=snapshot.author,
         note=snapshot.note,
         last_published_at=snapshot.last_published_at,
-        is_published=published_snapshot_id is not None and snapshot.id == published_snapshot_id,
-        is_latest_draft=snapshot.id == latest_snapshot_id,
+        is_published=(
+            roadmap.publication is not None and snapshot.id == roadmap.publication.snapshot_id
+        ),
+        is_latest_draft=snapshot.id == roadmap.latest_snapshot.id,
     )
 
 
@@ -219,7 +217,7 @@ def load_resolved_snapshot(
     return stored, resolved
 
 
-def _snapshot_roadmap_item(item: ResolvedSnapshotItem) -> SnapshotRoadmapItem:
+def snapshot_roadmap_item(item: ResolvedSnapshotItem) -> SnapshotRoadmapItem:
     return SnapshotRoadmapItem(
         id=item.id,
         placement=item.placement,
@@ -260,16 +258,9 @@ class RoadmapSnapshotsService:
                 before_revision=before_revision,
                 published_only=published_only,
             )
-            latest_id = roadmap.latest_snapshot.id
-            published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id
             return RoadmapSnapshotsPage(
                 snapshots=tuple(
-                    _snapshot_metadata(
-                        snapshot,
-                        latest_snapshot_id=latest_id,
-                        published_snapshot_id=published_id,
-                    )
-                    for snapshot in page.snapshots
+                    snapshot_metadata(snapshot, roadmap) for snapshot in page.snapshots
                 ),
                 next_before_revision=page.next_before_revision,
             )
@@ -297,16 +288,10 @@ class RoadmapSnapshotsService:
                 roadmap_id=roadmap.roadmap.id,
                 snapshot_id=snapshot_id,
             )
-            latest_id = roadmap.latest_snapshot.id
-            published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id
             return RoadmapSnapshotDetail(
-                metadata=_snapshot_metadata(
-                    stored.snapshot,
-                    latest_snapshot_id=latest_id,
-                    published_snapshot_id=published_id,
-                ),
+                metadata=snapshot_metadata(stored.snapshot, roadmap),
                 roadmap=_snapshot_roadmap_content(resolved),
-                items=tuple(_snapshot_roadmap_item(item) for item in resolved.items),
+                items=tuple(snapshot_roadmap_item(item) for item in resolved.items),
             )
 
 

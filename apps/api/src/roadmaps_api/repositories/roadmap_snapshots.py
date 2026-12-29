@@ -205,7 +205,7 @@ def _join_change_set_and_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
     )
 
 
-def _list_all_select(
+def _saved_select(
     tenant_id: UUID,
     roadmap_id: UUID,
     *,
@@ -352,15 +352,31 @@ class RoadmapSnapshotsRepository:
                 self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
             )
             if published_only
-            else _list_all_select(
+            else _saved_select(
                 self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
             )
         )
+        return self._page(statement, limit=limit)
+
+    def list_saves_where(
+        self,
+        roadmap_id: UUID,
+        condition: ColumnElement[bool],
+        *,
+        limit: int,
+        before_revision: int | None,
+    ) -> ReadSnapshotsPage:
+        """As `list_snapshots`, of the saves whose `ChangeSet` meets `condition` alone."""
+        statement = _saved_select(
+            self._tenant_id, roadmap_id, limit=limit, before_revision=before_revision
+        )
+        return self._page(statement.where(condition), limit=limit)
+
+    def _page(self, statement: _SnapshotSelect, *, limit: int) -> ReadSnapshotsPage:
+        """Runs a `limit + 1` select: its first `limit` snapshots, and the cursor if more exist."""
         rows = self._session.execute(statement).all()
-        has_more = len(rows) > limit
         emitted = rows[:limit]
-        next_before_revision = emitted[-1].cursor_revision if has_more else None
         return ReadSnapshotsPage(
             snapshots=tuple(_read_snapshot(row) for row in emitted),
-            next_before_revision=next_before_revision,
+            next_before_revision=emitted[-1].cursor_revision if len(rows) > limit else None,
         )

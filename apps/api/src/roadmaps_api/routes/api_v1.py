@@ -13,6 +13,7 @@ from roadmaps_api.routes import (
     members,
     organisations,
     roadmap_assignments,
+    roadmap_history,
     roadmap_snapshots,
     roadmaps,
     tags,
@@ -28,6 +29,7 @@ router.include_router(organisations.router, prefix="/tenants/{tenantSlug}")
 router.include_router(tags.router, prefix="/tenants/{tenantSlug}")
 router.include_router(roadmaps.router, prefix="/tenants/{tenantSlug}")
 router.include_router(roadmap_snapshots.router, prefix="/tenants/{tenantSlug}")
+router.include_router(roadmap_history.router, prefix="/tenants/{tenantSlug}")
 router.include_router(roadmap_assignments.router, prefix="/tenants/{tenantSlug}")
 router.include_router(invitations.router, prefix="/tenants/{tenantSlug}")
 router.include_router(members.router, prefix="/tenants/{tenantSlug}")

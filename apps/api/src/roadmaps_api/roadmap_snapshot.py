@@ -51,7 +51,11 @@ class _SnapshotModel(BaseModel):
 
 
 class SnapshotItem(_SnapshotModel):
-    """One item inside a v2 roadmap snapshot (`0010`/`0011`)."""
+    """One item inside a v2 roadmap snapshot (`0010`/`0011`).
+
+    An item's history reads its `change_summaries` rows as one too (STY-281), and those have
+    no schema version: give a field added here a default, or older histories cannot be read.
+    """
 
     id: UUID
     placement: RoadmapItemPlacement
@@ -159,6 +163,25 @@ class ResolvedSnapshotLists:
             for item in snapshot.items:
                 tag_ids.update(item.tag_ids)
                 organisation_ids.update(item.organisation_ids)
+        return cls.read_entries(
+            reader,
+            family_ids=family_ids,
+            category_ids=category_ids,
+            tag_ids=tag_ids,
+            organisation_ids=organisation_ids,
+        )
+
+    @classmethod
+    def read_entries(
+        cls,
+        reader: SnapshotListReader,
+        *,
+        family_ids: Collection[UUID] = (),
+        category_ids: Collection[UUID] = (),
+        tag_ids: Collection[UUID] = (),
+        organisation_ids: Collection[UUID] = (),
+    ) -> ResolvedSnapshotLists:
+        """The entries of the ids given, for a reader with no whole snapshot (STY-281)."""
         return cls(
             families={family.id: family for family in reader.families(family_ids)},
             categories={entry.id: entry for entry in reader.categories(category_ids)},
@@ -219,7 +242,7 @@ def parse_roadmap_snapshot(
         raise UnreadableSnapshotError(Unreadable.CONTENT, snapshot_id) from None
 
 
-def _resolved_item(item: SnapshotItem, lists: ResolvedSnapshotLists) -> ResolvedSnapshotItem:
+def resolved_item(item: SnapshotItem, lists: ResolvedSnapshotLists) -> ResolvedSnapshotItem:
     return ResolvedSnapshotItem(
         id=item.id,
         placement=item.placement,
@@ -256,7 +279,7 @@ def resolve_roadmap_snapshot(
                 snapshot.service_description_en, snapshot.service_description_cy
             ),
             items=tuple(
-                _resolved_item(item, lists) for item in sorted(snapshot.items, key=_item_order)
+                resolved_item(item, lists) for item in sorted(snapshot.items, key=_item_order)
             ),
         )
     except UnreadableSnapshotError as error:

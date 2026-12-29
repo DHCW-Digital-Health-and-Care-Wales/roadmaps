@@ -3,12 +3,6 @@
   - form "Edit this item":
     - text: Title
     - textbox "Title": Earlier delivery this year
-    - text: Description
-    - textbox "Description": Something we delivered earlier in the year.
-    - text: Expected outcome
-    - textbox "Expected outcome"
-    - text: Phase
-    - textbox "Phase": Live
     - text: Horizon or section
     - combobox "Horizon or section":
       - option "Recently delivered"
@@ -17,6 +11,12 @@
       - option "Later"
       - option "Delivered this year" [selected]
       - option "Not doing"
+    - text: Description
+    - textbox "Description": Something we delivered earlier in the year.
+    - text: Expected outcome
+    - textbox "Expected outcome"
+    - text: Phase
+    - textbox "Phase": Live
     - paragraph: Tags
     - button "Add tags"
     - paragraph: No tags

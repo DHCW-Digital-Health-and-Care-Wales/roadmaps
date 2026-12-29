@@ -1,6 +1,6 @@
 # STY-292: Put Horizon or section immediately after Title
 
-- **Status**: In progress — `t3/reorder-roadmap-section-selection`
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + Domain + E2E
 - **Epic**: EPC-011-adding-roadmaps-and-items
@@ -35,3 +35,20 @@ through optional fields. The same fields come first when editing an item.
   first in both forms because they are the only fields needed to add an item.
 - **D2** (agent, 2026-12-29): Keep existing validation, including the ability to
   edit an older unplaced item without choosing a placement (ADR-014).
+- **D3** (agent, 2026-12-29): Reorder the controls only. The existing item field
+  order also governs publishing and conflict review, which stay unchanged.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `adding-an-item.spec.ts` checks Tab from Title. `roadmap-detail-page-adding.test.tsx` adds an item with just a title and Next. |
+| S2 | `editing.spec.ts` checks Tab from Title in the phone keyboard journey. |
+| S1, S2 | `structure.spec.ts` checks field order and selected placement in the Add and Edit dialogs. |

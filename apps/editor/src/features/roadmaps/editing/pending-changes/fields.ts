@@ -22,7 +22,7 @@ export function pendingValues(
   })
 }
 
-/** An item's fields that are pending, in the form's order. */
+/** An item's pending fields in `EDITABLE_ITEM_FIELDS` order. */
 export function changedItemFields(entry: ItemChanges): EditableItemField[] {
   return EDITABLE_ITEM_FIELDS.filter((field) => entry.fields[field])
 }

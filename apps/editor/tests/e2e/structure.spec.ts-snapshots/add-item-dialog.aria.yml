@@ -6,12 +6,6 @@
   - form "Add an item":
     - text: Title
     - textbox "Title"
-    - text: Description
-    - textbox "Description"
-    - text: Expected outcome
-    - textbox "Expected outcome"
-    - text: Phase
-    - textbox "Phase"
     - text: Horizon or section
     - combobox "Horizon or section":
       - option "Recently delivered"
@@ -20,6 +14,12 @@
       - option "Later"
       - option "Delivered this year"
       - option "Not doing"
+    - text: Description
+    - textbox "Description"
+    - text: Expected outcome
+    - textbox "Expected outcome"
+    - text: Phase
+    - textbox "Phase"
     - paragraph: Tags
     - button "Add tags"
     - paragraph: No tags

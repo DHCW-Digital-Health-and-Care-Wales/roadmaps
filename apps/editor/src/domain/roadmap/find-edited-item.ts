@@ -128,7 +128,7 @@ function sameContent(
 }
 
 /**
- * Each field, in the form's order, whose content differs between two reads of an item,
+ * Each field whose content differs between two reads of an item,
  * as `itemHoldsLoaded` compares content: its English and Welsh, a placement with its
  * horizon as written, organisations as a set with those the list doesn't know, tags
  * with their Welsh, or as a set of IDs where they have them (STY-155 S1), and details

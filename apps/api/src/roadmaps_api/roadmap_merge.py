@@ -642,7 +642,7 @@ def _roadmap_fields(
 
 
 def _item_fields(changes: ItemFieldChanges) -> list[tuple[ItemField, _Edit]]:
-    """Each item field edited, in the form's order."""
+    """Each item field edited, in the same order as the editor's EDITABLE_ITEM_FIELDS."""
     fields: list[tuple[ItemField, _Edit | None]] = [
         ("title", changes.title),
         ("description", changes.description),

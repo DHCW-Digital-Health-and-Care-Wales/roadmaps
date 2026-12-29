@@ -2070,7 +2070,7 @@ describe("a removed item (STY-070)", () => {
       },
     )
 
-    it("gives the removal itself, with each field changed in the form's order", () => {
+    it("lists changed fields on a removal in EDITABLE_ITEM_FIELDS order", () => {
       const theirs = {
         ...b,
         title: { en: "B, renamed", cy: "" },

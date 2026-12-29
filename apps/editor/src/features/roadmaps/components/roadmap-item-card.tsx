@@ -53,6 +53,15 @@ export function RoadmapItemCard({
   travelName,
   onFocus,
 }: RoadmapItemCardProps) {
+  const fields = (
+    <>
+      {item.writtenHorizon !== null && (
+        <HorizonFlag writtenHorizon={item.writtenHorizon} />
+      )}
+      <ItemFields item={item} organisations={organisations} />
+    </>
+  )
+
   return (
     <li
       className={cn(
@@ -64,21 +73,39 @@ export function RoadmapItemCard({
       style={{ viewTransitionName: travelName }}
       onFocus={onFocus}
     >
-      <div className={cn("flex flex-col gap-3", struck && STRUCK_TEXT_CLASSES)}>
-        <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 text-heading-xs wrap-break-word whitespace-pre-line">
+      {corner === undefined ? (
+        <div
+          className={cn("flex flex-col gap-3", struck && STRUCK_TEXT_CLASSES)}
+        >
+          <h3 className="text-heading-xs wrap-break-word whitespace-pre-line">
             <ContentText value={item.title} />
           </h3>
-          {/* Out into the padding, so the title keeps its line. */}
-          {corner !== undefined && (
-            <div className="-my-1.5 -mr-2 shrink-0">{corner}</div>
-          )}
+          {fields}
         </div>
-        {item.writtenHorizon !== null && (
-          <HorizonFlag writtenHorizon={item.writtenHorizon} />
-        )}
-        <ItemFields item={item} organisations={organisations} />
-      </div>
+      ) : (
+        <>
+          <div className="flex items-start gap-2">
+            <h3
+              className={cn(
+                "min-w-0 flex-1 text-heading-xs wrap-break-word whitespace-pre-line",
+                struck && STRUCK_TEXT_CLASSES,
+              )}
+            >
+              <ContentText value={item.title} />
+            </h3>
+            {/* Out into the padding, so the title keeps its line. */}
+            <div className="-my-1.5 -mr-2 shrink-0">{corner}</div>
+          </div>
+          <div
+            className={cn(
+              "flex flex-col gap-3 empty:hidden",
+              struck && STRUCK_TEXT_CLASSES,
+            )}
+          >
+            {fields}
+          </div>
+        </>
+      )}
       {Boolean(actions) && <div className="mt-auto pt-1">{actions}</div>}
     </li>
   )

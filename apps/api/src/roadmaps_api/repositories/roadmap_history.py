@@ -16,11 +16,12 @@ from sqlalchemy import ColumnElement, Select, and_, exists, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from roadmaps_api.models import ChangeSet, ChangeSummary, Roadmap, Snapshot
+from roadmaps_api.models import ChangeSet, ChangeSummary, Snapshot
 from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshotsPage,
     RoadmapSnapshotsRepository,
 )
+from roadmaps_api.roadmap_snapshot import SnapshotProductDetails
 
 ITEM: Final = "roadmap_item"
 ITEM_TAG: Final = "item_tag"
@@ -30,22 +31,7 @@ _ROADMAP: Final = "roadmap"
 # What a comparison counts as product details (EPC-032), and so all a roadmap's rows show.
 # They also cover `slug`, `short_name`, `last_updated`, `retired_at` and, before migration
 # `0011`, `published`.
-_PRODUCT_DETAILS: Final = tuple(
-    column.key
-    for column in (
-        Roadmap.title_en,
-        Roadmap.title_cy,
-        Roadmap.family_id,
-        Roadmap.category_id,
-        Roadmap.status_label_en,
-        Roadmap.status_label_cy,
-        Roadmap.product_lead,
-        Roadmap.vision_en,
-        Roadmap.vision_cy,
-        Roadmap.service_description_en,
-        Roadmap.service_description_cy,
-    )
-)
+_PRODUCT_DETAILS: Final = tuple(SnapshotProductDetails.model_fields)
 
 
 @dataclass(frozen=True)

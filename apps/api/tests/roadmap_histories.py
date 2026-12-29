@@ -66,12 +66,12 @@ class HistoryFixture:
             session.flush()
 
     @contextmanager
-    def job_save(self, session: Session) -> Generator[None]:
+    def job_save(self, session: Session, *, roadmap: uuid.UUID | None = None) -> Generator[None]:
         """A `'save'` by a platform job, `JOB_ACTOR_REF`, of the writes in its block."""
         with internal_roadmap_change_set(
             session,
             self.alpha,
-            self.roadmap,
+            roadmap or self.roadmap,
             self._request(),
             kind="save",
             actor_kind="platform_job",

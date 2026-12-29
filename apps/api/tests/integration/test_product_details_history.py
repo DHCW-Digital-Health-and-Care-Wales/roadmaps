@@ -104,7 +104,7 @@ def test_a_history_lists_each_save_that_changed_the_product_details(
             row.family_id = new_family
         with save():
             row.last_updated = date(2026, 3, 1)
-        with save():
+        with env.job_save(session, roadmap=roadmap):
             row.product_lead = "Bob"
         # Nor are these the product details' changes: an item's, another roadmap's, a
         # publication's.
@@ -179,11 +179,11 @@ def test_a_history_lists_each_save_that_changed_the_product_details(
     assert snapshots == [listed[snapshot["id"]] for snapshot in snapshots]
     assert [(s["author"]["displayName"], s["note"]) for s in snapshots[:-1]] == [
         ("lead", None),
-        ("lead", None),
+        (None, None),
         ("admin", None),
         ("lead", "Agreed in planning"),
     ]
-    assert not [email for email in env.emails if email in response.text]
+    assert not [ref for ref in (*env.emails, JOB_ACTOR_REF) if ref in response.text]
 
 
 def test_a_history_leaves_out_the_published_flag_kept_before_publications(
@@ -296,24 +296,6 @@ def test_a_long_history_comes_a_page_at_a_time(
         "saves": [],
         "nextBeforeRevision": None,
     }
-
-
-def test_a_history_gives_a_job_s_save_no_reference_to_it(
-    caller: HistoryCaller, env: HistoryFixture, worker_database: str
-) -> None:
-    """S4: a job's save says only that a job made it."""
-    with harness.admin_session(worker_database) as session:
-        with env.job_save(session):
-            session.get_one(Roadmap, env.roadmap).product_lead = "Ann"
-        session.commit()
-
-    response = caller.get(_path(env.roadmap))
-
-    assert response.json()["saves"][0]["snapshot"]["author"] == {
-        "kind": "platform_job",
-        "displayName": None,
-    }
-    assert JOB_ACTOR_REF not in response.text
 
 
 def test_a_retired_roadmap_hides_its_history_from_who_may_not_edit_it(

@@ -1,6 +1,5 @@
 """The saves that changed a roadmap's item or its product details: who, when, why and what."""
 
-from collections.abc import Iterable
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -40,7 +39,6 @@ from roadmaps_api.services.roadmap_history import (
     ProductDetailsEdited,
     ProductTextField,
     RoadmapHistorySvc,
-    TextChange,
     TextLanguage,
 )
 from roadmaps_api.wire import (
@@ -62,21 +60,17 @@ class ListHistoryQuery(ApiRequestModel):
     before_revision: int | None = Field(default=None, ge=1, le=MAX_REVISION)
 
 
-class _TextChangeResponse(ApiResponseModel):
-    field: str
-    language: TextLanguage
-    before: str | None
-    after: str | None
-    had_welsh: bool
-
-
-class ItemTextChangeResponse(_TextChangeResponse):
+class ItemTextChangeResponse(ApiResponseModel):
     """One language of a text, before and after the save; `null` where it had none.
 
     `hadWelsh` is whether the text had Welsh before or after the save.
     """
 
     field: ItemTextField
+    language: TextLanguage
+    before: str | None
+    after: str | None
+    had_welsh: bool
 
 
 class ItemPlacementChangeResponse(ApiResponseModel):
@@ -146,13 +140,17 @@ class ProductDetailsResponse(ApiResponseModel):
     service_description: LocalisedTextResponse | None
 
 
-class ProductTextChangeResponse(_TextChangeResponse):
+class ProductTextChangeResponse(ApiResponseModel):
     """One language of a text, before and after the save; `null` where it had none.
 
     `hadWelsh` is whether the text had Welsh before or after the save.
     """
 
     field: ProductTextField
+    language: TextLanguage
+    before: str | None
+    after: str | None
+    had_welsh: bool
 
 
 class FamilyChangeResponse(ApiResponseModel):
@@ -203,21 +201,6 @@ class ProductDetailsHistoryResponse(ApiResponseModel):
     next_before_revision: int | None
 
 
-def _text_responses[Field: str, Response: _TextChangeResponse](
-    response: type[Response], texts: Iterable[TextChange[Field]]
-) -> list[Response]:
-    return [
-        response(
-            field=text.field,
-            language=text.language,
-            before=text.before,
-            after=text.after,
-            had_welsh=text.had_welsh,
-        )
-        for text in texts
-    ]
-
-
 def _item_change_response(
     change: ItemChange,
 ) -> ItemAddedResponse | ItemRemovedResponse | ItemEditedResponse:
@@ -229,7 +212,16 @@ def _item_change_response(
         case ItemEdited(texts, placement, tags, organisations):
             return ItemEditedResponse(
                 kind="edited",
-                texts=_text_responses(ItemTextChangeResponse, texts),
+                texts=[
+                    ItemTextChangeResponse(
+                        field=text.field,
+                        language=text.language,
+                        before=text.before,
+                        after=text.after,
+                        had_welsh=text.had_welsh,
+                    )
+                    for text in texts
+                ],
                 placement=None
                 if placement is None
                 else ItemPlacementChangeResponse(before=placement.before, after=placement.after),
@@ -275,7 +267,16 @@ def _product_details_change_response(
         case ProductDetailsEdited(texts, family, category, product_lead):
             return ProductDetailsEditedResponse(
                 kind="edited",
-                texts=_text_responses(ProductTextChangeResponse, texts),
+                texts=[
+                    ProductTextChangeResponse(
+                        field=text.field,
+                        language=text.language,
+                        before=text.before,
+                        after=text.after,
+                        had_welsh=text.had_welsh,
+                    )
+                    for text in texts
+                ],
                 family=None
                 if family is None
                 else FamilyChangeResponse(

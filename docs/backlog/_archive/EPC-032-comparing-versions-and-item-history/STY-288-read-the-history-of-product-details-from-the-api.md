@@ -117,5 +117,5 @@ Tests are in `apps/api/tests/integration/`.
 | Scenario | Held by |
 | --- | --- |
 | S3 | `test_product_details_history.py` (`test_a_long_history_comes_a_page_at_a_time`) |
-| S4 | `test_authorisation.py` (the route's `CALL_SPECS` entry, `test_a_product_details_history_is_isolated_across_tenants`); `test_product_details_history.py` (`test_a_retired_roadmap_hides_its_history_from_who_may_not_edit_it`, `test_a_history_gives_a_job_s_save_no_reference_to_it`) |
+| S4 | `test_authorisation.py` (the route's `CALL_SPECS` entry, `test_a_product_details_history_is_isolated_across_tenants`); `test_product_details_history.py` (`test_a_retired_roadmap_hides_its_history_from_who_may_not_edit_it`, `test_a_history_lists_each_save_that_changed_the_product_details`) |
 | S5 | `test_product_details_history.py` (`test_a_history_lists_each_save_that_changed_the_product_details`, `test_a_history_leaves_out_the_published_flag_kept_before_publications`, `test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save`) |

@@ -75,10 +75,11 @@ class SnapshotItem(_SnapshotModel):
 
 
 class SnapshotProductDetails(_SnapshotModel):
-    """The product details inside a v2 roadmap snapshot, without its **Last updated** date.
+    """What a comparison counts as product details, inside a v2 roadmap snapshot (EPC-032).
 
-    Their history reads the `change_summaries` row of the save that created the roadmap as
-    one too (STY-288): give a field added here a default, as for `SnapshotItem`.
+    Their history lists the saves that changed one of these fields, and reads the
+    `change_summaries` row of the save that created the roadmap as one of these (STY-288):
+    give a field added here a default, as for `SnapshotItem`.
     """
 
     title_en: str

@@ -3,12 +3,11 @@ import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { type ReactNode, use } from "react"
 import { useTranslation } from "react-i18next"
 
-import { buttonVariants } from "@/components/ui/button"
+import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
-import { cn } from "@/lib/utils"
 
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { StatusPanel } from "./status-panel"
@@ -60,10 +59,7 @@ export function SavedVersionGate({
   useSnapshotExitCleanup(tenantSlug, roadmapId)
 
   const backToHomeAction = (
-    <Link
-      {...links.home}
-      className={cn(buttonVariants({ variant: "secondary" }))}
-    >
+    <Link {...links.home} className={textLinkClasses}>
       {t("roadmaps.detail.back")}
     </Link>
   )

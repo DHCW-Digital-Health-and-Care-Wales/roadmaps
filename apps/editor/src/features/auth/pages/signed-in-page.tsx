@@ -4,6 +4,7 @@ import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 import { GateCard } from "../components/gate-card"
 
@@ -29,7 +30,7 @@ export function SignedInPage() {
         {t("signIn.signedIn.title")}
       </h1>
       <p className="text-pretty">{t("signIn.signedIn.description")}</p>
-      <Link to="/" className={buttonVariants({ variant: "secondary" })}>
+      <Link to="/" className={cn(buttonVariants({ variant: "secondary" }))}>
         {t("signIn.signedIn.link")}
       </Link>
     </GateCard>

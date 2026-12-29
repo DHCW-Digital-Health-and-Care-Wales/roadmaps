@@ -40,7 +40,7 @@ function ExpiredSessionAlert() {
               </p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <SignInAgainLink size="sm" onClick={markOpened} />
+              <SignInAgainLink onClick={markOpened} />
               {opened && (
                 <Button
                   variant="secondary"

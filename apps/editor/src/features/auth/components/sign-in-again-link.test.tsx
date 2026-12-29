@@ -20,15 +20,12 @@ describe("SignInAgainLink (STY-109 D11)", () => {
     expect(link).toHaveAttribute("rel", "noopener")
   })
 
-  it("takes a button's look, unless a menu item brings its own", () => {
-    const { rerender } = renderWithI18n(<SignInAgainLink />)
-    expect(screen.getByRole("link")).toHaveAttribute(
-      "class",
-      expect.stringContaining("bg-primary"),
-    )
+  it("keeps caller classes and leaves menu styling to the menu item", () => {
+    const { rerender } = renderWithI18n(<SignInAgainLink className="own" />)
+    expect(screen.getByRole("link")).toHaveClass("own")
 
-    rerender(<SignInAgainLink variant={null} className="own" />)
-    expect(screen.getByRole("link")).toHaveAttribute("class", "own")
+    rerender(<SignInAgainLink role="menuitem" className="own" />)
+    expect(screen.getByRole("menuitem")).toHaveAttribute("class", "own")
   })
 
   it("is in Welsh", () => {

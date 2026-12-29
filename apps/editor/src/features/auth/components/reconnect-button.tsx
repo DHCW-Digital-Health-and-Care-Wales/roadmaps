@@ -27,12 +27,7 @@ export function ReconnectButton({
   const { mode } = useAuth()
   // API mode signs in again in a new tab, keeping this one as it is (STY-109 D12).
   if (mode === "api") {
-    return (
-      <SignInAgainLink
-        size={size === "sm" ? "sm" : "default"}
-        onClick={onReconnect}
-      />
-    )
+    return <SignInAgainLink onClick={onReconnect} />
   }
   return (
     <SheetsReconnectButton ref={ref} size={size} onReconnect={onReconnect} />

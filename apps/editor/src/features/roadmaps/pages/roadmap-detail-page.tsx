@@ -4,7 +4,7 @@ import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { buttonVariants } from "@/components/ui/button"
+import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -12,7 +12,6 @@ import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
-import { cn } from "@/lib/utils"
 
 import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
 import { AssignedLeads } from "../components/assigned-leads"
@@ -135,10 +134,7 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
             : "roadmaps.detail.notFoundDescription",
         )}
         action={
-          <Link
-            {...links.home}
-            className={cn(buttonVariants({ variant: "secondary" }))}
-          >
+          <Link {...links.home} className={textLinkClasses}>
             {t("roadmaps.detail.back")}
           </Link>
         }

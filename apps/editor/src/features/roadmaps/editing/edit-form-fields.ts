@@ -22,6 +22,8 @@ export interface EditFormField<F extends string> {
   required?: RequiredError
   /** Chosen from these, in this order, instead of typed (STY-028). */
   options?: readonly ChoiceOption[]
+  /** Let a single choice fill the same width as a text field. */
+  fullWidth?: boolean
   /**
    * With `options`, any number of them chosen, as checkboxes, instead of one (STY-034):
    * the field's value holds the chosen ones' values as `ofValue` reads it and `toValue`

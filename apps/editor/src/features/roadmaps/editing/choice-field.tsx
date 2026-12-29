@@ -32,6 +32,7 @@ export interface ChoiceFieldProps {
   label: string
   /** The choices, in this order. */
   options: readonly ChoiceOption[]
+  fullWidth?: boolean | undefined
   value: string
   /** Held at its value, as while its options are read or a write is under way. */
   disabled?: boolean | undefined
@@ -48,6 +49,7 @@ export function ChoiceField({
   id,
   label,
   options,
+  fullWidth,
   value,
   disabled,
   error,
@@ -62,6 +64,7 @@ export function ChoiceField({
         <div className="flex items-stretch gap-2.5">
           {coloured && <RoadmapSwatch colour={chosen?.colour ?? null} />}
           <NativeSelect
+            className={fullWidth ? "w-full" : undefined}
             ref={ref}
             value={value}
             disabled={disabled}

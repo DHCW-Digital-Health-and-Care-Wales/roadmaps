@@ -116,6 +116,7 @@ export function ItemForm({
   // co-lead's placing the item since can't take the none option from the form's value.
   const placementField: EditFormField<"placement"> = {
     name: "placement",
+    fullWidth: true,
     label: t("roadmaps.edit.itemFields.placement"),
     multiline: false,
     // An item that is edited may stay unplaced; a new one is always placed (ADR-014).

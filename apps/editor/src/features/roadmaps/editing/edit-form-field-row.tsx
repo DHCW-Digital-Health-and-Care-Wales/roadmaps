@@ -94,6 +94,7 @@ export function EditFormFieldRow<F extends string>({
         ref={onControlRef}
         id={controlId}
         label={field.label}
+        fullWidth={field.fullWidth}
         options={field.options}
         value={value}
         disabled={field.disabled}

@@ -345,6 +345,31 @@ describe("Item history on a saved version (STY-282)", () => {
     expect(getSnapshot).toHaveBeenCalledTimes(reads)
   })
 
+  it("no longer announces older saves once the next page of them fails (S5)", async () => {
+    const user = userEvent.setup()
+    await openVersion({
+      history: (_itemId, options) =>
+        options?.beforeRevision === 5
+          ? Promise.reject(new AppError("network", { retryable: true }))
+          : Promise.resolve(
+              options?.beforeRevision === undefined
+                ? page([retitled(VIEWING)], 7)
+                : page([retitled(6), retitled(5)], 5),
+            ),
+    })
+
+    const panel = await openHistory(user)
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByText("Loaded 2 older versions."),
+    ).toBeInTheDocument()
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByText("Couldn't load older versions"),
+    ).toBeInTheDocument()
+    expect(panel.queryByText("Loaded 2 older versions.")).toBeNull()
+  })
+
   it("keeps what it loaded once the session expires (S5)", async () => {
     const user = userEvent.setup()
     const { authClient } = await openVersion({

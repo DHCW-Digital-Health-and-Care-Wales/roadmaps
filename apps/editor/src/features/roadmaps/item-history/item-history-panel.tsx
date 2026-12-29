@@ -85,13 +85,14 @@ export function ItemHistoryPanel({
   const precisions = snapshotTimePrecisions(
     entries.map(({ snapshot }) => snapshot),
   )
-  const { announcement, attachFoot, attachDate, loadOlder } = useOlderSaves({
-    ids: entries.map(({ snapshot }) => snapshot.id),
-    loading: query.isFetchingNextPage,
-    onLoad: () => {
-      void query.fetchNextPage()
-    },
-  })
+  const { announcement, attachFoot, attachFooter, attachDate, loadOlder } =
+    useOlderSaves({
+      ids: entries.map(({ snapshot }) => snapshot.id),
+      loading: query.isFetchingNextPage,
+      onLoad: () => {
+        void query.fetchNextPage()
+      },
+    })
 
   const chooseVersion = (event: MouseEvent) => {
     if (!event.defaultPrevented && isPlainClick(event)) onNavigateAway()
@@ -207,7 +208,7 @@ export function ItemHistoryPanel({
           </div>
         )}
       </DialogTextBody>
-      <DialogFooter>
+      <DialogFooter ref={attachFooter}>
         <DialogClose variant="default">
           {t("roadmaps.snapshots.history.done")}
         </DialogClose>

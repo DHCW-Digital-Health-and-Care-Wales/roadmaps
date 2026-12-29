@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Locator, Page, Route } from "@playwright/test"
 import type {
   ListEntryUsageResponse,
   OrganisationUsageResponse,
@@ -1653,6 +1653,70 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
     .getByRole("heading", { name: "Trefnu apwyntiadau meddyg teulu" })
     .click({ force: true })
   await expect(row).toHaveAttribute("aria-expanded", "true")
+})
+
+test("on a 320px screen in Welsh, focus stays in view as older saves fail, then load, unless scrolled away from (STY-282 S4, S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(32)
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  const held: Route[] = []
+  await page.route("**/items/*/history?*beforeRevision=*", (route) => {
+    held.push(route)
+  })
+  const answer = async (how: (route: Route) => Promise<void>) => {
+    await expect.poll(() => held.length).toBe(1)
+    const [route] = held.splice(0)
+    if (route) await how(route)
+  }
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Hanes Trefnu apwyntiadau meddyg teulu" })
+    .click()
+  const panel = page.getByRole("dialog", { name: "Hanes yr eitem" })
+  const older = panel.getByRole("button", { name: "Llwytho fersiynau hŷn" })
+  const done = panel.getByRole("button", { name: "Wedi gorffen" })
+  const dates = panel
+    .getByRole("list", { name: "Fersiynau a gadwyd" })
+    .locator("strong, a")
+
+  await older.press("Enter")
+  // It is tried twice more before it fails.
+  for (let tries = 0; tries < 3; tries++) {
+    await answer((route) => route.abort())
+  }
+  const retry = panel.getByRole("button", { name: "Ceisio eto" })
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeInViewport({ ratio: 1 })
+
+  // Moved on to the footer, which the saves push down.
+  await retry.press("Enter")
+  await page.keyboard.press("Tab")
+  await expect(done).toBeFocused()
+  const listed = await dates.count()
+  await answer((route) => route.fallback())
+  await expect(dates.nth(listed)).toBeAttached()
+  await expect(done).toBeFocused()
+  await expect(done).toBeInViewport({ ratio: 1 })
+
+  // Scrolled back up to read, while focus waits on the button.
+  await older.press("Enter")
+  await expect.poll(() => held.length).toBe(1)
+  await panel.evaluate((sheet) => {
+    sheet.scrollTop = 0
+  })
+  await expect(dates.first()).toBeInViewport()
+  await answer((route) => route.fallback())
+  await expect(dates.nth(listed + 10)).toBeFocused()
+  expect(await panel.evaluate(({ scrollTop }) => scrollTop)).toBe(0)
 })
 
 test("an item's one save, with no link to reach, is scrolled by keyboard in larger text (STY-282 S6)", async ({

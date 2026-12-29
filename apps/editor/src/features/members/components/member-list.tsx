@@ -13,11 +13,8 @@ import type { Member, MemberManagement } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
 import { useLanguage } from "@/i18n"
 import { formatDateAndTime } from "@/i18n/format-date-time"
-import {
-  TABLET_WIDTH,
-  useMediaQuery,
-  WIDE_DESKTOP_WIDTH,
-} from "@/lib/use-media-query"
+import { hasRoomFor, useMeasure } from "@/lib/use-measure"
+import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import type { AssignedRoadmaps } from "../assigned-roadmaps"
@@ -68,12 +65,12 @@ interface RoadmapsShown {
 const cueClasses = "border-l-4 border-l-status-info-border"
 
 /**
- * Where the table of a member who may manage members, two columns wider than others', fits
- * beside the navigation with every tag on one line (DEF-083). Welsh tags are longer.
+ * Whether the page has room for the table of a member who may manage members, two columns
+ * wider than others', with every tag on one line (DEF-083). Welsh tags are longer.
  */
-const MANAGED_TABLE_WIDTH = {
-  en: WIDE_DESKTOP_WIDTH,
-  cy: "(min-width: 84rem)",
+const hasRoomForManagedTable = {
+  en: (page: HTMLElement) => hasRoomFor(page, 54),
+  cy: (page: HTMLElement) => hasRoomFor(page, 63),
 }
 
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
@@ -102,10 +99,15 @@ export function MemberList({
   assignedRoadmaps,
   cuesUnassigned = false,
 }: MemberListProps) {
-  const language = useLanguage()
-  const wide = useMediaQuery(
-    manages ? MANAGED_TABLE_WIDTH[language] : TABLET_WIDTH,
+  const listRef = useRef<HTMLDivElement>(null)
+  const roomToManage = useMeasure(
+    listRef,
+    "",
+    hasRoomForManagedTable[useLanguage()],
+    false,
   )
+  const tablet = useMediaQuery(TABLET_WIDTH)
+  const wide = manages ? roomToManage : tablet
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const roadmaps: RoadmapsShown | undefined = assignedRoadmaps && {
     of: assignedRoadmaps,
@@ -126,7 +128,7 @@ export function MemberList({
     ? members
     : members.map((member) => ({ ...member, management: null }))
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={listRef} className="flex flex-col gap-4">
       <MemberSummary members={shown} noPending={noPending && manages} />
       {shown.length > 0 &&
         (wide ? (

@@ -20,9 +20,10 @@ import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
-import { TABLET_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
 import {
   createTestManagement,
@@ -180,7 +181,7 @@ async function linksOf(name: string) {
 
 describe("MembersPage's assigned roadmaps (STY-182)", () => {
   it("shows an Admin a column of each member's roadmaps before Last sign-in, keeping Actions last", async () => {
-    matchMediaQueries(TABLET_WIDTH, WIDE_DESKTOP_WIDTH)
+    giveRoom(54 * 16)
     await renderMembers({ permissions: ADMIN })
 
     const headers = within(await table())

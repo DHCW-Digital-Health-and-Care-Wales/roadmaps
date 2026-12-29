@@ -1,6 +1,6 @@
 import type { RefObject } from "react"
 
-import { useMeasure } from "@/lib/use-measure"
+import { hasRoomFor, useMeasure } from "@/lib/use-measure"
 import { useRememberedChoice } from "@/lib/use-remembered-choice"
 
 /** How a comparison shows its changes. A reader starts with the first. */
@@ -27,13 +27,6 @@ export function useComparisonView(contentRef: RefObject<HTMLElement | null>) {
 /** The narrowest page with two readable cards to a row, in the browser's own type size. */
 const TWO_CARDS_REM = 42
 
-/**
- * The room a scrollbar takes counts, or a page near the limit that scrolls in one view
- * alone would switch back and forth.
- */
 function hasRoomForTwo(element: HTMLElement): boolean {
-  const { documentElement } = document
-  const scrollbar = Math.max(0, window.innerWidth - documentElement.clientWidth)
-  const rem = Number.parseFloat(getComputedStyle(documentElement).fontSize)
-  return element.clientWidth + scrollbar >= TWO_CARDS_REM * (rem || 16)
+  return hasRoomFor(element, TWO_CARDS_REM)
 }

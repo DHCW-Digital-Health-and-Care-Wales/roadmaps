@@ -30,9 +30,10 @@ import { expectOpeningFocus } from "@/features/roadmaps/testing/opening-focus"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
-import { TABLET_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
 import {
   createTestManagement,
@@ -126,7 +127,8 @@ async function renderMembers({
   members = {},
   language,
 }: RenderOptions = {}) {
-  matchMediaQueries(TABLET_WIDTH, WIDE_DESKTOP_WIDTH)
+  matchMediaQueries(TABLET_WIDTH)
+  giveRoom(54 * 16)
   const user = userEvent.setup()
   const session = createTestApiSession()
   const authState = apiConnected({

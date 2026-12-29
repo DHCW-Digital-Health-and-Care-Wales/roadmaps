@@ -84,22 +84,26 @@ the page does not scroll sideways
 
 None. How S2 is met narrows where an Admin sees the table, which
 [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
-D18 set from `md`: with tags whole, an Admin's table now shows from 1280px in English and
-1344px in Welsh, and the cards below that. Everyone else's table, without its last two
-columns, still shows from `md`.
+D18 set from `md`: their table now shows where the page has room for it with tags whole,
+and the cards elsewhere. With the navigation at its starting width that is from 1200px in
+English and 1344px in Welsh. Everyone else's table, without its last two columns, still
+shows from `md`.
 
 ### Contract for dependents
 
 - A tag (`Badge`) in a `ListTable` keeps to one line, so a table that gains a tag or a
   column needs its narrowest width checked in Welsh.
-- `MANAGED_TABLE_WIDTH` in `member-list.tsx` holds the two widths. A new column, or a
-  longer role or tag in either language, needs them measured again. At those widths, with
-  the longest dates and a 15px page scrollbar, the table needs 815px of 929px in English
-  and 965px of 993px in Welsh.
+- `hasRoomForManagedTable` in `member-list.tsx` holds the room an Admin's table needs in
+  each language: 54rem and 63rem, for a table that needs 815px and 978px at its widest,
+  and a 15px scrollbar. A new column, or a longer role or tag, needs them measured again.
+- `hasRoomFor` in `apps/editor/src/lib/use-measure.ts`, taken from the comparison page's
+  own check, tells whether an element has a given room. A layout beside the navigation
+  needs it rather than a media query, since a person can fold the navigation or widen it
+  to 400px.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                             |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | Lines per tag counted in Chromium at 1280px in English and 1344px in Welsh, one each, by a throwaway capture; no lasting test, as only a browser can see it (D1)                                    |
-| S2       | `members-page.test.tsx` (the cards up to a wide desktop, and for longer in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1344px, as 1024px shows the cards now) |
+| Scenario | Held by                                                                                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | A throwaway Chromium sweep of 21 widths from 320px to 1600px, with the navigation at 256px, at 400px and folded, in both languages: no tag in a table wrapped. No lasting test, as only a browser can see it (D1)                              |
+| S2       | The same sweep, where nothing scrolled sideways; `members-page.test.tsx` (the cards where the table has no room, and more room needed in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1360px, not 1024px) |

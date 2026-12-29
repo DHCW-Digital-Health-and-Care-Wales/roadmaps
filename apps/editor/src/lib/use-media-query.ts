@@ -9,9 +9,6 @@ export const TABLET_WIDTH = "(min-width: 48rem)"
 /** Tailwind's `lg` as a media query: a desktop's width, wider than a tablet's. */
 export const DESKTOP_WIDTH = "(min-width: 64rem)"
 
-/** Tailwind's `xl` as a media query: room for a wide table beside the navigation. */
-export const WIDE_DESKTOP_WIDTH = "(min-width: 80rem)"
-
 /** Where the system asks for reduced motion: nothing glides or travels. */
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 

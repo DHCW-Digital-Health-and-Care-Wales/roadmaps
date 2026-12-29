@@ -877,7 +877,7 @@ for (const theme of THEMES) {
 
       await page
         .getByRole("main")
-        .getByRole("button", { name: "History" })
+        .getByRole("button", { name: "History", exact: true })
         .click()
       const panel = page.getByRole("dialog", { name: "Version history" })
       await expect(
@@ -900,7 +900,9 @@ for (const theme of THEMES) {
         ndrMain.getByRole("button", { name: "Publish roadmap" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
-      await ndrMain.getByRole("button", { name: "History" }).click()
+      await ndrMain
+        .getByRole("button", { name: "History", exact: true })
+        .click()
       const emptyPanel = page.getByRole("dialog", { name: "Version history" })
       await emptyPanel
         .getByRole("button", { name: "Published versions" })
@@ -911,6 +913,26 @@ for (const theme of THEMES) {
         ),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+    })
+
+    test("an item's history, from its card on a saved version (STY-282)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      api.moreSnapshots(2)
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+      )
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "History of Book GP appointments" })
+        .click()
+      const panel = page.getByRole("dialog", { name: "Item history" })
+      await expect(panel.getByText("No change to this item.")).toBeVisible()
+      await expect(panel.getByText("Added to Next")).toBeVisible()
+      await expectAccessible(page, theme)
     })
 
     test("a roadmap and an item holding what is retired, edited, then a Save refused for a choice since retired, then for a co-lead's, on a desktop and a phone (STY-271)", async ({
@@ -1547,6 +1569,83 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
     main.getByRole("region", { name: "Cymharu fersiynau" }),
   ).toBeFocused()
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row (STY-282 S1, S4, S6, S7)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(12)
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("region", { name: "Fersiwn a gyhoeddwyd" }),
+  ).toBeFocused()
+  const history = main.getByRole("button", {
+    name: "Hanes Trefnu apwyntiadau meddyg teulu",
+  })
+  await history.focus()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(0)
+  expect(await scrollsSideways(page)).toBe(false)
+  await page.keyboard.press("Enter")
+
+  const panel = page.getByRole("dialog", { name: "Hanes yr eitem" })
+  await expect(
+    panel.getByRole("heading", { name: "Hanes yr eitem" }),
+  ).toBeFocused()
+  await expect(panel.getByText("Dim newid i'r eitem hon.")).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
+  await expectNoAxeViolations(page, "light")
+
+  // The sheet scrolls as one, and older saves join its list below what is being read.
+  const scrollTop = () => panel.evaluate((sheet) => sheet.scrollTop)
+  const loadOlder = panel.getByRole("button", { name: "Llwytho fersiynau hŷn" })
+  await loadOlder.focus()
+  const before = await scrollTop()
+  expect(before).toBeGreaterThan(0)
+  await page.keyboard.press("Enter")
+  await expect(loadOlder).toHaveCount(0)
+  await expect(panel.locator("a:focus")).toHaveCount(1)
+  expect(await scrollTop()).toBe(before)
+
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(history).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+
+  // In Compact, the row it is on stays shut.
+  await page.evaluate(() => {
+    localStorage.setItem("roadmaps.items.view", "compact")
+  })
+  await page.reload()
+  await expect(history).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await history.click()
+  await expect(panel).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(history).toBeFocused()
+  const row = main.getByRole("button", {
+    name: /gweddill Trefnu apwyntiadau meddyg teulu$/,
+  })
+  await expect(row).toHaveAttribute("aria-expanded", "false")
+  // A press on its title, under the row's stretched button, opens it.
+  await main
+    .getByRole("heading", { name: "Trefnu apwyntiadau meddyg teulu" })
+    .click({ force: true })
+  await expect(row).toHaveAttribute("aria-expanded", "true")
 })
 
 test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({

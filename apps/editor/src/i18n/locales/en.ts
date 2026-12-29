@@ -1224,6 +1224,21 @@ export const en = {
         done: "Done",
       },
     },
+    /** The saves that changed one item, in a side panel (`STY-282`). */
+    itemHistory: {
+      title: "Item history",
+      /** Visually hidden, continuing the **History** button's label (WCAG 2.5.3). */
+      of: "of <item />",
+      added: "Added to {{placement}}",
+      removed: "Removed, was in {{placement}}",
+      moved: "Moved from {{from}} to {{to}}",
+      unchanged: "No change to this item.",
+      loading: "Loading history…",
+      loadFailed: "Couldn't load this history",
+      refreshFailed: "Couldn't refresh this history",
+      expired: "Sign in again to load this history.",
+      unavailable: "This history isn't available.",
+    },
     /**
      * Two saved versions of a roadmap compared, on one page: the older as From, the newer
      * as To, with changed words marked where they sit (`STY-278`).

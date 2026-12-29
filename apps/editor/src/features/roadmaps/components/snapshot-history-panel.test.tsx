@@ -133,6 +133,7 @@ function makeRepo(options: {
             status: "loaded",
             page: { snapshots: [], nextBeforeRevision: null },
           }),
+    listItemHistory: () => Promise.resolve({ status: "not-found" }),
   }
 }
 

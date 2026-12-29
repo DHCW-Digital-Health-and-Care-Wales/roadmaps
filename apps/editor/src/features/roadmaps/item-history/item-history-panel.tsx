@@ -1,0 +1,214 @@
+import { type MouseEvent, useRef } from "react"
+import { useTranslation } from "react-i18next"
+
+import { SidePanel } from "@/components/layout/side-panel"
+import {
+  DialogBody,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { isPlainClick } from "@/lib/plain-click"
+
+import { ContentText } from "../components/content-text"
+import { historyReadState } from "../components/history-panel-view"
+import {
+  HistoryLoading,
+  HistoryUnavailable,
+  LoadOlderButton,
+} from "../components/history-states"
+import { RoadmapsErrorState } from "../components/roadmaps-error-state"
+import { SavedVersionEntry } from "../components/saved-version-entry"
+import { snapshotTimePrecisions } from "../format-snapshot-time"
+import { JOIN_READ } from "../hooks/roadmap-queries"
+import { tenantLinks } from "../navigation/workspace-links"
+import { historyEntries, type VersionOnPage } from "./history-entries"
+import { ItemChangeDetails } from "./item-change-details"
+import { useItemHistory } from "./use-item-history"
+import type { HistoryItem } from "./use-item-history-panel"
+import { useOlderSaves } from "./use-older-saves"
+
+interface ItemHistoryPanelProps {
+  tenantSlug: string
+  roadmap: Roadmap
+  roadmapUpdatedAt: number
+  item: HistoryItem
+  /** The version the page behind shows, marked **Viewing** (S3). */
+  viewing: VersionOnPage
+  onClose: () => void
+  /** A version was chosen, so the page behind is about to change. */
+  onNavigateAway: () => void
+  finalFocus: () => HTMLElement | boolean
+}
+
+/** **Item history**: the saves that changed an item, newest first (STY-282). */
+export function ItemHistoryPanel({
+  tenantSlug,
+  roadmap,
+  roadmapUpdatedAt,
+  item,
+  viewing,
+  onClose,
+  onNavigateAway,
+  finalFocus,
+}: ItemHistoryPanelProps) {
+  const { t } = useTranslation()
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const { query, problem, connected } = useItemHistory(roadmap, item.id)
+
+  const pages = query.data?.pages ?? []
+  const state = historyReadState({
+    pages,
+    problem,
+    isFetchNextPageError: query.isFetchNextPageError,
+  })
+  const loaded = pages.flatMap((page) =>
+    page.status === "loaded" ? [page.page] : [],
+  )
+  const entries =
+    loaded.length > 0
+      ? historyEntries(
+          {
+            saves: loaded.flatMap(({ saves }) => saves),
+            complete: !query.hasNextPage,
+            readAt: query.dataUpdatedAt,
+          },
+          [viewing],
+          { data: roadmap, dataUpdatedAt: roadmapUpdatedAt },
+        )
+      : []
+  const precisions = snapshotTimePrecisions(
+    entries.map(({ snapshot }) => snapshot),
+  )
+  const { announcement, attachFoot, attachDate, loadOlder } = useOlderSaves({
+    ids: entries.map(({ snapshot }) => snapshot.id),
+    loading: query.isFetchingNextPage,
+    onLoad: () => {
+      void query.fetchNextPage()
+    },
+  })
+
+  const chooseVersion = (event: MouseEvent) => {
+    if (!event.defaultPrevented && isPlainClick(event)) onNavigateAway()
+  }
+
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      initialFocus={titleRef}
+      finalFocus={finalFocus}
+    >
+      <DialogHeader>
+        <DialogTitle ref={titleRef} tabIndex={-1}>
+          {t("roadmaps.itemHistory.title")}
+        </DialogTitle>
+        <DialogDescription className="wrap-anywhere">
+          <ContentText value={item.title} />
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+        {state.refreshError && problem !== null && (
+          <RoadmapsErrorState
+            variant="alert"
+            subject="itemHistory"
+            error={problem}
+            onRetry={() => {
+              void query.refetch(JOIN_READ)
+            }}
+            retrying={query.isFetching}
+          />
+        )}
+        {state.notFound ? (
+          <HistoryUnavailable>
+            {t("roadmaps.itemHistory.unavailable")}
+          </HistoryUnavailable>
+        ) : state.initialError && problem !== null ? (
+          <RoadmapsErrorState
+            variant="panel"
+            titleAs="div"
+            subject="itemHistory"
+            error={problem}
+            onRetry={() => {
+              void query.refetch()
+            }}
+            retrying={query.isFetching}
+          />
+        ) : state.initialLoading ? (
+          <HistoryLoading>{t("roadmaps.itemHistory.loading")}</HistoryLoading>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <ul
+              aria-label={t("roadmaps.snapshots.history.listLabel")}
+              className="flex flex-col border-t border-border"
+            >
+              {entries.map(({ snapshot, change, kind, onPage }) => (
+                <SavedVersionEntry
+                  key={snapshot.id}
+                  version={snapshot}
+                  precision={precisions.get(snapshot.id) ?? "minute"}
+                  kind={kind}
+                  mark={
+                    onPage
+                      ? t("roadmaps.snapshots.history.markers.viewing")
+                      : undefined
+                  }
+                  link={
+                    onPage
+                      ? null
+                      : {
+                          to: tenantLinks(tenantSlug).snapshot(
+                            roadmap.id,
+                            snapshot.id,
+                          ),
+                          suffix: t(
+                            "roadmaps.snapshots.history.openVersionSuffix",
+                          ),
+                        }
+                  }
+                  dateRef={(node) => {
+                    attachDate(snapshot.id, node)
+                  }}
+                  onSelect={chooseVersion}
+                >
+                  <ItemChangeDetails change={change} />
+                </SavedVersionEntry>
+              ))}
+            </ul>
+            <div ref={attachFoot} className="empty:hidden">
+              {state.olderPageError && problem !== null ? (
+                <RoadmapsErrorState
+                  variant="alert"
+                  subject="itemHistory"
+                  title={t("roadmaps.snapshots.history.loadOlderFailed")}
+                  error={problem}
+                  onRetry={loadOlder}
+                  retrying={query.isFetchingNextPage}
+                />
+              ) : (
+                query.hasNextPage && (
+                  <LoadOlderButton
+                    loading={query.isFetchingNextPage}
+                    connected={connected}
+                    onLoad={loadOlder}
+                  />
+                )
+              )}
+            </div>
+          </div>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose variant="default">
+          {t("roadmaps.snapshots.history.done")}
+        </DialogClose>
+      </DialogFooter>
+    </SidePanel>
+  )
+}

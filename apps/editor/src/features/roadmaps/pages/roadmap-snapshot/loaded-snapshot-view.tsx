@@ -23,6 +23,8 @@ import { hasGroupedItems } from "../../group-roadmap-items"
 import { JOIN_READ, type RefetchRoadmap } from "../../hooks/roadmap-queries"
 import { useItemsView } from "../../hooks/use-items-view"
 import { useRoadmapLeads } from "../../hooks/use-roadmap-leads"
+import { ItemHistoryPanel } from "../../item-history/item-history-panel"
+import { useItemHistoryPanel } from "../../item-history/use-item-history-panel"
 import { comparisonLinks } from "../../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../../placement-navigation/use-placement-navigation"
@@ -63,6 +65,7 @@ export function LoadedSnapshotView({
   const publishNoticeRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
   const [itemsView, setItemsView] = useItemsView()
+  const itemHistory = useItemHistoryPanel()
   const [refreshCount, setRefreshCount] = useState(0)
 
   // Pure read-only items from the snapshot: zero pending draft changes or orders.
@@ -174,8 +177,21 @@ export function LoadedSnapshotView({
               />
             ) : undefined
           }
+          onOpenItemHistory={itemHistory.open}
         />
       </FramedPaperSnapshot>
+      {itemHistory.item && (
+        <ItemHistoryPanel
+          tenantSlug={tenantSlug}
+          roadmap={roadmap}
+          roadmapUpdatedAt={roadmapUpdatedAt}
+          item={itemHistory.item}
+          viewing={{ snapshot, readAt: snapshotUpdatedAt }}
+          onClose={itemHistory.close}
+          onNavigateAway={itemHistory.navigateAway}
+          finalFocus={itemHistory.finalFocus}
+        />
+      )}
       <PublishVersionDialog
         roadmapId={roadmap.id}
         snapshot={snapshot}

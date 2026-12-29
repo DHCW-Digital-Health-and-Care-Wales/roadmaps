@@ -66,7 +66,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
 
     const main = page.getByRole("main")
-    await main.getByRole("button", { name: "History" }).click()
+    await main.getByRole("button", { name: "History", exact: true }).click()
     const panel = page.getByRole("dialog", { name: "Version history" })
     await expect(
       panel.getByRole("button", { name: "Load older versions" }),
@@ -100,7 +100,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(panel).toBeHidden()
 
     // Reopen from the draft: active container restores scrollTop AND focus stays in viewport.
-    await main.getByRole("button", { name: "History" }).click()
+    await main.getByRole("button", { name: "History", exact: true }).click()
     const reopened = page.getByRole("dialog", { name: "Version history" })
     await expect(
       reopened.getByRole("list", { name: "Saved versions" }),
@@ -114,7 +114,9 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     // Closing returns focus to the draft header's History trigger.
     await page.keyboard.press("Escape")
     await expect(reopened).toBeHidden()
-    await expect(main.getByRole("button", { name: "History" })).toBeFocused()
+    await expect(
+      main.getByRole("button", { name: "History", exact: true }),
+    ).toBeFocused()
   })
 }
 
@@ -132,7 +134,7 @@ test("keeps focus on a visible row in viewport when reopening from a snapshot wh
   )
 
   const main = page.getByRole("main")
-  await main.getByRole("button", { name: "History" }).click()
+  await main.getByRole("button", { name: "History", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "Version history" })
   await expect(
     panel.locator('[data-slot="snapshot-row-viewing"] strong'),
@@ -149,7 +151,7 @@ test("keeps focus on a visible row in viewport when reopening from a snapshot wh
   await expect(panel).toBeHidden()
 
   // Reopen: reading position stays at ~300px AND focus lands on a visible control in viewport.
-  await main.getByRole("button", { name: "History" }).click()
+  await main.getByRole("button", { name: "History", exact: true }).click()
   const reopened = page.getByRole("dialog", { name: "Version history" })
   await expect(
     reopened.getByRole("list", { name: "Saved versions" }),
@@ -177,7 +179,7 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
 
   const main = page.getByRole("main")
-  await main.getByRole("button", { name: "History" }).click()
+  await main.getByRole("button", { name: "History", exact: true }).click()
   const initialPanel = page.getByRole("dialog", { name: "Version history" })
   const rows = initialPanel
     .getByRole("list", { name: "Saved versions" })
@@ -191,7 +193,7 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
     main.getByRole("region", { name: "Earlier version" }),
   ).toBeVisible()
 
-  await main.getByRole("button", { name: "History" }).click()
+  await main.getByRole("button", { name: "History", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "Version history" })
   const viewing = panel.locator('[data-slot="snapshot-row-viewing"] strong')
   await expect(viewing).toBeVisible()
@@ -206,7 +208,7 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
 
   // Reopen: saved offset 0 is preserved (Base UI must not scroll back down to Viewing)
   // and keyboard focus lands on a visible control inside the viewport.
-  await main.getByRole("button", { name: "History" }).click()
+  await main.getByRole("button", { name: "History", exact: true }).click()
   const reopened = page.getByRole("dialog", { name: "Version history" })
   await expect(
     reopened.getByRole("list", { name: "Saved versions" }),

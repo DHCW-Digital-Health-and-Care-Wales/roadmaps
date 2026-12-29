@@ -3,6 +3,7 @@
  * versions (EPC-032 _What counts as a difference_, STY-285 S3 and S4).
  */
 
+import { detailsOf } from "./item-details"
 import {
   CONTENT_LANGUAGES,
   type ContentLanguage,
@@ -126,6 +127,79 @@ export function comparedItemFields(
     details: comparedDetails(before, after),
   }
   return Object.values(fields).flat()
+}
+
+/** One language of an item's text as one save changed it, `null` where there was none. */
+interface ItemTextEdit {
+  readonly field: ItemText | "details"
+  readonly language: ContentLanguage
+  /** Whether the text had Welsh before or after the save. */
+  readonly hadWelsh: boolean
+  readonly before: string | null
+  /** A `details` text is an outline as `detailsOf` reads it. */
+  readonly after: string | null
+}
+
+interface EntriesEdit<Entry> {
+  readonly removed: readonly Entry[]
+  readonly added: readonly Entry[]
+}
+
+/** What one save changed of an item it kept, as it was recorded. */
+export interface ItemEdits {
+  readonly texts: readonly ItemTextEdit[]
+  readonly tags: EntriesEdit<RoadmapTag>
+  readonly organisations: EntriesEdit<Organisation>
+}
+
+/**
+ * The fields one save changed, marked as `comparedItemFields` marks two versions and in
+ * its order. What the save left alone isn't recorded, so nothing here says what is the
+ * same.
+ */
+export function editedItemFields({
+  texts,
+  tags,
+  organisations,
+}: ItemEdits): ComparedItemField[] {
+  const editsOf = (field: ItemTextEdit["field"]) =>
+    CONTENT_LANGUAGES.flatMap((language) =>
+      texts
+        .filter((text) => text.field === field && text.language === language)
+        .map(({ hadWelsh, before, after }) => ({
+          language,
+          hasWelsh: hadWelsh,
+          changed: true,
+          was: before ?? "",
+          is: after ?? "",
+        })),
+    )
+  const text = <Field extends ItemText>(field: Field): ComparedText<Field>[] =>
+    editsOf(field).map(({ was, is, ...edit }) => ({
+      field,
+      ...edit,
+      words: markedWords(was, is),
+    }))
+  const entries = <Field extends string, Entry>(
+    field: Field,
+    { removed, added }: EntriesEdit<Entry>,
+  ): ComparedEntries<Field, Entry>[] =>
+    removed.length > 0 || added.length > 0
+      ? [{ field, changed: true, removed, added, same: [] }]
+      : []
+  return [
+    ...text("title"),
+    ...text("phase"),
+    ...text("description"),
+    ...text("expectedOutcome"),
+    ...entries("tags", tags),
+    ...entries("organisations", organisations),
+    ...editsOf("details").map(({ was, is, ...edit }) => ({
+      field: "details" as const,
+      ...edit,
+      lines: markedLines(detailsOf(was), detailsOf(is)),
+    })),
+  ]
 }
 
 /**

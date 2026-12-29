@@ -1,26 +1,19 @@
-import { Link } from "@tanstack/react-router"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { actionLinkClasses } from "@/components/layout/text-link-classes"
-import { Badge } from "@/components/ui/badge"
 import {
   snapshotKind,
   type ReconciledSnapshotRow,
   type RoadmapSnapshotMetadata,
 } from "@/domain/roadmap/roadmap-snapshot"
-import { cn } from "@/lib/utils"
 
+import type { SnapshotTimePrecision } from "../format-snapshot-time"
 import { formatTimestampDate } from "../format-timestamp-date"
-import { formatSnapshotAuthor } from "../format-snapshot-author"
-import {
-  formatSnapshotTime,
-  type SnapshotTimePrecision,
-} from "../format-snapshot-time"
 import {
   type ComparisonLinkTo,
   tenantLinks,
 } from "../navigation/workspace-links"
+import { SavedVersionEntry } from "./saved-version-entry"
 
 export interface SnapshotHistoryRowProps {
   tenantSlug: string
@@ -59,105 +52,42 @@ export function SnapshotHistoryRow({
   onSelect,
 }: SnapshotHistoryRowProps) {
   const { t } = useTranslation()
-  const link =
-    comparisonLinkTo?.(row.id) ??
-    tenantLinks(tenantSlug).snapshot(roadmapId, row.id)
-  const savedTime =
-    formatSnapshotTime(row.createdAt, t, precision) ?? row.createdAt
-  const author = formatSnapshotAuthor(row.author, t)
-  const lastPublishedDate = effective.lastPublishedAt
-    ? formatTimestampDate(effective.lastPublishedAt, t)
+  const mark = isViewing
+    ? t(
+        comparisonLinkTo
+          ? "roadmaps.snapshots.history.markers.kept"
+          : "roadmaps.snapshots.history.markers.viewing",
+      )
     : undefined
-  const note = row.note?.trim() ? row.note : null
-  const kind = snapshotKind(effective)
-  const showLatestDraft = kind === "latestDraft"
-  const showPublished = kind === "published"
+  const link = {
+    to:
+      comparisonLinkTo?.(row.id) ??
+      tenantLinks(tenantSlug).snapshot(roadmapId, row.id),
+    suffix: t(
+      comparisonLinkTo
+        ? "roadmaps.snapshots.history.compareVersionSuffix"
+        : "roadmaps.snapshots.history.openVersionSuffix",
+    ),
+  }
 
   return (
-    <li
-      data-slot={isViewing ? "snapshot-row-viewing" : "snapshot-row"}
-      className={cn(
-        "flex flex-col gap-1.5 border-b border-border py-3",
-        isViewing && "-mx-2 border-l-4 border-l-input bg-muted px-3",
-      )}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          {isViewing ? (
-            <strong
-              ref={(node) => {
-                onAttachNode(row.id, true, node)
-              }}
-              tabIndex={-1}
-              aria-current="true"
-              className="inline-flex min-h-8 w-fit items-center font-mono text-body-xs font-bold text-foreground tabular-nums outline-none focus-visible:focus-ring"
-            >
-              <time dateTime={row.createdAt}>{savedTime}</time>
-            </strong>
-          ) : (
-            <Link
-              ref={(node) => {
-                onAttachNode(row.id, false, node)
-              }}
-              {...link}
-              onClick={(event) => {
-                onSelect(event, row.id)
-              }}
-              className={cn(
-                actionLinkClasses,
-                "w-fit font-mono text-link tabular-nums hover:text-link-hover",
-              )}
-            >
-              <time dateTime={row.createdAt}>{savedTime}</time>{" "}
-              <span className="sr-only">
-                {t(
-                  comparisonLinkTo
-                    ? "roadmaps.snapshots.history.compareVersionSuffix"
-                    : "roadmaps.snapshots.history.openVersionSuffix",
-                )}
-              </span>
-            </Link>
-          )}
-          <span className="text-body-xs text-muted-foreground">{author}</span>
-        </div>
-        {(showLatestDraft || showPublished || isViewing) && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {showLatestDraft && (
-              <Badge variant="info">
-                {t("roadmaps.snapshots.history.markers.latestDraft")}
-              </Badge>
-            )}
-            {showPublished && (
-              <Badge variant="success">
-                {t("roadmaps.snapshots.history.markers.published")}
-              </Badge>
-            )}
-            {isViewing && (
-              <Badge variant="neutral">
-                {t(
-                  comparisonLinkTo
-                    ? "roadmaps.snapshots.history.markers.kept"
-                    : "roadmaps.snapshots.history.markers.viewing",
-                )}
-              </Badge>
-            )}
-          </div>
-        )}
-      </div>
-
-      {lastPublishedDate !== undefined && (
-        <p className="text-body-xs text-muted-foreground">
-          {t("roadmaps.snapshots.lastPublished", {
-            date: lastPublishedDate,
-          })}
-        </p>
-      )}
-
-      {note !== null && (
-        <p className="text-body-xs wrap-anywhere whitespace-pre-line text-foreground">
-          {note}
-        </p>
-      )}
-    </li>
+    <SavedVersionEntry
+      version={row}
+      precision={precision}
+      kind={snapshotKind(effective)}
+      mark={mark}
+      link={isViewing ? null : link}
+      dateRef={(node) => {
+        onAttachNode(row.id, isViewing, node)
+      }}
+      onSelect={(event) => {
+        onSelect(event, row.id)
+      }}
+      lastPublishedDate={
+        effective.lastPublishedAt
+          ? formatTimestampDate(effective.lastPublishedAt, t)
+          : undefined
+      }
+    />
   )
 }

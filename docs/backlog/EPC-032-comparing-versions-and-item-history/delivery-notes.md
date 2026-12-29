@@ -27,6 +27,8 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   during a glide.
 - **A history from the API is described in _Contract for dependents_**: an item's route, pages
   and changes in `STY-281`, and the product details' in `STY-288`.
+- **The Item history panel is described in `STY-282`**, _Contract for dependents_: how a card
+  opens it, and what to change for other marks or the product details.
 - **Time a history read on an item with 1,000 saves**: a query for each change is quick on a
   test's few rows and takes seconds there.
 - **A new read of `change_summaries` widens what a manual redaction must rewrite**: extend

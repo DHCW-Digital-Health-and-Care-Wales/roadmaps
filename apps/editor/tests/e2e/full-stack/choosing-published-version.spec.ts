@@ -35,7 +35,7 @@ async function publicRoadmapFor(slug: string) {
 
 async function openSnapshotsPanel(page: Page) {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "History" }).click()
+  await main(page).getByRole("button", { name: "History", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "Version history" })
   await expect(
     panel.getByRole("list", { name: "Saved versions" }),

@@ -52,5 +52,6 @@ export function createInMemorySnapshotsRepository({
         page: { snapshots: ordered, nextBeforeRevision: null },
       }
     },
+    listItemHistory: () => Promise.resolve({ status: "not-found" }),
   }
 }

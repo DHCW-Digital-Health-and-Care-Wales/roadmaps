@@ -13,6 +13,8 @@ export interface RoadmapItemCardProps {
   item: RoadmapItem
   /** The organisation list, which the item's `organisationIds` name (ADR-014). */
   organisations: readonly Organisation[]
+  /** A control in the card's top-right corner, beside its title. */
+  corner?: ReactNode
   /** Controls at the foot of the card, such as Edit. */
   actions?: ReactNode
   /**
@@ -44,6 +46,7 @@ export interface RoadmapItemCardProps {
 export function RoadmapItemCard({
   item,
   organisations,
+  corner,
   actions,
   struck = false,
   marked = false,
@@ -62,9 +65,15 @@ export function RoadmapItemCard({
       onFocus={onFocus}
     >
       <div className={cn("flex flex-col gap-3", struck && STRUCK_TEXT_CLASSES)}>
-        <h3 className="text-heading-xs wrap-break-word whitespace-pre-line">
-          <ContentText value={item.title} />
-        </h3>
+        <div className="flex items-start gap-2">
+          <h3 className="min-w-0 flex-1 text-heading-xs wrap-break-word whitespace-pre-line">
+            <ContentText value={item.title} />
+          </h3>
+          {/* Out into the padding, so the title keeps its line. */}
+          {corner !== undefined && (
+            <div className="-my-1.5 -mr-2 shrink-0">{corner}</div>
+          )}
+        </div>
         {item.writtenHorizon !== null && (
           <HorizonFlag writtenHorizon={item.writtenHorizon} />
         )}

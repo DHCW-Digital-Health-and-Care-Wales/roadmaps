@@ -123,6 +123,7 @@ async function renderPage(
         )
       },
       listSnapshots,
+      listItemHistory: () => Promise.resolve({ status: "not-found" }),
     }),
   })
   return {

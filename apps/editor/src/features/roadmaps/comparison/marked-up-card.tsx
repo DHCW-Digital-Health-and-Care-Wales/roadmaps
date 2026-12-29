@@ -1,16 +1,10 @@
-import {
-  ArrowRightLeftIcon,
-  MinusIcon,
-  PencilIcon,
-  PlusIcon,
-} from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 import { STRUCK_TEXT_CLASSES } from "../components/struck-text"
+import { ChangeBadge } from "./change-badge"
 import { ComparedFieldList } from "./compared-field-list"
 import type { MarkedUpCard, MarkedUpPage, MarkedUpSameItems } from "./marked-up"
 import { MarkedWords } from "./marks"
@@ -86,30 +80,23 @@ function ChangeLabels({ entry }: { entry: MarkedUpCard["entry"] }) {
   switch (entry.kind) {
     case "added":
       return (
-        <Badge variant="success">
-          <PlusIcon aria-hidden="true" />
-          {t("roadmaps.comparison.added")}
-        </Badge>
+        <ChangeBadge kind="added">{t("roadmaps.comparison.added")}</ChangeBadge>
       )
     case "removed":
       return (
-        <Badge variant="danger">
-          <MinusIcon aria-hidden="true" />
-          {t("roadmaps.edit.removed")}
-        </Badge>
+        <ChangeBadge kind="removed">{t("roadmaps.edit.removed")}</ChangeBadge>
       )
     case "changed":
       return (
         <>
           {entry.moved && (
-            <Badge variant="info">
-              <ArrowRightLeftIcon aria-hidden="true" />
+            <ChangeBadge kind="moved">
               {t("roadmaps.edit.movedMark.from", {
                 placement: t(
                   `roadmaps.items.placements.${entry.before.placement}`,
                 ),
               })}
-            </Badge>
+            </ChangeBadge>
           )}
           {entry.edited && <EditedLabel />}
         </>
@@ -120,10 +107,7 @@ function ChangeLabels({ entry }: { entry: MarkedUpCard["entry"] }) {
 function EditedLabel() {
   const { t } = useTranslation()
   return (
-    <Badge variant="warning">
-      <PencilIcon aria-hidden="true" />
-      {t("roadmaps.comparison.edited")}
-    </Badge>
+    <ChangeBadge kind="edited">{t("roadmaps.comparison.edited")}</ChangeBadge>
   )
 }
 

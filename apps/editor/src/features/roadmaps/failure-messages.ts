@@ -29,6 +29,7 @@ export type LoadSubject =
   | "snapshot"
   | "snapshotHistory"
   | "snapshotHistoryMore"
+  | "itemHistory"
   | "families"
   | "members"
   | "assignments"

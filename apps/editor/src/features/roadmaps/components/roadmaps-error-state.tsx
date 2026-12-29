@@ -91,6 +91,10 @@ const titleKeys = {
     panel: "roadmaps.snapshots.history.loadOlderFailed",
     alert: "roadmaps.snapshots.history.loadOlderFailed",
   },
+  itemHistory: {
+    panel: "roadmaps.itemHistory.loadFailed",
+    alert: "roadmaps.itemHistory.refreshFailed",
+  },
   families: {
     panel: "roadmaps.families.loadFailed",
     alert: "roadmaps.families.refreshFailed",
@@ -242,6 +246,8 @@ function ExpiredDescription({ subject }: { subject: LoadSubject }) {
     case "snapshotHistory":
     case "snapshotHistoryMore":
       return t("roadmaps.snapshots.history.expired")
+    case "itemHistory":
+      return t("roadmaps.itemHistory.expired")
     default:
       return t(
         mode === "api"

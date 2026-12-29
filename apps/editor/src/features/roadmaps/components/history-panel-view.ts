@@ -35,15 +35,41 @@ export interface HistoryPanelViewInput {
   readonly roadmapUpdatedAt?: number | undefined
 }
 
-export interface HistoryPanelView {
+/** How the read of a history stands: only one is true, or none once it is loaded. */
+interface HistoryReadState {
   readonly notFound: boolean
+  readonly initialLoading: boolean
+  readonly initialError: boolean
+  /** Reading the loaded pages again failed, so they may be out of date. */
+  readonly refreshError: boolean
+  readonly olderPageError: boolean
+}
+
+export function historyReadState({
+  pages,
+  problem,
+  isFetchNextPageError,
+}: {
+  readonly pages: readonly { readonly status: "loaded" | "not-found" }[]
+  readonly problem: AppError | null
+  readonly isFetchNextPageError: boolean
+}): HistoryReadState {
+  const notFound = pages.some(({ status }) => status === "not-found")
+  const loaded = pages.some(({ status }) => status === "loaded")
+  const failed = problem !== null
+  return {
+    notFound,
+    initialLoading: !loaded && !notFound && !failed,
+    initialError: !loaded && !notFound && failed,
+    refreshError: loaded && failed && !isFetchNextPageError,
+    olderPageError: loaded && failed && isFetchNextPageError,
+  }
+}
+
+export interface HistoryPanelView extends HistoryReadState {
   readonly hasLoadedData: boolean
   readonly rows: readonly RoadmapSnapshotMetadata[]
   readonly entries: readonly HistoryPanelRowEntry[]
-  readonly initialError: boolean
-  readonly refreshError: boolean
-  readonly olderPageError: boolean
-  readonly initialLoading: boolean
   readonly isViewingLoaded: boolean
   readonly isViewingNeverPublished: boolean
   readonly showNeverPublishedNotice: boolean
@@ -68,7 +94,6 @@ export function deriveHistoryPanelView({
   snapshotUpdatedAt,
   roadmapUpdatedAt,
 }: HistoryPanelViewInput): HistoryPanelView {
-  const notFound = pages.some((page) => page.status === "not-found")
   const loadedPages = pages
     .filter((page) => page.status === "loaded")
     .map((page) => page.page)
@@ -110,22 +135,11 @@ export function deriveHistoryPanelView({
     !isViewingLoaded &&
     !(filter === "published" && (rows.length === 0 || isViewingNeverPublished))
 
-  const initialError = !hasLoadedData && !notFound && problem !== null
-  const refreshError =
-    hasLoadedData && !isFetchNextPageError && problem !== null
-  const olderPageError =
-    hasLoadedData && isFetchNextPageError && problem !== null
-  const initialLoading = !hasLoadedData && !notFound && !initialError
-
   return {
-    notFound,
+    ...historyReadState({ pages, problem, isFetchNextPageError }),
     hasLoadedData,
     rows,
     entries,
-    initialError,
-    refreshError,
-    olderPageError,
-    initialLoading,
     isViewingLoaded,
     isViewingNeverPublished,
     showNeverPublishedNotice,

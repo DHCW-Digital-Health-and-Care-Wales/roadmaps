@@ -41,6 +41,9 @@ export function snapshotKeysFor(
     lists: (roadmapId: string) => [...prefix, roadmapId, "list"] as const,
     list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
       [...prefix, roadmapId, "list", filter] as const,
+    /** The saves that changed one item (STY-282). */
+    itemHistory: (roadmapId: string, itemId: string) =>
+      [...prefix, roadmapId, "list", "item", itemId] as const,
     /** What **Compare with…** offers beside one version (STY-286). */
     offers: (roadmapId: string, snapshotId: string) =>
       [...prefix, roadmapId, "list", "offers", snapshotId] as const,
@@ -115,6 +118,39 @@ export function roadmapSnapshotsInfiniteQueryOptions(
         ? (lastPage.page.nextBeforeRevision ?? undefined)
         : undefined,
     refetchInterval: false as const,
+  })
+}
+
+/**
+ * The saves that changed one item, page by page (STY-282). Read afresh each time its panel
+ * opens, so nothing is kept of it once closed.
+ */
+export function itemHistoryInfiniteQueryOptions(
+  repository: RoadmapSnapshotsRepository | null,
+  keys: SnapshotKeys,
+  roadmap: Pick<Roadmap, "id" | "itemsLocation">,
+  itemId: string,
+) {
+  return infiniteQueryOptions({
+    queryKey: keys.itemHistory(roadmap.id, itemId),
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam, signal }) => {
+      if (!repository) {
+        throw new Error(
+          "itemHistoryInfiniteQueryOptions ran without a snapshots repository",
+        )
+      }
+      return repository.listItemHistory(roadmap, itemId, {
+        beforeRevision: pageParam,
+        signal,
+      })
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.status === "loaded"
+        ? (lastPage.page.nextBeforeRevision ?? undefined)
+        : undefined,
+    refetchInterval: false as const,
+    gcTime: 0,
   })
 }
 

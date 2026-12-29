@@ -80,8 +80,8 @@ export interface ItemFormProps {
 }
 
 /**
- * The item dialog's form (STY-044, STY-046): an item's title, description, expected
- * outcome, phase and placement (STY-025 S1–S4; STY-031 S3), its tags (STY-037),
+ * The item dialog's form (STY-044, STY-046): an item's title, placement, description,
+ * expected outcome and phase (STY-025 S1–S4; STY-031 S3), its tags (STY-037),
  * organisations (STY-034) and details (STY-039), the last three shut until asked for,
  * its text, tags and details held to the bounds the API's database sets (STY-155 S2).
  * Done keeps the values changed. Adding is the same form over an item with nothing in
@@ -116,6 +116,7 @@ export function ItemForm({
   // co-lead's placing the item since can't take the none option from the form's value.
   const placementField: EditFormField<"placement"> = {
     name: "placement",
+    fullWidth: true,
     label: t("roadmaps.edit.itemFields.placement"),
     multiline: false,
     // An item that is edited may stay unplaced; a new one is always placed (ADR-014).
@@ -275,8 +276,9 @@ export function ItemForm({
   return (
     <EditForm
       fields={[
-        ...text.fields,
-        placementField,
+        ...text.fields.flatMap((field) =>
+          field.name === "title" ? [field, placementField] : [field],
+        ),
         tagsField,
         organisationsField,
         detailsField,

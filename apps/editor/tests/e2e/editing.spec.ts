@@ -851,7 +851,11 @@ test.describe("the Organisations field opens on request (STY-038)", () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await openRoadmap(page, "producta", ITEM)
     const form = await openForm(page, ITEM)
-    await form.getByRole("combobox", { name: "Horizon or section" }).focus()
+    await page.keyboard.press("Tab")
+    await expect(
+      form.getByRole("combobox", { name: "Horizon or section" }),
+    ).toBeFocused()
+    await form.getByRole("textbox", { name: "Phase" }).focus()
     await page.keyboard.press("Tab")
     const change = form.getByRole("button", { name: "Change organisations" })
     await expect(change).toBeFocused()

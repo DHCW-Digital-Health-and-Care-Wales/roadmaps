@@ -3,12 +3,6 @@
   - form "Edit this item":
     - text: Title
     - textbox "Title": Longer-term idea
-    - text: Description
-    - textbox "Description": Direction we expect to take as we learn more.
-    - text: Expected outcome
-    - textbox "Expected outcome"
-    - text: Phase
-    - textbox "Phase"
     - text: Horizon or section
     - combobox "Horizon or section":
       - option "Recently delivered"
@@ -17,6 +11,12 @@
       - option "Later" [selected]
       - option "Delivered this year"
       - option "Not doing"
+    - text: Description
+    - textbox "Description": Direction we expect to take as we learn more.
+    - text: Expected outcome
+    - textbox "Expected outcome"
+    - text: Phase
+    - textbox "Phase"
     - paragraph: Tags
     - button "Close tags" [expanded]
     - group "Tags":

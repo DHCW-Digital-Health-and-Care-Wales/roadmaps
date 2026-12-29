@@ -4,12 +4,6 @@
     - text: Title
     - paragraph: "Error: Enter a title"
     - textbox "Title" [invalid]
-    - text: Description
-    - textbox "Description": What this work is. Keep it to a sentence or two.
-    - text: Expected outcome
-    - textbox "Expected outcome": What changes for users when it is done.
-    - text: Phase
-    - textbox "Phase": Beta
     - text: Horizon or section
     - combobox "Horizon or section":
       - option "Recently delivered"
@@ -18,6 +12,12 @@
       - option "Later"
       - option "Delivered this year"
       - option "Not doing"
+    - text: Description
+    - textbox "Description": What this work is. Keep it to a sentence or two.
+    - text: Expected outcome
+    - textbox "Expected outcome": What changes for users when it is done.
+    - text: Phase
+    - textbox "Phase": Beta
     - paragraph: Tags
     - list:
       - listitem: Service X

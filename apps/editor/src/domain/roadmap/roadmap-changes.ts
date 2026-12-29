@@ -64,9 +64,11 @@ export const ITEM_TEXT_FIELDS = [
 export type ItemTextField = (typeof ITEM_TEXT_FIELDS)[number]
 
 /**
- * Every item field a Product Lead may edit, in the form's order: its text, then its
- * placement, chosen by ID, `""` for none (ADR-014): the ID is the base a conflict is
- * found by, and an unplaced item's is none, whatever its horizon says. Then its tags,
+ * Every item field a Product Lead may edit, in the order used for publishing and
+ * conflicts. Only the form puts placement immediately after the title (STY-292).
+ * Here the text fields come first, then placement, chosen by ID, `""` for none
+ * (ADR-014). The ID is the base a conflict is found by. An unplaced item has none,
+ * whatever its horizon says. Then its tags,
  * the English ones in order as one value (`tagsValue`, STY-037), so a co-lead's
  * reordering is a conflict. Then its organisations, a set of IDs as one value
  * (`organisationIdsValue`), so a co-lead's reordering is no change and their other set
@@ -437,7 +439,7 @@ export interface RemovalConflict {
   /** The item as the publish read it. */
   current: RoadmapItem
   /**
-   * Each field the co-lead changed, in the form's order, with its value (`itemValue`)
+   * Each field the co-lead changed, in `EDITABLE_ITEM_FIELDS` order, with its value
    * as loaded beside as read. A field whose two values are the same changed in what
    * only `current` shows: its Welsh, an unplaced item's horizon as written, or an
    * organisation the list doesn't know.

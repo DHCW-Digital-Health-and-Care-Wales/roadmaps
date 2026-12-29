@@ -218,19 +218,19 @@ function conflictsOf(
     }
   })
   // In the order a spreadsheet's publish finds them: the roadmap's fields, then each
-  // item's, as the changes and the form order them, then removals and orders.
-  const formOrder = <T>(order: readonly T[], value: T) => order.indexOf(value)
+  // item's in EDITABLE_ITEM_FIELDS order, then removals and orders.
+  const fieldOrder = <T>(order: readonly T[], value: T) => order.indexOf(value)
   const conflicts: Conflict[] = [
     ...roadmap.toSorted(
       (a, b) =>
-        formOrder(EDITABLE_ROADMAP_FIELDS, a.field) -
-        formOrder(EDITABLE_ROADMAP_FIELDS, b.field),
+        fieldOrder(EDITABLE_ROADMAP_FIELDS, a.field) -
+        fieldOrder(EDITABLE_ROADMAP_FIELDS, b.field),
     ),
     ...items.toSorted(
       (a, b) =>
         changes.items.indexOf(a.item) - changes.items.indexOf(b.item) ||
-        formOrder(EDITABLE_ITEM_FIELDS, a.field) -
-          formOrder(EDITABLE_ITEM_FIELDS, b.field),
+        fieldOrder(EDITABLE_ITEM_FIELDS, a.field) -
+          fieldOrder(EDITABLE_ITEM_FIELDS, b.field),
     ),
     ...removals,
     ...orders,

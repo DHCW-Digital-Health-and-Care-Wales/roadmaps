@@ -87,12 +87,13 @@ test("a Product Lead adds an item in the item dialog, pending until published, t
 
   const dialog = await openAddItemDialog(page)
   await dialog.getByRole("textbox", { name: "Title" }).fill(CLINIC)
+  await page.keyboard.press("Tab")
+  const placement = dialog.getByRole("combobox", { name: "Horizon or section" })
+  await expect(placement).toBeFocused()
+  await placement.selectOption({ label: "Next" })
   await dialog
     .getByRole("textbox", { name: "Expected outcome" })
     .fill("Shorter journeys for patients.")
-  await dialog
-    .getByRole("combobox", { name: "Horizon or section" })
-    .selectOption({ label: "Next" })
   await dialog.getByRole("button", { name: "Add item", exact: true }).click()
 
   // Pending: tagged, counted, not written.

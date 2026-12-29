@@ -115,6 +115,9 @@ placements show their Welsh headings
 - **D4** (owner, round 1 Q5, Q6): a pending move shows in its new placement, tagged
   "Changed"; moving places an unplaced item, and nothing unplaces one → S1, S4.
 - **D5** (owner, round 1 Q11): placement is one field for conflicts → S8.
+- **D6** (owner, 2026-12-29, STY-292 D1 and D4): Horizon or section now follows
+  Title at the same width in Add and Edit. This supersedes the field position in
+  Departures.
 
 ## Starting point
 

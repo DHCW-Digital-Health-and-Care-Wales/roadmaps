@@ -1270,7 +1270,7 @@ export const en = {
       unpublished: "This roadmap is no longer published.",
       latest: "Review latest draft",
       earlier: "Open the reviewed draft as an earlier version",
-      already: "The draft you reviewed is already published.",
+      already: "The selected draft is already published.",
       original: "Original publication",
       newPublic: "A newer version is now published.",
       unreadable:

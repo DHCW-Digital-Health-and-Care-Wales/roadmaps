@@ -189,24 +189,28 @@ export function PublishVersionDialog({
     return { title, body, actionLabel }
   })()
 
+  const onOpenChange = (next: boolean) => {
+    if (!next) state.cancel()
+  }
+
+  // A status refresh may have removed the exact button that opened this dialog.
+  const restoreFocus = () => {
+    const { trigger } = state
+    return outcome.finalFocus(trigger?.isConnected ? trigger : returnTo())
+  }
+
   return (
     <Dialog
       open={open}
       disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next) state.cancel()
-      }}
+      onOpenChange={onOpenChange}
       onOpenChangeComplete={outcome.onOpenChangeComplete}
     >
       <DialogContent
         closeLabel={t("common.close")}
         closeDisabled={pending}
         initialFocus={cancelRef}
-        finalFocus={() =>
-          outcome.finalFocus(
-            state.trigger?.isConnected ? state.trigger : returnTo(),
-          )
-        }
+        finalFocus={restoreFocus}
       >
         <DialogHeader>
           <DialogTitle>{question}</DialogTitle>

@@ -10,6 +10,7 @@ import {
 import { AppError } from "@/lib/errors"
 import { withPublished, type Roadmap } from "@/domain/roadmap/roadmap"
 import { deferred } from "@/test/deferred"
+import { refreshHold } from "../testing/write-hold"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
@@ -141,7 +142,7 @@ describe("Review changes (STY-293)", () => {
     [
       "the candidate already published",
       listed(DRAFT_ID, DRAFT_ID),
-      /The draft you reviewed is already published/,
+      /The selected draft is already published/,
     ],
     [
       "lost permission",
@@ -372,6 +373,52 @@ describe("Review changes (STY-293)", () => {
     expect(main().queryByRole("button", publish)).toBeNull()
     await user.click(main().getByRole("button", { name: "Retry" }))
     expect((await main().findAllByRole("button", publish))[0]).toBeEnabled()
+  })
+  it("waits for the write hold to clear before announcing publication", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm } = await open()
+    await user.click(confirm)
+    await waitFor(() => {
+      expect(scratch.publishSnapshots).toHaveLength(1)
+    })
+    const roadmap = listed(DRAFT_ID, DRAFT_ID)
+    const read = vi
+      .spyOn(repository, "listRoadmaps")
+      .mockRejectedValue(new AppError("network"))
+    scratch.publishSnapshots[0]?.control.resolve({
+      status: "published",
+      roadmap,
+      replayed: false,
+    })
+    const hold = await screen.findByRole("alertdialog", {
+      name: "This roadmap was published",
+    })
+    expect(screen.queryByRole("button", { name: /Copy link/ })).toBeNull()
+    expect(
+      screen.queryByRole("link", { name: "Back to shared draft" }),
+    ).toBeNull()
+    expect(screen.queryByText(/already published/)).toBeNull()
+    read.mockResolvedValue([roadmap])
+    await refreshHold(user, hold)
+    expect(
+      await main().findByText(/Published the version saved on/),
+    ).toBeVisible()
+    expect(main().queryByText(/already published/)).toBeNull()
+  })
+  it("offers Refresh instead of a backwards link when a copied draft is newer than the cached list", async () => {
+    const user = userEvent.setup()
+    const { repository } = await renderPage({
+      roadmap: listed(OTHER, PUBLISHED_ID),
+    })
+    const refresh = await main().findByRole("button", { name: "Refresh" })
+    expect(
+      main().queryByRole("link", { name: "Review latest draft" }),
+    ).toBeNull()
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([ROADMAP])
+    await user.click(refresh)
+    expect(
+      await main().findByRole("region", { name: "Review changes" }),
+    ).toBeVisible()
   })
   it("requires a fresh comparison after a publication conflict", async () => {
     const { user, repository, scratch, open } = await review()

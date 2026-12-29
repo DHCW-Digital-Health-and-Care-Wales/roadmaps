@@ -1258,7 +1258,7 @@ export const cy = {
       unpublished: "Nid yw'r map trywydd hwn wedi'i gyhoeddi mwyach.",
       latest: "Adolygu'r drafft diweddaraf",
       earlier: "Agor y drafft a adolygwyd fel fersiwn gynharach",
-      already: "Mae'r drafft a adolygwyd gennych eisoes wedi'i gyhoeddi.",
+      already: "Mae'r drafft a ddewiswyd eisoes wedi'i gyhoeddi.",
       original: "Y cyhoeddiad gwreiddiol",
       newPublic: "Mae fersiwn fwy newydd wedi'i chyhoeddi.",
       unreadable:

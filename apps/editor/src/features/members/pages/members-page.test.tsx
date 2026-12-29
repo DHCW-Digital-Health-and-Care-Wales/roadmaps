@@ -10,7 +10,7 @@ import {
 import type { Member } from "@/domain/members/member"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
-import { TABLET_WIDTH } from "@/lib/use-media-query"
+import { TABLET_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
@@ -139,7 +139,7 @@ describe("MembersPage (STY-178)", () => {
 
   describe("to a member who may manage members", () => {
     it("adds each member's first email and how many more, a disabled account, the last sign-in's date and Manage (STY-113 D6, D12)", async () => {
-      matchMediaQueries(TABLET_WIDTH)
+      matchMediaQueries(TABLET_WIDTH, WIDE_DESKTOP_WIDTH)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
@@ -173,7 +173,8 @@ describe("MembersPage (STY-178)", () => {
       )
     })
 
-    it("adds them to the cards on a phone", async () => {
+    it("adds them to the cards, up to a wide desktop (DEF-083)", async () => {
+      matchMediaQueries(TABLET_WIDTH)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
@@ -187,6 +188,20 @@ describe("MembersPage (STY-178)", () => {
         "Carys Evans (you)Product leadcarys@example.testLast signed in 9 December 2026Manage Carys Evans",
         "Huw OwenAccount disabledViewerNot signed in yetManage Huw Owen",
       ])
+    })
+
+    it("keeps to the cards for longer in Welsh, whose tags are longer (DEF-083)", async () => {
+      matchMediaQueries(TABLET_WIDTH, WIDE_DESKTOP_WIDTH)
+      await renderMembers({
+        authState: apiConnected(MANAGER_SESSION),
+        answer: () => Promise.resolve(MANAGED),
+        language: "cy",
+      })
+
+      expect(
+        await main().findByRole("list", { name: "Aelodau" }),
+      ).toBeInTheDocument()
+      expect(main().queryByRole("table")).not.toBeInTheDocument()
     })
   })
 

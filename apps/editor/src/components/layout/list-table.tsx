@@ -13,12 +13,15 @@ export interface ListTableProps {
   children: ReactNode
 }
 
-/** A bordered table of a list's entries, a row each, from a tablet's width. */
+/**
+ * A bordered table of a list's entries, a row each, from a tablet's width. A tag in it
+ * keeps to one line, or its column would squeeze it to a letter's width (DEF-083).
+ */
 export function ListTable({ labelledBy, columns, children }: ListTableProps) {
   return (
     <table
       aria-labelledby={labelledBy}
-      className="w-full border-collapse border bg-card text-card-foreground"
+      className="w-full border-collapse border bg-card text-card-foreground **:data-[slot=badge]:whitespace-nowrap"
     >
       <thead>
         <tr>

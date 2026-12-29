@@ -1,10 +1,10 @@
 # DEF-083: Tags in the Members table wrap onto several lines and break mid-word
 
-- **Status**: In progress — `fix/members-tag-wrapping`
+- **Status**: Done
 - **Severity**: Low — every tag stays readable or guessable and nothing is lost, but the
   table looks broken, worst in Welsh
 - **Area**: Features/UI
-- **Epic**: [EPC-025-tenant-members-and-invitations](../EPC-025-tenant-members-and-invitations/README.md)
+- **Epic**: [EPC-025-tenant-members-and-invitations](../../EPC-025-tenant-members-and-invitations/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -77,3 +77,29 @@ the page does not scroll sideways
 
 - **D1** (owner, 2026-12-29, triage of a screenshot): fix — tags in the Members table
   should never wrap. Without E2E tests.
+
+## Delivery
+
+### Departures
+
+None. How S2 is met narrows where an Admin sees the table, which
+[STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
+D18 set from `md`: with tags whole, an Admin's table now shows from 1280px in English and
+1344px in Welsh, and the cards below that. Everyone else's table, without its last two
+columns, still shows from `md`.
+
+### Contract for dependents
+
+- A tag (`Badge`) in a `ListTable` keeps to one line, so a table that gains a tag or a
+  column needs its narrowest width checked in Welsh.
+- `MANAGED_TABLE_WIDTH` in `member-list.tsx` holds the two widths. A new column, or a
+  longer role or tag in either language, needs them measured again. At those widths, with
+  the longest dates and a 15px page scrollbar, the table needs 815px of 929px in English
+  and 965px of 993px in Welsh.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Lines per tag counted in Chromium at 1280px in English and 1344px in Welsh, one each, by a throwaway capture; no lasting test, as only a browser can see it (D1)                                    |
+| S2       | `members-page.test.tsx` (the cards up to a wide desktop, and for longer in Welsh); `apps/editor/tests/e2e/api/members.spec.ts` (the Welsh table fits, now at 1344px, as 1024px shows the cards now) |

@@ -11,8 +11,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Member, MemberManagement } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
+import { useLanguage } from "@/i18n"
 import { formatDateAndTime } from "@/i18n/format-date-time"
-import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
+import {
+  TABLET_WIDTH,
+  useMediaQuery,
+  WIDE_DESKTOP_WIDTH,
+} from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import type { AssignedRoadmaps } from "../assigned-roadmaps"
@@ -62,6 +67,15 @@ interface RoadmapsShown {
 /** A row or card's mark for a member who leads no roadmap yet (`1B1`). */
 const cueClasses = "border-l-4 border-l-status-info-border"
 
+/**
+ * Where the table of a member who may manage members, two columns wider than others', fits
+ * beside the navigation with every tag on one line (DEF-083). Welsh tags are longer.
+ */
+const MANAGED_TABLE_WIDTH = {
+  en: WIDE_DESKTOP_WIDTH,
+  cy: "(min-width: 84rem)",
+}
+
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
 type MemberRowsProps = Omit<
   MemberListProps,
@@ -73,9 +87,9 @@ type MemberRowsProps = Omit<
 /**
  * The tenant's members, as the API orders them, under a count of members by role
  * (STY-178): a table from a tablet's width, with the roadmaps each leads (STY-182), and a
- * last sign-in column for a member who may manage members, and stacked cards on a phone
- * (STY-113 D12, D18). Which members show all their roadmaps lasts while the list does,
- * across the two layouts; the page starts a new list for each tenant.
+ * last sign-in column for a member who may manage members, and stacked cards where it
+ * doesn't fit (STY-113 D12, D18). Which members show all their roadmaps lasts while the
+ * list does, across the two layouts; the page starts a new list for each tenant.
  */
 export function MemberList({
   members,
@@ -88,7 +102,10 @@ export function MemberList({
   assignedRoadmaps,
   cuesUnassigned = false,
 }: MemberListProps) {
-  const wide = useMediaQuery(TABLET_WIDTH)
+  const language = useLanguage()
+  const wide = useMediaQuery(
+    manages ? MANAGED_TABLE_WIDTH[language] : TABLET_WIDTH,
+  )
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const roadmaps: RoadmapsShown | undefined = assignedRoadmaps && {
     of: assignedRoadmaps,

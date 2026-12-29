@@ -26,7 +26,10 @@ import { fieldOn, type VersionSide, wordsOn } from "./version-side"
 
 const OTHER = { older: "newer", newer: "older" } as const
 
-/** Each version's colour, as on its sheet side by side. */
+/**
+ * Each version's colour, as along the top of its sheet side by side. The older has it all
+ * round, as nothing else says at a glance that a card is turned.
+ */
 const EDGE_CLASSES = {
   older: "border-snapshot-frame",
   newer: "border-t-primary",
@@ -55,13 +58,11 @@ export function TurningItemCard({
       change={entry}
       subject={{ kind: "item", id, title }}
       sides={sides}
-      title={(side, nameId) => (
-        <h3 id={nameId} className={CARD_TITLE_CLASSES}>
-          <MarkedWords
-            words={wordsOn(titles[side].words, side)}
-            written={titles[side].language}
-          />
-        </h3>
+      title={(side) => (
+        <MarkedWords
+          words={wordsOn(titles[side].words, side)}
+          written={titles[side].language}
+        />
       )}
       labels={(side) => (
         <ChangeLabels entry={entry} move={side === "older" ? "was" : "from"} />
@@ -84,11 +85,7 @@ export function TurningProductDetails({
       change={entry}
       subject={{ kind: "product" }}
       sides={["newer", "older"]}
-      title={(_side, nameId) => (
-        <h2 id={nameId} className={CARD_TITLE_CLASSES}>
-          {t("roadmaps.productDetails.title")}
-        </h2>
-      )}
+      title={() => t("roadmaps.productDetails.title")}
       labels={() => <EditedLabel />}
       fields={fieldsShown(entry.fields, useLanguage())}
     />
@@ -117,25 +114,27 @@ function TurningCard({
   change: VersionChange
   subject: HistorySubject
   sides: readonly [VersionSide, ...VersionSide[]]
-  title: (side: VersionSide, nameId: string | undefined) => ReactNode
+  title: (side: VersionSide) => ReactNode
   labels: (side: VersionSide) => ReactNode
   fields: readonly ComparedField[]
 }) {
   const { t } = useTranslation()
   const nameId = useId()
+  // An item is under its horizon's or section's own heading.
+  const Title = Element === "article" ? "h3" : "h2"
   const [first, second] = sides
   const isTurned = turned.isTurned(change)
   const up = isTurned && second ? second : first
-  /** Whether it was turned here, to be said: not where it is drawn already turned. */
-  const [toSay, setToSay] = useState(false)
+  /** A card drawn afresh, in another layout, says nothing until it is turned again. */
+  const [announces, setAnnounces] = useState(false)
   const { cardRef, turn, onCardClick } = useTurnOver(isTurned, () => {
     turned.turn(change)
-    setToSay(true)
+    setAnnounces(true)
   })
   const target = jump.targetProps(change)
   const faces = { of: sides, up }
   return (
-    // It stays still as the card in it turns: where the reader is is measured by it.
+    // It stays still as the card in it turns, since the reader's place is measured by it.
     <Element
       aria-labelledby={nameId}
       {...target}
@@ -149,25 +148,25 @@ function TurningCard({
           EDGE_CLASSES[up],
         )}
       >
-        <div className="-mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b px-4 py-2 text-body-xs">
-          <Faces {...faces}>
-            {(side) => (
-              <p>
-                <strong
-                  className={cn(
-                    "block",
-                    side === "older" && "text-snapshot-frame",
-                  )}
-                >
-                  {t(`roadmaps.comparison.sides.${side}`)}
-                </strong>
-                <span className="text-muted-foreground tabular-nums">
-                  {versions[side].savedDay}
-                </span>
-              </p>
-            )}
-          </Faces>
-          <div className="flex items-center gap-1.5">
+        <div className="-mx-4 flex items-start gap-1.5 border-b py-2 pr-2 pl-4 text-body-xs">
+          <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+            <Faces {...faces}>
+              {(side) => (
+                <p>
+                  <strong
+                    className={cn(
+                      "block",
+                      side === "older" && "text-snapshot-frame",
+                    )}
+                  >
+                    {t(`roadmaps.comparison.sides.${side}`)}
+                  </strong>
+                  <span className="text-muted-foreground tabular-nums">
+                    {versions[side].savedDay}
+                  </span>
+                </p>
+              )}
+            </Faces>
             {second ? (
               <Button
                 type="button"
@@ -195,17 +194,22 @@ function TurningCard({
                 </span>
               </Button>
             ) : (
-              <p className="text-muted-foreground">
+              <p className="py-1.5 text-muted-foreground">
                 {t("roadmaps.comparison.turning.onlyHere")}
               </p>
             )}
-            <div className="-mr-2">
-              <HistoryButton subject={subject} onOpen={onOpenHistory} />
-            </div>
           </div>
+          <HistoryButton subject={subject} onOpen={onOpenHistory} />
         </div>
         <Faces {...faces}>
-          {(side) => title(side, side === up ? nameId : undefined)}
+          {(side) => (
+            <Title
+              id={side === up ? nameId : undefined}
+              className={CARD_TITLE_CLASSES}
+            >
+              {title(side)}
+            </Title>
+          )}
         </Faces>
         <Faces {...faces}>
           {(side) => (
@@ -230,15 +234,17 @@ function TurningCard({
             </Faces>
           )}
         />
-        <p role="status" className="sr-only">
-          {toSay && (
-            <>
-              {t(`roadmaps.comparison.sides.${up}`)}
-              {PART_SEPARATOR}
-              {versions[up].savedDay}
-            </>
-          )}
-        </p>
+        {second && (
+          <p role="status" className="sr-only">
+            {announces && (
+              <>
+                {t(`roadmaps.comparison.sides.${up}`)}
+                {PART_SEPARATOR}
+                {versions[up].savedDay}
+              </>
+            )}
+          </p>
+        )}
       </div>
     </Element>
   )

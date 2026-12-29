@@ -238,6 +238,16 @@ describe("Before and after (STY-280)", () => {
       localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
     })
 
+    /** The words up on `part` of a card: both its sides are in it, one of them hidden. */
+    const wordsUp = (part: Element) => {
+      const copy = part.cloneNode(true) as Element
+      for (const away of copy.querySelectorAll("[aria-hidden=true]")) {
+        away.remove()
+      }
+      return copy.textContent
+    }
+    const article = (name: string) => main().getByRole("article", { name })
+
     const described = (words: string, cy = "") => ({ en: words, cy })
     const DESCRIBED = {
       published: loaded({
@@ -271,17 +281,11 @@ describe("Before and after (STY-280)", () => {
       const bookings = card(/Bookings/)
       const name = "Show older version of Bookings"
       const turn = bookings.getByRole("button", { name })
-      expect(bookings.getByText("Newer version")).toBeVisible()
-      const facing = () =>
-        bookings
-          .getAllByRole("definition")
-          .map((words) =>
-            Array.from(
-              words.querySelectorAll(":scope > div > [aria-hidden=false]"),
-              ({ textContent }) => textContent,
-            ).join(),
-          )
-      expect(facing()).toEqual([
+      const fields = () => bookings.getAllByRole("definition").map(wordsUp)
+      expect(wordsUp(article("Bookings"))).toMatch(
+        /^Newer version18 March 2027/,
+      )
+      expect(fields()).toEqual([
         "Book added: by phone end of change",
         "added: Archebu end of change",
       ])
@@ -289,7 +293,7 @@ describe("Before and after (STY-280)", () => {
       await user.click(turn)
       expect(turn).toHaveFocus()
       expect(turn).toHaveAccessibleName("Show newer version of Bookings")
-      expect(facing()).toEqual([
+      expect(fields()).toEqual([
         "Book removed: online end of change",
         "Not filled in",
       ])
@@ -303,12 +307,14 @@ describe("Before and after (STY-280)", () => {
       expect(turn).toHaveAccessibleName(name)
 
       const letters = card(/Letters/)
-      expect(letters.getByText("Older version")).toBeVisible()
-      expect(letters.getByText("Only in this version")).toBeVisible()
+      expect(wordsUp(article("Letters"))).toMatch(
+        /^Older version21 January 2027Only in this version/,
+      )
       expect(letters.queryByRole("button", { name: /^Show / })).toBeNull()
 
+      expect(wordsUp(article("Records"))).toContain("Moved from Next")
       await user.click(card(/Records/).getByRole("button", { name: /^Show/ }))
-      expect(card(/Records/).getByText("Was in Next")).toBeVisible()
+      expect(wordsUp(article("Records"))).toContain("Was in Next")
     })
 
     it("turns for a press anywhere on the card but a control, and not for a second click, which selects (S4, S5)", async () => {
@@ -323,20 +329,29 @@ describe("Before and after (STY-280)", () => {
       onTestFinished(() => {
         vi.useRealTimers()
       })
-      const press = (...details: number[]) => {
-        for (const detail of details) fireEvent.click(words, { detail })
+      const press = (detail: number) => {
+        fireEvent.click(words, { detail })
         act(() => {
           vi.runAllTimers()
         })
       }
-      press(1, 2)
+      // As far apart as a double click can be.
+      fireEvent.click(words, { detail: 1 })
+      act(() => {
+        vi.advanceTimersByTime(490)
+      })
+      press(2)
       expect(turn()).toHaveAccessibleName(/^Show older/)
       press(1)
       expect(turn()).toHaveAccessibleName(/^Show newer/)
+      // Words selected by a drag, even if let go at once.
       document.getSelection()?.selectAllChildren(words)
-      press(1)
-      expect(turn()).toHaveAccessibleName(/^Show newer/)
+      fireEvent.click(words, { detail: 1 })
       document.getSelection()?.removeAllRanges()
+      act(() => {
+        vi.runAllTimers()
+      })
+      expect(turn()).toHaveAccessibleName(/^Show newer/)
       vi.useRealTimers()
 
       await user.click(
@@ -366,7 +381,14 @@ describe("Before and after (STY-280)", () => {
           name: "Show older version of the product details",
         }),
       )
-      expect(details.getByText("Older version")).toBeVisible()
+      expect(
+        details.getByRole("button", {
+          name: "Show newer version of the product details",
+        }),
+      ).toHaveFocus()
+      expect(details.getAllByRole("definition").map(wordsUp)).toContain(
+        "Not filled in",
+      )
       expect(
         details.getByRole("button", { name: "History of the product details" }),
       ).toBeVisible()

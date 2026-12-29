@@ -27,7 +27,10 @@ interface BeforeAndAfterSection extends Pick<
   readonly movedAway: readonly ChangedItem[]
 }
 
-/** What **Before and after** shows, top to bottom (STY-280 S2, S3). */
+/**
+ * What **Before and after** shows side by side, top to bottom (STY-280 S2, S3). On cards
+ * that turn it shows **Marked up**'s page, with these panels.
+ */
 export interface BeforeAndAfterPage {
   /** The horizons and sections either version has an item in, in page order. */
   readonly sections: readonly BeforeAndAfterSection[]

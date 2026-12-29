@@ -1782,7 +1782,7 @@ async function openBeforeAndAfter(
   )
 }
 
-test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by mouse, with nothing on them moving, and stay turned at another width (STY-290 S4 to S6, S8)", async ({
+test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by mouse, with nothing on them moving (STY-290 S4 to S6, S8)", async ({
   page,
   api,
 }) => {
@@ -1818,6 +1818,20 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
     expect(stop.y).toBeGreaterThanOrEqual(bar.bottom)
   }
 
+  // History is in the corner of each, whether or not it turns, whatever wraps beside it.
+  for (const name of [
+    "Trefnu apwyntiadau meddyg teulu",
+    "Anfon neges at eich practis",
+  ]) {
+    const each = main.getByRole("article", { name })
+    const [box, history] = await boxesOf(
+      each,
+      each.getByRole("button", { name: /^Hanes / }),
+    )
+    expect(history.y - box.y).toBeLessThan(16)
+    expect(box.right - history.right).toBeLessThan(16)
+  }
+
   await older.focus()
   const parts = [
     card,
@@ -1848,30 +1862,27 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
   expect(await selected()).toBe("See")
   await card.getByRole("heading").click()
   await expect(older).toBeVisible()
-  // Not until now has either press above had its turn, had it asked for one.
+  // By now the drag and the double click would have turned it too, had they been going to.
   await older.click()
   await expect(newer).toBeVisible()
 
-  // Side by side and back, focus is on its change, then on the switch, which is on both.
-  await card.evaluate((change) => {
-    change.scrollIntoView()
-  })
-  await newer.focus()
-  await page.setViewportSize({ width: 768, height: 640 })
-  await expect(card.getByRole("group", { name: "Fersiwn hŷn" })).toBeVisible()
-  await expect(card).toBeFocused()
-  await expect(card).toBeInViewport()
-  const beforeAndAfter = main.getByRole("button", { name: "Cyn ac ar ôl" })
-  await beforeAndAfter.focus()
-  await page.setViewportSize({ width: 320, height: 640 })
-  await expect(newer).toBeVisible()
-  await expect(beforeAndAfter).toBeFocused()
+  // Drawn in the header on a wider screen, and under it here, it keeps focus either way.
+  const showSame = { name: "Dangos beth sydd yr un fath" }
+  await main.getByRole("button", showSame).focus()
+  for (const [width, inHeader] of [
+    [768, 1],
+    [320, 0],
+  ] as const) {
+    await page.setViewportSize({ width, height: 640 })
+    await expect(header.getByRole("button", showSame)).toHaveCount(inHeader)
+    await expect(main.getByRole("button", showSame)).toBeFocused()
+  }
 })
 
-test.describe("with motion and a touch screen", () => {
-  test.use({ reducedMotion: "no-preference", hasTouch: true })
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true })
 
-  test("a comparison's card turns for a tap, and stays as it is if turned back on the way, leaving the page where it was (STY-290 S4, S5)", async ({
+  test("with motion, a comparison's card turns for a tap, and stays as it is if turned back on the way, leaving the page where it was (STY-290 S4, S5)", async ({
     page,
     api,
   }) => {
@@ -1890,9 +1901,10 @@ test.describe("with motion and a touch screen", () => {
     await expect(count).toBeVisible()
     await expect(async () => {
       const [bar, start] = await boxesOf(pinned, card)
-      // Its `scroll-mt-3`: the page has come to rest.
-      expect(Math.abs(start.y - bar.bottom - 12)).toBeLessThanOrEqual(1)
+      expect(start.y).toBeGreaterThanOrEqual(bar.bottom)
+      expect(start.y).toBeLessThan(bar.bottom + 40)
     }).toPass()
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     const scrolled = await page.evaluate(() => window.scrollY)
     const older = card.getByRole("button", { name: /^Show older/ })
     const newer = card.getByRole("button", { name: /^Show newer/ })

@@ -75,8 +75,8 @@ Nothing the editor or the public site writes has changed.
 From the mock-up, not from a scenario; the analysis lists them under _What the stories
 changed_.
 
-- **The older side has a plum edge all round and no tint of its own**, as its sheet has side by
-  side. The mock-up tinted it too.
+- **The older side has a plum edge all round and no tint.** Side by side, a sheet says which
+  version a card is of; here the edge does, at a glance. The mock-up tinted the card too.
 - **A turned card stays turned** in another view or at another width, as an open panel stays
   open. The mock-up turned every card back when the view changed.
 
@@ -89,8 +89,8 @@ changed_.
   is invisible and hidden from a screen reader, and holds nothing the keyboard could reach.
 - **The card turns inside an element that stays still.** The reader's place is measured by that
   element, and a card seen edge-on has no width.
-- **A click waits 0.3 seconds before it turns a card**, since a double click selects a word. A tap
-  and the button don't wait.
+- **A click waits half a second before it turns a card**, the usual limit of a double click, which
+  selects a word. A tap and the button don't wait.
 - **Turned again before its other side shows, a card stays as it was.**
 - **Turning says the side now up** ("Older version, 21 January 2027") to a screen reader, as in
   the mock-up. A new name on the button in focus isn't always read out.
@@ -118,5 +118,5 @@ changed_.
 | --- | --- |
 | S4 | `page` (`shows each item once, turning to its older words and back`, `turns for a press anywhere on the card but a control`, `lists both orders at once`); `before-and-after.test.ts` (`turningItem`); `accessibility` (fields level on both sides, and a tap) |
 | S5 | `page` (focus, the button's name and what is said); `accessibility` (by keyboard, selecting by a drag or a double click, and turned back on the way; axe in both themes) |
-| S6 | `page` (`keeps a turned card and the switch's focus`, `keeps focus on a panel in another layout`); `accessibility` (320 px in Welsh, and STY-280's changes of width, which now go to these cards) |
+| S6 | `page` (`keeps a turned card and the switch's focus`, `keeps focus on a panel in another layout`); `accessibility` (320 px in Welsh, **Show what's the same** across 768 px, and STY-280's changes of width, which now go to these cards) |
 | S8 | `page` (**History** on both sides, and back to it after a change of layout); `accessibility` |

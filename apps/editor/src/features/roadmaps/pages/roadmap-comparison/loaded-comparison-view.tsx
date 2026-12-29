@@ -18,7 +18,7 @@ import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { beforeAndAfterPage } from "../../comparison/before-and-after"
-import { BeforeAndAfterComparison } from "../../comparison/before-and-after-comparison"
+import { SideBySideComparison } from "../../comparison/side-by-side-comparison"
 import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
@@ -180,7 +180,7 @@ export function LoadedComparisonView({
               {...shown}
             />
           ) : (
-            <BeforeAndAfterComparison
+            <SideBySideComparison
               page={beforeAndAfter}
               productDetails={markedUp.productDetails}
               {...shown}

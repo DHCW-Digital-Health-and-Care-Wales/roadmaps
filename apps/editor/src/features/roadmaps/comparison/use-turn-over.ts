@@ -8,10 +8,10 @@ const TO_EDGE = { duration: 140, easing: "ease-in", fill: "forwards" } as const
 const FROM_EDGE = { duration: 180, easing: "ease-out" } as const
 
 /**
- * How long a click waits for a second one, in milliseconds: a double click selects a word.
- * A tap doesn't wait, as no second one selects anything.
+ * How long a click waits for a second one, in milliseconds, as systems do by default: a
+ * double click selects a word. A tap doesn't wait, as no second one selects anything.
  */
-const SECOND_CLICK = 300
+const SECOND_CLICK = 500
 
 const at = (degrees: number) => ({
   transform: `perspective(60rem) rotateY(${String(degrees)}deg)`,
@@ -65,17 +65,21 @@ export function useTurnOver(turnedAway: boolean, swap: () => void) {
     onCardClick: ({ target, detail, nativeEvent }: MouseEvent) => {
       clearTimeout(secondClickRef.current)
       if (target instanceof Element && target.closest("button, a")) return
-      const turnUnlessSelecting = () => {
-        if (document.getSelection()?.isCollapsed !== false) turn()
-      }
+      if (isSelecting()) return
       if (
         nativeEvent instanceof PointerEvent &&
         nativeEvent.pointerType === "touch"
       ) {
-        turnUnlessSelecting()
+        turn()
       } else if (detail < 2) {
-        secondClickRef.current = setTimeout(turnUnlessSelecting, SECOND_CLICK)
+        secondClickRef.current = setTimeout(() => {
+          if (!isSelecting()) turn()
+        }, SECOND_CLICK)
       }
     },
   }
+}
+
+function isSelecting(): boolean {
+  return document.getSelection()?.isCollapsed === false
 }

@@ -33,6 +33,7 @@ import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
 import {
   createTestManagement,
@@ -127,6 +128,7 @@ async function renderMembers({
   language,
 }: RenderOptions = {}) {
   matchMediaQueries(TABLET_WIDTH)
+  giveRoom(48 * 16)
   const user = userEvent.setup()
   const session = createTestApiSession()
   const authState = apiConnected({
@@ -209,35 +211,28 @@ const saveButton = (panel: Panel) =>
   panel.getByRole("button", { name: "Save changes" })
 
 describe("the Members page's cue to assign (STY-169 D8)", () => {
-  it("tags a Product Lead leading nothing yet for a person who may assign roadmaps", async () => {
+  /** The words are plain for everyone (DEF-083 D2), so the row's bar alone is the cue. */
+  async function expectCue(cued: boolean) {
+    const row = await rowOf("Nia Williams")
+    await within(row).findByText("Not leading any roadmaps yet")
+    const name = within(row).getByRole("rowheader")
+    if (cued) expect(name).toHaveClass("border-l-4")
+    else expect(name).not.toHaveClass("border-l-4")
+  }
+
+  it("marks a Product Lead leading nothing yet for a person who may assign roadmaps", async () => {
     await renderMembers()
-
-    const row = await rowOf("Nia Williams")
-    await waitFor(() => {
-      expect(
-        within(row).getByText("Not leading any roadmaps yet"),
-      ).toHaveAttribute("data-slot", "badge")
-    })
+    await expectCue(true)
   })
 
-  it("keeps the words plain for a member who may not assign them", async () => {
+  it("marks nobody for a member who may not assign them", async () => {
     await renderMembers({ permissions: LEAD_PERMISSIONS })
-    const row = await rowOf("Nia Williams")
-    await waitFor(() => {
-      expect(
-        within(row).getByText("Not leading any roadmaps yet"),
-      ).not.toHaveAttribute("data-slot", "badge")
-    })
+    await expectCue(false)
   })
 
-  it("keeps the words plain in a tenant with no roadmaps", async () => {
+  it("marks nobody in a tenant with no roadmaps", async () => {
     await renderMembers({ roadmaps: [], assignments: [assignmentsOf([])] })
-    const row = await rowOf("Nia Williams")
-    await waitFor(() => {
-      expect(
-        within(row).getByText("Not leading any roadmaps yet"),
-      ).not.toHaveAttribute("data-slot", "badge")
-    })
+    await expectCue(false)
   })
 })
 

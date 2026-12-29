@@ -77,7 +77,8 @@ _Settled 2026-12-10; see [Outcome](#outcome) for the decision table. Rejected op
 below._
 
 - **Members directory (`1B`, `STY-113` + `STY-169`)**: 5-column desktop table (3 for
-  non-Admins; stacked phone cards; `Assigned roadmaps` added in `STY-169` with plain links
+  non-Admins; stacked phone cards, and for an Admin wherever the table's tags would wrap,
+  `DEF-083`; `Assigned roadmaps` added in `STY-169` with plain links
   and `"Show all N"` after 3; Admin-only `"Account disabled"` badge; no role chips);
   `Manage` opens a `512px` right panel (`SidePanel`, phone sheet)
   with pinned `Save changes` / `Cancel`, family-grouped filterable checklist (`>= 8`

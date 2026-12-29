@@ -35,3 +35,15 @@ export function useMeasure<Measured extends string | number | boolean>(
   }, [elementRef, content, measure])
   return measured
 }
+
+/**
+ * Whether `element` is at least `rem` wide, in the browser's own type size. The room a
+ * scrollbar takes counts, or a page near the limit that scrolls in one layout alone would
+ * switch back and forth.
+ */
+export function hasRoomFor(element: HTMLElement, rem: number): boolean {
+  const { documentElement } = document
+  const scrollbar = Math.max(0, window.innerWidth - documentElement.clientWidth)
+  const px = Number.parseFloat(getComputedStyle(documentElement).fontSize)
+  return element.clientWidth + scrollbar >= rem * (px || 16)
+}

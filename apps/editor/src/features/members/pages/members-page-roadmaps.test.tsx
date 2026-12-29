@@ -23,6 +23,7 @@ import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
 import {
   createTestManagement,
@@ -180,7 +181,7 @@ async function linksOf(name: string) {
 
 describe("MembersPage's assigned roadmaps (STY-182)", () => {
   it("shows an Admin a column of each member's roadmaps before Last sign-in, keeping Actions last", async () => {
-    matchMediaQueries(TABLET_WIDTH)
+    giveRoom(48 * 16)
     await renderMembers({ permissions: ADMIN })
 
     const headers = within(await table())

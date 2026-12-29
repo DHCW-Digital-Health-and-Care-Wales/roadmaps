@@ -81,6 +81,7 @@ There is no migration.
   a page of 100 takes 0.04 s, the newest or the oldest. So does the whole history of one whose
   1,000 saves nearly all changed **Last updated** alone. Either takes 0.4 s on tables PostgreSQL
   has not analysed yet.
+- [experiment:timely-startup-checks] 2026-12-29 STY-288/five-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | three had reported by then, and the other two were read at about three minutes, with fixes and focused tests run in between | none, every worker started | STY-288 Delivery
 
 ### Text saved in error
 

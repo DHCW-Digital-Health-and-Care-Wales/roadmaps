@@ -45,11 +45,15 @@ function example(
   claims: Example["claims"],
   scripted: Decisions,
 ): Example {
-  text = text.replaceAll(/(?:t3-thread|file):\/\/[^\s)]*/g, (link) =>
-    link.startsWith("file:") && /\/queue\.md\b/.test(link)
+  text = text.replaceAll(/(?:t3-thread|file):\/\/\S*/g, (link) => {
+    // Mask the entire URI, even paths containing parentheses. Keep only the known handoff filename.
+    const path = link.split(/[?#]/, 1)[0]
+    if (!path?.startsWith("file:")) return "[link]"
+    const file = path.split("/").at(-1)?.split(":")[0]
+    return file && /^queue\.md[^\p{L}\p{N}]*$/u.test(file)
       ? "[link]/queue.md"
-      : "[link]",
-  )
+      : "[link]"
+  })
   return { text, claims, scripted }
 }
 

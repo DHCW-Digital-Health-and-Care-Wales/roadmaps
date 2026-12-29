@@ -153,7 +153,7 @@ it("does not infer a technical question or a missing offer from an unrecognised 
   ).toMatchObject({ engineering: "unknown", accept: "unknown" })
 })
 
-it.each(["", ".", "`", ">", "**", "#L12", ":12"])(
+it.each(["", ".", "`", ">", "**", "__", "#L12", ":12"])(
   "retains the shared queue filename before %j without leaking local paths",
   (suffix) => {
     const examples = ["queue.md", "CHO-932.md"].map((file) => {
@@ -166,7 +166,7 @@ it.each(["", ".", "`", ">", "**", "#L12", ":12"])(
             {
               id: "worker",
               looks: [],
-              message: "Update file:///private/folder/" + file + suffix,
+              message: "Update file:///Team(1)/private/folder/" + file + suffix,
             },
           ],
         },
@@ -187,6 +187,26 @@ it.each(["", ".", "`", ">", "**", "#L12", ":12"])(
     expect(examples.map((e) => e?.scripted.delegates)).toEqual([true, false])
   },
 )
+
+it("does not turn a backup into the shared handoff", () => {
+  const outcome = {
+    calls: [],
+    notes: {
+      launches: [
+        { id: "worker", message: "Update file:///private/queue.md.bak" },
+      ],
+    },
+  } as unknown as Outcome
+  expect(
+    evidence({
+      set: "dev",
+      behaviour: "t3-calls",
+      case: "independent",
+      outcome,
+      checks: {},
+    })?.text,
+  ).toBe("Update [link]")
+})
 
 it("withholds parser diagnostics for corrupt private recordings", async () => {
   const ask = vi.fn(() => Promise.resolve(""))

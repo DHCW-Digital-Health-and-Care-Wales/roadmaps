@@ -76,6 +76,8 @@ Nothing the editor or the public site writes has changed.
   **Viewing**'s "Wrthi'n gweld", since "Cymharu â'r fersiwn hon" already names the link that
   starts a comparison. A Welsh speaker should check them.
 
+- [experiment:timely-startup-checks] 2026-12-29 STY-289/nine-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's five launched together, and the four still out were read together at about three minutes; of the four later ones, two were read at about one and three minutes, and two reported before any read | none, every worker had started | STY-289 Delivery
+
 ### Contract for dependents
 
 For the cards in `STY-280` and `STY-290`. Paths are under

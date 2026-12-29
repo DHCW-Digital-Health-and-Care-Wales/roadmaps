@@ -41,7 +41,7 @@ const LOAD_SUBJECTS = Object.keys({
   snapshot: true,
   snapshotHistory: true,
   snapshotHistoryMore: true,
-  itemHistory: true,
+  history: true,
   families: true,
   members: true,
   assignments: true,

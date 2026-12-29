@@ -138,6 +138,7 @@ function makeSnapshotsRepo(
     getSnapshot: (_roadmap, snapshotId) => handler(snapshotId),
     listSnapshots: (_roadmap, options) => listHandler(options),
     listItemHistory: () => Promise.resolve({ status: "not-found" }),
+    listProductDetailsHistory: () => Promise.resolve({ status: "not-found" }),
   }
 }
 

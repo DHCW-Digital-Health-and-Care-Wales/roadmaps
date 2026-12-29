@@ -1,5 +1,6 @@
 import {
   zItemHistoryResponse,
+  zProductDetailsHistoryResponse,
   zRoadmapSnapshotDetailResponse,
   zRoadmapSnapshotsResponse,
   type RoadmapItemResponse,
@@ -330,6 +331,24 @@ function draftChange(
   }
 }
 
+/** The saves in a history that `changeIn` gives a change for, a page at a time. */
+function historyPage(
+  rows: readonly SnapshotRow[],
+  changeIn: (row: SnapshotRow) => object | null,
+  { limit, beforeRevision }: SnapshotsQuery,
+) {
+  const { items, nextBeforeRevision } = paginateSnapshots(
+    rows.flatMap((snapshot) => {
+      const change = changeIn(snapshot)
+      return change ? [{ snapshot, change }] : []
+    }),
+    ({ snapshot }) => snapshot.revision,
+    limit,
+    beforeRevision,
+  )
+  return { saves: items, nextBeforeRevision }
+}
+
 const NOTHING_CHANGED = {
   placement: null,
   texts: [],
@@ -347,7 +366,7 @@ export function readItemHistory(
   extraSnapshots: number,
   roadmapId: string,
   itemId: string,
-  { limit, beforeRevision }: SnapshotsQuery,
+  query: SnapshotsQuery,
 ): unknown {
   const roadmap = roadmaps.find(({ id }) => id === roadmapId)
   const item = NHS_WALES_APP_ITEMS.find(({ id }) => id === itemId)
@@ -386,16 +405,83 @@ export function readItemHistory(
           ],
         }
   }
-  const { items, nextBeforeRevision } = paginateSnapshots(
-    rows.flatMap((snapshot) => {
-      const change = changeIn(snapshot)
-      return change ? [{ snapshot, change }] : []
-    }),
-    ({ snapshot }) => snapshot.revision,
-    limit,
-    beforeRevision,
+  return zItemHistoryResponse.parse(historyPage(rows, changeIn, query))
+}
+
+/** What the vision was before the shared draft changed it. */
+const PUBLISHED_VISION = {
+  en: "Everyone in Wales can manage their health.",
+  cy: "Gall pawb yng Nghymru reoli eu hiechyd.",
+}
+
+/**
+ * Product details history stub (`GET …/product-details/history`, STY-288, STY-289): the
+ * draft's new vision, nothing in the published version, a family and product lead before
+ * that, then a status in each of the `extraSnapshots` to the one that created the roadmap.
+ */
+export function readProductDetailsHistory(
+  roadmaps: readonly RoadmapResponse[],
+  extraSnapshots: number,
+  roadmapId: string,
+  query: SnapshotsQuery,
+): unknown {
+  const roadmap = roadmaps.find(({ id }) => id === roadmapId)
+  if (roadmap?.id !== NHS_WALES_APP) return null
+  const { title, family, category, statusLabel, productLead } = roadmap
+  const { vision, serviceDescription } = roadmap
+  const rows = snapshotRowsFor(roadmap, extraSnapshots)
+  const nothing = { texts: [], family: null, category: null, productLead: null }
+  const changeIn = (row: SnapshotRow): object | null => {
+    if (row === rows.at(-1)) {
+      return {
+        kind: "created",
+        details: {
+          ...{ title, category, statusLabel, serviceDescription },
+          ...{ family: null, productLead: null, vision: PUBLISHED_VISION },
+        },
+      }
+    }
+    switch (row.id) {
+      case NHS_WALES_APP_DRAFT_SNAPSHOT:
+        return {
+          kind: "edited",
+          ...nothing,
+          texts: (["en", "cy"] as const).map((language) => ({
+            field: "vision",
+            language,
+            hadWelsh: true,
+            before: PUBLISHED_VISION[language],
+            after: vision?.[language] ?? null,
+          })),
+        }
+      case NHS_WALES_APP_PUBLISHED_SNAPSHOT:
+        return null
+      case NHS_WALES_APP_EARLIER_SNAPSHOT:
+        return {
+          kind: "edited",
+          ...nothing,
+          family: { before: null, after: family },
+          productLead: { before: GARETH.displayName, after: productLead },
+        }
+      default:
+        return {
+          kind: "edited",
+          ...nothing,
+          texts: [
+            {
+              field: "statusLabel",
+              language: "en",
+              hadWelsh: true,
+              before: `Trial ${String(row.revision - 1)}`,
+              after: `Trial ${String(row.revision)}`,
+            },
+          ],
+        }
+    }
+  }
+  return zProductDetailsHistoryResponse.parse(
+    historyPage(rows, changeIn, query),
   )
-  return zItemHistoryResponse.parse({ saves: items, nextBeforeRevision })
 }
 
 /**
@@ -440,12 +526,7 @@ export function readRoadmapSnapshotDetail(
         snapshotId === NHS_WALES_APP_EARLIER_SNAPSHOT
           ? "2026-11-18"
           : roadmap.lastUpdated,
-      vision: beforeDraft
-        ? {
-            en: "Everyone in Wales can manage their health.",
-            cy: "Gall pawb yng Nghymru reoli eu hiechyd.",
-          }
-        : roadmap.vision,
+      vision: beforeDraft ? PUBLISHED_VISION : roadmap.vision,
       serviceDescription: roadmap.serviceDescription,
       family: roadmap.family,
       category: roadmap.category,

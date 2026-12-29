@@ -5,18 +5,19 @@ import { Button } from "@/components/ui/button"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { ContentText } from "../components/content-text"
-import type { HistoryItem, OpenItemHistory } from "./use-item-history-panel"
+import type { HistorySubject, OpenHistory } from "./use-history-panel"
 
 /**
- * **History** on an item's card or row: in words, or on a phone the icon alone. A screen
- * reader hears its item too, on either (STY-282 S1, S7).
+ * **History** of an item, on its card or row, or of the product details: in words, or on a
+ * phone the icon alone. A screen reader hears what it is of too, on either (STY-282 S1, S7,
+ * STY-289 S8).
  */
-export function ItemHistoryButton({
-  item,
+export function HistoryButton({
+  subject,
   onOpen,
 }: {
-  item: HistoryItem
-  onOpen: OpenItemHistory
+  subject: HistorySubject
+  onOpen: OpenHistory
 }) {
   const { t } = useTranslation()
   const wide = useMediaQuery(TABLET_WIDTH)
@@ -27,7 +28,7 @@ export function ItemHistoryButton({
       size={wide ? "sm" : "icon-sm"}
       aria-haspopup="dialog"
       onClick={(event) => {
-        onOpen(item, event.currentTarget)
+        onOpen(subject, event.currentTarget)
       }}
     >
       <HistoryIcon
@@ -38,10 +39,14 @@ export function ItemHistoryButton({
         {t("roadmaps.snapshots.history.trigger")}
       </span>{" "}
       <span className="sr-only">
-        <Trans
-          i18nKey="roadmaps.itemHistory.of"
-          components={{ item: <ContentText value={item.title} /> }}
-        />
+        {subject.kind === "item" ? (
+          <Trans
+            i18nKey="roadmaps.history.of.item"
+            components={{ item: <ContentText value={subject.title} /> }}
+          />
+        ) : (
+          t("roadmaps.history.of.product")
+        )}
       </span>
     </Button>
   )

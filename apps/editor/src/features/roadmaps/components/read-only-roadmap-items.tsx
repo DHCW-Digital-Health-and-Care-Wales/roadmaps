@@ -10,8 +10,8 @@ import {
   type RoadmapItemGroups,
 } from "../group-roadmap-items"
 import type { ItemsView } from "../hooks/use-items-view"
-import { ItemHistoryButton } from "../item-history/item-history-button"
-import type { OpenItemHistory } from "../item-history/use-item-history-panel"
+import { HistoryButton } from "../history/history-button"
+import type { OpenHistory } from "../history/use-history-panel"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import { CardGrid } from "./card-grid"
 import { CompactItemRow } from "./compact-item-row"
@@ -29,7 +29,7 @@ export interface ReadOnlyRoadmapItemsProps {
   emptyTitle: string
   emptyDescription: string
   viewSwitch?: ReactElement | undefined
-  onOpenItemHistory: OpenItemHistory
+  onOpenHistory: OpenHistory
 }
 
 function ReadOnlyItemList({
@@ -37,17 +37,20 @@ function ReadOnlyItemList({
   organisations,
   view,
   labelledBy,
-  onOpenItemHistory,
+  onOpenHistory,
 }: {
   placed: readonly Positioned<PageItem>[]
   organisations: readonly Organisation[]
   view: ItemsView
   labelledBy: string
-  onOpenItemHistory: OpenItemHistory
+  onOpenHistory: OpenHistory
 }) {
   const historyOf = ({ shown: { id, title } }: PageItem) =>
     id === null ? undefined : (
-      <ItemHistoryButton item={{ id, title }} onOpen={onOpenItemHistory} />
+      <HistoryButton
+        subject={{ kind: "item", id, title }}
+        onOpen={onOpenHistory}
+      />
     )
   if (view === "compact") {
     return (
@@ -90,7 +93,7 @@ export function ReadOnlyRoadmapItems({
   emptyTitle,
   emptyDescription,
   viewSwitch,
-  onOpenItemHistory,
+  onOpenHistory,
 }: ReadOnlyRoadmapItemsProps) {
   const { t } = useTranslation()
   const { unplaced, placements } = groups
@@ -112,7 +115,7 @@ export function ReadOnlyRoadmapItems({
             organisations={organisations}
             view={view}
             labelledBy={unplacedId}
-            onOpenItemHistory={onOpenItemHistory}
+            onOpenHistory={onOpenHistory}
           />
         </UnplacedItemsSection>
       )}
@@ -143,7 +146,7 @@ export function ReadOnlyRoadmapItems({
                 organisations={organisations}
                 view={view}
                 labelledBy={id}
-                onOpenItemHistory={onOpenItemHistory}
+                onOpenHistory={onOpenHistory}
               />
             )}
           </div>

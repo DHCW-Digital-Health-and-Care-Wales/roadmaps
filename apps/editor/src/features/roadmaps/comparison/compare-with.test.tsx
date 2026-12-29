@@ -124,6 +124,7 @@ async function renderPage(
       },
       listSnapshots,
       listItemHistory: () => Promise.resolve({ status: "not-found" }),
+      listProductDetailsHistory: () => Promise.resolve({ status: "not-found" }),
     }),
   })
   return {

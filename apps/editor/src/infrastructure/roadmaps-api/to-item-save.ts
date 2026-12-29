@@ -4,14 +4,17 @@ import {
   comparedItemFields,
   editedItemFields,
 } from "@/domain/roadmap/compared-fields"
-import type { ItemSave, ItemSaveChange } from "@/domain/roadmap/item-history"
+import type { ItemSaveChange, Save } from "@/domain/roadmap/save-history"
 
 import { toOrganisation } from "./to-organisation"
 import { toRoadmapItem, toRoadmapTag } from "./to-roadmap-item"
 import { toSnapshotMetadata } from "./to-snapshot-metadata"
 
 /** A save of an item's history as the domain's, what it changed marked (STY-282 S2). */
-export function toItemSave({ snapshot, change }: ItemSaveResponse): ItemSave {
+export function toItemSave({
+  snapshot,
+  change,
+}: ItemSaveResponse): Save<ItemSaveChange> {
   return { snapshot: toSnapshotMetadata(snapshot), change: toChange(change) }
 }
 

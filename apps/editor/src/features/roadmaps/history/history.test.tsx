@@ -8,15 +8,22 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import {
   comparedItemFields,
+  comparedProductFields,
   editedItemFields,
+  editedProductFields,
 } from "@/domain/roadmap/compared-fields"
-import type { ItemSave } from "@/domain/roadmap/item-history"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import type {
-  ListItemHistoryOptions,
-  ListItemHistoryOutcome,
+  ListHistoryOptions,
+  ListHistoryOutcome,
 } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type {
+  ItemSaveChange,
+  ProductSaveChange,
+  Save,
+  SaveChange,
+} from "@/domain/roadmap/save-history"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
@@ -65,7 +72,7 @@ const NOTHING = { removed: [], added: [] }
 const retitled = (
   revision: number,
   overrides: Partial<RoadmapSnapshotDetail> = {},
-): ItemSave => ({
+): Save<ItemSaveChange> => ({
   snapshot: version(revision, overrides),
   change: {
     kind: "edited",
@@ -86,7 +93,7 @@ const retitled = (
   },
 })
 
-const added = (revision: number, item: RoadmapItem): ItemSave => ({
+const added = (revision: number, item: RoadmapItem): Save<ItemSaveChange> => ({
   snapshot: version(revision),
   change: {
     kind: "added",
@@ -95,31 +102,45 @@ const added = (revision: number, item: RoadmapItem): ItemSave => ({
   },
 })
 
-const page = (
-  saves: readonly ItemSave[],
+const page = <Change extends SaveChange>(
+  saves: readonly Save<Change>[],
   nextBeforeRevision: number | null = null,
-): ListItemHistoryOutcome => ({
+): ListHistoryOutcome<Change> => ({
   status: "loaded",
   page: { saves, nextBeforeRevision },
 })
 
 type History = (
   itemId: string,
-  options?: ListItemHistoryOptions,
-) => Promise<ListItemHistoryOutcome>
+  options?: ListHistoryOptions,
+) => Promise<ListHistoryOutcome<ItemSaveChange>>
+
+type ProductHistory = (
+  options?: ListHistoryOptions,
+) => Promise<ListHistoryOutcome<ProductSaveChange>>
 
 async function openVersion({
   history = () => Promise.resolve(page([retitled(VIEWING)])),
+  productHistory = () => Promise.resolve({ status: "not-found" }),
+  versions = {},
   language = "en",
   path = `${PATH}/snapshots/${snapshotId(VIEWING)}`,
-}: { history?: History; language?: Language; path?: string } = {}) {
+}: {
+  history?: History
+  productHistory?: ProductHistory
+  /** What sets a version apart from the others, by its revision. */
+  versions?: Record<number, Partial<RoadmapSnapshotDetail>>
+  language?: Language
+  path?: string
+} = {}) {
   const listItemHistory = vi.fn(history)
-  const getSnapshot = vi.fn((_roadmap: unknown, id: string) =>
-    Promise.resolve({
+  const getSnapshot = vi.fn((_roadmap: unknown, id: string) => {
+    const revision = Number(id.slice(-12))
+    return Promise.resolve({
       status: "loaded" as const,
-      snapshot: version(Number(id.slice(-12))),
-    }),
-  )
+      snapshot: version(revision, versions[revision]),
+    })
+  })
   const rendered = await renderWithProviders({
     path,
     authMode: "api",
@@ -136,6 +157,7 @@ async function openVersion({
         }),
       listItemHistory: (_roadmap, itemId, options) =>
         listItemHistory(itemId, options),
+      listProductDetailsHistory: (_roadmap, options) => productHistory(options),
     }),
   })
   return { ...rendered, listItemHistory, getSnapshot }
@@ -144,20 +166,22 @@ async function openVersion({
 const historyButton = (name = "History of Appointment reminders") =>
   within(screen.getByRole("main")).findByRole("button", { name })
 
-/** Opens an item's history, once its heading has focus. */
-async function openHistory(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await historyButton())
-  const panel = await screen.findByRole("dialog", { name: "Item history" })
-  await expectOpeningFocus(() =>
-    within(panel).getByRole("heading", { name: "Item history" }),
-  )
+/** Opens the history a button names, once the heading of its panel has focus. */
+async function openHistory(
+  user: ReturnType<typeof userEvent.setup>,
+  button?: string,
+  name = "Item history",
+) {
+  await user.click(await historyButton(button))
+  const panel = await screen.findByRole("dialog", { name })
+  await expectOpeningFocus(() => within(panel).getByRole("heading", { name }))
   return within(panel)
 }
 
 type Panel = Awaited<ReturnType<typeof openHistory>>
 
-const entries = async (panel: Panel) =>
-  within(await panel.findByRole("list", { name: "Saved versions" }))
+const entries = async (panel: Panel, list = "Saved versions") =>
+  within(await panel.findByRole("list", { name: list }))
     .getAllByRole("listitem")
     .filter(({ dataset }) => dataset.slot?.startsWith("snapshot-row"))
 
@@ -187,7 +211,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("says who, when, why and what of each save, in a comparison's words (S2)", async () => {
     const user = userEvent.setup()
-    const moved: ItemSave = {
+    const moved: Save<ItemSaveChange> = {
       snapshot: version(5),
       change: {
         kind: "edited",
@@ -195,7 +219,7 @@ describe("Item history on a saved version (STY-282)", () => {
         fields: [],
       },
     }
-    const removed: ItemSave = {
+    const removed: Save<ItemSaveChange> = {
       snapshot: version(3),
       change: { kind: "removed", placement: "later" },
     }
@@ -546,5 +570,269 @@ describe("Item history on a saved version (STY-282)", () => {
       await main.findByRole("heading", { name: "Appointment reminders" }),
     ).toBeInTheDocument()
     expect(main.queryByRole("button", { name: /^History of/ })).toBeNull()
+  })
+})
+
+const COMPARING_FROM = 3
+const COMPARISON = `${PATH}/compare/${snapshotId(VIEWING)}/${snapshotId(COMPARING_FROM)}`
+
+const LETTERS = createTestRoadmapItem("Clinic letters", {
+  id: "019b0000-0000-7000-8000-000000002003",
+  placement: "now",
+})
+
+/** Letters removed, reminders moved here from Next, and booking left alone. */
+const COMPARED = {
+  [COMPARING_FROM]: {
+    items: [{ ...REMINDERS, placement: "next" as const }, LETTERS, BOOKING],
+  },
+  [VIEWING]: { items: [REMINDERS, BOOKING] },
+}
+
+const removed = (revision: number): Save<ItemSaveChange> => ({
+  snapshot: version(revision),
+  change: { kind: "removed", placement: "now" },
+})
+
+describe("Item history in a comparison (STY-289)", () => {
+  it("opens from a changed, a removed and an unchanged item's card, and gives focus back (S1)", async () => {
+    const user = userEvent.setup()
+    const { listItemHistory } = await openVersion({
+      path: COMPARISON,
+      versions: COMPARED,
+    })
+    await user.click(
+      await screen.findByRole("button", { name: "Show what's the same" }),
+    )
+
+    for (const { id, title } of [REMINDERS, LETTERS, BOOKING]) {
+      const button = `History of ${title.en}`
+      const panel = await openHistory(user, button)
+      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(title.en)
+      await entries(panel)
+      expect(listItemHistory).toHaveBeenLastCalledWith(id, expect.anything())
+      await user.click(panel.getByRole("button", { name: "Done" }))
+      expect(screen.queryByRole("dialog")).toBeNull()
+      await waitFor(async () => {
+        expect(await historyButton(button)).toHaveFocus()
+      })
+    }
+  })
+
+  it("strikes a removed item's words, and not its History", async () => {
+    await openVersion({ path: COMPARISON, versions: COMPARED })
+    const button = await historyButton("History of Clinic letters")
+    expect(screen.getByRole("heading", { name: "Clinic letters" })).toHaveClass(
+      "line-through",
+    )
+    expect(button.closest(".line-through")).toBeNull()
+  })
+
+  it("marks both versions, each once the saves around it load, and opens either (S3)", async () => {
+    const user = userEvent.setup()
+    const { router } = await openVersion({
+      path: COMPARISON,
+      versions: COMPARED,
+      history: (_itemId, options) =>
+        Promise.resolve(
+          options?.beforeRevision === undefined
+            ? page([removed(5)], 5)
+            : page([added(2, LETTERS)]),
+        ),
+    })
+
+    // The newer version doesn't hold the item, and neither save is one of the two.
+    const panel = await openHistory(user, "History of Clinic letters")
+    const texts = async () =>
+      (await entries(panel)).map(({ textContent }) => textContent)
+    expect(await texts()).toEqual([
+      expect.stringMatching(/^7 November.*Comparing toNo change to this item/),
+      expect.stringMatching(/^5 November.*Removed, was in Now/),
+    ])
+
+    await user.click(await loadOlder(panel))
+    await waitFor(async () => {
+      expect(await texts()).toEqual([
+        expect.stringMatching(/^7 November.*Comparing to/),
+        expect.stringMatching(/^5 November(?!.*Comparing)/),
+        expect.stringMatching(
+          /^3 November.*Comparing fromNo change to this item/,
+        ),
+        expect.stringMatching(/^2 November.*Added to Next/),
+      ])
+    })
+    expect(panel.getByRole("link", { name: /^3 November/ })).toHaveFocus()
+
+    await user.click(panel.getByRole("link", { name: /^7 November/ }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(
+        `${PATH}/snapshots/${snapshotId(VIEWING)}`,
+      )
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
+  })
+
+  it.each([
+    { after: "signing out", state: { status: "ready" as const } },
+    {
+      after: "someone else signing in",
+      state: apiConnected(
+        createTestApiSession({
+          personId: "019b0000-0000-7000-8000-00000000000b",
+        }),
+      ),
+    },
+  ])("goes with its item after $after", async ({ state }) => {
+    const user = userEvent.setup()
+    const { authClient } = await openVersion({
+      path: COMPARISON,
+      versions: COMPARED,
+    })
+    await openHistory(user)
+
+    act(() => {
+      authClient.setState(state)
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Item history" })).toBeNull()
+    })
+  })
+})
+
+const DETAILS = version(1).roadmap
+
+const created = (revision: number): Save<ProductSaveChange> => ({
+  snapshot: version(revision),
+  change: { kind: "created", fields: comparedProductFields(DETAILS, DETAILS) },
+})
+
+const envisioned = (revision: number): Save<ProductSaveChange> => ({
+  snapshot: version(revision, { note: "Agreed at the board" }),
+  change: {
+    kind: "edited",
+    fields: editedProductFields({
+      texts: [
+        {
+          field: "vision",
+          language: "en",
+          hadWelsh: true,
+          before: "Book online",
+          after: "Book anywhere",
+        },
+      ],
+      family: null,
+      category: null,
+      productLead: { before: "Rhys Pritchard", after: "Carys Evans" },
+    }),
+  },
+})
+
+const PRODUCT_BUTTON = "History of the product details"
+const PRODUCT_TITLE = "Product details history"
+
+describe("Product details history (STY-289 S8)", () => {
+  it.each([
+    { where: "their card where they differ", vision: "Book online" },
+    { where: "their panel where they don't", vision: "Book anywhere" },
+  ])("opens on a comparison from $where", async ({ vision }) => {
+    const user = userEvent.setup()
+    const withVision = (en: string) => ({
+      roadmap: { ...DETAILS, vision: { en, cy: "" } },
+    })
+    await openVersion({
+      path: COMPARISON,
+      versions: {
+        [COMPARING_FROM]: withVision(vision),
+        [VIEWING]: { ...withVision("Book anywhere"), items: [BOOKING] },
+      },
+      productHistory: () => Promise.resolve(page([envisioned(5), created(1)])),
+    })
+    await user.click(
+      await screen.findByRole("button", { name: "Show what's the same" }),
+    )
+
+    const panel = await openHistory(user, PRODUCT_BUTTON, PRODUCT_TITLE)
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "NHS Wales App",
+    )
+    const [to, edited, from, creation] = await entries(panel)
+    expect(to).toHaveTextContent(
+      /Comparing toNo change to the product details\.$/,
+    )
+    expect(edited).toHaveTextContent("Agreed at the board")
+    expect(edited).toHaveTextContent("Edited")
+    expect(edited?.querySelector("ins")).toHaveTextContent("Carys Evans")
+    expect(edited).not.toHaveTextContent("Comparing")
+    expect(from).toHaveTextContent("Comparing from")
+    expect(creation).toHaveTextContent("Roadmap created")
+    expect(creation).toHaveTextContent("Product nameNHS Wales App")
+    expect(creation?.querySelector("ins, del")).toBeNull()
+    expect(panel.queryByText(/Last updated/)).toBeNull()
+
+    await user.click(panel.getByRole("button", { name: "Done" }))
+    await waitFor(async () => {
+      expect(await historyButton(PRODUCT_BUTTON)).toHaveFocus()
+    })
+  })
+
+  it("opens at the foot of a saved version's Product details, that version marked, and loads older saves", async () => {
+    const user = userEvent.setup()
+    const productHistory = vi.fn<ProductHistory>((options) =>
+      Promise.resolve(
+        options?.beforeRevision === undefined
+          ? page([envisioned(VIEWING)], VIEWING)
+          : page([created(1)]),
+      ),
+    )
+    await openVersion({ productHistory })
+    await historyButton()
+    expect(screen.queryByRole("button", { name: PRODUCT_BUTTON })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Product details" }))
+
+    const panel = await openHistory(user, PRODUCT_BUTTON, PRODUCT_TITLE)
+    const [viewing] = await entries(panel)
+    expect(viewing).toHaveTextContent("Viewing")
+    expect(viewing).toHaveTextContent("Edited")
+    expect(panel.queryByRole("link")).toBeNull()
+
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByRole("link", { name: /^1 November 2026/ }),
+    ).toHaveFocus()
+    expect(
+      productHistory.mock.calls.map(([options]) => options?.beforeRevision),
+    ).toEqual([undefined, VIEWING])
+
+    await user.click(panel.getByRole("button", { name: "Done" }))
+    await waitFor(async () => {
+      expect(await historyButton(PRODUCT_BUTTON)).toHaveFocus()
+    })
+  })
+
+  it("reads in Welsh, saying which edit is to the English (S6)", async () => {
+    const user = userEvent.setup()
+    await openVersion({
+      language: "cy",
+      productHistory: () => Promise.resolve(page([envisioned(9), created(1)])),
+    })
+    await user.click(
+      await within(screen.getByRole("main")).findByRole("button", {
+        name: "Manylion y cynnyrch",
+      }),
+    )
+    const panel = await openHistory(
+      user,
+      "Hanes manylion y cynnyrch",
+      "Hanes manylion y cynnyrch",
+    )
+    const [edited, viewing, creation] = await entries(
+      panel,
+      "Fersiynau a gadwyd",
+    )
+    expect(edited).toHaveTextContent("Gweledigaeth (Saesneg)")
+    expect(edited).toHaveTextContent("Agreed at the board")
+    expect(viewing).toHaveTextContent("Dim newid i fanylion y cynnyrch.")
+    expect(creation).toHaveTextContent("Crëwyd y map trywydd")
+    expect(creation).toHaveTextContent("Ap GIG Cymru")
   })
 })

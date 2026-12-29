@@ -1,12 +1,21 @@
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { SavedItem } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
+import { CardTopRow } from "../components/card-top-row"
 import { STRUCK_TEXT_CLASSES } from "../components/struck-text"
+import { HistoryButton } from "../history/history-button"
+import type { OpenHistory } from "../history/use-history-panel"
 import { ChangeBadge } from "./change-badge"
 import { ComparedFieldList } from "./compared-field-list"
-import type { MarkedUpCard, MarkedUpPage, MarkedUpSameItems } from "./marked-up"
+import {
+  itemOf,
+  type MarkedUpCard,
+  type MarkedUpPage,
+  type MarkedUpSameItems,
+} from "./marked-up"
 import { MarkedWords } from "./marks"
 import { SamePanel } from "./same-panel"
 import type { ChangeJump } from "./use-change-jump"
@@ -19,17 +28,19 @@ const CARD_TITLE_CLASSES =
 
 /**
  * An item that differs, where the newer version has it, or where it was if it was
- * removed: its title, then its labels, then what changed, with the fields that are the
- * same folded away at its foot (STY-278 S3 to S5).
+ * removed: its title, with **History** in the corner, then its labels, then what changed,
+ * with the fields that are the same folded away at its foot (STY-278 S3 to S5, STY-289 S1).
  */
 export function MarkedUpItemCard({
   card: { entry, title, fields, same },
   panels,
   jump,
+  onOpenHistory,
 }: {
   card: MarkedUpCard
   panels: SamePanels
   jump: ChangeJump
+  onOpenHistory: OpenHistory
 }) {
   const { t } = useTranslation()
   const nameId = useId()
@@ -47,12 +58,18 @@ export function MarkedUpItemCard({
         target.className,
       )}
     >
-      <h3
-        id={nameId}
-        className={cn(CARD_TITLE_CLASSES, removed && STRUCK_TEXT_CLASSES)}
+      <CardTopRow
+        corner={
+          <ItemHistoryButton item={itemOf(entry)} onOpen={onOpenHistory} />
+        }
       >
-        <MarkedWords words={title.words} written={title.language} />
-      </h3>
+        <h3
+          id={nameId}
+          className={cn(CARD_TITLE_CLASSES, removed && STRUCK_TEXT_CLASSES)}
+        >
+          <MarkedWords words={title.words} written={title.language} />
+        </h3>
+      </CardTopRow>
       <div className="flex flex-wrap gap-1.5">
         <ChangeLabels entry={entry} />
       </div>
@@ -73,6 +90,16 @@ export function MarkedUpItemCard({
       )}
     </article>
   )
+}
+
+function ItemHistoryButton({
+  item: { id, title },
+  onOpen,
+}: {
+  item: SavedItem
+  onOpen: OpenHistory
+}) {
+  return <HistoryButton subject={{ kind: "item", id, title }} onOpen={onOpen} />
 }
 
 function ChangeLabels({ entry }: { entry: MarkedUpCard["entry"] }) {
@@ -111,19 +138,30 @@ function EditedLabel() {
   )
 }
 
-/** The product details, one card where any differ and otherwise a panel (S5). */
+/**
+ * The product details, one card where any differ and otherwise a panel (S5), with
+ * **History** in the corner of either (STY-289 S8).
+ */
 export function MarkedUpProductDetails({
   productDetails: { entry, fields, same },
   panels,
   jump,
+  onOpenHistory,
 }: {
   productDetails: MarkedUpPage["productDetails"]
   panels: SamePanels
   jump: ChangeJump
+  onOpenHistory: OpenHistory
 }) {
   const { t } = useTranslation()
   const nameId = useId()
   const { edited } = entry
+  const history = (
+    <HistoryButton subject={{ kind: "product" }} onOpen={onOpenHistory} />
+  )
+  const sameFields = same && (
+    <ComparedFieldList fields={same.fields} of="product" />
+  )
   const samePanel = same && (
     <SamePanel
       panelId={same.panelId}
@@ -135,7 +173,11 @@ export function MarkedUpProductDetails({
       panels={panels}
       inCard={edited}
     >
-      <ComparedFieldList fields={same.fields} of="product" />
+      {edited ? (
+        sameFields
+      ) : (
+        <CardTopRow corner={history}>{sameFields}</CardTopRow>
+      )}
     </SamePanel>
   )
   if (!edited) return samePanel
@@ -150,9 +192,11 @@ export function MarkedUpProductDetails({
         target.className,
       )}
     >
-      <h2 id={nameId} className={CARD_TITLE_CLASSES}>
-        {t("roadmaps.productDetails.title")}
-      </h2>
+      <CardTopRow corner={history}>
+        <h2 id={nameId} className={CARD_TITLE_CLASSES}>
+          {t("roadmaps.productDetails.title")}
+        </h2>
+      </CardTopRow>
       <div className="flex flex-wrap gap-1.5">
         <EditedLabel />
       </div>
@@ -166,9 +210,11 @@ export function MarkedUpProductDetails({
 export function MarkedUpSameItemsPanel({
   part: { panelId, items },
   panels,
+  onOpenHistory,
 }: {
   part: MarkedUpSameItems
   panels: SamePanels
+  onOpenHistory: OpenHistory
 }) {
   const { t } = useTranslation()
   return (
@@ -180,9 +226,13 @@ export function MarkedUpSameItemsPanel({
       <ul className="flex flex-col gap-3">
         {items.map(({ item, title, fields }) => (
           <li key={item.id} className={CARD_CLASSES}>
-            <h3 className={CARD_TITLE_CLASSES}>
-              <MarkedWords words={title.words} written={title.language} />
-            </h3>
+            <CardTopRow
+              corner={<ItemHistoryButton item={item} onOpen={onOpenHistory} />}
+            >
+              <h3 className={CARD_TITLE_CLASSES}>
+                <MarkedWords words={title.words} written={title.language} />
+              </h3>
+            </CardTopRow>
             <ComparedFieldList fields={fields} of="item" />
           </li>
         ))}

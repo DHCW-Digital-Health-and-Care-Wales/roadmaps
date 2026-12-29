@@ -1218,6 +1218,9 @@ export const en = {
           published: "Published",
           latestDraft: "Latest draft",
           viewing: "Viewing",
+          /** The two versions compared, in the history of what a comparison shows (`STY-289` S3). */
+          comparingFrom: "Comparing from",
+          comparingTo: "Comparing to",
           /** The version a comparison keeps, so it can't be chosen (`STY-286` S10). */
           kept: "Already chosen",
         },
@@ -1225,14 +1228,20 @@ export const en = {
       },
     },
     /** The saves that changed one item, in a side panel (`STY-282`). */
-    itemHistory: {
-      title: "Item history",
+    history: {
+      title: { item: "Item history", product: "Product details history" },
       /** Visually hidden, continuing the **History** button's label (WCAG 2.5.3). */
-      of: "of <item />",
+      of: { item: "of <item />", product: "of the product details" },
       added: "Added to {{placement}}",
       removed: "Removed, was in {{placement}}",
       moved: "Moved from {{from}} to {{to}}",
-      unchanged: "No change to this item.",
+      /** The save the product details' history starts from. */
+      created: "Roadmap created",
+      /** A version on the page behind that changed nothing here. */
+      unchanged: {
+        item: "No change to this item.",
+        product: "No change to the product details.",
+      },
       loading: "Loading history…",
       loadFailed: "Couldn't load this history",
       refreshFailed: "Couldn't refresh this history",

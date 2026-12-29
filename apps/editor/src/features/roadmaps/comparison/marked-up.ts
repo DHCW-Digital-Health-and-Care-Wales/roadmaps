@@ -3,6 +3,7 @@ import type {
   OrderChange,
   ProductDetails,
   SameItem,
+  SavedItem,
   VersionComparison,
 } from "@/domain/roadmap/compare-versions"
 import type {
@@ -65,6 +66,11 @@ export interface MarkedUpPage {
   readonly sections: readonly MarkedUpSection[]
   /** Every panel of what is the same, for one button to open or close them all. */
   readonly panelIds: readonly string[]
+}
+
+/** The item a card is of: as the newer version has it, or as it was if it was removed. */
+export function itemOf(entry: MarkedUpCard["entry"]): SavedItem {
+  return entry.kind === "changed" ? entry.after : entry.item
 }
 
 /** Sorts a comparison into what a reader in `language` is shown and what is folded away. */

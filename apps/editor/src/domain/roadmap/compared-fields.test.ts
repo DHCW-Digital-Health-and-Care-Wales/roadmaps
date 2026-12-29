@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { editedItemFields, type ItemEdits } from "./compared-fields"
+import {
+  editedItemFields,
+  editedProductFields,
+  type ItemEdits,
+} from "./compared-fields"
 import { TEST_ORGANISATIONS } from "./testing/test-organisations"
 
 const NOTHING: ItemEdits = {
@@ -66,6 +70,38 @@ describe("editedItemFields (STY-282 S2)", () => {
     ).toMatchObject([
       { field: "phase", language: "en", hasWelsh: true },
       { field: "phase", language: "cy", hasWelsh: true },
+    ])
+  })
+})
+
+describe("editedProductFields (STY-289 S8)", () => {
+  it("lists only what a save changed, in a comparison's order", () => {
+    const text = { language: "en", hadWelsh: true } as const
+    const family = { en: "Patient access", cy: "Mynediad cleifion" }
+
+    const fields = editedProductFields({
+      texts: [
+        { ...text, field: "vision", before: "Book online", after: null },
+        { ...text, field: "title", before: "The app", after: "The new app" },
+      ],
+      family: { before: null, after: family },
+      category: null,
+      productLead: { before: "Carys Evans", after: null },
+    })
+
+    expect(fields).toMatchObject([
+      { field: "title", language: "en", hasWelsh: true, changed: true },
+      { field: "family", changed: true, before: null, after: family },
+      {
+        field: "productLead",
+        changed: true,
+        words: [{ mark: "removed", text: "Carys Evans" }],
+      },
+      {
+        field: "vision",
+        changed: true,
+        words: [{ mark: "removed", text: "Book online" }],
+      },
     ])
   })
 })

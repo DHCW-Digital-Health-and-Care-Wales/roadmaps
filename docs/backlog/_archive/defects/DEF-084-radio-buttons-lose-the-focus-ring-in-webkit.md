@@ -1,6 +1,6 @@
 # DEF-084: Arrow keys hide the focus ring on family colours and member roles in WebKit
 
-- **Status**: Needs triage — found during the editor keyboard navigation audit
+- **Status**: Done
 - **Severity**: Medium — keyboard users lose the distinction between the selected option and the focused control
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -58,4 +58,22 @@ depend on that selector.
 
 ## Decisions
 
-_(Pending owner triage.)_
+- **D1** (owner, 2026-12-29, editor keyboard navigation audit): fix the missing
+  focus ring on family colours and member roles in this PR.
+- **D2** (agent, 2026-12-29): use native focus for these two radio groups. A click
+  that focuses a radio can also show the ring. This keeps keyboard focus visible in
+  WebKit without tracking input devices or handling arrow keys in the editor.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+- **S1** — In the API-mode production build, Playwright WebKit 27.2 lost the yellow
+  ring after Right Arrow in all four panels before the fix. After the fix, WebKit
+  and Chromium showed the ring on the newly selected option in both directions.
+  Tab left each group and Shift+Tab returned to the selection. Checked at 1280 × 800
+  in light mode and 375 × 812 in dark mode. Desktop Safari on macOS remains unverified.

@@ -1254,10 +1254,11 @@ export const cy = {
       newer:
         "Mae drafft mwy newydd wedi'i gadw. Rydych chi'n dal i adolygu'r un ddwy fersiwn.",
       changed:
-        "Mae'r fersiwn a gyhoeddwyd wedi newid. Cymharwch y drafft diweddaraf â hi cyn cyhoeddi.",
+        "Mae'r fersiwn a gyhoeddwyd wedi newid. Cymharwch y drafft diweddaraf â hi.",
       unpublished: "Nid yw'r map trywydd hwn wedi'i gyhoeddi mwyach.",
       latest: "Adolygu'r drafft diweddaraf",
-      earlier: "Agor y fersiwn gynharach hon",
+      earlier: "Agor y drafft a adolygwyd fel fersiwn gynharach",
+      already: "Mae'r drafft a adolygwyd gennych eisoes wedi'i gyhoeddi.",
       original: "Y cyhoeddiad gwreiddiol",
       newPublic: "Mae fersiwn fwy newydd wedi'i chyhoeddi.",
       unreadable:

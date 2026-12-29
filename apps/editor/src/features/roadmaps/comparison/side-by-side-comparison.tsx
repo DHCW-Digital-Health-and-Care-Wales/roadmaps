@@ -89,7 +89,7 @@ export function SideBySideComparison({
         {sections.map(({ placement, order, counts, parts, movedAway }) => (
           <section
             key={placement}
-            aria-labelledby={jumpTargetHeadingId(placement)}
+            aria-labelledby={`comparison-${jumpTargetHeadingId(placement)}`}
             className="flex flex-col gap-4"
           >
             <PlacementRow
@@ -167,7 +167,7 @@ function PlacementRow({
   jump: ChangeJump
 }) {
   const { t } = useTranslation()
-  const headingId = jumpTargetHeadingId(placement)
+  const headingId = `comparison-${jumpTargetHeadingId(placement)}`
   const labelId = useId()
   const orders: Record<VersionSide, OrderChange["before"]> | null = order && {
     older: order.before,

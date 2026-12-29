@@ -179,7 +179,11 @@ export function useSnapshotPublicationReview({
   readonly roadmap: Roadmap
   readonly snapshot: RoadmapSnapshotDetail
   /** Comparison only. Neither end of this pair may be replaced by a fresh read. */
-  readonly review?: { readonly baselineId: string; readonly verified: boolean }
+  readonly review?: {
+    readonly baselineId: string
+    readonly verified: boolean
+    readonly check: RefetchRoadmap
+  }
   readonly refreshCount?: number | undefined
   readonly status: EffectiveSnapshotStatus
   readonly refetchRoadmap: RefetchRoadmap
@@ -251,7 +255,7 @@ export function useSnapshotPublicationReview({
 
   const recheckHandle = usePublicationRecheck({
     open,
-    refetchRoadmap,
+    refetchRoadmap: review?.check ?? refetchRoadmap,
     onMissing: () => {
       closeConfirmation()
       store.removeRoadmap(roadmap.id)
@@ -376,7 +380,14 @@ export function useSnapshotPublicationReview({
   }
 
   const retryPrivateEditsCheck = () => {
-    if (!open || pending || recheckHandle.expired || hasActiveWriteHold) return
+    if (
+      !open ||
+      pending ||
+      recheckHandle.expired ||
+      hasActiveWriteHold ||
+      recheckHandle.recheck === "rechecking"
+    )
+      return
     privateEditsState.check(roadmap)
   }
 

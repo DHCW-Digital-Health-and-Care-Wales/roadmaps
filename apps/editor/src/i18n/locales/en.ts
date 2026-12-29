@@ -1266,10 +1266,11 @@ export const en = {
       newer:
         "A newer draft has been saved. You're still reviewing the same two versions.",
       changed:
-        "The published version has changed. Review the latest draft against it before publishing.",
+        "The published version has changed. Review the latest draft against it.",
       unpublished: "This roadmap is no longer published.",
       latest: "Review latest draft",
-      earlier: "Open this earlier version",
+      earlier: "Open the reviewed draft as an earlier version",
+      already: "The draft you reviewed is already published.",
       original: "Original publication",
       newPublic: "A newer version is now published.",
       unreadable:

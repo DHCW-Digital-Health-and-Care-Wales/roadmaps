@@ -807,6 +807,14 @@ for (const theme of THEMES) {
       await expectAccessible(page, theme)
       await page.keyboard.press("Escape")
       await expect(publish).toBeFocused()
+      // The hidden comparison must not receive the full save's placement jumps.
+      for (const version of ["Full draft", "Published version"]) {
+        await main.getByRole("button", { name: version, exact: true }).click()
+        await main.getByRole("link", { name: /^Now\b/ }).click()
+        const now = main.getByRole("heading", { name: /^Now\b/ })
+        await expect(now).toBeFocused()
+        await expect(now).toBeInViewport()
+      }
       const changes = main.getByRole("button", { name: "Changes", exact: true })
       await changes.click()
       await expect(changes).toBeFocused()

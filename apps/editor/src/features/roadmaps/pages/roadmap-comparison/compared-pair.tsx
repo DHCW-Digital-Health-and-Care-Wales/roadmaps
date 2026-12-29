@@ -8,6 +8,7 @@ import { compareVersions } from "@/domain/roadmap/compare-versions"
 import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { resolveSnapshotStatus } from "@/domain/roadmap/roadmap-snapshot"
 
+import { versionAsRead } from "../../comparison/version-kinds"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { PublishVersionButton } from "../../components/publish-version-button"
 import { SegmentedSwitch } from "../../components/segmented-switch"
@@ -61,15 +62,7 @@ export function ComparedPair(props: Omit<PairProps, "comparison">) {
       <LoadedComparisonView
         {...props}
         comparison={comparison}
-        notice={
-          startedFrom === "draft" && (
-            <ReviewRecovery
-              tenantSlug={props.tenantSlug}
-              roadmap={roadmap}
-              draftId={first.snapshot.id}
-            />
-          )
-        }
+        notice={startedFrom === "draft" && <LinkedPairRecovery {...props} />}
       />
     )
   }
@@ -80,6 +73,45 @@ export function ComparedPair(props: Omit<PairProps, "comparison">) {
       comparison={comparison}
       draft={draft}
       baseline={draft === first ? second : first}
+    />
+  )
+}
+
+/** A copied link may name a draft more recent than the tab's cached list. */
+function LinkedPairRecovery({
+  versions,
+  roadmap,
+  roadmapQuery,
+  tenantSlug,
+  listProblem,
+}: Omit<PairProps, "comparison">) {
+  const { t } = useTranslation()
+  if (listProblem) return null
+  const status = roadmap.draftStatus
+  const disagrees = versions.some(({ snapshot, query }) => {
+    const current = versionAsRead(snapshot, query.dataUpdatedAt, roadmapQuery)
+    return (
+      current.isLatestDraft !== (status?.latestSnapshotId === snapshot.id) ||
+      current.isPublished !== (status?.publication?.snapshotId === snapshot.id)
+    )
+  })
+  if (disagrees)
+    return (
+      <Button
+        variant="secondary"
+        className="w-fit"
+        onClick={() => {
+          void roadmapQuery.refetch()
+        }}
+      >
+        {t("roadmaps.refresh")}
+      </Button>
+    )
+  return (
+    <ReviewRecovery
+      tenantSlug={tenantSlug}
+      roadmap={roadmap}
+      draftId={versions[0].snapshot.id}
     />
   )
 }
@@ -138,8 +170,12 @@ function DraftReview({
     snapshot,
     status,
     refreshCount,
-    refetchRoadmap: useImmediateRoadmapCheck(roadmapQuery.refetch),
-    review: { baselineId: baseline.snapshot.id, verified },
+    refetchRoadmap: roadmapQuery.refetch,
+    review: {
+      baselineId: baseline.snapshot.id,
+      verified,
+      check: useImmediateRoadmapCheck(roadmapQuery.refetch),
+    },
   })
   const changes = usePendingChanges().changes.get(roadmap.id)
   const hasPrivate = roadmap.hasScratch || countChanges(changes) > 0
@@ -221,15 +257,18 @@ function DraftReview({
         />
       )}
       {hasPrivate && <p>{t("roadmaps.review.private")}</p>}
-      {!samePair && state.notice?.kind !== "published" && !state.pending && (
-        <ReviewRecovery
-          tenantSlug={tenantSlug}
-          roadmap={roadmap}
-          draftId={snapshot.id}
-          baselineId={baseline.snapshot.id}
-          publishedHere={publishedHere}
-        />
-      )}
+      {!samePair &&
+        !state.hasActiveWriteHold &&
+        state.notice?.kind !== "published" &&
+        !state.pending && (
+          <ReviewRecovery
+            tenantSlug={tenantSlug}
+            roadmap={roadmap}
+            draftId={snapshot.id}
+            baselineId={baseline.snapshot.id}
+            publishedHere={publishedHere}
+          />
+        )}
       {samePair && !currentKinds && !listProblem && !state.pending && (
         <Button variant="secondary" className="w-fit" onClick={refresh}>
           {t("roadmaps.refresh")}
@@ -352,8 +391,7 @@ function ReviewRecovery({
       : links.snapshot(roadmap.id, latest)
   const reason = (() => {
     if (upToDate && newer) return t("roadmaps.review.newPublic")
-    if (already && !publishedHere)
-      return t("roadmaps.publishVersion.conflict.alreadyPublishedTitle")
+    if (already && !publishedHere) return t("roadmaps.review.already")
     if (!published) return t("roadmaps.review.unpublished")
     if (!already && baselineId && published !== baselineId)
       return t("roadmaps.review.changed")

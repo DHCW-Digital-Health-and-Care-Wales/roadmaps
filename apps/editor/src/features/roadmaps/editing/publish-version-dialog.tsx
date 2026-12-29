@@ -365,7 +365,9 @@ export function PublishVersionDialog({
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={pending || hasActiveWriteHold}
+                  disabled={
+                    pending || hasActiveWriteHold || recheck === "rechecking"
+                  }
                   focusableWhenDisabled
                   onClick={state.retryPrivateEditsCheck}
                 >

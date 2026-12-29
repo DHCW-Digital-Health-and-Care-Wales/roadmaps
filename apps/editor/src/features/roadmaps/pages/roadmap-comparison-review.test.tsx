@@ -49,7 +49,7 @@ async function review(options: Parameters<typeof renderPage>[0] = {}) {
     if (!button) throw new Error("Missing publish trigger")
     return button
   }
-  const open = async () => {
+  const open = async (privateReadError?: AppError) => {
     await user.click(trigger())
     const dialog = within(
       await screen.findByRole("dialog", { name: "Publish this draft?" }),
@@ -57,7 +57,9 @@ async function review(options: Parameters<typeof renderPage>[0] = {}) {
     await waitFor(() => {
       expect(scratch.privateChecks.length).toBeGreaterThan(0)
     })
-    scratch.privateChecks.at(-1)?.control.resolve({ status: "absent" })
+    const lastCheck = scratch.privateChecks.at(-1)?.control
+    if (privateReadError) lastCheck?.reject(privateReadError)
+    else lastCheck?.resolve({ status: "absent" })
     const confirm = dialog.getByRole("button", { name: "Publish draft" })
     await waitFor(() => {
       expect(confirm).toBeEnabled()
@@ -139,7 +141,7 @@ describe("Review changes (STY-293)", () => {
     [
       "the candidate already published",
       listed(DRAFT_ID, DRAFT_ID),
-      /already published/,
+      /The draft you reviewed is already published/,
     ],
     [
       "lost permission",
@@ -153,6 +155,15 @@ describe("Review changes (STY-293)", () => {
       vi.spyOn(repository, "listRoadmaps").mockResolvedValue([roadmap])
       await user.click(trigger())
       expect(await main().findByText(message)).toBeVisible()
+      if (roadmap.draftStatus?.publication?.snapshotId === DRAFT_ID) {
+        await user.click(
+          main().getByRole("button", { name: "Original publication" }),
+        )
+        expect(main().getByText(message)).toBeVisible()
+        expect(
+          main().getByRole("region", { name: "Earlier version" }),
+        ).toBeVisible()
+      }
       if (
         roadmap.draftStatus?.publication?.snapshotId === OTHER &&
         roadmap.draftStatus.latestSnapshotId === OTHER
@@ -176,12 +187,29 @@ describe("Review changes (STY-293)", () => {
       await main().findByRole("link", { name: "Review latest draft" }),
     ).toHaveAttribute("href", COMPARISON_PATH.replace(DRAFT_ID, OTHER))
     expect(
-      main().getByRole("link", { name: "Open this earlier version" }),
+      main().getByRole("link", {
+        name: "Open the reviewed draft as an earlier version",
+      }),
     ).toHaveAttribute("href", DRAFT_PATH + "/snapshots/" + DRAFT_ID)
     await user.click(main().getByRole("button", { name: "Full draft" }))
     expect(
       main().getByRole("region", { name: "Earlier version" }),
     ).toHaveTextContent("Carys Evans")
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("blocks a private edit retry during the final confirmation check", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm, dialog } = await open(new AppError("network"))
+    const retry = dialog.getByRole("button", { name: "Retry" })
+    expect(retry).toBeEnabled()
+    const check = deferred<Roadmap[]>()
+    vi.spyOn(repository, "listRoadmaps").mockReturnValueOnce(check.promise)
+    await user.click(confirm)
+    expect(retry).toHaveAttribute("aria-disabled", "true")
+    await user.click(retry)
+    expect(scratch.privateChecks).toHaveLength(1)
+    await user.click(dialog.getByRole("button", { name: "Cancel" }))
+    check.resolve([ROADMAP])
     expect(scratch.publishSnapshots).toHaveLength(0)
   })
   it("does not carry publication across cancellation of the final check", async () => {

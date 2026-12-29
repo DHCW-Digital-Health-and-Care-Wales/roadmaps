@@ -1,8 +1,18 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 
 import { COMPARISON_VIEW_STORAGE_KEY } from "../comparison/use-comparison-view"
+import { REDUCED_MOTION } from "@/lib/use-media-query"
+import { matchMediaQueries } from "@/test/media-query"
 import { giveRoom } from "@/test/stub-layout"
 import {
   card,
@@ -122,21 +132,6 @@ describe("Before and after (STY-280)", () => {
     expect(main().getAllByText("Older version").length).toBeGreaterThan(0)
   })
 
-  it("is Marked up without room for two cards, keeping the choice for when there is (S6, S7)", async () => {
-    localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
-    const resize = giveRoom(NARROW)
-    await renderPage()
-    await findBanner()
-    expect(
-      main().queryByRole("button", { name: "Before and after" }),
-    ).toBeNull()
-    expect(main().queryByText("Older version")).toBeNull()
-
-    resize(WIDE)
-    expect(button("Before and after")).toHaveAttribute("aria-pressed", "true")
-    expect(main().getAllByText("Older version").length).toBeGreaterThan(0)
-  })
-
   it("has History once for each item and the product details, and keeps the reader's focus in another layout (S6, S8)", async () => {
     localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
     const resize = giveRoom(WIDE)
@@ -179,7 +174,7 @@ describe("Before and after (STY-280)", () => {
     )
   })
 
-  it("keeps focus on a panel in another layout, or on the change whose panel is gone from it (S6)", async () => {
+  it("keeps focus on a panel in another layout, or on the change whose button is gone from it (S6)", async () => {
     localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
     const resize = giveRoom(NARROW)
     await renderPage({
@@ -208,7 +203,7 @@ describe("Before and after (STY-280)", () => {
     resize(NARROW)
     act(() => {
       card(/Records/)
-        .getByRole("button", { name: /field the same/ })
+        .getByRole("button", { name: /^Show older/ })
         .focus()
     })
     resize(WIDE)
@@ -234,5 +229,168 @@ describe("Before and after (STY-280)", () => {
     }
     expect(row.getByText("Roedd o dan Nesaf")).toBeVisible()
     expect(main().getAllByText("Symudwyd i Nawr")).toHaveLength(2)
+  })
+
+  describe("on cards that turn over, where two don't fit (STY-290)", () => {
+    beforeEach(() => {
+      // jsdom has no animations.
+      matchMediaQueries(REDUCED_MOTION)
+      localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
+    })
+
+    const described = (words: string, cy = "") => ({ en: words, cy })
+    const DESCRIBED = {
+      published: loaded({
+        ...PUBLISHED,
+        items: [
+          item("Bookings", "now", described("Book online")),
+          item("Letters", "now"),
+          item("Records", "next"),
+        ],
+      }),
+      draft: loaded({
+        ...DRAFT,
+        items: [
+          item("Bookings", "now", described("Book by phone", "Archebu")),
+          item("Records", "now"),
+        ],
+      }),
+    }
+
+    it("shows each item once, turning to its older words and back, with focus kept (S4, S5, S8)", async () => {
+      giveRoom(NARROW)
+      const user = userEvent.setup()
+      await renderPage(DESCRIBED)
+      await findBanner()
+      expect(
+        main()
+          .getAllByRole("article")
+          .map((article) => within(article).getByRole("heading").textContent),
+      ).toEqual(["Bookings", "Letters", "Records"])
+
+      const bookings = card(/Bookings/)
+      const name = "Show older version of Bookings"
+      const turn = bookings.getByRole("button", { name })
+      expect(bookings.getByText("Newer version")).toBeVisible()
+      const facing = () =>
+        bookings
+          .getAllByRole("definition")
+          .map((words) =>
+            Array.from(
+              words.querySelectorAll(":scope > div > [aria-hidden=false]"),
+              ({ textContent }) => textContent,
+            ).join(),
+          )
+      expect(facing()).toEqual([
+        "Book added: by phone end of change",
+        "added: Archebu end of change",
+      ])
+
+      await user.click(turn)
+      expect(turn).toHaveFocus()
+      expect(turn).toHaveAccessibleName("Show newer version of Bookings")
+      expect(facing()).toEqual([
+        "Book removed: online end of change",
+        "Not filled in",
+      ])
+      expect(bookings.getByRole("status")).toHaveTextContent(
+        "Older version, 21 January 2027",
+      )
+      expect(
+        bookings.getAllByRole("button", { name: "History of Bookings" }),
+      ).toHaveLength(1)
+      await user.keyboard("{Enter}")
+      expect(turn).toHaveAccessibleName(name)
+
+      const letters = card(/Letters/)
+      expect(letters.getByText("Older version")).toBeVisible()
+      expect(letters.getByText("Only in this version")).toBeVisible()
+      expect(letters.queryByRole("button", { name: /^Show / })).toBeNull()
+
+      await user.click(card(/Records/).getByRole("button", { name: /^Show/ }))
+      expect(card(/Records/).getByText("Was in Next")).toBeVisible()
+    })
+
+    it("turns for a press anywhere on the card but a control, and not for a second click, which selects (S4, S5)", async () => {
+      giveRoom(NARROW)
+      const user = userEvent.setup()
+      await renderPage()
+      await findBanner()
+      const turn = () => card(/Bookings/).getByRole("button", { name: /^Show/ })
+      const words = card(/Bookings/).getByRole("term")
+
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const press = (...details: number[]) => {
+        for (const detail of details) fireEvent.click(words, { detail })
+        act(() => {
+          vi.runAllTimers()
+        })
+      }
+      press(1, 2)
+      expect(turn()).toHaveAccessibleName(/^Show older/)
+      press(1)
+      expect(turn()).toHaveAccessibleName(/^Show newer/)
+      document.getSelection()?.selectAllChildren(words)
+      press(1)
+      expect(turn()).toHaveAccessibleName(/^Show newer/)
+      document.getSelection()?.removeAllRanges()
+      vi.useRealTimers()
+
+      await user.click(
+        card(/Bookings/).getByRole("button", { name: /^History/ }),
+      )
+      await screen.findByRole("dialog")
+      await user.keyboard("{Escape}")
+      expect(turn()).toHaveAccessibleName(/^Show newer/)
+    })
+
+    it("lists both orders at once, and turns the product details (S4)", async () => {
+      giveRoom(NARROW)
+      const user = userEvent.setup()
+      await renderPage({
+        draft: loaded({
+          ...DRAFT,
+          roadmap: { ...DRAFT.roadmap, vision: { en: "One app", cy: "" } },
+        }),
+      })
+      await findBanner()
+      expect(orderOn("21 January 2027")).toEqual(["Referrals", "Bookings"])
+      expect(orderOn("18 March 2027")).toEqual(["Bookings", "Referrals"])
+
+      const details = section("Product details")
+      await user.click(
+        details.getByRole("button", {
+          name: "Show older version of the product details",
+        }),
+      )
+      expect(details.getByText("Older version")).toBeVisible()
+      expect(
+        details.getByRole("button", { name: "History of the product details" }),
+      ).toBeVisible()
+    })
+
+    it("keeps a turned card and the switch's focus as the window makes room for two cards and back (S6)", async () => {
+      const resize = giveRoom(NARROW)
+      const user = userEvent.setup()
+      await renderPage()
+      await findBanner()
+      const turn = () => card(/Bookings/).getByRole("button", { name: /^Show/ })
+      await user.click(turn())
+      act(() => {
+        button("Before and after").focus()
+      })
+      resize(WIDE)
+      expect(side(card(/Bookings/), "Older")).toBeVisible()
+      expect(button("Before and after")).toHaveFocus()
+      resize(NARROW)
+      expect(button("Before and after")).toHaveFocus()
+      expect(turn()).toHaveAccessibleName(/^Show newer/)
+
+      await user.click(button("Marked up"))
+      expect(main().queryByRole("button", { name: /^Show older/ })).toBeNull()
+    })
   })
 })

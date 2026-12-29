@@ -1406,6 +1406,20 @@ export const en = {
         /** Where a moved item was: "Moved to Now". */
         movedTo: "Moved to {{placement}}",
       },
+      /** The two versions on a card that turns over, where two don't fit side by side (`STY-290`). */
+      turning: {
+        /** The button that turns the card, by the side it goes to. */
+        show: { older: "Show older", newer: "Show newer" },
+        /** Visually hidden, continuing that label (WCAG 2.5.3). */
+        of: {
+          item: "version of <item />",
+          product: "version of the product details",
+        },
+        /** In place of the button, on an item the other version doesn't have. */
+        onlyHere: "Only in this version",
+        /** Under a field's name, where the other version has that field. */
+        notFilledIn: "Not filled in",
+      },
       showSame: "Show what's the same",
       hideSame: "Hide what's the same",
       /** The label of a panel that folds away what doesn't differ. */

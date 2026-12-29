@@ -743,7 +743,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, on cards that turn, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287, STY-290)", async ({
       page,
       api,
     }) => {
@@ -793,6 +793,15 @@ for (const theme of THEMES) {
         main.getByRole("group", { name: "Older version" }).first(),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+
+      // Where two cards don't fit, one turned over beside those that aren't.
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
+      await page.setViewportSize({ width: 375, height: 812 })
+      const card = main.getByRole("article", { name: "Book GP appointments" })
+      await card.getByRole("button", { name: /^Show older/ }).click()
+      await expect(card.getByText("Older version").first()).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await page.setViewportSize({ width, height })
 
       await page.goto(
         `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_UNREADABLE_SNAPSHOT}`,
@@ -1533,6 +1542,8 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   const reached = page.locator(":focus")
   for (const name of [
     "Y newid blaenorol",
+    "Cyn ac ar ôl",
+    "Wedi'u marcio",
     "Rhoi'r gorau i gymharu",
     "Cymharu â…",
     "Pwy a'u cadwodd a pham",
@@ -1717,18 +1728,25 @@ test.describe("with motion", () => {
     )
     // Within one layout, then into the other.
     for (const { width, count, change } of [
-      { width: 800, count: "Change 1 of 5", change: "Product details" },
-      { width: 390, count: "Change 2 of 5", change: "Book GP appointments" },
+      {
+        width: 800,
+        count: "Change 1 of 5",
+        change: main.getByRole("region", { name: "Product details" }),
+      },
+      {
+        width: 390,
+        count: "Change 2 of 5",
+        change: main.getByRole("article", { name: "Book GP appointments" }),
+      },
     ]) {
       const from = await page.evaluate(() => window.scrollY)
       await main.getByRole("button", { name: "Next change" }).click()
       await page.waitForFunction((y) => window.scrollY !== y, from)
       await page.setViewportSize({ width, height: 640 })
-      const start = main.getByRole("heading", { name: change, exact: true })
       await expect(async () => {
-        const [bar, heading] = await boxesOf(pinned, start)
-        expect(heading.y).toBeGreaterThanOrEqual(bar.bottom)
-        expect(heading.y).toBeLessThan(bar.bottom + 60)
+        const [bar, start] = await boxesOf(pinned, change)
+        expect(start.y).toBeGreaterThanOrEqual(bar.bottom)
+        expect(start.y).toBeLessThan(bar.bottom + 40)
       }).toPass()
       await expect(pinned.getByText(count, { exact: true })).toBeVisible()
     }
@@ -1747,6 +1765,159 @@ test.describe("with motion", () => {
     await expect(last).toBeInViewport({ ratio: 1 })
     await page.setViewportSize({ width: 1540, height: 540 })
     await expect(last).toBeInViewport({ ratio: 1 })
+  })
+})
+
+/** Opens the NHS Wales App's comparison in **Before and after**, at `size`. */
+async function openBeforeAndAfter(
+  page: Page,
+  size: { width: number; height: number },
+) {
+  await page.addInitScript(() => {
+    localStorage.setItem("roadmaps.comparison.view", "before-and-after")
+  })
+  await page.setViewportSize(size)
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+}
+
+test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by mouse, with nothing on them moving, and stay turned at another width (STY-290 S4 to S6, S8)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useLanguage(page, "cy")
+  await openBeforeAndAfter(page, { width: 320, height: 640 })
+  const main = page.getByRole("main")
+  const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  const card = main.getByRole("article", {
+    name: "Trefnu apwyntiadau meddyg teulu",
+  })
+  const older = card.getByRole("button", { name: /^Dangos yr un hŷn/ })
+  const newer = card.getByRole("button", { name: /^Dangos yr un fwy newydd/ })
+
+  // Every stop is clear of the header, and each card has two: turning it, and History.
+  await main
+    .getByRole("button", { name: "Dangos beth sydd yr un fath" })
+    .focus()
+  const reached = page.locator(":focus")
+  for (const name of [
+    /^Dangos yr un hŷn o fanylion y cynnyrch$/,
+    /^Hanes manylion y cynnyrch$/,
+    /eitem yr un fath$/,
+    /^Dangos yr un hŷn o Trefnu apwyntiadau meddyg teulu$/,
+    /^Hanes Trefnu apwyntiadau meddyg teulu$/,
+    /^Hanes Anfon neges at eich practis$/,
+  ]) {
+    await page.keyboard.press("Tab")
+    await expect(reached).toHaveAccessibleName(name)
+    await expect(reached).toBeInViewport({ ratio: 1 })
+    const [bar, stop] = await boxesOf(header, reached)
+    expect(stop.y).toBeGreaterThanOrEqual(bar.bottom)
+  }
+
+  await older.focus()
+  const parts = [
+    card,
+    card.getByRole("heading"),
+    ...(await card.locator("dt").all()),
+  ]
+  const newerSide = await boxesOf(...parts)
+  await page.keyboard.press("Enter")
+  await expect(newer).toBeFocused()
+  await expect(card.getByText("Fersiwn hŷn").first()).toBeVisible()
+  await expect(
+    card.getByText("Fersiwn fwy newydd", { exact: true }),
+  ).toBeHidden()
+  expect(await boxesOf(...parts)).toEqual(newerSide)
+  expect(await scrollsSideways(page)).toBe(false)
+
+  // Selecting words, by a drag or a double click, leaves it as it is. A click turns it.
+  const words = card.locator("dd").first()
+  const [line] = await boxesOf(words)
+  const selected = () =>
+    page.evaluate(() => document.getSelection()?.toString().trim() ?? "")
+  await page.mouse.move(line.x + 4, line.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(line.x + 120, line.y + 8, { steps: 4 })
+  await page.mouse.up()
+  expect(await selected()).not.toBe("")
+  await words.dblclick({ position: { x: 10, y: 8 } })
+  expect(await selected()).toBe("See")
+  await card.getByRole("heading").click()
+  await expect(older).toBeVisible()
+  // Not until now has either press above had its turn, had it asked for one.
+  await older.click()
+  await expect(newer).toBeVisible()
+
+  // Side by side and back, focus is on its change, then on the switch, which is on both.
+  await card.evaluate((change) => {
+    change.scrollIntoView()
+  })
+  await newer.focus()
+  await page.setViewportSize({ width: 768, height: 640 })
+  await expect(card.getByRole("group", { name: "Fersiwn hŷn" })).toBeVisible()
+  await expect(card).toBeFocused()
+  await expect(card).toBeInViewport()
+  const beforeAndAfter = main.getByRole("button", { name: "Cyn ac ar ôl" })
+  await beforeAndAfter.focus()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(newer).toBeVisible()
+  await expect(beforeAndAfter).toBeFocused()
+})
+
+test.describe("with motion and a touch screen", () => {
+  test.use({ reducedMotion: "no-preference", hasTouch: true })
+
+  test("a comparison's card turns for a tap, and stays as it is if turned back on the way, leaving the page where it was (STY-290 S4, S5)", async ({
+    page,
+    api,
+  }) => {
+    api.signIn()
+    api.draftAhead("nhs-wales-app")
+    await openBeforeAndAfter(page, { width: 375, height: 812 })
+    const main = page.getByRole("main")
+    const next = main.getByRole("button", { name: "Next change" })
+    await next.click()
+    await next.click()
+    const card = main.getByRole("article", { name: "Book GP appointments" })
+    const count = main.getByText("Change 2 of 5", { exact: true })
+    const pinned = page.locator(
+      '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+    )
+    await expect(count).toBeVisible()
+    await expect(async () => {
+      const [bar, start] = await boxesOf(pinned, card)
+      // Its `scroll-mt-3`: the page has come to rest.
+      expect(Math.abs(start.y - bar.bottom - 12)).toBeLessThanOrEqual(1)
+    }).toPass()
+    const scrolled = await page.evaluate(() => window.scrollY)
+    const older = card.getByRole("button", { name: /^Show older/ })
+    const newer = card.getByRole("button", { name: /^Show newer/ })
+    const flat = () =>
+      expect
+        .poll(() =>
+          card.evaluate((each) => each.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0)
+
+    await card.getByRole("heading").tap()
+    await expect(newer).toBeVisible()
+    await flat()
+    await newer.evaluate((button: HTMLElement) => {
+      button.click()
+      button.click()
+    })
+    await flat()
+    await expect(newer).toBeVisible()
+    await newer.tap()
+    await expect(older).toBeVisible()
+    await flat()
+    await expect(count).toBeVisible()
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+    expect(await scrollsSideways(page)).toBe(false)
   })
 })
 

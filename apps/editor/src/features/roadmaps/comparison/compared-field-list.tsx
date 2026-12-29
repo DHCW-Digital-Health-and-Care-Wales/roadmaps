@@ -1,4 +1,4 @@
-import { Fragment } from "react"
+import { Fragment, type ReactNode } from "react"
 
 import {
   type ComparedField,
@@ -25,9 +25,12 @@ import { useComparedFieldName } from "./use-compared-field-name"
 export function ComparedFieldList({
   fields,
   of,
+  renderValue = (field) => <ComparedValue field={field} />,
 }: {
   fields: readonly ComparedField[]
   of: "item" | "product"
+  /** What is under a field's name, if not just its value. */
+  renderValue?: (field: ComparedField) => ReactNode
 }) {
   const nameOf = useComparedFieldName()
   if (fields.length === 0) return null
@@ -42,7 +45,7 @@ export function ComparedFieldList({
             <FieldName field={field.field}>{nameOf(field, of)}</FieldName>
           </dt>
           <dd className="max-w-104 wrap-break-word whitespace-pre-line">
-            <ComparedValue field={field} />
+            {renderValue(field)}
           </dd>
         </div>
       ))}
@@ -50,7 +53,8 @@ export function ComparedFieldList({
   )
 }
 
-function ComparedValue({ field }: { field: ComparedField }) {
+/** What a field says, whatever differs marked. */
+export function ComparedValue({ field }: { field: ComparedField }) {
   const language = useLanguage()
   const writtenIn = useWritten()
   switch (field.field) {

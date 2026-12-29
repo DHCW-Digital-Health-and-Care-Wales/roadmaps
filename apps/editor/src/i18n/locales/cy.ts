@@ -1398,6 +1398,12 @@ export const cy = {
         wasIn: "Roedd o dan {{placement}}",
         movedTo: "Symudwyd i {{placement}}",
       },
+      turning: {
+        show: { older: "Dangos yr un hŷn", newer: "Dangos yr un fwy newydd" },
+        of: { item: "o <item />", product: "o fanylion y cynnyrch" },
+        onlyHere: "Yn y fersiwn hon yn unig",
+        notFilledIn: "Heb ei lenwi",
+      },
       showSame: "Dangos beth sydd yr un fath",
       hideSame: "Cuddio beth sydd yr un fath",
       same: {

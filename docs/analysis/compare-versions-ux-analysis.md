@@ -302,6 +302,8 @@ redrawn, so it differs from the stories in these places:
 | On a phone the count is short, "4 of 9"                               | It reads "Change 4 of 9" at every width (STY-287)                                                                              |
 | Side by side, a change gone to has its newer card outlined            | The outline is round both its cards, which was the agent's choice (STY-280)                                                    |
 | An item is "Not on the roadmap yet" in one version, or "Removed"      | That side says "Not in this version", which was the agent's choice (STY-280)                                                   |
+| The older side of a card that turns has a plum tint                   | It has a plum edge all round, which was the agent's choice (STY-290)                                                           |
+| Changing the view turns every card back to its newer side             | A turned card stays turned, as a panel stays open, which was the agent's choice (STY-290)                                      |
 
 They also chose to build item history before **Before and after**, and to remember which of
 the two views a reader last chose on their device (STY-280 and STY-290).

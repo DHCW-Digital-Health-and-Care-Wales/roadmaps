@@ -16,7 +16,7 @@ import {
 import type { ComparedVersion } from "./compared-versions"
 import { itemOf, type MarkedUpPage } from "./marked-up"
 import { OrderChangedLabel, OrderedTitles } from "./order-change"
-import { SameItemsPanel, SameProductDetailsPanel } from "./same-panels"
+import { SameItemsPanel, SameProductDetailsPanel } from "./same-panel"
 import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 import { VersionKindBadge } from "./version-kind-badge"
@@ -82,13 +82,11 @@ export function BeforeAndAfterComparison({
           />
         ) : (
           same && (
-            <div className="@container">
-              <SameProductDetailsPanel
-                same={same}
-                panels={panels}
-                onOpenHistory={onOpenHistory}
-              />
-            </div>
+            <SameProductDetailsPanel
+              same={same}
+              panels={panels}
+              onOpenHistory={onOpenHistory}
+            />
           )
         )}
         {sections.map(({ placement, order, counts, parts, movedAway }) => (
@@ -113,13 +111,12 @@ export function BeforeAndAfterComparison({
                   onOpenHistory={onOpenHistory}
                 />
               ) : (
-                <div key={part.panelId} className="@container">
-                  <SameItemsPanel
-                    part={part}
-                    panels={panels}
-                    onOpenHistory={onOpenHistory}
-                  />
-                </div>
+                <SameItemsPanel
+                  key={part.panelId}
+                  part={part}
+                  panels={panels}
+                  onOpenHistory={onOpenHistory}
+                />
               ),
             )}
             {movedAway.map((moved) => (
@@ -188,7 +185,10 @@ function PlacementRow({
     <div
       {...target}
       // Room between the words and the outline of a change gone to.
-      className={cn("-m-2 grid grid-cols-2 gap-x-13 p-2", target?.className)}
+      className={cn(
+        "-m-2 grid grid-cols-2 gap-x-13 gap-y-2 p-2",
+        target?.className,
+      )}
     >
       {SIDES.map((side) => {
         const Heading = HEADINGS[side]
@@ -197,9 +197,13 @@ function PlacementRow({
             key={side}
             role="group"
             aria-label={t(`roadmaps.comparison.sides.${side}`)}
-            className="flex min-w-0 flex-col gap-2"
+            // The two orders start level, however each heading and its label wrap.
+            className={cn(
+              "min-w-0",
+              order && "row-span-2 grid grid-cols-1 grid-rows-subgrid",
+            )}
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex flex-wrap content-start items-center gap-x-3 gap-y-1.5">
               <Heading
                 id={side === "newer" ? headingId : undefined}
                 className="inline-flex items-center gap-2 text-heading-s"
@@ -212,7 +216,11 @@ function PlacementRow({
                   }}
                 />
               </Heading>
-              {order && side === "newer" && <OrderChangedLabel id={labelId} />}
+              {order && (
+                <OrderChangedLabel
+                  id={side === "newer" ? labelId : undefined}
+                />
+              )}
             </div>
             {orders && (
               <OrderedTitles items={orders[side]} labelledBy={dateIds[side]} />

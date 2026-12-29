@@ -12,6 +12,8 @@ import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import type { VersionChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
+import { useFocusAcrossLayouts } from "./use-focus-across-layouts"
+
 /** The DOM id of where a change starts on a comparison's page, one for each change. */
 function changeTargetId(change: VersionChange): string {
   switch (change.kind) {
@@ -46,6 +48,10 @@ export interface ChangeJump {
     readonly className: string
     readonly onBlur: (event: FocusEvent) => void
   }
+  /** What the element that holds every change takes. */
+  readonly contentProps: ReturnType<
+    typeof useFocusAcrossLayouts
+  >["contentProps"]
   /** What the element that holds the controls for `step` takes. */
   readonly stepsProps: {
     readonly id: string
@@ -78,6 +84,9 @@ interface Held {
   readonly relaid?: boolean
 }
 
+/** Between what has focus and the window's foot, in pixels: room for its ring. */
+const FOCUS_ROOM = 12
+
 /** In pixels: more than a layout's rounding, less than a scroll by the reader. */
 const LEEWAY = 2
 
@@ -92,8 +101,8 @@ const LEEWAY = 2
  * the way, or where the page ends before its start can reach the header.
  *
  * Where the page draws the changes in another `layout`, the one the reader is at stays in
- * view (STY-280 S1, S6): its start goes to the pinned header at once, focus and outline
- * as they were.
+ * view (STY-280 S1, S6): its start goes to the pinned header at once, or as near as keeps
+ * what has focus in view, with focus and outline as they were.
  */
 export function useChangeJump(
   changes: readonly VersionChange[],
@@ -110,9 +119,32 @@ export function useChangeJump(
     [],
   )
 
+  /** The change the reader is at, and how wide the page last drew it. */
+  const drawnRef = useRef<{ id: string; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const target = place.id === null ? null : document.getElementById(place.id)
+    drawnRef.current = target && { id: target.id, width: widthOf(target) }
+  }, [layout, place.id])
+
   useEffect(
     () =>
       followScroll(() => {
+        const drawn = drawnRef.current
+        const at = drawn && document.getElementById(drawn.id)
+        if (at && widthOf(at) !== drawn.width) {
+          // A new width moves the page, not the reader, and may bring another layout.
+          const rest = reachable(restOf(at, top))
+          drawnRef.current = { id: at.id, width: widthOf(at) }
+          heldRef.current = {
+            arrived: true,
+            ...heldRef.current,
+            id: at.id,
+            top,
+            rest,
+            nearest: Math.abs(rest - window.scrollY),
+          }
+          return
+        }
         const held = heldRef.current
         const target = held && document.getElementById(held.id)
         if (target) {
@@ -146,6 +178,15 @@ export function useChangeJump(
     [changes, top],
   )
 
+  const { inViewRef, contentProps } = useFocusAcrossLayouts(
+    layout,
+    top,
+    (element) =>
+      changes
+        .map(changeTargetId)
+        .find((id) => document.getElementById(id)?.contains(element)),
+  )
+
   const laidOutRef = useRef(layout)
   useLayoutEffect(() => {
     const relaid = laidOutRef.current !== layout
@@ -156,16 +197,17 @@ export function useChangeJump(
     if (!target) return
     stopScrollRef.current?.()
     const rest = reachable(restOf(target, top))
-    window.scrollTo({ top: rest, behavior: "instant" })
+    const to = reachable(rest + furtherToShow(inViewRef.current, target, rest))
+    window.scrollTo({ top: to, behavior: "instant" })
     heldRef.current = {
       id: target.id,
       top,
       rest,
-      nearest: 0,
+      nearest: to - rest,
       arrived: true,
       relaid: true,
     }
-  }, [layout, top, place.id])
+  }, [layout, top, place.id, inViewRef])
 
   /** Stops the page where it is, if it is still on its way to a change. */
   const halt = () => {
@@ -235,6 +277,7 @@ export function useChangeJump(
         onBlur: leave,
       }
     },
+    contentProps,
     stepsProps: {
       id: STEPS_ID,
       onBlur: (event) => {
@@ -261,6 +304,24 @@ function reachable(rest: number): number {
   const { scrollHeight, clientHeight } = document.documentElement
   return Math.min(rest, scrollHeight - clientHeight)
 }
+
+/**
+ * How much further down than `rest`, where `target` starts under the pinned header, the
+ * page scrolls to show `focused` too: no further than puts that there instead.
+ */
+function furtherToShow(
+  focused: Element | null,
+  target: Element,
+  rest: number,
+): number {
+  if (!focused) return 0
+  const { top, bottom } = focused.getBoundingClientRect()
+  const { clientHeight } = document.documentElement
+  const below = bottom + window.scrollY - rest + FOCUS_ROOM - clientHeight
+  return Math.max(0, Math.min(below, top - target.getBoundingClientRect().top))
+}
+
+const widthOf = (element: Element) => element.getBoundingClientRect().width
 
 /** The id of the last of `changes` to have reached the pinned header, if any has. */
 function changeAtTop(

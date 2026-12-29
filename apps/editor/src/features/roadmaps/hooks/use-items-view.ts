@@ -1,6 +1,6 @@
 import { useRememberedChoice } from "@/lib/use-remembered-choice"
 
-/** The views, in the order they are offered: Cards, then Compact. */
+/** The views, in the order they are offered. The first is what a reader starts with. */
 export const ITEMS_VIEWS = ["cards", "compact"] as const
 
 /** How a roadmap's page shows its items: each a card, or each a row (STY-067). */

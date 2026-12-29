@@ -1,45 +1,9 @@
 import { act, renderHook } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+import { stubLayout } from "@/test/stub-layout"
 
 import { useMeasure } from "./use-measure"
-
-/** jsdom watches no sizes and loads no fonts: stand-ins the test drives. */
-function stubLayout() {
-  const resized: (() => void)[] = []
-  const disconnect = vi.fn()
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(callback: () => void) {
-        resized.push(callback)
-      }
-      observe() {
-        // The test reports sizes itself, through `resize`.
-      }
-      disconnect = disconnect
-    },
-  )
-  let fontsReady = () => {
-    // Replaced as the promise is made.
-  }
-  const ready = new Promise<void>((resolve) => {
-    fontsReady = resolve
-  })
-  Object.defineProperty(document, "fonts", {
-    value: { ready },
-    configurable: true,
-  })
-  return {
-    resize: () => {
-      for (const callback of resized) callback()
-    },
-    fontsReady: async () => {
-      fontsReady()
-      await ready
-    },
-    disconnect,
-  }
-}
 
 /** The hook over one element whose measurement the test sets, read through `measure`. */
 function renderMeasure() {
@@ -61,11 +25,6 @@ function renderMeasure() {
 }
 
 describe("useMeasure", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    Reflect.deleteProperty(document, "fonts")
-  })
-
   it("measures as it is first drawn, once where the browser cannot watch sizes", () => {
     const { view, measure } = renderMeasure()
 

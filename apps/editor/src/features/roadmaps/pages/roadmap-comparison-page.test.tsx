@@ -2,7 +2,6 @@ import {
   act,
   fireEvent,
   renderHook,
-  screen,
   waitFor,
   within,
 } from "@testing-library/react"
@@ -10,19 +9,9 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { usePinnedInset } from "@/components/layout/pinning"
-import type { AuthState } from "@/domain/auth/auth-client"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
-import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
-import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
 import {
   REDUCED_MOTION,
@@ -31,150 +20,29 @@ import {
 } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
-import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
-import { COMPARISON_VIEW_STORAGE_KEY } from "../comparison/use-comparison-view"
 import { editRoadmap } from "../editing/pending-changes"
 import { tenantLinks } from "../navigation/workspace-links"
-import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
-
-const PUBLISHED_ID = "019b0000-0000-7000-8000-000000001001"
-const DRAFT_ID = "019b0000-0000-7000-8000-000000001002"
-const UNKNOWN_ID = "019b0000-0000-7000-8000-000000009999"
-const DRAFT_PATH = "/dhcw/roadmaps/nhs-wales-app"
-const COMPARISON_PATH = `${DRAFT_PATH}/compare/${DRAFT_ID}/${PUBLISHED_ID}`
-
-const item = (
-  id: string,
-  placement: "now" | "next",
-  description: { en: string; cy: string } | null = null,
-) => createTestRoadmapItem(id, { id, placement, description })
-
-const PUBLISHED = makeSnapshotDetail(PUBLISHED_ID, {
-  revision: 4,
-  createdAt: new Date(2027, 0, 21, 10, 40).toISOString(),
-  author: { kind: "person", displayName: "Rhys Pritchard" },
-  note: "January review with the health boards",
-  isPublished: true,
-  items: [
-    item("Referrals", "now", { en: "Send a referral", cy: "" }),
-    item("Letters", "now"),
-    item("Bookings", "now", { en: "Book online", cy: "Archebu ar-lein" }),
-    item("Records", "next"),
-    item("Reminders", "next"),
-  ],
-})
-
-const DRAFT = makeSnapshotDetail(DRAFT_ID, {
-  revision: 6,
-  createdAt: new Date(2027, 2, 18, 16, 20).toISOString(),
-  author: { kind: "person", displayName: "Carys Evans" },
-  note: null,
-  isLatestDraft: true,
-  items: [
-    item("Bookings", "now", { en: "Book by phone", cy: "Archebu ar-lein" }),
-    item("Referrals", "now", { en: "Send your referral", cy: "" }),
-    item("Records", "now"),
-    item("Reminders", "next"),
-    item("Tests", "next"),
-  ],
-})
-
-const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-  published: true,
-  canEdit: true,
-  canPublish: true,
-  draftStatus: {
-    latestSnapshotId: DRAFT_ID,
-    publication: {
-      snapshotId: PUBLISHED_ID,
-      publishedAt: "2027-01-21T11:00:00Z",
-    },
-    hasUnpublishedChanges: true,
-  },
-})
-
-const UP_TO_DATE = {
-  ...ROADMAP,
-  draftStatus: {
-    latestSnapshotId: PUBLISHED_ID,
-    publication: {
-      snapshotId: PUBLISHED_ID,
-      publishedAt: "2027-01-21T11:00:00Z",
-    },
-    hasUnpublishedChanges: false,
-  },
-}
-
-type Read = () => Promise<ReadSnapshotOutcome>
-
-const loaded =
-  (snapshot: RoadmapSnapshotDetail): Read =>
-  () =>
-    Promise.resolve({ status: "loaded", snapshot })
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** Renders `path` with the two versions as read, or as `reads` answers for either. */
-async function renderPage({
-  path = COMPARISON_PATH,
-  published = loaded(PUBLISHED),
-  draft = loaded(DRAFT),
-  roadmap = ROADMAP,
-  language = "en",
-  authState = apiConnected(createTestApiSession()),
-}: {
-  path?: string
-  published?: Read
-  draft?: Read
-  roadmap?: Roadmap
-  language?: Language
-  authState?: AuthState
-} = {}) {
-  const getSnapshot = vi.fn((_roadmap: Roadmap, id: string) => {
-    if (id === PUBLISHED_ID) return published()
-    if (id === DRAFT_ID) return draft()
-    return Promise.resolve<ReadSnapshotOutcome>({ status: "not-found" })
-  })
-  const rendered = await renderWithProviders({
-    path,
-    authMode: "api",
-    authState,
-    roadmaps: [roadmap],
-    roadmapItems: { [ROADMAP.id]: DRAFT.items },
-    language,
-    snapshotsRepositoryFor: () => ({
-      ...createInMemorySnapshotsRepository({ snapshots: [] }),
-      getSnapshot,
-    }),
-  })
-  return { ...rendered, getSnapshot }
-}
-
-const findBanner = () =>
-  main().findByRole("region", { name: "Compare versions" })
-
-/** The card of the item headed `title`. */
-function card(title: RegExp) {
-  const found = main()
-    .getAllByRole("article")
-    .find((article) =>
-      title.test(within(article).getByRole("heading").textContent),
-    )
-  if (!found) throw new Error(`No card for ${String(title)}`)
-  return within(found)
-}
-
-/** The horizon or section headed `name`. */
-const section = (name: string) => within(main().getByRole("region", { name }))
-
-/** Now's items in the order of the version saved on `day`. */
-const orderOn = (day: string) =>
-  within(section("Now, 3 items").getByRole("list", { name: day }))
-    .getAllByRole("listitem")
-    .map(({ textContent }) => textContent)
+import {
+  card,
+  COMPARISON_PATH,
+  DRAFT,
+  DRAFT_ID,
+  DRAFT_PATH,
+  findBanner,
+  loaded,
+  main,
+  orderOn,
+  PUBLISHED,
+  PUBLISHED_ID,
+  type Read,
+  renderPage,
+  ROADMAP,
+  section,
+  UNKNOWN_ID,
+  UP_TO_DATE,
+} from "../testing/comparison-page"
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -728,6 +596,7 @@ describe("stepping through the changes (STY-287)", () => {
   it("keeps the change the reader is at in view, and counted, in the other view (STY-280 S1)", async () => {
     const user = userEvent.setup()
     const { glide, nextFrames, scrollThrough, scrollIntoView } = layOut()
+    giveRoom(900)
     await renderPage({ draft: loaded(EDITED) })
     await findBanner()
     const scrollTo = vi.spyOn(window, "scrollTo")
@@ -962,219 +831,6 @@ describe("stepping through the changes (STY-287)", () => {
       expect(announced(said)).toBe(true)
     }
     expect(button("Y newid blaenorol")).toBeInTheDocument()
-  })
-})
-
-describe("Before and after (STY-280)", () => {
-  /** Gives the page's content `px` of room, which jsdom has none of, then what it is told. */
-  function giveRoom(px: number) {
-    let room = px
-    const measured: (() => void)[] = []
-    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
-      function (this: Element) {
-        return this === document.documentElement ? window.innerWidth : room
-      },
-    )
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(onResize: () => void) {
-          measured.push(onResize)
-        }
-        observe = () => undefined
-        disconnect = () => undefined
-      },
-    )
-    Object.defineProperty(document, "fonts", {
-      value: { ready: Promise.resolve() },
-      configurable: true,
-    })
-    onTestFinished(() => {
-      vi.unstubAllGlobals()
-      Reflect.deleteProperty(document, "fonts")
-    })
-    return (next: number) => {
-      room = next
-      act(() => {
-        for (const measure of measured) measure()
-      })
-    }
-  }
-  const WIDE = 900
-  const NARROW = 600
-
-  afterEach(() => {
-    localStorage.clear()
-  })
-
-  const button = (name: string | RegExp) => main().getByRole("button", { name })
-  const side = (row: ReturnType<typeof card>, name: "Older" | "Newer") =>
-    row.getByRole("group", { name: `${name} version` })
-
-  it("puts each change's two versions in one row, with what one of them lacks said (S2)", async () => {
-    giveRoom(WIDE)
-    const user = userEvent.setup()
-    await renderPage()
-    await findBanner()
-    await user.click(button("Before and after"))
-
-    const edited = card(/Bookings/)
-    expect(side(edited, "Older")).toHaveTextContent(
-      "BookingsEditedDescriptionBook removed: online end of change",
-    )
-    expect(side(edited, "Newer")).toHaveTextContent(
-      /EditedDescriptionBook added: by phone end of change/,
-    )
-    expect(side(card(/Tests/), "Older")).toHaveTextContent(
-      /^Not in this version$/,
-    )
-    expect(side(card(/Tests/), "Newer")).toHaveTextContent("Added")
-    expect(side(card(/Letters/), "Older")).toHaveTextContent("Removed")
-    expect(side(card(/Letters/), "Newer")).toHaveTextContent(
-      /^Not in this version$/,
-    )
-    expect(side(card(/Records/), "Older")).toHaveTextContent("Was in Next")
-    expect(side(card(/Records/), "Newer")).toHaveTextContent("Moved from Next")
-
-    // Where it left, its older words again, and where it went, in no row of its own.
-    const next = section("Next, 2 items")
-    expect(next.getByText("Records").closest("article")).toBeNull()
-    expect(next.getAllByText("Moved to Now")).toHaveLength(2)
-
-    const now = section("Now, 3 items")
-    expect(now.getByText("Now, 3 items", { selector: "p *" })).toBeVisible()
-    expect(orderOn("21 January 2027")).toEqual(["Referrals", "Bookings"])
-    expect(orderOn("18 March 2027")).toEqual(["Bookings", "Referrals"])
-    expect(main().getAllByText("Order changed")).toHaveLength(1)
-  })
-
-  it("keeps the panels of what is the same as they were, whichever view opened them (S3)", async () => {
-    giveRoom(WIDE)
-    const user = userEvent.setup()
-    const described = (placement: "now" | "next") =>
-      item("Records", placement, { en: "See your record", cy: "" })
-    const reminders = item("Reminders", "next")
-    await renderPage({
-      published: loaded({
-        ...PUBLISHED,
-        items: [described("next"), reminders],
-      }),
-      draft: loaded({ ...DRAFT, items: [described("now"), reminders] }),
-    })
-    await findBanner()
-    const open = (name: string) =>
-      button(name).getAttribute("aria-expanded") === "true"
-    await user.click(card(/Records/).getByRole("button", { name: /the same/ }))
-    await user.click(button("1 item the same"))
-
-    await user.click(button("Before and after"))
-    expect(open("1 item the same")).toBe(true)
-    expect(open("Product details the same")).toBe(false)
-    expect(
-      main().queryByRole("button", { name: /fields? the same/ }),
-    ).toBeNull()
-
-    await user.click(button("Show what's the same"))
-    await user.click(button("Hide what's the same"))
-    await user.click(button("Marked up"))
-    expect(open("1 item the same")).toBe(false)
-    expect(
-      card(/Records/).getByRole("button", { name: /the same/ }),
-    ).toHaveAttribute("aria-expanded", "true")
-  })
-
-  it("opens in the view last chosen, and never puts it in the address (S7)", async () => {
-    giveRoom(WIDE)
-    const user = userEvent.setup()
-    const first = await renderPage()
-    await findBanner()
-    expect(button("Marked up")).toHaveAttribute("aria-pressed", "true")
-    await user.click(button("Before and after"))
-    expect(first.router.state.location.href).toBe(COMPARISON_PATH)
-    first.unmount()
-
-    await renderPage()
-    await findBanner()
-    expect(button("Before and after")).toHaveAttribute("aria-pressed", "true")
-    expect(main().getAllByText("Older version").length).toBeGreaterThan(0)
-  })
-
-  it("is Marked up without room for two cards, keeping the choice for when there is (S6, S7)", async () => {
-    localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
-    const resize = giveRoom(NARROW)
-    await renderPage()
-    await findBanner()
-    expect(
-      main().queryByRole("button", { name: "Before and after" }),
-    ).toBeNull()
-    expect(main().queryByText("Older version")).toBeNull()
-
-    resize(WIDE)
-    expect(button("Before and after")).toHaveAttribute("aria-pressed", "true")
-    expect(main().getAllByText("Older version").length).toBeGreaterThan(0)
-  })
-
-  it("has History once for each item and the product details, and keeps the reader's focus in another layout (S6, S8)", async () => {
-    localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
-    const resize = giveRoom(WIDE)
-    const user = userEvent.setup()
-    await renderPage()
-    await findBanner()
-    await user.click(button("Show what's the same"))
-    expect(
-      main()
-        .getAllByRole("button", { name: /^History of/ })
-        .map(({ textContent }) => textContent),
-    ).toEqual([
-      "History of the product details",
-      "History of Bookings",
-      "History of Referrals",
-      "History of Letters",
-      "History of Records",
-      "History of Reminders",
-      "History of Tests",
-    ])
-    expect(side(card(/Records/), "Newer")).toContainElement(
-      button("History of Records"),
-    )
-    expect(side(card(/Letters/), "Older")).toContainElement(
-      button("History of Letters"),
-    )
-
-    // Its button is drawn again under the open panel.
-    await user.click(button("History of Records"))
-    const done = await screen.findByRole("button", { name: "Done" })
-    resize(NARROW)
-    await user.click(done)
-    await waitFor(() => {
-      expect(button("History of Records")).toHaveFocus()
-    })
-    resize(WIDE)
-    expect(button("History of Records")).toHaveFocus()
-    expect(side(card(/Records/), "Newer")).toContainElement(
-      button("History of Records"),
-    )
-  })
-
-  it("shows an English-only item to a Welsh reader on both sides (S6)", async () => {
-    localStorage.setItem(COMPARISON_VIEW_STORAGE_KEY, "before-and-after")
-    giveRoom(WIDE)
-    const moved = (placement: "now" | "next") =>
-      item("Records", placement, { en: "See your record", cy: "" })
-    await renderPage({
-      language: "cy",
-      published: loaded({ ...PUBLISHED, items: [moved("next")] }),
-      draft: loaded({ ...DRAFT, items: [moved("now")] }),
-    })
-    await main().findByRole("region", { name: "Cymharu fersiynau" })
-    const row = card(/Records/)
-    for (const name of ["Fersiwn hŷn", "Fersiwn fwy newydd"]) {
-      const words = within(row.getByRole("group", { name }))
-      expect(words.getByText("Disgrifiad")).toBeVisible()
-      expect(words.getByText("See your record")).toHaveAttribute("lang", "en")
-    }
-    expect(row.getByText("Roedd o dan Nesaf")).toBeVisible()
-    expect(main().getAllByText("Symudwyd i Nawr")).toHaveLength(2)
   })
 })
 

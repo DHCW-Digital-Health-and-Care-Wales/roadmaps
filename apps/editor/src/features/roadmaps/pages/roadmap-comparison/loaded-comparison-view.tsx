@@ -16,14 +16,12 @@ import { BeforeAndAfterComparison } from "../../comparison/before-and-after-comp
 import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
-import { ComparisonViewSwitch } from "../../comparison/comparison-view-switch"
 import { CoverNote } from "../../comparison/cover-note"
 import { markedUpPage } from "../../comparison/marked-up"
 import { MarkedUpComparison } from "../../comparison/marked-up-comparison"
 import { SameVersionsMessage } from "../../comparison/same-versions-message"
 import { useChangeJump } from "../../comparison/use-change-jump"
 import { useComparisonView } from "../../comparison/use-comparison-view"
-import { useKeepFocus } from "../../comparison/use-keep-focus"
 import {
   type SamePanels,
   useSamePanels,
@@ -34,6 +32,7 @@ import {
   RoadmapsErrorState,
 } from "../../components/roadmaps-error-state"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
+import { SegmentedSwitch } from "../../components/segmented-switch"
 import { HistoryPanel } from "../../history/history-panel"
 import { useHistoryPanel } from "../../history/use-history-panel"
 import { JOIN_READ } from "../../hooks/roadmap-queries"
@@ -80,7 +79,6 @@ export function LoadedComparisonView({
   const { panelIds } = view === "marked-up" ? markedUp : beforeAndAfter
   const panels = useSamePanels(panelIds)
   const jump = useChangeJump(comparison.changes, view)
-  const keepFocus = useKeepFocus(view)
   const history = useHistoryPanel()
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
@@ -124,7 +122,22 @@ export function LoadedComparisonView({
               differs && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
                   {roomForTwo && (
-                    <ComparisonViewSwitch view={view} onChoose={choose} />
+                    <SegmentedSwitch
+                      label={t("roadmaps.comparison.view.label")}
+                      choices={[
+                        {
+                          value: "marked-up",
+                          label: t("roadmaps.comparison.view.marked-up"),
+                        },
+                        {
+                          value: "before-and-after",
+                          label: t("roadmaps.comparison.view.before-and-after"),
+                        },
+                      ]}
+                      value={view}
+                      onChoose={choose}
+                      size="sm"
+                    />
                   )}
                   {tablet && toggle}
                   <ChangeSteps changes={comparison.changes} jump={jump} />
@@ -134,7 +147,11 @@ export function LoadedComparisonView({
           />
         )}
       >
-        <div ref={contentRef} className="flex flex-col gap-5" {...keepFocus}>
+        <div
+          ref={contentRef}
+          className="flex flex-col gap-5"
+          {...jump.contentProps}
+        >
           <RefreshProblems
             versions={[
               { ...older, savedTime: from.savedTime },

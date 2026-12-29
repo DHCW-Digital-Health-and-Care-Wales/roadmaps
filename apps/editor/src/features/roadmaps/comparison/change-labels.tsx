@@ -4,16 +4,18 @@ import { ChangeBadge } from "./change-badge"
 import type { MarkedUpCard } from "./marked-up"
 
 /**
- * A changed item's labels. A move is told from where the card is: "Moved from Next" on
- * the item as it is now (`from`), "Was in Next" on its older words beside that (`was`),
- * and "Moved to Now" on them where they were (`to`).
+ * How a move is told, from where the card is: "Moved from Next" on the item as it is now,
+ * "Was in Next" on its older words beside that, and "Moved to Now" on them where they were.
  */
+export type MoveTold = "from" | "was" | "to"
+
+/** What happened to an item that differs. */
 export function ChangeLabels({
   entry,
   move,
 }: {
   entry: MarkedUpCard["entry"]
-  move: "from" | "was" | "to"
+  move: MoveTold
 }) {
   const { t } = useTranslation()
   switch (entry.kind) {

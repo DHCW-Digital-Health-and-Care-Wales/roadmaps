@@ -10,7 +10,7 @@ import type { ComparedVersion } from "./compared-versions"
 import { itemOf, type MarkedUpPage } from "./marked-up"
 import { MarkedUpItemCard, MarkedUpProductDetails } from "./marked-up-card"
 import { OrderChangedLabel, OrderedTitles } from "./order-change"
-import { SameItemsPanel } from "./same-panels"
+import { SameItemsPanel } from "./same-panel"
 import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 

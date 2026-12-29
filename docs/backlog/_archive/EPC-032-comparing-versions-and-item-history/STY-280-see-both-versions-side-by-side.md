@@ -124,8 +124,13 @@ changed_.
   the Welsh went.
 - **Hide what's the same closes only the view's own panels**, so a card's fields opened in
   **Marked up** are still open there afterwards.
-- **What had focus keeps it when the window changes the layout**, zooming in included. Focus on
-  the switch itself is lost, as it goes: `STY-290` keeps it at every width.
+- **A new width holds the reader's change until they scroll**, since a page laid out afresh
+  moves the change rather than the reader. At a new width the old layout is drawn once more before
+  its room is measured, and reading the place from that lost it.
+- **What had focus keeps it when the window changes the layout**, zooming in included, and stays on
+  screen if it was: the reader's change then goes above the header by as much as that takes. Focus
+  on the switch itself is lost, as it goes: `STY-290` keeps it at every width.
+- [experiment:timely-startup-checks] 2026-12-29 STY-280/five-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's five launched together; two had reported before the check, and two were read once at about four minutes; the fifth, a subagent, was left to its completion notice | none, every worker had started | STY-280 Delivery
 - **A Welsh speaker should check** "Wedi'u marcio" for **Marked up** and "Fersiwn fwy newydd" for
   **Newer version**.
 
@@ -136,40 +141,45 @@ unless it says otherwise.
 
 - **`useComparisonView`** gives the `view` to draw, the `choose` for the switch and `roomForTwo`.
   Turning cards are the third layout: draw them where `before-and-after` was chosen without
-  `roomForTwo`, and show the switch at every width. `LoadedComparisonView` renders one layout at a
-  time.
-- **Name the layout, not the view, to `useChangeJump(changes, layout)` and `useKeepFocus(layout)`**
-  once a view has two. The first keeps the change the reader is at in view when that name changes,
-  and the second keeps the keyboard's place by DOM ID: a change's, a panel's button's, or
-  **History**'s.
+  `roomForTwo`, and show the switch at every width. Without room `view` is already `marked-up`, so
+  the hook must return the choice too. `LoadedComparisonView` renders one layout at a time.
+- **Name the layout, not the view, to `useChangeJump(changes, layout)`** once a view has two. When
+  that name changes it keeps the change the reader is at in view, and the keyboard's place
+  (`useFocusAcrossLayouts`) by DOM ID: a panel's button's, **History**'s, or else the change's.
 - **History's button has an ID** for its item or the product details, by which the panel finds
   it to give focus back after a change of layout. A card with **History** on both its sides needs
   the side facing away left out, or an ID of its own, and the panel given the one that shows.
 - **`beforeAndAfterPage(comparison, markedUp)`** has every place either version has an item in,
   with each version's count. A turning card shows an item once, so leave out `movedAway`, and the
   places with nothing in `parts`.
-- **`itemOn(entry, side, language)` and `fieldsOn(fields, side, language)`** give one side's title
-  and fields, marked with that side's words alone. They leave out a field the side lacks, so for
-  "Not filled in" ask `fieldOn` (`version-side.ts`) of each field.
+- **`itemOn(entry, side, language)`** gives a changed item's title and fields on one side, marked
+  with that side's words alone. An added or removed item has one side, whose words are its card's
+  own `title` and `fields`.
+- **For "Not filled in"**, start from `fieldsShown(entry.fields, language)`, the fields this reader
+  is shown of either version, without its titles that are the same or that head the side. Ask
+  `fieldOn(field, side)` (`version-side.ts`) of each: `null` is not filled in. Asked of all of
+  `entry.fields`, it would name fields the reader isn't shown.
+- **Both orders at once** (S4) is `OrderChanged`, private to `marked-up-comparison.tsx`: export it.
 - **`ChangeLabels`** says a move three ways, by where the card is. `SameItemsPanel`,
   `SameProductDetailsPanel`, `OrderedTitles` and `VersionKindBadge` serve any layout, and
   `ComparedFieldList` puts names beside words only in an `@container` with room.
 - **`FramedPaper`'s `slimContent`** already has whether the switch and **Show what's the same**
   are there.
-- **In a test**, jsdom has no layout. `giveRoom` in `pages/roadmap-comparison-page.test.tsx` says
-  how much there is.
+- **In a page test**, jsdom has no layout: `giveRoom` (`apps/editor/src/test/stub-layout.ts`) says
+  how much there is, and `testing/comparison-page.tsx` has the page and its two versions.
 
 ### Scenario evidence
 
-`page` is `pages/roadmap-comparison-page.test.tsx`, and `accessibility` is
+`page` is `pages/roadmap-comparison-page-before-and-after.test.tsx`, `stepping` is
+`pages/roadmap-comparison-page.test.tsx`, and `accessibility` is
 `apps/editor/tests/e2e/api/accessibility.spec.ts`.
 
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `page` (`keeps the change the reader is at in view, and counted, in the other view`); `accessibility` (`a Welsh comparison keeps its change in view`) |
+| S1 | `stepping` (`keeps the change the reader is at in view, and counted, in the other view`); `accessibility` (`a Welsh comparison keeps its change in view`) |
 | S2 | `before-and-after.test.ts`; `page` (`puts each change's two versions in one row`); `accessibility` (side by side and level) |
 | S3 | `page` (`keeps the panels of what is the same as they were`); `before-and-after.test.ts` |
-| S6 | `page` (`is Marked up without room for two cards`, `shows an English-only item to a Welsh reader`); `accessibility` (768 and 320 px in Welsh, and axe in both themes) |
+| S6 | `page` (`is Marked up without room for two cards`, `keeps focus on a panel in another layout`, `shows an English-only item to a Welsh reader`); `accessibility` (768 and 320 px in Welsh, stepped to and scrolled to, and axe in both themes) |
 | S7 | `use-remembered-choice.test.ts`; `page` (`opens in the view last chosen`, `is Marked up without room for two cards`) |
 | S8 | `page` (`has History once for each item`); `accessibility` (focus back after a change of layout) |

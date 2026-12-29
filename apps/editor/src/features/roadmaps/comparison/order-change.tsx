@@ -7,7 +7,7 @@ import type { OrderChange } from "@/domain/roadmap/compare-versions"
 import { ContentText } from "../components/content-text"
 
 /** Beside a horizon's or section's heading, says that its items are in another order. */
-export function OrderChangedLabel({ id }: { id: string }) {
+export function OrderChangedLabel({ id }: { id?: string | undefined }) {
   const { t } = useTranslation()
   return (
     <Badge id={id} variant="info">

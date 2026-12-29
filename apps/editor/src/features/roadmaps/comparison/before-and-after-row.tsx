@@ -10,16 +10,20 @@ import { cn } from "@/lib/utils"
 import { CardTopRow } from "../components/card-top-row"
 import { HistoryButton } from "../history/history-button"
 import type { OpenHistory } from "../history/use-history-panel"
-import { fieldsOn, itemOn } from "./before-and-after"
+import { fieldsOn, fieldsShown, itemOn } from "./before-and-after"
 import { CARD_LOOK_CLASSES, CARD_TITLE_CLASSES } from "./card-classes"
-import { ChangeLabels, EditedLabel } from "./change-labels"
+import { ChangeLabels, EditedLabel, type MoveTold } from "./change-labels"
 import { ComparedFieldList } from "./compared-field-list"
 import { itemOf, type MarkedUpCard, type MarkedUpPage } from "./marked-up"
 import { MarkedWords } from "./marks"
 import type { ChangeJump } from "./use-change-jump"
 import type { VersionSide } from "./version-side"
 
-/** Two cards to a row, in step: titles, then labels, then fields start level on both. */
+/**
+ * Two cards to a row, in step: titles, then labels, then fields start level on both. No
+ * `@container` holds it, so each field's name is over its words: half a row has no room
+ * for them side by side.
+ */
 const ROW_CLASSES =
   "grid grid-cols-2 grid-rows-[auto_auto_1fr] gap-x-13 gap-y-3"
 
@@ -39,54 +43,77 @@ export function ItemRow({
   jump: ChangeJump
   onOpenHistory: OpenHistory
 }) {
-  const { t } = useTranslation()
   const language = useLanguage()
   const nameId = useId()
   const target = jump.targetProps(entry)
-  const item = itemOf(entry)
-  const changed = entry.kind === "changed"
-  const newest = {
-    ...(changed ? itemOn(entry, "newer", language) : { title, fields }),
-    entry,
+  const { id, title: name } = itemOf(entry)
+  const head = {
     nameId,
     corner: (
       <HistoryButton
-        subject={{ kind: "item", id: item.id, title: item.title }}
+        subject={{ kind: "item", id, title: name }}
         onOpen={onOpenHistory}
       />
     ),
   }
-  const missing = (side: VersionSide) => (
-    <SideNote side={side} icon={<MinusIcon aria-hidden="true" />}>
-      {t("roadmaps.comparison.sides.missing")}
-    </SideNote>
-  )
-  return (
+  const row = (sides: ReactNode) => (
     <article
       aria-labelledby={nameId}
       {...target}
       className={cn(ROW_CLASSES, target.className)}
     >
-      {changed ? (
-        <SideCard
-          side="older"
-          look={entry.moved ? "gone" : "here"}
-          entry={entry}
-          move="was"
-          {...itemOn(entry, "older", language)}
-        />
-      ) : entry.kind === "removed" ? (
-        <SideCard side="older" look="gone" {...newest} />
-      ) : (
-        missing("older")
-      )}
-      {entry.kind === "removed" ? (
-        missing("newer")
-      ) : (
-        <SideCard side="newer" look="here" {...newest} />
-      )}
+      {sides}
     </article>
   )
+  switch (entry.kind) {
+    case "added":
+      return row(
+        <>
+          <Missing side="older" />
+          <SideCard
+            side="newer"
+            look="here"
+            entry={entry}
+            title={title}
+            fields={fields}
+            head={head}
+          />
+        </>,
+      )
+    case "removed":
+      return row(
+        <>
+          <SideCard
+            side="older"
+            look="gone"
+            entry={entry}
+            title={title}
+            fields={fields}
+            head={head}
+          />
+          <Missing side="newer" />
+        </>,
+      )
+    case "changed":
+      return row(
+        <>
+          <SideCard
+            side="older"
+            look={entry.moved ? "gone" : "here"}
+            entry={entry}
+            move="was"
+            {...itemOn(entry, "older", language)}
+          />
+          <SideCard
+            side="newer"
+            look="here"
+            entry={entry}
+            {...itemOn(entry, "newer", language)}
+            head={head}
+          />
+        </>,
+      )
+  }
 }
 
 /** A moved item where the older version has it, beside a note of where it went (S2). */
@@ -126,15 +153,13 @@ export function ProductDetailsRow({
   const nameId = useId()
   const target = jump.targetProps(entry)
   const title = t("roadmaps.productDetails.title")
+  const shown = fieldsShown(entry.fields, language)
   const rest = (side: VersionSide) => (
     <>
       <div>
         <EditedLabel />
       </div>
-      <SideFields
-        fields={fieldsOn(entry.fields, side, language)}
-        of="product"
-      />
+      <ComparedFieldList fields={fieldsOn(shown, side)} of="product" />
     </>
   )
   return (
@@ -188,7 +213,7 @@ function Side({
   )
 }
 
-/** An item as one version has it. The row is named by one side's title, its heading. */
+/** An item as one version has it. */
 function SideCard({
   side,
   look,
@@ -196,43 +221,40 @@ function SideCard({
   move = "from",
   title,
   fields,
-  nameId,
-  corner,
+  head,
 }: {
   side: VersionSide
   look: keyof typeof CARD_LOOK_CLASSES
   entry: MarkedUpCard["entry"]
-  move?: "from" | "was" | "to"
+  move?: MoveTold
   title: Pick<MarkedUpCard["title"], "words" | "language">
   fields: readonly ComparedField[]
-  nameId?: string
-  corner?: ReactNode
+  /** On the one card of a row whose title heads it: the heading's id, and **History**. */
+  head?: { readonly nameId: string; readonly corner: ReactNode }
 }) {
-  const Title = nameId === undefined ? "p" : "h3"
+  const Title = head ? "h3" : "p"
   return (
     <Side side={side} look={look}>
-      <CardTopRow corner={corner}>
-        <Title id={nameId} className={CARD_TITLE_CLASSES}>
+      <CardTopRow corner={head?.corner}>
+        <Title id={head?.nameId} className={CARD_TITLE_CLASSES}>
           <MarkedWords words={title.words} written={title.language} />
         </Title>
       </CardTopRow>
       <div className="flex flex-wrap content-start gap-1.5">
         <ChangeLabels entry={entry} move={move} />
       </div>
-      <SideFields fields={fields} of="item" />
+      <ComparedFieldList fields={fields} of="item" />
     </Side>
   )
 }
 
-/** Fields with each name over its words, as half a row has no room beside them. */
-function SideFields(props: {
-  fields: readonly ComparedField[]
-  of: "item" | "product"
-}) {
+/** Says that a version doesn't have an item. */
+function Missing({ side }: { side: VersionSide }) {
+  const { t } = useTranslation()
   return (
-    <div>
-      <ComparedFieldList {...props} />
-    </div>
+    <SideNote side={side} icon={<MinusIcon aria-hidden="true" />}>
+      {t("roadmaps.comparison.sides.missing")}
+    </SideNote>
   )
 }
 

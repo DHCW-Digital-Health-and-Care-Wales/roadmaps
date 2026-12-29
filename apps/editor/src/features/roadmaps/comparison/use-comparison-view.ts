@@ -3,10 +3,10 @@ import type { RefObject } from "react"
 import { useMeasure } from "@/lib/use-measure"
 import { useRememberedChoice } from "@/lib/use-remembered-choice"
 
-/** How a comparison shows its changes, in the order they are offered. */
-export const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
+/** How a comparison shows its changes, in the order offered: a reader starts with the first. */
+const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
 
-export type ComparisonView = (typeof COMPARISON_VIEWS)[number]
+type ComparisonView = (typeof COMPARISON_VIEWS)[number]
 
 export const COMPARISON_VIEW_STORAGE_KEY = "roadmaps.comparison.view"
 
@@ -34,7 +34,7 @@ const TWO_CARDS_REM = 42
  */
 function hasRoomForTwo(element: HTMLElement): boolean {
   const { documentElement } = document
-  const scrollbar = window.innerWidth - documentElement.clientWidth
+  const scrollbar = Math.max(0, window.innerWidth - documentElement.clientWidth)
   const rem = Number.parseFloat(getComputedStyle(documentElement).fontSize)
   return element.clientWidth + scrollbar >= TWO_CARDS_REM * (rem || 16)
 }

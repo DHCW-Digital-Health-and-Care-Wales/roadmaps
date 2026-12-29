@@ -1628,6 +1628,27 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await expect(history).toBeFocused()
   await expectAtThird()
 
+  // So is the change the reader scrolled on into, rather than one stepped to.
+  await page.mouse.move(wide.width / 2, wide.height - 100)
+  await page.mouse.wheel(0, 60)
+  await expect(async () => {
+    const [bar, start] = await boxesOf(pinned, third)
+    expect(start.y).toBeLessThan(bar.bottom - 20)
+  }).toPass()
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expect(older).toHaveCount(0)
+  await expectAtThird()
+
+  // What the keyboard is on further down stays on screen, however much taller cards grow.
+  const further = main.getByRole("button", { name: /^Hanes Share data/ })
+  await further.focus()
+  await expect(further).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize(wide)
+  await expect(older).toBeVisible()
+  await expect(further).toBeFocused()
+  await expect(further).toBeInViewport({ ratio: 1 })
+  await expect(pinned.getByText("Newid 3 o 5", { exact: true })).toBeVisible()
+
   await pinned.getByRole("button", { name: "Wedi'u marcio" }).click()
   await expect(older).toHaveCount(0)
   await expectAtThird()

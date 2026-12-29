@@ -99,26 +99,30 @@ export function itemOn(
   return {
     title: { words: wordsOn(title.words, side), language: title.language },
     fields: fieldsOn(
-      entry.fields.filter(
+      fieldsShown(entry.fields, language).filter(
         (field) => field !== title && (field.changed || isBelowTitle(field)),
       ),
       side,
-      language,
     ),
   }
 }
 
 /**
- * The fields the version on `side` has: those that differ, and those that are the same,
- * unmarked, each where a reader of either version sees it.
+ * The fields of either version that a reader in `language` is shown: those that differ,
+ * and those that are the same, each where they read it on one version or the other.
  */
-export function fieldsOn(
+export function fieldsShown(
   fields: readonly ComparedField[],
-  side: VersionSide,
   language: ContentLanguage,
 ): ComparedField[] {
   const same = new Set(unchangedOf(fields, language, ["older", "newer"]))
-  return fields
-    .filter((field) => field.changed || same.has(field))
-    .flatMap((field) => fieldOn(field, side) ?? [])
+  return fields.filter((field) => field.changed || same.has(field))
+}
+
+/** Those of `fields` the version on `side` has, with its own words marked. */
+export function fieldsOn(
+  fields: readonly ComparedField[],
+  side: VersionSide,
+): ComparedField[] {
+  return fields.flatMap((field) => fieldOn(field, side) ?? [])
 }

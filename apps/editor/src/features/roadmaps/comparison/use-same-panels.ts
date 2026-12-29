@@ -8,23 +8,31 @@ export interface SamePanels {
   readonly toggleAll: () => void
 }
 
-/** The panels in `panelIds`, all closed at first. */
+/**
+ * Panels, all closed at first, of which the view on the page has those in `panelIds`. The
+ * rest, which another view has, stay as they were left.
+ */
 export function useSamePanels(panelIds: readonly string[]): SamePanels {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const allOpen = panelIds.every((panelId) => open.has(panelId))
+  const setAll = (panels: readonly string[], opened: boolean) => {
+    setOpen((current) => {
+      const next = new Set(current)
+      for (const panelId of panels) {
+        if (opened) next.add(panelId)
+        else next.delete(panelId)
+      }
+      return next
+    })
+  }
   return {
     isOpen: (panelId) => open.has(panelId),
     setOpen: (panelId, opened) => {
-      setOpen((current) => {
-        const next = new Set(current)
-        if (opened) next.add(panelId)
-        else next.delete(panelId)
-        return next
-      })
+      setAll([panelId], opened)
     },
     allOpen,
     toggleAll: () => {
-      setOpen(new Set(allOpen ? [] : panelIds))
+      setAll(panelIds, !allOpen)
     },
   }
 }

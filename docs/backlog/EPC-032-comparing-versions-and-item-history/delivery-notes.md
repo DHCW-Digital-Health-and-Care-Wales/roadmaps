@@ -23,6 +23,9 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - **Go to a change with `useChangeJump`**, which also knows the one the reader is at. Its
   targets, one for each change, are described in `STY-279`, _Contract for dependents_, and the
   steps, the count and the header that pins early in `STY-287`'s.
+- **Before and after's two sides are described in `STY-280`**, _Contract for dependents_: what one
+  side shows, the room it needs, and how the reader and the keyboard keep their place when the
+  layout changes.
 - **In a browser test, scroll only once the page is still.** Chromium ignores a wheel turned
   during a glide.
 - **A history from the API is described in _Contract for dependents_**: an item's route, pages

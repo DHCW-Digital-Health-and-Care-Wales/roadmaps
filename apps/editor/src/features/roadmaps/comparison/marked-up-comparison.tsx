@@ -1,22 +1,16 @@
-import { ArrowUpDownIcon } from "lucide-react"
 import { type ReactNode, useId } from "react"
-import { useTranslation } from "react-i18next"
 
-import { Badge } from "@/components/ui/badge"
 import type { OrderChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
-import { ContentText } from "../components/content-text"
 import type { OpenHistory } from "../history/use-history-panel"
 import { JumpTargetLabel } from "../placement-navigation/jump-target-label"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import type { ComparedVersion } from "./compared-versions"
 import { itemOf, type MarkedUpPage } from "./marked-up"
-import {
-  MarkedUpItemCard,
-  MarkedUpProductDetails,
-  MarkedUpSameItemsPanel,
-} from "./marked-up-card"
+import { MarkedUpItemCard, MarkedUpProductDetails } from "./marked-up-card"
+import { OrderChangedLabel, OrderedTitles } from "./order-change"
+import { SameItemsPanel } from "./same-panel"
 import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 
@@ -88,7 +82,7 @@ export function MarkedUpComparison({
                     onOpenHistory={onOpenHistory}
                   />
                 ) : (
-                  <MarkedUpSameItemsPanel
+                  <SameItemsPanel
                     key={part.panelId}
                     part={part}
                     panels={panels}
@@ -120,7 +114,6 @@ function OrderChanged({
   to: ComparedVersion
   jump: ChangeJump
 }) {
-  const { t } = useTranslation()
   const labelId = useId()
   const target = jump.targetProps(order)
   return (
@@ -133,10 +126,7 @@ function OrderChanged({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {heading}
-        <Badge id={labelId} variant="info">
-          <ArrowUpDownIcon aria-hidden="true" />
-          {t("roadmaps.edit.order.changed")}
-        </Badge>
+        <OrderChangedLabel id={labelId} />
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 @lg:grid-cols-2">
         <OneOrder version={from} items={order.before} />
@@ -155,17 +145,11 @@ function OneOrder({
 }) {
   const nameId = useId()
   return (
-    <div className="flex max-w-104 min-w-0 flex-col gap-1 text-body-xs">
-      <p id={nameId} className="font-bold">
+    <div className="flex max-w-104 min-w-0 flex-col gap-1">
+      <p id={nameId} className="text-body-xs font-bold">
         {version.savedDay}
       </p>
-      <ol aria-labelledby={nameId} className="list-decimal pl-5">
-        {items.map(({ id, title }) => (
-          <li key={id} className="wrap-break-word">
-            <ContentText value={title} />
-          </li>
-        ))}
-      </ol>
+      <OrderedTitles items={items} labelledBy={nameId} />
     </div>
   )
 }

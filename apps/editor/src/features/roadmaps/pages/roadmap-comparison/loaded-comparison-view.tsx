@@ -11,6 +11,8 @@ import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
+import { beforeAndAfterPage } from "../../comparison/before-and-after"
+import { BeforeAndAfterComparison } from "../../comparison/before-and-after-comparison"
 import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
@@ -19,6 +21,7 @@ import { markedUpPage } from "../../comparison/marked-up"
 import { MarkedUpComparison } from "../../comparison/marked-up-comparison"
 import { SameVersionsMessage } from "../../comparison/same-versions-message"
 import { useChangeJump } from "../../comparison/use-change-jump"
+import { useComparisonView } from "../../comparison/use-comparison-view"
 import {
   type SamePanels,
   useSamePanels,
@@ -29,6 +32,7 @@ import {
   RoadmapsErrorState,
 } from "../../components/roadmaps-error-state"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
+import { SegmentedSwitch } from "../../components/segmented-switch"
 import { HistoryPanel } from "../../history/history-panel"
 import { useHistoryPanel } from "../../history/use-history-panel"
 import { JOIN_READ } from "../../hooks/roadmap-queries"
@@ -68,9 +72,13 @@ export function LoadedComparisonView({
     { snapshot: one.snapshot, readAt: one.query.dataUpdatedAt },
     { snapshot: other.snapshot, readAt: other.query.dataUpdatedAt },
   )
-  const page = markedUpPage(comparison, language)
-  const panels = useSamePanels(page.panelIds)
-  const jump = useChangeJump(comparison.changes)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const { view, choose, roomForTwo } = useComparisonView(contentRef)
+  const markedUp = markedUpPage(comparison, language)
+  const beforeAndAfter = beforeAndAfterPage(comparison, markedUp)
+  const { panelIds } = view === "marked-up" ? markedUp : beforeAndAfter
+  const panels = useSamePanels(panelIds)
+  const jump = useChangeJump(comparison.changes, view)
   const history = useHistoryPanel()
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
@@ -81,9 +89,11 @@ export function LoadedComparisonView({
   }, [])
 
   const differs = comparison.lastUpdated === null
-  const toggle = differs && page.panelIds.length > 0 && (
+  const toggle = differs && panelIds.length > 0 && (
     <SameToggle panels={panels} />
   )
+
+  const shown = { from, to, panels, jump, onOpenHistory: history.open }
 
   return (
     <section className="flex flex-1 flex-col">
@@ -98,6 +108,8 @@ export function LoadedComparisonView({
           panels.allOpen,
           // The total is shorter than the count, whose own numbers change nothing.
           jump.at < 0,
+          roomForTwo,
+          panelIds.length > 0,
         ].join(" ")}
         banner={(stuck) => (
           <ComparisonBanner
@@ -109,6 +121,24 @@ export function LoadedComparisonView({
             toolbar={
               differs && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                  {roomForTwo && (
+                    <SegmentedSwitch
+                      label={t("roadmaps.comparison.view.label")}
+                      choices={[
+                        {
+                          value: "marked-up",
+                          label: t("roadmaps.comparison.view.marked-up"),
+                        },
+                        {
+                          value: "before-and-after",
+                          label: t("roadmaps.comparison.view.before-and-after"),
+                        },
+                      ]}
+                      value={view}
+                      onChoose={choose}
+                      size="sm"
+                    />
+                  )}
                   {tablet && toggle}
                   <ChangeSteps changes={comparison.changes} jump={jump} />
                 </div>
@@ -117,7 +147,11 @@ export function LoadedComparisonView({
           />
         )}
       >
-        <div className="flex flex-col gap-5">
+        <div
+          ref={contentRef}
+          className="flex flex-col gap-5"
+          {...jump.contentProps}
+        >
           <RefreshProblems
             versions={[
               { ...older, savedTime: from.savedTime },
@@ -128,17 +162,16 @@ export function LoadedComparisonView({
           />
           {differs && <CoverNote comparison={comparison} goTo={jump.goTo} />}
           {!tablet && toggle}
-          {differs ? (
-            <MarkedUpComparison
-              page={page}
-              from={from}
-              to={to}
-              panels={panels}
-              jump={jump}
-              onOpenHistory={history.open}
-            />
-          ) : (
+          {!differs ? (
             <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
+          ) : view === "marked-up" ? (
+            <MarkedUpComparison page={markedUp} {...shown} />
+          ) : (
+            <BeforeAndAfterComparison
+              page={beforeAndAfter}
+              productDetails={markedUp.productDetails}
+              {...shown}
+            />
           )}
         </div>
       </FramedPaper>

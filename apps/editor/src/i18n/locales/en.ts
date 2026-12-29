@@ -1389,6 +1389,23 @@ export const en = {
         /** `gone`'s name for a change of order. */
         order: "order of items in {{place}}",
       },
+      /** How the changes are shown, in the marked text or side by side (`STY-280`). */
+      view: {
+        label: "Show the changes",
+        "marked-up": "Marked up",
+        "before-and-after": "Before and after",
+      },
+      /** The two versions side by side, and what becomes of an item on either (`STY-280`). */
+      sides: {
+        older: "Older version",
+        newer: "Newer version",
+        /** In place of an item that version doesn't have. */
+        missing: "Not in this version",
+        /** On a moved item's older words, beside where it is now: "Was in Next". */
+        wasIn: "Was in {{placement}}",
+        /** Where a moved item was: "Moved to Now". */
+        movedTo: "Moved to {{placement}}",
+      },
       showSame: "Show what's the same",
       hideSame: "Hide what's the same",
       /** The label of a panel that folds away what doesn't differ. */

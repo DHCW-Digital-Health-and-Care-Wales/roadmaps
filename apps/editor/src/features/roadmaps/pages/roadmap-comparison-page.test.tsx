@@ -2,7 +2,6 @@ import {
   act,
   fireEvent,
   renderHook,
-  screen,
   waitFor,
   within,
 } from "@testing-library/react"
@@ -10,19 +9,9 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { usePinnedInset } from "@/components/layout/pinning"
-import type { AuthState } from "@/domain/auth/auth-client"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
-import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
-import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
 import {
   REDUCED_MOTION,
@@ -31,67 +20,29 @@ import {
 } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
-import { renderWithProviders } from "@/test/render-with-providers"
+import { giveRoom } from "@/test/stub-layout"
 
 import { editRoadmap } from "../editing/pending-changes"
 import { tenantLinks } from "../navigation/workspace-links"
-import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
+import {
+  card,
+  COMPARISON_PATH,
+  DRAFT,
+  DRAFT_ID,
+  DRAFT_PATH,
+  findBanner,
+  loaded,
+  main,
+  orderOn,
+  PUBLISHED,
+  PUBLISHED_ID,
+  type Read,
+  renderPage,
+  ROADMAP,
+  section,
+} from "../testing/comparison-page"
 
-const PUBLISHED_ID = "019b0000-0000-7000-8000-000000001001"
-const DRAFT_ID = "019b0000-0000-7000-8000-000000001002"
 const UNKNOWN_ID = "019b0000-0000-7000-8000-000000009999"
-const DRAFT_PATH = "/dhcw/roadmaps/nhs-wales-app"
-const COMPARISON_PATH = `${DRAFT_PATH}/compare/${DRAFT_ID}/${PUBLISHED_ID}`
-
-const item = (
-  id: string,
-  placement: "now" | "next",
-  description: { en: string; cy: string } | null = null,
-) => createTestRoadmapItem(id, { id, placement, description })
-
-const PUBLISHED = makeSnapshotDetail(PUBLISHED_ID, {
-  revision: 4,
-  createdAt: new Date(2027, 0, 21, 10, 40).toISOString(),
-  author: { kind: "person", displayName: "Rhys Pritchard" },
-  note: "January review with the health boards",
-  isPublished: true,
-  items: [
-    item("Referrals", "now", { en: "Send a referral", cy: "" }),
-    item("Letters", "now"),
-    item("Bookings", "now", { en: "Book online", cy: "Archebu ar-lein" }),
-    item("Records", "next"),
-    item("Reminders", "next"),
-  ],
-})
-
-const DRAFT = makeSnapshotDetail(DRAFT_ID, {
-  revision: 6,
-  createdAt: new Date(2027, 2, 18, 16, 20).toISOString(),
-  author: { kind: "person", displayName: "Carys Evans" },
-  note: null,
-  isLatestDraft: true,
-  items: [
-    item("Bookings", "now", { en: "Book by phone", cy: "Archebu ar-lein" }),
-    item("Referrals", "now", { en: "Send your referral", cy: "" }),
-    item("Records", "now"),
-    item("Reminders", "next"),
-    item("Tests", "next"),
-  ],
-})
-
-const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-  published: true,
-  canEdit: true,
-  canPublish: true,
-  draftStatus: {
-    latestSnapshotId: DRAFT_ID,
-    publication: {
-      snapshotId: PUBLISHED_ID,
-      publishedAt: "2027-01-21T11:00:00Z",
-    },
-    hasUnpublishedChanges: true,
-  },
-})
 
 const UP_TO_DATE = {
   ...ROADMAP,
@@ -104,70 +55,6 @@ const UP_TO_DATE = {
     hasUnpublishedChanges: false,
   },
 }
-
-type Read = () => Promise<ReadSnapshotOutcome>
-
-const loaded =
-  (snapshot: RoadmapSnapshotDetail): Read =>
-  () =>
-    Promise.resolve({ status: "loaded", snapshot })
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** Renders `path` with the two versions as read, or as `reads` answers for either. */
-async function renderPage({
-  path = COMPARISON_PATH,
-  published = loaded(PUBLISHED),
-  draft = loaded(DRAFT),
-  roadmap = ROADMAP,
-  language = "en",
-  authState = apiConnected(createTestApiSession()),
-}: {
-  path?: string
-  published?: Read
-  draft?: Read
-  roadmap?: Roadmap
-  language?: Language
-  authState?: AuthState
-} = {}) {
-  const getSnapshot = vi.fn((_roadmap: Roadmap, id: string) => {
-    if (id === PUBLISHED_ID) return published()
-    if (id === DRAFT_ID) return draft()
-    return Promise.resolve<ReadSnapshotOutcome>({ status: "not-found" })
-  })
-  const rendered = await renderWithProviders({
-    path,
-    authMode: "api",
-    authState,
-    roadmaps: [roadmap],
-    roadmapItems: { [ROADMAP.id]: DRAFT.items },
-    language,
-    snapshotsRepositoryFor: () => ({
-      ...createInMemorySnapshotsRepository({ snapshots: [] }),
-      getSnapshot,
-    }),
-  })
-  return { ...rendered, getSnapshot }
-}
-
-const findBanner = () =>
-  main().findByRole("region", { name: "Compare versions" })
-
-/** The card of the item headed `title`. */
-function card(title: RegExp) {
-  const found = main()
-    .getAllByRole("article")
-    .find((article) =>
-      title.test(within(article).getByRole("heading").textContent),
-    )
-  if (!found) throw new Error(`No card for ${String(title)}`)
-  return within(found)
-}
-
-/** The horizon or section headed `name`. */
-const section = (name: string) => within(main().getByRole("region", { name }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -321,10 +208,6 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(card(/Tests/).getByText("Added")).toBeInTheDocument()
 
     expect(now.getByText("Order changed")).toBeInTheDocument()
-    const orderOn = (name: string) =>
-      within(now.getByRole("list", { name }))
-        .getAllByRole("listitem")
-        .map(({ textContent }) => textContent)
     expect(orderOn("21 January 2027")).toEqual(["Referrals", "Bookings"])
     expect(orderOn("18 March 2027")).toEqual(["Bookings", "Referrals"])
     expect(main().getAllByText("Order changed")).toHaveLength(1)
@@ -719,6 +602,36 @@ describe("stepping through the changes (STY-287)", () => {
     expect(button("Previous change")).toHaveAttribute("aria-disabled", "true")
     await user.click(button("Previous change"))
     expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it("keeps the change the reader is at in view, and counted, in the other view (STY-280 S1)", async () => {
+    const user = userEvent.setup()
+    const { glide, nextFrames, scrollThrough, scrollIntoView } = layOut()
+    giveRoom(900)
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    const scrollTo = vi.spyOn(window, "scrollTo")
+    // Above the first change there is none to keep.
+    await user.click(button("Before and after"))
+    expect(scrollTo).not.toHaveBeenCalled()
+    await user.click(button("Marked up"))
+
+    await user.click(button("Next change"))
+    await glide()
+    await scrollThrough(4300)
+    for (const view of ["Before and after", "Marked up"]) {
+      scrollTo.mockClear()
+      await user.click(button(view))
+      await nextFrames()
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: 4000,
+        behavior: "instant",
+      })
+      expect(main().getByText("Change 4 of 7")).toBeInTheDocument()
+      expect(button(view)).toHaveFocus()
+    }
+    expect(outlined()).toEqual([])
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 

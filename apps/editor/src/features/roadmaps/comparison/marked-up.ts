@@ -13,6 +13,8 @@ import type {
 import { type ContentLanguage, resolve } from "@/domain/roadmap/localised-text"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
+import { isOn, type VersionSide } from "./version-side"
+
 type ItemTitle = Extract<ComparedItemField, { words: unknown }> & {
   readonly field: "title"
 }
@@ -169,7 +171,7 @@ function wholeFields(
  * The title that heads an item's card: the one its reader sees on `item`, so Welsh that
  * was removed is a field below and the heading is never all struck through.
  */
-function titleOf(
+export function titleOf(
   { fields }: Pick<ChangedItem, "fields">,
   item: SameItem["item"],
   language: ContentLanguage,
@@ -183,19 +185,22 @@ function titleOf(
   return title
 }
 
-const isBelowTitle = ({ field }: ComparedField) => field !== "title"
+export const isBelowTitle = ({ field }: ComparedField) => field !== "title"
 
 /**
- * The fields that are the same, each once: of a text in both languages, the one its
- * reader sees, which in Welsh is the English where the newer version has no Welsh.
+ * The fields that are the same: of a text in both languages, the one its reader sees,
+ * which in Welsh is the English where a version they read it on has no Welsh.
  */
 export function unchangedOf(
   fields: readonly ComparedField[],
   language: ContentLanguage,
+  readOn: readonly VersionSide[] = ["newer"],
 ): ComparedField[] {
-  const noLongerInWelsh = new Set(
+  const notInWelsh = new Set(
     fields.flatMap((field) =>
-      "language" in field && field.language === "cy" && isRemoved(field)
+      "language" in field &&
+      field.language === "cy" &&
+      readOn.some((side) => !isOn(field, side))
         ? field.field
         : [],
     ),
@@ -206,14 +211,8 @@ export function unchangedOf(
       (!("language" in field) ||
         field.language === language ||
         (field.language === "en" &&
-          (!field.hasWelsh || noLongerInWelsh.has(field.field)))),
+          (!field.hasWelsh || notInWelsh.has(field.field)))),
   )
-}
-
-/** Whether the newer version has none of a text. */
-function isRemoved(field: Extract<ComparedField, { language: unknown }>) {
-  const parts = field.field === "details" ? field.lines : field.words
-  return parts.every(({ mark }) => mark === "removed")
 }
 
 function samePanel(

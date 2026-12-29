@@ -743,7 +743,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, then with a version missing (STY-278, STY-279, STY-286, STY-287)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287)", async ({
       page,
       api,
     }) => {
@@ -785,6 +785,12 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expect(
         page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await main.getByRole("button", { name: "Before and after" }).click()
+      await expect(
+        main.getByRole("group", { name: "Older version" }).first(),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -1551,6 +1557,197 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await page.keyboard.press("Shift+Tab")
   await expect(reached).toHaveAccessibleName("Y newid nesaf")
   await expect(reached).toBeInViewport({ ratio: 1 })
+})
+
+test("a Welsh comparison keeps its change in view, and the keyboard's place, as it goes side by side and back, by its switch or the window's width (STY-280 S1, S2, S6, S8)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useLanguage(page, "cy")
+  // The narrowest screen with room for two cards.
+  const wide = { width: 768, height: 640 }
+  await page.setViewportSize(wide)
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  const pinned = page.locator(
+    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+  )
+  const third = main.getByRole("article", {
+    name: /Anfon neges at eich practis/,
+  })
+  const older = third.getByRole("group", { name: "Fersiwn hŷn" })
+  const second = main.getByRole("article", {
+    name: "Trefnu apwyntiadau meddyg teulu",
+  })
+  /** A change is the one counted, its start just under the header. */
+  const expectAt = (change: Locator, count: string) =>
+    expect(async () => {
+      const [bar, start] = await boxesOf(pinned, change)
+      expect(start.y).toBeGreaterThanOrEqual(bar.bottom)
+      expect(start.y).toBeLessThan(bar.bottom + 40)
+      await expect(pinned.getByText(count, { exact: true })).toBeVisible()
+    }).toPass()
+  const expectAtThird = () => expectAt(third, "Newid 3 o 5")
+
+  const next = main.getByRole("button", { name: "Y newid nesaf" })
+  await next.click()
+  await next.click()
+  await next.click()
+  await expectAtThird()
+
+  const sideBySide = pinned.getByRole("button", { name: "Cyn ac ar ôl" })
+  await sideBySide.click()
+  await expect(older).toBeVisible()
+  await expectAtThird()
+  await expect(sideBySide).toBeFocused()
+  const [before, after] = await boxesOf(
+    older,
+    third.getByRole("group", { name: "Fersiwn fwy newydd" }),
+  )
+  expect(before.right).toBeLessThan(after.x)
+  expect(after.y).toBe(before.y)
+  expect(await scrollsSideways(page)).toBe(false)
+
+  // Panels above it open and close without moving it.
+  for (const name of [
+    "Dangos beth sydd yr un fath",
+    "Cuddio beth sydd yr un fath",
+  ]) {
+    await pinned.getByRole("button", { name }).click()
+    await expectAtThird()
+  }
+
+  // Its History is drawn again in the other layout, under the open panel and with focus.
+  const history = third.getByRole("button", { name: /^Hanes / })
+  await history.click()
+  const panel = page.getByRole("dialog")
+  await expect(panel).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(older).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(history).toBeFocused()
+  await expectAtThird()
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await page.setViewportSize(wide)
+  await expect(older).toBeVisible()
+  await expect(history).toBeFocused()
+  await expectAtThird()
+
+  // So is the change the reader scrolled on into, rather than one stepped to: in a window
+  // too short for the header to stay pinned, then in a narrower one.
+  const scrollOn = async () => {
+    await page.mouse.move(wide.width / 2, wide.height - 100)
+    await page.mouse.wheel(0, 60)
+    await expect(async () => {
+      const [bar, start] = await boxesOf(pinned, third)
+      expect(start.y).toBeLessThan(bar.bottom - 20)
+    }).toPass()
+  }
+  await scrollOn()
+  await page.setViewportSize({ width: wide.width, height: 480 })
+  await expect(pinned).toHaveCount(0)
+  await expect(third).toBeInViewport()
+  await expect(main.getByText("Newid 3 o 5", { exact: true })).toBeVisible()
+  await page.setViewportSize(wide)
+  await expectAtThird()
+  await scrollOn()
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expect(older).toHaveCount(0)
+  await expectAtThird()
+
+  // The keyboard's place in the card after stays on screen, with the change before it.
+  await main.getByRole("button", { name: "Y newid blaenorol" }).click()
+  await expectAt(second, "Newid 2 o 5")
+  await history.focus()
+  await expect(history).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize(wide)
+  await expect(older).toBeVisible()
+  await expect(history).toBeFocused()
+  await expect(history).toBeInViewport({ ratio: 1 })
+  await expect(pinned.getByText("Newid 2 o 5", { exact: true })).toBeVisible()
+  const [bar, counted] = await boxesOf(pinned, second)
+  expect(counted.bottom).toBeGreaterThan(bar.bottom)
+
+  // One the reader scrolled away from doesn't take them back to it.
+  const left = main.getByRole("button", { name: /^Hanes Share data/ })
+  await left.focus()
+  await third.evaluate((change) => {
+    change.scrollIntoView()
+  })
+  await expect(left).not.toBeInViewport()
+  await expectAtThird()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(older).toHaveCount(0)
+  await expect(left).toBeFocused()
+  await expectAtThird()
+  await page.setViewportSize(wide)
+  await expect(older).toBeVisible()
+
+  await pinned.getByRole("button", { name: "Wedi'u marcio" }).click()
+  await expect(older).toHaveCount(0)
+  await expectAtThird()
+  // A new width can move it far without changing the layout.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expectAtThird()
+})
+
+test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" })
+
+  test("a step through a comparison still ends at its change where the window's size changes on the way or after (STY-280 S6)", async ({
+    page,
+    api,
+  }) => {
+    api.signIn()
+    api.draftAhead("nhs-wales-app")
+    await page.setViewportSize({ width: 820, height: 640 })
+    await page.goto(
+      `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+    )
+    const main = page.getByRole("main")
+    await main.getByRole("button", { name: "Before and after" }).click()
+    const pinned = page.locator(
+      '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+    )
+    // Within one layout, then into the other.
+    for (const { width, count, change } of [
+      { width: 800, count: "Change 1 of 5", change: "Product details" },
+      { width: 390, count: "Change 2 of 5", change: "Book GP appointments" },
+    ]) {
+      const from = await page.evaluate(() => window.scrollY)
+      await main.getByRole("button", { name: "Next change" }).click()
+      await page.waitForFunction((y) => window.scrollY !== y, from)
+      await page.setViewportSize({ width, height: 640 })
+      const start = main.getByRole("heading", { name: change, exact: true })
+      await expect(async () => {
+        const [bar, heading] = await boxesOf(pinned, start)
+        expect(heading.y).toBeGreaterThanOrEqual(bar.bottom)
+        expect(heading.y).toBeLessThan(bar.bottom + 60)
+      }).toPass()
+      await expect(pinned.getByText(count, { exact: true })).toBeVisible()
+    }
+
+    // The last change can't reach the header, so a shorter window could leave it below.
+    await page.setViewportSize({ width: 1600, height: 1440 })
+    for (const at of [3, 4, 5]) {
+      await main.getByRole("button", { name: "Next change" }).click()
+      await expect(
+        main.getByText(`Change ${String(at)} of 5`, { exact: true }),
+      ).toBeVisible()
+    }
+    const last = main.getByRole("article", {
+      name: "Share data from wearable devices",
+    })
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 1540, height: 540 })
+    await expect(last).toBeInViewport({ ratio: 1 })
+  })
 })
 
 test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, from the menu and from Version history (STY-286 S9)", async ({

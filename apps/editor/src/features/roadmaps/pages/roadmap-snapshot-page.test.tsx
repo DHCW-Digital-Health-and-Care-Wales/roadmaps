@@ -39,6 +39,7 @@ import {
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 const SNAP_V1 = "019b0000-0000-7000-8000-000000001001"
 const SNAP_V2 = "019b0000-0000-7000-8000-000000001002"
@@ -135,9 +136,9 @@ function makeSnapshotsRepo(
     }),
 ): RoadmapSnapshotsRepository {
   return {
+    ...createInMemorySnapshotsRepository({ snapshots: [] }),
     getSnapshot: (_roadmap, snapshotId) => handler(snapshotId),
     listSnapshots: (_roadmap, options) => listHandler(options),
-    listItemHistory: () => Promise.resolve({ status: "not-found" }),
   }
 }
 

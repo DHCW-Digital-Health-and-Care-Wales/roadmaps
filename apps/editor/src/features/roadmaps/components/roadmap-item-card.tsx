@@ -4,6 +4,7 @@ import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { cn } from "@/lib/utils"
 
+import { CardTopRow } from "./card-top-row"
 import { ContentText } from "./content-text"
 import { HorizonFlag } from "./horizon-flag"
 import { ItemFields } from "./item-fields"
@@ -84,18 +85,16 @@ export function RoadmapItemCard({
         </div>
       ) : (
         <>
-          <div className="flex items-start gap-2">
+          <CardTopRow corner={corner}>
             <h3
               className={cn(
-                "min-w-0 flex-1 text-heading-xs wrap-break-word whitespace-pre-line",
+                "text-heading-xs wrap-break-word whitespace-pre-line",
                 struck && STRUCK_TEXT_CLASSES,
               )}
             >
               <ContentText value={item.title} />
             </h3>
-            {/* Out into the padding, so the title keeps its line. */}
-            <div className="-my-1.5 -mr-2 shrink-0">{corner}</div>
-          </div>
+          </CardTopRow>
           <div
             className={cn(
               "flex flex-col gap-3 empty:hidden",

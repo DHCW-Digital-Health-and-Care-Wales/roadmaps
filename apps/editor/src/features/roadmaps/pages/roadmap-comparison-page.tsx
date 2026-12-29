@@ -123,6 +123,7 @@ function ComparisonDetail({
   return (
     <LoadedComparisonView
       key={`${tenantSlug}/${roadmap.id}/${snapshotId}/${otherSnapshotId}`}
+      tenantSlug={tenantSlug}
       roadmap={roadmap}
       roadmapQuery={roadmapQuery}
       listProblem={listProblem}

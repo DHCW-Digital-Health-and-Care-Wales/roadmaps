@@ -1,8 +1,8 @@
-import type { ItemSave } from "@/domain/roadmap/item-history"
 import type {
   RoadmapSnapshotMetadata,
   snapshotKind,
 } from "@/domain/roadmap/roadmap-snapshot"
+import type { Save } from "@/domain/roadmap/save-history"
 
 import {
   kindBeside,
@@ -10,15 +10,17 @@ import {
   versionAsRead,
 } from "../comparison/version-kinds"
 
-/** The version the page behind the panel shows, and when it was read. */
-export interface ViewedVersion {
+/** A version the page behind the panel shows, when it was read, and what marks it. */
+export interface ShownVersion {
   readonly snapshot: RoadmapSnapshotMetadata
   readonly readAt: number
+  /** **Viewing**, or which end of a comparison it is. */
+  readonly mark: "viewing" | "comparingFrom" | "comparingTo"
 }
 
 /** The saves loaded so far, newest first. */
 export interface LoadedSaves {
-  readonly saves: readonly ItemSave[]
+  readonly saves: readonly Save[]
   /** Whether no older save is left to load. */
   readonly complete: boolean
   readonly readAt: number
@@ -26,29 +28,33 @@ export interface LoadedSaves {
 
 export interface HistoryEntry {
   readonly snapshot: RoadmapSnapshotMetadata
-  /** `null` for the version on the page where it left the item alone. */
-  readonly change: ItemSave["change"] | null
+  /** `null` for a version on the page that left the item, or the details, alone. */
+  readonly change: Save["change"] | null
   readonly kind: ReturnType<typeof snapshotKind>
-  readonly isViewing: boolean
+  /** Which version on the page it is, if it is one. */
+  readonly mark: ShownVersion["mark"] | undefined
 }
 
 /**
- * The saves that changed an item with the version on the page among them, newest first
- * (STY-282 S3). Where that version left the item alone it waits until the saves on both
- * sides of it are loaded, so no save is ever added above it.
+ * The saves in a history with the versions on the page among them, newest first (STY-282
+ * S3). One of those that changed nothing here waits until the saves on both sides of it
+ * are loaded, so no save is ever added above it.
  */
 export function historyEntries(
   { saves, complete, readAt }: LoadedSaves,
-  viewing: ViewedVersion,
+  shown: readonly ShownVersion[],
   roadmap: RoadmapRead,
 ): HistoryEntry[] {
-  const { id, revision } = viewing.snapshot
   const oldest = saves.at(-1)?.snapshot.revision ?? Infinity
-  const isListed = saves.some(({ snapshot }) => snapshot.id === id)
-  const waits = !complete && revision < oldest
+  const listed = new Set(saves.map(({ snapshot }) => snapshot.id))
+  const marks = new Map(shown.map(({ snapshot, mark }) => [snapshot.id, mark]))
+  const placed = shown.filter(
+    ({ snapshot: { id, revision } }) =>
+      !listed.has(id) && (complete || revision > oldest),
+  )
   const versions = [
     ...saves.map((save) => ({ ...save, readAt })),
-    ...(isListed || waits ? [] : [{ ...viewing, change: null }]),
+    ...placed.map((version) => ({ ...version, change: null })),
   ]
     .toSorted((left, right) => right.snapshot.revision - left.snapshot.revision)
     .map(({ snapshot, change, readAt: at }) => ({
@@ -61,6 +67,6 @@ export function historyEntries(
     snapshot,
     change,
     kind: kindBeside(known, ...all),
-    isViewing: snapshot.id === id,
+    mark: marks.get(snapshot.id),
   }))
 }

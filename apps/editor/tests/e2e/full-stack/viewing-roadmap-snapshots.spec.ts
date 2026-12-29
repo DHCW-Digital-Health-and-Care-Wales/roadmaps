@@ -442,6 +442,28 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await itemHistory.getByRole("button", { name: "Done" }).click()
   await expect(itemHistory).toBeHidden()
 
+  // The product details', which this version left alone but for Last updated (STY-289 S8).
+  await main(page)
+    .getByRole("button", { name: "Product details", exact: true })
+    .click()
+  await main(page)
+    .getByRole("button", { name: "History of the product details" })
+    .click()
+  const productHistory = page.getByRole("dialog", {
+    name: "Product details history",
+  })
+  const versions = productHistory
+    .getByRole("list", { name: "Saved versions" })
+    .getByRole("listitem")
+  await expect(versions).toHaveCount(2)
+  await expect(versions.first()).toContainText(
+    "No change to the product details.",
+  )
+  await expect(versions.last()).toContainText("Roadmap created")
+  await expect(versions.last()).toContainText(title)
+  await productHistory.getByRole("button", { name: "Done" }).click()
+  await expect(productHistory).toBeHidden()
+
   // Meanwhile Iwan (Cwm Aur Admin) publishes v3 against the real API.
   await otherPage.goto(`./#/cwm-aur/roadmaps/${slug}`)
   await signInAs(otherPage, IWAN)

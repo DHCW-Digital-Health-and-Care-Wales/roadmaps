@@ -33,6 +33,8 @@ export interface FramedPaperSnapshotProps {
   snapshot: RoadmapSnapshotDetail
   status: EffectiveSnapshotStatus
   bannerRef: RefObject<HTMLDivElement | null>
+  /** **History** of the product details, at their foot once opened (`STY-289` S8). */
+  productDetailsHistory: ReactNode
   /** Current roadmap assignment / access cue (kept separate from saved content). */
   access: ReactNode
   /** Optional alerts above the saved roadmap title (e.g. `3R3` expired-session banner or publish outcome). */
@@ -161,6 +163,7 @@ export function FramedPaperSnapshot({
   snapshot,
   status,
   bannerRef,
+  productDetailsHistory,
   access,
   notice,
   fetching,
@@ -248,7 +251,11 @@ export function FramedPaperSnapshot({
           <RefreshButton fetching={fetching} onRefresh={onRefresh} />
         </div>
 
-        <ProductDetails roadmap={snapshot.roadmap} />
+        <ProductDetails
+          roadmap={snapshot.roadmap}
+          // Out by the button's padding, so its icon lines up with the text above it.
+          actions={<div className="-ml-2.5">{productDetailsHistory}</div>}
+        />
         {access}
 
         {navigation && (

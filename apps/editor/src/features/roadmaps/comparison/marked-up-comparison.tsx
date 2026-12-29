@@ -7,10 +7,11 @@ import type { OrderChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
+import type { OpenHistory } from "../history/use-history-panel"
 import { JumpTargetLabel } from "../placement-navigation/jump-target-label"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import type { ComparedVersion } from "./compared-versions"
-import type { MarkedUpCard, MarkedUpPage } from "./marked-up"
+import { itemOf, type MarkedUpPage } from "./marked-up"
 import {
   MarkedUpItemCard,
   MarkedUpProductDetails,
@@ -29,12 +30,14 @@ export function MarkedUpComparison({
   to,
   panels,
   jump,
+  onOpenHistory,
 }: {
   page: MarkedUpPage
   from: ComparedVersion
   to: ComparedVersion
   panels: SamePanels
   jump: ChangeJump
+  onOpenHistory: OpenHistory
 }) {
   return (
     <div className="@container flex w-full max-w-184 flex-col gap-7">
@@ -42,6 +45,7 @@ export function MarkedUpComparison({
         productDetails={productDetails}
         panels={panels}
         jump={jump}
+        onOpenHistory={onOpenHistory}
       />
       {sections.map(({ placement, count, order, parts }) => {
         const headingId = jumpTargetHeadingId(placement)
@@ -77,16 +81,18 @@ export function MarkedUpComparison({
               {parts.map((part) =>
                 part.kind === "card" ? (
                   <MarkedUpItemCard
-                    key={keyOf(part.entry)}
+                    key={itemOf(part.entry).id}
                     card={part}
                     panels={panels}
                     jump={jump}
+                    onOpenHistory={onOpenHistory}
                   />
                 ) : (
                   <MarkedUpSameItemsPanel
                     key={part.panelId}
                     part={part}
                     panels={panels}
+                    onOpenHistory={onOpenHistory}
                   />
                 ),
               )}
@@ -96,10 +102,6 @@ export function MarkedUpComparison({
       })}
     </div>
   )
-}
-
-function keyOf(entry: MarkedUpCard["entry"]): string {
-  return entry.kind === "changed" ? entry.after.id : entry.item.id
 }
 
 /** A place's heading over the items both versions have in it, in each version's order (S3). */

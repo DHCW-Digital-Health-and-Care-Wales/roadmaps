@@ -1,4 +1,4 @@
-import type { ComparedItemField } from "./compared-fields"
+import type { ComparedItemField, ComparedProductField } from "./compared-fields"
 import type { RoadmapPlacement } from "./roadmap-placement"
 import type { RoadmapSnapshotMetadata } from "./roadmap-snapshot"
 
@@ -29,15 +29,34 @@ export type ItemSaveChange =
       readonly fields: readonly ComparedItemField[]
     }
 
-/** A save that changed an item: the version it saved, and what it did to the item. */
-export interface ItemSave {
+/**
+ * What one save did to the product details (STY-289 S8). **Last updated** is no change to
+ * them.
+ */
+export type ProductSaveChange =
+  | {
+      /** The save that created the roadmap, always the oldest. */
+      readonly kind: "created"
+      /** Every field they had then, none of them changed. */
+      readonly fields: readonly ComparedProductField[]
+    }
+  | {
+      readonly kind: "edited"
+      /** Only the fields the save changed. */
+      readonly fields: readonly ComparedProductField[]
+    }
+
+export type SaveChange = ItemSaveChange | ProductSaveChange
+
+/** A save that changed something: the version it saved, and what it did to that thing. */
+export interface Save<Change extends SaveChange = SaveChange> {
   readonly snapshot: RoadmapSnapshotMetadata
-  readonly change: ItemSaveChange
+  readonly change: Change
 }
 
-/** Some of the saves that changed an item, newest first. */
-export interface ItemHistoryPage {
-  readonly saves: readonly ItemSave[]
+/** Some of the saves that changed one thing, newest first. */
+export interface SaveHistoryPage<Change extends SaveChange = SaveChange> {
+  readonly saves: readonly Save<Change>[]
   /** The cursor for the next page of older saves, or `null` where there are none. */
   readonly nextBeforeRevision: number | null
 }

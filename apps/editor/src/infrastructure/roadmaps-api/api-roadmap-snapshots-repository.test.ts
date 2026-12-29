@@ -729,4 +729,73 @@ describe("ApiRoadmapSnapshotsRepository", () => {
       await expect(read(9)).rejects.toMatchObject({ kind: "invalid-response" })
     })
   })
+
+  it("listProductDetailsHistory reads the saves that changed the product details, what each changed marked (STY-289 S8)", async () => {
+    const save = (revision: number) =>
+      createTestSnapshotMetadataResponse({ revision })
+    const details = createTestSnapshotRoadmapResponse()
+    let search = ""
+    server.use(
+      http.get(
+        `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/product-details/history`,
+        ({ request }) => {
+          search = new URL(request.url).search
+          return HttpResponse.json({
+            saves: [
+              {
+                snapshot: save(6),
+                change: {
+                  kind: "edited",
+                  texts: [
+                    {
+                      field: "vision",
+                      language: "en",
+                      hadWelsh: true,
+                      before: null,
+                      after: "Everyone books online",
+                    },
+                  ],
+                  family: { before: details.family, after: null },
+                  category: null,
+                  productLead: { before: null, after: "Rhys Pritchard" },
+                },
+              },
+              { snapshot: save(1), change: { kind: "created", details } },
+            ],
+            nextBeforeRevision: null,
+          })
+        },
+      ),
+    )
+
+    const outcome = await makeRepository().listProductDetailsHistory(
+      { itemsLocation: ROADMAP_UUID },
+      { beforeRevision: 9 },
+    )
+
+    expect(search).toBe("?limit=10&beforeRevision=9")
+    if (outcome.status !== "loaded") throw new Error("Expected a page")
+    const { saves, nextBeforeRevision } = outcome.page
+    expect(nextBeforeRevision).toBeNull()
+    expect(saves.map(({ snapshot }) => snapshot)).toEqual([save(6), save(1)])
+    const [edited, created] = saves.map(({ change }) => change)
+    expect(edited).toMatchObject({
+      kind: "edited",
+      fields: [
+        {
+          field: "family",
+          before: { en: details.family?.name.en },
+          after: null,
+        },
+        {
+          field: "productLead",
+          words: [{ mark: "added", text: "Rhys Pritchard" }],
+        },
+        { field: "vision", language: "en", hasWelsh: true, changed: true },
+      ],
+    })
+    expect(created).toMatchObject({ kind: "created" })
+    expect(created?.fields.map(({ field }) => field)).toContain("category")
+    expect(created?.fields.some(({ changed }) => changed)).toBe(false)
+  })
 })

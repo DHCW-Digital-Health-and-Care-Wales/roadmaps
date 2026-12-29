@@ -44,6 +44,9 @@ export function snapshotKeysFor(
     /** The saves that changed one item (STY-282). */
     itemHistory: (roadmapId: string, itemId: string) =>
       [...prefix, roadmapId, "list", "item", itemId] as const,
+    /** The saves that changed the product details (STY-289). */
+    productHistory: (roadmapId: string) =>
+      [...prefix, roadmapId, "list", "product"] as const,
     /** What **Compare with…** offers beside one version (STY-286). */
     offers: (roadmapId: string, snapshotId: string) =>
       [...prefix, roadmapId, "list", "offers", snapshotId] as const,

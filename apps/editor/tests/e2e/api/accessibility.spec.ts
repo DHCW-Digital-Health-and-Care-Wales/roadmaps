@@ -1310,7 +1310,32 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
   }
 })
 
-test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard (STY-278 S9, STY-279 S3, S6)", async ({
+/** Opens a history from `button` by keyboard, then closes it, the page staying where it was. */
+async function expectHistoryOverPage(
+  page: Page,
+  button: Locator,
+  texts: readonly string[],
+) {
+  const panel = page.getByRole("dialog")
+  await button.focus()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(0)
+  await page.keyboard.press("Enter")
+  for (const text of texts) await expect(panel.getByText(text)).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
+  await expectNoAxeViolations(page, "light")
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(button).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+}
+
+test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard, a removed item's history opened over it (STY-278 S9, STY-279 S3, S6, STY-289 S1, S3)", async ({
   page,
   api,
 }) => {
@@ -1335,15 +1360,26 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   await page.keyboard.press("Enter")
 
   const header = page.locator('[data-slot="snapshot-sticky-header"]')
-  // Tabbing on, each panel opened comes out from under the pinned header.
-  const panels = main.getByRole("button", { name: /yr un fath$/ })
-  for (let at = 1; at < (await panels.count()); at += 1) {
+  // Tabbing on, each panel opened and each card's History comes out from under the
+  // pinned header.
+  const stops = main.getByRole("button", { name: /yr un fath$|^Hanes / })
+  for (let at = 1; at < (await stops.count()); at += 1) {
     await page.keyboard.press("Tab")
-    await expect(panels.nth(at)).toBeFocused()
-    await expect(panels.nth(at)).toBeInViewport({ ratio: 1 })
-    const [pinned, panel] = await boxesOf(header, panels.nth(at))
-    expect(panel.y).toBeGreaterThanOrEqual(pinned.bottom)
+    await expect(stops.nth(at)).toBeFocused()
+    await expect(stops.nth(at)).toBeInViewport({ ratio: 1 })
+    const [pinned, stop] = await boxesOf(header, stops.nth(at))
+    expect(stop.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
+  await expectHistoryOverPage(
+    page,
+    // An item the newer version has removed.
+    main.getByRole("button", { name: "Hanes Anfon neges at eich practis" }),
+    [
+      "Wrthi'n cymharu â hon",
+      "Wrthi'n cymharu o hon",
+      "Tynnwyd, roedd o dan Nawr",
+    ],
+  )
 
   // Each name in the briefing goes to its change, clear of that header.
   const note = page.getByRole("region", { name: "Crynodeb" })
@@ -1571,7 +1607,7 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row (STY-282 S1, S4, S6, S7)", async ({
+test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row, and the product details' opens from their foot (STY-282 S1, S4, S6, S7, STY-289 S8)", async ({
   page,
   api,
 }) => {
@@ -1632,6 +1668,15 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
   await expect(panel).toBeHidden()
   await expect(history).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+
+  await main
+    .getByRole("button", { name: "Manylion y cynnyrch", exact: true })
+    .press("Enter")
+  await expectHistoryOverPage(
+    page,
+    main.getByRole("button", { name: "Hanes manylion y cynnyrch" }),
+    ["Wrthi'n gweld", "Crëwyd y map trywydd"],
+  )
 
   // In Compact, the row it is on stays shut.
   await page.evaluate(() => {

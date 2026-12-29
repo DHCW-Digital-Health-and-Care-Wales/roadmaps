@@ -408,8 +408,9 @@ _Avoid_: Commit, revision (its number), audit entry
 **Save note**:
 An optional explanation a Product Lead or Admin attaches when saving to the shared draft
 or saving and publishing in API mode, visible to every member of the tenant (including
-Viewers) in the **Version history** panel and on each saved snapshot page, and never on the
-public site (STY-187, STY-217, STY-229, STY-188, STY-251); _(planned)_ notes on standalone
+Viewers) in the **Version history**, **Item history** and **Product details history** panels
+and on each saved snapshot page, and never on the public site (STY-187, STY-217, STY-229,
+STY-188, STY-251, STY-282, STY-289); _(planned)_ notes on standalone
 publication and unpublishing (STY-284).
 _Avoid_: Commit message, comment, summary
 
@@ -423,10 +424,16 @@ the list via **History** / **Version history** (STY-251).
 _Avoid_: Backup, copy
 
 **Version history**:
-The panel opened by **History** on a roadmap or saved snapshot page in API mode, listing
-saved versions under **All versions** (by save order) and **Published versions** (by most
-recent publication) (STY-188, STY-251).
+The panel opened by a page's own **History**, beside a roadmap's or saved snapshot's title in
+API mode, listing saved versions under **All versions** (by save order) and **Published
+versions** (by most recent publication) (STY-188, STY-251).
 _Avoid_: Snapshots (in interface copy)
+
+**Item history** / **Product details history**:
+The panel opened by **History** on one item, or on the product details, of a saved snapshot
+or a comparison, listing the saves that changed it, each with what changed, and marking the
+versions on the page, even one that left it alone (STY-282, STY-289).
+_Avoid_: Audit log, change log
 
 **Publication**:
 The active choice of one snapshot — the latest shared draft or an earlier saved version —

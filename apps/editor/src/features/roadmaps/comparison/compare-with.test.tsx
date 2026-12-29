@@ -20,6 +20,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 const DRAFT_PATH = "/dhcw/roadmaps/nhs-wales-app"
 const id = (revision: number) =>
@@ -116,6 +117,7 @@ async function renderPage(
     authState: apiConnected(createTestApiSession()),
     repository,
     snapshotsRepositoryFor: () => ({
+      ...createInMemorySnapshotsRepository({ snapshots: [] }),
       getSnapshot: (_roadmap, wanted) => {
         const snapshot = versions.find((version) => version.id === wanted)
         return Promise.resolve(
@@ -123,7 +125,6 @@ async function renderPage(
         )
       },
       listSnapshots,
-      listItemHistory: () => Promise.resolve({ status: "not-found" }),
     }),
   })
   return {

@@ -56,6 +56,7 @@ import {
   listRoadmapSnapshots,
   parseSnapshotsQuery,
   readItemHistory,
+  readProductDetailsHistory,
   readRoadmapSnapshotDetail,
 } from "./fake-api/snapshots"
 
@@ -102,6 +103,8 @@ const SNAPSHOT_READ_ROUTE =
   /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/snapshots\/([^/]+)$/
 const ITEM_HISTORY_ROUTE =
   /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/items\/([^/]+)\/history$/
+const PRODUCT_HISTORY_ROUTE =
+  /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/product-details\/history$/
 const ROADMAP_SUBRESOURCE_ROUTE =
   /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/(items|scratch)$/
 const TENANT_COLLECTION_ROUTE = /^GET \/tenants\/([^/]+)\/([a-z-]+)$/
@@ -497,6 +500,22 @@ export class FakeApi {
           this.extraSnapshots,
           roadmapId,
           itemId,
+          query,
+        ),
+      )
+    }
+    const productHistory = PRODUCT_HISTORY_ROUTE.exec(call)
+    if (productHistory) {
+      const [slug = "", roadmapId = ""] = productHistory
+        .slice(1)
+        .map(decodeURIComponent)
+      const query = parseSnapshotsQuery(route.request().url(), this.violations)
+      if (query === null) return refuse(route, 422, "request.invalid")
+      return this.read(route, slug, () =>
+        readProductDetailsHistory(
+          this.roadmaps,
+          this.extraSnapshots,
+          roadmapId,
           query,
         ),
       )

@@ -1,6 +1,7 @@
 /**
  * The fields of an item and of the product details, each compared between two saved
- * versions (EPC-032 _What counts as a difference_, STY-285 S3 and S4).
+ * versions (EPC-032 _What counts as a difference_, STY-285 S3 and S4), or as one save
+ * recorded changing them (STY-282 S2, STY-289 S8).
  */
 
 import { detailsOf } from "./item-details"
@@ -129,12 +130,9 @@ export function comparedItemFields(
   return Object.values(fields).flat()
 }
 
-/**
- * One language of an item's text as one save changed it, `null` where there was none. A
- * `details` text is an outline as `detailsOf` reads it.
- */
-interface ItemTextEdit {
-  readonly field: ItemText | "details"
+/** One language of a text as one save changed it, `null` where there was none. */
+interface TextEdit<Field extends string> {
+  readonly field: Field
   readonly language: ContentLanguage
   /** Whether the text had Welsh before or after the save. */
   readonly hadWelsh: boolean
@@ -149,7 +147,8 @@ interface EntriesEdit<Entry> {
 
 /** What one save changed of an item it kept, as it was recorded. */
 export interface ItemEdits {
-  readonly texts: readonly ItemTextEdit[]
+  /** A `details` text is an outline as `detailsOf` reads it. */
+  readonly texts: readonly TextEdit<ItemText | "details">[]
   readonly tags: EntriesEdit<RoadmapTag>
   readonly organisations: EntriesEdit<Organisation>
 }
@@ -164,24 +163,7 @@ export function editedItemFields({
   tags,
   organisations,
 }: ItemEdits): ComparedItemField[] {
-  const editsOf = (field: ItemTextEdit["field"]) =>
-    CONTENT_LANGUAGES.flatMap((language) =>
-      texts
-        .filter((text) => text.field === field && text.language === language)
-        .map(({ hadWelsh, before, after }) => ({
-          language,
-          hasWelsh: hadWelsh,
-          changed: true,
-          was: before ?? "",
-          is: after ?? "",
-        })),
-    )
-  const text = <Field extends ItemText>(field: Field): ComparedText<Field>[] =>
-    editsOf(field).map(({ was, is, ...edit }) => ({
-      field,
-      ...edit,
-      words: markedWords(was, is),
-    }))
+  const text = (field: ItemText) => editedText(field, texts)
   const entries = <Field extends string, Entry>(
     field: Field,
     { removed, added }: EntriesEdit<Entry>,
@@ -189,41 +171,70 @@ export function editedItemFields({
     removed.length > 0 || added.length > 0
       ? [{ field, changed: true, removed, added, same: [] }]
       : []
-  return [
-    ...text("title"),
-    ...text("phase"),
-    ...text("description"),
-    ...text("expectedOutcome"),
-    ...entries("tags", tags),
-    ...entries("organisations", organisations),
-    ...editsOf("details").map(({ was, is, ...edit }) => ({
-      field: "details" as const,
+  const fields: Record<ComparedItemField["field"], ComparedItemField[]> = {
+    title: text("title"),
+    phase: text("phase"),
+    description: text("description"),
+    expectedOutcome: text("expectedOutcome"),
+    tags: entries("tags", tags),
+    organisations: entries("organisations", organisations),
+    details: editsOf("details", texts).map(({ was, is, ...edit }) => ({
       ...edit,
       lines: markedLines(detailsOf(was), detailsOf(is)),
     })),
-  ]
+  }
+  return Object.values(fields).flat()
 }
 
-/**
- * What a saved version holds that is no product field of its own: `familyId` and
- * `categoryId` tell those two apart, and the colour is the family's today.
- */
-type NoProductField =
-  "id" | "shortName" | "lastUpdated" | "colour" | "familyId" | "categoryId"
+/** What one save did to a field, each language of a text apart, English first. */
+function editsOf<Field extends string>(
+  field: Field,
+  texts: readonly TextEdit<string>[],
+) {
+  return CONTENT_LANGUAGES.flatMap((language) =>
+    texts
+      .filter((text) => text.field === field && text.language === language)
+      .map(({ hadWelsh, before, after }) => ({
+        field,
+        language,
+        hasWelsh: hadWelsh,
+        changed: true,
+        was: before ?? "",
+        is: after ?? "",
+      })),
+  )
+}
+
+function editedText<Field extends string>(
+  field: Field,
+  texts: readonly TextEdit<string>[],
+): ComparedText<Field>[] {
+  return editsOf(field, texts).map(({ was, is, ...edit }) => ({
+    ...edit,
+    words: markedWords(was, is),
+  }))
+}
+
+/** The product details as a saved version holds them. The colour is the family's today. */
+export type ProductContent = Omit<
+  RoadmapSnapshotContent,
+  "id" | "shortName" | "lastUpdated" | "colour"
+>
 
 /**
  * Every product field either version has, changed or not, in the order the comparison
  * shows them.
  */
 export function comparedProductFields(
-  before: RoadmapSnapshotContent,
-  after: RoadmapSnapshotContent,
+  before: ProductContent,
+  after: ProductContent,
 ): ComparedProductField[] {
   const text = <Field extends ProductText>(field: Field) =>
     comparedText(field, before[field], after[field])
-  // As for an item, a new part fails to compile until it is compared or named above.
+  // As for an item, a new part fails to compile until it is compared or left out here. The
+  // IDs are no fields of their own: they tell a family or a category from another.
   const fields: Record<
-    Exclude<keyof RoadmapSnapshotContent, NoProductField>,
+    Exclude<keyof ProductContent, "familyId" | "categoryId">,
     ComparedProductField[]
   > = {
     title: text("title"),
@@ -237,6 +248,50 @@ export function comparedProductFields(
     vision: text("vision"),
     serviceDescription: text("serviceDescription"),
   }
+  return Object.values(fields).flat()
+}
+
+/** A value one save changed, `null` on either side where there was none. */
+interface ValueEdit<Value> {
+  readonly before: Value | null
+  readonly after: Value | null
+}
+
+/** What one save changed of the product details, as it was recorded; `null` for no change. */
+export interface ProductEdits {
+  readonly texts: readonly TextEdit<ProductText>[]
+  readonly family: ValueEdit<LocalisedText> | null
+  readonly category: ValueEdit<LocalisedText> | null
+  readonly productLead: ValueEdit<string> | null
+}
+
+/**
+ * The product fields one save changed, marked as `comparedProductFields` marks two
+ * versions and in its order. As for an item, nothing here says what is the same.
+ */
+export function editedProductFields({
+  texts,
+  family,
+  category,
+  productLead,
+}: ProductEdits): ComparedProductField[] {
+  const text = (field: ProductText) => editedText(field, texts)
+  const choice = (
+    field: ComparedChoice["field"],
+    edit: ValueEdit<LocalisedText> | null,
+  ): ComparedChoice[] => (edit ? [{ field, changed: true, ...edit }] : [])
+  const fields: Record<ComparedProductField["field"], ComparedProductField[]> =
+    {
+      title: text("title"),
+      family: choice("family", family),
+      category: choice("category", category),
+      statusLabel: text("statusLabel"),
+      productLead: productLead
+        ? comparedProductLead(productLead.before ?? "", productLead.after ?? "")
+        : [],
+      vision: text("vision"),
+      serviceDescription: text("serviceDescription"),
+    }
   return Object.values(fields).flat()
 }
 
@@ -296,8 +351,8 @@ function comparedEntries<
 
 function comparedChoice(
   field: ComparedChoice["field"],
-  before: RoadmapSnapshotContent,
-  after: RoadmapSnapshotContent,
+  before: ProductContent,
+  after: ProductContent,
 ): ComparedChoice[] {
   if (before[field] === null && after[field] === null) return []
   return [

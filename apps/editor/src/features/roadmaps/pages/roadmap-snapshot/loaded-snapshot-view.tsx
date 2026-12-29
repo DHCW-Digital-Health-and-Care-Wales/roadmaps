@@ -20,11 +20,12 @@ import { PublishVersionNotice } from "../../editing/publish-version-notice"
 import { useSnapshotPublicationReview } from "../../editing/use-snapshot-publication-review"
 import { formatSnapshotTime } from "../../format-snapshot-time"
 import { hasGroupedItems } from "../../group-roadmap-items"
+import { HistoryButton } from "../../history/history-button"
+import { HistoryPanel } from "../../history/history-panel"
+import { useHistoryPanel } from "../../history/use-history-panel"
 import { JOIN_READ, type RefetchRoadmap } from "../../hooks/roadmap-queries"
 import { useItemsView } from "../../hooks/use-items-view"
 import { useRoadmapLeads } from "../../hooks/use-roadmap-leads"
-import { ItemHistoryPanel } from "../../item-history/item-history-panel"
-import { useItemHistoryPanel } from "../../item-history/use-item-history-panel"
 import { comparisonLinks } from "../../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../../placement-navigation/use-placement-navigation"
@@ -65,7 +66,7 @@ export function LoadedSnapshotView({
   const publishNoticeRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
   const [itemsView, setItemsView] = useItemsView()
-  const itemHistory = useItemHistoryPanel()
+  const history = useHistoryPanel()
   const [refreshCount, setRefreshCount] = useState(0)
 
   // Pure read-only items from the snapshot: zero pending draft changes or orders.
@@ -132,6 +133,9 @@ export function LoadedSnapshotView({
         snapshot={snapshot}
         status={status}
         bannerRef={bannerRef}
+        productDetailsHistory={
+          <HistoryButton subject={{ kind: "product" }} onOpen={history.open} />
+        }
         access={<AssignedLeads roadmap={roadmap} leads={leads} />}
         notice={combinedNotice}
         fetching={fetching}
@@ -177,19 +181,20 @@ export function LoadedSnapshotView({
               />
             ) : undefined
           }
-          onOpenItemHistory={itemHistory.open}
+          onOpenHistory={history.open}
         />
       </FramedPaperSnapshot>
-      {itemHistory.item && (
-        <ItemHistoryPanel
+      {history.subject && (
+        <HistoryPanel
           tenantSlug={tenantSlug}
           roadmap={roadmap}
           roadmapUpdatedAt={roadmapUpdatedAt}
-          item={itemHistory.item}
-          viewing={{ snapshot, readAt: snapshotUpdatedAt }}
-          onClose={itemHistory.close}
-          onNavigateAway={itemHistory.navigateAway}
-          finalFocus={itemHistory.finalFocus}
+          roadmapTitle={snapshot.roadmap.title}
+          subject={history.subject}
+          shown={[{ snapshot, readAt: snapshotUpdatedAt, mark: "viewing" }]}
+          onClose={history.close}
+          onNavigateAway={history.navigateAway}
+          finalFocus={history.finalFocus}
         />
       )}
       <PublishVersionDialog

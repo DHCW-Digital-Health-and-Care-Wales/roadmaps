@@ -3,10 +3,11 @@ import {
   type SnapshotRoadmapItemResponse,
   type SnapshotRoadmapResponse,
   zItemHistoryResponse,
+  zProductDetailsHistoryResponse,
   zRoadmapSnapshotDetailResponse,
   zRoadmapSnapshotsResponse,
 } from "@roadmaps/api-types"
-import { z } from "zod/mini"
+import { z, type ZodMiniType } from "zod/mini"
 
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -17,20 +18,27 @@ import {
   type RoadmapSnapshotDetail,
 } from "@/domain/roadmap/roadmap-snapshot"
 import type {
-  ListItemHistoryOptions,
-  ListItemHistoryOutcome,
+  ListHistoryOptions,
+  ListHistoryOutcome,
   ListSnapshotsOptions,
   ListSnapshotsOutcome,
   ReadSnapshotOutcome,
   RoadmapSnapshotsRepository,
 } from "@/domain/roadmap/roadmap-snapshots-repository"
+import type {
+  ItemSaveChange,
+  ProductSaveChange,
+  Save,
+  SaveChange,
+} from "@/domain/roadmap/save-history"
 import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
 import { toItemSave } from "./to-item-save"
-import { toLocalisedText, toOptionalText } from "./to-localised-text"
 import { toOrganisation } from "./to-organisation"
+import { toProductContent } from "./to-product-content"
+import { toProductSave } from "./to-product-save"
 import { toColour } from "./to-roadmap"
 import { toRoadmapItem } from "./to-roadmap-item"
 import { toSnapshotMetadata } from "./to-snapshot-metadata"
@@ -86,17 +94,9 @@ function toSnapshotRoadmap(
   return {
     id: roadmap.slug,
     shortName: roadmap.shortName,
-    title: toLocalisedText(roadmap.title),
-    statusLabel: toOptionalText(roadmap.statusLabel),
-    productLead: roadmap.productLead,
     lastUpdated: roadmap.lastUpdated,
-    vision: toOptionalText(roadmap.vision),
-    serviceDescription: toOptionalText(roadmap.serviceDescription),
-    family: roadmap.family ? toLocalisedText(roadmap.family.name) : null,
-    familyId: roadmap.family?.id ?? null,
     colour: toColour(roadmap.family?.colour),
-    category: roadmap.category ? toLocalisedText(roadmap.category.name) : null,
-    categoryId: roadmap.category?.id ?? null,
+    ...toProductContent(roadmap),
   }
 }
 
@@ -145,7 +145,8 @@ function toSnapshotDetail(
  * - `listSnapshots`: requests keyset-paginated history (`limit=10` by default, optional
  *   `beforeRevision`, optional `publishedOnly=true`), validates cursor progression, and
  *   maps `404`/`403` to non-disclosing `"not-found"`.
- * - `listItemHistory`: the saves that changed one item, paged and refused alike (STY-282).
+ * - `listItemHistory`, `listProductDetailsHistory`: the saves that changed one item, or
+ *   the product details, paged and refused alike (STY-282, STY-289).
  */
 export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository {
   readonly #http: ApiHttpClient
@@ -243,27 +244,52 @@ export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository
     }
   }
 
-  async listItemHistory(
+  listItemHistory(
     roadmap: Pick<Roadmap, "itemsLocation">,
     itemId: string,
-    { beforeRevision, signal }: ListItemHistoryOptions = {},
-  ): Promise<ListItemHistoryOutcome> {
+    options?: ListHistoryOptions,
+  ): Promise<ListHistoryOutcome<ItemSaveChange>> {
+    return this.#listHistory(
+      `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/items/${encodeURIComponent(itemId)}/history`,
+      zItemHistoryResponse,
+      toItemSave,
+      options,
+    )
+  }
+
+  listProductDetailsHistory(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    options?: ListHistoryOptions,
+  ): Promise<ListHistoryOutcome<ProductSaveChange>> {
+    return this.#listHistory(
+      `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/product-details/history`,
+      zProductDetailsHistoryResponse,
+      toProductSave,
+      options,
+    )
+  }
+
+  async #listHistory<SaveResponse, Change extends SaveChange>(
+    path: string,
+    schema: ZodMiniType<{
+      saves: SaveResponse[]
+      nextBeforeRevision: number | null
+    }>,
+    toSave: (save: SaveResponse) => Save<Change>,
+    { beforeRevision, signal }: ListHistoryOptions = {},
+  ): Promise<ListHistoryOutcome<Change>> {
     try {
-      const { saves, nextBeforeRevision } = await this.#http.get(
-        `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/items/${encodeURIComponent(itemId)}/history`,
-        zItemHistoryResponse,
-        {
-          signal,
-          query: {
-            limit: String(SNAPSHOT_HISTORY_PAGE_SIZE),
-            beforeRevision: beforeRevision?.toString(),
-          },
+      const { saves, nextBeforeRevision } = await this.#http.get(path, schema, {
+        signal,
+        query: {
+          limit: String(SNAPSHOT_HISTORY_PAGE_SIZE),
+          beforeRevision: beforeRevision?.toString(),
         },
-      )
+      })
       return {
         status: "loaded",
         page: {
-          saves: saves.map(toItemSave),
+          saves: saves.map(toSave),
           nextBeforeRevision: checkedCursor(
             nextBeforeRevision,
             saves.length,

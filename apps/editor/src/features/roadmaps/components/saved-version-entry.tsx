@@ -78,6 +78,8 @@ export function SavedVersionEntry({
             <Link
               ref={dateRef as Ref<HTMLAnchorElement>}
               {...link.to}
+              // A comparison's address begins with a version's, which isn't the page open.
+              activeOptions={{ exact: true }}
               onClick={onSelect}
               className={cn(
                 actionLinkClasses,

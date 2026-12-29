@@ -29,6 +29,8 @@ import {
   RoadmapsErrorState,
 } from "../../components/roadmaps-error-state"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
+import { HistoryPanel } from "../../history/history-panel"
+import { useHistoryPanel } from "../../history/use-history-panel"
 import { JOIN_READ } from "../../hooks/roadmap-queries"
 import type { useRoadmapSnapshot } from "../../hooks/use-roadmap-snapshot"
 
@@ -40,6 +42,7 @@ interface LoadedVersion {
 }
 
 interface LoadedComparisonViewProps {
+  readonly tenantSlug: string
   readonly roadmap: Roadmap
   readonly roadmapQuery: GatedRoadmap["roadmapQuery"]
   readonly listProblem: AppError | null
@@ -49,6 +52,7 @@ interface LoadedComparisonViewProps {
 
 /** Two saved versions compared, on a saved version's framed paper. */
 export function LoadedComparisonView({
+  tenantSlug,
   roadmap,
   roadmapQuery,
   listProblem,
@@ -67,6 +71,7 @@ export function LoadedComparisonView({
   const page = markedUpPage(comparison, language)
   const panels = useSamePanels(page.panelIds)
   const jump = useChangeJump(comparison.changes)
+  const history = useHistoryPanel()
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
   const [from, to] = comparedVersions([older, newer], roadmapQuery, t)
@@ -130,15 +135,38 @@ export function LoadedComparisonView({
               to={to}
               panels={panels}
               jump={jump}
+              onOpenHistory={history.open}
             />
           ) : (
             <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
           )}
         </div>
       </FramedPaper>
+      {history.subject && (
+        <HistoryPanel
+          tenantSlug={tenantSlug}
+          roadmap={roadmap}
+          roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+          roadmapTitle={newer.snapshot.roadmap.title}
+          subject={history.subject}
+          shown={[
+            { ...shownVersion(older), mark: "comparingFrom" },
+            { ...shownVersion(newer), mark: "comparingTo" },
+          ]}
+          onClose={history.close}
+          onNavigateAway={history.navigateAway}
+          finalFocus={history.finalFocus}
+        />
+      )}
     </section>
   )
 }
+
+/** A version for the history panel to mark. */
+const shownVersion = ({ snapshot, query }: LoadedVersion) => ({
+  snapshot,
+  readAt: query.dataUpdatedAt,
+})
 
 /** Opens every panel of what is the same, or closes them all (STY-278 S5). */
 function SameToggle({ panels }: { panels: SamePanels }) {

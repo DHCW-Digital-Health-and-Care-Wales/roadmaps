@@ -1,3 +1,4 @@
+import type { LinkOptions } from "@tanstack/react-router"
 import { type MouseEvent, useId, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -10,6 +11,7 @@ import {
   DialogTextBody,
   DialogTitle,
 } from "@/components/ui/dialog"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { isPlainClick } from "@/lib/plain-click"
 
@@ -25,41 +27,51 @@ import { SavedVersionEntry } from "../components/saved-version-entry"
 import { snapshotTimePrecisions } from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { tenantLinks } from "../navigation/workspace-links"
-import { historyEntries, type ViewedVersion } from "./history-entries"
-import { ItemChangeDetails } from "./item-change-details"
-import { useItemHistory } from "./use-item-history"
-import type { HistoryItem } from "./use-item-history-panel"
+import {
+  historyEntries,
+  type HistoryEntry,
+  type ShownVersion,
+} from "./history-entries"
+import { SaveChangeDetails } from "./save-change-details"
+import { useHistory } from "./use-history"
+import type { HistorySubject } from "./use-history-panel"
 import { useOlderSaves } from "./use-older-saves"
 
-interface ItemHistoryPanelProps {
+interface HistoryPanelProps {
   tenantSlug: string
   roadmap: Roadmap
   roadmapUpdatedAt: number
-  item: HistoryItem
-  /** The version the page behind shows, marked **Viewing** (S3). */
-  viewing: ViewedVersion
+  /** The roadmap's title on the page behind, under the product details' heading. */
+  roadmapTitle: LocalisedText
+  subject: HistorySubject
+  /** The versions the page behind shows, each marked as which it is (S3). */
+  shown: readonly ShownVersion[]
   onClose: () => void
   /** A version was chosen, so the page behind is about to change. */
   onNavigateAway: () => void
   finalFocus: () => HTMLElement | boolean
 }
 
-/** **Item history**: the saves that changed an item, newest first (STY-282). */
-export function ItemHistoryPanel({
+/**
+ * **Item history** or **Product details history**: the saves that changed one, newest first
+ * (STY-282, STY-289).
+ */
+export function HistoryPanel({
   tenantSlug,
   roadmap,
   roadmapUpdatedAt,
-  item,
-  viewing,
+  roadmapTitle,
+  subject,
+  shown,
   onClose,
   onNavigateAway,
   finalFocus,
-}: ItemHistoryPanelProps) {
+}: HistoryPanelProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const { query, problem, connected } = useItemHistory(roadmap, item.id)
+  const { query, problem, connected } = useHistory(roadmap, subject)
 
   const pages = query.data?.pages ?? []
   const state = historyReadState({
@@ -78,13 +90,10 @@ export function ItemHistoryPanel({
             complete: !query.hasNextPage,
             readAt: query.dataUpdatedAt,
           },
-          viewing,
+          shown,
           { data: roadmap, dataUpdatedAt: roadmapUpdatedAt },
         )
       : []
-  const precisions = snapshotTimePrecisions(
-    entries.map(({ snapshot }) => snapshot),
-  )
   const { announcement, attachFoot, attachFooter, attachDate, loadOlder } =
     useOlderSaves({
       ids: entries.map(({ snapshot }) => snapshot.id),
@@ -101,10 +110,6 @@ export function ItemHistoryPanel({
     titleRef.current?.focus()
   }
 
-  const chooseVersion = (event: MouseEvent) => {
-    if (!event.defaultPrevented && isPlainClick(event)) onNavigateAway()
-  }
-
   return (
     <SidePanel
       open
@@ -114,10 +119,10 @@ export function ItemHistoryPanel({
     >
       <DialogHeader>
         <DialogTitle ref={titleRef} id={titleId} tabIndex={-1}>
-          {t("roadmaps.itemHistory.title")}
+          {t(`roadmaps.history.title.${subject.kind}`)}
         </DialogTitle>
         <DialogDescription className="wrap-anywhere">
-          <ContentText value={item.title} />
+          <ContentText value={titleUnder(subject, roadmapTitle)} />
         </DialogDescription>
       </DialogHeader>
       {/* A stop for the keyboard while it scrolls, since its one save may hold no link. */}
@@ -128,7 +133,7 @@ export function ItemHistoryPanel({
         {state.refreshError && problem !== null && (
           <RoadmapsErrorState
             variant="alert"
-            subject="itemHistory"
+            subject="history"
             error={problem}
             onRetry={() => {
               focusHeading()
@@ -139,13 +144,13 @@ export function ItemHistoryPanel({
         )}
         {state.notFound ? (
           <HistoryUnavailable>
-            {t("roadmaps.itemHistory.unavailable")}
+            {t("roadmaps.history.unavailable")}
           </HistoryUnavailable>
         ) : state.initialError && problem !== null ? (
           <RoadmapsErrorState
             variant="panel"
             titleAs="div"
-            subject="itemHistory"
+            subject="history"
             error={problem}
             onRetry={() => {
               focusHeading()
@@ -154,46 +159,18 @@ export function ItemHistoryPanel({
             retrying={query.isFetching}
           />
         ) : state.initialLoading ? (
-          <HistoryLoading>{t("roadmaps.itemHistory.loading")}</HistoryLoading>
+          <HistoryLoading>{t("roadmaps.history.loading")}</HistoryLoading>
         ) : (
           <div className="flex flex-col gap-4">
-            <ul
-              aria-label={t("roadmaps.snapshots.history.listLabel")}
-              className="flex flex-col border-t border-border"
-            >
-              {entries.map(({ snapshot, change, kind, isViewing }) => (
-                <SavedVersionEntry
-                  key={snapshot.id}
-                  version={snapshot}
-                  precision={precisions.get(snapshot.id) ?? "minute"}
-                  kind={kind}
-                  mark={
-                    isViewing
-                      ? t("roadmaps.snapshots.history.markers.viewing")
-                      : undefined
-                  }
-                  link={
-                    isViewing
-                      ? null
-                      : {
-                          to: tenantLinks(tenantSlug).snapshot(
-                            roadmap.id,
-                            snapshot.id,
-                          ),
-                          suffix: t(
-                            "roadmaps.snapshots.history.openVersionSuffix",
-                          ),
-                        }
-                  }
-                  dateRef={(node) => {
-                    attachDate(snapshot.id, node)
-                  }}
-                  onSelect={chooseVersion}
-                >
-                  <ItemChangeDetails change={change} />
-                </SavedVersionEntry>
-              ))}
-            </ul>
+            <HistoryList
+              entries={entries}
+              of={subject.kind}
+              versionLink={(id) =>
+                tenantLinks(tenantSlug).snapshot(roadmap.id, id)
+              }
+              attachDate={attachDate}
+              onNavigateAway={onNavigateAway}
+            />
             <div
               ref={attachFoot}
               // Takes focus where a failure offers nothing to press.
@@ -203,7 +180,7 @@ export function ItemHistoryPanel({
               {state.olderPageError && problem !== null ? (
                 <RoadmapsErrorState
                   variant="alert"
-                  subject="itemHistory"
+                  subject="history"
                   title={t("roadmaps.snapshots.history.loadOlderFailed")}
                   error={problem}
                   onRetry={loadOlder}
@@ -228,5 +205,67 @@ export function ItemHistoryPanel({
         </DialogClose>
       </DialogFooter>
     </SidePanel>
+  )
+}
+
+/** Whose history it is: the item's title, or the roadmap's for its product details. */
+function titleUnder(
+  subject: HistorySubject,
+  roadmapTitle: LocalisedText,
+): LocalisedText {
+  return subject.kind === "item" ? subject.title : roadmapTitle
+}
+
+function HistoryList({
+  entries,
+  of,
+  versionLink,
+  attachDate,
+  onNavigateAway,
+}: {
+  entries: readonly HistoryEntry[]
+  of: HistorySubject["kind"]
+  versionLink: (id: string) => LinkOptions
+  attachDate: (id: string, node: HTMLElement | null) => void
+  onNavigateAway: () => void
+}) {
+  const { t } = useTranslation()
+  const precisions = snapshotTimePrecisions(
+    entries.map(({ snapshot }) => snapshot),
+  )
+
+  const chooseVersion = (event: MouseEvent) => {
+    if (!event.defaultPrevented && isPlainClick(event)) onNavigateAway()
+  }
+
+  return (
+    <ul
+      aria-label={t("roadmaps.snapshots.history.listLabel")}
+      className="flex flex-col border-t border-border"
+    >
+      {entries.map(({ snapshot, change, kind, mark }) => (
+        <SavedVersionEntry
+          key={snapshot.id}
+          version={snapshot}
+          precision={precisions.get(snapshot.id) ?? "minute"}
+          kind={kind}
+          mark={mark && t(`roadmaps.snapshots.history.markers.${mark}`)}
+          link={
+            mark === "viewing"
+              ? null
+              : {
+                  to: versionLink(snapshot.id),
+                  suffix: t("roadmaps.snapshots.history.openVersionSuffix"),
+                }
+          }
+          dateRef={(node) => {
+            attachDate(snapshot.id, node)
+          }}
+          onSelect={chooseVersion}
+        >
+          <SaveChangeDetails change={change} of={of} />
+        </SavedVersionEntry>
+      ))}
+    </ul>
   )
 }

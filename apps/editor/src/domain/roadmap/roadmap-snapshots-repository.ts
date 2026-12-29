@@ -1,4 +1,3 @@
-import type { ItemHistoryPage } from "./item-history"
 import type { Roadmap } from "./roadmap"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 import type {
@@ -6,6 +5,12 @@ import type {
   RoadmapSnapshotsPage,
   SnapshotHistoryFilter,
 } from "./roadmap-snapshot"
+import type {
+  ItemSaveChange,
+  ProductSaveChange,
+  SaveChange,
+  SaveHistoryPage,
+} from "./save-history"
 
 /**
  * Outcome of reading one saved snapshot (`GET …/snapshots/{snapshotId}`, STY-184 D6–D8,
@@ -43,17 +48,18 @@ export type ListSnapshotsOutcome =
   | { readonly status: "loaded"; readonly page: RoadmapSnapshotsPage }
   | { readonly status: "not-found" }
 
-export interface ListItemHistoryOptions extends RepositoryReadOptions {
+export interface ListHistoryOptions extends RepositoryReadOptions {
   /** The preceding page's `nextBeforeRevision`. */
   readonly beforeRevision?: number | undefined
 }
 
 /**
- * Outcome of listing the saves that changed an item (STY-282). `"not-found"` is an item the
- * roadmap never held, or a roadmap the person may not see, told apart to nobody.
+ * Outcome of listing the saves that changed an item (STY-282) or the product details
+ * (STY-289). `"not-found"` is an item the roadmap never held, or a roadmap the person may
+ * not see, told apart to nobody.
  */
-export type ListItemHistoryOutcome =
-  | { readonly status: "loaded"; readonly page: ItemHistoryPage }
+export type ListHistoryOutcome<Change extends SaveChange = SaveChange> =
+  | { readonly status: "loaded"; readonly page: SaveHistoryPage<Change> }
   | { readonly status: "not-found" }
 
 /**
@@ -75,8 +81,13 @@ export interface RoadmapSnapshotsRepository {
   listItemHistory(
     roadmap: Pick<Roadmap, "itemsLocation">,
     itemId: string,
-    options?: ListItemHistoryOptions,
-  ): Promise<ListItemHistoryOutcome>
+    options?: ListHistoryOptions,
+  ): Promise<ListHistoryOutcome<ItemSaveChange>>
+  /** Lists the saves that changed the product details, paged as an item's are. */
+  listProductDetailsHistory(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    options?: ListHistoryOptions,
+  ): Promise<ListHistoryOutcome<ProductSaveChange>>
 }
 
 /**

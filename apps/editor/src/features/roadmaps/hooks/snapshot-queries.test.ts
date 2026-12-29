@@ -91,6 +91,14 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
     expect(isKey(itemKey, keysB.itemHistory("app", ITEM_1))).toBe(false)
     expect(isKey(itemKey, keysCwm.itemHistory("app", ITEM_1))).toBe(false)
 
+    // And the product details' (STY-289).
+    const productKey = keysA.productHistory("app")
+    expect(productKey.slice(0, listsPrefix.length)).toEqual(listsPrefix)
+    expect(isKey(productKey, itemKey)).toBe(false)
+    expect(isKey(productKey, keysA.productHistory("other"))).toBe(false)
+    expect(isKey(productKey, keysB.productHistory("app"))).toBe(false)
+    expect(isKey(productKey, keysCwm.productHistory("app"))).toBe(false)
+
     const options = roadmapSnapshotsInfiniteQueryOptions(
       null,
       keysA,

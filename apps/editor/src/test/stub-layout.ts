@@ -42,16 +42,19 @@ export function stubLayout() {
 
 /**
  * Makes everything in the window `px` wide inside, for a page that measures its own room,
- * and returns what does so again. The window has no scrollbar. Restore mocks after it.
+ * and returns what does so again, until the test ends. The window has no scrollbar.
  */
 export function giveRoom(px: number): (px: number) => void {
   const { resize } = stubLayout()
   let room = px
-  vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
-    function (this: Element) {
+  const clientWidth = vi
+    .spyOn(Element.prototype, "clientWidth", "get")
+    .mockImplementation(function (this: Element) {
       return this === document.documentElement ? window.innerWidth : room
-    },
-  )
+    })
+  onTestFinished(() => {
+    clientWidth.mockRestore()
+  })
   return (next) => {
     room = next
     act(resize)

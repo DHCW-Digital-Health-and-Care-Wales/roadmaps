@@ -3,7 +3,7 @@ import type { RefObject } from "react"
 import { useMeasure } from "@/lib/use-measure"
 import { useRememberedChoice } from "@/lib/use-remembered-choice"
 
-/** How a comparison shows its changes, in the order offered: a reader starts with the first. */
+/** How a comparison shows its changes. A reader starts with the first. */
 const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
 
 type ComparisonView = (typeof COMPARISON_VIEWS)[number]

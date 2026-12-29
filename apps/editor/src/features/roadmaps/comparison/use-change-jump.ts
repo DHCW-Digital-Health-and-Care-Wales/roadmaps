@@ -12,21 +12,15 @@ import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import type { VersionChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
+import {
+  changeAtTop,
+  changeTargetId,
+  drawnAs,
+  keepInView,
+  LEEWAY,
+  restWithinReach,
+} from "./change-positions"
 import { useFocusAcrossLayouts } from "./use-focus-across-layouts"
-
-/** The DOM id of where a change starts on a comparison's page, one for each change. */
-function changeTargetId(change: VersionChange): string {
-  switch (change.kind) {
-    case "product-details":
-      return "change-product-details"
-    case "order":
-      return `change-order-${change.placement}`
-    case "changed":
-      return `change-item-${change.after.id}`
-    default:
-      return `change-item-${change.item.id}`
-  }
-}
 
 /**
  * Goes to a comparison's changes, outlining the one gone to, and knows which of them the
@@ -69,7 +63,10 @@ interface Place {
   readonly by: "reading" | "jump" | "step"
 }
 
-/** The change gone to, until the reader scrolls away from it. */
+/**
+ * The change kept as the reader's until they scroll away from it: one gone to, or the one
+ * they were at as the page was laid out afresh.
+ */
 interface Held {
   readonly id: string
   /** The pinned header's height it rests under: at a new one, the page goes to it again. */
@@ -78,17 +75,30 @@ interface Held {
   readonly rest: number
   /** The nearest the page has come to resting there. */
   readonly nearest: number
-  /** Whether the page has got there. */
+  /** Whether the page has got there, so that any other movement is the reader's. */
   readonly arrived: boolean
-  /** Whether a new layout put the page there, rather than a jump or a step. */
-  readonly relaid?: boolean
+  /** Whether the page was put there as it was laid out afresh, not by a jump or a step. */
+  readonly relaid: boolean
 }
 
-/** Between what has focus and the window's foot, in pixels: room for its ring. */
-const FOCUS_ROOM = 12
+/** A new width's reflow, from the frame it is seen on until the page keeps still. */
+interface Settling {
+  readonly framesLeft: number
+  /** Whether the page was still on its way to the change, and won't get there now. */
+  readonly cutShort: boolean
+  /** Whether any of the change was in view, to be kept there. */
+  readonly shown: boolean
+  /** What had focus in view, to be kept there too. */
+  readonly focused: Element | null
+  /** Where the page was put to keep the change; `null` while it needn't be. */
+  readonly to: number | null
+}
 
-/** In pixels: more than a layout's rounding, less than a scroll by the reader. */
-const LEEWAY = 2
+/** Above the first change there is only the keyboard's place to keep in view. */
+const NEAREST = { block: "nearest", behavior: "instant" } as const
+
+/** One to draw the layout for a new width, then two for what was left of a glide. */
+const SETTLING_FRAMES = 3
 
 /**
  * Going to a change scrolls its start clear of the pinned header and outlines it: a
@@ -100,9 +110,10 @@ const LEEWAY = 2
  * to counts as that until the page scrolls away from it, however many it glides past on
  * the way, or where the page ends before its start can reach the header.
  *
- * Where the page draws the changes in another `layout`, the one the reader is at stays in
- * view (STY-280 S1, S6): its start goes to the pinned header at once, or as near as keeps
- * what has focus in view, with focus and outline as they were.
+ * Where the page draws the changes in another `layout`, or a new width moves the one the
+ * reader is at from the pinned header, that one stays in view (STY-280 S1, S6): its start
+ * goes to the header at once, or a little above to show what has focus as well, with
+ * focus and outline as they were.
  */
 export function useChangeJump(
   changes: readonly VersionChange[],
@@ -119,65 +130,13 @@ export function useChangeJump(
     [],
   )
 
-  /** The change the reader is at, and how wide the page last drew it. */
-  const drawnRef = useRef<{ id: string; width: number } | null>(null)
+  /** The change the reader is at, if any, as the page last drew it. */
+  const drawnRef = useRef<{ width: number; shown: boolean }>(null)
   useLayoutEffect(() => {
-    const target = place.id === null ? null : document.getElementById(place.id)
-    drawnRef.current = target && { id: target.id, width: widthOf(target) }
-  }, [layout, place.id])
-
-  useEffect(
-    () =>
-      followScroll(() => {
-        const drawn = drawnRef.current
-        const at = drawn && document.getElementById(drawn.id)
-        if (at && widthOf(at) !== drawn.width) {
-          // A new width moves the page, not the reader, and may bring another layout.
-          const rest = reachable(restOf(at, top))
-          drawnRef.current = { id: at.id, width: widthOf(at) }
-          heldRef.current = {
-            arrived: true,
-            ...heldRef.current,
-            id: at.id,
-            top,
-            rest,
-            nearest: Math.abs(rest - window.scrollY),
-          }
-          return
-        }
-        const held = heldRef.current
-        const target = held && document.getElementById(held.id)
-        if (target) {
-          const rest = reachable(restOf(target, top))
-          const distance = Math.abs(rest - window.scrollY)
-          // A header that wraps or a window made taller moves this, not the reader.
-          const moved = Math.abs(rest - held.rest)
-          // On its way the page may come nearer. Once there, either way is the reader's.
-          const settled = held.arrived && held.top === top
-          const further = distance - held.nearest
-          if ((settled ? Math.abs(further) : further) <= moved + LEEWAY) {
-            // Else a slow scroll would never add up to leaving.
-            if (settled && moved <= LEEWAY) return
-            heldRef.current = {
-              id: held.id,
-              top,
-              rest,
-              nearest: Math.min(held.nearest + moved, distance),
-              arrived: settled || distance <= LEEWAY,
-              relaid: held.relaid === true,
-            }
-            return
-          }
-        }
-        heldRef.current = null
-        const id = changeAtTop(changes, top)
-        setPlace((current) =>
-          current.id === id ? current : { id, by: "reading" },
-        )
-      }),
-    [changes, top],
-  )
-
+    drawnRef.current = drawnAs(place.id, top)
+  }, [layout, place.id, top])
+  const settlingRef = useRef<Settling | null>(null)
+  // Before the effects that move the page: they read what this one gives focus back to.
   const { inViewRef, contentProps } = useFocusAcrossLayouts(
     layout,
     top,
@@ -187,6 +146,89 @@ export function useChangeJump(
         .find((id) => document.getElementById(id)?.contains(element)),
   )
 
+  useEffect(() => {
+    let frame = 0
+    /** Keeps the change the reader is at through a new width; `false` once it is kept. */
+    const settle = (): boolean => {
+      const last = drawnRef.current
+      const drawn = drawnAs(place.id, top)
+      drawnRef.current = drawn
+      if (last && last.width !== drawn.width) {
+        // The page moved, not the reader, and may yet be drawn in another layout.
+        settlingRef.current = {
+          framesLeft: SETTLING_FRAMES,
+          cutShort: heldRef.current?.arrived === false,
+          shown: settlingRef.current?.shown ?? last.shown,
+          focused: inViewRef.current,
+          to: null,
+        }
+        return true
+      }
+      const settling = settlingRef.current
+      if (!settling) return false
+      const { framesLeft, cutShort, shown, focused } = settling
+      let { to } = settling
+      const target =
+        place.id === null ? null : document.getElementById(place.id)
+      const strayed =
+        to === null
+          ? cutShort ||
+            (shown && !drawn.shown) ||
+            changeAtTop(changes, top) !== place.id
+          : Math.abs(window.scrollY - to) > LEEWAY
+      if (!target) focused?.scrollIntoView(NEAREST)
+      else if (strayed) {
+        stopScrollRef.current?.()
+        const kept = keepInView(target, top, focused)
+        heldRef.current = laidOutAt(target.id, top, kept)
+        to = kept.to
+      }
+      settlingRef.current =
+        framesLeft > 1 ? { ...settling, framesLeft: framesLeft - 1, to } : null
+      return true
+    }
+    const follow = () => {
+      if (settle()) {
+        frame = requestAnimationFrame(follow)
+        return
+      }
+      const held = heldRef.current
+      const target = held && document.getElementById(held.id)
+      if (target) {
+        const rest = restWithinReach(target, top)
+        const distance = Math.abs(rest - window.scrollY)
+        // A header that wraps or a window made taller moves this, not the reader.
+        const moved = Math.abs(rest - held.rest)
+        // On its way the page may come nearer. Once there, either way is the reader's.
+        const settled = held.arrived && held.top === top
+        const further = distance - held.nearest
+        if ((settled ? Math.abs(further) : further) <= moved + LEEWAY) {
+          // Else a slow scroll would never add up to leaving.
+          if (settled && moved <= LEEWAY) return
+          heldRef.current = {
+            ...held,
+            top,
+            rest,
+            nearest: Math.min(held.nearest + moved, distance),
+            arrived: settled || distance <= LEEWAY,
+          }
+          return
+        }
+      }
+      heldRef.current = null
+      const id = changeAtTop(changes, top)
+      setPlace((current) =>
+        current.id === id ? current : { id, by: "reading" },
+      )
+    }
+    const stop = followScroll(follow)
+    return () => {
+      stop()
+      cancelAnimationFrame(frame)
+    }
+    // A new layout is followed from its first frame, as it settles.
+  }, [changes, top, layout, place.id, inViewRef])
+
   const laidOutRef = useRef(layout)
   useLayoutEffect(() => {
     const relaid = laidOutRef.current !== layout
@@ -194,18 +236,20 @@ export function useChangeJump(
     // A new layout's header is measured after this, so its new height comes later.
     if (!relaid && !heldRef.current?.relaid) return
     const target = place.id === null ? null : document.getElementById(place.id)
-    if (!target) return
-    stopScrollRef.current?.()
-    const rest = reachable(restOf(target, top))
-    const to = reachable(rest + furtherToShow(inViewRef.current, target, rest))
-    window.scrollTo({ top: to, behavior: "instant" })
-    heldRef.current = {
-      id: target.id,
-      top,
-      rest,
-      nearest: to - rest,
-      arrived: true,
-      relaid: true,
+    const focused = inViewRef.current
+    let to: number | null = null
+    if (target) {
+      stopScrollRef.current?.()
+      const kept = keepInView(target, top, focused)
+      heldRef.current = laidOutAt(target.id, top, kept)
+      to = kept.to
+    }
+    settlingRef.current = {
+      framesLeft: SETTLING_FRAMES,
+      cutShort: false,
+      shown: true,
+      focused,
+      to,
     }
   }, [layout, top, place.id, inViewRef])
 
@@ -222,9 +266,11 @@ export function useChangeJump(
     // A glide still on its way to another change would look like the reader leaving this one.
     halt()
     if (by === "jump") target.focus({ preventScroll: true })
-    const rest = reachable(restOf(target, top))
+    const rest = restWithinReach(target, top)
     const nearest = Math.abs(rest - window.scrollY)
-    heldRef.current = { id, top, rest, nearest, arrived: nearest <= LEEWAY }
+    const arrived = nearest <= LEEWAY
+    heldRef.current = { id, top, rest, nearest, arrived, relaid: false }
+    settlingRef.current = null
     setPlace({ id, by })
     stopScrollRef.current = scrollBetweenBars(target, "start")
   }
@@ -288,49 +334,11 @@ export function useChangeJump(
   }
 }
 
-/** How far down the page scrolls to rest a change's start clear of the pinned header. */
-function restOf(target: Element, top: number): number {
-  const { scrollMarginTop } = getComputedStyle(target)
-  return (
-    window.scrollY +
-    target.getBoundingClientRect().top -
-    top -
-    (Number.parseFloat(scrollMarginTop) || 0)
-  )
-}
-
-/** `rest`, or as far down as the page scrolls where that is short of it. */
-function reachable(rest: number): number {
-  const { scrollHeight, clientHeight } = document.documentElement
-  return Math.min(rest, scrollHeight - clientHeight)
-}
-
-/**
- * How much further down than `rest`, where `target` starts under the pinned header, the
- * page scrolls to show `focused` too: no further than puts that there instead.
- */
-function furtherToShow(
-  focused: Element | null,
-  target: Element,
-  rest: number,
-): number {
-  if (!focused) return 0
-  const { top, bottom } = focused.getBoundingClientRect()
-  const { clientHeight } = document.documentElement
-  const below = bottom + window.scrollY - rest + FOCUS_ROOM - clientHeight
-  return Math.max(0, Math.min(below, top - target.getBoundingClientRect().top))
-}
-
-const widthOf = (element: Element) => element.getBoundingClientRect().width
-
-/** The id of the last of `changes` to have reached the pinned header, if any has. */
-function changeAtTop(
-  changes: readonly VersionChange[],
+/** A change held where the page was put to keep it in view. */
+function laidOutAt(
+  id: string,
   top: number,
-): string | null {
-  const reached = changes.map(changeTargetId).findLast((id) => {
-    const target = document.getElementById(id)
-    return target !== null && restOf(target, top) <= window.scrollY + LEEWAY
-  })
-  return reached ?? null
+  { rest, to }: ReturnType<typeof keepInView>,
+): Held {
+  return { id, top, rest, nearest: to - rest, arrived: true, relaid: true }
 }

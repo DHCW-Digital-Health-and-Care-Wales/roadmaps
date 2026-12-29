@@ -40,9 +40,21 @@ import {
   renderPage,
   ROADMAP,
   section,
-  UNKNOWN_ID,
-  UP_TO_DATE,
 } from "../testing/comparison-page"
+
+const UNKNOWN_ID = "019b0000-0000-7000-8000-000000009999"
+
+const UP_TO_DATE = {
+  ...ROADMAP,
+  draftStatus: {
+    latestSnapshotId: PUBLISHED_ID,
+    publication: {
+      snapshotId: PUBLISHED_ID,
+      publishedAt: "2027-01-21T11:00:00Z",
+    },
+    hasUnpublishedChanges: false,
+  },
+}
 
 afterEach(() => {
   vi.restoreAllMocks()

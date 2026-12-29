@@ -124,12 +124,14 @@ changed_.
   the Welsh went.
 - **Hide what's the same closes only the view's own panels**, so a card's fields opened in
   **Marked up** are still open there afterwards.
-- **A new width holds the reader's change until they scroll**, since a page laid out afresh
-  moves the change rather than the reader. At a new width the old layout is drawn once more before
-  its room is measured, and reading the place from that lost it.
+- **A new width moves the page, not the reader.** The old layout is drawn at the new width before
+  its room is measured, and a glide can go on after a jump, so the reader's change is held for
+  three frames. It goes back under the header if the layout changed, if it was no longer the one
+  there or no longer in view, or if the page was still on its way to it.
 - **What had focus keeps it when the window changes the layout**, zooming in included, and stays on
-  screen if it was: the reader's change then goes above the header by as much as that takes. Focus
-  on the switch itself is lost, as it goes: `STY-290` keeps it at every width.
+  screen if it was, by moving the reader's change a little above the header. Where the two don't
+  both fit, the change stays, as it is the one counted. Focus on the switch itself is lost, as it
+  goes: `STY-290` keeps it at every width.
 - [experiment:timely-startup-checks] 2026-12-29 STY-280/five-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's five launched together; two had reported before the check, and two were read once at about four minutes; the fifth, a subagent, was left to its completion notice | none, every worker had started | STY-280 Delivery
 - **A Welsh speaker should check** "Wedi'u marcio" for **Marked up** and "Fersiwn fwy newydd" for
   **Newer version**.
@@ -180,6 +182,6 @@ unless it says otherwise.
 | S1 | `stepping` (`keeps the change the reader is at in view, and counted, in the other view`); `accessibility` (`a Welsh comparison keeps its change in view`) |
 | S2 | `before-and-after.test.ts`; `page` (`puts each change's two versions in one row`); `accessibility` (side by side and level) |
 | S3 | `page` (`keeps the panels of what is the same as they were`); `before-and-after.test.ts` |
-| S6 | `page` (`is Marked up without room for two cards`, `keeps focus on a panel in another layout`, `shows an English-only item to a Welsh reader`); `accessibility` (768 and 320 px in Welsh, stepped to and scrolled to, and axe in both themes) |
+| S6 | `page` (`is Marked up without room for two cards`, `keeps focus on a panel in another layout`, `shows an English-only item to a Welsh reader`); `accessibility` (768 and 320 px in Welsh, stepped to and scrolled to; `a step through a comparison still ends at its change`; axe in both themes) |
 | S7 | `use-remembered-choice.test.ts`; `page` (`opens in the view last chosen`, `is Marked up without room for two cards`) |
 | S8 | `page` (`has History once for each item`); `accessibility` (focus back after a change of layout) |

@@ -1,7 +1,6 @@
 import { screen, within } from "@testing-library/react"
 import { vi } from "vitest"
 
-import type { AuthState } from "@/domain/auth/auth-client"
 import {
   apiConnected,
   createTestApiSession,
@@ -19,7 +18,6 @@ import { createInMemorySnapshotsRepository } from "./in-memory-snapshots-reposit
 
 export const PUBLISHED_ID = "019b0000-0000-7000-8000-000000001001"
 export const DRAFT_ID = "019b0000-0000-7000-8000-000000001002"
-export const UNKNOWN_ID = "019b0000-0000-7000-8000-000000009999"
 export const DRAFT_PATH = "/dhcw/roadmaps/nhs-wales-app"
 export const COMPARISON_PATH = `${DRAFT_PATH}/compare/${DRAFT_ID}/${PUBLISHED_ID}`
 
@@ -73,18 +71,6 @@ export const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
   },
 })
 
-export const UP_TO_DATE = {
-  ...ROADMAP,
-  draftStatus: {
-    latestSnapshotId: PUBLISHED_ID,
-    publication: {
-      snapshotId: PUBLISHED_ID,
-      publishedAt: "2027-01-21T11:00:00Z",
-    },
-    hasUnpublishedChanges: false,
-  },
-}
-
 export type Read = () => Promise<ReadSnapshotOutcome>
 
 export const loaded =
@@ -103,14 +89,12 @@ export async function renderPage({
   draft = loaded(DRAFT),
   roadmap = ROADMAP,
   language = "en",
-  authState = apiConnected(createTestApiSession()),
 }: {
   path?: string
   published?: Read
   draft?: Read
   roadmap?: Roadmap
   language?: Language
-  authState?: AuthState
 } = {}) {
   const getSnapshot = vi.fn((_roadmap: Roadmap, id: string) => {
     if (id === PUBLISHED_ID) return published()
@@ -120,7 +104,7 @@ export async function renderPage({
   const rendered = await renderWithProviders({
     path,
     authMode: "api",
-    authState,
+    authState: apiConnected(createTestApiSession()),
     roadmaps: [roadmap],
     roadmapItems: { [ROADMAP.id]: DRAFT.items },
     language,

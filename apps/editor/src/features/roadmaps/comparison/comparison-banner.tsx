@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next"
 
 import { DisclosureTrigger } from "@/components/layout/disclosure-trigger"
 import { LEFT_OUT } from "@/components/layout/left-out"
-import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
@@ -12,15 +11,10 @@ import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
 import type { ComparedVersion } from "./compared-versions"
+import { VersionKindBadge } from "./version-kind-badge"
 
 const STAMP_CLASSES =
   "font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body"
-
-const KIND_BADGES = {
-  published: "success",
-  latestDraft: "info",
-  earlier: "neutral",
-} as const
 
 export interface ComparisonBannerProps {
   /** The roadmap's title in the newer version. */
@@ -138,9 +132,7 @@ function VersionEnd({
         <time dateTime={createdAt} className={STAMP_CLASSES}>
           {savedTime}
         </time>
-        <Badge variant={KIND_BADGES[kind]}>
-          {t(`roadmaps.snapshots.kind.${kind}`)}
-        </Badge>
+        <VersionKindBadge kind={kind} />
       </div>
       {children}
     </div>

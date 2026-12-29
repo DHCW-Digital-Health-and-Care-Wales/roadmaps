@@ -743,7 +743,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, then with a version missing (STY-278, STY-279, STY-286, STY-287)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287)", async ({
       page,
       api,
     }) => {
@@ -785,6 +785,12 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expect(
         page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await main.getByRole("button", { name: "Before and after" }).click()
+      await expect(
+        main.getByRole("group", { name: "Older version" }).first(),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -1551,6 +1557,80 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await page.keyboard.press("Shift+Tab")
   await expect(reached).toHaveAccessibleName("Y newid nesaf")
   await expect(reached).toBeInViewport({ ratio: 1 })
+})
+
+test("a Welsh comparison keeps its change in view, and the keyboard's place, as it goes side by side and back, by its switch or the window's width (STY-280 S1, S2, S6, S8)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useLanguage(page, "cy")
+  // The narrowest screen with room for two cards.
+  const wide = { width: 768, height: 640 }
+  await page.setViewportSize(wide)
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  const pinned = page.locator(
+    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+  )
+  const third = main.getByRole("article", {
+    name: /Anfon neges at eich practis/,
+  })
+  const older = third.getByRole("group", { name: "Fersiwn hŷn" })
+  /** The third change is still the one counted, its start just under the header. */
+  const expectAtThird = () =>
+    expect(async () => {
+      const [bar, start] = await boxesOf(pinned, third)
+      expect(start.y).toBeGreaterThanOrEqual(bar.bottom)
+      expect(start.y).toBeLessThan(bar.bottom + 40)
+      await expect(
+        pinned.getByText("Newid 3 o 5", { exact: true }),
+      ).toBeVisible()
+    }).toPass()
+
+  const next = main.getByRole("button", { name: "Y newid nesaf" })
+  await next.click()
+  await next.click()
+  await next.click()
+  await expectAtThird()
+
+  const sideBySide = pinned.getByRole("button", { name: "Cyn ac ar ôl" })
+  await sideBySide.click()
+  await expect(older).toBeVisible()
+  await expectAtThird()
+  await expect(sideBySide).toBeFocused()
+  const [left, right] = await boxesOf(
+    older,
+    third.getByRole("group", { name: "Fersiwn fwy newydd" }),
+  )
+  expect(left.right).toBeLessThan(right.x)
+  expect(right.y).toBe(left.y)
+  expect(await scrollsSideways(page)).toBe(false)
+
+  // Its History is drawn again in the other layout, under the open panel and with focus.
+  const history = third.getByRole("button", { name: /^Hanes / })
+  await history.click()
+  const panel = page.getByRole("dialog")
+  await expect(panel).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(older).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(history).toBeFocused()
+  await expectAtThird()
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await page.setViewportSize(wide)
+  await expect(older).toBeVisible()
+  await expect(history).toBeFocused()
+  await expectAtThird()
+
+  await pinned.getByRole("button", { name: "Wedi'u marcio" }).click()
+  await expect(older).toHaveCount(0)
+  await expectAtThird()
 })
 
 test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, from the menu and from Version history (STY-286 S9)", async ({

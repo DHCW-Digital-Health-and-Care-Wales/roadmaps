@@ -46,6 +46,7 @@ export function SamePanel({
           render={
             <button
               type="button"
+              id={`same-${panelId}`}
               className="group/same flex min-h-10 w-full cursor-pointer items-center gap-1.5 px-4 py-2 text-left text-body-xs outline-none hover:text-foreground focus-visible:focus-ring"
             />
           }

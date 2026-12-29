@@ -1,4 +1,10 @@
-import { type FocusEvent, useEffect, useRef, useState } from "react"
+import {
+  type FocusEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 
 import { followScroll } from "@/components/layout/follow-scroll"
 import { usePinnedHeight } from "@/components/layout/pinning"
@@ -68,6 +74,8 @@ interface Held {
   readonly nearest: number
   /** Whether the page has got there. */
   readonly arrived: boolean
+  /** Whether a new layout put the page there, rather than a jump or a step. */
+  readonly relaid?: boolean
 }
 
 /** In pixels: more than a layout's rounding, less than a scroll by the reader. */
@@ -82,8 +90,15 @@ const LEEWAY = 2
  * The reader is at the last of `changes` to have reached the pinned header. The one gone
  * to counts as that until the page scrolls away from it, however many it glides past on
  * the way, or where the page ends before its start can reach the header.
+ *
+ * Where the page draws the changes in another `layout`, the one the reader is at stays in
+ * view (STY-280 S1, S6): its start goes to the pinned header at once, focus and outline
+ * as they were.
  */
-export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
+export function useChangeJump(
+  changes: readonly VersionChange[],
+  layout: string,
+): ChangeJump {
   const top = usePinnedHeight("top")
   const [place, setPlace] = useState<Place>({ id: null, by: "reading" })
   const heldRef = useRef<Held | null>(null)
@@ -117,6 +132,7 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
               rest,
               nearest: Math.min(held.nearest + moved, distance),
               arrived: settled || distance <= LEEWAY,
+              relaid: held.relaid === true,
             }
             return
           }
@@ -129,6 +145,27 @@ export function useChangeJump(changes: readonly VersionChange[]): ChangeJump {
       }),
     [changes, top],
   )
+
+  const laidOutRef = useRef(layout)
+  useLayoutEffect(() => {
+    const relaid = laidOutRef.current !== layout
+    laidOutRef.current = layout
+    // A new layout's header is measured after this, so its new height comes later.
+    if (!relaid && !heldRef.current?.relaid) return
+    const target = place.id === null ? null : document.getElementById(place.id)
+    if (!target) return
+    stopScrollRef.current?.()
+    const rest = reachable(restOf(target, top))
+    window.scrollTo({ top: rest, behavior: "instant" })
+    heldRef.current = {
+      id: target.id,
+      top,
+      rest,
+      nearest: 0,
+      arrived: true,
+      relaid: true,
+    }
+  }, [layout, top, place.id])
 
   /** Stops the page where it is, if it is still on its way to a change. */
   const halt = () => {

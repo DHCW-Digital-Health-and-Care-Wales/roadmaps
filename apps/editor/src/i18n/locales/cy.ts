@@ -1385,6 +1385,19 @@ export const cy = {
         gone: "Newid {{at, number}} o {{total, number}}: <name />",
         order: "trefn yr eitemau o dan {{place}}",
       },
+      view: {
+        label: "Dangos y newidiadau",
+        "marked-up": "Wedi'u marcio",
+        "before-and-after": "Cyn ac ar ôl",
+      },
+      // No place name changes its first letter after "i" or "o dan".
+      sides: {
+        older: "Fersiwn hŷn",
+        newer: "Fersiwn fwy newydd",
+        missing: "Ddim yn y fersiwn hon",
+        wasIn: "Roedd o dan {{placement}}",
+        movedTo: "Symudwyd i {{placement}}",
+      },
       showSame: "Dangos beth sydd yr un fath",
       hideSame: "Cuddio beth sydd yr un fath",
       same: {

@@ -298,6 +298,28 @@ def test_ready_serves_a_login_that_holds_the_application_s_role_and_nothing_more
     assert warnings_of(lines) == []
 
 
+def test_ready_ignores_an_object_owned_by_a_held_role_in_another_database(
+    roles: Roles, worker_admin: psycopg.Connection, lines: Lines
+) -> None:
+    roles.run(worker_admin, "GRANT {p}_iam TO {p}_login")
+    other_database = harness.unique_name("ready_other")
+    try:
+        with harness.admin() as connection:
+            connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(other_database)))
+        with harness.admin(other_database) as connection:
+            connection.execute(
+                sql.SQL(
+                    "CREATE TABLE owned_elsewhere (); ALTER TABLE owned_elsewhere OWNER TO {}"
+                ).format(sql.Identifier(roles.iam))
+            )
+
+        with serving(make_settings(roles.login_url)) as client:
+            assert client.get("/ready").status_code == 200
+        assert warnings_of(lines) == []
+    finally:
+        harness.drop_database(other_database)
+
+
 REFUSED = {
     **{
         f"a login with {attribute}": f"ALTER ROLE {{p}}_login {attribute}"
@@ -343,6 +365,29 @@ def test_ready_refuses_a_login_that_holds_more_than_the_application_s_role(
     assert (response.status_code, response.json()) == (503, NOT_READY)
     [warning] = warnings_of(lines)
     assert warning["cause"] == "readiness.login_unsafe"
+
+
+def test_ready_refuses_a_login_when_a_held_role_owns_a_cluster_wide_object(
+    roles: Roles, worker_admin: psycopg.Connection, lines: Lines
+) -> None:
+    roles.run(worker_admin, "GRANT {p}_iam TO {p}_login")
+    owned_database = harness.unique_name("ready_owned")
+    try:
+        with harness.admin() as connection:
+            connection.execute(
+                sql.SQL("CREATE DATABASE {} OWNER {}").format(
+                    sql.Identifier(owned_database), sql.Identifier(roles.iam)
+                )
+            )
+
+        with serving(make_settings(roles.login_url)) as client:
+            response = client.get("/ready")
+
+        assert (response.status_code, response.json()) == (503, NOT_READY)
+        [warning] = warnings_of(lines)
+        assert warning["cause"] == "readiness.login_unsafe"
+    finally:
+        harness.drop_database(owned_database)
 
 
 @pytest.mark.parametrize(

@@ -33,7 +33,8 @@ DEFINER_ROLES: Final = (
     SCRATCH_DEFINER_ROLE,
 )
 # Roles Cloud SQL gives an IAM login, which `/ready` admits beside the serving mode's
-# caller role while they hold no attribute and own nothing (STY-091 D34).
+# caller role while they hold no attribute and own nothing cluster-wide or in this
+# database (STY-091 D34, DEF-086).
 CLOUD_SQL_IAM_ROLES: Final = ("cloudsqliamuser", "cloudsqliamserviceaccount")
 
 # The line where the bootstrap's database-scoped part starts, which a database cloned

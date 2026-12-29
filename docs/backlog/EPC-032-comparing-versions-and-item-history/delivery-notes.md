@@ -25,9 +25,9 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   steps, the count and the header that pins early in `STY-287`'s.
 - **In a browser test, scroll only once the page is still.** Chromium ignores a wheel turned
   during a glide.
-- **An item's history from the API is described in `STY-281`**, _Contract for dependents_: its
-  route, pages and changes, and the parts to reuse for the product details'.
+- **A history from the API is described in _Contract for dependents_**: an item's route, pages
+  and changes in `STY-281`, and the product details' in `STY-288`.
 - **Time a history read on an item with 1,000 saves**: a query for each change is quick on a
   test's few rows and takes seconds there.
 - **A new read of `change_summaries` widens what a manual redaction must rewrite**: extend
-  ADR-015 _STY-281 amendments_ with the rows it opens.
+  ADR-015 _STY-281_ and _STY-288 amendments_ to the rows it opens.

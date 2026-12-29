@@ -74,11 +74,14 @@ class SnapshotItem(_SnapshotModel):
     organisation_ids: list[UUID]
 
 
-class RoadmapSnapshot(_SnapshotModel):
-    """The v2 roadmap snapshot JSONB shape written by `sign_off_roadmap_change_set_internal`."""
+class SnapshotProductDetails(_SnapshotModel):
+    """What a comparison counts as product details, inside a v2 roadmap snapshot (EPC-032).
 
-    short_name: str
-    slug: str
+    Their history lists the saves that changed one of these fields, and reads the
+    `change_summaries` row of the save that created the roadmap as one of these (STY-288):
+    give a field added here a default, as for `SnapshotItem`.
+    """
+
     title_en: str
     title_cy: str | None
     family_id: UUID | None
@@ -86,11 +89,18 @@ class RoadmapSnapshot(_SnapshotModel):
     status_label_en: str | None
     status_label_cy: str | None
     product_lead: str | None
-    last_updated: date | None
     vision_en: str | None
     vision_cy: str | None
     service_description_en: str | None
     service_description_cy: str | None
+
+
+class RoadmapSnapshot(SnapshotProductDetails):
+    """The v2 roadmap snapshot JSONB shape written by `sign_off_roadmap_change_set_internal`."""
+
+    short_name: str
+    slug: str
+    last_updated: date | None
     items: list[SnapshotItem]
 
 

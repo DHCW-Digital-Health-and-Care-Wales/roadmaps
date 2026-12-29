@@ -569,6 +569,21 @@ export const zPermission = z.enum([
 ]);
 
 /**
+ * ProductLeadChangeResponse
+ */
+export const zProductLeadChangeResponse = z.object({
+    after: z.nullable(z.string()),
+    before: z.nullable(z.string())
+});
+
+export const zProductTextField = z.enum([
+    'title',
+    'statusLabel',
+    'vision',
+    'serviceDescription'
+]);
+
+/**
  * PublishRoadmapRequest
  *
  * The saved snapshot to publish, its publication precondition and an optional note (STY-185).
@@ -632,6 +647,14 @@ export const zCategoriesResponse = z.object({
 });
 
 /**
+ * CategoryChangeResponse
+ */
+export const zCategoryChangeResponse = z.object({
+    after: z.nullable(zRoadmapCategoryResponse),
+    before: z.nullable(zRoadmapCategoryResponse)
+});
+
+/**
  * RoadmapFamilyResponse
  */
 export const zRoadmapFamilyResponse = z.object({
@@ -645,6 +668,39 @@ export const zRoadmapFamilyResponse = z.object({
  */
 export const zFamiliesResponse = z.object({
     families: z.array(zRoadmapFamilyResponse)
+});
+
+/**
+ * FamilyChangeResponse
+ */
+export const zFamilyChangeResponse = z.object({
+    after: z.nullable(zRoadmapFamilyResponse),
+    before: z.nullable(zRoadmapFamilyResponse)
+});
+
+/**
+ * ProductDetailsResponse
+ *
+ * What a comparison counts as product details: never **Last updated** or the short name.
+ */
+export const zProductDetailsResponse = z.object({
+    category: z.nullable(zRoadmapCategoryResponse),
+    family: z.nullable(zRoadmapFamilyResponse),
+    productLead: z.nullable(z.string()),
+    serviceDescription: z.nullable(zLocalisedTextResponse),
+    statusLabel: z.nullable(zLocalisedTextResponse),
+    title: zLocalisedTextResponse,
+    vision: z.nullable(zLocalisedTextResponse)
+});
+
+/**
+ * ProductDetailsCreatedResponse
+ *
+ * The product details as the save that created the roadmap left them.
+ */
+export const zProductDetailsCreatedResponse = z.object({
+    details: zProductDetailsResponse,
+    kind: z.literal('created')
 });
 
 export const zRoadmapItemPlacement = z.enum([
@@ -1617,6 +1673,57 @@ export const zItemHistoryResponse = z.object({
 });
 
 /**
+ * ProductTextChangeResponse
+ *
+ * One language of a text, before and after the save; `null` where it had none.
+ *
+ * `hadWelsh` is whether the text had Welsh before or after the save.
+ */
+export const zProductTextChangeResponse = z.object({
+    after: z.nullable(z.string()),
+    before: z.nullable(z.string()),
+    field: zProductTextField,
+    hadWelsh: z.boolean(),
+    language: zTextLanguage
+});
+
+/**
+ * ProductDetailsEditedResponse
+ *
+ * What a save changed on the product details: at least one of these.
+ */
+export const zProductDetailsEditedResponse = z.object({
+    category: z.nullable(zCategoryChangeResponse),
+    family: z.nullable(zFamilyChangeResponse),
+    kind: z.literal('edited'),
+    productLead: z.nullable(zProductLeadChangeResponse),
+    texts: z.array(zProductTextChangeResponse)
+});
+
+/**
+ * ProductDetailsSaveResponse
+ *
+ * A save that changed the product details: its saved version, and how.
+ */
+export const zProductDetailsSaveResponse = z.object({
+    change: z.discriminatedUnion('kind', [
+        zProductDetailsCreatedResponse,
+        zProductDetailsEditedResponse
+    ]),
+    snapshot: zRoadmapSnapshotResponse
+});
+
+/**
+ * ProductDetailsHistoryResponse
+ *
+ * The saves that changed the product details, newest first, a page at a time.
+ */
+export const zProductDetailsHistoryResponse = z.object({
+    nextBeforeRevision: z.nullable(z.int()),
+    saves: z.array(zProductDetailsSaveResponse)
+});
+
+/**
  * UnpublishRoadmapRequest
  *
  * Optional note when ending the roadmap's active publication (STY-185 D4).
@@ -2070,6 +2177,21 @@ export const zListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdH
  * Successful Response
  */
 export const zListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponse = zItemHistoryResponse;
+
+export const zListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+export const zListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetQuery = z.object({
+    limit: z._default(z.optional(z.int().check(z.gte(1), z.lte(100))), 50),
+    beforeRevision: z.nullish(z.int().check(z.gte(1), z.lte(9007199254740991)))
+});
+
+/**
+ * Successful Response
+ */
+export const zListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetResponse = zProductDetailsHistoryResponse;
 
 export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostBody = zPublishRoadmapRequest;
 

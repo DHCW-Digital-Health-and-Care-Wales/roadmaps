@@ -11,7 +11,7 @@ locals {
     priority    = 100
     action      = "deny(404)"
     description = "The platform's own probes (STY-118 D2)"
-    expression  = "request.path.urlDecode().matches('^/(health|ready)')"
+    expression  = "request.path.urlDecode().startsWith('/health') || request.path.urlDecode().startsWith('/ready')"
     preview     = false
     limit       = null
   }]

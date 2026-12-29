@@ -45,7 +45,7 @@ run "each_policy_refuses_the_probes_then_limits_then_denies" {
       ]
       } == {
       editor = [
-        "deny(404) request.path.urlDecode().matches('^/(health|ready)')",
+        "deny(404) request.path.urlDecode().startsWith('/health') || request.path.urlDecode().startsWith('/ready')",
         "throttle request.path.urlDecode().startsWith('/api/v1/auth/sign-in') IP 1/5 deny(429)",
         "throttle request.path.urlDecode().startsWith('/api/v1/auth/callback/') IP 2/6 deny(429)",
         "throttle request.path.urlDecode().startsWith('/api/v1/invitations/lookup') IP 3/7 deny(429)",
@@ -53,13 +53,29 @@ run "each_policy_refuses_the_probes_then_limits_then_denies" {
         "deny(404) *",
       ]
       public-read = [
-        "deny(404) request.path.urlDecode().matches('^/(health|ready)')",
+        "deny(404) request.path.urlDecode().startsWith('/health') || request.path.urlDecode().startsWith('/ready')",
         "throttle * IP 5/9 deny(429)",
         "deny(404) *",
       ]
       deny = ["deny(404) *"]
     }
     error_message = "In order: the probes, each route's own limit, the host's ceiling, then refusal, none only previewed (STY-257 S2, S3)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for policy in google_compute_security_policy.this : [
+        for r in policy.rule : [
+          for expr in r.match[0].expr : [
+            for m in concat(
+              regexall("\\.matches\\(\\s*[rR]?'((?:[^'\\\\]|\\\\.)*)'\\s*\\)", expr.expression),
+              regexall("\\.matches\\(\\s*[rR]?\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)", expr.expression),
+            ) : !can(regex("\\((?:[^?]|\\?P<|$)", replace(m[0], "/\\\\.|\\[\\^?\\]?(?:[^\\]\\\\]|\\\\.)*\\]/", "")))
+          ]
+        ]
+      ]
+    ]))
+    error_message = "Cloud Armor rejects RE2 capture groups in .matches(); use startsWith/contains or non-capturing (?:...) (DEF-085)."
   }
 }
 

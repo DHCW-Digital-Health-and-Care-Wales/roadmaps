@@ -1248,10 +1248,6 @@ export const en = {
       expired: "Sign in again to load this history.",
       unavailable: "This history isn't available.",
     },
-    /**
-     * Two saved versions of a roadmap compared, on one page: the older as From, the newer
-     * as To, with changed words marked where they sit (`STY-278`).
-     */
     review: {
       title: "Review changes",
       view: "Review view",
@@ -1275,8 +1271,15 @@ export const en = {
       latest: "Review latest draft",
       earlier: "Open this earlier version",
       original: "Original publication",
+      newPublic: "A newer version is now published.",
+      unreadable:
+        "This draft couldn't be read. Try again or open the other saved version.",
       copyFailed: "Couldn't copy the link. Copy this address instead: {{url}}",
     },
+    /**
+     * Two saved versions of a roadmap compared, on one page: the older as From, the newer
+     * as To, with changed words marked where they sit (`STY-278`).
+     */
     comparison: {
       title: "Compare versions",
       /** Expanded accessible name for Copy link, starting with its visible label (WCAG 2.5.3). */

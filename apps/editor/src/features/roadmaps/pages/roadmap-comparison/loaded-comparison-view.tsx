@@ -13,7 +13,6 @@ import { focusPageTarget } from "@/components/layout/main-focus"
 import { Button } from "@/components/ui/button"
 import type { VersionComparison } from "@/domain/roadmap/compare-versions"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
 import {
@@ -40,26 +39,15 @@ import {
 } from "../../comparison/use-same-panels"
 import { useTurnedCards } from "../../comparison/use-turned-cards"
 import { FramedPaper } from "../../components/framed-paper"
-import {
-  ExpiredSessionAlert,
-  RoadmapsErrorState,
-} from "../../components/roadmaps-error-state"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
 import { SegmentedSwitch } from "../../components/segmented-switch"
 import { HistoryPanel } from "../../history/history-panel"
 import { useHistoryPanel } from "../../history/use-history-panel"
-import { JOIN_READ } from "../../hooks/roadmap-queries"
-import type { useRoadmapSnapshot } from "../../hooks/use-roadmap-snapshot"
-
-interface LoadedVersion {
-  readonly snapshot: RoadmapSnapshotDetail
-  readonly query: ReturnType<typeof useRoadmapSnapshot>
-  /** Why the version as shown may be out of date, if it may. */
-  readonly problem: AppError | null
-}
+import { RefreshProblems, type LoadedVersion } from "./refresh-problems"
 
 export interface LoadedComparisonViewProps {
   readonly stop?: ReactNode
+  readonly reviewing?: boolean
   readonly reviewSwitch?: ReactNode
   readonly publish?: ReactElement | false
   readonly notice?: ReactNode
@@ -80,6 +68,7 @@ export function LoadedComparisonView({
   listProblem,
   actions,
   stop,
+  reviewing = false,
   reviewSwitch,
   publish,
   notice,
@@ -123,7 +112,7 @@ export function LoadedComparisonView({
       <FramedPaper
         roadmapId={roadmap.id}
         label={t(
-          reviewSwitch ? "roadmaps.review.title" : "roadmaps.comparison.title",
+          reviewing ? "roadmaps.review.title" : "roadmaps.comparison.title",
         )}
         bannerRef={bannerRef}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
@@ -147,6 +136,7 @@ export function LoadedComparisonView({
                 {stop}
               </div>
             }
+            reviewing={reviewing}
             reviewSwitch={reviewSwitch}
             publish={differs ? publish : null}
             toolbar={
@@ -192,7 +182,7 @@ export function LoadedComparisonView({
           />
           {differs && (
             <CoverNote
-              showRemovals={Boolean(reviewSwitch)}
+              showRemovals={reviewing}
               comparison={comparison}
               goTo={jump.goTo}
             />
@@ -222,9 +212,7 @@ export function LoadedComparisonView({
               {...shown}
             />
           )}
-          {differs && comparison.changes.length > 1 && publish && (
-            <div>{publish}</div>
-          )}
+          {differs && publish && <div>{publish}</div>}
         </div>
       </FramedPaper>
       {history.subject && (
@@ -291,59 +279,5 @@ function SameToggle({
           : "roadmaps.comparison.showSame",
       )}
     </Button>
-  )
-}
-
-/** Why the comparison may be out of date, naming the version that couldn't be refreshed. */
-export function RefreshProblems({
-  versions,
-  roadmapQuery,
-  listProblem,
-}: Pick<LoadedComparisonViewProps, "roadmapQuery" | "listProblem"> & {
-  /** Each with its time as the banner gives it. */
-  versions: readonly (LoadedVersion & { readonly savedTime: string })[]
-}) {
-  const { t } = useTranslation()
-  const retryRoadmap = () => {
-    void roadmapQuery.refetch(JOIN_READ)
-  }
-  // One session reads them all, so its end is said once.
-  if (listProblem?.kind === "unauthenticated") {
-    return (
-      <ExpiredSessionAlert>
-        {t("roadmaps.comparison.expired")}
-      </ExpiredSessionAlert>
-    )
-  }
-  return (
-    <>
-      {versions.map(
-        ({ savedTime, query, problem }, at) =>
-          problem && (
-            <RoadmapsErrorState
-              // eslint-disable-next-line @eslint-react/no-array-index-key -- A link can name one version twice, so only the place is an identity.
-              key={at}
-              variant="alert"
-              subject="snapshot"
-              title={t("roadmaps.comparison.refreshFailed", {
-                date: savedTime,
-              })}
-              error={problem}
-              onRetry={() => {
-                void query.refetch(JOIN_READ)
-              }}
-              retrying={query.isFetching}
-            />
-          ),
-      )}
-      {listProblem && (
-        <RoadmapsErrorState
-          variant="alert"
-          error={listProblem}
-          onRetry={retryRoadmap}
-          retrying={roadmapQuery.isFetching}
-        />
-      )}
-    </>
   )
 }

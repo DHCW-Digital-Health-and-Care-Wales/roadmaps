@@ -64,7 +64,11 @@ export function PublishVersionNotice({
           variant: "destructive" as const,
           Icon: CircleAlertIcon,
           title: t("roadmaps.publishVersion.notice.unreadableTitle"),
-          line: t("roadmaps.publishVersion.notice.unreadableBody"),
+          line: t(
+            onChooseAnother
+              ? "roadmaps.publishVersion.notice.unreadableBody"
+              : "roadmaps.review.unreadable",
+          ),
         }
       case "forbidden":
         return {

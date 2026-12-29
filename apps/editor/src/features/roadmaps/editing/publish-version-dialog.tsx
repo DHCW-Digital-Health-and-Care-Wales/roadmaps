@@ -63,7 +63,8 @@ export interface PublishVersionDialogProps {
  *   **Return to draft to save** / **Return to draft to retry** with no publish intent
  *   focusing the draft's split button (`D8`), or `S8` **Retry** while still permitting
  *   publication of this saved version.
- * - Handles co-lead `409` conflict refresh in-place (`3W1`/`3W4`/already-published) and
+ * - For a reviewed pair, closes on a changed baseline so the page can offer fresh review.
+ *   On an individual save, handles co-lead `409` conflict refresh in-place (`3W1`/`3W4`/already-published) and
  *   `3R3` expired-session recheck without auto-submitting.
  * - Scrolls its body cleanly with pinned header/footer on desktop and 375 px phone,
  *   starts keyboard focus on **Cancel**, and restores focus to the trigger (or banner

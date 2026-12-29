@@ -15,7 +15,7 @@ export interface PublishVersionButtonProps {
 }
 
 /**
- * Primary `"Publish this version"` action rendered on an unpublished saved snapshot page
+ * Publication action on an individual save or a verified draft review
  * for members holding `roadmap.canPublish` (`STY-218` D2, Pass 2 §Focus). Starts its
  * accessible name with its visible label and asks to sign in first if the session has
  * expired (`useSessionAction`).
@@ -33,7 +33,7 @@ export function PublishVersionButton({
     draft ? "roadmaps.review.publish" : "roadmaps.snapshots.publishThisVersion",
   )
   const ariaLabel =
-    savedTime !== undefined
+    !draft && savedTime !== undefined
       ? t("roadmaps.snapshots.publishThisVersionDated", { date: savedTime })
       : undefined
   const handlePress = useSessionAction(() => {

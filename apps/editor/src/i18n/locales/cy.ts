@@ -1259,6 +1259,9 @@ export const cy = {
       latest: "Adolygu'r drafft diweddaraf",
       earlier: "Agor y fersiwn gynharach hon",
       original: "Y cyhoeddiad gwreiddiol",
+      newPublic: "Mae fersiwn fwy newydd wedi'i chyhoeddi.",
+      unreadable:
+        "Doedd dim modd darllen y drafft hwn. Rhowch gynnig arall arni neu agorwch y fersiwn arall a gadwyd.",
       copyFailed:
         "Doedd dim modd copïo'r ddolen. Copïwch y cyfeiriad hwn yn lle hynny: {{url}}",
     },

@@ -74,20 +74,16 @@ function ComparisonDetail({
   }
 
   const links = comparisonLinks(tenantSlug, roadmap.id, snapshotId, startedFrom)
-  const actions = (
-    <>
-      {outcome.status === "loaded" && (
-        <CompareWith
-          tenantSlug={tenantSlug}
-          roadmap={roadmap}
-          roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
-          refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
-          kept={outcome.snapshot}
-          shownId={otherSnapshotId}
-          comparisonLinkTo={links.comparisonLinkTo}
-        />
-      )}
-    </>
+  const actions = outcome.status === "loaded" && (
+    <CompareWith
+      tenantSlug={tenantSlug}
+      roadmap={roadmap}
+      roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+      refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
+      kept={outcome.snapshot}
+      shownId={otherSnapshotId}
+      comparisonLinkTo={links.comparisonLinkTo}
+    />
   )
   const stop = (
     <Link

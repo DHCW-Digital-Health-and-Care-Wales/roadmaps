@@ -42,8 +42,13 @@ export interface FramedPaperSnapshotProps {
   onRefresh: () => void
   /** Reopens the **Version history** panel from this read-only banner (`STY-188` D6, D17; `STY-251`). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  /** Actions for this save or reviewed pair. */
   actions: ReactNode
+  /** A review already offers the other version in its view switch. */
+  reviewing?: boolean | undefined
+  /** Changes and the two full views. */
   reviewSwitch?: ReactNode
+  /** The individual save's address when the page URL points to the pair. */
   copyPath?: string | undefined
   /** Omitted when no placements show (an empty snapshot): hides the whole jump row, including the phone view switch. */
   navigation?: PlacementNavigation | undefined
@@ -151,6 +156,7 @@ export function FramedPaperSnapshot({
   onRefresh,
   onOpenHistory,
   actions,
+  reviewing,
   reviewSwitch,
   copyPath,
   navigation,
@@ -214,7 +220,7 @@ export function FramedPaperSnapshot({
             stuck={stuck}
             facts={facts}
             otherPublishedSnapshotId={
-              reviewSwitch ? null : status.otherPublishedSnapshotId
+              reviewing ? null : status.otherPublishedSnapshotId
             }
             onOpenHistory={onOpenHistory}
             actions={actions}

@@ -73,6 +73,7 @@ export interface SnapshotPublicationReviewState {
   readonly open: boolean
   readonly pending: boolean
   readonly canOpen: boolean
+  readonly unreadable: boolean
   /** Single source of truth for enabling and executing Confirm (`STY-218` D3–D7). */
   readonly canConfirm: boolean
   readonly publicItemCount: number
@@ -161,7 +162,8 @@ function useLatestDraft(
  *   `null` on first publish) through `ScratchSyncController.publishSnapshot` under
  *   single-replay idempotency (`D6`, `D7`), reconciling completion notices against the
  *   latest cached publication so a stale/replayed answer never contradicts a newer one.
- * - Handles `409 roadmap.publication_conflict` (`3W1`/`3W4`/already-published) in-place,
+ * - Handles publication conflicts in place for individual saves. A comparison instead
+ *   closes confirmation so the original pair stays fixed. Other outcomes include
  *   `409 roadmap.snapshot_unreadable` (`3R2`, dropping `canOpen` until refreshed), `401`
  *   expired session (`3R3`, via `usePublicationRecheck`, never auto-submitting), `403`
  *   access loss (`3W3`), and `3W2` lost-answer write holds.
@@ -465,6 +467,7 @@ export function useSnapshotPublicationReview({
     open,
     pending,
     canOpen,
+    unreadable,
     canConfirm,
     publicItemCount: publicSnapshotItemCount(snapshot.items),
     expectedPublishedSnapshotId: expectedPublishedId,

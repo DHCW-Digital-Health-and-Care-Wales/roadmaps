@@ -16,15 +16,16 @@ import { usePendingChanges } from "../../editing/pending-changes-context"
 import { PublishVersionDialog } from "../../editing/publish-version-dialog"
 import { PublishVersionNotice } from "../../editing/publish-version-notice"
 import { useSnapshotPublicationReview } from "../../editing/use-snapshot-publication-review"
+import { useImmediateRoadmapCheck } from "../../hooks/use-roadmaps"
 import {
   tenantLinks,
   type ComparisonStart,
 } from "../../navigation/workspace-links"
-import { SnapshotPaper } from "../roadmap-snapshot/loaded-snapshot-view"
+import { SnapshotPaper } from "../roadmap-snapshot/snapshot-paper"
+import { RefreshProblems } from "./refresh-problems"
 import {
   LoadedComparisonView,
   type LoadedComparisonViewProps,
-  RefreshProblems,
 } from "./loaded-comparison-view"
 
 type PairProps = LoadedComparisonViewProps & { startedFrom: ComparisonStart }
@@ -99,6 +100,8 @@ function DraftReview({
   } = props
   const { t } = useTranslation()
   const router = useRouter()
+  const [refreshCount, setRefreshCount] = useState(0)
+  const [publishedHere, setPublishedHere] = useState(false)
   const [view, setView] = useState<View>("changes")
   const positionRef = useRef(0)
   const switchedRef = useRef(false)
@@ -134,19 +137,19 @@ function DraftReview({
     roadmap,
     snapshot,
     status,
-    refreshCount: draft.query.dataUpdatedAt,
-    // A cancelled refetch would otherwise resolve with the previously cached pair.
-    refetchRoadmap: () =>
-      roadmapQuery
-        .refetch({ throwOnError: true })
-        .catch((error: unknown) => ({ isError: true, error })),
+    refreshCount,
+    refetchRoadmap: useImmediateRoadmapCheck(roadmap.id),
     review: { baselineId: baseline.snapshot.id, verified },
   })
   const changes = usePendingChanges().changes.get(roadmap.id)
   const hasPrivate = roadmap.hasScratch || countChanges(changes) > 0
   const refresh = () => {
     void roadmapQuery.refetch()
-    void draft.query.refetch()
+    void draft.query.refetch().then(({ isSuccess, data }) => {
+      if (!isSuccess || data.status !== "loaded") return
+      if (state.notice?.kind === "snapshot-unreadable") state.dismissNotice()
+      setRefreshCount((count) => count + 1)
+    })
     void baseline.query.refetch()
   }
   const choose = (next: View) => {
@@ -201,6 +204,7 @@ function DraftReview({
       onPublish={state.ask}
     />
   )
+  const links = tenantLinks(tenantSlug)
   const notice = (
     <>
       {state.notice && (
@@ -209,7 +213,10 @@ function DraftReview({
           roadmapId={roadmap.id}
           savedTime={draftInfo.savedTime}
           notice={state.notice}
-          onDismiss={state.dismissNotice}
+          onDismiss={() => {
+            if (state.notice?.kind === "published") setPublishedHere(true)
+            state.dismissNotice()
+          }}
         />
       )}
       {hasPrivate && <p>{t("roadmaps.review.private")}</p>}
@@ -219,6 +226,7 @@ function DraftReview({
           roadmap={roadmap}
           draftId={snapshot.id}
           baselineId={baseline.snapshot.id}
+          publishedHere={publishedHere}
         />
       )}
       {samePair && !currentKinds && !listProblem && !state.pending && (
@@ -226,21 +234,31 @@ function DraftReview({
           {t("roadmaps.refresh")}
         </Button>
       )}
-      {state.notice?.kind === "snapshot-unreadable" && (
-        <Button variant="secondary" onClick={refresh}>
-          {t("common.retry")}
-        </Button>
+      {state.unreadable && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" onClick={refresh}>
+            {t("common.retry")}
+          </Button>
+          <Link
+            {...links.snapshot(roadmap.id, baseline.snapshot.id)}
+            className={textLinkClasses}
+          >
+            {t("roadmaps.comparison.failure.open", {
+              date: baselineInfo.savedTime,
+            })}
+          </Link>
+        </div>
       )}
     </>
   )
   const full = view === "draft" ? draft : baseline
-  const links = tenantLinks(tenantSlug)
   return (
     <>
       <Activity mode={view === "changes" ? "visible" : "hidden"}>
         <LoadedComparisonView
           {...props}
           stop={startedFrom === "draft" ? null : stop}
+          reviewing
           reviewSwitch={view === "changes" ? controls : null}
           publish={publish}
           notice={view === "changes" ? notice : null}
@@ -258,6 +276,7 @@ function DraftReview({
             fetching={roadmapQuery.isFetching || full.query.isFetching}
             onRefresh={refresh}
             bannerRef={bannerRef}
+            reviewing
             reviewSwitch={controls}
             actions={
               <>
@@ -287,9 +306,7 @@ function DraftReview({
               </>
             }
           >
-            {publish && snapshot.items.length > 1 && (
-              <div className="mt-6">{publish}</div>
-            )}
+            {publish && <div className="mt-6">{publish}</div>}
           </SnapshotPaper>
         </section>
       )}
@@ -310,11 +327,13 @@ function ReviewRecovery({
   roadmap,
   draftId,
   baselineId,
+  publishedHere = false,
 }: {
   tenantSlug: string
   roadmap: Roadmap
   draftId: string
   baselineId?: string
+  publishedHere?: boolean
 }) {
   const { t } = useTranslation()
   const current = roadmap.draftStatus
@@ -324,28 +343,31 @@ function ReviewRecovery({
   const links = tenantLinks(tenantSlug)
   const already = published === draftId
   const newer = latest !== draftId
+  if (already && publishedHere && !newer) return null
+  const upToDate = published === latest
   const destination =
     published && published !== latest
       ? links.comparison(roadmap.id, latest, published)
       : links.snapshot(roadmap.id, latest)
+  const reason = (() => {
+    if (upToDate && newer) return t("roadmaps.review.newPublic")
+    if (already && !publishedHere)
+      return t("roadmaps.publishVersion.conflict.alreadyPublishedTitle")
+    if (!published) return t("roadmaps.review.unpublished")
+    if (!already && baselineId && published !== baselineId)
+      return t("roadmaps.review.changed")
+    return newer ? t("roadmaps.review.newer") : null
+  })()
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {(baselineId !== undefined || already || !published || newer) && (
-        <p>
-          {t(
-            already
-              ? "roadmaps.publishVersion.conflict.alreadyPublishedTitle"
-              : !published
-                ? "roadmaps.review.unpublished"
-                : baselineId && published !== baselineId
-                  ? "roadmaps.review.changed"
-                  : "roadmaps.review.newer",
-          )}
-        </p>
-      )}
+      {reason && <p>{reason}</p>}
       {(!already || newer) && (
         <Link {...destination} className={textLinkClasses}>
-          {t("roadmaps.review.latest")}
+          {t(
+            upToDate
+              ? "roadmaps.draftStatus.viewPublished"
+              : "roadmaps.review.latest",
+          )}
         </Link>
       )}
       {newer && !already && (

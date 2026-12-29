@@ -68,6 +68,7 @@ export interface PublicationRecheckHandle {
   readonly markExpired: () => void
   /** Clears expired and recheck state when opening or closing the dialog. */
   readonly reset: () => void
+  /** A fresh read. Only an explicit confirmation supplies a one-off submit callback. */
   readonly check: (verified?: (fresh: Roadmap) => void) => void
   /** Retries the post-reconnect status recheck (never auto-submitting). */
   readonly retryRecheck: () => void

@@ -1,10 +1,17 @@
+import { onlineManager } from "@tanstack/react-query"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, it, expect, vi } from "vitest"
 
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
+import { AppError } from "@/lib/errors"
 import { withPublished, type Roadmap } from "@/domain/roadmap/roadmap"
 import { deferred } from "@/test/deferred"
 
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
 import {
   COMPARISON_PATH,
@@ -13,6 +20,8 @@ import {
   DRAFT_PATH,
   loaded,
   main,
+  PUBLISHED,
+  item,
   PUBLISHED_ID,
   renderPage,
   ROADMAP,
@@ -110,6 +119,8 @@ describe("Review changes (STY-293)", () => {
       await main().findByText(/Published the version saved on 18 March/),
     ).toBeVisible()
     expect(main().queryByRole("button", publish)).toBeNull()
+    await user.click(main().getByRole("button", { name: "Dismiss message" }))
+    expect(main().queryByText(/already published/)).toBeNull()
   })
 
   it.each([
@@ -118,6 +129,11 @@ describe("Review changes (STY-293)", () => {
       "a different publication",
       listed(DRAFT_ID, OTHER),
       /The published version has changed/,
+    ],
+    [
+      "a newer published draft",
+      listed(OTHER, OTHER),
+      /A newer version is now published/,
     ],
     ["unpublication", withPublished(ROADMAP, false), /no longer published/],
     [
@@ -175,6 +191,112 @@ describe("Review changes (STY-293)", () => {
       await check.promise
     })
     expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("offers publication at the end even for one change and a single long item", async () => {
+    const { user } = await review({
+      published: loaded({ ...PUBLISHED, items: [] }),
+      draft: loaded({
+        ...DRAFT,
+        items: [
+          item("Send a message", "now", {
+            en: "More details. ".repeat(100),
+            cy: "",
+          }),
+        ],
+      }),
+    })
+    expect(main().getAllByRole("button", publish)).toHaveLength(2)
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    expect(main().getAllByRole("button", publish)).toHaveLength(2)
+  })
+  it("doesn't publish on reconnect after an offline confirmation", async () => {
+    const { user, scratch, open } = await review()
+    const { confirm, dialog } = await open()
+    onlineManager.setOnline(false)
+    try {
+      await user.click(confirm)
+    } finally {
+      onlineManager.setOnline(true)
+    }
+    expect(await dialog.findByRole("button", { name: "Retry" })).toBeVisible()
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("doesn't accept cached data from a cancelled final read", async () => {
+    const { user, repository, queryClient, scratch, open } = await review()
+    const { confirm, dialog } = await open()
+    const check = deferred<Roadmap[]>()
+    vi.spyOn(repository, "listRoadmaps").mockReturnValueOnce(check.promise)
+    await user.click(confirm)
+    await act(() =>
+      queryClient.cancelQueries({ queryKey: roadmapKeysFor("dhcw").list() }),
+    )
+    expect(await dialog.findByRole("button", { name: "Retry" })).toBeVisible()
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("stops when permission is withdrawn during confirmation", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm } = await open()
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
+      { ...ROADMAP, canPublish: false },
+    ])
+    await user.click(confirm)
+    expect(await main().findByText(/can no longer publish/)).toBeVisible()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(main().queryByRole("button", publish)).toBeNull()
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it.each(["session", "network"] as const)(
+    "requires a new click after recovery from a %s failure at submit",
+    async (failure) => {
+      const { user, repository, authClient, scratch, open } = await review()
+      const { confirm, dialog } = await open()
+      vi.spyOn(repository, "listRoadmaps").mockRejectedValueOnce(
+        failure === "session"
+          ? new AppError("unauthenticated", { status: 401 })
+          : new AppError("network", { retryable: true }),
+      )
+      await user.click(confirm)
+      if (failure === "session") {
+        await waitFor(() => {
+          expect(authClient.getSnapshot().status).toBe("expired")
+        })
+        act(() => {
+          authClient.setState(apiConnected(createTestApiSession()))
+        })
+      } else {
+        await user.click(await dialog.findByRole("button", { name: "Retry" }))
+      }
+      await waitFor(() => {
+        expect(scratch.privateChecks).toHaveLength(2)
+      })
+      scratch.privateChecks[1]?.control.resolve({ status: "absent" })
+      await waitFor(() => {
+        expect(confirm).toBeEnabled()
+      })
+      expect(scratch.publishSnapshots).toHaveLength(0)
+    },
+  )
+  it("keeps retry and a readable destination when the write cannot read the draft", async () => {
+    const { user, scratch, open } = await review()
+    const { confirm } = await open()
+    await user.click(confirm)
+    await waitFor(() => {
+      expect(scratch.publishSnapshots).toHaveLength(1)
+    })
+    scratch.publishSnapshots[0]?.control.resolve({
+      status: "snapshot-unreadable",
+    })
+    const alert = await main().findByRole("alert")
+    expect(alert).not.toHaveTextContent("History")
+    await user.click(
+      within(alert).getByRole("button", { name: "Dismiss message" }),
+    )
+    expect(
+      main().getByRole("link", { name: /Open the version saved/ }),
+    ).toHaveAttribute("href", DRAFT_PATH + "/snapshots/" + PUBLISHED_ID)
+    expect(main().queryByRole("button", publish)).toBeNull()
+    await user.click(main().getByRole("button", { name: "Retry" }))
+    expect((await main().findAllByRole("button", publish))[0]).toBeEnabled()
   })
   it("requires a fresh comparison after a publication conflict", async () => {
     const { user, repository, scratch, open } = await review()

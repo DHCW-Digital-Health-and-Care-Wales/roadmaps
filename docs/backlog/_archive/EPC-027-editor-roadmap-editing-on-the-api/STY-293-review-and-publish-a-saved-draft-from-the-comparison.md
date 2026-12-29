@@ -123,4 +123,4 @@ save stays unpublished. No API, public data or Sheets contract changes.
 | S2, S6 | `accessibility.spec.ts` (review by keyboard and at phone width), `viewing-roadmap-snapshots.spec.ts` (return to the draft) |
 | S3 | `roadmap-comparison-review.test.tsx` (reversed pair, changed date and publication), `roadmap-snapshot-page-publishing.test.tsx` (shared confirmation warnings) |
 | S4 | `roadmap-comparison-review.test.tsx` (readers and stale pairs), `compare-with.test.tsx`, `roadmap-comparison-page.test.tsx` (identical and date-only saves) |
-| S5 | `roadmap-comparison-review.test.tsx` (changed versions, permission and write conflict), `use-snapshot-publication-review.test.tsx` (session and write holds) |
+| S5 | `roadmap-comparison-review.test.tsx` (changed versions, permission, interrupted reads, session recovery and write conflicts), `use-snapshot-publication-review.test.tsx` (session and write holds) |

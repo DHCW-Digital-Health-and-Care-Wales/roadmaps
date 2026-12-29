@@ -6,23 +6,22 @@ import { useRememberedChoice } from "@/lib/use-remembered-choice"
 /** How a comparison shows its changes. A reader starts with the first. */
 const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
 
-type ComparisonView = (typeof COMPARISON_VIEWS)[number]
-
 export const COMPARISON_VIEW_STORAGE_KEY = "roadmaps.comparison.view"
 
 /**
- * The view last chosen on this device (STY-280 S7), and which one `contentRef`'s element
- * has room for: **Before and after** needs two cards to a row, so until `STY-290` a
- * narrower page is **Marked up**, whatever was chosen, and offers no choice.
+ * The view last chosen on this device (STY-280 S7), and the `layout` that draws it in
+ * `contentRef`'s element: **Before and after** is side by side where two cards fit in a
+ * row, and on cards that turn over where they don't (STY-290 S4).
  */
 export function useComparisonView(contentRef: RefObject<HTMLElement | null>) {
-  const [chosen, choose] = useRememberedChoice(
+  const [view, choose] = useRememberedChoice(
     COMPARISON_VIEW_STORAGE_KEY,
     COMPARISON_VIEWS,
   )
   const roomForTwo = useMeasure(contentRef, "", hasRoomForTwo, false)
-  const view: ComparisonView = roomForTwo ? chosen : "marked-up"
-  return { view, choose, roomForTwo }
+  const layout =
+    view === "marked-up" ? view : roomForTwo ? "side-by-side" : "turning-cards"
+  return { view, layout, choose }
 }
 
 /** The narrowest page with two readable cards to a row, in the browser's own type size. */

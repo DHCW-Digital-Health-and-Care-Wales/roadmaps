@@ -9,7 +9,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 
-import { beforeAndAfterPage, itemOn } from "./before-and-after"
+import { beforeAndAfterPage, itemOn, turningItem } from "./before-and-after"
 import { markedUpPage } from "./marked-up"
 
 const item = (id: string, overrides: Partial<RoadmapItem> = {}) =>
@@ -160,5 +160,51 @@ describe("itemOn (STY-280 S2, S3)", () => {
       ["-Cofnodion", "description en: See yours", "description cy: -Gweld"],
       inEnglish,
     ])
+  })
+})
+
+describe("turningItem (STY-290 S4)", () => {
+  const cardOf = (from: RoadmapItem[], to: RoadmapItem[]) => {
+    const { sections } = markedUpPage(compare(from, to), "cy")
+    const card = sections[0]?.parts[0]
+    if (card?.kind !== "card") throw new Error("No card")
+    return turningItem(card, "cy")
+  }
+  const titled = (en: string, cy: string) =>
+    item("a", {
+      title: { en, cy },
+      description: { en: "See yours", cy: "" },
+    })
+  const shown = ({ titles, fields }: ReturnType<typeof turningItem>) => ({
+    older: titles.older.language,
+    newer: titles.newer.language,
+    fields: fields.map((field) =>
+      "language" in field ? `${field.field} ${field.language}` : field.field,
+    ),
+  })
+
+  it("has a title among its fields only where it differs and doesn't head both sides", () => {
+    expect(
+      shown(cardOf([titled("Records", "")], [titled("Records", "Cofnodion")])),
+    ).toEqual({
+      older: "en",
+      newer: "cy",
+      fields: ["title cy", "description en"],
+    })
+    expect(
+      shown(
+        cardOf([titled("Records", "Cofnod")], [titled("Record", "Cofnodion")]),
+      ),
+    ).toEqual({
+      older: "cy",
+      newer: "cy",
+      fields: ["title en", "description en"],
+    })
+  })
+
+  it("has one side where one version lacks the item", () => {
+    const only = titled("Records", "")
+    expect(cardOf([], [only]).sides).toEqual(["newer"])
+    expect(cardOf([only], []).sides).toEqual(["older"])
   })
 })

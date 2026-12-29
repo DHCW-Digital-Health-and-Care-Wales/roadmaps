@@ -1,5 +1,11 @@
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
-import { type ReactNode, useEffect, useRef } from "react"
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -12,7 +18,6 @@ import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { beforeAndAfterPage } from "../../comparison/before-and-after"
-import { BeforeAndAfterComparison } from "../../comparison/before-and-after-comparison"
 import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
@@ -20,12 +25,15 @@ import { CoverNote } from "../../comparison/cover-note"
 import { markedUpPage } from "../../comparison/marked-up"
 import { MarkedUpComparison } from "../../comparison/marked-up-comparison"
 import { SameVersionsMessage } from "../../comparison/same-versions-message"
+import { SideBySideComparison } from "../../comparison/side-by-side-comparison"
+import { TurningCardsComparison } from "../../comparison/turning-cards-comparison"
 import { useChangeJump } from "../../comparison/use-change-jump"
 import { useComparisonView } from "../../comparison/use-comparison-view"
 import {
   type SamePanels,
   useSamePanels,
 } from "../../comparison/use-same-panels"
+import { useTurnedCards } from "../../comparison/use-turned-cards"
 import { FramedPaper } from "../../components/framed-paper"
 import {
   ExpiredSessionAlert,
@@ -73,12 +81,13 @@ export function LoadedComparisonView({
     { snapshot: other.snapshot, readAt: other.query.dataUpdatedAt },
   )
   const contentRef = useRef<HTMLDivElement>(null)
-  const { view, choose, roomForTwo } = useComparisonView(contentRef)
+  const { view, layout, choose } = useComparisonView(contentRef)
   const markedUp = markedUpPage(comparison, language)
   const beforeAndAfter = beforeAndAfterPage(comparison, markedUp)
   const { panelIds } = view === "marked-up" ? markedUp : beforeAndAfter
   const panels = useSamePanels(panelIds)
-  const jump = useChangeJump(comparison.changes, view)
+  const turned = useTurnedCards()
+  const jump = useChangeJump(comparison.changes, layout)
   const history = useHistoryPanel()
   const newer = comparison.to.id === one.snapshot.id ? one : other
   const older = newer === one ? other : one
@@ -89,8 +98,9 @@ export function LoadedComparisonView({
   }, [])
 
   const differs = comparison.lastUpdated === null
+  const toggleHadFocusRef = useRef(false)
   const toggle = differs && panelIds.length > 0 && (
-    <SameToggle panels={panels} />
+    <SameToggle panels={panels} hadFocusRef={toggleHadFocusRef} />
   )
 
   const shown = { from, to, panels, jump, onOpenHistory: history.open }
@@ -108,7 +118,6 @@ export function LoadedComparisonView({
           panels.allOpen,
           // The total is shorter than the count, whose own numbers change nothing.
           jump.at < 0,
-          roomForTwo,
           panelIds.length > 0,
         ].join(" ")}
         banner={(stuck) => (
@@ -121,24 +130,22 @@ export function LoadedComparisonView({
             toolbar={
               differs && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-                  {roomForTwo && (
-                    <SegmentedSwitch
-                      label={t("roadmaps.comparison.view.label")}
-                      choices={[
-                        {
-                          value: "marked-up",
-                          label: t("roadmaps.comparison.view.marked-up"),
-                        },
-                        {
-                          value: "before-and-after",
-                          label: t("roadmaps.comparison.view.before-and-after"),
-                        },
-                      ]}
-                      value={view}
-                      onChoose={choose}
-                      size="sm"
-                    />
-                  )}
+                  <SegmentedSwitch
+                    label={t("roadmaps.comparison.view.label")}
+                    choices={[
+                      {
+                        value: "marked-up",
+                        label: t("roadmaps.comparison.view.marked-up"),
+                      },
+                      {
+                        value: "before-and-after",
+                        label: t("roadmaps.comparison.view.before-and-after"),
+                      },
+                    ]}
+                    value={view}
+                    onChoose={choose}
+                    size="sm"
+                  />
                   {tablet && toggle}
                   <ChangeSteps changes={comparison.changes} jump={jump} />
                 </div>
@@ -164,10 +171,16 @@ export function LoadedComparisonView({
           {!tablet && toggle}
           {!differs ? (
             <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
-          ) : view === "marked-up" ? (
+          ) : layout === "marked-up" ? (
             <MarkedUpComparison page={markedUp} {...shown} />
+          ) : layout === "turning-cards" ? (
+            <TurningCardsComparison
+              page={markedUp}
+              turned={turned}
+              {...shown}
+            />
           ) : (
-            <BeforeAndAfterComparison
+            <SideBySideComparison
               page={beforeAndAfter}
               productDetails={markedUp.productDetails}
               {...shown}
@@ -201,12 +214,32 @@ const shownVersion = ({ snapshot, query }: LoadedVersion) => ({
   readAt: query.dataUpdatedAt,
 })
 
-/** Opens every panel of what is the same, or closes them all (STY-278 S5). */
-function SameToggle({ panels }: { panels: SamePanels }) {
+/**
+ * Opens every panel of what is the same, or closes them all (STY-278 S5). It is drawn in
+ * the header or under it, by the window's width, and focus on it goes with it (STY-290 S6).
+ */
+function SameToggle({
+  panels,
+  hadFocusRef,
+}: {
+  panels: SamePanels
+  /** Whether the one drawn elsewhere had focus as it went. */
+  hadFocusRef: RefObject<boolean>
+}) {
   const { t } = useTranslation()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = buttonRef.current
+    if (hadFocusRef.current) button?.focus({ preventScroll: true })
+    hadFocusRef.current = false
+    return () => {
+      hadFocusRef.current = document.activeElement === button
+    }
+  }, [hadFocusRef])
   const Icon = panels.allOpen ? ChevronsDownUpIcon : ChevronsUpDownIcon
   return (
     <Button
+      ref={buttonRef}
       variant="secondary"
       size="sm"
       className="w-fit"

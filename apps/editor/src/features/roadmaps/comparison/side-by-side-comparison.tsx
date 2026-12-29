@@ -8,15 +8,11 @@ import type { OpenHistory } from "../history/use-history-panel"
 import { JumpTargetLabel } from "../placement-navigation/jump-target-label"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import type { BeforeAndAfterPage } from "./before-and-after"
-import {
-  ItemRow,
-  MovedAwayRow,
-  ProductDetailsRow,
-} from "./before-and-after-row"
 import type { ComparedVersion } from "./compared-versions"
 import { itemOf, type MarkedUpPage } from "./marked-up"
 import { OrderChangedLabel, OrderedTitles } from "./order-change"
 import { SameItemsPanel, SameProductDetailsPanel } from "./same-panel"
+import { ItemRow, MovedAwayRow, ProductDetailsRow } from "./side-by-side-row"
 import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 import { VersionKindBadge } from "./version-kind-badge"
@@ -32,7 +28,7 @@ const HEADINGS = { older: "p", newer: "h2" } as const
  * the right, a row to each change, with what is the same folded away across both
  * (STY-280 S2, S3). It needs room for two cards (`useComparisonView`).
  */
-export function BeforeAndAfterComparison({
+export function SideBySideComparison({
   page: { sections },
   productDetails: { entry, same },
   from,

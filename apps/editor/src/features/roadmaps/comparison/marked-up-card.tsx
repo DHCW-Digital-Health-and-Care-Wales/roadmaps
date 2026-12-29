@@ -16,7 +16,7 @@ import { ChangeLabels, EditedLabel } from "./change-labels"
 import { ComparedFieldList } from "./compared-field-list"
 import { itemOf, type MarkedUpCard, type MarkedUpPage } from "./marked-up"
 import { MarkedWords } from "./marks"
-import { SamePanel, SameProductDetailsPanel } from "./same-panel"
+import { SamePanel } from "./same-panel"
 import type { ChangeJump } from "./use-change-jump"
 import type { SamePanels } from "./use-same-panels"
 
@@ -85,10 +85,7 @@ export function MarkedUpItemCard({
   )
 }
 
-/**
- * The product details, one card where any differ and otherwise a panel (S5), with
- * **History** in the corner of either (STY-289 S8).
- */
+/** The product details, where any differ, with **History** in the corner (STY-289 S8). */
 export function MarkedUpProductDetails({
   productDetails: { entry, fields, same },
   panels,
@@ -102,17 +99,6 @@ export function MarkedUpProductDetails({
 }) {
   const { t } = useTranslation()
   const nameId = useId()
-  if (!entry.edited) {
-    return (
-      same && (
-        <SameProductDetailsPanel
-          same={same}
-          panels={panels}
-          onOpenHistory={onOpenHistory}
-        />
-      )
-    )
-  }
   const target = jump.targetProps(entry)
   return (
     <section

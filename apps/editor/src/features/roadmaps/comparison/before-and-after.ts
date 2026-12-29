@@ -8,6 +8,7 @@ import type { MarkedText } from "@/domain/roadmap/marked-text"
 
 import {
   isBelowTitle,
+  type MarkedUpCard,
   type MarkedUpPage,
   titleOf,
   unchangedOf,
@@ -26,7 +27,10 @@ interface BeforeAndAfterSection extends Pick<
   readonly movedAway: readonly ChangedItem[]
 }
 
-/** What **Before and after** shows, top to bottom (STY-280 S2, S3). */
+/**
+ * What **Before and after** shows side by side, top to bottom (STY-280 S2, S3). On cards
+ * that turn it shows **Marked up**'s page, with these panels.
+ */
 export interface BeforeAndAfterPage {
   /** The horizons and sections either version has an item in, in page order. */
   readonly sections: readonly BeforeAndAfterSection[]
@@ -103,6 +107,43 @@ export function itemOn(
         (field) => field !== title && (field.changed || isBelowTitle(field)),
       ),
       side,
+    ),
+  }
+}
+
+/** What a card that turns shows of an item: each of its sides, and what is level on them. */
+interface TurningItem {
+  /** The versions that have it, the one shown first leading: one alone doesn't turn. */
+  readonly sides: readonly [VersionSide, ...VersionSide[]]
+  /** The title that heads each side, marked for both versions as `fields` are. */
+  readonly titles: Readonly<Record<VersionSide, MarkedUpCard["title"]>>
+  readonly fields: readonly ComparedField[]
+}
+
+/**
+ * An item that differs on a card with a side to each version that has it (STY-290 S4). A
+ * title that heads only one side, as where Welsh was added, is a field on both too, so
+ * that the other can say it isn't filled in.
+ */
+export function turningItem(
+  { entry, title, fields }: MarkedUpCard,
+  language: ContentLanguage,
+): TurningItem {
+  if (entry.kind !== "changed") {
+    return {
+      sides: [entry.kind === "added" ? "newer" : "older"],
+      titles: { older: title, newer: title },
+      fields,
+    }
+  }
+  const older = titleOf(entry, entry.before, language)
+  return {
+    sides: ["newer", "older"],
+    titles: { older, newer: title },
+    fields: fieldsShown(entry.fields, language).filter((field) =>
+      field.changed
+        ? !(field === older && field === title)
+        : isBelowTitle(field),
     ),
   }
 }

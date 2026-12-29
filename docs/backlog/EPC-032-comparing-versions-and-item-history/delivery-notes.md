@@ -25,7 +25,11 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   steps, the count and the header that pins early in `STY-287`'s.
 - **Before and after's two sides are described in `STY-280`**, _Contract for dependents_: what one
   side shows, the room it needs, and how the reader and the keyboard keep their place when the
-  layout changes.
+  layout changes. `useComparisonView` gives the `view` chosen and the `layout` that draws it, one
+  of three.
+- **A card that turns has both its versions on the page**, the one facing away hidden. In a test,
+  read a card by role, or leave out what is `aria-hidden`: `getByText` finds either side.
+- **Marked up and the cards that turn share `OneColumnComparison`**, and differ in their cards.
 - **In a browser test, scroll only once the page is still.** Chromium ignores a wheel turned
   during a glide.
 - **A history from the API is described in _Contract for dependents_**: an item's route, pages

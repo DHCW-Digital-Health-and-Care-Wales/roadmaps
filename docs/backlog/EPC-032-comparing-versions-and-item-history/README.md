@@ -114,8 +114,8 @@ part it delivers.
    `STY-281` for item history in Cards and Compact on saved versions. `STY-289` builds on
    that panel and `STY-288` for comparison cards and product details on both pages.
 4. **Before and after.** `STY-280` needs the numbered changes from `STY-287` and History
-   from `STY-289`. It adds side-by-side cards where they fit. Until `STY-290` adds turning
-   cards, narrower screens keep **Marked up** without overwriting the reader's preference.
+   from `STY-289`. It adds side-by-side cards where they fit. `STY-290` builds on it to
+   add cards that turn over on narrower screens.
 
 `STY-283` (the names lists had at the time) and `STY-284` (when each version was public) are
 placeholders that nothing else waits for.

@@ -82,12 +82,13 @@ the page does not scroll sideways
 
 ### Departures
 
-None. How S2 is met narrows where an Admin sees the table, which
-[STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
-D18 set from `md`: their table now shows where the page has room for it with tags whole,
-and the cards elsewhere. With the navigation at its starting width that is from 1200px in
-English and 1344px in Welsh. Everyone else's table, without its last two columns, still
-shows from `md`.
+- **An Admin's table no longer shows from `md`**, as
+  [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
+  D18 has it, but where the page has room for it with tags whole, and the cards elsewhere.
+  With the navigation at its starting width that is from 1200px in English and 1344px in
+  Welsh. The agent chose it to meet D1 and put it to the owner in the PR: the table can't
+  hold whole tags at `md`, and scrolling it would hide `Manage`. Everyone else's table,
+  without its last two columns, still shows from `md`.
 
 ### Contract for dependents
 

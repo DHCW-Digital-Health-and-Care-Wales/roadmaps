@@ -147,6 +147,13 @@ describe("a panel of claims", () => {
     expect(panel("neon", file).read(transcript, claims)).toEqual(unknown)
   })
 
+  it("accepts a single JSON fence around the reply", async () => {
+    const { read, settle } = panel("opus", file)
+    read(text, claims)
+    await settle(() => Promise.resolve("```json\n" + reply + "\n```"), 1)
+    expect(read(text, claims)).toEqual(expected)
+  })
+
   it("spends the budget sequentially and keeps the rest queued", async () => {
     const { read, settle } = panel("opus", file)
     for (const n of [1, 2, 3]) read(`${text} ${String(n)}`, claims)
@@ -171,6 +178,7 @@ describe("a panel of claims", () => {
 
   it.each([
     ["extra prose", `Here: ${reply}`],
+    ["prose after a fence", "```json\n" + reply + "\n```\nHere."],
     ["a missing ID", JSON.stringify([loss])],
     ["a duplicate ID", JSON.stringify([loss, loss])],
     ["an unexpected ID", JSON.stringify([loss, ["other", "no", ""]])],

@@ -25,7 +25,7 @@ import { useComparedFieldName } from "./use-compared-field-name"
 export function ComparedFieldList({
   fields,
   of,
-  renderValue = (field) => <ComparedValue field={field} />,
+  renderValue,
 }: {
   fields: readonly ComparedField[]
   of: "item" | "product"
@@ -45,7 +45,7 @@ export function ComparedFieldList({
             <FieldName field={field.field}>{nameOf(field, of)}</FieldName>
           </dt>
           <dd className="max-w-104 wrap-break-word whitespace-pre-line">
-            {renderValue(field)}
+            {renderValue ? renderValue(field) : <ComparedValue field={field} />}
           </dd>
         </div>
       ))}

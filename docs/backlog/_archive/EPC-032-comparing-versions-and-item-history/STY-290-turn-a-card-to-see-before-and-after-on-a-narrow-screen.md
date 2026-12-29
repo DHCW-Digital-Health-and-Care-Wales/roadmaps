@@ -104,6 +104,7 @@ changed_.
   folded, **History** open, a card turned or turning, and focus on a card's button, a panel's, the
   switch and **Show what's the same**. About 400 random steps, turns, scrolls, switches and new
   sizes in Chromium then kept the counted change in view every time.
+- [experiment:timely-startup-checks] 2026-12-29 STY-290/seven-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four launched within a minute or so of each other; one had reported by the check, one was read as running at about four minutes and the two subagents were left to their completion notices; in round 2 two subagents held the turn past the check, and the seventh worker had reported by their return | none, every worker had started | STY-290 Delivery
 - **A Welsh speaker should check** "Dangos yr un hŷn" and "Dangos yr un fwy newydd" for **Show
   older** and **Show newer**, and "Heb ei lenwi" for "Not filled in".
 

@@ -1788,6 +1788,7 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
+  await page.clock.install()
   await useLanguage(page, "cy")
   await openBeforeAndAfter(page, { width: 320, height: 640 })
   const main = page.getByRole("main")
@@ -1853,18 +1854,28 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
   const [line] = await boxesOf(words)
   const selected = () =>
     page.evaluate(() => document.getSelection()?.toString().trim() ?? "")
+  /** A click turns a card only once it can't be the first of two. */
+  const expectNotTurned = async () => {
+    await page.clock.fastForward(1000)
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(resolve)
+        }),
+    )
+    await expect(newer).toBeVisible()
+  }
   await page.mouse.move(line.x + 4, line.y + 8)
   await page.mouse.down()
   await page.mouse.move(line.x + 120, line.y + 8, { steps: 4 })
   await page.mouse.up()
   expect(await selected()).not.toBe("")
+  await expectNotTurned()
   await words.dblclick({ position: { x: 10, y: 8 } })
   expect(await selected()).toBe("See")
+  await expectNotTurned()
   await card.getByRole("heading").click()
   await expect(older).toBeVisible()
-  // By now the drag and the double click would have turned it too, had they been going to.
-  await older.click()
-  await expect(newer).toBeVisible()
 
   // Drawn in the header on a wider screen, and under it here, it keeps focus either way.
   const showSame = { name: "Dangos beth sydd yr un fath" }

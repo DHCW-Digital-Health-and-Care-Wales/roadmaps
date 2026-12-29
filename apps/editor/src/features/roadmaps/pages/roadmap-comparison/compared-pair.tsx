@@ -138,7 +138,7 @@ function DraftReview({
     snapshot,
     status,
     refreshCount,
-    refetchRoadmap: useImmediateRoadmapCheck(roadmap.id),
+    refetchRoadmap: useImmediateRoadmapCheck(roadmapQuery.refetch),
     review: { baselineId: baseline.snapshot.id, verified },
   })
   const changes = usePendingChanges().changes.get(roadmap.id)
@@ -209,6 +209,7 @@ function DraftReview({
     <>
       {state.notice && (
         <PublishVersionNotice
+          reviewing
           ref={messageRef}
           roadmapId={roadmap.id}
           savedTime={draftInfo.savedTime}

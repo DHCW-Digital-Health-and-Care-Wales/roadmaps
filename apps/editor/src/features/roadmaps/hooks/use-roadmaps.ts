@@ -30,32 +30,49 @@ export function useRoadmap(roadmapId: string) {
   return useQuery({ ...useRoadmapListOptions(), select })
 }
 
-/** A confirmation must read now, never join an earlier read, retry or queue
- * a write for reconnection. A cancelled read can return the cached list even
- * with throwOnError, so require a successful update to this query. */
-export function useImmediateRoadmapCheck(roadmapId: string): RefetchRoadmap {
-  const client = useQueryClient()
-  const list = useRoadmapListOptions()
-  const { refetch } = useQuery({
-    ...list,
-    enabled: false,
-    networkMode: "always",
-    retry: false,
-  })
+/**
+ * Confirm against this exact request. TanStack refetch can resolve with a
+ * restored cache entry or a replacement read after cancellation. Only accept
+ * the original request's success, without a pause or retry. Keep the list's
+ * normal retry policy for all readers, including post-write reconciliation.
+ */
+export function useImmediateRoadmapCheck(
+  refetch: RefetchRoadmap,
+): RefetchRoadmap {
+  const cache = useQueryClient().getQueryCache()
+  const keys = useRoadmapKeys()
   return async () => {
-    if (!onlineManager.isOnline()) return { isError: true }
-    const updates = () => client.getQueryState(list.queryKey)?.dataUpdateCount
-    const before = updates()
+    const query = cache.find({ queryKey: keys.list() })
+    if (!query || !onlineManager.isOnline()) return { isError: true }
+    const result = refetch()
+    const request = query.promise
+    const attempt = { interrupted: false, completed: false }
+    const stopConnectivity = onlineManager.subscribe((online) => {
+      if (!online) attempt.interrupted = true
+    })
+    const stop = cache.subscribe((event) => {
+      if (event.type !== "updated" || event.query !== query) return
+      const { action } = event
+      if (action.type === "failed" || action.type === "pause")
+        attempt.interrupted = true
+      if (
+        action.type === "success" &&
+        !action.manual &&
+        query.promise === request
+      )
+        attempt.completed = true
+    })
     try {
-      const { data } = await refetch({ throwOnError: true })
-      if (!data || updates() === before || !onlineManager.isOnline())
-        return { isError: true }
-      return {
-        isError: false,
-        data: data.find((entry) => entry.id === roadmapId),
-      }
-    } catch (error) {
-      return { isError: true, error }
+      const read = await result
+      if (read.isError) return read
+      return attempt.completed &&
+        !attempt.interrupted &&
+        onlineManager.isOnline()
+        ? read
+        : { isError: true }
+    } finally {
+      stop()
+      stopConnectivity()
     }
   }
 }

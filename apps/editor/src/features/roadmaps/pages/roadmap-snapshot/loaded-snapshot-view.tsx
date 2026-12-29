@@ -20,19 +20,18 @@ interface LoadedSnapshotViewProps extends SnapshotContentProps {
 }
 
 /** Arrival focus, comparison and publication on an individual saved version. */
-export function LoadedSnapshotView(props: LoadedSnapshotViewProps) {
-  const {
-    tenantSlug,
-    roadmap,
-    snapshot,
-    snapshotUpdatedAt,
-    roadmapUpdatedAt,
-    notice,
-    onRefresh,
-    refetchRoadmap,
-    onOpenHistory,
-    fetching,
-  } = props
+export function LoadedSnapshotView({
+  tenantSlug,
+  roadmap,
+  snapshot,
+  snapshotUpdatedAt,
+  roadmapUpdatedAt,
+  notice,
+  onRefresh,
+  refetchRoadmap,
+  onOpenHistory,
+  fetching,
+}: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const bannerRef = useRef<HTMLDivElement>(null)
   const publishNoticeRef = useRef<HTMLDivElement>(null)
@@ -106,7 +105,6 @@ export function LoadedSnapshotView(props: LoadedSnapshotViewProps) {
                 ).comparisonLinkTo
               }
             />
-
             {publicationReview.canOpen && (
               <PublishVersionButton
                 savedTime={savedTime}

@@ -153,6 +153,14 @@ describe("Review changes (STY-293)", () => {
       vi.spyOn(repository, "listRoadmaps").mockResolvedValue([roadmap])
       await user.click(trigger())
       expect(await main().findByText(message)).toBeVisible()
+      if (
+        roadmap.draftStatus?.publication?.snapshotId === OTHER &&
+        roadmap.draftStatus.latestSnapshotId === OTHER
+      ) {
+        expect(
+          main().getByRole("link", { name: "View published version" }),
+        ).toHaveAttribute("href", DRAFT_PATH + "/snapshots/" + OTHER)
+      }
       expect(main().queryByRole("button", publish)).toBeNull()
       expect(scratch.publishSnapshots).toHaveLength(0)
     },
@@ -209,6 +217,19 @@ describe("Review changes (STY-293)", () => {
     await user.click(main().getByRole("button", { name: "Full draft" }))
     expect(main().getAllByRole("button", publish)).toHaveLength(2)
   })
+  it("keeps ordinary list retries after switching view in a review", async () => {
+    const { user, repository, queryClient } = await review()
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    const read = vi
+      .spyOn(repository, "listRoadmaps")
+      .mockRejectedValueOnce(new AppError("network"))
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: roadmapKeysFor("dhcw").list(),
+      }),
+    )
+    expect(read).toHaveBeenCalledTimes(2)
+  })
   it("doesn't publish on reconnect after an offline confirmation", async () => {
     const { user, scratch, open } = await review()
     const { confirm, dialog } = await open()
@@ -229,6 +250,32 @@ describe("Review changes (STY-293)", () => {
     await user.click(confirm)
     await act(() =>
       queryClient.cancelQueries({ queryKey: roadmapKeysFor("dhcw").list() }),
+    )
+    expect(await dialog.findByRole("button", { name: "Retry" })).toBeVisible()
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("forgets submission after a connection loss during the final read", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm, dialog } = await open()
+    const check = deferred<Roadmap[]>()
+    vi.spyOn(repository, "listRoadmaps").mockReturnValueOnce(check.promise)
+    await user.click(confirm)
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+    check.resolve([ROADMAP])
+    expect(await dialog.findByRole("button", { name: "Retry" })).toBeVisible()
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("does not submit if a replacement read supersedes the final check", async () => {
+    const { user, repository, queryClient, scratch, open } = await review()
+    const { confirm, dialog } = await open()
+    const check = deferred<Roadmap[]>()
+    vi.spyOn(repository, "listRoadmaps").mockReturnValueOnce(check.promise)
+    await user.click(confirm)
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: roadmapKeysFor("dhcw").list(),
+      }),
     )
     expect(await dialog.findByRole("button", { name: "Retry" })).toBeVisible()
     expect(scratch.publishSnapshots).toHaveLength(0)

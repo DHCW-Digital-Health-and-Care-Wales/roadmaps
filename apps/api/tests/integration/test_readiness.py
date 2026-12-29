@@ -304,8 +304,7 @@ def test_ready_ignores_an_object_owned_by_a_held_role_in_another_database(
     roles.run(worker_admin, "GRANT {p}_iam TO {p}_login")
     other_database = harness.unique_name("ready_other")
     try:
-        with harness.admin() as connection:
-            connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(other_database)))
+        harness.create_database(other_database)
         with harness.admin(other_database) as connection:
             connection.execute(
                 sql.SQL(

@@ -7,7 +7,7 @@
 - **Area**: API + Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: none
-- **Binding ADRs**: ADR-015, ADR-017 §STY-120 amendments
+- **Binding ADRs**: ADR-015, ADR-017 §STY-091 amendments, ADR-017 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -92,10 +92,11 @@ database), `GET /ready` returns `503 service.not_ready` and logs `readiness.fail
 
 Scoped `LOGIN_IS_SAFE`'s `pg_shdepend` clause in
 `apps/api/src/roadmaps_api/repositories/readiness.py` with
-`AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))` and
-updated the comments in `readiness.py` and `apps/api/src/roadmaps_api/roles.py` to match.
-Reproduced the failure red against PostgreSQL 18 at `c418b879b` before applying the fix
-(`test_ready_ignores_an_object_owned_by_a_held_role_in_another_database` returned `503`
+`AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))`,
+updated the comments in `readiness.py` and `apps/api/src/roadmaps_api/roles.py`, amended
+`ADR-017` (_DEF-086 amendments_), and updated `docs/analysis/identity-threat-model.md` to
+match. Reproduced the failure red against PostgreSQL 18 at `c418b879b` before applying the
+fix (`test_ready_ignores_an_object_owned_by_a_held_role_in_another_database` returned `503`
 with `readiness.login_unsafe`), then verified all readiness tests pass green.
 
 ### Departures

@@ -1,6 +1,7 @@
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
 import {
   type ReactNode,
+  type ReactElement,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -10,12 +11,16 @@ import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
 import { Button } from "@/components/ui/button"
-import { compareVersions } from "@/domain/roadmap/compare-versions"
+import type { VersionComparison } from "@/domain/roadmap/compare-versions"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
-import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
+import {
+  TABLET_WIDTH,
+  WIDER_THAN_A_PHONE,
+  useMediaQuery,
+} from "@/lib/use-media-query"
 
 import { beforeAndAfterPage } from "../../comparison/before-and-after"
 import { ChangeSteps } from "../../comparison/change-steps"
@@ -53,7 +58,12 @@ interface LoadedVersion {
   readonly problem: AppError | null
 }
 
-interface LoadedComparisonViewProps {
+export interface LoadedComparisonViewProps {
+  readonly stop?: ReactNode
+  readonly reviewSwitch?: ReactNode
+  readonly publish?: ReactElement | false
+  readonly notice?: ReactNode
+  readonly comparison: VersionComparison
   readonly tenantSlug: string
   readonly roadmap: Roadmap
   readonly roadmapQuery: GatedRoadmap["roadmapQuery"]
@@ -69,17 +79,19 @@ export function LoadedComparisonView({
   roadmapQuery,
   listProblem,
   actions,
+  stop,
+  reviewSwitch,
+  publish,
+  notice,
+  comparison,
   versions,
 }: LoadedComparisonViewProps) {
   const { t } = useTranslation()
   const language = useLanguage()
+  const wide = useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const bannerRef = useRef<HTMLDivElement>(null)
   const [one, other] = versions
-  const comparison = compareVersions(
-    { snapshot: one.snapshot, readAt: one.query.dataUpdatedAt },
-    { snapshot: other.snapshot, readAt: other.query.dataUpdatedAt },
-  )
   const contentRef = useRef<HTMLDivElement>(null)
   const { view, layout, choose } = useComparisonView(contentRef)
   const markedUp = markedUpPage(comparison, language)
@@ -94,7 +106,8 @@ export function LoadedComparisonView({
   const [from, to] = comparedVersions([older, newer], roadmapQuery, t)
 
   useEffect(() => {
-    focusPageTarget(bannerRef.current, { preventScroll: true })
+    if (!bannerRef.current?.contains(document.activeElement))
+      focusPageTarget(bannerRef.current, { preventScroll: true })
   }, [])
 
   const differs = comparison.lastUpdated === null
@@ -109,7 +122,9 @@ export function LoadedComparisonView({
     <section className="flex flex-1 flex-col">
       <FramedPaper
         roadmapId={roadmap.id}
-        label={t("roadmaps.comparison.title")}
+        label={t(
+          reviewSwitch ? "roadmaps.review.title" : "roadmaps.comparison.title",
+        )}
         bannerRef={bannerRef}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
         slimContent={[
@@ -126,7 +141,14 @@ export function LoadedComparisonView({
             from={from}
             to={to}
             stuck={stuck}
-            actions={actions}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {actions}
+                {stop}
+              </div>
+            }
+            reviewSwitch={reviewSwitch}
+            publish={differs ? publish : null}
             toolbar={
               differs && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
@@ -159,6 +181,7 @@ export function LoadedComparisonView({
           className="flex flex-col gap-5"
           {...jump.contentProps}
         >
+          {notice}
           <RefreshProblems
             versions={[
               { ...older, savedTime: from.savedTime },
@@ -167,10 +190,23 @@ export function LoadedComparisonView({
             roadmapQuery={roadmapQuery}
             listProblem={listProblem}
           />
-          {differs && <CoverNote comparison={comparison} goTo={jump.goTo} />}
+          {differs && (
+            <CoverNote
+              showRemovals={Boolean(reviewSwitch)}
+              comparison={comparison}
+              goTo={jump.goTo}
+            />
+          )}
+          {differs && !wide && publish && <div>{publish}</div>}
           {!tablet && toggle}
           {!differs ? (
-            <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
+            <>
+              <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
+              {publish && comparison.lastUpdated.kind === "same" && (
+                <p>{t("roadmaps.review.identical")}</p>
+              )}
+              {publish && <div>{publish}</div>}
+            </>
           ) : layout === "marked-up" ? (
             <MarkedUpComparison page={markedUp} {...shown} />
           ) : layout === "turning-cards" ? (
@@ -185,6 +221,9 @@ export function LoadedComparisonView({
               productDetails={markedUp.productDetails}
               {...shown}
             />
+          )}
+          {differs && comparison.changes.length > 1 && publish && (
+            <div>{publish}</div>
           )}
         </div>
       </FramedPaper>
@@ -256,7 +295,7 @@ function SameToggle({
 }
 
 /** Why the comparison may be out of date, naming the version that couldn't be refreshed. */
-function RefreshProblems({
+export function RefreshProblems({
   versions,
   roadmapQuery,
   listProblem,

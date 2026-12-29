@@ -241,3 +241,7 @@ What agents delivering or reviewing this epic's stories need, beside
   its dialog closes, and would pass for fresh. Gate what the Tags field shows on the sign-in
   mode, never on whether the tags have been read. See archived `STY-253` _Contract for
   dependents_.
+- **Publication review (STY-293)** uses the existing comparison URL with both
+  save IDs. Keep the draft first so **Compare with…** keeps that save. Only a
+  verified current pair can publish. A single saved page still owns deliberate
+  rollback. Both use `useSnapshotPublicationReview` and `PublishVersionDialog`.

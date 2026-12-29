@@ -9,6 +9,8 @@ export interface PublishVersionButtonProps {
   savedTime?: string | undefined
   /** Whether a publish write or check is in flight. */
   pending?: boolean
+  draft?: boolean
+  quiet?: boolean
   onPublish: (from: HTMLElement | null) => void
 }
 
@@ -21,11 +23,15 @@ export interface PublishVersionButtonProps {
 export function PublishVersionButton({
   savedTime,
   pending = false,
+  draft = false,
+  quiet = false,
   onPublish,
 }: PublishVersionButtonProps) {
   const { t } = useTranslation()
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const label = t("roadmaps.snapshots.publishThisVersion")
+  const label = t(
+    draft ? "roadmaps.review.publish" : "roadmaps.snapshots.publishThisVersion",
+  )
   const ariaLabel =
     savedTime !== undefined
       ? t("roadmaps.snapshots.publishThisVersionDated", { date: savedTime })
@@ -36,6 +42,7 @@ export function PublishVersionButton({
 
   return (
     <Button
+      variant={quiet ? "secondary" : "default"}
       ref={buttonRef}
       size="sm"
       disabled={pending}

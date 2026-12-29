@@ -16,7 +16,7 @@ const COPIED_RESET_MS = 4000
  * `STY-188` D5, `STY-229` S8), reporting success or a browser-address-bar fallback
  * on clipboard failure.
  */
-export function useCopySnapshotLink() {
+export function useCopySnapshotLink(copyPath?: string) {
   const { t } = useTranslation()
   const pathname = useLocation({ select: (location) => location.pathname })
   const [feedback, setFeedback] = useState<CopyLinkFeedback | null>(null)
@@ -34,7 +34,7 @@ export function useCopySnapshotLink() {
   }, [feedback])
 
   const copy = () => {
-    const url = canonicalSnapshotUrl(pathname)
+    const url = canonicalSnapshotUrl(copyPath ?? pathname)
     const clipboard = navigator.clipboard as
       Pick<Clipboard, "writeText"> | undefined
     if (typeof clipboard?.writeText !== "function") {
@@ -65,7 +65,11 @@ export function useCopySnapshotLink() {
       ? ""
       : feedback.kind === "copied"
         ? t("roadmaps.snapshots.linkCopied")
-        : t("roadmaps.snapshots.linkCopyFailed")
+        : copyPath
+          ? t("roadmaps.review.copyFailed", {
+              url: canonicalSnapshotUrl(copyPath),
+            })
+          : t("roadmaps.snapshots.linkCopyFailed")
 
   return { copy, feedback, message }
 }

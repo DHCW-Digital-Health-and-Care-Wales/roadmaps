@@ -1,0 +1,207 @@
+import { act, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { describe, it, expect, vi } from "vitest"
+
+import { withPublished, type Roadmap } from "@/domain/roadmap/roadmap"
+import { deferred } from "@/test/deferred"
+
+import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
+import {
+  COMPARISON_PATH,
+  DRAFT,
+  DRAFT_ID,
+  DRAFT_PATH,
+  loaded,
+  main,
+  PUBLISHED_ID,
+  renderPage,
+  ROADMAP,
+} from "../testing/comparison-page"
+
+const OTHER = "019b0000-0000-7000-8000-000000001003"
+function listed(latestSnapshotId: string, snapshotId: string): Roadmap {
+  return {
+    ...ROADMAP,
+    draftStatus: {
+      latestSnapshotId,
+      publication: { snapshotId, publishedAt: "2027-03-19T12:00:00Z" },
+      hasUnpublishedChanges: latestSnapshotId !== snapshotId,
+    },
+  }
+}
+const publish = { name: "Publish this draft…" }
+async function review(options: Parameters<typeof renderPage>[0] = {}) {
+  const user = userEvent.setup()
+  const scratch = createControlledScratchRepository()
+  const page = await renderPage({ ...options, scratch: scratch.repository })
+  await main().findByRole("region", { name: "Review changes" })
+  const trigger = () => {
+    const [button] = main().getAllByRole("button", publish)
+    if (!button) throw new Error("Missing publish trigger")
+    return button
+  }
+  const open = async () => {
+    await user.click(trigger())
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Publish this draft?" }),
+    )
+    await waitFor(() => {
+      expect(scratch.privateChecks.length).toBeGreaterThan(0)
+    })
+    scratch.privateChecks.at(-1)?.control.resolve({ status: "absent" })
+    const confirm = dialog.getByRole("button", { name: "Publish draft" })
+    await waitFor(() => {
+      expect(confirm).toBeEnabled()
+    })
+    return { dialog, confirm }
+  }
+  return { ...page, user, scratch, trigger, open }
+}
+
+describe("Review changes (STY-293)", () => {
+  it("copies the displayed save, keeps the comparison open and publishes only its reviewed pair, even with the IDs reversed", async () => {
+    const { user, repository, scratch, open } = await review({
+      path: DRAFT_PATH + "/compare/" + PUBLISHED_ID + "/" + DRAFT_ID,
+      draft: loaded({
+        ...DRAFT,
+        note: "Agreed at the meeting",
+        roadmap: { ...DRAFT.roadmap, lastUpdated: "2027-03-18" },
+      }),
+    })
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    await user.click(main().getByRole("button", { name: "Show full briefing" }))
+    await user.click(main().getByRole("button", { name: "Published version" }))
+    expect(main().queryByRole("button", publish)).toBeNull()
+    await user.click(
+      main().getByRole("button", { name: "Copy link to this saved version" }),
+    )
+    expect(copy).toHaveBeenCalledWith(
+      expect.stringContaining("#" + DRAFT_PATH + "/snapshots/" + PUBLISHED_ID),
+    )
+    await user.click(main().getByRole("button", { name: "Changes" }))
+    expect(
+      main().getByRole("button", { name: "Hide full briefing" }),
+    ).toBeVisible()
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    const { dialog, confirm } = await open()
+    expect(dialog.getByText("Agreed at the meeting")).toBeVisible()
+    expect(
+      dialog.getByText(/Last updated will change to 18 March 2027/),
+    ).toBeVisible()
+    expect(
+      dialog.getByText(/replace the version saved on 21 January 2027/),
+    ).toBeVisible()
+    await user.click(confirm)
+    await waitFor(() => {
+      expect(scratch.publishSnapshots).toHaveLength(1)
+    })
+    expect(scratch.publishSnapshots[0]?.input).toEqual({
+      snapshotId: DRAFT_ID,
+      expectedPublishedSnapshotId: PUBLISHED_ID,
+    })
+    const roadmap = listed(DRAFT_ID, DRAFT_ID)
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([roadmap])
+    scratch.publishSnapshots[0]?.control.resolve({
+      status: "published",
+      roadmap,
+      replayed: false,
+    })
+    expect(
+      await main().findByText(/Published the version saved on 18 March/),
+    ).toBeVisible()
+    expect(main().queryByRole("button", publish)).toBeNull()
+  })
+
+  it.each([
+    ["a newer draft", listed(OTHER, PUBLISHED_ID), /A newer draft/],
+    [
+      "a different publication",
+      listed(DRAFT_ID, OTHER),
+      /The published version has changed/,
+    ],
+    ["unpublication", withPublished(ROADMAP, false), /no longer published/],
+    [
+      "the candidate already published",
+      listed(DRAFT_ID, DRAFT_ID),
+      /already published/,
+    ],
+    [
+      "lost permission",
+      { ...ROADMAP, canPublish: false },
+      /can no longer publish/,
+    ],
+  ] as const)(
+    "withholds publication after the opening check finds %s",
+    async (_, roadmap, message) => {
+      const { user, repository, scratch, trigger } = await review()
+      vi.spyOn(repository, "listRoadmaps").mockResolvedValue([roadmap])
+      await user.click(trigger())
+      expect(await main().findByText(message)).toBeVisible()
+      expect(main().queryByRole("button", publish)).toBeNull()
+      expect(scratch.publishSnapshots).toHaveLength(0)
+    },
+  )
+  it("checks again on submit and keeps the earlier draft open when a colleague saved during confirmation", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm } = await open()
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
+      listed(OTHER, PUBLISHED_ID),
+    ])
+    await user.click(confirm)
+    expect(
+      await main().findByRole("link", { name: "Review latest draft" }),
+    ).toHaveAttribute("href", COMPARISON_PATH.replace(DRAFT_ID, OTHER))
+    expect(
+      main().getByRole("link", { name: "Open this earlier version" }),
+    ).toHaveAttribute("href", DRAFT_PATH + "/snapshots/" + DRAFT_ID)
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    expect(
+      main().getByRole("region", { name: "Earlier version" }),
+    ).toHaveTextContent("Carys Evans")
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("does not carry publication across cancellation of the final check", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm, dialog } = await open()
+    const check = deferred<Roadmap[]>()
+    const read = vi
+      .spyOn(repository, "listRoadmaps")
+      .mockReturnValueOnce(check.promise)
+    await user.click(confirm)
+    expect(read).toHaveBeenCalled()
+    await user.click(dialog.getByRole("button", { name: "Cancel" }))
+    await act(async () => {
+      check.resolve([ROADMAP])
+      await check.promise
+    })
+    expect(scratch.publishSnapshots).toHaveLength(0)
+  })
+  it("requires a fresh comparison after a publication conflict", async () => {
+    const { user, repository, scratch, open } = await review()
+    const { confirm } = await open()
+    await user.click(confirm)
+    await waitFor(() => {
+      expect(scratch.publishSnapshots).toHaveLength(1)
+    })
+    const roadmap = listed(DRAFT_ID, OTHER)
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([roadmap])
+    scratch.publishSnapshots[0]?.control.resolve({ status: "changed", roadmap })
+    expect(
+      await main().findByRole("link", { name: "Review latest draft" }),
+    ).toHaveAttribute("href", COMPARISON_PATH.replace(PUBLISHED_ID, OTHER))
+    expect(main().queryByRole("button", publish)).toBeNull()
+  })
+  it("doesn't offer publication to a reader or for a stale pair", async () => {
+    const { user, repository, queryClient } = await review({
+      roadmap: { ...ROADMAP, canPublish: false },
+    })
+    expect(main().queryByRole("button", publish)).toBeNull()
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    expect(main().queryByRole("button", publish)).toBeNull()
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
+      listed(OTHER, PUBLISHED_ID),
+    ])
+    await act(() => queryClient.refetchQueries({ type: "active" }))
+    expect(main().queryByRole("button", publish)).toBeNull()
+  })
+})

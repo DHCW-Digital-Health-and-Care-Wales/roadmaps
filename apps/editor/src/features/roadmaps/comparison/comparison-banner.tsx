@@ -18,6 +18,8 @@ const STAMP_CLASSES =
 
 export interface ComparisonBannerProps {
   /** The roadmap's title in the newer version. */
+  reviewSwitch?: ReactNode
+  publish?: ReactNode
   title: LocalisedText
   from: ComparedVersion
   to: ComparedVersion
@@ -35,6 +37,8 @@ export interface ComparisonBannerProps {
  */
 export function ComparisonBanner({
   title,
+  reviewSwitch,
+  publish,
   from,
   to,
   stuck,
@@ -58,7 +62,11 @@ export function ComparisonBanner({
             className="size-4 shrink-0 sm:size-6"
           />
           <h1 className="text-body font-bold sm:text-heading-m">
-            {t("roadmaps.comparison.title")}
+            {t(
+              reviewSwitch
+                ? "roadmaps.review.title"
+                : "roadmaps.comparison.title",
+            )}
           </h1>
         </div>
         {stuck ? (
@@ -81,6 +89,7 @@ export function ComparisonBanner({
         )}
       </div>
 
+      {reviewSwitch}
       <div
         className={cn(
           stuck
@@ -100,6 +109,7 @@ export function ComparisonBanner({
             />
             <VersionEnd end="to" version={to}>
               <SavedByAndWhy version={to} />
+              {publish}
             </VersionEnd>
           </div>
         ) : (

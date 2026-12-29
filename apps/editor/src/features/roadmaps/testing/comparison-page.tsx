@@ -14,6 +14,8 @@ import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import type { Language } from "@/i18n"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import type { RoadmapScratchRepository } from "@/domain/roadmap/roadmap-scratch-repository"
+import { createInMemoryRoadmapRepository } from "./in-memory-roadmap-repository"
 import { createInMemorySnapshotsRepository } from "./in-memory-snapshots-repository"
 
 export const PUBLISHED_ID = "019b0000-0000-7000-8000-000000001001"
@@ -85,12 +87,14 @@ export function main() {
 /** Renders `path` with the two versions as read, or as `reads` answers for either. */
 export async function renderPage({
   path = COMPARISON_PATH,
+  scratch,
   published = loaded(PUBLISHED),
   draft = loaded(DRAFT),
   roadmap = ROADMAP,
   language = "en",
 }: {
   path?: string
+  scratch?: RoadmapScratchRepository
   published?: Read
   draft?: Read
   roadmap?: Roadmap
@@ -101,23 +105,26 @@ export async function renderPage({
     if (id === DRAFT_ID) return draft()
     return Promise.resolve<ReadSnapshotOutcome>({ status: "not-found" })
   })
+  const repository = createInMemoryRoadmapRepository([roadmap], {
+    [ROADMAP.id]: DRAFT.items,
+  })
   const rendered = await renderWithProviders({
     path,
     authMode: "api",
     authState: apiConnected(createTestApiSession()),
-    roadmaps: [roadmap],
-    roadmapItems: { [ROADMAP.id]: DRAFT.items },
+    repository,
+    scratchRepositoryFor: () => scratch ?? null,
     language,
     snapshotsRepositoryFor: () => ({
       ...createInMemorySnapshotsRepository({ snapshots: [] }),
       getSnapshot,
     }),
   })
-  return { ...rendered, getSnapshot }
+  return { ...rendered, getSnapshot, repository }
 }
 
 export const findBanner = () =>
-  main().findByRole("region", { name: "Compare versions" })
+  main().findByRole("region", { name: /^(Review changes|Compare versions)$/ })
 
 /** The card of the item headed `title`. */
 export function card(title: RegExp) {

@@ -24,8 +24,10 @@ type GoTo = ChangeJump["goTo"]
  */
 export function CoverNote({
   comparison,
+  showRemovals,
   goTo,
 }: {
+  showRemovals?: boolean
   comparison: VersionComparison
   goTo: GoTo
 }) {
@@ -54,6 +56,23 @@ export function CoverNote({
           </div>
         </div>
         <p className="max-w-120">{briefingLine(briefing, t)}</p>
+        {showRemovals &&
+          !open &&
+          briefing.removed.map(({ item }) => (
+            <p key={item.id} className="max-w-120 wrap-anywhere">
+              <Trans
+                i18nKey="roadmaps.review.removed"
+                values={{ place: jumpTargetName(item.placement, t) }}
+                components={{
+                  name: (
+                    <strong>
+                      <ContentText value={item.title} />
+                    </strong>
+                  ),
+                }}
+              />
+            </p>
+          ))}
         <CollapsibleContent>
           <FullBriefing briefing={briefing} goTo={goTo} />
         </CollapsibleContent>

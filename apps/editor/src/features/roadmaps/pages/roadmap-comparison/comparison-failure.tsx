@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
+import { Button } from "@/components/ui/button"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
@@ -21,6 +22,7 @@ import {
   ExpiredSessionAlert,
   RoadmapsErrorState,
 } from "../../components/roadmaps-error-state"
+import { JOIN_READ } from "../../hooks/roadmap-queries"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
 import { StatusPanel } from "../../components/status-panel"
 import {
@@ -136,6 +138,17 @@ function VersionFault({
   query: ReadVersion["query"]
 }) {
   const { t } = useTranslation()
+  const retry = (
+    <Button
+      variant="secondary"
+      disabled={query.isFetching}
+      onClick={() => {
+        void query.refetch(JOIN_READ)
+      }}
+    >
+      {t("common.retry")}
+    </Button>
+  )
   switch (outcome.status) {
     case "not-found":
       return (
@@ -143,6 +156,7 @@ function VersionFault({
           icon={<MapPinOffIcon />}
           title={t("roadmaps.snapshots.notFound.title")}
           titleAs="h3"
+          action={retry}
           description={t("roadmaps.snapshots.notFound.description")}
         />
       )
@@ -152,6 +166,7 @@ function VersionFault({
           icon={<FileWarningIcon />}
           title={t("roadmaps.snapshots.unreadable.title")}
           titleAs="h3"
+          action={retry}
           description={t("roadmaps.comparison.failure.unreadable")}
         />
       )

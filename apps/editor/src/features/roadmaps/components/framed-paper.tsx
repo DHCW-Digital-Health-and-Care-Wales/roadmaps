@@ -29,6 +29,7 @@ export interface FramedPaperProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Copy link's accessible name, starting with its visible label. */
   copyLinkName: string
+  copyPath?: string | undefined
   /**
    * Given, the header pins as soon as its slim form fits, so that the controls it keeps
    * never leave the screen: what in that form can change its height, bar the plum
@@ -52,6 +53,7 @@ export function FramedPaper({
   label,
   bannerRef,
   copyLinkName,
+  copyPath,
   slimContent,
   banner,
   children,
@@ -59,7 +61,7 @@ export function FramedPaper({
   const { t } = useTranslation()
   const language = useLanguage()
   const links = useWorkspaceLinks()
-  const copyLink = useCopySnapshotLink()
+  const copyLink = useCopySnapshotLink(copyPath)
   const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader(
     slimContent === undefined
       ? undefined
@@ -108,7 +110,7 @@ export function FramedPaper({
               <CopySnapshotLinkStatus
                 feedback={copyLink.feedback}
                 message={copyLink.message}
-                className="w-full font-bold text-snapshot-frame-foreground"
+                className="w-full font-bold wrap-anywhere text-snapshot-frame-foreground"
               />
             </div>
 

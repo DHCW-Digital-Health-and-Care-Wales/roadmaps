@@ -22,7 +22,7 @@ import {
   ComparisonFailure,
   type VersionOutcome,
 } from "./roadmap-comparison/comparison-failure"
-import { LoadedComparisonView } from "./roadmap-comparison/loaded-comparison-view"
+import { ComparedPair } from "./roadmap-comparison/compared-pair"
 
 export interface RoadmapComparisonPageProps {
   roadmapId: string
@@ -33,7 +33,7 @@ export interface RoadmapComparisonPageProps {
 }
 
 /**
- * A shareable, read-only comparison of two saved versions of a roadmap, started from its
+ * A shareable comparison of two saved versions of a roadmap, started from its
  * shared draft at `/$tenantSlug/roadmaps/$roadmapId/compare/$snapshotId/$otherSnapshotId`
  * (STY-278), or from the saved version at `…/snapshots/$snapshotId/compare/$otherSnapshotId`
  * (STY-286). For every member who may read the roadmap's saved versions, by the same reads.
@@ -75,7 +75,7 @@ function ComparisonDetail({
 
   const links = comparisonLinks(tenantSlug, roadmap.id, snapshotId, startedFrom)
   const actions = (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {outcome.status === "loaded" && (
         <CompareWith
           tenantSlug={tenantSlug}
@@ -87,15 +87,17 @@ function ComparisonDetail({
           comparisonLinkTo={links.comparisonLinkTo}
         />
       )}
-      <Link
-        {...links.stop}
-        // Its address starts this page's, which doesn't make it the current one.
-        activeOptions={{ exact: true }}
-        className={cn(actionLinkClasses, "text-link hover:text-link-hover")}
-      >
-        {t("roadmaps.comparison.stop")}
-      </Link>
-    </div>
+    </>
+  )
+  const stop = (
+    <Link
+      {...links.stop}
+      // Its address starts this page's, which doesn't make it the current one.
+      activeOptions={{ exact: true }}
+      className={cn(actionLinkClasses, "text-link hover:text-link-hover")}
+    >
+      {t("roadmaps.comparison.stop")}
+    </Link>
   )
 
   if (outcome.status !== "loaded" || otherOutcome.status !== "loaded") {
@@ -105,7 +107,12 @@ function ComparisonDetail({
         roadmap={roadmap}
         roadmapQuery={roadmapQuery}
         listProblem={listProblem}
-        actions={actions}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {actions}
+            {stop}
+          </div>
+        }
         versions={[
           { snapshotId, outcome, query },
           {
@@ -119,7 +126,9 @@ function ComparisonDetail({
   }
 
   return (
-    <LoadedComparisonView
+    <ComparedPair
+      startedFrom={startedFrom}
+      stop={stop}
       key={`${tenantSlug}/${roadmap.id}/${snapshotId}/${otherSnapshotId}`}
       tenantSlug={tenantSlug}
       roadmap={roadmap}

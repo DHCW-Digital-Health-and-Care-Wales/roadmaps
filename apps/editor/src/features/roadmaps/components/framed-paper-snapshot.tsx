@@ -24,7 +24,6 @@ import { ContentText } from "./content-text"
 import { FramedPaper } from "./framed-paper"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
-import { PublishVersionButton } from "./publish-version-button"
 import { RefreshButton } from "./refresh-button"
 import { SnapshotsButton } from "./snapshots-button"
 
@@ -43,16 +42,9 @@ export interface FramedPaperSnapshotProps {
   onRefresh: () => void
   /** Reopens the **Version history** panel from this read-only banner (`STY-188` D6, D17; `STY-251`). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
-  /** **Compare with…**, beside **History** (`STY-286` S1). */
-  compareWith: ReactNode
-  /**
-   * Opens exact-version publish confirmation for this snapshot (`STY-218` D2). Rendered
-   * in the scrollable banner summary (scrolling away with the save note so the pinned
-   * header stays clean) only when `roadmap.canPublish && !status.isPublished`.
-   */
-  onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
-  /** Whether a publish write is in flight. */
-  publishingVersion?: boolean
+  actions: ReactNode
+  reviewSwitch?: ReactNode
+  copyPath?: string | undefined
   /** Omitted when no placements show (an empty snapshot): hides the whole jump row, including the phone view switch. */
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
@@ -66,9 +58,7 @@ interface SnapshotBannerSummaryProps {
   facts: SnapshotBannerFacts
   otherPublishedSnapshotId: string | null
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
-  compareWith: ReactNode
-  onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
-  publishingVersion: boolean
+  actions: ReactNode
 }
 
 function SnapshotBannerSummary({
@@ -77,9 +67,7 @@ function SnapshotBannerSummary({
   facts,
   otherPublishedSnapshotId,
   onOpenHistory,
-  compareWith,
-  onPublishVersion,
-  publishingVersion,
+  actions,
 }: SnapshotBannerSummaryProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
@@ -125,14 +113,7 @@ function SnapshotBannerSummary({
         {onOpenHistory !== undefined && (
           <SnapshotsButton onOpenHistory={onOpenHistory} />
         )}
-        {compareWith}
-        {onPublishVersion !== undefined && (
-          <PublishVersionButton
-            savedTime={facts.savedTime}
-            pending={publishingVersion}
-            onPublish={onPublishVersion}
-          />
-        )}
+        {actions}
       </div>
     </div>
   )
@@ -169,9 +150,9 @@ export function FramedPaperSnapshot({
   fetching,
   onRefresh,
   onOpenHistory,
-  compareWith,
-  onPublishVersion,
-  publishingVersion = false,
+  actions,
+  reviewSwitch,
+  copyPath,
   navigation,
   itemsView,
   onChooseView,
@@ -187,6 +168,7 @@ export function FramedPaperSnapshot({
     <FramedPaper
       roadmapId={roadmapId}
       label={kindLabel}
+      copyPath={copyPath}
       bannerRef={bannerRef}
       copyLinkName={t("roadmaps.snapshots.copyLinkName")}
       banner={(stuck) => (
@@ -226,15 +208,16 @@ export function FramedPaperSnapshot({
             </span>
           </div>
 
+          {reviewSwitch}
           <SnapshotBannerSummary
             roadmapId={roadmapId}
             stuck={stuck}
             facts={facts}
-            otherPublishedSnapshotId={status.otherPublishedSnapshotId}
+            otherPublishedSnapshotId={
+              reviewSwitch ? null : status.otherPublishedSnapshotId
+            }
             onOpenHistory={onOpenHistory}
-            compareWith={compareWith}
-            onPublishVersion={onPublishVersion}
-            publishingVersion={publishingVersion}
+            actions={actions}
           />
         </>
       )}

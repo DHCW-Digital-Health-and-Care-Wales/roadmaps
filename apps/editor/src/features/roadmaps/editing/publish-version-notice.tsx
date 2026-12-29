@@ -18,7 +18,7 @@ export interface PublishVersionNoticeProps {
   roadmapId: string
   savedTime?: string | undefined
   notice: SnapshotPublishNoticeOutcome
-  onChooseAnother: (from: HTMLElement | null) => void
+  onChooseAnother?: (from: HTMLElement | null) => void
   onDismiss: () => void
 }
 
@@ -101,7 +101,7 @@ export function PublishVersionNotice({
       {...(confirmed ? dwell : {})}
     >
       <p>{content.line}</p>
-      {notice.kind === "snapshot-unreadable" && (
+      {notice.kind === "snapshot-unreadable" && onChooseAnother && (
         <div className="mt-2">
           <SnapshotsButton onOpenHistory={onChooseAnother}>
             {t("roadmaps.snapshots.unreadable.chooseAnother")}

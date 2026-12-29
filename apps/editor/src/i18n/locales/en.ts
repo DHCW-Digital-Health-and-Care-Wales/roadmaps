@@ -1252,6 +1252,31 @@ export const en = {
      * Two saved versions of a roadmap compared, on one page: the older as From, the newer
      * as To, with changed words marked where they sit (`STY-278`).
      */
+    review: {
+      title: "Review changes",
+      view: "Review view",
+      changes: "Changes",
+      full: "Full draft",
+      publish: "Publish this draft…",
+      question: "Publish this draft?",
+      confirm: "Publish draft",
+      removed: "Removed from {{place}} · <name />",
+      private:
+        "Your private edits are not included in these saved versions or in publication.",
+      updated: "Last updated will change to {{date}}.",
+      noDate: "The public site will no longer show a Last updated date.",
+      identical:
+        "Publishing changes which save is public. The content stays the same.",
+      newer:
+        "A newer draft has been saved. You're still reviewing the same two versions.",
+      changed:
+        "The published version has changed. Review the latest draft against it before publishing.",
+      unpublished: "This roadmap is no longer published.",
+      latest: "Review latest draft",
+      earlier: "Open this earlier version",
+      original: "Original publication",
+      copyFailed: "Couldn't copy the link. Copy this address instead: {{url}}",
+    },
     comparison: {
       title: "Compare versions",
       /** Expanded accessible name for Copy link, starting with its visible label (WCAG 2.5.3). */

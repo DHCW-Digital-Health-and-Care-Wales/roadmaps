@@ -1,4 +1,11 @@
-import { type ReactElement, useEffect, useRef, useState } from "react"
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -9,6 +16,7 @@ import {
 } from "@/domain/roadmap/roadmap-snapshot"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
+import { PublishVersionButton } from "../../components/publish-version-button"
 import { CompareWith } from "../../comparison/compare-with"
 import { AssignedLeads } from "../../components/assigned-leads"
 import { FramedPaperSnapshot } from "../../components/framed-paper-snapshot"
@@ -48,47 +56,25 @@ interface LoadedSnapshotViewProps {
  * focus (`STY-188` D11, `STY-229` S8), placement navigation, read-only item rendering,
  * assigned leads cue, and exact-version publication confirmation (`STY-218`).
  */
-export function LoadedSnapshotView({
-  tenantSlug,
-  roadmap,
-  snapshot,
-  snapshotUpdatedAt,
-  roadmapUpdatedAt,
-  notice,
-  fetching,
-  onRefresh,
-  refetchRoadmap,
-  onOpenHistory,
-}: LoadedSnapshotViewProps) {
+export function LoadedSnapshotView(props: LoadedSnapshotViewProps) {
+  const {
+    tenantSlug,
+    roadmap,
+    snapshot,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+    notice,
+    onRefresh,
+    refetchRoadmap,
+    onOpenHistory,
+  } = props
   const { t } = useTranslation()
-  const tablet = useMediaQuery(TABLET_WIDTH)
   const bannerRef = useRef<HTMLDivElement>(null)
   const publishNoticeRef = useRef<HTMLDivElement>(null)
-  const leads = useRoadmapLeads(roadmap, fetching)
-  const [itemsView, setItemsView] = useItemsView()
-  const history = useHistoryPanel()
   const [refreshCount, setRefreshCount] = useState(0)
-
-  // Pure read-only items from the snapshot: zero pending draft changes or orders.
-  const pageItems = pageItemsOf(
-    snapshot.items,
-    undefined,
-    (position) => snapshot.items[position]?.id ?? undefined,
-  )
-  const groups = groupPageItems(pageItems)
-  const navigation = usePlacementNavigation(groups, undefined)
-  const placementsShown = hasGroupedItems(groups)
-  const chooseView = useKeepInViewOnViewChange(
-    navigation,
-    itemsView,
-    setItemsView,
-  )
-
-  // Move keyboard focus to the version banner on arrival (`STY-188` D11, `STY-229` S8).
   useEffect(() => {
     focusPageTarget(bannerRef.current, { preventScroll: true })
   }, [snapshot.id])
-
   const status = resolveSnapshotStatus(snapshot, {
     currentDraftStatus: roadmap.draftStatus,
     snapshotUpdatedAt,
@@ -106,7 +92,6 @@ export function LoadedSnapshotView({
   const refresh = () => {
     setRefreshCount((count) => count + 1)
     onRefresh()
-    leads.refetch(JOIN_READ)
   }
 
   const combinedNotice =
@@ -128,6 +113,102 @@ export function LoadedSnapshotView({
 
   return (
     <>
+      <SnapshotPaper
+        {...props}
+        bannerRef={bannerRef}
+        onRefresh={refresh}
+        notice={combinedNotice}
+        actions={
+          <>
+            <CompareWith
+              tenantSlug={tenantSlug}
+              roadmap={roadmap}
+              roadmapUpdatedAt={roadmapUpdatedAt}
+              refetchRoadmap={refetchRoadmap}
+              kept={snapshot}
+              comparisonLinkTo={
+                comparisonLinks(
+                  tenantSlug,
+                  roadmap.id,
+                  snapshot.id,
+                  "savedVersion",
+                ).comparisonLinkTo
+              }
+            />
+
+            {publicationReview.canOpen && (
+              <PublishVersionButton
+                savedTime={savedTime}
+                pending={publicationReview.pending}
+                onPublish={publicationReview.ask}
+              />
+            )}
+          </>
+        }
+      />
+      <PublishVersionDialog
+        roadmapId={roadmap.id}
+        snapshot={snapshot}
+        state={publicationReview}
+        notice={() => publishNoticeRef.current}
+        returnTo={() => bannerRef.current}
+      />
+    </>
+  )
+}
+
+/** Ordered, saved content shared by individual versions and the review's full views. */
+export function SnapshotPaper({
+  tenantSlug,
+  roadmap,
+  snapshot,
+  snapshotUpdatedAt,
+  roadmapUpdatedAt,
+  notice,
+  fetching,
+  onRefresh,
+  onOpenHistory,
+  bannerRef,
+  actions,
+  reviewSwitch,
+  copyPath,
+  children,
+}: Omit<LoadedSnapshotViewProps, "refetchRoadmap" | "onOpenHistory"> & {
+  bannerRef: RefObject<HTMLDivElement | null>
+  onOpenHistory?: (from: HTMLElement | null) => void
+  actions: ReactNode
+  reviewSwitch?: ReactNode
+  copyPath?: string
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const tablet = useMediaQuery(TABLET_WIDTH)
+  const leads = useRoadmapLeads(roadmap, fetching)
+  const [itemsView, setItemsView] = useItemsView()
+  const history = useHistoryPanel()
+
+  // Pure read-only items from the snapshot: zero pending draft changes or orders.
+  const pageItems = pageItemsOf(
+    snapshot.items,
+    undefined,
+    (position) => snapshot.items[position]?.id ?? undefined,
+  )
+  const groups = groupPageItems(pageItems)
+  const navigation = usePlacementNavigation(groups, undefined)
+  const placementsShown = hasGroupedItems(groups)
+  const chooseView = useKeepInViewOnViewChange(
+    navigation,
+    itemsView,
+    setItemsView,
+  )
+
+  const status = resolveSnapshotStatus(snapshot, {
+    currentDraftStatus: roadmap.draftStatus,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+  })
+  return (
+    <>
       <FramedPaperSnapshot
         roadmapId={roadmap.id}
         snapshot={snapshot}
@@ -137,31 +218,17 @@ export function LoadedSnapshotView({
           <HistoryButton subject={{ kind: "product" }} onOpen={history.open} />
         }
         access={<AssignedLeads roadmap={roadmap} leads={leads} />}
-        notice={combinedNotice}
+        notice={notice}
         fetching={fetching}
-        onRefresh={refresh}
+        onRefresh={() => {
+          onRefresh()
+          leads.refetch(JOIN_READ)
+        }}
         onOpenHistory={onOpenHistory}
-        compareWith={
-          <CompareWith
-            tenantSlug={tenantSlug}
-            roadmap={roadmap}
-            roadmapUpdatedAt={roadmapUpdatedAt}
-            refetchRoadmap={refetchRoadmap}
-            kept={snapshot}
-            comparisonLinkTo={
-              comparisonLinks(
-                tenantSlug,
-                roadmap.id,
-                snapshot.id,
-                "savedVersion",
-              ).comparisonLinkTo
-            }
-          />
-        }
-        onPublishVersion={
-          publicationReview.canOpen ? publicationReview.ask : undefined
-        }
-        publishingVersion={publicationReview.pending}
+
+        actions={actions}
+        reviewSwitch={reviewSwitch}
+        copyPath={copyPath}
         navigation={placementsShown ? navigation : undefined}
         itemsView={itemsView}
         onChooseView={chooseView}
@@ -183,6 +250,7 @@ export function LoadedSnapshotView({
           }
           onOpenHistory={history.open}
         />
+        {children}
       </FramedPaperSnapshot>
       {history.subject && (
         <HistoryPanel
@@ -197,13 +265,6 @@ export function LoadedSnapshotView({
           finalFocus={history.finalFocus}
         />
       )}
-      <PublishVersionDialog
-        roadmapId={roadmap.id}
-        snapshot={snapshot}
-        state={publicationReview}
-        notice={() => publishNoticeRef.current}
-        returnTo={() => bannerRef.current}
-      />
     </>
   )
 }

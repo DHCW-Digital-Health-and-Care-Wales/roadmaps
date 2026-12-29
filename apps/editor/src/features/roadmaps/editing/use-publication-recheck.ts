@@ -68,6 +68,7 @@ export interface PublicationRecheckHandle {
   readonly markExpired: () => void
   /** Clears expired and recheck state when opening or closing the dialog. */
   readonly reset: () => void
+  readonly check: (verified?: (fresh: Roadmap) => void) => void
   /** Retries the post-reconnect status recheck (never auto-submitting). */
   readonly retryRecheck: () => void
 }
@@ -98,7 +99,7 @@ export function usePublicationRecheck({
   const [recheck, setRecheck] = useState<PublicationRecheckStatus>("idle")
   const activeRunRef = useRef(0)
 
-  const performRecheck = () => {
+  const performRecheck = (verified?: (fresh: Roadmap) => void) => {
     const run = activeRunRef.current + 1
     activeRunRef.current = run
     const scope = startScope()
@@ -124,7 +125,8 @@ export function usePublicationRecheck({
         },
         onFresh: (fresh) => {
           setRecheck("rechecked")
-          onFresh(fresh, scope)
+          if (verified) verified(fresh)
+          else onFresh(fresh, scope)
         },
       })
     })
@@ -189,6 +191,7 @@ export function usePublicationRecheck({
   return {
     expired: open && (authState.status === "expired" || expiredInDialog),
     recheck,
+    check: performRecheck,
     markExpired,
     reset,
     retryRecheck,

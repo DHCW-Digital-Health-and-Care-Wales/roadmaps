@@ -425,15 +425,14 @@ _Avoid_: Backup, copy
 
 **Version history**:
 The panel opened by a page's own **History**, beside a roadmap's or saved snapshot's title in
-API mode, listing
-saved versions under **All versions** (by save order) and **Published versions** (by most
-recent publication) (STY-188, STY-251).
+API mode, listing saved versions under **All versions** (by save order) and **Published
+versions** (by most recent publication) (STY-188, STY-251).
 _Avoid_: Snapshots (in interface copy)
 
 **Item history** / **Product details history**:
 The panel opened by **History** on one item, or on the product details, of a saved snapshot
-or a comparison, listing only the saves that changed it, each with what changed (STY-282,
-STY-289).
+or a comparison, listing the saves that changed it, each with what changed, and marking the
+versions on the page, even one that left it alone (STY-282, STY-289).
 _Avoid_: Audit log, change log
 
 **Publication**:

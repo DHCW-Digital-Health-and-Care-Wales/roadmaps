@@ -1335,7 +1335,7 @@ async function expectHistoryOverPage(
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
 }
 
-test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard, an item's history opened over it (STY-278 S9, STY-279 S3, S6, STY-289 S1, S3)", async ({
+test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard, a removed item's history opened over it (STY-278 S9, STY-279 S3, S6, STY-289 S1, S3)", async ({
   page,
   api,
 }) => {
@@ -1372,8 +1372,13 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   }
   await expectHistoryOverPage(
     page,
-    main.getByRole("button", { name: "Hanes Trefnu apwyntiadau meddyg teulu" }),
-    ["Wrthi'n cymharu â hon", "Wrthi'n cymharu o hon"],
+    // An item the newer version has removed.
+    main.getByRole("button", { name: "Hanes Anfon neges at eich practis" }),
+    [
+      "Wrthi'n cymharu â hon",
+      "Wrthi'n cymharu o hon",
+      "Tynnwyd, roedd o dan Nawr",
+    ],
   )
 
   // Each name in the briefing goes to its change, clear of that header.

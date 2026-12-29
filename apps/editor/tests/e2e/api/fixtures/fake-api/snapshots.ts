@@ -300,7 +300,7 @@ function draftChange(
   // The seed uses an unchanged item's own object in both versions.
   if (before === after) return null
   if (after === undefined)
-    return { kind: "removed", placement: before?.placement }
+    return { kind: "removed", item: before && asSaved(before) }
   const item = asSaved(after)
   if (before === undefined) return { kind: "added", item }
   const was = asSaved(before)
@@ -443,7 +443,7 @@ export function readProductDetailsHistory(
           family: null,
           category,
           statusLabel,
-          productLead: null,
+          productLead: GARETH.displayName,
           vision: PUBLISHED_VISION,
           serviceDescription,
         },

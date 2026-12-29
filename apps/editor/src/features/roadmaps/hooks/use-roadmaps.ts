@@ -1,4 +1,10 @@
-import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  onlineManager,
+  useQuery,
+  useQueryClient,
+  type QueryCache,
+  type QueryKey,
+} from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
@@ -41,38 +47,42 @@ export function useImmediateRoadmapCheck(
 ): RefetchRoadmap {
   const cache = useQueryClient().getQueryCache()
   const keys = useRoadmapKeys()
-  return async () => {
-    const query = cache.find({ queryKey: keys.list() })
-    if (!query || !onlineManager.isOnline()) return { isError: true }
-    const result = refetch()
-    const request = query.promise
-    const attempt = { interrupted: false, completed: false }
-    const stopConnectivity = onlineManager.subscribe((online) => {
-      if (!online) attempt.interrupted = true
-    })
-    const stop = cache.subscribe((event) => {
-      if (event.type !== "updated" || event.query !== query) return
-      const { action } = event
-      if (action.type === "failed" || action.type === "pause")
-        attempt.interrupted = true
-      if (
-        action.type === "success" &&
-        !action.manual &&
-        query.promise === request
-      )
-        attempt.completed = true
-    })
-    try {
-      const read = await result
-      if (read.isError) return read
-      return attempt.completed &&
-        !attempt.interrupted &&
-        onlineManager.isOnline()
-        ? read
-        : { isError: true }
-    } finally {
-      stop()
-      stopConnectivity()
-    }
+  return () => checkRoadmap(cache, keys.list(), refetch)
+}
+
+async function checkRoadmap(
+  cache: QueryCache,
+  queryKey: QueryKey,
+  refetch: RefetchRoadmap,
+) {
+  const query = cache.find({ queryKey })
+  if (!query || !onlineManager.isOnline()) return { isError: true }
+  const result = refetch()
+  const request = query.promise
+  const attempt = { interrupted: false, completed: false }
+  const stopConnectivity = onlineManager.subscribe((online) => {
+    if (!online) attempt.interrupted = true
+  })
+  const stop = cache.subscribe((event) => {
+    if (event.type !== "updated" || event.query !== query) return
+    const { action } = event
+    if (action.type === "failed" || action.type === "pause")
+      attempt.interrupted = true
+    if (
+      action.type === "success" &&
+      !action.manual &&
+      query.promise === request
+    )
+      attempt.completed = true
+  })
+  try {
+    const read = await result
+    if (read.isError) return read
+    return attempt.completed && !attempt.interrupted && onlineManager.isOnline()
+      ? read
+      : { isError: true }
+  } finally {
+    stop()
+    stopConnectivity()
   }
 }

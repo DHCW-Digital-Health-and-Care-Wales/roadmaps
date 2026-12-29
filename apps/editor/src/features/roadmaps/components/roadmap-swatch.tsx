@@ -13,8 +13,12 @@ const swatchVariants = cva("forced-color-adjust-none", {
       strip: [stripClasses, "ring-border"],
       /** The same on navy, in both themes, outlined so a dark colour does (STY-277). */
       navigation: [stripClasses, "ring-header-border"],
-      /** A colour to choose: it fills its label, showing the state of the `peer` before it. */
-      tile: "absolute inset-0 rounded-lg border border-input peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2 peer-checked:ring-offset-popover peer-focus-visible:focus-ring",
+      /**
+       * A colour to choose: it fills its label, showing the state of the `peer` before it.
+       * Uses `peer-focus` rather than `peer-focus-visible` because WebKit drops
+       * `:focus-visible` when arrow keys move between native radio buttons (DEF-084).
+       */
+      tile: "absolute inset-0 rounded-lg border border-input peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2 peer-checked:ring-offset-popover peer-focus:focus-ring",
     },
     /** Without a colour of its own, a swatch is a decorative neutral. */
     neutral: { true: "bg-border", false: "" },

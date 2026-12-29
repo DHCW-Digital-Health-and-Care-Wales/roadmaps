@@ -79,20 +79,26 @@ function furtherToShow(
   return further > 0 && further <= spare ? further : 0
 }
 
-/**
- * How wide a change is drawn, and whether any of it shows under the pinned header. Above
- * the first (`null`) that is the page, which always does.
- */
-export function drawnAs(
-  id: string | null,
-  top: number,
-): { width: number; shown: boolean } {
+/** How the page last drew a change, in what room. */
+export interface Drawn {
+  readonly width: number
+  /** The window's height, which a change can end up below. */
+  readonly height: number
+  /** Whether any of it shows, between the pinned header and the window's foot. */
+  readonly shown: boolean
+}
+
+/** How a change is drawn, or above the first (`null`) the page, which always shows. */
+export function drawnAs(id: string | null, top: number): Drawn {
+  const { clientWidth, clientHeight: height } = document.documentElement
   const target = id === null ? null : document.getElementById(id)
-  if (!target) {
-    return { width: document.documentElement.clientWidth, shown: true }
+  if (!target) return { width: clientWidth, height, shown: true }
+  const box = target.getBoundingClientRect()
+  return {
+    width: box.width,
+    height,
+    shown: box.bottom > top && box.top < height,
   }
-  const { width, bottom } = target.getBoundingClientRect()
-  return { width, shown: bottom > top }
 }
 
 /** The id of the last of `changes` to have reached the pinned header, if any has. */

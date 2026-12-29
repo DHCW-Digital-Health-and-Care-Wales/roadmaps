@@ -124,7 +124,7 @@ changed_.
   the Welsh went.
 - **Hide what's the same closes only the view's own panels**, so a card's fields opened in
   **Marked up** are still open there afterwards.
-- **A new width moves the page, not the reader.** The old layout is drawn at the new width before
+- **A new width or height moves the page, not the reader.** The old layout is drawn at the new width before
   its room is measured, and a glide can go on after a jump, so the reader's change is held for
   three frames. It goes back under the header if the layout changed, if the reader hadn't scrolled
   since going to it, or if it was no longer the one there or in view. Folding the navigation is a

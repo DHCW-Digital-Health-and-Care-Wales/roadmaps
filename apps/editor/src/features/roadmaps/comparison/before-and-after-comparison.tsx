@@ -55,10 +55,11 @@ export function BeforeAndAfterComparison({
   const dateIds = { older: `${id}-older`, newer: `${id}-newer` }
   return (
     <div className="relative">
-      {/* The two sheets, behind the rows across them. */}
+      {/* The two sheets, behind the rows across them. The browser would hold the page still by
+          them, not by what is read, as panels above open and close. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 grid grid-cols-2 gap-x-5"
+        className="absolute inset-0 grid grid-cols-2 gap-x-5 [overflow-anchor:none]"
       >
         <div className="border border-t-3 border-t-snapshot-frame" />
         <div className="border border-t-3 border-t-primary" />

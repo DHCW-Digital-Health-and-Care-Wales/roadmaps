@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import {
   changeAtTop,
   changeTargetId,
+  type Drawn,
   drawnAs,
   keepInView,
   LEEWAY,
@@ -81,7 +82,7 @@ interface Held {
   readonly relaid: boolean
 }
 
-/** A new width's reflow, from the frame it is seen on until the page keeps still. */
+/** A new size's reflow, from the frame it is seen on until the page keeps still. */
 interface Settling {
   readonly framesLeft: number
   /** Whether any of the change was in view, to be kept there. */
@@ -108,7 +109,7 @@ const SETTLING_FRAMES = 3
  * to counts as that until the page scrolls away from it, however many it glides past on
  * the way, or where the page ends before its start can reach the header.
  *
- * Where the page draws the changes in another `layout`, or a new width moves the one the
+ * Where the page draws the changes in another `layout`, or a new size moves the one the
  * reader is at from the pinned header, that one stays in view (STY-280 S1, S6): its start
  * goes to the header at once, or a little above to show what has focus as well, with
  * focus and outline as they were.
@@ -129,7 +130,7 @@ export function useChangeJump(
   )
 
   /** The change the reader is at, if any, as the page last drew it. */
-  const drawnRef = useRef<{ width: number; shown: boolean }>(null)
+  const drawnRef = useRef<Drawn>(null)
   useLayoutEffect(() => {
     drawnRef.current = drawnAs(place.id, top)
   }, [layout, place.id, top])
@@ -146,12 +147,15 @@ export function useChangeJump(
 
   useEffect(() => {
     let frame = 0
-    /** Keeps the change the reader is at through a new width; `false` once it is kept. */
+    /** Keeps the change the reader is at through a new size; `false` once it is kept. */
     const settle = (): boolean => {
       const last = drawnRef.current
       const drawn = drawnAs(place.id, top)
       drawnRef.current = drawn
-      if (last && last.width !== drawn.width) {
+      if (
+        last &&
+        (last.width !== drawn.width || last.height !== drawn.height)
+      ) {
         // The page moved, not the reader, and may yet be drawn in another layout.
         settlingRef.current = {
           framesLeft: SETTLING_FRAMES,

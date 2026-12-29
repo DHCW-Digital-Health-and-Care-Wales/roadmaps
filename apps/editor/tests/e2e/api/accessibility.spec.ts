@@ -1612,6 +1612,15 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   expect(after.y).toBe(before.y)
   expect(await scrollsSideways(page)).toBe(false)
 
+  // Panels above it open and close without moving it.
+  for (const name of [
+    "Dangos beth sydd yr un fath",
+    "Cuddio beth sydd yr un fath",
+  ]) {
+    await pinned.getByRole("button", { name }).click()
+    await expectAtThird()
+  }
+
   // Its History is drawn again in the other layout, under the open panel and with focus.
   const history = third.getByRole("button", { name: /^Hanes / })
   await history.click()
@@ -1680,7 +1689,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" })
 
-  test("a step through a comparison still ends at its change where the window's width changes on the way (STY-280 S6)", async ({
+  test("a step through a comparison still ends at its change where the window's size changes on the way or after (STY-280 S6)", async ({
     page,
     api,
   }) => {
@@ -1712,6 +1721,21 @@ test.describe("with motion", () => {
       }).toPass()
       await expect(pinned.getByText(count, { exact: true })).toBeVisible()
     }
+
+    // The last change can't reach the header, so a shorter window could leave it below.
+    await page.setViewportSize({ width: 1600, height: 1440 })
+    for (const at of [3, 4, 5]) {
+      await main.getByRole("button", { name: "Next change" }).click()
+      await expect(
+        main.getByText(`Change ${String(at)} of 5`, { exact: true }),
+      ).toBeVisible()
+    }
+    const last = main.getByRole("article", {
+      name: "Share data from wearable devices",
+    })
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 1540, height: 540 })
+    await expect(last).toBeInViewport({ ratio: 1 })
   })
 })
 

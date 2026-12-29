@@ -22,6 +22,7 @@ import {
 } from "./record.ts"
 import { reportText, save, seal } from "./report.ts"
 import { carryOut, order, outdated, pinsOf, queue, sitInBox } from "./run.ts"
+import { judgeRun } from "./semantic.ts"
 import { verifyT3 } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
 import { hash, repository, resolve } from "./workspace.ts"
@@ -31,9 +32,12 @@ pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--onl
                     [--trials <n>] [--parallel <n>] [--seed <n>] [--claim] [--yes]
 pnpm agent:eval run --resume <run> [--yes]
 pnpm agent:eval coverage [<run>]
+pnpm agent:eval judge <development-run> --model <name> [--max-calls <count> --yes]
 pnpm agent:eval report <run> [--failures] [--save <slug>]`
 
+const judging = process.argv[2] === "judge"
 const { values, positionals } = parseArgs({
+  args: judging ? [] : process.argv.slice(2),
   allowPositionals: true,
   options: {
     box: { type: "boolean" },
@@ -271,6 +275,7 @@ async function showCoverage() {
 }
 
 const commands = { check, run, report, coverage: showCoverage }
-if (Object.hasOwn(commands, command))
+if (judging) console.log(await judgeRun(process.argv.slice(3), ask))
+else if (Object.hasOwn(commands, command))
   await commands[command as keyof typeof commands]()
 else misused()

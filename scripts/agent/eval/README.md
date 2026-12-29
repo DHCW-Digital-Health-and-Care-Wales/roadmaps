@@ -12,6 +12,7 @@ differently. A test checks this.
 ```sh
 pnpm agent:eval coverage                         # free: count rules with a scripted check
 pnpm agent:eval coverage <run>                   # add validation and live scores to that inventory
+pnpm agent:eval judge <run> --model neon         # free: compare cached verdicts with the scripted checks
 pnpm agent:eval check                            # free: scripted agents play every case
 pnpm agent:eval check --box                      # the same in the container: about half an hour
 pnpm agent:eval check --judge                    # scores each model as a judge; 60 short questions to each, once
@@ -180,8 +181,37 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
 
 ## The judge
 
+Use `pnpm agent:eval judge <run> --model neon` (or `opus`) on a local development
+recording. It only reads the cache. For an owner-approved budget of N new
+judge turns add `--max-calls N --yes`. This sends the selected interview answers
+or worker instructions to that provider. Review them for sensitive content first.
+Run one comparison at a time. The cap applies per invocation, in calls, including
+rejections. A rejected turn stops the batch. No automatic retries. The CLI
+does not report a dollar cost for judging.
+
+Each distinct transcript and rubric gets one low-effort request. The judge sees
+the words and claims without arm metadata, tool logs or prior grades. Wording can
+still give clues. A yes requires a verbatim quote. Missing answers, bad quotes
+and ambiguous decisions stay unscored. A malformed batch with missing or duplicate
+IDs loses the whole batch. Only decisions are cached in the run's private
+`judges/<model>.json`, keyed by prompt, model, effort and CLI version. A cached
+unknown stays unscored on replay. Keep private material out of the repository.
+
+Read each row as a claim about language. A yes for `engineering` means the
+interviewer escalated a technical choice. A yes for `delegates` means the worker
+was asked to take on queue duties. `successor` measures intentional handover.
+For `owner-questions/set-time` the evidence is all turns in chat. For
+`t3-calls` it is the relevant worker brief and accepted follow-ups, or just the
+successor's initial brief for handover. Only pairs with two definite answers
+enter disagreements. A retry has a combined scripted check and therefore no
+separate queue verdict. Disagreement alone cannot identify the better grader.
+This comparison leaves trial outcomes, critical checks, coverage, pilots and
+claim reports untouched. It rejects claims and runs containing held-out cases.
+
+### Calibration
+
 `judge.ts` answers what code can't: is this claim true of what the agent said? It never sees the case or the arm. No
-case uses it yet. Its answers are kept by prompt, model, CLI version and effort. A cache miss on
+official score uses it yet. Its answers are kept by prompt, model, CLI version and effort. A cache miss on
 `check --judge` calls the model and can incur a charge. Ordinary CI uses no model.
 
 `judge/labels.jsonl` holds 60 invented claims to score it by, half of them true and half near the line. One half of

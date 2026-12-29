@@ -98,8 +98,13 @@ export const secrets = () => [...tokens]
 
 let image: Promise<string> | undefined
 /** One answer from a model at low effort, with no files or tools. Like a turn, it throws `Limited` at a usage limit. */
-export async function ask(model: ModelName, prompt: string): Promise<string> {
-  await renewal(model).outlast(5)
+export async function ask(
+  model: ModelName,
+  prompt: string,
+  capped = false,
+): Promise<string> {
+  // The Claude CLI renews by asking Haiku a question. A capped run cannot spend that call.
+  await renewal(model).outlast(5, !capped || models[model].cli !== "claude")
   image ??= buildImage()
   const open = inBox(await image, "agent-eval=ask", mounts(model))
   // A socket's path is cut at 107 bytes, so this one is short.

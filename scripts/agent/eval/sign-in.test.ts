@@ -133,3 +133,14 @@ it("accepts a successful last attempt after expiry", async () => {
   await new Renewal(cli).outlast(25)
   expect(calls()).toHaveLength(3)
 })
+
+it.each([-1, 1, 6])(
+  "respects the ban on paid renewal with %i minutes left",
+  async (minutes) => {
+    lasting(minutes)
+    const attempt = new Renewal(signIn(renews())).outlast(5, false)
+    if (minutes < 5) await expect(attempt).rejects.toThrow(/another model call/)
+    else await attempt
+    expect(calls()).toEqual([])
+  },
+)

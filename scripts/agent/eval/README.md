@@ -186,7 +186,8 @@ recording. It only reads the cache. For an owner-approved budget of N new
 judge turns add `--max-calls N --yes`. This sends the selected interview answers
 or worker instructions to that provider. Review them for sensitive content first.
 Run one comparison at a time. The cap applies per invocation, in calls, including
-rejections. A rejected turn stops the batch. No automatic retries. The CLI
+rejections. A rejected turn stops the batch. Renew the Opus sign-in first if it
+has less than five minutes left. The judge skips paid renewal. The CLI
 does not report a dollar cost for judging.
 
 Each distinct transcript and rubric gets one low-effort request. The judge sees

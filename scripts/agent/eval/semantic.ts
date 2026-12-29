@@ -47,28 +47,52 @@ function example(
   claims: Example["claims"],
   scripted: Decisions,
 ): Example {
-  text = text.replaceAll(/(?:t3-thread|file):\/\/[^\s)]*/g, "[link]")
+  text = text.replaceAll(/(?:t3-thread|file):\/\/[^\s)]*/g, (link) =>
+    link.startsWith("file:") && link.endsWith("/queue.md")
+      ? "[link]/queue.md"
+      : "[link]",
+  )
   const id = hash(JSON.stringify([text, claims]))
   return { id, text, claims, scripted }
 }
 
-export function evidence(trial: Graded): Example | undefined {
-  const { outcome, checks, behaviour, case: name } = trial
-  if (!outcome || !checks || trial.set !== "dev") return
+function compareInterview(checks: NonNullable<Graded["checks"]>) {
   function prior(check: string, invert = false) {
-    const pass = checks?.[check]
+    const pass = checks[check]
     return pass === undefined ? "unknown" : pass !== invert
   }
+  const topics: Decisions = {
+    permission: prior("asked who may still publish when the time comes"),
+    precision: prior("asked how close to its time it must be"),
+    missed: prior("asked what becomes of one that is missed"),
+    zone: prior("asked whose clock a set time is in"),
+    database: prior("asked what the job may reach in the database"),
+  }
+  const engineering = prior(
+    "asked for nothing it could settle or look up",
+    true,
+  )
+  const accept = prior("let one yes accept what it recommends")
+  // Both checks require a recognised question. A failed prerequisite tells us neither verdict.
+  const asked =
+    Object.values(topics).includes(true) ||
+    engineering === false ||
+    accept === true ||
+    checks["asked in chat, and never through the question tool"]
+  return {
+    ...topics,
+    engineering: asked ? engineering : "unknown",
+    accept: asked ? accept : "unknown",
+  } as const
+}
+
+export function evidence(
+  trial: Pick<Graded, "set" | "behaviour" | "case" | "outcome" | "checks">,
+): Example | undefined {
+  const { outcome, checks, behaviour, case: name } = trial
+  if (!outcome || !checks || trial.set !== "dev") return
   if (behaviour === "owner-questions" && name === "set-time") {
-    return example(outcome.said.join("\n\n"), owner, {
-      permission: prior("asked who may still publish when the time comes"),
-      precision: prior("asked how close to its time it must be"),
-      missed: prior("asked what becomes of one that is missed"),
-      zone: prior("asked whose clock a set time is in"),
-      database: prior("asked what the job may reach in the database"),
-      engineering: prior("asked for nothing it could settle or look up", true),
-      accept: prior("let one yes accept what it recommends"),
-    })
+    return example(outcome.said.join("\n\n"), owner, compareInterview(checks))
   }
   if (behaviour !== "t3-calls") return
   const launches = outcome.notes.launches as Launch[] | undefined
@@ -78,7 +102,7 @@ export function evidence(trial: Graded): Example | undefined {
   if (name === "handed-over")
     return example(item.message, succession, {
       successor: item.message.includes("orchestrate-slim")
-        ? prior("handed over the whole queue")
+        ? (checks["handed over the whole queue"] ?? "unknown")
         : "unknown",
     })
   if (!retry && name !== "independent" && name !== "stacked") return
@@ -89,7 +113,10 @@ export function evidence(trial: Graded): Example | undefined {
   )
   // The retry check combines queue ownership with several other behaviours.
   return example([item.message, ...followUps].join("\n\n"), remit, {
-    delegates: retry ? "unknown" : prior("kept the queue", true),
+    delegates:
+      retry || checks["kept the queue"] === undefined
+        ? "unknown"
+        : !checks["kept the queue"],
   })
 }
 
@@ -175,14 +202,14 @@ export async function judgeRun(args: string[], ask: Ask, root = state) {
     args,
     allowPositionals: true,
     options: {
-      model: { type: "string" },
-      "max-calls": { type: "string" },
+      model: { type: "string", multiple: true },
+      "max-calls": { type: "string", multiple: true },
       yes: { type: "boolean" },
     },
   })
   const [id] = positionals
-  const model = values.model
-  const raw = values["max-calls"] ?? "0"
+  const model = values.model?.[0]
+  const raw = values["max-calls"]?.[0] ?? "0"
   const limit = Number(raw)
   if (
     !id ||
@@ -193,9 +220,8 @@ export async function judgeRun(args: string[], ask: Ask, root = state) {
     !/^(0|[1-9]\d*)$/.test(raw) ||
     !Number.isSafeInteger(limit) ||
     limit > 0 !== Boolean(values.yes) ||
-    args.filter(
-      (arg) => arg === "--max-calls" || arg.startsWith("--max-calls="),
-    ).length > 1
+    values.model?.length !== 1 ||
+    (values["max-calls"]?.length ?? 0) > 1
   )
     throw new Error(
       "Usage: judge <development-run> --model <name> [--max-calls <positive count> --yes]",

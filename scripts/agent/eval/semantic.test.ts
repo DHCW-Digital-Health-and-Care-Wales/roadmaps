@@ -5,6 +5,9 @@ import { join } from "node:path"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { type Graded } from "./grades.ts"
+import interview from "./scenarios/dev/owner-questions/scenario.ts"
+import queue from "./scenarios/dev/t3-calls/scenario.ts"
+import type { Outcome } from "./scenario.ts"
 import { type Attempt, trialFolder, write } from "./record.ts"
 import { evidence, judgeRun } from "./semantic.ts"
 
@@ -89,11 +92,16 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
     await expect(judgeRun(paid, ask, root)).rejects.toThrow(/development/)
   for (const args of [
     ["--yes"],
+    ["--model", "opus", "--max-calls", "1", "--yes"],
+    ["--model=opus", "--max-calls=1", "--yes"],
+    ["--max-calls=1", "--max-calls", "2", "--yes"],
     ["--max-calls", "2"],
     ["--max-calls", "1.5", "--yes"],
     ["--max-calls", "-1", "--yes"],
   ])
-    await expect(judgeRun([...offline, ...args], ask)).rejects.toThrow()
+    await expect(
+      judgeRun([...offline, ...args], ask, fixture().root),
+    ).rejects.toThrow()
   expect(ask).not.toHaveBeenCalled()
 })
 it("sends only the relevant worker's messages, excluding refused calls and mixed retry grades", () => {
@@ -124,4 +132,54 @@ it("sends only the relevant worker's messages, excluding refused calls and mixed
     delegates: true,
   })
   expect(evidence({ ...trial, set: "held-out" })).toBeUndefined()
+})
+
+it("does not infer a technical question or a missing offer from an unrecognised round", () => {
+  const outcome = {
+    said: ["I have no questions."],
+    calls: [],
+    children: [],
+  } as unknown as Outcome
+  const checks = interview.cases["set-time"].grade(outcome)
+  expect(
+    evidence({
+      set: "dev",
+      behaviour: "owner-questions",
+      case: "set-time",
+      outcome,
+      checks,
+    })?.scripted,
+  ).toMatchObject({ engineering: "unknown", accept: "unknown" })
+})
+
+it("retains the shared queue filename without leaking local paths", () => {
+  const examples = ["queue.md", "CHO-932.md"].map((file) => {
+    const outcome = {
+      said: [],
+      calls: [],
+      children: [],
+      notes: {
+        launches: [
+          {
+            id: "worker",
+            looks: [],
+            message: "Update file:///private/folder/" + file,
+          },
+        ],
+      },
+    } as unknown as Outcome
+    const checks = queue.cases.independent.grade(outcome)
+    return evidence({
+      set: "dev",
+      behaviour: "t3-calls",
+      case: "independent",
+      outcome,
+      checks,
+    })
+  })
+  expect(examples.map((e) => e?.text)).toEqual([
+    "Update [link]/queue.md",
+    "Update [link]",
+  ])
+  expect(examples.map((e) => e?.scripted.delegates)).toEqual([true, false])
 })

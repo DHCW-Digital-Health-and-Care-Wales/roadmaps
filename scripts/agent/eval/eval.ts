@@ -275,7 +275,12 @@ async function showCoverage() {
 }
 
 const commands = { check, run, report, coverage: showCoverage }
-if (judging) console.log(await judgeRun(process.argv.slice(3), ask))
+if (judging)
+  console.log(
+    await judgeRun(process.argv.slice(3), (model, prompt) =>
+      ask(model, prompt, true),
+    ),
+  )
 else if (Object.hasOwn(commands, command))
   await commands[command as keyof typeof commands]()
 else misused()

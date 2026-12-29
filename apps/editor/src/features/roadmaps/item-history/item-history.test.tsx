@@ -417,6 +417,38 @@ describe("Item history on a saved version (STY-282)", () => {
     expect(panel.queryByRole("list")).toBeNull()
   })
 
+  it("announces no older saves once reading them again is refused (S5)", async () => {
+    const user = userEvent.setup()
+    let answer: "loads" | "fails" | "is refused" = "loads"
+    const { queryClient } = await openVersion({
+      history: (_itemId, options) =>
+        answer === "fails"
+          ? Promise.reject(new AppError("unknown", { retryable: true }))
+          : Promise.resolve(
+              answer === "is refused"
+                ? { status: "not-found" }
+                : options?.beforeRevision === undefined
+                  ? page([retitled(VIEWING)], 7)
+                  : page([retitled(6)]),
+            ),
+    })
+    const panel = await openHistory(user)
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByText("Loaded 1 older version."),
+    ).toBeInTheDocument()
+
+    answer = "fails"
+    await act(() => queryClient.refetchQueries())
+    const retry = await panel.findByRole("button", { name: "Retry" })
+    answer = "is refused"
+    await user.click(retry)
+    expect(
+      await panel.findByText("This history isn't available."),
+    ).toBeInTheDocument()
+    expect(panel.queryByText("Loaded 1 older version.")).toBeNull()
+  })
+
   it("announces no older saves once a page of them is refused (S5)", async () => {
     const user = userEvent.setup()
     await openVersion({

@@ -124,7 +124,9 @@ Nothing the editor or the public site writes has changed.
   added above it. It says "No change to this item."
 - **Loading older saves leaves the page still and moves focus to the first date added**, which
   takes the button's place on the screen. The new saves push the button itself out of view, so
-  focus kept on it would be lost to a keyboard user. A failed page puts focus on **Retry**.
+  focus kept on it would be lost to a keyboard user. A failed page puts focus on **Retry**, or
+  on the notice where there is nothing to press. A reader who scrolls away while it loads
+  isn't pulled back.
 - **Each opening reads the history afresh**, and nothing of it is kept once the panel closes.
   The page behind isn't read again, so the panel works out which version is the latest draft,
   or the published one, from every version it lists.
@@ -135,7 +137,7 @@ Nothing the editor or the public site writes has changed.
   the body to scroll it from.
 - **The messages say "this history"**, so they serve the product details' history too.
 
-- [experiment:timely-startup-checks] 2026-12-29 STY-282/five-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | all five read together at just over three minutes, after screenshots were retaken in between | none, every worker was running | STY-282 Delivery
+- [experiment:timely-startup-checks] 2026-12-29 STY-282/eight-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's five read together at just over three minutes, after screenshots were retaken in between, and the three later ones each at about three, one having reported by then | none, every other worker was running | STY-282 Delivery
 
 ### Contract for dependents
 
@@ -177,6 +179,6 @@ For `STY-289`, and the cards in `STY-280` and `STY-290`. Paths are under
 | S2 | `page` (`says who, when, why and what of each save`, `opens the version a date names`); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listItemHistory`); `viewing-roadmap-snapshots.spec.ts` (against the real API) |
 | S3 | `history-entries.test.ts`; `page` |
 | S4 | `page` (`loads older saves at the end, focus going to the first of them`); `accessibility` (the panel's scroll position, and that focus stays in view as a page loads or fails, or finds the reader on **Done**) |
-| S5 | `page` (failed, expired and refused reads, and a change of person) |
+| S5 | `page` (failed, expired and refused reads, and a change of person); `accessibility` (focus on what a failed page offers) |
 | S6 | `page` (`reads in Welsh, marking the English it shows`); `accessibility` (320 px in Welsh by keyboard, larger text, and axe in both themes) |
 | S7 | `page` (`is at the end of a compact row`, on a desktop and a phone); `accessibility` |

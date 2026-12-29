@@ -1729,6 +1729,45 @@ test("on a 320px screen in Welsh, focus stays in view as saves load, fail, then 
   expect(await panel.evaluate(({ scrollTop }) => scrollTop)).toBe(0)
 })
 
+test("on a phone, focus goes to why older saves can't load, and to the way to sign in again (STY-282 S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(12)
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  let status = 400
+  await page.route("**/items/*/history?*beforeRevision=*", (route) =>
+    route.fulfill({ status, json: {} }),
+  )
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const history = page
+    .getByRole("main")
+    .getByRole("button", { name: "History of Book GP appointments" })
+  await history.click()
+  const panel = page.getByRole("dialog", { name: "Item history" })
+  const older = panel.getByRole("button", { name: "Load older versions" })
+  const focused = panel.locator(":focus")
+
+  // Nothing to press.
+  await older.press("Enter")
+  await expect(focused).toContainText("Couldn't load older versions")
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Escape")
+  await expect(history).toBeFocused()
+
+  status = 401
+  await history.click()
+  await older.press("Enter")
+  await expect(panel.getByRole("link", { name: "Sign in again" })).toBeFocused()
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await expectNoAxeViolations(page, "light")
+})
+
 test("an item's one save, with no link to reach, is scrolled by keyboard in larger text (STY-282 S6)", async ({
   page,
   api,

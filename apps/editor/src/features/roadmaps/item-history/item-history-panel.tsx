@@ -194,7 +194,12 @@ export function ItemHistoryPanel({
                 </SavedVersionEntry>
               ))}
             </ul>
-            <div ref={attachFoot} className="empty:hidden">
+            <div
+              ref={attachFoot}
+              // Takes focus where a failure offers nothing to press.
+              tabIndex={-1}
+              className="empty:hidden focus-visible:focus-ring"
+            >
               {state.olderPageError && problem !== null ? (
                 <RoadmapsErrorState
                   variant="alert"

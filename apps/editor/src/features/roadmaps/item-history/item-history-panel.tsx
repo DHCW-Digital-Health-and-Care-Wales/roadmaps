@@ -71,7 +71,7 @@ export function ItemHistoryPanel({
     page.status === "loaded" ? [page.page] : [],
   )
   const entries =
-    loaded.length > 0
+    loaded.length > 0 && !state.notFound
       ? historyEntries(
           {
             saves: loaded.flatMap(({ saves }) => saves),
@@ -88,11 +88,18 @@ export function ItemHistoryPanel({
   const { announcement, attachFoot, attachFooter, attachDate, loadOlder } =
     useOlderSaves({
       ids: entries.map(({ snapshot }) => snapshot.id),
+      loadingFirst: state.initialLoading,
       loading: query.isFetchingNextPage,
+      headingRef: titleRef,
       onLoad: () => {
         void query.fetchNextPage()
       },
     })
+
+  // Before a successful retry removes its button, and the focus on it.
+  const focusHeading = () => {
+    titleRef.current?.focus()
+  }
 
   const chooseVersion = (event: MouseEvent) => {
     if (!event.defaultPrevented && isPlainClick(event)) onNavigateAway()
@@ -124,6 +131,7 @@ export function ItemHistoryPanel({
             subject="itemHistory"
             error={problem}
             onRetry={() => {
+              focusHeading()
               void query.refetch(JOIN_READ)
             }}
             retrying={query.isFetching}
@@ -140,6 +148,7 @@ export function ItemHistoryPanel({
             subject="itemHistory"
             error={problem}
             onRetry={() => {
+              focusHeading()
               void query.refetch()
             }}
             retrying={query.isFetching}

@@ -176,7 +176,7 @@ For `STY-289`, and the cards in `STY-280` and `STY-290`. Paths are under
 | S1 | `page` (`opens from an item's card and gives focus back to its button`); `accessibility` (the page's scroll position, and a phone's icon) |
 | S2 | `page` (`says who, when, why and what of each save`, `opens the version a date names`); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listItemHistory`); `viewing-roadmap-snapshots.spec.ts` (against the real API) |
 | S3 | `history-entries.test.ts`; `page` |
-| S4 | `page` (`loads older saves at the end, focus going to the first of them`); `accessibility` (the panel's scroll position, and that focus stays in view as a page fails, loads or finds the reader on **Done**) |
+| S4 | `page` (`loads older saves at the end, focus going to the first of them`); `accessibility` (the panel's scroll position, and that focus stays in view as a page loads or fails, or finds the reader on **Done**) |
 | S5 | `page` (failed, expired and refused reads, and a change of person) |
 | S6 | `page` (`reads in Welsh, marking the English it shows`); `accessibility` (320 px in Welsh by keyboard, larger text, and axe in both themes) |
 | S7 | `page` (`is at the end of a compact row`, on a desktop and a phone); `accessibility` |

@@ -1,21 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 /**
  * Loads older saves without moving the reader (STY-282 S4). The scroll stays where it is,
  * and focus goes from the button, which the new saves push out of view, to the first of
- * them, which takes its place. Where the read fails, it goes to **Retry**. On a phone the
+ * them, which takes its place. Where the read fails, it goes to **Retry**, or
+ * the panel's heading if there is none. On a phone the
  * footer scrolls with the list, so focus there is followed down as the list grows. Focus
  * the reader had already scrolled out of view never pulls them back to it.
  */
 export function useOlderSaves({
   ids,
+  loadingFirst,
   loading,
+  headingRef,
   onLoad,
 }: {
   /** The listed versions, in order. */
   ids: readonly string[]
+  /** The first page is being read, so there is no list yet. */
+  loadingFirst: boolean
   loading: boolean
+  headingRef: RefObject<HTMLElement | null>
   onLoad: () => void
 }) {
   const { t } = useTranslation()
@@ -25,10 +37,11 @@ export function useOlderSaves({
   const listedBeforeRef = useRef<ReadonlySet<string> | null>(null)
   const outOfViewRef = useRef<ReadonlySet<Element>>(new Set())
   const [announcement, setAnnouncement] = useState("")
+  const waiting = loadingFirst || loading
 
   // What the reader has scrolled away from, as it stood before the answer moved it.
   useEffect(() => {
-    if (!loading || typeof IntersectionObserver === "undefined") return
+    if (!waiting || typeof IntersectionObserver === "undefined") return
     const outOfView = new Set<Element>()
     outOfViewRef.current = outOfView
     const observer = new IntersectionObserver((entries) => {
@@ -43,7 +56,17 @@ export function useOlderSaves({
     return () => {
       observer.disconnect()
     }
-  }, [loading])
+  }, [waiting])
+
+  // A list that grows, its first page included, pushes a phone's footer down.
+  useLayoutEffect(() => {
+    const { activeElement } = document
+    const footer = footerRef.current
+    if (waiting || !activeElement || !footer?.contains(activeElement)) return
+    if (!outOfViewRef.current.has(footer)) {
+      activeElement.scrollIntoView({ block: "nearest" })
+    }
+  }, [waiting])
 
   // Before the paint, and before the dialog takes back the focus a removed button had.
   useLayoutEffect(() => {
@@ -54,31 +77,23 @@ export function useOlderSaves({
     const firstAdded = added[0]
     const { activeElement } = document
     const foot = footRef.current
-    const footer = footerRef.current
-    const follow = (target: Element, from: Element) => {
-      if (!outOfViewRef.current.has(from)) {
-        target.scrollIntoView({ block: "nearest" })
-      }
-    }
-    if (
-      foot &&
-      (activeElement === document.body || foot.contains(activeElement))
-    ) {
+    if (activeElement === document.body || foot?.contains(activeElement)) {
       const date =
         firstAdded === undefined ? undefined : datesRef.current.get(firstAdded)
-      const target = date ?? foot.querySelector("button")
+      const target = date ?? foot?.querySelector("button") ?? headingRef.current
       target?.focus({ preventScroll: true })
-      // The whole failure, not only its button.
-      follow(date ?? foot, foot)
-    } else if (activeElement && footer?.contains(activeElement)) {
-      follow(activeElement, footer)
+      if (foot && !outOfViewRef.current.has(foot)) {
+        // The whole failure, not only its button.
+        const shown = date ?? foot
+        shown.scrollIntoView({ block: "nearest" })
+      }
     }
     setAnnouncement(
       firstAdded === undefined
         ? ""
         : t("roadmaps.snapshots.history.loadedOlder", { count: added.length }),
     )
-  }, [ids, loading, t])
+  }, [ids, loading, headingRef, t])
 
   return {
     announcement: loading

@@ -1655,7 +1655,7 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
   await expect(row).toHaveAttribute("aria-expanded", "true")
 })
 
-test("on a 320px screen in Welsh, focus stays in view as older saves fail, then load, unless scrolled away from (STY-282 S4, S5)", async ({
+test("on a 320px screen in Welsh, focus stays in view as saves load, fail, then load, unless scrolled away from (STY-282 S4, S5)", async ({
   page,
   api,
 }) => {
@@ -1666,7 +1666,7 @@ test("on a 320px screen in Welsh, focus stays in view as older saves fail, then 
   await useTheme(page, "light")
   await page.setViewportSize({ width: 320, height: 640 })
   const held: Route[] = []
-  await page.route("**/items/*/history?*beforeRevision=*", (route) => {
+  await page.route("**/items/*/history*", (route) => {
     held.push(route)
   })
   const answer = async (how: (route: Route) => Promise<void>) => {
@@ -1687,6 +1687,16 @@ test("on a 320px screen in Welsh, focus stays in view as older saves fail, then 
   const dates = panel
     .getByRole("list", { name: "Fersiynau a gadwyd" })
     .locator("strong, a")
+
+  // Already on the footer, which the first saves push down.
+  await expect(
+    panel.getByRole("heading", { name: "Hanes yr eitem" }),
+  ).toBeFocused()
+  await done.focus()
+  await answer((route) => route.fallback())
+  await expect(older).toBeAttached()
+  await expect(done).toBeFocused()
+  await expect(done).toBeInViewport({ ratio: 1 })
 
   await older.press("Enter")
   // It is tried twice more before it fails.

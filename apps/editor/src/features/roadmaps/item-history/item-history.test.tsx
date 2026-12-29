@@ -327,6 +327,7 @@ describe("Item history on a saved version (STY-282)", () => {
     failing = false
     await user.click(panel.getByRole("button", { name: "Retry" }))
     const older = await loadOlder(panel)
+    expect(panel.getByRole("heading", { name: "Item history" })).toHaveFocus()
     failing = true
     await user.click(older)
 
@@ -414,6 +415,31 @@ describe("Item history on a saved version (STY-282)", () => {
       await panel.findByText("This history isn't available."),
     ).toBeInTheDocument()
     expect(panel.queryByRole("list")).toBeNull()
+  })
+
+  it("announces no older saves once a page of them is refused (S5)", async () => {
+    const user = userEvent.setup()
+    await openVersion({
+      history: (_itemId, options) =>
+        Promise.resolve(
+          options?.beforeRevision === undefined
+            ? page([retitled(10)], 10)
+            : options.beforeRevision === 10
+              ? page([retitled(9)], 9)
+              : { status: "not-found" },
+        ),
+    })
+    const panel = await openHistory(user)
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByText("Loaded 1 older version."),
+    ).toBeInTheDocument()
+    await user.click(await loadOlder(panel))
+    expect(
+      await panel.findByText("This history isn't available."),
+    ).toBeInTheDocument()
+    expect(panel.queryByText("Loaded 1 older version.")).toBeNull()
+    expect(panel.getByRole("heading", { name: "Item history" })).toHaveFocus()
   })
 
   it("reads in Welsh, marking the English it shows (S6)", async () => {

@@ -1,9 +1,9 @@
 # STY-282: See who changed an item, when and why
 
-- **Status**: Proposed — the design and its details are agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: [EPC-032-comparing-versions-and-item-history](../../EPC-032-comparing-versions-and-item-history/README.md)
 - **Depends on**: STY-278 (hard), STY-281 (hard), STY-287 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §History
 - **Delivered**: _(PR link in merge history)_
@@ -112,3 +112,73 @@ still named for a screen reader with its item
 
 - **History** on the shared draft's own page (epic, _Out of scope_).
 - When a version was public, and publishing notes: STY-284.
+
+## Delivery
+
+Nothing the editor or the public site writes has changed.
+
+### Observations
+
+- **The page's own version waits for the saves around it.** Where it left the item alone it
+  joins the list only once an older save is loaded, or no more are left, so no save is ever
+  added above it. It says "No change to this item."
+- **Loading older saves leaves the page still and moves focus to the first date added**, which
+  takes the button's place on the screen. The new saves push the button itself out of view, so
+  focus kept on it would be lost to a keyboard user. A failed page puts focus on **Retry**, or
+  on the notice where there is nothing to press. A reader who scrolls away while it loads
+  isn't pulled back.
+- **Each opening reads the history afresh**, and nothing of it is kept once the panel closes.
+  The page behind isn't read again, so the panel works out which version is the latest draft,
+  or the published one, from every version it lists.
+- **The save that added an item shows each text once**, in the reader's language where it has
+  it, as a comparison shows an added item. An edit shows both languages.
+- **The panel's body is a stop for the keyboard while it scrolls** (`DialogTextBody`). An item's
+  only save can be the version behind the panel, whose date is no link, leaving nothing else in
+  the body to scroll it from.
+- **The messages say "this history"**, so they serve the product details' history too.
+
+- [experiment:timely-startup-checks] 2026-12-29 STY-282/eight-launches counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's five read together at just over three minutes, after screenshots were retaken in between, and the three later ones each at about three, one having reported by then | none, every other worker was running | STY-282 Delivery
+
+### Contract for dependents
+
+For `STY-289`, and the cards in `STY-280` and `STY-290`. Paths are under
+`apps/editor/src/features/roadmaps/`, and the panel is in `item-history/`.
+
+- **To add History to a card**: call `useItemHistoryPanel()` once on the page, give each card an
+  `ItemHistoryButton` with its `open`, and render `ItemHistoryPanel` while `item` is set, as
+  `LoadedSnapshotView` does. The item is only an `id` and a `title`, so a removed one works.
+  The page must unmount when the person signed in changes, as a saved version's does, or the
+  heading would keep the last person's item.
+  `RoadmapItemCard` takes the button as its `corner`.
+- **To mark other versions**: `historyEntries` takes the one version the panel is `viewing`, puts
+  it in its place and says which entry it is (`isViewing`). The panel marks that one **Viewing**
+  and gives its date no link. A comparison needs both to take two versions and say which is
+  which. `kindBeside` already weighs any number of versions, and `SavedVersionEntry` shows
+  whatever `mark` it is given.
+- **For the product details**: `useOlderSaves`, `HistoryLoading`, `HistoryUnavailable`,
+  `LoadOlderButton` and `historyReadState` know nothing of items. `historyEntries`,
+  `useItemHistory` and `ItemChangeDetails` are typed for an item's changes.
+  `editedItemFields` (`apps/editor/src/domain/roadmap/compared-fields.ts`) turns the API's
+  texts, tags and organisations into marked fields, and
+  `apps/editor/src/infrastructure/roadmaps-api/to-item-save.ts` maps a save.
+- **Keys**: `snapshotKeysFor().itemHistory` sits under the roadmap's lists, so **Refresh** and a
+  save make it stale. Give the product details' a key there too.
+- **In a test**, `FakeApi` serves the history of any NHS Wales App item its shared draft holds.
+  Every card's button is named "History of" its item, so look for the page's own with
+  `exact: true`.
+
+### Scenario evidence
+
+`page` is `apps/editor/src/features/roadmaps/item-history/item-history.test.tsx`, and
+`accessibility` is `apps/editor/tests/e2e/api/accessibility.spec.ts`.
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `page` (`opens from an item's card and gives focus back to its button`); `accessibility` (the page's scroll position, and a phone's icon) |
+| S2 | `page` (`says who, when, why and what of each save`, `opens the version a date names`); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listItemHistory`); `viewing-roadmap-snapshots.spec.ts` (against the real API) |
+| S3 | `history-entries.test.ts`; `page` |
+| S4 | `page` (`loads older saves at the end, focus going to the first of them`); `accessibility` (the panel's scroll position, and that focus stays in view as a page loads or fails, or finds the reader on **Done**) |
+| S5 | `page` (failed, expired and refused reads, and a change of person); `accessibility` (focus on what a failed page offers) |
+| S6 | `page` (`reads in Welsh, marking the English it shows`); `accessibility` (320 px in Welsh by keyboard, larger text, and axe in both themes) |
+| S7 | `page` (`is at the end of a compact row`, on a desktop and a phone); `accessibility` |

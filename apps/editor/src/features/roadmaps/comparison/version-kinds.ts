@@ -53,22 +53,24 @@ export function versionUnread(
 }
 
 /**
- * Which `version` is, beside the `other` it is compared with. The two are read apart, so
- * both can say they are the published one, or the latest draft. The one published last is
+ * Which `version` is, beside the `others` it is shown with. They may be read apart, so more
+ * than one can say it is the published one, or the latest draft. The one published last is
  * the published one, and no version is the latest draft once a newer one is saved.
  */
 export function kindBeside(
   version: KnownVersion,
-  other: KnownVersion,
+  ...others: readonly KnownVersion[]
 ): ReturnType<typeof snapshotKind> {
-  if (version.id === other.id) return snapshotKind(version)
-  const publishedSince =
-    other.isPublished && publishedAt(other) > publishedAt(version)
+  const rivals = others.filter(({ id }) => id !== version.id)
+  const publishedSince = rivals.some(
+    (other) => other.isPublished && publishedAt(other) > publishedAt(version),
+  )
   // Of two that say so, one of unknown age is as its roadmap was read, before the other.
-  const savedSince =
+  const savedSince = rivals.some((other) =>
     version.revision === undefined
       ? other.isLatestDraft
-      : other.revision !== undefined && other.revision > version.revision
+      : other.revision !== undefined && other.revision > version.revision,
+  )
   return snapshotKind({
     isPublished: version.isPublished && !publishedSince,
     isLatestDraft: version.isLatestDraft && !savedSince,

@@ -145,6 +145,7 @@ async function renderPage({
     language,
     snapshotsRepositoryFor: () => ({
       getSnapshot,
+      listItemHistory: () => Promise.resolve({ status: "not-found" }),
       listSnapshots: () =>
         Promise.resolve({
           status: "loaded",

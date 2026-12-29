@@ -1,16 +1,18 @@
-import { InfoIcon, LoaderCircleIcon } from "lucide-react"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
 import type { SnapshotTimePrecision } from "../format-snapshot-time"
 import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
 import type { ComparisonLinkTo } from "../navigation/workspace-links"
 import type { HistoryPanelView } from "./history-panel-view"
+import {
+  HistoryLoading,
+  HistoryUnavailable,
+  LoadOlderButton,
+} from "./history-states"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SnapshotHistoryRow } from "./snapshot-history-row"
 
@@ -52,14 +54,9 @@ export function SnapshotHistoryContent({
 
   if (view.notFound) {
     return (
-      <Alert variant="info" role="status">
-        <InfoIcon aria-hidden="true" />
-        <AlertContent>
-          <AlertDescription>
-            {t("roadmaps.snapshots.history.unavailable")}
-          </AlertDescription>
-        </AlertContent>
-      </Alert>
+      <HistoryUnavailable>
+        {t("roadmaps.snapshots.history.unavailable")}
+      </HistoryUnavailable>
     )
   }
 
@@ -80,20 +77,7 @@ export function SnapshotHistoryContent({
 
   if (view.initialLoading) {
     return (
-      <div role="status" className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-body-xs text-muted-foreground">
-          <LoaderCircleIcon
-            aria-hidden="true"
-            className="size-4 shrink-0 animate-spin"
-          />
-          <span>{t("roadmaps.snapshots.history.loading")}</span>
-        </div>
-        <div aria-hidden="true" className="flex flex-col gap-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      </div>
+      <HistoryLoading>{t("roadmaps.snapshots.history.loading")}</HistoryLoading>
     )
   }
 
@@ -161,7 +145,6 @@ function HistoryPaginationFooter({
   readonly snapshots: RoadmapSnapshots
   readonly onLoadOlder: () => void
 }) {
-  const { t } = useTranslation()
   const {
     query: { hasNextPage, isFetchingNextPage },
     connected,
@@ -184,26 +167,11 @@ function HistoryPaginationFooter({
 
   return (
     <div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        disabled={isFetchingNextPage || !connected}
-        focusableWhenDisabled
-        aria-busy={isFetchingNextPage}
-        onClick={onLoadOlder}
-      >
-        {isFetchingNextPage && (
-          <LoaderCircleIcon
-            data-icon="inline-start"
-            aria-hidden="true"
-            className="animate-spin"
-          />
-        )}
-        {isFetchingNextPage
-          ? t("roadmaps.snapshots.history.loadingOlder")
-          : t("roadmaps.snapshots.history.loadOlder")}
-      </Button>
+      <LoadOlderButton
+        loading={isFetchingNextPage}
+        connected={connected}
+        onLoad={onLoadOlder}
+      />
     </div>
   )
 }

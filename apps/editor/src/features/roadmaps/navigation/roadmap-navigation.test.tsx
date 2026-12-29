@@ -252,6 +252,7 @@ describe("the shell's navigation", () => {
       path: `/dhcw/roadmaps/beds/snapshots/${snapId}`,
       snapshotsRepositoryFor: () => ({
         getSnapshot: () => Promise.resolve({ status: "not-found" }),
+        listItemHistory: () => Promise.resolve({ status: "not-found" }),
         listSnapshots: () =>
           Promise.resolve({
             status: "loaded",

@@ -1,3 +1,4 @@
+import type { ItemHistoryPage } from "./item-history"
 import type { Roadmap } from "./roadmap"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 import type {
@@ -42,6 +43,19 @@ export type ListSnapshotsOutcome =
   | { readonly status: "loaded"; readonly page: RoadmapSnapshotsPage }
   | { readonly status: "not-found" }
 
+export interface ListItemHistoryOptions extends RepositoryReadOptions {
+  /** The preceding page's `nextBeforeRevision`. */
+  readonly beforeRevision?: number | undefined
+}
+
+/**
+ * Outcome of listing the saves that changed an item (STY-282). `"not-found"` is an item the
+ * roadmap never held, or a roadmap the person may not see, told apart to nobody.
+ */
+export type ListItemHistoryOutcome =
+  | { readonly status: "loaded"; readonly page: ItemHistoryPage }
+  | { readonly status: "not-found" }
+
 /**
  * API-only domain port for reading saved roadmap snapshots and paginated history
  * (ADR-002, STY-188 D2, D12–D15, D17, STY-229 D1–D2). Google Sheets mode has no
@@ -57,6 +71,12 @@ export interface RoadmapSnapshotsRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     options?: ListSnapshotsOptions,
   ): Promise<ListSnapshotsOutcome>
+  /** Lists the saves that changed one item, `SNAPSHOT_HISTORY_PAGE_SIZE` at a time. */
+  listItemHistory(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    itemId: string,
+    options?: ListItemHistoryOptions,
+  ): Promise<ListItemHistoryOutcome>
 }
 
 /**

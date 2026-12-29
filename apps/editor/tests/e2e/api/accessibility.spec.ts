@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Locator, Page, Route } from "@playwright/test"
 import type {
   ListEntryUsageResponse,
   OrganisationUsageResponse,
@@ -877,7 +877,7 @@ for (const theme of THEMES) {
 
       await page
         .getByRole("main")
-        .getByRole("button", { name: "History" })
+        .getByRole("button", { name: "History", exact: true })
         .click()
       const panel = page.getByRole("dialog", { name: "Version history" })
       await expect(
@@ -900,7 +900,9 @@ for (const theme of THEMES) {
         ndrMain.getByRole("button", { name: "Publish roadmap" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
-      await ndrMain.getByRole("button", { name: "History" }).click()
+      await ndrMain
+        .getByRole("button", { name: "History", exact: true })
+        .click()
       const emptyPanel = page.getByRole("dialog", { name: "Version history" })
       await emptyPanel
         .getByRole("button", { name: "Published versions" })
@@ -911,6 +913,26 @@ for (const theme of THEMES) {
         ),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+    })
+
+    test("an item's history, from its card on a saved version (STY-282)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      api.moreSnapshots(2)
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+      )
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "History of Book GP appointments" })
+        .click()
+      const panel = page.getByRole("dialog", { name: "Item history" })
+      await expect(panel.getByText("No change to this item.")).toBeVisible()
+      await expect(panel.getByText("Added to Next")).toBeVisible()
+      await expectAccessible(page, theme)
     })
 
     test("a roadmap and an item holding what is retired, edited, then a Save refused for a choice since retired, then for a co-lead's, on a desktop and a phone (STY-271)", async ({
@@ -1547,6 +1569,235 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
     main.getByRole("region", { name: "Cymharu fersiynau" }),
   ).toBeFocused()
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row (STY-282 S1, S4, S6, S7)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(22)
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("region", { name: "Fersiwn a gyhoeddwyd" }),
+  ).toBeFocused()
+  const history = main.getByRole("button", {
+    name: "Hanes Trefnu apwyntiadau meddyg teulu",
+  })
+  await history.focus()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(0)
+  expect(await scrollsSideways(page)).toBe(false)
+  await page.keyboard.press("Enter")
+
+  const panel = page.getByRole("dialog", { name: "Hanes yr eitem" })
+  await expect(
+    panel.getByRole("heading", { name: "Hanes yr eitem" }),
+  ).toBeFocused()
+  await expect(panel.getByText("Dim newid i'r eitem hon.")).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
+  await expectNoAxeViolations(page, "light")
+
+  // The sheet scrolls as one, and older saves join its list below what is being read.
+  const scrollTop = () => panel.evaluate((sheet) => sheet.scrollTop)
+  const loadOlder = panel.getByRole("button", { name: "Llwytho fersiynau hŷn" })
+  await loadOlder.focus()
+  const before = await scrollTop()
+  expect(before).toBeGreaterThan(0)
+  await page.keyboard.press("Enter")
+  // The first save added is where the button was, which is now out of view.
+  const dates = panel.getByRole("list", { name: "Fersiynau a gadwyd" })
+  await expect(dates.locator("strong, a").nth(11)).toBeFocused()
+  await expect(panel.locator(":focus")).toBeInViewport({ ratio: 1 })
+  expect(await scrollTop()).toBe(before)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
+
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(history).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+
+  // In Compact, the row it is on stays shut.
+  await page.evaluate(() => {
+    localStorage.setItem("roadmaps.items.view", "compact")
+  })
+  await page.reload()
+  await expect(history).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await history.click()
+  await expect(panel).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(history).toBeFocused()
+  const row = main.getByRole("button", {
+    name: /gweddill Trefnu apwyntiadau meddyg teulu$/,
+  })
+  await expect(row).toHaveAttribute("aria-expanded", "false")
+  // A press on its title, under the row's stretched button, opens it.
+  await main
+    .getByRole("heading", { name: "Trefnu apwyntiadau meddyg teulu" })
+    .click({ force: true })
+  await expect(row).toHaveAttribute("aria-expanded", "true")
+})
+
+test("on a 320px screen in Welsh, focus stays in view as saves load, fail, then load, unless scrolled away from (STY-282 S4, S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(32)
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  const held: Route[] = []
+  await page.route("**/items/*/history*", (route) => {
+    held.push(route)
+  })
+  const answer = async (how: (route: Route) => Promise<void>) => {
+    await expect.poll(() => held.length).toBe(1)
+    const [route] = held.splice(0)
+    if (route) await how(route)
+  }
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Hanes Trefnu apwyntiadau meddyg teulu" })
+    .click()
+  const panel = page.getByRole("dialog", { name: "Hanes yr eitem" })
+  const older = panel.getByRole("button", { name: "Llwytho fersiynau hŷn" })
+  const done = panel.getByRole("button", { name: "Wedi gorffen" })
+  const dates = panel
+    .getByRole("list", { name: "Fersiynau a gadwyd" })
+    .locator("strong, a")
+
+  // Already on the footer, which the first saves push down.
+  await expect(
+    panel.getByRole("heading", { name: "Hanes yr eitem" }),
+  ).toBeFocused()
+  await done.focus()
+  await answer((route) => route.fallback())
+  await expect(older).toBeAttached()
+  await expect(done).toBeFocused()
+  await expect(done).toBeInViewport({ ratio: 1 })
+
+  await older.press("Enter")
+  // It is tried twice more before it fails.
+  for (let tries = 0; tries < 3; tries++) {
+    await answer((route) => route.abort())
+  }
+  const retry = panel.getByRole("button", { name: "Ceisio eto" })
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeInViewport({ ratio: 1 })
+
+  // Moved on to the footer, which the saves push down.
+  await retry.press("Enter")
+  await page.keyboard.press("Tab")
+  await expect(done).toBeFocused()
+  const listed = await dates.count()
+  await answer((route) => route.fallback())
+  await expect(dates.nth(listed)).toBeAttached()
+  await expect(done).toBeFocused()
+  await expect(done).toBeInViewport({ ratio: 1 })
+
+  // Scrolled back up to read, while focus waits on the button.
+  await older.press("Enter")
+  await expect.poll(() => held.length).toBe(1)
+  await panel.evaluate((sheet) => {
+    sheet.scrollTop = 0
+  })
+  await expect(dates.first()).toBeInViewport()
+  await answer((route) => route.fallback())
+  await expect(dates.nth(listed + 10)).toBeFocused()
+  expect(await panel.evaluate(({ scrollTop }) => scrollTop)).toBe(0)
+})
+
+test("on a phone, focus goes to why older saves can't load, and to the way to sign in again (STY-282 S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(12)
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 320, height: 640 })
+  let status = 400
+  await page.route("**/items/*/history?*beforeRevision=*", (route) =>
+    route.fulfill({ status, json: {} }),
+  )
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+  const history = page
+    .getByRole("main")
+    .getByRole("button", { name: "History of Book GP appointments" })
+  await history.click()
+  const panel = page.getByRole("dialog", { name: "Item history" })
+  const older = panel.getByRole("button", { name: "Load older versions" })
+  const focused = panel.locator(":focus")
+
+  // Nothing to press.
+  await older.press("Enter")
+  await expect(focused).toContainText("Couldn't load older versions")
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Escape")
+  await expect(history).toBeFocused()
+
+  status = 401
+  await history.click()
+  await older.press("Enter")
+  await expect(panel.getByRole("link", { name: "Sign in again" })).toBeFocused()
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await expectNoAxeViolations(page, "light")
+})
+
+test("an item's one save, with no link to reach, is scrolled by keyboard in larger text (STY-282 S6)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 800, height: 500 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
+  )
+  await page.addStyleTag({ content: "html { font-size: 200% }" })
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "History of Share data from wearable" })
+    .click()
+  const panel = page.getByRole("dialog", { name: "Item history" })
+  await expect(panel.getByText("Added to Later")).toBeAttached()
+  await expect(
+    panel.getByRole("heading", { name: "Item history" }),
+  ).toBeFocused()
+
+  const body = panel.getByRole("region", { name: "Item history" }).last()
+  await body.press("ArrowDown")
+  await expect(body).toBeFocused()
+  expect(await indicatorOf(body, await focusColours(page))).toBe("ring")
+  await expect
+    .poll(() => body.evaluate(({ scrollTop }) => scrollTop))
+    .toBeGreaterThan(0)
+  await expectNoAxeViolations(page, "light")
 })
 
 test("on a phone in Welsh, the organisation's tags fit, narrow and are added by keyboard (STY-253 S2)", async ({

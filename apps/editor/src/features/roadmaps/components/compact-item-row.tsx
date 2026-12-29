@@ -35,8 +35,9 @@ export interface CompactItemRowProps {
   /** Its pending tag, "Changed" or "New", if it has one. */
   tag?: ReactNode
   /**
-   * Move and Edit, at the row's end: in words on a desktop's line (`wide`), as icons on
-   * a phone's (D12). None for a member who may not change the roadmap (STY-139 S2).
+   * The controls at the row's end, in words on a desktop's line (`wide`), as icons on a
+   * phone's (D12): Move and Edit on the shared draft, none for a member who may not
+   * change it (STY-139 S2), and **History** on a saved version, for everyone (STY-282 S7).
    */
   actions?: ((wide: boolean) => ReactNode) | undefined
   /**
@@ -70,7 +71,7 @@ export interface CompactItemRowProps {
 
 /**
  * A roadmap item as a row of the compact view (STY-067): a chevron that opens the row
- * in place, its title as a heading, then Move and Edit, always at the row's end. From
+ * in place, its title as a heading, then its `actions`, always at the row's end. From
  * a tablet's width one line that never wraps (S4): the title, then the start of its
  * description in the room the title leaves, each cut with an ellipsis, then an
  * unplaced item's flag, cut within a quarter of the line, and the moved mark's label and
@@ -80,7 +81,7 @@ export interface CompactItemRowProps {
  * desktop's line moves as the row opens or closes (STY-075 S4).
  *
  * The chevron is a Collapsible's trigger, stretched across the whole line (STY-069), so
- * a press anywhere on it but Move and Edit opens and closes the row, and the chevron is
+ * a press anywhere on it but its `actions` opens and closes the row, and the chevron is
  * still the one control a keyboard or a screen reader reaches. The text sits under the
  * stretch, so it can't be selected.
  *
@@ -146,7 +147,7 @@ export function CompactItemRow({
             <Button
               variant="ghost"
               size="icon-sm"
-              // The stretch: an overlay across the line, under Move and Edit. The base
+              // The stretch: an overlay across the line, under `actions`. The base
               // button's press nudge would make it the overlay's box, so it is off.
               className="cursor-pointer after:absolute after:inset-0 active:not-aria-[haspopup]:translate-none"
             />

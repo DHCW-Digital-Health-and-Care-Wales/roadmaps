@@ -623,4 +623,110 @@ describe("ApiRoadmapSnapshotsRepository", () => {
       expect(called).toBe(false)
     })
   })
+
+  describe("listItemHistory (STY-282 S2, S4)", () => {
+    const ITEM_UUID = "019b0000-0000-7000-8000-000000002001"
+    const HISTORY = `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/items/${ITEM_UUID}/history`
+    const read = (beforeRevision?: number) =>
+      makeRepository().listItemHistory(
+        { itemsLocation: ROADMAP_UUID },
+        ITEM_UUID,
+        { beforeRevision },
+      )
+    const save = (revision: number) =>
+      createTestSnapshotMetadataResponse({ revision })
+    const item = createTestSnapshotItemResponse({ placement: "next" })
+
+    it("reads ten saves at a time from a cursor, what each changed marked", async () => {
+      let search = ""
+      server.use(
+        http.get(HISTORY, ({ request }) => {
+          search = new URL(request.url).search
+          return HttpResponse.json({
+            saves: [
+              {
+                snapshot: save(8),
+                change: { kind: "removed", item },
+              },
+              {
+                snapshot: save(6),
+                change: {
+                  kind: "edited",
+                  placement: { before: "next", after: "now" },
+                  texts: [
+                    {
+                      field: "title",
+                      language: "en",
+                      hadWelsh: true,
+                      before: "Reminders",
+                      after: "Appointment reminders",
+                    },
+                  ],
+                  tags: { removed: item.tags, added: [] },
+                  organisations: { removed: [], added: item.organisations },
+                },
+              },
+              { snapshot: save(3), change: { kind: "added", item } },
+            ],
+            nextBeforeRevision: 3,
+          })
+        }),
+      )
+
+      const outcome = await read(9)
+
+      expect(search).toBe("?limit=10&beforeRevision=9")
+      if (outcome.status !== "loaded") throw new Error("Expected a page")
+      const { saves, nextBeforeRevision } = outcome.page
+      expect(nextBeforeRevision).toBe(3)
+      expect(saves.map(({ snapshot }) => snapshot)).toEqual([
+        save(8),
+        save(6),
+        save(3),
+      ])
+      const [removed, edited, added] = saves.map(({ change }) => change)
+      expect(removed).toEqual({ kind: "removed", placement: "next" })
+      expect(edited).toMatchObject({
+        kind: "edited",
+        route: { from: "next", to: "now" },
+        fields: [
+          { field: "title", hasWelsh: true, changed: true },
+          {
+            field: "tags",
+            removed: [{ en: "Patients", cy: "Cleifion" }],
+            added: [],
+          },
+          {
+            field: "organisations",
+            removed: [],
+            added: [{ shortName: { en: "All Wales" } }],
+          },
+        ],
+      })
+      expect(added).toMatchObject({ kind: "added", placement: "next" })
+      if (added?.kind !== "added") throw new Error("Expected the added save")
+      expect(added.fields.map(({ field }) => field)).toContain("organisations")
+      expect(added.fields.some(({ changed }) => changed)).toBe(false)
+    })
+
+    it.each([
+      { status: 404, code: "request.not_found" as const },
+      { status: 403, code: "authz.forbidden" as const },
+    ])("answers not-found for $status", async ({ status, code }) => {
+      server.use(http.get(HISTORY, () => errorEnvelope(status, code)))
+      await expect(read()).resolves.toEqual({ status: "not-found" })
+    })
+
+    it("rejects a cursor that doesn't go on through the list", async () => {
+      server.use(
+        http.get(HISTORY, () =>
+          HttpResponse.json({
+            saves: [{ snapshot: save(9), change: { kind: "added", item } }],
+            nextBeforeRevision: 9,
+          }),
+        ),
+      )
+      await expect(read(9)).rejects.toMatchObject({ kind: "invalid-response" })
+    })
+  })
 })

@@ -1,6 +1,8 @@
 import {
+  zItemHistoryResponse,
   zRoadmapSnapshotDetailResponse,
   zRoadmapSnapshotsResponse,
+  type RoadmapItemResponse,
   type RoadmapResponse,
   type RoadmapSnapshotsResponse,
 } from "@roadmaps/api-types"
@@ -30,6 +32,11 @@ const EXTRA_SNAPSHOT_AUTHORS = [
   { kind: "person" as const, displayName: CARYS.displayName },
   { kind: "person" as const, displayName: GARETH.displayName },
   { kind: "system" as const, displayName: null },
+  // An address in place of a name has nowhere to wrap.
+  {
+    kind: "person" as const,
+    displayName: "bethan.llewellyn-richards@gofal-iechyd-digidol.example.com",
+  },
   { kind: "platform_job" as const, displayName: null },
 ] as const
 
@@ -262,6 +269,135 @@ export function listRoadmapSnapshots(
   })
 }
 
+/** An item as a saved version holds it, its organisations whole. */
+const asSaved = ({ organisationIds, ...item }: RoadmapItemResponse) => ({
+  ...item,
+  organisations: organisationIds.flatMap(
+    (id) => ORGANISATIONS_BY_ID.get(id) ?? [],
+  ),
+})
+
+/** The `entries` that aren't in `from`, by ID. */
+const missingFrom = <Entry extends { id: string }>(
+  entries: readonly Entry[],
+  from: readonly Entry[],
+) => entries.filter(({ id }) => !from.some((other) => other.id === id))
+
+const ITEM_TEXTS = [
+  "title",
+  "phase",
+  "description",
+  "expectedOutcome",
+  "details",
+] as const
+
+/** What the shared draft changed of `after`, an item of the published version, `before`. */
+function draftChange(
+  before: RoadmapItemResponse | undefined,
+  after: RoadmapItemResponse,
+): object | null {
+  // The seed uses an unchanged item's own object in both versions.
+  if (before === after) return null
+  const item = asSaved(after)
+  if (before === undefined) return { kind: "added", item }
+  const was = asSaved(before)
+  return {
+    kind: "edited",
+    placement:
+      was.placement === item.placement
+        ? null
+        : { before: was.placement, after: item.placement },
+    texts: ITEM_TEXTS.flatMap((field) => {
+      const hadWelsh = Boolean(was[field]?.cy ?? item[field]?.cy)
+      return (["en", "cy"] as const).flatMap((language) => {
+        const texts = {
+          before: was[field]?.[language] ?? null,
+          after: item[field]?.[language] ?? null,
+        }
+        return texts.before === texts.after
+          ? []
+          : [{ field, language, hadWelsh, ...texts }]
+      })
+    }),
+    tags: {
+      removed: missingFrom(was.tags, item.tags),
+      added: missingFrom(item.tags, was.tags),
+    },
+    organisations: {
+      removed: missingFrom(was.organisations, item.organisations),
+      added: missingFrom(item.organisations, was.organisations),
+    },
+  }
+}
+
+const NOTHING_CHANGED = {
+  placement: null,
+  texts: [],
+  tags: { removed: [], added: [] },
+  organisations: { removed: [], added: [] },
+}
+
+/**
+ * Item history stub (`GET …/items/{itemId}/history`, STY-281, STY-282) of an item the
+ * shared draft holds: what the draft changed of it, nothing in the published version, a
+ * move before that, then a phase in each of the `extraSnapshots` to the one that added it.
+ */
+export function readItemHistory(
+  roadmaps: readonly RoadmapResponse[],
+  extraSnapshots: number,
+  roadmapId: string,
+  itemId: string,
+  { limit, beforeRevision }: SnapshotsQuery,
+): unknown {
+  const roadmap = roadmaps.find(({ id }) => id === roadmapId)
+  const item = NHS_WALES_APP_ITEMS.find(({ id }) => id === itemId)
+  if (roadmap?.id !== NHS_WALES_APP || !item) return null
+  const published = NHS_WALES_APP_PUBLISHED_ITEMS.find(
+    ({ id }) => id === itemId,
+  )
+  const rows = snapshotRowsFor(roadmap, extraSnapshots)
+  const changeIn = (row: SnapshotRow): object | null => {
+    if (row.id === NHS_WALES_APP_DRAFT_SNAPSHOT)
+      return draftChange(published, item)
+    if (row.id === NHS_WALES_APP_PUBLISHED_SNAPSHOT || !published) return null
+    if (row === rows.at(-1)) {
+      return {
+        kind: "added",
+        item: { ...asSaved(published), placement: "next" },
+      }
+    }
+    return row.id === NHS_WALES_APP_EARLIER_SNAPSHOT
+      ? {
+          kind: "edited",
+          ...NOTHING_CHANGED,
+          placement: { before: "next", after: published.placement },
+        }
+      : {
+          kind: "edited",
+          ...NOTHING_CHANGED,
+          texts: [
+            {
+              field: "phase",
+              language: "en",
+              hadWelsh: false,
+              before: `Trial ${String(row.revision - 1)}`,
+              after: `Trial ${String(row.revision)}`,
+            },
+          ],
+        }
+  }
+  const { items, nextBeforeRevision } = paginateSnapshots(
+    rows.flatMap((snapshot) => {
+      const change = changeIn(snapshot)
+      return change ? [{ snapshot, change }] : []
+    }),
+    ({ snapshot }) => snapshot.revision,
+    limit,
+    beforeRevision,
+  )
+  return zItemHistoryResponse.parse({ saves: items, nextBeforeRevision })
+}
+
 /**
  * Single-snapshot read stub (`GET …/snapshots/{snapshotId}`, STY-184, STY-229): serves
  * schema-validated older, published, latest-draft, unreadable (`409`) and not-found
@@ -290,14 +426,7 @@ export function readRoadmapSnapshotDetail(
     ? NHS_WALES_APP_PUBLISHED_ITEMS
     : NHS_WALES_APP_ITEMS
   const rawItems = roadmapId === NHS_WALES_APP ? nhsWalesAppItems : []
-  const snapshotItems = rawItems.map(({ organisationIds, ...rest }) => ({
-    ...rest,
-    organisations: organisationIds
-      .map((id) => ORGANISATIONS_BY_ID.get(id))
-      .filter((org): org is (typeof DHCW_ORGANISATIONS)[number] =>
-        Boolean(org),
-      ),
-  }))
+  const snapshotItems = rawItems.map(asSaved)
 
   return zRoadmapSnapshotDetailResponse.parse({
     ...meta,

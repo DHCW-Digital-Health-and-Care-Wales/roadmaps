@@ -205,3 +205,42 @@ describe("a card's long list of details", () => {
     )
   })
 })
+
+describe("a struck card", () => {
+  it("keeps its heading inside the struck block when there is no corner control", () => {
+    renderWithI18n(
+      <ul>
+        <RoadmapItemCard
+          item={createTestRoadmapItem("Removed item")}
+          organisations={[]}
+          struck
+        />
+      </ul>,
+    )
+
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Removed item" })
+        .parentElement,
+    ).toHaveClass("line-through")
+  })
+
+  it("strikes the heading without striking its corner control", () => {
+    renderWithI18n(
+      <ul>
+        <RoadmapItemCard
+          item={createTestRoadmapItem("Removed item")}
+          organisations={[]}
+          corner={<button type="button">History</button>}
+          struck
+        />
+      </ul>,
+    )
+
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Removed item" }),
+    ).toHaveClass("line-through")
+    expect(
+      screen.getByRole("button", { name: "History" }).closest(".line-through"),
+    ).toBeNull()
+  })
+})

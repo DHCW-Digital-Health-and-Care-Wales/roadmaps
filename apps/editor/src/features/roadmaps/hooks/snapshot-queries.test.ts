@@ -17,6 +17,8 @@ const PERSON_A = "019b0000-0000-7000-8000-00000000000a"
 const PERSON_B = "019b0000-0000-7000-8000-00000000000b"
 const SNAP_1 = "019b0000-0000-7000-8000-000000001001"
 const SNAP_2 = "019b0000-0000-7000-8000-000000001002"
+const ITEM_1 = "019b0000-0000-7000-8000-000000002001"
+const ITEM_2 = "019b0000-0000-7000-8000-000000002002"
 
 describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
   it("isolates snapshot detail keys by person, tenant, roadmap and snapshotId", () => {
@@ -81,6 +83,13 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
     expect(listsPrefix.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
     expect(offersKey.slice(0, listsPrefix.length)).toEqual(listsPrefix)
     expect(isKey(offersKey, keysA.offers("app", SNAP_2))).toBe(false)
+
+    // So is an item's history (STY-282).
+    const itemKey = keysA.itemHistory("app", ITEM_1)
+    expect(itemKey.slice(0, listsPrefix.length)).toEqual(listsPrefix)
+    expect(isKey(itemKey, keysA.itemHistory("app", ITEM_2))).toBe(false)
+    expect(isKey(itemKey, keysB.itemHistory("app", ITEM_1))).toBe(false)
+    expect(isKey(itemKey, keysCwm.itemHistory("app", ITEM_1))).toBe(false)
 
     const options = roadmapSnapshotsInfiniteQueryOptions(
       null,

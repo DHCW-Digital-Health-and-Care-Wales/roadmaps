@@ -1,9 +1,8 @@
 import {
   type RoadmapSnapshotDetailResponse,
-  type RoadmapSnapshotResponse,
-  type RoadmapSnapshotsResponse,
   type SnapshotRoadmapItemResponse,
   type SnapshotRoadmapResponse,
+  zItemHistoryResponse,
   zRoadmapSnapshotDetailResponse,
   zRoadmapSnapshotsResponse,
 } from "@roadmaps/api-types"
@@ -16,10 +15,10 @@ import {
   SNAPSHOT_HISTORY_PAGE_SIZE,
   type RoadmapSnapshotContent,
   type RoadmapSnapshotDetail,
-  type RoadmapSnapshotMetadata,
-  type RoadmapSnapshotsPage,
 } from "@/domain/roadmap/roadmap-snapshot"
 import type {
+  ListItemHistoryOptions,
+  ListItemHistoryOutcome,
   ListSnapshotsOptions,
   ListSnapshotsOutcome,
   ReadSnapshotOutcome,
@@ -29,67 +28,50 @@ import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
+import { toItemSave } from "./to-item-save"
 import { toLocalisedText, toOptionalText } from "./to-localised-text"
 import { toOrganisation } from "./to-organisation"
 import { toColour } from "./to-roadmap"
 import { toRoadmapItem } from "./to-roadmap-item"
+import { toSnapshotMetadata } from "./to-snapshot-metadata"
 
 const zSnapshotId = z.uuid()
 const MAX_SNAPSHOT_LIST_LIMIT = 100
 
-function toSnapshotMetadata(
-  response: RoadmapSnapshotResponse,
-): RoadmapSnapshotMetadata {
-  if (!Number.isSafeInteger(response.revision) || response.revision < 1) {
-    throw new AppError("invalid-response", {
-      message: "Roadmaps API returned a snapshot with a non-positive revision",
-    })
-  }
-  return {
-    id: response.id,
-    revision: response.revision,
-    kind: response.kind,
-    createdAt: response.createdAt,
-    author: {
-      kind: response.author.kind,
-      displayName: response.author.displayName,
-    },
-    note: response.note,
-    isPublished: response.isPublished,
-    isLatestDraft: response.isLatestDraft,
-    lastPublishedAt: response.lastPublishedAt,
-  }
+/** Whether there is nothing here, or nothing the person may know of. */
+function isRefused(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.kind === "not-found" || error.kind === "forbidden")
+  )
 }
 
-function toSnapshotsPage(
-  response: RoadmapSnapshotsResponse,
+/** The next page's cursor, once sure that asking with it goes on through the list. */
+function checkedCursor(
+  nextBeforeRevision: number | null,
+  pageLength: number,
   requestedBeforeRevision: number | undefined,
-): RoadmapSnapshotsPage {
-  const { nextBeforeRevision } = response
-  if (nextBeforeRevision !== null) {
-    if (!Number.isSafeInteger(nextBeforeRevision) || nextBeforeRevision < 1) {
-      throw new AppError("invalid-response", {
-        message: "Roadmaps API returned a non-positive snapshot list cursor",
-      })
-    }
-    if (response.snapshots.length === 0) {
-      throw new AppError("invalid-response", {
-        message: "Roadmaps API returned a non-null cursor for an empty page",
-      })
-    }
-    if (
-      requestedBeforeRevision !== undefined &&
-      nextBeforeRevision >= requestedBeforeRevision
-    ) {
-      throw new AppError("invalid-response", {
-        message: "Roadmaps API returned a non-progressing snapshot list cursor",
-      })
-    }
+): number | null {
+  if (nextBeforeRevision === null) return null
+  if (!Number.isSafeInteger(nextBeforeRevision) || nextBeforeRevision < 1) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API returned a non-positive snapshot list cursor",
+    })
   }
-  return {
-    snapshots: response.snapshots.map(toSnapshotMetadata),
-    nextBeforeRevision,
+  if (pageLength === 0) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API returned a non-null cursor for an empty page",
+    })
   }
+  if (
+    requestedBeforeRevision !== undefined &&
+    nextBeforeRevision >= requestedBeforeRevision
+  ) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API returned a non-progressing snapshot list cursor",
+    })
+  }
+  return nextBeforeRevision
 }
 
 interface ApiRoadmapSnapshotsRepositoryOptions {
@@ -163,6 +145,7 @@ function toSnapshotDetail(
  * - `listSnapshots`: requests keyset-paginated history (`limit=10` by default, optional
  *   `beforeRevision`, optional `publishedOnly=true`), validates cursor progression, and
  *   maps `404`/`403` to non-disclosing `"not-found"`.
+ * - `listItemHistory`: the saves that changed one item, paged and refused alike (STY-282).
  */
 export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository {
   readonly #http: ApiHttpClient
@@ -192,14 +175,13 @@ export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository
         snapshot: toSnapshotDetail(response, snapshotId),
       }
     } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.code === "roadmap.snapshot_unreadable") {
-          return { status: "unreadable" }
-        }
-        if (error.kind === "not-found" || error.kind === "forbidden") {
-          return { status: "not-found" }
-        }
+      if (
+        error instanceof ApiError &&
+        error.code === "roadmap.snapshot_unreadable"
+      ) {
+        return { status: "unreadable" }
       }
+      if (isRefused(error)) return { status: "not-found" }
       throw error
     }
   }
@@ -246,15 +228,51 @@ export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository
       )
       return {
         status: "loaded",
-        page: toSnapshotsPage(response, beforeRevision),
+        page: {
+          snapshots: response.snapshots.map(toSnapshotMetadata),
+          nextBeforeRevision: checkedCursor(
+            response.nextBeforeRevision,
+            response.snapshots.length,
+            beforeRevision,
+          ),
+        },
       }
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        (error.kind === "not-found" || error.kind === "forbidden")
-      ) {
-        return { status: "not-found" }
+      if (isRefused(error)) return { status: "not-found" }
+      throw error
+    }
+  }
+
+  async listItemHistory(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    itemId: string,
+    { beforeRevision, signal }: ListItemHistoryOptions = {},
+  ): Promise<ListItemHistoryOutcome> {
+    try {
+      const { saves, nextBeforeRevision } = await this.#http.get(
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/items/${encodeURIComponent(itemId)}/history`,
+        zItemHistoryResponse,
+        {
+          signal,
+          query: {
+            limit: String(SNAPSHOT_HISTORY_PAGE_SIZE),
+            beforeRevision: beforeRevision?.toString(),
+          },
+        },
+      )
+      return {
+        status: "loaded",
+        page: {
+          saves: saves.map(toItemSave),
+          nextBeforeRevision: checkedCursor(
+            nextBeforeRevision,
+            saves.length,
+            beforeRevision,
+          ),
+        },
       }
+    } catch (error) {
+      if (isRefused(error)) return { status: "not-found" }
       throw error
     }
   }

@@ -82,6 +82,13 @@ describe("kindBeside (STY-278 S2, S8)", () => {
     ])
   })
 
+  it("weighs a version against every other it is shown with (STY-282)", () => {
+    const published = read(1, { day: 1, isLatestDraft: true })
+    const publishedSince = read(2, { day: 2 })
+    expect(kindBeside(published, read(3), publishedSince)).toBe("earlier")
+    expect(kindBeside(publishedSince, published, read(3))).toBe("published")
+  })
+
   it("names an unread version by its roadmap, unless the one read says otherwise", () => {
     const unread = versionUnread("v1", undefined, roadmapSaying("v1", 1, "v1"))
     expect(kinds(unread, read(2))).toEqual(["published", "earlier"])

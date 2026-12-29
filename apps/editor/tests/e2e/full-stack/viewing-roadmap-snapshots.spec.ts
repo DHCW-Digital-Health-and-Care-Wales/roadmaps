@@ -411,7 +411,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await backToTop(page)
-  await main(page).getByRole("button", { name: "History" }).click()
+  await main(page).getByRole("button", { name: "History", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "Version history" })
   const list = panel.getByRole("list", { name: "Saved versions" })
   await expect(list.getByRole("listitem")).toHaveCount(3)
@@ -427,6 +427,21 @@ test("filters Published versions against the real API, reconciles co-lead republ
     main(page).getByRole("region", { name: "Published version" }),
   ).toBeVisible()
 
+  // The item's own history on it, from the real API: the save that added it (STY-282).
+  await main(page)
+    .getByRole("button", { name: `History of ${itemV1}` })
+    .click()
+  const itemHistory = page.getByRole("dialog", { name: "Item history" })
+  const saves = itemHistory
+    .getByRole("list", { name: "Saved versions" })
+    .getByRole("listitem")
+  await expect(saves).toHaveCount(1)
+  await expect(saves.getByText("Added to Now")).toBeVisible()
+  await expect(saves.getByText("Viewing", { exact: true })).toBeVisible()
+  await expect(saves.getByText(v1Note)).toBeVisible()
+  await itemHistory.getByRole("button", { name: "Done" }).click()
+  await expect(itemHistory).toBeHidden()
+
   // Meanwhile Iwan (Cwm Aur Admin) publishes v3 against the real API.
   await otherPage.goto(`./#/cwm-aur/roadmaps/${slug}`)
   await signInAs(otherPage, IWAN)
@@ -434,7 +449,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await saveAndPublish(otherPage, title, { note: coLeadNote })
 
   // Reopen History: server returns both published versions and real browser focuses Viewing row.
-  await main(page).getByRole("button", { name: "History" }).click()
+  await main(page).getByRole("button", { name: "History", exact: true }).click()
   const reopened = page.getByRole("dialog", { name: "Version history" })
   await expect(
     reopened
@@ -450,7 +465,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
   // Welsh 375px phone bottom sheet: fits viewport with zero horizontal overflow.
   await switchLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 812 })
-  await main(page).getByRole("button", { name: "Hanes" }).click()
+  await main(page).getByRole("button", { name: "Hanes", exact: true }).click()
   const welshSheet = page.getByRole("dialog", { name: "Hanes fersiynau" })
   await expect(welshSheet.getByText(coLeadNote)).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
@@ -462,6 +477,6 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
   await expect(
-    main(page).getByRole("button", { name: "History" }),
+    main(page).getByRole("button", { name: "History", exact: true }),
   ).toBeFocused()
 })

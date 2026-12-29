@@ -183,7 +183,7 @@ const isBelowTitle = ({ field }: ComparedField) => field !== "title"
  * The fields that are the same, each once: of a text in both languages, the one its
  * reader sees, which in Welsh is the English where the newer version has no Welsh.
  */
-function unchangedOf(
+export function unchangedOf(
   fields: readonly ComparedField[],
   language: ContentLanguage,
 ): ComparedField[] {

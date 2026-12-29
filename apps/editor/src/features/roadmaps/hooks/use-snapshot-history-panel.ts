@@ -1,8 +1,9 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
 import { useHeldState } from "../editing/held-state-context"
+import { usePanelReturnFocus } from "./use-panel-return-focus"
 
 /**
  * Local open/close, focus-return and per-roadmap filter state for the **Version history**
@@ -26,8 +27,7 @@ export function useSnapshotHistoryPanel(
     roadmapId,
     value: draftSession.readHistoryFilter(tenantSlug, roadmapId),
   }))
-  const openerRef = useRef<HTMLElement | null>(null)
-  const navigatingAwayRef = useRef(false)
+  const returnFocus = usePanelReturnFocus()
 
   if (
     filterState.tenantSlug !== tenantSlug ||
@@ -51,8 +51,7 @@ export function useSnapshotHistoryPanel(
       setFilterState({ tenantSlug, roadmapId, value: next })
     },
     open: (from: HTMLElement | null) => {
-      openerRef.current = from
-      navigatingAwayRef.current = false
+      returnFocus.openedFrom(from)
       // Sync with store in case another route on the same roadmap updated the filter.
       const stored = draftSession.readHistoryFilter(tenantSlug, roadmapId)
       setFilterState({ tenantSlug, roadmapId, value: stored })
@@ -63,13 +62,9 @@ export function useSnapshotHistoryPanel(
     },
     /** Closes the panel for navigation to a snapshot page, skipping return focus to the opener. */
     navigateAway: () => {
-      navigatingAwayRef.current = true
+      returnFocus.leaving()
       setOpen(false)
     },
-    finalFocus: (): HTMLElement | boolean => {
-      if (navigatingAwayRef.current) return false
-      const opener = openerRef.current
-      return opener?.isConnected ? opener : true
-    },
+    finalFocus: returnFocus.finalFocus,
   }
 }

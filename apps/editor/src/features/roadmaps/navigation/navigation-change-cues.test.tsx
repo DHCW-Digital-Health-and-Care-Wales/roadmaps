@@ -822,6 +822,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       repository,
       snapshotsRepositoryFor: () => ({
         getSnapshot: () => Promise.resolve({ status: "not-found" }),
+        listItemHistory: () => Promise.resolve({ status: "not-found" }),
         listSnapshots: () =>
           Promise.resolve({
             status: "loaded",

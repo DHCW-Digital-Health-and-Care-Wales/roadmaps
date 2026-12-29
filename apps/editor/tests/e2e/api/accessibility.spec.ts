@@ -1292,6 +1292,40 @@ for (const theme of THEMES) {
   })
 }
 
+test("keeps the focused review link visible when Product details closes on return (STY-294 S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const main = page.getByRole("main")
+  const link = main.getByRole("link", { name: "Review changes" })
+  await expect(link).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const pastLink = await link.evaluate(
+    (el) => el.getBoundingClientRect().bottom + 8,
+  )
+  await main
+    .getByRole("button", { name: "Product details", exact: true })
+    .click()
+  await expect(
+    main.getByRole("button", { name: "Edit product details" }),
+  ).toBeVisible()
+  await page.evaluate((top) => {
+    window.scrollTo(0, top)
+  }, pastLink)
+  await expect(link).toBeInViewport({ ratio: 1 })
+  await link.click()
+  await main.getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(link).toBeFocused()
+  await expect(
+    main.getByRole("heading", { name: "Now", exact: true }),
+  ).toBeVisible()
+  await expect(link).toBeInViewport({ ratio: 1 })
+})
+
 for (const [language, history, jump, headings] of [
   ["en", "History", "Jump to", ["Now", "Next", "Later"]],
   ["cy", "Hanes", "Neidio i", ["Nawr", "Nesaf", "Hwyrach"]],

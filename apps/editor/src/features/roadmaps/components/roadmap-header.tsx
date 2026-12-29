@@ -161,16 +161,15 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  *
  * It sticks at the top of the screen once the page has scrolled past it (STY-052 S1,
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
- * two rows, the menu button and the title, then the controls, "Jump to" growing to fill
- * the row before "Compact view", and on a phone the title cut after two lines and Add an
- * item and More icons (D2); from a tablet the title with Add an item and More on its
- * right, then the links.
+ * it has two rows. History sits beside the title and menu button so "Jump to"
+ * can fill the space before "Compact view" in the controls below. On a phone the
+ * title has two lines and Add an item and More are icons (D2). From a tablet
+ * the tools sit to the right of the title, with the links underneath.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and More holds
  * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7).
  * A control among them reached from after it, by Shift+Tab or a screen reader,
- * scrolls the page back, so the block lets
- * go and shows it; tabbed into from before, focus goes on past it (`LEFT_OUT`). Every
+ * scrolls the page back to show it. Tabbing from before skips it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
  * (`StickyHeader`), but a read-only member's Refresh and More, which take each other's
  * place and hand focus on (`useFocusHandOff`). The strip starts with the shell's menu
@@ -274,7 +273,8 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
 }
 
 /**
- * The action strip of `RoadmapHeader`: "Add an item", "More" (or standalone "Refresh"
+ * The action strip of `RoadmapHeader` holds "Add an item", History (visually beside
+ * the title on narrow sticky headers), "More" (or standalone "Refresh"
  * for a read-only member when More has nothing else to hold, handing focus across the
  * swap via `useFocusHandOff`), and below a tablet's width the "Jump to" and view-switch
  * controls. Stays mounted under one key across stuck and breakpoint transitions so

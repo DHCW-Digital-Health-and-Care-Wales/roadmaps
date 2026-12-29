@@ -71,11 +71,9 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
- * - On return, restores keyboard focus to the trigger (**View published version**,
- *   review or **History** (`STY-251`), or heading if
- *   absent/stuck) and restores `scrollY` once the draft's items and organisations have
- *   rendered (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if
- *   the queries were garbage-collected during a long snapshot reading).
+ * - On return, restores focus to the trigger and the saved scroll position once
+ *   items and organisations render, adjusting for a link that moved. If the trigger
+ *   went away or is hidden in a pinned header, show and focus the heading at the top.
  * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click,
  *   history panel selection, or browser Forward), keeps `saveInputs` and history
  *   filter/position and records return state; on leaving for any other route, clears them
@@ -143,6 +141,14 @@ export function useDraftSnapshotReturn({
       const top = pendingScrollYRef.current
       pendingScrollYRef.current = null
       window.scrollTo({ top, behavior: "instant" })
+      // Product details remounts closed. The saved offset can now hide the link.
+      const active = document.activeElement
+      if (
+        active &&
+        (active === triggerRef.current || active === reviewTriggerRef?.current)
+      ) {
+        active.scrollIntoView({ block: "nearest", behavior: "instant" })
+      }
     }
     // TanStack Router's `scrollRestoration` listens on `onRendered` (registered when the
     // router is created) and resets scroll to `{ top: 0 }` on forward `<Link>` clicks.
@@ -157,7 +163,7 @@ export function useDraftSnapshotReturn({
     }
     applyScroll()
     return undefined
-  }, [contentReady, router])
+  }, [contentReady, reviewTriggerRef, router, triggerRef])
 
   useEffect(
     () => () => {

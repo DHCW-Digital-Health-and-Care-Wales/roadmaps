@@ -495,11 +495,14 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
           withLatest(SNAP_NEWER),
         ])
       })
+      const header = screen
+        .getByRole("main")
+        .querySelector<HTMLElement>("[data-slot=sticky-header]")
+      if (!header) throw new Error("Missing roadmap header")
       await waitFor(() => {
-        expect(main().getAllByRole("link", { name: label })[0]).toHaveAttribute(
-          "href",
-          expect.stringContaining(path(SNAP_NEWER)),
-        )
+        expect(
+          within(header).getByRole("link", { name: label }),
+        ).toHaveAttribute("href", expect.stringContaining(path(SNAP_NEWER)))
       })
       const link = within(postSave).getByRole("link", { name: label })
       expect(link).toHaveAttribute(

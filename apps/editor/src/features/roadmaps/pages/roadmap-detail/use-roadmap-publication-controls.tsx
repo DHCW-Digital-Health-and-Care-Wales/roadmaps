@@ -12,7 +12,10 @@ import { useSnapshotHistoryPanel } from "../../hooks/use-snapshot-history-panel"
 import { tenantLinks } from "../../navigation/workspace-links"
 import { useSnapshotsRepository } from "../../snapshots-repository-context"
 
-const publicationLinkClasses = cn(actionLinkClasses, "hover:text-link-hover")
+const publicationLinkClasses = cn(
+  actionLinkClasses,
+  "scroll-m-2 hover:text-link-hover",
+)
 
 interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap

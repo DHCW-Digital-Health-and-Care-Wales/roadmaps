@@ -44,20 +44,21 @@ severity and decline totals, token use and cost are unknown.
   cancelled read could be replaced during confirmation. The guard now requires
   the original read to succeed. Review also caught duplicate heading IDs
   and ambiguous recovery messages.
-- Escapes: the Welsh resize check failed once in CI and passed on retry.
-  Its origin is unknown. No confirmed publication defect reported in CI.
+- Escapes: unknown. The last independent rechecks preceded the final head.
 - Rework: the compiler check led to extracting the async request from the
   hook after review. No post-handoff fix push.
 - Recovery: Knip's native parser crashed and editor lint exhausted the default
   heap. The agent ran checks separately with temporary WASI bindings and a
   4 GiB heap for lint. At the final head, 134 focused tests, nine browser
-  checks and three API journeys passed.
+  checks and three API journeys passed. The Welsh resize check failed once
+  in CI and passed on retry.
 - Human interventions: none observed during delivery.
 - Bot status at readiness: CodeQL completed on the merged PR head.
-- Retro: the intermittent resize issue is tracked under DEF-088.
+- Retro: reviewed with STY-294 in this report. No guidance change proposed.
+  Repeated local tooling failures were confined to one host.
 - Evidence limits: the last correctness rechecks covered `cb84126a`.
-  Subsequent tests, wording and compiler changes had local and CI validation.
-  Compaction count unknown.
+  Subsequent tests, wording, a confirmation dialog handler refactor and the
+  compiler fix had local and CI validation. Compaction count unknown.
 
 ### STY-294 Start publication review from the shared draft and after saving
 
@@ -72,18 +73,19 @@ severity and decline totals, token use and cost are unknown.
   fresh pass in both correctness lanes caught an off-screen History button
   after resizing (P1) and a stale warning (P3). B rechecked the fixes.
   Earlier findings included clipped section names and hidden return focus.
-- Escapes: the same Welsh comparison check blocked CI. Attribution to
-  either story remains unproven.
+- Escapes: unknown. The CI failure has no confirmed cause or attribution
+  to either story.
 - Rework: updated a test that assumed a particular header structure.
   No post-handoff fix push.
 - Recovery: the native parser crashed again. Temporary WASI bindings worked.
   At handoff, 324 focused tests, 19 browser checks, 14 API journeys and
-  506 docs tests had passed. All three CI attempts at one resize assertion
+  506 docs tests had passed. All three CI attempts at the Welsh resize check
   failed. After 16 local passes, one CI rerun passed on Playwright's first
   retry with the same code and assertions.
 - Human interventions: none observed during delivery.
 - Bot status at readiness: CodeQL completed on the merged PR head.
-- Retro: DEF-088 records the two resize sequences and CI evidence.
+- Retro: completed in this report. DEF-088 records both resize sequences
+  for triage. The evidence does not yet justify a test or runtime change.
 - Evidence limits: at least one orchestration context compaction during
   investigation. The local runs cannot establish what happens on a CI runner.
 

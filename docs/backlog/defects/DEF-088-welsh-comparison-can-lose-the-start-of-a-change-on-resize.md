@@ -47,7 +47,7 @@ Unknown. Check when `useChangeJump` restores the change relative to the new pinn
 height from `usePinnedHeader`. Capture both positions through reflow before deciding
 whether the problem lies in the comparison or the test.
 
-- `rg -n 'useChangeJump\\(|<LoadedComparisonView|<RoadmapComparisonPage' apps/editor/src -g '!*.test.*'`
+- `rg -n 'useChangeJump\(|<LoadedComparisonView|<RoadmapComparisonPage' apps/editor/src -g '!*.test.*'`
   finds one hook caller in `loaded-comparison-view.tsx`, shared by both branches
   of `compared-pair.tsx`. The two routes start from a shared draft or a saved
   version, including direct links. Only the shared draft review pair was seen failing.

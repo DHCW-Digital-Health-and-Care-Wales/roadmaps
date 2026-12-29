@@ -75,8 +75,8 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 - **Journey 2 — Save to shared draft & Save and publish (`2A` + `2B`/`2C` hybrid,
   `STY-187` D4/D6–D12 & `STY-217` D1–D4)**: `2A1` dialog (`What changes`, editable inline
   note `<= 1,000` chars with counter and audience hint, `Mark as updated today`, primary
-  `Save to shared draft`), `2C2`'s non-dwelling post-save `Publish now…` (`canPublish`
-  only, snapshot-pinned `POST …/publish`, shared with `NotPublishedNotice`), and `2B3`'s
+  `Save to shared draft`), `2C2`'s post-save shortcut (superseded by
+  [STY-294](review-before-publishing-ux-analysis.md#settled-design)), and `2B3`'s
   foot-bar warning on actual overlapping `409 roadmap.conflict` before
   `ConflictReviewDialog` (`2A4`/`2C3`, reopening `2A1` pre-filled) land in `STY-187`;
   `2A1`'s `canPublish`-only `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable

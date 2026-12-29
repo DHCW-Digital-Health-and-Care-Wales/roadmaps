@@ -40,8 +40,9 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   recent publication) for the filter and **Load older versions** for pagination,
   keeping `snapshot` as the internal code, API and route term.
 - Review the version before confirming publication, including first publication.
-  Keep **Unpublish roadmap** in **More** on the draft. Pass 1's post-save
-  **Publish now…** and atomic **Save and publish** shortcuts still apply.
+  Keep **Unpublish roadmap** in **More** on the draft. Keep atomic **Save and publish**.
+  [STY-293 and STY-294](review-before-publishing-ux-analysis.md#settled-design)
+  change publication review and the post-save shortcut.
 - Private edits stay private. Offer a route to save them to the shared draft first.
 - Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for **every**
   read-only saved snapshot view, including the latest shared draft and a

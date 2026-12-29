@@ -203,6 +203,11 @@ keeping the Sheets adapter unaffected until
 
 ## Sequencing
 
+[Review before publishing](../../analysis/review-before-publishing-ux-analysis.md#settled-design)
+follows STY-218 and EPC-032's comparison. STY-293 adds publication from the
+reviewed pair. STY-294 follows it to change the draft, history and post-save entry
+points. Both retain DEF-087's underlined navigation links.
+
 `STY-117` depends on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
 and `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`
 depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categories` and

@@ -19,7 +19,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
 
 - **Compare with…** joins **History** on every saved version's page. Its menu offers the
   version before, what the public sees now and the latest draft; **Another version…** opens
-  **Version history**. The shared draft's page has **See what's changed**.
+  **Version history**. [Publication review](review-before-publishing-ux-analysis.md#settled-design) governs draft comparisons.
 - It uses the saved version's framed paper, with both dates, who saved each and why.
 - It says only what differs, never why, or whether it is early, late or good. Moves read
   "moved from Next to Now".

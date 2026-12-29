@@ -1,6 +1,6 @@
 # DEF-087: Navigation links look like buttons and the sign-in confirmation loses its button border
 
-- **Status**: In progress
+- **Status**: Done
 - **Severity**: Low — staff may mistake a navigation link for an action, especially before publishing
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -68,3 +68,22 @@ button's white background blends into the card and the border is transparent.
   links and retain button styling for **Go to your roadmaps** in the same PR.
 - **D2** (agent, 2026-12-29): keep native link semantics and the existing wording.
   Styling the destinations consistently leaves browser shortcuts and navigation intact.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+- **S1** — Before and after captures of the draft banner, missing roadmap and
+  unreadable version show all four destinations with the editor's link styling.
+  The publishing test in `roadmap-snapshot-page-publishing.test.tsx` covers the
+  separate review step and return focus to **Publish latest**.
+- **S2** — The expired Account capture shows the underlined link and new-tab icon.
+  `sign-in-again-link.test.tsx` checks the destination, new tab and menu treatment.
+  `contrast.test.ts` checks link and hover colours on warning backgrounds.
+- **S3** — On the confirmation card the computed border changed from transparent
+  to `#4c6272` at 1280 × 800 in light mode and `#afb8bf` at 375 × 812 in dark mode.
+  Both captures show the full outline. The link retains the button focus style.

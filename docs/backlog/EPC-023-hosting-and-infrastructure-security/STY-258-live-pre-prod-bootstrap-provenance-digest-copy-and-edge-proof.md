@@ -16,6 +16,7 @@
   digest already holds all seven platform CLIs),
   [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard),
   `STY-291` (hard while administrators settle the long-term invocation policy, D12),
+  [DEF-085](../_archive/defects/DEF-085-cloud-armor-rejects-capture-group-in-hidden-probes-rule.md) (hard),
   [DEF-086](../_archive/defects/DEF-086-readiness-rejects-cloud-sql-iam-logins-owning-objects-in-cloudsqladmin.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-020 §STY-120 amendments, ADR-021 §STY-120 amendments
 - **Delivered**: _(PR link in merge history)_
@@ -199,6 +200,10 @@ lessons and verified threat-model rows are updated without touching §7.
   set; zero API auth changes so §7 Phase 1 sign-off stands). S3's `public-read` Cloud CDN
   backend-config proof and anonymous public-read check are deferred until `temporary_iap_members`
   returns to `null` under the [retirement procedure](../../operations/google-cloud-hosting.md#retire-temporary-iap).
+- **D13** (owner, 2026-12-29, `DEF-085` D1): Stage 4 depends on `DEF-085` (replacing the
+  RE2 capture group in `infra/modules/edge/security-policies.tf`'s hidden-probes rule with
+  decoded-path `startsWith` checks) landing on `main` first, so Google Cloud accepts the
+  `editor` and `public-read` Cloud Armor security policies.
 
 ## Out of scope
 

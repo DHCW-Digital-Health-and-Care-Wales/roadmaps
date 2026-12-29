@@ -45,7 +45,7 @@ run "each_policy_refuses_the_probes_then_limits_then_denies" {
       ]
       } == {
       editor = [
-        "deny(404) request.path.urlDecode().matches('^/(health|ready)')",
+        "deny(404) request.path.urlDecode().startsWith('/health') || request.path.urlDecode().startsWith('/ready')",
         "throttle request.path.urlDecode().startsWith('/api/v1/auth/sign-in') IP 1/5 deny(429)",
         "throttle request.path.urlDecode().startsWith('/api/v1/auth/callback/') IP 2/6 deny(429)",
         "throttle request.path.urlDecode().startsWith('/api/v1/invitations/lookup') IP 3/7 deny(429)",
@@ -53,7 +53,7 @@ run "each_policy_refuses_the_probes_then_limits_then_denies" {
         "deny(404) *",
       ]
       public-read = [
-        "deny(404) request.path.urlDecode().matches('^/(health|ready)')",
+        "deny(404) request.path.urlDecode().startsWith('/health') || request.path.urlDecode().startsWith('/ready')",
         "throttle * IP 5/9 deny(429)",
         "deny(404) *",
       ]
@@ -100,6 +100,71 @@ run "a_virtual_patch_that_would_match_everything_is_refused" {
   }
 
   expect_failures = [var.virtual_patches]
+}
+
+run "a_virtual_patch_with_a_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches('^/v([0-9]?)/')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_named_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches ('^/(?<route>foo|bar)')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_raw_or_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(r'^/items\\Q[\\E(foo|bar)\\Q]\\E')", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_double_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(\"^/(foo|bar)\")", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_a_raw_double_quoted_capture_group_is_refused" {
+  command = plan
+
+  variables {
+    virtual_patches = [{ expression = "request.path.matches(R\"^/(foo|bar)\")", preview = true }]
+  }
+
+  expect_failures = [google_compute_security_policy.this]
+}
+
+run "a_virtual_patch_with_non_capturing_and_literal_parentheses_is_accepted" {
+  command = plan
+
+  variables {
+    virtual_patches = [
+      { expression = "request.path.matches(r'^/(?:a|b)\\(c\\)[(]')", preview = true },
+      { expression = "request.path.matches('a\\\\(b')", preview = true },
+      { expression = "request.path.matches(r'^/\\Qfoo(bar)\\E')", preview = true },
+      { expression = "request.path.matches('^/[[:alnum:]()]+')", preview = true },
+      { expression = "request.path.matches('^/[[:space:](]select')", preview = true },
+      { expression = "request.path.matches('(?i:(?:sub\\.)?test\\.example\\.com)')", preview = true },
+    ]
+  }
 }
 
 run "only_the_two_named_hosts_reach_a_service" {

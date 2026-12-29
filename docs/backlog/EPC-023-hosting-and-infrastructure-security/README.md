@@ -540,6 +540,7 @@ flowchart LR
   D086["DEF-086: /ready pg_shdepend dbid scope"] --> S258
   S257 --> S291["STY-291: Temporary pre-prod Load Balancer IAP toggle"]
   S291 --> S258
+  D085["DEF-085: Cloud Armor hidden-probes capture group"] --> S258
   S257 --> S258
   S259 --> S258
   S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
@@ -643,7 +644,7 @@ flowchart LR
     never `prod`) so Stage 4 proceeds while DHCW's GCP organisation administrators
     settle the long-term invocation policy. Application sign-in
     stays untouched and `public-read` Cloud CDN pauses only while the toggle is active.
-  - **`STY-258`** (after `STY-257`, `STY-264`, `STY-291` and `DEF-086`, also hard-depending on `EPC-024`'s
+  - **`STY-258`** (after `STY-257`, `STY-264`, `STY-291`, `DEF-085` and `DEF-086`, also hard-depending on `EPC-024`'s
     `STY-259` and `STY-263`, transitively covering `STY-104` and `STY-262`) copies a
     provenance-verified digest containing all seven platform CLIs, wires the `pre-prod`
     OAuth client/secret (gated on owner's §7 Phase 1 sign-off), runs `api:migrate`, and

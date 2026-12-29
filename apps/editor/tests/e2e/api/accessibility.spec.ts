@@ -753,7 +753,7 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
       await main.getByRole("link", { name: "See what's changed" }).click()
       await expect(
-        main.getByRole("heading", { level: 1, name: "Compare versions" }),
+        main.getByRole("heading", { level: 1, name: "Review changes" }),
       ).toBeVisible()
       await main.getByRole("button", { name: "Show what's the same" }).click()
       await expect(
@@ -787,6 +787,41 @@ for (const theme of THEMES) {
         page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+
+      // Reading the whole save keeps the open briefing and the reader's position.
+      const full = main.getByRole("button", { name: "Full draft" })
+      const y = await page.evaluate(() => window.scrollY)
+      await full.focus()
+      await page.keyboard.press("Enter")
+      await expect(full).toBeFocused()
+      const publish = main
+        .getByRole("button", { name: "Publish this draft…" })
+        .first()
+      await publish.focus()
+      await page.keyboard.press("Enter")
+      const dialog = page.getByRole("dialog", { name: "Publish this draft?" })
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused()
+      await expect(
+        dialog.getByRole("button", { name: "Publish draft" }),
+      ).toBeEnabled()
+      await expectAccessible(page, theme)
+      await page.keyboard.press("Escape")
+      await expect(publish).toBeFocused()
+      // The hidden comparison must not receive the full save's placement jumps.
+      for (const version of ["Full draft", "Published version"]) {
+        await main.getByRole("button", { name: version, exact: true }).click()
+        await main.getByRole("link", { name: /^Now\b/ }).click()
+        const now = main.getByRole("heading", { name: /^Now\b/ })
+        await expect(now).toBeFocused()
+        await expect(now).toBeInViewport()
+      }
+      const changes = main.getByRole("button", { name: "Changes", exact: true })
+      await changes.click()
+      await expect(changes).toBeFocused()
+      await expect(
+        main.getByRole("button", { name: "Hide full briefing" }),
+      ).toBeVisible()
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y)
 
       await main.getByRole("button", { name: "Before and after" }).click()
       await expect(
@@ -1364,7 +1399,7 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   )
   const main = page.getByRole("main")
   await expect(
-    main.getByRole("region", { name: "Cymharu fersiynau" }),
+    main.getByRole("region", { name: "Adolygu'r newidiadau" }),
   ).toBeFocused()
   await main.getByRole("button", { name: "Pwy a'u cadwodd a pham" }).focus()
   await page.keyboard.press("Enter")
@@ -1446,7 +1481,7 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   )
   const main = page.getByRole("main")
   await expect(
-    main.getByRole("region", { name: "Compare versions" }),
+    main.getByRole("region", { name: "Review changes" }),
   ).toBeFocused()
   // The slim header is a line taller in Welsh, and measured again for it.
   const languages = await openMenu(
@@ -1544,7 +1579,6 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
     "Y newid blaenorol",
     "Cyn ac ar ôl",
     "Wedi'u marcio",
-    "Rhoi'r gorau i gymharu",
     "Cymharu â…",
     "Pwy a'u cadwodd a pham",
   ]) {

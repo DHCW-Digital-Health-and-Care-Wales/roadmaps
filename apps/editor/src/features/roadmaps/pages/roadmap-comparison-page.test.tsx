@@ -85,7 +85,11 @@ describe("See what's changed on the shared draft (STY-278 S11, S7)", () => {
     expect(router.state.location.pathname).toBe(COMPARISON_PATH)
     expect(main().queryByText(/My private title/)).toBeNull()
 
-    await user.click(main().getByRole("link", { name: "Stop comparing" }))
+    expect(
+      main().getByText(/Your private edits are not included/),
+    ).toBeVisible()
+    expect(main().queryByRole("link", { name: "Stop comparing" })).toBeNull()
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
     await waitFor(() => {
       expect(
         main().getByRole("link", { name: "See what's changed" }),
@@ -144,7 +148,7 @@ describe("RoadmapComparisonPage (STY-278)", () => {
       expect(
         within(banner).getByRole("heading", {
           level: 1,
-          name: "Compare versions",
+          name: "Review changes",
         }),
       ).toBeInTheDocument()
       expect(banner).toHaveTextContent(
@@ -282,12 +286,12 @@ describe("RoadmapComparisonPage (STY-278)", () => {
   it("names edits as a Welsh reader sees them (S9)", async () => {
     await renderPage({ language: "cy" })
     expect(
-      await main().findByRole("region", { name: "Cymharu fersiynau" }),
+      await main().findByRole("region", { name: "Adolygu'r newidiadau" }),
     ).toBeInTheDocument()
     expect(card(/Bookings/).getByText("Disgrifiad (Saesneg)")).toBeVisible()
     expect(card(/Referrals/).getByText("Disgrifiad")).toBeVisible()
     expect(
-      main().getByRole("link", { name: "Rhoi'r gorau i gymharu" }),
+      main().getByRole("link", { name: "Yn ôl at y drafft a rennir" }),
     ).toBeInTheDocument()
   })
 })
@@ -314,6 +318,9 @@ describe("the briefing (STY-279)", () => {
         "1 item moved, 1 added, 1 removed, 2 edited, the product details edited and the order of items in Now changed. The moved item was also edited.",
       ),
     ).toBeInTheDocument()
+    expect(note.getByText("Letters").parentElement).toHaveTextContent(
+      "Removed from Now · Letters",
+    )
     expect(note.queryByRole("list")).toBeNull()
 
     await user.click(note.getByRole("button", { name: "Show full briefing" }))
@@ -825,7 +832,7 @@ describe("stepping through the changes (STY-287)", () => {
     const user = userEvent.setup()
     const { scrollIntoView, glide } = layOut()
     await renderPage({ language: "cy", draft: loaded(EDITED) })
-    await main().findByRole("region", { name: "Cymharu fersiynau" })
+    await main().findByRole("region", { name: "Adolygu'r newidiadau" })
     expect(main().getByText("7 newid")).toBeInTheDocument()
     for (const said of [
       "Newid 1 o 7: Manylion y cynnyrch",
@@ -901,6 +908,7 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
         title,
       ])
       expect(main().getByText(why)).toBeInTheDocument()
+      expect(main().getByRole("button", { name: "Retry" })).toBeEnabled()
       expect(
         main().getByRole("link", { name: "Stop comparing" }),
       ).toHaveAttribute("href", expect.stringMatching(`${DRAFT_PATH}$`))

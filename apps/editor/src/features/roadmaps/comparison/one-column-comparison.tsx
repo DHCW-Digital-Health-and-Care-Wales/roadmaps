@@ -51,7 +51,7 @@ export function OneColumnComparison({
             />
           )}
       {sections.map(({ placement, count, order, parts }) => {
-        const headingId = jumpTargetHeadingId(placement)
+        const headingId = `comparison-${jumpTargetHeadingId(placement)}`
         const heading = (
           <h2
             id={headingId}

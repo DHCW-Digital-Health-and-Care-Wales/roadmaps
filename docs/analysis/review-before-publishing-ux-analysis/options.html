@@ -1,0 +1,3500 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      DHCW Roadmaps Editor — Publication Banner &amp; Review Flow Options
+    </title>
+    <style>
+      /* ==========================================================================
+   Exact DHCW Design System & Editor Tokens
+   Source: packages/design-tokens/tokens.css + apps/editor/src/styles/globals.css
+   ========================================================================== */
+      :root {
+        --dhcw-nhswales-primary-text-colour: #212b32;
+        --dhcw-nhswales-secondary-text-colour: #4c6272;
+        --dhcw-nhswales-exceptional-text-colour: #ffffff;
+        --dhcw-nhswales-blue-text-colour: #1b365d;
+        --dhcw-nhswales-link-colour: #005aa8;
+        --dhcw-nhswales-link-hover-colour: #7c2855;
+        --dhcw-nhswales-primary-button: #1b365d;
+        --dhcw-nhswales-primary-button-shadow: #0e1b2f;
+        --dhcw-nhsw-colour-button-primary-hover: #32598a;
+        --dhcw-nhswales-delete-button: #d5281b;
+        --dhcw-nhsw-colour-button-delete-hover: #902419;
+        --dhcw-nhswales-page-background-white: #ffffff;
+        --dhcw-nhswales-page-background-grey: #f0f4f5;
+        --dhcw-nhswales-page-background-blue: #1b365d;
+        --dhcw-nhswales-secondary-border-colour: #4c6272;
+        --dhcw-nhswales-grey-border-colour: #d8dde0;
+        --dhcw-nhsw-colour-choice-hover-ring: #afb8bf;
+        --dhcw-nhswales-focus-colour: #ffeb3b;
+        --dhcw-nhswales-focus-text-colour: #212b32;
+        --dhcw-nhsw-colour-input-border: #4c6272;
+
+        --dhcw-nhsw-colour-tag-grey-background: #dbe0e3;
+        --dhcw-nhsw-colour-tag-grey-text: #354550;
+        --dhcw-nhsw-colour-tag-blue-background: #ccdff1;
+        --dhcw-nhsw-colour-tag-blue-text: #004281;
+        --dhcw-nhsw-colour-tag-green-background: #cce5d8;
+        --dhcw-nhsw-colour-tag-green-text: #004c23;
+        --dhcw-nhsw-colour-tag-yellow-background: #fff59d;
+        --dhcw-nhsw-colour-tag-yellow-text: #4d4712;
+        --dhcw-nhsw-colour-tag-red-background: #f7d4d1;
+        --dhcw-nhsw-colour-tag-red-text: #6b140e;
+        --dhcw-nhsw-colour-tag-pink-background: #efd3e3;
+        --dhcw-nhsw-colour-tag-pink-text: #57133a;
+
+        --nhsw-date-picker-dialog-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        --nhsw-timeout-modal-backdrop: rgba(11, 12, 12, 0.6);
+        --nhsw-border-radius: 4px;
+
+        --app-dark-surface: #13233c;
+        --app-dark-link: #8ab8e6;
+        --app-dark-destructive: #f0857a;
+
+        --font-sans: "Roboto Variable", Roboto, Arial, sans-serif;
+        --font-mono:
+          "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+
+        /* Light theme semantic tokens */
+        color-scheme: light;
+        --background: var(--dhcw-nhswales-page-background-white);
+        --foreground: var(--dhcw-nhswales-primary-text-colour);
+        --card: var(--dhcw-nhswales-page-background-white);
+        --card-foreground: var(--dhcw-nhswales-primary-text-colour);
+        --primary: var(--dhcw-nhswales-primary-button);
+        --primary-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+        --primary-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+        --secondary: var(--dhcw-nhswales-page-background-grey);
+        --secondary-foreground: var(--dhcw-nhswales-primary-text-colour);
+        --secondary-hover: var(--dhcw-nhsw-colour-tag-grey-background);
+        --muted: var(--dhcw-nhswales-page-background-grey);
+        --muted-foreground: var(--dhcw-nhswales-secondary-text-colour);
+        --destructive: var(--dhcw-nhswales-delete-button);
+        --border: var(--dhcw-nhswales-grey-border-colour);
+        --input: var(--dhcw-nhsw-colour-input-border);
+        --radius: var(--nhsw-border-radius);
+        --link: var(--dhcw-nhswales-link-colour);
+        --link-hover: var(--dhcw-nhswales-link-hover-colour);
+        --focus: var(--dhcw-nhswales-focus-colour);
+        --focus-foreground: var(--dhcw-nhswales-focus-text-colour);
+        --control-shadow: var(--dhcw-nhswales-primary-button-shadow);
+        --popup-shadow: var(--nhsw-date-picker-dialog-shadow);
+        --overlay: var(--nhsw-timeout-modal-backdrop);
+
+        --status-neutral-bg: var(--dhcw-nhsw-colour-tag-grey-background);
+        --status-neutral-fg: var(--dhcw-nhsw-colour-tag-grey-text);
+        --status-neutral-border: var(--dhcw-nhsw-colour-tag-grey-text);
+        --status-info-bg: var(--dhcw-nhsw-colour-tag-blue-background);
+        --status-info-fg: var(--dhcw-nhsw-colour-tag-blue-text);
+        --status-info-border: var(--dhcw-nhsw-colour-tag-blue-text);
+        --status-success-bg: var(--dhcw-nhsw-colour-tag-green-background);
+        --status-success-fg: var(--dhcw-nhsw-colour-tag-green-text);
+        --status-success-border: var(--dhcw-nhsw-colour-tag-green-text);
+        --status-warning-bg: var(--dhcw-nhsw-colour-tag-yellow-background);
+        --status-warning-fg: var(--dhcw-nhsw-colour-tag-yellow-text);
+        --status-warning-border: var(--dhcw-nhsw-colour-tag-yellow-text);
+        --status-danger-bg: var(--dhcw-nhsw-colour-tag-red-background);
+        --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-text);
+        --status-danger-border: var(--dhcw-nhsw-colour-tag-red-text);
+
+        --header: var(--dhcw-nhswales-page-background-blue);
+        --header-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+        --header-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+        --header-border: var(--dhcw-nhswales-grey-border-colour);
+
+        --snapshot-frame: var(--dhcw-nhswales-link-hover-colour);
+        --snapshot-frame-foreground: var(
+          --dhcw-nhswales-exceptional-text-colour
+        );
+        --snapshot-frame-hover: var(--dhcw-nhsw-colour-tag-pink-text);
+
+        --shadow-control: 0 2px 0 var(--control-shadow);
+        --shadow-control-edge: 0 2px 0 var(--input);
+        --shadow-card-bar: 0 4px 0 var(--border);
+      }
+
+      .dark-theme {
+        color-scheme: dark;
+        --background: var(--dhcw-nhswales-primary-button-shadow);
+        --foreground: var(--dhcw-nhswales-page-background-grey);
+        --card: var(--app-dark-surface);
+        --card-foreground: var(--dhcw-nhswales-page-background-grey);
+        --primary: var(--dhcw-nhsw-colour-button-primary-hover);
+        --primary-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+        --primary-hover: var(--dhcw-nhswales-primary-button);
+        --secondary: var(--dhcw-nhswales-page-background-blue);
+        --secondary-foreground: var(--dhcw-nhswales-page-background-grey);
+        --secondary-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+        --muted: var(--dhcw-nhswales-page-background-blue);
+        --muted-foreground: var(--dhcw-nhsw-colour-choice-hover-ring);
+        --destructive: var(--app-dark-destructive);
+        --border: var(--dhcw-nhswales-secondary-border-colour);
+        --input: var(--dhcw-nhsw-colour-choice-hover-ring);
+        --link: var(--app-dark-link);
+        --link-hover: var(--dhcw-nhsw-colour-tag-pink-background);
+        --control-shadow: var(--dhcw-nhswales-secondary-border-colour);
+
+        --status-neutral-bg: var(--dhcw-nhsw-colour-tag-grey-text);
+        --status-neutral-fg: var(--dhcw-nhsw-colour-tag-grey-background);
+        --status-neutral-border: var(--dhcw-nhsw-colour-tag-grey-background);
+        --status-info-bg: var(--dhcw-nhsw-colour-tag-blue-text);
+        --status-info-fg: var(--dhcw-nhsw-colour-tag-blue-background);
+        --status-info-border: var(--dhcw-nhsw-colour-tag-blue-background);
+        --status-success-bg: var(--dhcw-nhsw-colour-tag-green-text);
+        --status-success-fg: var(--dhcw-nhsw-colour-tag-green-background);
+        --status-success-border: var(--dhcw-nhsw-colour-tag-green-background);
+        --status-warning-bg: var(--dhcw-nhsw-colour-tag-yellow-text);
+        --status-warning-fg: var(--dhcw-nhsw-colour-tag-yellow-background);
+        --status-warning-border: var(--dhcw-nhsw-colour-tag-yellow-background);
+        --status-danger-bg: var(--dhcw-nhsw-colour-tag-red-text);
+        --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-background);
+        --status-danger-border: var(--dhcw-nhsw-colour-tag-red-background);
+
+        --snapshot-frame: var(--dhcw-nhsw-colour-tag-pink-background);
+        --snapshot-frame-foreground: var(--dhcw-nhswales-primary-button-shadow);
+        --snapshot-frame-hover: var(--dhcw-nhswales-page-background-grey);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        background: #e6ecef;
+        color: #212b32;
+      }
+
+      /* ==========================================================================
+   Prototype Review Chrome (clearly separate from Editor UI inside preview)
+   ========================================================================== */
+      .proto-bar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: #0e1b2f;
+        color: #ffffff;
+        border-bottom: 2px solid #32598a;
+        padding: 10px 16px;
+      }
+      .proto-bar-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+      .proto-title {
+        font-size: 0.875rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-right: auto;
+      }
+      .proto-pill {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 7px;
+        border: 1px solid #8ab8e6;
+        color: #ccdff1;
+        background: rgba(255, 255, 255, 0.06);
+        text-transform: uppercase;
+      }
+      .proto-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+      }
+      .proto-group-label {
+        font-size: 0.75rem;
+        color: #afb8bf;
+        margin-right: 4px;
+      }
+      .proto-btn {
+        appearance: none;
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: transparent;
+        color: #ffffff;
+        cursor: pointer;
+        transition: background 0.1s ease;
+      }
+      .proto-btn:hover {
+        background: #32598a;
+      }
+      .proto-btn[aria-pressed="true"] {
+        background: #ffffff;
+        color: #1b365d;
+        border-color: #ffffff;
+      }
+      .proto-btn:focus-visible {
+        outline: 3px solid transparent;
+        background: #ffeb3b;
+        color: #212b32;
+        border-color: #212b32;
+        box-shadow: 0 2px 0 #212b32;
+      }
+
+      .proto-tabs-row {
+        background: #162844;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+        padding: 8px 16px;
+      }
+      .proto-tabs-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .option-tab {
+        appearance: none;
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 700;
+        padding: 7px 13px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f0f4f5;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .option-tab:hover {
+        background: #32598a;
+      }
+      .option-tab[aria-selected="true"] {
+        background: #ffffff;
+        color: #1b365d;
+        border-color: #ffffff;
+        box-shadow: 0 2px 0 #0e1b2f;
+      }
+      .option-tab:focus-visible {
+        outline: 3px solid transparent;
+        background: #ffeb3b;
+        color: #212b32;
+        border-color: #212b32;
+        box-shadow: 0 2px 0 #212b32;
+      }
+      .rec-tag {
+        font-size: 0.7rem;
+        padding: 1px 6px;
+        border: 1px solid #004c23;
+        background: #cce5d8;
+        color: #004c23;
+        text-transform: uppercase;
+      }
+
+      .proto-summary-strip {
+        max-width: 1280px;
+        margin: 12px auto 0;
+        padding: 0 16px;
+      }
+      .proto-summary-card {
+        background: #ffffff;
+        border: 1px solid #d8dde0;
+        border-left: 4px solid #1b365d;
+        padding: 10px 14px;
+        font-size: 0.875rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
+      .proto-summary-card strong {
+        color: #1b365d;
+      }
+      .proto-summary-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.8125rem;
+        color: #4c6272;
+      }
+
+      /* ==========================================================================
+   Preview Stage (Desktop or 375px Phone Frame)
+   ========================================================================== */
+      .stage-wrap {
+        max-width: 1280px;
+        margin: 12px auto 24px;
+        padding: 0 16px;
+      }
+      .viewport-frame {
+        margin: 0 auto;
+        background: var(--background);
+        color: var(--foreground);
+        border: 1px solid #b8c2c8;
+        box-shadow: 0 6px 24px rgba(14, 27, 47, 0.14);
+        border-radius: 6px;
+        overflow: hidden;
+        transition: max-width 0.18s ease;
+        position: relative;
+      }
+      .viewport-frame.is-desktop {
+        max-width: 1120px;
+      }
+      .viewport-frame.is-phone {
+        max-width: 375px;
+        border: 6px solid #212b32;
+        border-radius: 18px;
+      }
+
+      /* ==========================================================================
+   Editor Focus Utilities (ADR-010)
+   ========================================================================== */
+      .ed-focus-fill:focus-visible {
+        outline: 3px solid transparent;
+        outline-offset: 0;
+        border-color: transparent !important;
+        background-color: var(--focus) !important;
+        color: var(--focus-foreground) !important;
+        text-decoration: none !important;
+        box-shadow: 0 2px 0 var(--focus-foreground) !important;
+      }
+      .ed-focus-link:focus-visible {
+        outline: 3px solid transparent;
+        outline-offset: 0;
+        background-color: var(--focus) !important;
+        color: var(--focus-foreground) !important;
+        text-decoration: none !important;
+        box-shadow: 0 4px 0 var(--focus-foreground) !important;
+        box-decoration-break: clone;
+      }
+      .ed-focus-ring:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 0;
+        border-style: solid;
+        border-color: var(--focus-foreground);
+        box-shadow: inset 0 0 0 2px var(--focus-foreground);
+      }
+
+      /* ==========================================================================
+   Editor Primitives (Button, Badge, Alert, ActionLink, Disclosure, Segmented)
+   ========================================================================== */
+      .ed-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font-family: var(--font-sans);
+        font-weight: 700;
+        font-size: 1rem;
+        line-height: 1.25;
+        min-height: 40px;
+        padding: 0 16px;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+        user-select: none;
+        transition: background 0.1s ease;
+      }
+      .ed-btn:active {
+        transform: translateY(1px);
+      }
+      .ed-btn-sm {
+        min-height: 32px;
+        padding: 4px 12px;
+        font-size: 0.875rem;
+        gap: 6px;
+      }
+      .ed-btn-wrap {
+        white-space: normal;
+        text-align: left;
+      }
+      .ed-btn-primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--primary-foreground);
+        box-shadow: var(--shadow-control);
+      }
+      .ed-btn-primary:hover {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+      }
+
+      .ed-btn-secondary {
+        background: var(--background);
+        border-color: var(--input);
+        color: var(--foreground);
+        box-shadow: var(--shadow-control-edge);
+      }
+      .ed-btn-secondary:hover {
+        background: var(--muted);
+      }
+
+      .ed-btn-header {
+        background: transparent;
+        border-color: var(--header-border);
+        color: var(--header-foreground);
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: 0.875rem;
+      }
+      .ed-btn-header:hover {
+        background: var(--header-hover);
+      }
+
+      .ed-btn-frame {
+        background: transparent;
+        border-color: var(--snapshot-frame-foreground);
+        color: var(--snapshot-frame-foreground);
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: 0.875rem;
+      }
+      .ed-btn-frame:hover {
+        background: var(--snapshot-frame-hover);
+      }
+
+      .ed-action-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        color: inherit;
+      }
+      .ed-action-link.is-link {
+        color: var(--link);
+      }
+      .ed-action-link:hover {
+        color: var(--link-hover);
+      }
+
+      .ed-disclosure {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--link);
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .ed-disclosure:hover {
+        color: var(--link-hover);
+      }
+      .ed-disclosure svg {
+        transition: transform 0.12s ease;
+      }
+      .ed-disclosure[aria-expanded="true"] svg {
+        transform: rotate(90deg);
+      }
+
+      .ed-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid;
+        padding: 2px 8px;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .ed-badge-neutral {
+        background: var(--status-neutral-bg);
+        color: var(--status-neutral-fg);
+        border-color: var(--status-neutral-border);
+      }
+      .ed-badge-info {
+        background: var(--status-info-bg);
+        color: var(--status-info-fg);
+        border-color: var(--status-info-border);
+      }
+      .ed-badge-success {
+        background: var(--status-success-bg);
+        color: var(--status-success-fg);
+        border-color: var(--status-success-border);
+      }
+      .ed-badge-warning {
+        background: var(--status-warning-bg);
+        color: var(--status-warning-fg);
+        border-color: var(--status-warning-border);
+      }
+      .ed-badge-danger {
+        background: var(--status-danger-bg);
+        color: var(--status-danger-fg);
+        border-color: var(--status-danger-border);
+      }
+      .ed-badge-outline {
+        background: var(--background);
+        color: var(--foreground);
+        border-color: var(--foreground);
+      }
+
+      /* DHCW Alert (apps/editor/src/components/ui/alert.tsx) */
+      .ed-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        border: 4px solid;
+        padding: 12px 16px;
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      .ed-alert-info {
+        border-color: var(--status-info-border);
+        background: var(--card);
+        color: var(--card-foreground);
+      }
+      .ed-alert-info .ed-alert-icon {
+        color: var(--status-info-fg);
+      }
+      .ed-alert-success {
+        border-color: var(--status-success-border);
+        background: var(--card);
+        color: var(--card-foreground);
+      }
+      .ed-alert-success .ed-alert-icon {
+        color: var(--status-success-fg);
+      }
+      .ed-alert-warning {
+        border-color: var(--focus);
+        background: var(--status-warning-bg);
+        color: var(--status-warning-fg);
+      }
+      .ed-alert-warning .ed-alert-icon {
+        color: var(--status-warning-fg);
+      }
+      .ed-alert-icon {
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+      .ed-alert-title {
+        font-weight: 700;
+        margin: 0 0 4px;
+      }
+      .ed-alert-desc {
+        margin: 0;
+      }
+
+      /* Segmented Switch */
+      .ed-segmented {
+        display: inline-flex;
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-control-edge);
+        flex-wrap: nowrap;
+      }
+      .ed-seg-holder {
+        display: inline-flex;
+        background: var(--background);
+      }
+      .ed-seg-holder[data-active="true"] {
+        background: var(--status-info-bg);
+      }
+      .ed-seg-holder:first-child {
+        border-radius: var(--radius) 0 0 var(--radius);
+      }
+      .ed-seg-holder:last-child {
+        border-radius: 0 var(--radius) var(--radius) 0;
+      }
+      .ed-seg-btn {
+        appearance: none;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 700;
+        min-height: 32px;
+        padding: 4px 12px;
+        border: 1px solid var(--input);
+        background: transparent;
+        color: var(--foreground);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ed-seg-holder:not(:first-child) .ed-seg-btn {
+        border-left-width: 0;
+      }
+      .ed-seg-holder:first-child .ed-seg-btn {
+        border-radius: var(--radius) 0 0 var(--radius);
+      }
+      .ed-seg-holder:last-child .ed-seg-btn {
+        border-radius: 0 var(--radius) var(--radius) 0;
+      }
+      .ed-seg-holder[data-active="true"] .ed-seg-btn {
+        color: var(--status-info-fg);
+      }
+      .ed-seg-btn:hover {
+        background: var(--muted);
+      }
+      .ed-seg-holder[data-active="true"] .ed-seg-btn:hover {
+        background: transparent;
+      }
+
+      /* ==========================================================================
+   Editor App Header & Draft Page Layout
+   ========================================================================== */
+      .ed-app-header {
+        background: var(--header);
+        color: var(--header-foreground);
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .is-phone .ed-app-header {
+        padding: 10px 14px;
+        gap: 8px;
+      }
+      .ed-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 1rem;
+        line-height: 1.25;
+      }
+      .ed-brand-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+        color: #1b365d;
+        font-weight: 800;
+        font-size: 0.75rem;
+        padding: 4px 7px;
+        letter-spacing: 0.04em;
+        border-radius: 2px;
+      }
+      .ed-app-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ed-page {
+        padding: 20px 24px 32px;
+        background: var(--background);
+      }
+      .is-phone .ed-page {
+        padding: 14px 14px 24px;
+      }
+
+      .ed-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .ed-h1 {
+        margin: 0;
+        font-size: 1.875rem;
+        line-height: 2.25rem;
+        font-weight: 700;
+        color: var(--foreground);
+      }
+      .is-phone .ed-h1 {
+        font-size: 1.5rem;
+        line-height: 1.85rem;
+      }
+
+      .ed-facts {
+        list-style: none;
+        margin: 0 0 8px;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 18px;
+        font-size: 0.875rem;
+        color: var(--foreground);
+      }
+      .ed-access {
+        margin: 0 0 12px;
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .ed-access strong {
+        color: var(--foreground);
+      }
+
+      /* StatusStrip (apps/editor/src/features/roadmaps/components/status-strip.tsx) */
+      .ed-status-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        border-left: 4px solid var(--status-info-border);
+        background: var(--status-info-bg);
+        color: var(--status-info-fg);
+        padding: 12px 14px 12px 16px;
+        margin-bottom: 14px;
+      }
+      .ed-status-strip.is-published {
+        border-left: none;
+        background: transparent;
+        color: var(--muted-foreground);
+        padding: 4px 0;
+      }
+      .ed-status-text {
+        margin: 0;
+        flex: 1 1 220px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      .ed-status-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+      }
+      .is-phone .ed-status-actions {
+        width: 100%;
+      }
+
+      /* Inline summary inside Option C strip */
+      .ed-inline-summary {
+        width: 100%;
+        border-top: 1px solid var(--status-info-border);
+        padding-top: 12px;
+        margin-top: 2px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        color: var(--foreground);
+        background: var(--card);
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+      .ed-inline-summary h3 {
+        margin: 0;
+        font-size: 0.9375rem;
+        color: var(--foreground);
+      }
+      .ed-inline-summary ul {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 0.875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ed-inline-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 14px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+
+      /* Jump links & Roadmap item cards */
+      .ed-jump-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        margin-bottom: 18px;
+        font-size: 0.875rem;
+        font-weight: 700;
+      }
+      .ed-jump-links span {
+        color: var(--link);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .ed-jump-links span.active {
+        color: var(--foreground);
+        text-decoration: none;
+      }
+
+      .ed-placement-h {
+        font-size: 1.1875rem;
+        font-weight: 700;
+        margin: 18px 0 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .ed-card-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .is-phone .ed-card-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .ed-item-card {
+        background: var(--card);
+        color: var(--card-foreground);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-card-bar);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 0.875rem;
+      }
+      .ed-item-card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .ed-item-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--foreground);
+      }
+      .ed-item-desc {
+        margin: 0;
+        color: var(--foreground);
+      }
+      .ed-item-outcome {
+        margin: 0;
+        color: var(--muted-foreground);
+        font-size: 0.8125rem;
+      }
+      .ed-tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      /* Private edits pinned foot bar */
+      .ed-private-bar {
+        background: var(--card);
+        border-top: 2px solid var(--input);
+        padding: 12px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        font-size: 0.875rem;
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .is-phone .ed-private-bar {
+        padding: 10px 14px;
+      }
+
+      /* ==========================================================================
+   Framed Paper (apps/editor/src/features/roadmaps/components/framed-paper.tsx)
+   ========================================================================== */
+      .fp-shell {
+        background: var(--snapshot-frame);
+        padding: 0 10px 10px;
+      }
+      .is-phone .fp-shell {
+        padding: 0 8px 8px;
+      }
+
+      .fp-top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        padding: 10px 16px;
+        color: var(--snapshot-frame-foreground);
+      }
+      .is-phone .fp-top-bar {
+        padding: 8px 8px;
+      }
+      .fp-back-link {
+        color: var(--snapshot-frame-foreground);
+      }
+      .fp-back-link:hover {
+        color: var(--snapshot-frame-foreground);
+        text-decoration-thickness: 2px;
+      }
+
+      .fp-sheets {
+        position: relative;
+        height: 12px;
+        margin: 0 16px;
+      }
+      .is-phone .fp-sheets {
+        margin: 0 10px;
+      }
+      .fp-sheet-1 {
+        position: absolute;
+        top: 0;
+        left: 28px;
+        right: 36px;
+        height: 4px;
+        background: var(--border);
+      }
+      .fp-sheet-2 {
+        position: absolute;
+        top: 6px;
+        left: 0;
+        right: 16px;
+        height: 4px;
+        background: var(--secondary);
+      }
+
+      .fp-paper {
+        position: relative;
+        background: var(--card);
+        color: var(--card-foreground);
+        box-shadow: var(--popup-shadow);
+      }
+      .fp-dog-ear {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 32px;
+        height: 32px;
+        pointer-events: none;
+        z-index: 2;
+      }
+      .is-phone .fp-dog-ear {
+        width: 24px;
+        height: 24px;
+      }
+
+      .fp-banner {
+        padding: 16px 28px;
+        border-bottom: 2px dotted var(--input);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .is-phone .fp-banner {
+        padding: 14px 16px;
+        gap: 10px;
+      }
+
+      .fp-banner-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        padding-right: 30px;
+      }
+      .fp-kind-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+      }
+      .fp-kind-title {
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 1.375rem;
+        line-height: 1.75rem;
+        font-weight: 700;
+        color: var(--snapshot-frame);
+      }
+      .is-phone .fp-kind-title {
+        font-size: 1.125rem;
+        line-height: 1.5rem;
+      }
+
+      .fp-stamp-time {
+        font-family: var(--font-mono);
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--snapshot-frame);
+        font-variant-numeric: tabular-nums;
+      }
+      .is-phone .fp-stamp-time {
+        font-size: 0.8125rem;
+      }
+
+      .fp-readonly-stamp {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 4px double var(--snapshot-frame);
+        color: var(--snapshot-frame);
+        padding: 4px 10px;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        white-space: nowrap;
+        transform: rotate(-3deg);
+      }
+      .is-phone .fp-readonly-stamp {
+        font-size: 0.75rem;
+        padding: 2px 7px;
+      }
+
+      .fp-banner-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px 20px;
+      }
+      .fp-versions-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px 20px;
+        flex: 1 1 360px;
+      }
+      .is-phone .fp-versions-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        flex: 1 1 100%;
+      }
+      .fp-version-end {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        flex: 1 1 180px;
+      }
+      .fp-end-label {
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+        margin: 0;
+      }
+      .fp-end-meta {
+        font-size: 0.8125rem;
+        margin: 0;
+        color: var(--foreground);
+      }
+      .fp-end-note {
+        font-size: 0.8125rem;
+        margin: 0;
+        color: var(--muted-foreground);
+      }
+
+      .fp-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        padding-top: 4px;
+      }
+      .fp-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .fp-body {
+        padding: 18px 28px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .is-phone .fp-body {
+        padding: 14px 16px 24px;
+        gap: 14px;
+      }
+
+      /* View switcher bar inside Option B Framed Paper */
+      .fp-view-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        padding-top: 2px;
+      }
+
+      /* Cover Note (apps/editor/src/features/roadmaps/comparison/cover-note.tsx) */
+      .cover-note {
+        position: relative;
+        margin: 0 -33px;
+        padding: 10px 33px 14px;
+        border: 1px solid var(--snapshot-frame);
+        background: var(--muted);
+        box-shadow: var(--popup-shadow);
+      }
+      .is-phone .cover-note {
+        margin: 0 -20px;
+        padding: 10px 20px 12px;
+      }
+      .cover-note-clip {
+        position: absolute;
+        top: -15px;
+        left: 10px;
+        width: 18px;
+        height: 42px;
+        color: var(--muted-foreground);
+      }
+      .cover-note-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 16px;
+      }
+      .cover-note-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--snapshot-frame);
+      }
+      .cover-note-line {
+        margin: 4px 0 0;
+        font-size: 0.9375rem;
+      }
+      .cover-note-list {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--input);
+        font-size: 0.875rem;
+      }
+      .cover-note-list h3 {
+        margin: 0 0 6px;
+        font-size: 0.875rem;
+      }
+      .cover-note-list ul {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      /* Marked-up Diffs & Side-by-Side */
+      .diff-card {
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--status-warning-border);
+        background: var(--card);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .diff-field {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 4px 16px;
+        font-size: 0.875rem;
+      }
+      .is-phone .diff-field {
+        grid-template-columns: 1fr;
+      }
+      .diff-field-label {
+        font-weight: 700;
+        color: var(--muted-foreground);
+      }
+      del.ed-del {
+        background: var(--status-danger-bg);
+        color: var(--status-danger-fg);
+        text-decoration: line-through;
+        text-decoration-thickness: 2px;
+        padding: 0 2px;
+        box-decoration-break: clone;
+      }
+      ins.ed-ins {
+        background: var(--status-success-bg);
+        color: var(--status-success-fg);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 2px;
+        padding: 0 2px;
+        box-decoration-break: clone;
+      }
+
+      .sbs-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .is-phone .sbs-grid {
+        grid-template-columns: 1fr;
+      }
+      .sbs-col {
+        border: 1px solid var(--border);
+        background: var(--background);
+        padding: 12px 14px;
+        font-size: 0.875rem;
+      }
+      .sbs-col-head {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--muted-foreground);
+        margin: 0 0 8px;
+        text-transform: uppercase;
+      }
+
+      .same-panel {
+        border: 1px solid var(--border);
+        background: var(--muted);
+      }
+      .same-panel-btn {
+        width: 100%;
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--muted-foreground);
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 700;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        text-align: left;
+      }
+      .same-panel-btn:hover {
+        background: var(--secondary-hover);
+        color: var(--foreground);
+      }
+      .same-panel-body {
+        border-top: 1px solid var(--border);
+        padding: 10px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 0.875rem;
+      }
+      .same-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .same-row:last-child {
+        border-bottom: none;
+      }
+
+      /* ==========================================================================
+   Modal Dialog (apps/editor/src/features/roadmaps/editing/publish-version-dialog.tsx)
+   ========================================================================== */
+      .ed-dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: var(--overlay);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .ed-dialog-backdrop[hidden] {
+        display: none;
+      }
+      .ed-dialog {
+        width: 100%;
+        max-width: 560px;
+        max-height: calc(100vh - 32px);
+        background: var(--card);
+        color: var(--card-foreground);
+        border: 2px solid var(--input);
+        border-radius: var(--radius);
+        box-shadow: var(--popup-shadow);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .ed-dialog-head {
+        padding: 16px 20px 12px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .ed-dialog-title {
+        margin: 0;
+        font-size: 1.25rem;
+        line-height: 1.5rem;
+        font-weight: 700;
+      }
+      .ed-dialog-close {
+        appearance: none;
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--foreground);
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+      }
+      .ed-dialog-close:hover {
+        background: var(--muted);
+      }
+      .ed-dialog-body {
+        padding: 16px 20px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        font-size: 0.9375rem;
+      }
+      .ed-dialog-summary {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 0.875rem;
+      }
+      .ed-dialog-foot {
+        padding: 12px 20px 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      /* Version History Drawer/Dialog */
+      .history-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        background: var(--background);
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+      }
+      .history-row-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      /* Comparison Matrix & Advisory Notes */
+      .matrix-wrap {
+        max-width: 1280px;
+        margin: 0 auto 40px;
+        padding: 0 16px;
+      }
+      .matrix-details {
+        background: #ffffff;
+        border: 1px solid #d8dde0;
+        border-radius: 4px;
+        padding: 14px 18px;
+      }
+      .matrix-details summary {
+        font-weight: 700;
+        font-size: 0.9375rem;
+        color: #1b365d;
+        cursor: pointer;
+      }
+      .matrix-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        font-size: 0.85rem;
+      }
+      .matrix-table th,
+      .matrix-table td {
+        border: 1px solid #d8dde0;
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .matrix-table th {
+        background: #f0f4f5;
+        color: #212b32;
+      }
+      .matrix-table tr.rec-row td {
+        background: #f3f9f6;
+      }
+      .matrix-notes {
+        margin-top: 12px;
+        font-size: 0.85rem;
+        color: #354550;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .ed-segmented,
+      .fp-actions,
+      .ed-seg-holder,
+      .ed-seg-btn,
+      .fp-version-end,
+      .ed-app-actions,
+      .ed-btn {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .ed-seg-btn,
+      .ed-btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .ed-seg-btn {
+        padding: 6px 8px;
+        justify-content: center;
+      }
+      .ed-app-header,
+      .ed-app-actions,
+      .fp-top-bar {
+        flex-wrap: wrap;
+      }
+      .is-phone .ed-brand-mark,
+      .is-phone .ed-app-actions span:last-child {
+        display: none;
+      }
+      .is-phone .ed-title-row .ed-btn {
+        font-size: 13px;
+        padding: 5px 8px;
+      }
+      .is-phone .ed-title-row {
+        gap: 10px;
+      }
+      @media (max-width: 600px) {
+        .stage-wrap {
+          padding: 0 4px;
+        }
+        .proto-bar {
+          position: static;
+        }
+        .proto-tabs-inner {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        .option-tab {
+          padding: 6px;
+        }
+        .proto-summary-card {
+          display: block;
+        }
+      }
+
+      .proto-bar {
+        position: static;
+      }
+      .is-phone .fp-versions-pair .fp-end-note {
+        display: none;
+      }
+      .is-phone .fp-readonly-stamp {
+        font-size: 11px;
+      }
+      .is-phone .fp-kind-title {
+        font-size: 16px;
+      }
+      .is-phone .fp-banner-head {
+        gap: 6px;
+      }
+      .is-phone .fp-actions [data-action="open-history"] {
+        display: none;
+      }
+      .is-phone .fp-version-end {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 600px) {
+        .proto-group:first-of-type {
+          display: none;
+        }
+        .proto-group[aria-label="Viewport size"] {
+          display: none;
+        }
+        .rec-tag {
+          display: block;
+          margin: 2px auto 0;
+          width: fit-content;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Prototype Controls Bar -->
+    <div class="proto-bar" role="region" aria-label="Prototype controls">
+      <div class="proto-bar-inner">
+        <div class="proto-title">
+          <span>DHCW Roadmap Editor · Review before publishing</span>
+          <span class="proto-pill">Prototype · No live changes</span>
+        </div>
+
+        <div class="proto-group" role="group" aria-label="Viewport size">
+          <span class="proto-group-label">View</span>
+          <button
+            type="button"
+            class="proto-btn"
+            data-viewport="desktop"
+            aria-pressed="true"
+          >
+            Desktop
+          </button>
+          <button
+            type="button"
+            class="proto-btn"
+            data-viewport="phone"
+            aria-pressed="false"
+          >
+            Phone (375px)
+          </button>
+        </div>
+
+        <div class="proto-group" role="group" aria-label="Signed-in persona">
+          <span class="proto-group-label">Role</span>
+          <button
+            type="button"
+            class="proto-btn"
+            data-role="lead"
+            aria-pressed="true"
+          >
+            Product Lead
+          </button>
+          <button
+            type="button"
+            class="proto-btn"
+            data-role="viewer"
+            aria-pressed="false"
+          >
+            Viewer
+          </button>
+        </div>
+
+        <div class="proto-group" role="group" aria-label="Private edits state">
+          <span class="proto-group-label">Private edits</span>
+          <button
+            type="button"
+            class="proto-btn"
+            data-private="none"
+            aria-pressed="true"
+          >
+            None
+          </button>
+          <button
+            type="button"
+            class="proto-btn"
+            data-private="one"
+            aria-pressed="false"
+          >
+            +1 private edit
+          </button>
+        </div>
+
+        <div class="proto-group" role="group" aria-label="Theme">
+          <button
+            type="button"
+            class="proto-btn"
+            data-theme="light"
+            aria-pressed="true"
+          >
+            Light
+          </button>
+          <button
+            type="button"
+            class="proto-btn"
+            data-theme="dark"
+            aria-pressed="false"
+          >
+            Dark
+          </button>
+        </div>
+
+        <div class="proto-group" role="group" aria-label="Language">
+          <button
+            type="button"
+            class="proto-btn"
+            data-lang="en"
+            aria-pressed="true"
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            class="proto-btn"
+            data-lang="cy"
+            aria-pressed="false"
+          >
+            CY
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Option Switcher Tabs -->
+    <div class="proto-tabs-row">
+      <div class="proto-tabs-inner" role="tablist" aria-label="Design options">
+        <button
+          type="button"
+          role="tab"
+          class="option-tab"
+          data-option="current"
+          aria-selected="false"
+        >
+          Current (4 controls)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="option-tab"
+          data-option="A"
+          aria-selected="false"
+        >
+          A · Full draft first
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="option-tab"
+          data-option="B"
+          aria-selected="true"
+        >
+          B · Changes first <span class="rec-tag">Recommended</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="option-tab"
+          data-option="C"
+          aria-selected="false"
+        >
+          C · Summary on draft
+        </button>
+      </div>
+    </div>
+
+    <!-- Contextual Option Summary -->
+    <div class="proto-summary-strip">
+      <div class="proto-summary-card" id="option-summary"></div>
+    </div>
+
+    <!-- Live Interactive Editor Stage -->
+    <main class="stage-wrap">
+      <div class="viewport-frame is-desktop" id="stage"></div>
+    </main>
+
+    <!-- Publish Version Confirmation Dialog -->
+    <div class="ed-dialog-backdrop" id="publish-dialog-backdrop" hidden>
+      <div
+        class="ed-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pub-dialog-title"
+      >
+        <div class="ed-dialog-head">
+          <h2 class="ed-dialog-title" id="pub-dialog-title"></h2>
+          <button
+            type="button"
+            class="ed-dialog-close ed-focus-fill"
+            id="pub-dialog-close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="ed-dialog-body" id="pub-dialog-body"></div>
+        <div class="ed-dialog-foot" id="pub-dialog-foot"></div>
+      </div>
+    </div>
+
+    <!-- Version History Dialog -->
+    <div class="ed-dialog-backdrop" id="history-dialog-backdrop" hidden>
+      <div
+        class="ed-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="hist-dialog-title"
+      >
+        <div class="ed-dialog-head">
+          <h2 class="ed-dialog-title" id="hist-dialog-title"></h2>
+          <button
+            type="button"
+            class="ed-dialog-close ed-focus-fill"
+            id="hist-dialog-close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="ed-dialog-body" id="hist-dialog-body"></div>
+        <div class="ed-dialog-foot">
+          <button
+            type="button"
+            class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill"
+            id="hist-dialog-done"
+          ></button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      ;(function () {
+        "use strict"
+
+        /* ========================================================================
+     Consistent Sample World (roadmap-drafting-and-publishing-ux-sample-world.md)
+     ======================================================================== */
+        const DATA = {
+          roadmap: {
+            en: "NHS Wales App",
+            cy: "Ap GIG Cymru",
+            status: { en: "Live", cy: "Byw" },
+            publicLead: "Citizen Services team",
+            assignedLeads: "Carys Evans, Rhys Pritchard",
+            family: { en: "Citizen Services", cy: "Gwasanaethau Dinasyddion" },
+            publishedDate: { en: "10 December 2026", cy: "10 Rhagfyr 2026" },
+            publishedTime: {
+              en: "10 Dec 2026, 11:05",
+              cy: "10 Rhag 2026, 11:05",
+            },
+            publishedDay: { en: "10 Dec 2026", cy: "10 Rhag 2026" },
+            publishedVersionNum: 4,
+            publishedNote:
+              "Updated winter GP booking outcomes and accessibility tags",
+            latestDate: { en: "14 December 2026", cy: "14 Rhagfyr 2026" },
+            latestTime: { en: "14 Dec 2026, 09:35", cy: "14 Rhag 2026, 09:35" },
+            latestDay: { en: "14 Dec 2026", cy: "14 Rhag 2026" },
+            latestVersionNum: 6,
+            latestAuthor: "Carys Evans",
+            latestNote:
+              "Clarified outpatient reminders and prescription outcomes ahead of comms review",
+            publicItemCount: 9,
+          },
+          changedItems: [
+            {
+              id: "reminders",
+              placement: { en: "Now", cy: "Nawr" },
+              title: "Hospital appointment reminders",
+              phase: "Beta",
+              beforeDesc:
+                "Send notifications before outpatient clinic appointments.",
+              afterDesc:
+                "Send SMS and app notifications 7 days and 24 hours before outpatient appointments.",
+              markedDesc:
+                'Send <ins class="ed-ins">SMS and app </ins>notifications <ins class="ed-ins">7 days and 24 hours </ins>before outpatient <del class="ed-del">clinic </del>appointments.',
+              outcome:
+                "Fewer missed hospital appointments and earlier cancellations.",
+              beforeTags: ["Patients"],
+              afterTags: ["Patients", "Outpatients"],
+              addedTags: ["Outpatients"],
+              orgs: "Cardiff and Vale, Betsi Cadwaladr",
+              changedFields: {
+                en: "description and tags",
+                cy: "disgrifiad a thagiau",
+              },
+            },
+            {
+              id: "prescriptions",
+              placement: { en: "Next", cy: "Nesaf" },
+              title: "Repeat prescription status updates",
+              beforePhase: "Discovery",
+              afterPhase: "Beta",
+              desc: "Show when a repeat request has been approved and sent to a pharmacy.",
+              beforeOutcome: "Patients know when medicines are ready.",
+              afterOutcome:
+                "Patients can see when their pharmacy has dispensed a repeat prescription without calling the GP practice.",
+              markedOutcome:
+                'Patients <del class="ed-del">know when medicines are ready</del><ins class="ed-ins">can see when their pharmacy has dispensed a repeat prescription without calling the GP practice</ins>.',
+              tags: ["Patients"],
+              orgs: "All Wales",
+              changedFields: {
+                en: "phase and expected outcome",
+                cy: "cam a'r canlyniad disgwyliedig",
+              },
+            },
+          ],
+          privateEditItem: {
+            id: "gp-record",
+            placement: { en: "Now", cy: "Nawr" },
+            title: "View GP health record",
+            phase: "Beta",
+            savedDesc:
+              "Read allergies, current medicines and test results recorded by your GP.",
+            privateDesc:
+              "Read allergies, current medicines, vaccinations and test results recorded by your GP practice.",
+            tags: ["Data sharing", "Patients"],
+            orgs: "All Wales",
+          },
+          unchangedItems: [
+            {
+              placement: {
+                en: "Recently delivered",
+                cy: "Wedi'i ddarparu'n ddiweddar",
+              },
+              title: "Order repeat prescriptions",
+              phase: "Live",
+              desc: "Request repeat medicines from your GP practice without calling.",
+              tags: ["Accessibility", "Patients"],
+            },
+            {
+              placement: { en: "Now", cy: "Nawr" },
+              title: "View GP health record",
+              phase: "Beta",
+              desc: "Read allergies, current medicines and test results recorded by your GP.",
+              tags: ["Data sharing", "Patients"],
+            },
+            {
+              placement: { en: "Now", cy: "Nawr" },
+              title: "Book GP appointments",
+              phase: "Live",
+              desc: "See and book available appointments at your GP practice online.",
+              tags: ["Accessibility", "Patients"],
+            },
+            {
+              placement: { en: "Next", cy: "Nesaf" },
+              title: "Proxy access for carers",
+              phase: "Discovery",
+              desc: "Let an approved carer manage appointments and prescriptions on a patient's behalf.",
+              tags: ["Accessibility", "Carers"],
+            },
+            {
+              placement: { en: "Later", cy: "Hwyrach" },
+              title: "Child immunisation record",
+              phase: "Discovery",
+              desc: "Show a child's routine NHS vaccinations in one timeline.",
+              tags: ["Patients"],
+            },
+            {
+              placement: { en: "Later", cy: "Hwyrach" },
+              title: "Hospital letters in Welsh",
+              phase: "Discovery",
+              desc: "Deliver digital clinic letters in Welsh and English.",
+              tags: ["Accessibility", "Welsh language"],
+            },
+            {
+              placement: {
+                en: "Delivered this year",
+                cy: "Wedi'i ddarparu eleni",
+              },
+              title: "NHS login sign-in",
+              phase: "Live",
+              desc: "Sign in securely with one NHS Wales account.",
+              tags: ["Cyber security"],
+            },
+          ],
+          history: [
+            {
+              rev: 6,
+              time: { en: "14 Dec 2026, 09:35", cy: "14 Rhag 2026, 09:35" },
+              author: "Carys Evans",
+              note: "Clarified outpatient reminders and prescription outcomes ahead of comms review",
+              marker: "latestDraft",
+            },
+            {
+              rev: 4,
+              time: { en: "10 Dec 2026, 11:05", cy: "10 Rhag 2026, 11:05" },
+              author: "Carys Evans",
+              note: "Updated winter GP booking outcomes and accessibility tags",
+              marker: "published",
+              lastPublished: { en: "10 December 2026", cy: "10 Rhagfyr 2026" },
+            },
+            {
+              rev: 2,
+              time: { en: "18 Nov 2026, 14:20", cy: "18 Tach 2026, 14:20" },
+              author: "Rhys Pritchard",
+              note: "Added autumn prescription tracking items",
+              marker: null,
+              lastPublished: { en: "18 November 2026", cy: "18 Tachwedd 2026" },
+            },
+            {
+              rev: 1,
+              time: { en: "14 Oct 2026, 10:15", cy: "14 Hyd 2026, 10:15" },
+              author: "Carys Evans",
+              note: null,
+              marker: null,
+            },
+          ],
+        }
+
+        /* ========================================================================
+     English & Welsh Copy Catalogue (reusing en.ts / cy.ts + draft Welsh)
+     ======================================================================== */
+        const COPY = {
+          en: {
+            appName: "Roadmap Editor",
+            shortAppName: "Roadmaps",
+            addItem: "Add an item",
+            more: "More",
+            refresh: "Refresh",
+            status: "Status:",
+            lead: "Lead:",
+            updated: "Updated",
+            productDetails: "Product details",
+            assignedLeads: "Assigned leads:",
+            viewOnly: "View only — led by Carys Evans and Rhys Pritchard.",
+            unpublishedDraft: "Unpublished draft changes",
+            unpublishedDraftNote:
+              "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+            unpublishedWithPrivate: "Unpublished changes",
+            unpublishedWithPrivateNote:
+              "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
+            publishedUpToDate:
+              "Published · 14 December 2026 · No unpublished draft changes.",
+            publishedReset: "Reset to unpublished draft state",
+            publishedNoticeTitle: "Published (saved 14 Dec 2026, 09:35)",
+            publishedNoticeBody:
+              "The public site shows it after its next update.",
+            seeChanges: "See what's changed",
+            compareChanges: "Compare changes",
+            viewPublished: "View published version",
+            history: "History",
+            publishLatest: "Publish latest",
+            reviewLatestDraft: "Review latest draft",
+            reviewChanges: "Review changes",
+            showSummary: "Show change summary",
+            hideSummary: "Hide change summary",
+            openFullComparison: "Open full comparison",
+            viewFullDraft: "View full draft",
+            publishVersionN: "Publish this draft…",
+            publishThisVersion: "Publish this version",
+            compareWithPublished: "Compare with published version",
+            compareWith: "Compare with…",
+            backToDraft: "Back to shared draft",
+            copyLink: "Copy link",
+            linkCopied: "Link copied to clipboard.",
+            readOnlyStamp: "Read only",
+            compareVersionsTitle: "Compare versions",
+            reviewChangesTitle: "Review changes",
+            publishedVersionKind: "Published version",
+            latestDraftKind: "Latest draft",
+            from: "From",
+            to: "To",
+            savedBy: "Saved by",
+            lastPublished: "Last published",
+            tabSummary: "Changes",
+            tabFullDraft: "Full draft",
+            tabPublished: "Published version",
+            markedUp: "Marked up",
+            beforeAfter: "Before and after",
+            briefing: "Briefing",
+            showBriefing: "Show full briefing",
+            hideBriefing: "Hide full briefing",
+            briefingLine: "2 items edited. The last updated date also changed.",
+            briefingSame: "7 other items are the same.",
+            editedGroup: "Edited",
+            sameItemsToggle: "7 items the same",
+            showAllSame: "Show unchanged items",
+            hideAllSame: "Hide unchanged items",
+            editedBadge: "Edited",
+            changedBadge: "Changed",
+            privateScopeNote:
+              "Your private edit is excluded from this review and will stay private if you publish.",
+            savedScopeNote:
+              "Comparing the published version with the saved shared draft.",
+            privateFootCount: "1 private edit",
+            privateFootSaved: "Saved privately · 09:41",
+            saveToDraft: "Save to shared draft",
+            discard: "Discard",
+            dialogTitle: "Publish this draft of NHS Wales App?",
+            dialogItems: "9 public items",
+            dialogReplaces:
+              "At its next update, the public site will replace the version published on 10 December 2026 with this draft.",
+            dialogPrivateTitle: "Your 1 private edit stays private",
+            dialogPrivateBody:
+              "Publishing uses this saved draft and won't include your private edit to View GP health record. Saving adds it to the shared draft as a new version.",
+            dialogReturnToDraft: "Return to draft to save",
+            dialogPrivateNoneNote:
+              "This includes all changes saved to this draft by you and your co-leads.",
+            cancel: "Cancel",
+            done: "Done",
+            historyTitle: "Version history",
+            viewerNotice:
+              "View only — only assigned leads or admins can publish a version.",
+            flipBefore: "Showing published (10 Dec)",
+            flipAfter: "Showing latest draft (14 Dec)",
+            flipBtnToAfter: "Flip to 14 Dec",
+            flipBtnToBefore: "Flip to 10 Dec",
+            fieldDesc: "Description",
+            fieldOutcome: "Expected outcome",
+            fieldPhase: "Phase",
+            fieldTags: "Tags",
+            fieldLastUpdated: "Last updated",
+            productDetailsTitle: "Product details",
+            stopComparing: "Back to full draft",
+            inlineSummaryTitle: "Changes since 10 December 2026",
+            returnedFromCancel: "Cancelled — stayed on",
+          },
+          cy: {
+            appName: "Golygydd Mapiau Trywydd",
+            shortAppName: "Mapiau Trywydd",
+            addItem: "Ychwanegu eitem",
+            more: "Mwy",
+            refresh: "Adnewyddu",
+            status: "Statws:",
+            lead: "Arweinydd:",
+            updated: "Diweddarwyd",
+            productDetails: "Manylion y cynnyrch",
+            assignedLeads: "Arweinwyr penodedig:",
+            viewOnly:
+              "Gweld yn unig — arweinir gan Carys Evans a Rhys Pritchard.",
+            unpublishedDraft: "Newidiadau drafft heb eu cyhoeddi",
+            unpublishedDraftNote:
+              "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026.",
+            unpublishedWithPrivate: "Newidiadau heb eu cyhoeddi",
+            unpublishedWithPrivateNote:
+              "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026.",
+            publishedUpToDate:
+              "Cyhoeddwyd · 14 Rhagfyr 2026 · Dim newidiadau drafft heb eu cyhoeddi.",
+            publishedReset: "Ailosod i'r drafft heb ei gyhoeddi",
+            publishedNoticeTitle: "Cyhoeddwyd (cadwyd 14 Rhag 2026, 09:35)",
+            publishedNoticeBody:
+              "Mae'r wefan gyhoeddus yn ei dangos ar ôl ei diweddariad nesaf.",
+            seeChanges: "Gweld beth sydd wedi newid",
+            compareChanges: "Cymharu newidiadau",
+            viewPublished: "Gweld y fersiwn a gyhoeddwyd",
+            history: "Hanes",
+            publishLatest: "Cyhoeddi'r diweddaraf",
+            reviewLatestDraft: "Adolygu'r drafft diweddaraf",
+            reviewChanges: "Adolygu'r newidiadau",
+            showSummary: "Dangos crynodeb",
+            hideSummary: "Cuddio crynodeb",
+            openFullComparison: "Agor cymhariaeth lawn",
+            viewFullDraft: "Gweld y drafft llawn",
+            publishVersionN: "Cyhoeddi'r drafft hwn…",
+            publishThisVersion: "Cyhoeddi'r fersiwn hon",
+            compareWithPublished: "Cymharu â'r fersiwn a gyhoeddwyd",
+            compareWith: "Cymharu â…",
+            backToDraft: "Yn ôl at y drafft a rennir",
+            copyLink: "Copïo'r ddolen",
+            linkCopied: "Wedi copïo'r ddolen.",
+            readOnlyStamp: "Darllen yn unig",
+            compareVersionsTitle: "Cymharu fersiynau",
+            reviewChangesTitle: "Adolygu'r newidiadau heb eu cyhoeddi",
+            publishedVersionKind: "Fersiwn a gyhoeddwyd",
+            latestDraftKind: "Drafft diweddaraf",
+            from: "O",
+            to: "I",
+            savedBy: "Cadwyd gan",
+            lastPublished: "Cyhoeddwyd ddiwethaf ar",
+            tabSummary: "Crynodeb o'r newidiadau",
+            tabFullDraft: "Drafft llawn",
+            tabPublished: "Cyhoeddwyd ar hyn o bryd",
+            markedUp: "Wedi'i farcio",
+            beforeAfter: "Cyn ac ar ôl",
+            briefing: "Crynodeb",
+            showBriefing: "Dangos y crynodeb llawn",
+            hideBriefing: "Cuddio'r crynodeb llawn",
+            briefingLine:
+              "2 eitem wedi'u golygu a manylion y cynnyrch wedi'u diweddaru.",
+            briefingSame: "Mae 7 eitem arall yr un peth.",
+            editedGroup: "Wedi'i olygu",
+            sameItemsToggle: "7 eitem yr un peth",
+            showAllSame: "Dangos eitemau heb newid",
+            hideAllSame: "Cuddio eitemau heb newid",
+            editedBadge: "Wedi'i olygu",
+            changedBadge: "Wedi newid",
+            privateScopeNote:
+              "Cwmpas: yn dangos y drafft a gadwyd yn unig. Nid yw eich 1 golygiad preifat wedi'i gynnwys nes y byddwch yn ei gadw i'r drafft a rennir.",
+            savedScopeNote:
+              "Yn cymharu y fersiwn a gyhoeddwyd â’r drafft a rennir.",
+            privateFootCount: "1 golygiad preifat",
+            privateFootSaved: "Cadwyd yn breifat · 09:41",
+            saveToDraft: "Cadw i'r drafft a rennir",
+            discard: "Gwaredu",
+            dialogTitle: "Cyhoeddi’r drafft hwn o Ap GIG Cymru?",
+            dialogItems: "9 eitem gyhoeddus",
+            dialogReplaces:
+              "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026 â’r drafft hwn.",
+            dialogPrivateTitle:
+              "Mae eich 1 golygiad preifat yn aros yn breifat",
+            dialogPrivateBody:
+              "Mae cyhoeddi'n defnyddio y drafft a gadwyd ac ni fydd yn cynnwys eich golygiad preifat. Mae cadw'n ei ychwanegu at y drafft a rennir fel fersiwn newydd.",
+            dialogReturnToDraft: "Yn ôl at y drafft i gadw",
+            dialogPrivateNoneNote:
+              "Mae hyn yn cyhoeddi y drafft a rennir. Bydd unrhyw olygiadau preifat yn aros yn breifat nes eu cadw.",
+            cancel: "Canslo",
+            done: "Wedi gorffen",
+            historyTitle: "Hanes fersiynau",
+            viewerNotice:
+              "Gweld yn unig — dim ond arweinwyr penodedig neu weinyddwyr all gyhoeddi fersiwn.",
+            flipBefore: "Yn dangos y cyhoeddedig (10 Rhag)",
+            flipAfter: "Yn dangos y drafft diweddaraf (14 Rhag)",
+            flipBtnToAfter: "Troi at 14 Rhag",
+            flipBtnToBefore: "Troi at 10 Rhag",
+            fieldDesc: "Disgrifiad",
+            fieldOutcome: "Canlyniad disgwyliedig",
+            fieldPhase: "Cam",
+            fieldTags: "Tagiau",
+            fieldLastUpdated: "Diweddarwyd ddiwethaf",
+            productDetailsTitle: "Manylion y cynnyrch",
+            stopComparing: "Yn ôl at y fersiwn",
+            inlineSummaryTitle: "Newidiadau ers 10 Rhagfyr 2026",
+            returnedFromCancel: "Wedi canslo — aros ar",
+          },
+        }
+
+        /* ========================================================================
+     SVG Icons (Lucide-equivalent strokes)
+     ======================================================================== */
+        const ICON = {
+          filePlus:
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg>',
+          history:
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
+          compare:
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>',
+          arrowLeft:
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>',
+          arrowRight:
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+          eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
+          copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+          chevron:
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+          pencil:
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>',
+          check:
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+          warn: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+          info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+          plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+        }
+
+        /* ========================================================================
+     Interactive State
+     ======================================================================== */
+        const state = {
+          option: "B", // "current" | "A" | "B" | "C"
+          viewport: "desktop", // "desktop" | "phone"
+          role: "lead", // "lead" | "viewer"
+          privateEdits: "none", // "none" | "one"
+          theme: "light", // "light" | "dark"
+          lang: "en", // "en" | "cy"
+          // In-app navigation state:
+          screen: "draft", // "draft" | "compare" | "snapshot-latest" | "snapshot-published"
+          bTab: "summary", // Option B subview: "summary" | "full-draft" | "published"
+          diffMode: "marked-up", // "marked-up" | "before-after"
+          briefingOpen: false,
+          sameOpen: false,
+          inlineOpen: false, // Option C inline summary expanded
+          copied: false,
+          publishedNow: false,
+          cancelBanner: null, // feedback showing Cancel returned to same view
+          flipped: { reminders: "after", prescriptions: "after" },
+        }
+
+        let lastTriggerEl = null
+
+        const t = (key) => COPY[state.lang][key]
+        const isLead = () => state.role === "lead"
+        const hasPrivate = () => state.privateEdits === "one" && isLead()
+
+        /* ========================================================================
+     Option Summary Strip Copy
+     ======================================================================== */
+        const OPTION_META = {
+          current: "Try See what’s changed. Then find your way to publication.",
+          A: "Read the whole draft first, with a shortcut to compare it with the published version.",
+          B: "Review two edits, check the full draft if you need to, then publish or cancel. Try adding a private edit first.",
+          C: "Expand the summary on the editable roadmap. Can you tell which edits would go public?",
+        }
+        function renderOptionSummary() {
+          document.getElementById("option-summary").textContent =
+            OPTION_META[state.option]
+        }
+
+        function renderAppHeader() {
+          const brandName =
+            state.viewport === "phone" ? t("shortAppName") : t("appName")
+          const userLabel = isLead() ? "Carys Evans" : "Huw Owen"
+          return `
+      <header class="ed-app-header">
+        <div class="ed-brand">
+          <span class="ed-brand-mark">DHCW</span>
+          <span>${brandName}</span>
+        </div>
+        <div class="ed-app-actions">
+          <span class="ed-btn ed-btn-header" style="cursor:default;pointer-events:none;">${state.lang === "en" ? "Cymraeg" : "English"}</span>
+          <span class="ed-btn ed-btn-header" style="cursor:default;pointer-events:none;">${userLabel}</span>
+        </div>
+      </header>
+    `
+        }
+
+        /* ========================================================================
+     Draft Screen (Header + Option-specific PublicationStatus strip + Cards)
+     ======================================================================== */
+        function renderBannerActions() {
+          if (state.publishedNow) {
+            return `
+        <div class="ed-status-actions">
+          <button type="button" class="ed-action-link is-link ed-focus-link" data-action="open-published">${t("viewPublished")}</button>
+          ${state.option !== "B" ? `<button type="button" class="ed-action-link is-link ed-focus-link" data-action="open-history">${ICON.history} ${t("history")}</button>` : ""}
+          <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="reset-publish">${t("publishedReset")}</button>
+        </div>
+      `
+          }
+
+          if (state.option === "current") {
+            return `
+        <div class="ed-status-actions">
+          <button type="button" class="ed-action-link ed-focus-link" data-action="open-compare">${t("seeChanges")}</button>
+          <a href="#published" class="ed-action-link ed-focus-link" data-action="open-published">${t("viewPublished")}</a>
+          <button type="button" class="ed-action-link ed-focus-link" data-action="open-history">${ICON.history} ${t("history")}</button>
+          ${isLead() ? `<a href="#latest" class="ed-action-link ed-focus-link" data-action="open-latest-snapshot">${t("publishLatest")}</a>` : ""}
+        </div>
+      `
+          }
+
+          if (state.option === "A") {
+            return `
+        <div class="ed-status-actions">
+          <button type="button" class="ed-action-link ed-focus-link" data-action="open-compare">${t("compareChanges")}</button>
+          <a href="#published" class="ed-action-link ed-focus-link" data-action="open-published">${t("viewPublished")}</a>
+          <button type="button" class="ed-action-link ed-focus-link" data-action="open-history">${ICON.history} ${t("history")}</button>
+          ${isLead() ? `<a href="#latest" class="ed-action-link ed-focus-link" data-action="open-latest-snapshot">${t("reviewLatestDraft")}</a>` : ""}
+        </div>
+      `
+          }
+
+          if (state.option === "B") {
+            return `
+        <div class="ed-status-actions">
+          <a href="#review-changes" class="ed-action-link ed-focus-link" data-action="open-b-review">${isLead() ? t("reviewChanges") : t("seeChanges")}</a>
+          <a href="#published" class="ed-action-link ed-focus-link" data-action="open-published">${t("viewPublished")}</a>
+        </div>
+      `
+          }
+
+          // Option C: Inline expandable summary
+          return `
+      <div class="ed-status-actions">
+        <button type="button" class="ed-disclosure ed-focus-link" style="color:inherit;" aria-expanded="${state.inlineOpen}" data-action="toggle-inline">
+          ${ICON.chevron} ${state.inlineOpen ? t("hideSummary") : t("showSummary")}
+        </button>
+        <a href="#published" class="ed-action-link ed-focus-link" data-action="open-published">${t("viewPublished")}</a>
+        <button type="button" class="ed-action-link ed-focus-link" data-action="open-history">${ICON.history} ${t("history")}</button>
+        ${isLead() ? `<button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill" data-action="open-publish-dialog" data-source="draft-inline">${t("publishVersionN")}</button>` : ""}
+      </div>
+    `
+        }
+
+        function renderInlineSummaryPanel() {
+          if (state.option !== "C" || !state.inlineOpen || state.publishedNow)
+            return ""
+          return `
+      <div class="ed-inline-summary">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <h3>${t("inlineSummaryTitle")}</h3>
+          <span class="ed-badge ed-badge-info">10 → 14 Dec</span>
+        </div>
+        <p style="margin:0;font-size:0.875rem;">${t("briefingLine")} <span style="color:var(--muted-foreground);">${t("briefingSame")}</span></p>
+        <ul>
+          <li><strong>Hospital appointment reminders</strong> (${DATA.changedItems[0].placement[state.lang]}) — ${DATA.changedItems[0].changedFields[state.lang]}</li>
+          <li><strong>Repeat prescription status updates</strong> (${DATA.changedItems[1].placement[state.lang]}) — ${DATA.changedItems[1].changedFields[state.lang]}</li>
+          <li><strong>${t("productDetailsTitle")}</strong> — ${t("fieldLastUpdated")} (${DATA.roadmap.publishedDate[state.lang]} → ${DATA.roadmap.latestDate[state.lang]})</li>
+        </ul>
+        ${
+          hasPrivate()
+            ? `
+          <div class="ed-alert ed-alert-warning" role="note" style="padding:8px 12px;">
+            <span class="ed-alert-icon">${ICON.warn}</span>
+            <div><strong>${t("dialogPrivateTitle")}:</strong> ${t("privateScopeNote")}</div>
+          </div>
+        `
+            : `<p style="margin:0;font-size:0.8125rem;color:var(--muted-foreground);">${t("savedScopeNote")}</p>`
+        }
+        <div class="ed-inline-foot">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            <button type="button" class="ed-action-link is-link ed-focus-link" data-action="open-compare">${t("openFullComparison")}</button>
+            <button type="button" class="ed-action-link is-link ed-focus-link" data-action="open-latest-snapshot">${t("viewFullDraft")}</button>
+          </div>
+          ${isLead() ? `<button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill" data-action="open-publish-dialog" data-source="draft-inline">${t("publishVersionN")}</button>` : ""}
+        </div>
+      </div>
+    `
+        }
+
+        function renderDraftScreen() {
+          const stripTitle = hasPrivate()
+            ? t("unpublishedWithPrivate")
+            : t("unpublishedDraft")
+          const stripNote =
+            state.option === "B" && isLead()
+              ? hasPrivate()
+                ? state.lang === "en"
+                  ? "You can see your private edit here. Only the saved shared draft is included in review and publication."
+                  : "Mae eich golygiad preifat i’w weld yma. Dim ond y drafft a rennir a gadwyd fydd yn cael ei adolygu a’i gyhoeddi."
+                : state.lang === "en"
+                  ? "The public site shows the version published on 10 December 2026. You can publish after reviewing the changes."
+                  : "Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026. Gallwch gyhoeddi ar ôl adolygu'r newidiadau."
+              : hasPrivate()
+                ? t("unpublishedWithPrivateNote")
+                : t("unpublishedDraftNote")
+
+          const statusBlock = state.publishedNow
+            ? `
+        <div class="ed-alert ed-alert-success" role="status" style="margin-bottom:12px;">
+          <span class="ed-alert-icon">${ICON.check}</span>
+          <div>
+            <p class="ed-alert-title">${t("publishedNoticeTitle")}</p>
+            <p class="ed-alert-desc">${t("publishedNoticeBody")}</p>
+          </div>
+        </div>
+        <div class="ed-status-strip is-published">
+          <p class="ed-status-text">
+            <span style="color:var(--status-success-fg);margin-top:2px;">${ICON.check}</span>
+            <span><strong style="color:var(--status-success-fg);">${t("publishedUpToDate")}</strong></span>
+          </p>
+          ${renderBannerActions()}
+        </div>
+      `
+            : `
+        <div class="ed-status-strip">
+          <p class="ed-status-text">
+            <span style="margin-top:2px;">${ICON.filePlus}</span>
+            <span>
+              <strong>${stripTitle}</strong><br>
+              ${stripNote}
+            </span>
+          </p>
+          ${renderBannerActions()}
+          ${renderInlineSummaryPanel()}
+        </div>
+      `
+
+          const gpItem = DATA.privateEditItem
+          const rem = DATA.changedItems[0]
+          const rx = DATA.changedItems[1]
+
+          return `
+      ${renderAppHeader()}
+      <div class="ed-page">
+        <div class="ed-title-row">
+          <h1 class="ed-h1">${DATA.roadmap[state.lang]}</h1>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${state.option === "B" ? `<button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="open-history">${ICON.history} ${t("history")}</button>` : ""}
+            ${
+              isLead()
+                ? `
+              <button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill">${ICON.plus} ${t("addItem")}</button>
+              <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill">${t("more")}</button>
+            `
+                : `
+              <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill">${t("refresh")}</button>
+            `
+            }
+          </div>
+        </div>
+
+        <ul class="ed-facts">
+          <li><strong>${t("status")}</strong> <span class="ed-badge ed-badge-success">${DATA.roadmap.status[state.lang]}</span></li>
+          <li><strong>${t("lead")}</strong> ${DATA.roadmap.publicLead}</li>
+          <li>${t("updated")} ${DATA.roadmap.latestDate[state.lang]}</li>
+          <li><span style="color:var(--link);font-weight:700;text-decoration:underline;text-underline-offset:4px;">${t("productDetails")}</span></li>
+        </ul>
+
+        <p class="ed-access">
+          ${
+            isLead()
+              ? `<strong>${t("assignedLeads")}</strong> ${DATA.roadmap.assignedLeads}`
+              : t("viewOnly")
+          }
+        </p>
+
+        ${statusBlock}
+
+        ${
+          state.cancelBanner
+            ? `
+          <div class="ed-alert ed-alert-info" role="status" style="margin-bottom:14px;padding:8px 12px;">
+            <span class="ed-alert-icon">${ICON.info}</span>
+            <div>${state.cancelBanner}</div>
+          </div>
+        `
+            : ""
+        }
+
+        <div class="ed-jump-links" aria-hidden="true">
+          <span>${state.lang === "en" ? "Recently delivered (1)" : "Wedi'i ddarparu'n ddiweddar (1)"}</span>
+          <span class="active">${state.lang === "en" ? "Now (3)" : "Nawr (3)"}</span>
+          <span>${state.lang === "en" ? "Next (2)" : "Nesaf (2)"}</span>
+          <span>${state.lang === "en" ? "Later (2)" : "Hwyrach (2)"}</span>
+        </div>
+
+        <h2 class="ed-placement-h">${rem.placement[state.lang]} <span class="ed-badge ed-badge-neutral">3</span></h2>
+        <div class="ed-card-grid">
+          <article class="ed-item-card">
+            <div class="ed-item-card-top">
+              <h3 class="ed-item-title">${rem.title}</h3>
+              <span class="ed-badge ed-badge-info">${rem.phase}</span>
+            </div>
+            <p class="ed-item-desc">${rem.afterDesc}</p>
+            <p class="ed-item-outcome"><strong>${t("fieldOutcome")}:</strong> ${rem.outcome}</p>
+            <div class="ed-tag-row">
+              ${rem.afterTags.map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+            </div>
+          </article>
+
+          <article class="ed-item-card">
+            <div class="ed-item-card-top">
+              <h3 class="ed-item-title">${gpItem.title}</h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${hasPrivate() ? `<span class="ed-badge ed-badge-warning">${t("changedBadge")}</span>` : ""}
+                <span class="ed-badge ed-badge-info">${gpItem.phase}</span>
+              </div>
+            </div>
+            <p class="ed-item-desc">${hasPrivate() ? gpItem.privateDesc : gpItem.savedDesc}</p>
+            <div class="ed-tag-row">
+              ${gpItem.tags.map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+            </div>
+          </article>
+        </div>
+
+        <h2 class="ed-placement-h">${rx.placement[state.lang]} <span class="ed-badge ed-badge-neutral">2</span></h2>
+        <div class="ed-card-grid">
+          <article class="ed-item-card">
+            <div class="ed-item-card-top">
+              <h3 class="ed-item-title">${rx.title}</h3>
+              <span class="ed-badge ed-badge-info">${rx.afterPhase}</span>
+            </div>
+            <p class="ed-item-desc">${rx.desc}</p>
+            <p class="ed-item-outcome"><strong>${t("fieldOutcome")}:</strong> ${rx.afterOutcome}</p>
+            <div class="ed-tag-row">
+              ${rx.tags.map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+            </div>
+          </article>
+        </div>
+      </div>
+
+      ${
+        hasPrivate()
+          ? `
+        <div class="ed-private-bar">
+          <div>
+            <strong>${t("privateFootCount")}</strong>
+            <span style="color:var(--muted-foreground);margin-left:8px;">${t("privateFootSaved")}</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill">${t("discard")}</button>
+            <button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill">${t("saveToDraft")}</button>
+          </div>
+        </div>
+      `
+          : ""
+      }
+    `
+        }
+
+        /* ========================================================================
+     Shared Framed Paper Shell
+     ======================================================================== */
+        function renderFramedPaper({ bannerHtml, bodyHtml }) {
+          return `
+      ${renderAppHeader()}
+      <div class="fp-shell">
+        <div class="fp-top-bar">
+          <button type="button" class="ed-action-link fp-back-link ed-focus-link" data-action="back-to-draft">
+            ${ICON.arrowLeft} ${t("backToDraft")}
+          </button>
+          <button type="button" class="ed-btn ed-btn-frame ed-focus-fill" data-action="copy-link">
+            ${ICON.copy} ${state.copied ? (state.lang === "en" ? "Demo only" : "Demo yn unig") : t("copyLink")}
+          </button>
+        </div>
+        <div class="fp-sheets" aria-hidden="true">
+          <div class="fp-sheet-1"></div>
+          <div class="fp-sheet-2"></div>
+        </div>
+        <div class="fp-paper">
+          <svg aria-hidden="true" viewBox="0 0 32 32" class="fp-dog-ear">
+            <polygon points="0,0 32,0 32,32" fill="var(--snapshot-frame)"/>
+            <polygon points="0,0 32,32 0,32" fill="var(--border)"/>
+          </svg>
+          <div class="fp-banner">${bannerHtml}</div>
+          <div class="fp-body">${bodyHtml}</div>
+        </div>
+      </div>
+    `
+        }
+
+        /* ========================================================================
+     Comparison Body (Cover Note + Marked-up / Before & After + Unchanged)
+     ======================================================================== */
+        function renderComparisonBody() {
+          const rem = DATA.changedItems[0]
+          const rx = DATA.changedItems[1]
+          const isPhone = state.viewport === "phone"
+
+          const renderDiffCards = () => {
+            if (state.diffMode === "marked-up") {
+              return `
+          <article class="diff-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <span class="ed-badge ed-badge-neutral" style="margin-right:6px;">${rem.placement[state.lang]}</span>
+                <strong>${rem.title}</strong>
+              </div>
+              <span class="ed-badge ed-badge-warning">${ICON.pencil} ${t("editedBadge")}</span>
+            </div>
+            <div class="diff-field">
+              <div class="diff-field-label">${t("fieldDesc")}</div>
+              <div>${rem.markedDesc}</div>
+            </div>
+            <div class="diff-field">
+              <div class="diff-field-label">${t("fieldTags")}</div>
+              <div class="ed-tag-row">
+                <span class="ed-badge ed-badge-neutral">Patients</span>
+                <ins class="ed-ins" style="text-decoration:none;"><span class="ed-badge ed-badge-success">+ Outpatients</span></ins>
+              </div>
+            </div>
+          </article>
+
+          <article class="diff-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <span class="ed-badge ed-badge-neutral" style="margin-right:6px;">${rx.placement[state.lang]}</span>
+                <strong>${rx.title}</strong>
+              </div>
+              <span class="ed-badge ed-badge-warning">${ICON.pencil} ${t("editedBadge")}</span>
+            </div>
+            <div class="diff-field">
+              <div class="diff-field-label">${t("fieldPhase")}</div>
+              <div><del class="ed-del">${rx.beforePhase}</del> <ins class="ed-ins">${rx.afterPhase}</ins></div>
+            </div>
+            <div class="diff-field">
+              <div class="diff-field-label">${t("fieldOutcome")}</div>
+              <div>${rx.markedOutcome}</div>
+            </div>
+          </article>
+
+          <article class="diff-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+              <strong>${t("productDetailsTitle")}</strong>
+              <span class="ed-badge ed-badge-warning">${ICON.pencil} ${t("editedBadge")}</span>
+            </div>
+            <div class="diff-field">
+              <div class="diff-field-label">${t("fieldLastUpdated")}</div>
+              <div><del class="ed-del">${DATA.roadmap.publishedDate[state.lang]}</del> <ins class="ed-ins">${DATA.roadmap.latestDate[state.lang]}</ins></div>
+            </div>
+          </article>
+        `
+            }
+
+            // Before and after: side-by-side on desktop, turning cards on 375px phone
+            if (isPhone) {
+              const remSide = state.flipped.reminders
+              const rxSide = state.flipped.prescriptions
+              return `
+          <article class="diff-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <strong>${rem.title}</strong>
+              <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="flip-card" data-card="reminders">
+                ${remSide === "after" ? t("flipBtnToBefore") : t("flipBtnToAfter")}
+              </button>
+            </div>
+            <div class="sbs-col">
+              <p class="sbs-col-head">${remSide === "after" ? t("flipAfter") : t("flipBefore")}</p>
+              <p style="margin:0 0 6px;">${remSide === "after" ? rem.afterDesc : rem.beforeDesc}</p>
+              <div class="ed-tag-row">${(remSide === "after" ? rem.afterTags : rem.beforeTags).map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}</div>
+            </div>
+          </article>
+
+          <article class="diff-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <strong>${rx.title}</strong>
+              <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="flip-card" data-card="prescriptions">
+                ${rxSide === "after" ? t("flipBtnToBefore") : t("flipBtnToAfter")}
+              </button>
+            </div>
+            <div class="sbs-col">
+              <p class="sbs-col-head">${rxSide === "after" ? t("flipAfter") : t("flipBefore")}</p>
+              <p style="margin:0 0 6px;"><strong>${t("fieldPhase")}:</strong> ${rxSide === "after" ? rx.afterPhase : rx.beforePhase}</p>
+              <p style="margin:0;">${rxSide === "after" ? rx.afterOutcome : rx.beforeOutcome}</p>
+            </div>
+          </article>
+        `
+            }
+
+            return `
+        <article class="diff-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong>${rem.title} <span class="ed-badge ed-badge-neutral" style="margin-left:6px;">${rem.placement[state.lang]}</span></strong>
+            <span class="ed-badge ed-badge-warning">${ICON.pencil} ${t("editedBadge")}</span>
+          </div>
+          <div class="sbs-grid">
+            <div class="sbs-col">
+              <p class="sbs-col-head">${t("from")} (${DATA.roadmap.publishedTime[state.lang]})</p>
+              <p style="margin:0 0 8px;">${rem.beforeDesc}</p>
+              <div class="ed-tag-row"><span class="ed-badge ed-badge-neutral">Patients</span></div>
+            </div>
+            <div class="sbs-col">
+              <p class="sbs-col-head">${t("to")} (${DATA.roadmap.latestTime[state.lang]})</p>
+              <p style="margin:0 0 8px;">${rem.afterDesc}</p>
+              <div class="ed-tag-row"><span class="ed-badge ed-badge-neutral">Patients</span><span class="ed-badge ed-badge-success">Outpatients</span></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="diff-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong>${rx.title} <span class="ed-badge ed-badge-neutral" style="margin-left:6px;">${rx.placement[state.lang]}</span></strong>
+            <span class="ed-badge ed-badge-warning">${ICON.pencil} ${t("editedBadge")}</span>
+          </div>
+          <div class="sbs-grid">
+            <div class="sbs-col">
+              <p class="sbs-col-head">${t("from")} (${DATA.roadmap.publishedTime[state.lang]})</p>
+              <p style="margin:0 0 6px;"><strong>${t("fieldPhase")}:</strong> ${rx.beforePhase}</p>
+              <p style="margin:0;">${rx.beforeOutcome}</p>
+            </div>
+            <div class="sbs-col">
+              <p class="sbs-col-head">${t("to")} (${DATA.roadmap.latestTime[state.lang]})</p>
+              <p style="margin:0 0 6px;"><strong>${t("fieldPhase")}:</strong> ${rx.afterPhase}</p>
+              <p style="margin:0;">${rx.afterOutcome}</p>
+            </div>
+          </div>
+        </article>
+      `
+          }
+
+          return `
+      ${
+        hasPrivate()
+          ? `
+        <div class="ed-alert ed-alert-warning" role="note">
+          <span class="ed-alert-icon">${ICON.warn}</span>
+          <div>
+            <p class="ed-alert-title">${t("dialogPrivateTitle")}</p>
+            <p class="ed-alert-desc">${t("privateScopeNote")}</p>
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      ${
+        state.cancelBanner
+          ? `
+        <div class="ed-alert ed-alert-info" role="status" style="padding:8px 12px;">
+          <span class="ed-alert-icon">${ICON.info}</span>
+          <div>${state.cancelBanner}</div>
+        </div>
+      `
+          : ""
+      }
+
+      <section class="cover-note" aria-label="${t("briefing")}">
+        <svg viewBox="0 0 20 44" aria-hidden="true" class="cover-note-clip">
+          <path d="M5 13v19a5 5 0 0 0 10 0V9a4 4 0 0 0-8 0v21a2.5 2.5 0 0 0 5 0V13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+        <div class="cover-note-head">
+          <h2 class="cover-note-title">${t("briefing")}</h2>
+          <button type="button" class="ed-disclosure ed-focus-link" aria-expanded="${state.briefingOpen}" data-action="toggle-briefing">
+            ${ICON.chevron} ${state.briefingOpen ? t("hideBriefing") : t("showBriefing")}
+          </button>
+        </div>
+        <p class="cover-note-line">${t("briefingLine")} <span style="color:var(--muted-foreground);">${t("briefingSame")}</span></p>
+        ${
+          state.briefingOpen
+            ? `
+          <div class="cover-note-list">
+            <h3>${t("editedGroup")}</h3>
+            <ul>
+              <li><strong>Hospital appointment reminders</strong> — ${rem.changedFields[state.lang]}</li>
+              <li><strong>Repeat prescription status updates</strong> — ${rx.changedFields[state.lang]}</li>
+              <li><strong>${t("productDetailsTitle")}</strong> — ${t("fieldLastUpdated")}</li>
+            </ul>
+          </div>
+        `
+            : ""
+        }
+      </section>
+
+      ${renderDiffCards()}
+
+      <div class="same-panel">
+        <button type="button" class="same-panel-btn ed-focus-ring" aria-expanded="${state.sameOpen}" data-action="toggle-same">
+          <span>${t("sameItemsToggle")}</span>
+          <span>${state.sameOpen ? t("hideAllSame") : t("showAllSame")}</span>
+        </button>
+        ${
+          state.sameOpen
+            ? `
+          <div class="same-panel-body">
+            ${DATA.unchangedItems
+              .map(
+                (it) => `
+              <div class="same-row">
+                <div><strong>${it.title}</strong> · <span style="color:var(--muted-foreground);">${it.desc}</span></div>
+                <span class="ed-badge ed-badge-neutral">${it.placement[state.lang]}</span>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+        `
+            : ""
+        }
+      </div>
+    `
+        }
+
+        /* ========================================================================
+     Full Read-only Snapshot Body (used for Full draft OR Published)
+     ======================================================================== */
+        function renderSnapshotBody(kind) {
+          const isLatest = kind === "latest"
+          const rem = DATA.changedItems[0]
+          const rx = DATA.changedItems[1]
+          const updatedDate = isLatest
+            ? DATA.roadmap.latestDate[state.lang]
+            : DATA.roadmap.publishedDate[state.lang]
+
+          const card = (i) => {
+            const item = DATA.unchangedItems[i]
+            return `<article class="ed-item-card"><h3 class="ed-item-title">${item.title}</h3><p class="ed-item-desc">${item.desc}</p><div class="ed-tag-row">${item.tags.map((tag) => `<span class="ed-badge ed-badge-neutral">${tag}</span>`).join("")}</div></article>`
+          }
+          const savedGroup = (i, group) =>
+            `<h2 class="ed-placement-h">${DATA.unchangedItems[i].placement[state.lang]}</h2><div class="ed-card-grid">${group.map(card).join("")}</div>`
+          return `
+      ${
+        isLatest && hasPrivate()
+          ? `
+        <div class="ed-alert ed-alert-warning" role="note">
+          <span class="ed-alert-icon">${ICON.warn}</span>
+          <div>
+            <p class="ed-alert-title">${t("dialogPrivateTitle")}</p>
+            <p class="ed-alert-desc">${t("privateScopeNote")}</p>
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      ${
+        state.cancelBanner
+          ? `
+        <div class="ed-alert ed-alert-info" role="status" style="padding:8px 12px;">
+          <span class="ed-alert-icon">${ICON.info}</span>
+          <div>${state.cancelBanner}</div>
+        </div>
+      `
+          : ""
+      }
+
+      <div>
+        <h1 class="ed-h1" style="margin-bottom:8px;">${DATA.roadmap[state.lang]}</h1>
+        <ul class="ed-facts">
+          <li><strong>${t("status")}</strong> <span class="ed-badge ed-badge-success">${DATA.roadmap.status[state.lang]}</span></li>
+          <li><strong>${t("lead")}</strong> ${DATA.roadmap.publicLead}</li>
+          <li>${t("updated")} ${updatedDate}</li>
+        </ul>
+      </div>
+
+      ${savedGroup(0, [0])}
+      <h2 class="ed-placement-h" style="margin-top:4px;">${rem.placement[state.lang]} <span class="ed-badge ed-badge-neutral">3</span></h2>
+      <div class="ed-card-grid">
+        <article class="ed-item-card">
+          <div class="ed-item-card-top">
+            <h3 class="ed-item-title">${rem.title}</h3>
+            <span class="ed-badge ed-badge-info">${rem.phase}</span>
+          </div>
+          <p class="ed-item-desc">${isLatest ? rem.afterDesc : rem.beforeDesc}</p>
+          <p class="ed-item-outcome"><strong>${t("fieldOutcome")}:</strong> ${rem.outcome}</p>
+          <div class="ed-tag-row">
+            ${(isLatest ? rem.afterTags : rem.beforeTags).map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+          </div>
+        </article>
+
+        <article class="ed-item-card">
+          <div class="ed-item-card-top">
+            <h3 class="ed-item-title">${DATA.privateEditItem.title}</h3>
+            <span class="ed-badge ed-badge-info">${DATA.privateEditItem.phase}</span>
+          </div>
+          <p class="ed-item-desc">${DATA.privateEditItem.savedDesc}</p>
+          <div class="ed-tag-row">
+            ${DATA.privateEditItem.tags.map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+          </div>
+        </article>
+        ${card(2)}
+      </div>
+
+      <h2 class="ed-placement-h">${rx.placement[state.lang]} <span class="ed-badge ed-badge-neutral">2</span></h2>
+      <div class="ed-card-grid">
+        <article class="ed-item-card">
+          <div class="ed-item-card-top">
+            <h3 class="ed-item-title">${rx.title}</h3>
+            <span class="ed-badge ed-badge-info">${isLatest ? rx.afterPhase : rx.beforePhase}</span>
+          </div>
+          <p class="ed-item-desc">${rx.desc}</p>
+          <p class="ed-item-outcome"><strong>${t("fieldOutcome")}:</strong> ${isLatest ? rx.afterOutcome : rx.beforeOutcome}</p>
+          <div class="ed-tag-row">
+            ${rx.tags.map((tg) => `<span class="ed-badge ed-badge-neutral">${tg}</span>`).join("")}
+          </div>
+        </article>
+        ${card(3)}
+      </div>
+      ${savedGroup(4, [4, 5])}
+      ${savedGroup(6, [6])}
+    `
+        }
+
+        /* ========================================================================
+     Option B Unified Review Screen (Summary | Full draft | Published)
+     ======================================================================== */
+        function renderOptionBReviewScreen() {
+          const canPublishHere =
+            isLead() &&
+            !state.publishedNow &&
+            (state.bTab === "summary" || state.bTab === "full-draft")
+          const activeTabTitle =
+            state.bTab === "summary"
+              ? t("reviewChangesTitle")
+              : state.bTab === "full-draft"
+                ? `${t("latestDraftKind")}`
+                : `${t("publishedVersionKind")}`
+
+          const publish = canPublishHere
+            ? `<button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill" data-action="open-publish-dialog" data-source="${state.bTab}">${t("publishVersionN")}</button>`
+            : ""
+          const phoneSummary =
+            state.viewport === "phone" && state.bTab === "summary"
+          const bannerHtml = `
+      <div class="fp-banner-head">
+        <div class="fp-kind-row">
+          <h1 class="fp-kind-title">${state.bTab === "summary" ? ICON.compare : ICON.history} ${activeTabTitle}</h1>
+          ${state.bTab === "full-draft" ? `<time class="fp-stamp-time">${DATA.roadmap.latestTime[state.lang]}</time>` : ""}
+          ${state.bTab === "published" ? `<time class="fp-stamp-time">${DATA.roadmap.publishedTime[state.lang]}</time>` : ""}
+        </div>
+        <span class="fp-readonly-stamp">${ICON.eye} ${t("readOnlyStamp")}</span>
+      </div>
+
+      ${
+        state.bTab === "summary"
+          ? `
+        <strong>${DATA.roadmap[state.lang]}</strong>
+        <div class="fp-banner-meta-row">
+          <div class="fp-versions-pair">
+            <div class="fp-version-end">
+              <p class="fp-end-label">${t("from")}</p>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                <time class="fp-stamp-time">${DATA.roadmap.publishedTime[state.lang]}</time>
+                <span class="ed-badge ed-badge-success">${t("publishedVersionKind")}</span>
+              </div>
+              <p class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</p>
+              <p class="fp-end-note">${DATA.roadmap.publishedNote}</p>
+            </div>
+            ${state.viewport === "desktop" ? `<span style="margin-top:20px;color:var(--snapshot-frame);">${ICON.arrowRight}</span>` : ""}
+            <div class="fp-version-end">
+              <p class="fp-end-label">${t("to")}</p>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                <time class="fp-stamp-time">${DATA.roadmap.latestTime[state.lang]}</time>
+                <span class="ed-badge ed-badge-info">${t("latestDraftKind")}</span>
+              </div>
+              <p class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</p>
+              <p class="fp-end-note">${DATA.roadmap.latestNote}</p>
+            </div>
+          </div>
+        </div>
+      `
+          : `
+        <div class="fp-banner-meta-row">
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <span class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</span>
+            ${state.bTab === "published" ? `<span class="fp-end-note">${t("lastPublished")} ${DATA.roadmap.publishedDate[state.lang]}</span>` : ""}
+            <span class="fp-end-note">${state.bTab === "full-draft" ? DATA.roadmap.latestNote : DATA.roadmap.publishedNote}</span>
+          </div>
+        </div>
+      `
+      }
+
+      ${phoneSummary ? `<details><summary>${state.lang === "en" ? "Save notes" : "Nodiadau cadw"}</summary><p><b>${t("publishedVersionKind")}</b> ${DATA.roadmap.publishedNote}</p><p><b>${t("latestDraftKind")}</b> ${DATA.roadmap.latestNote}</p></details>` : ""}
+      <div class="fp-view-tabs">
+        <div class="ed-segmented" role="tablist" aria-label="Review view">
+          <span class="ed-seg-holder" data-active="${state.bTab === "summary"}">
+            <button type="button" role="tab" aria-selected="${state.bTab === "summary"}" class="ed-seg-btn ed-focus-fill" data-action="set-b-tab" data-tab="summary">${t("tabSummary")}</button>
+          </span>
+          <span class="ed-seg-holder" data-active="${state.bTab === "full-draft"}">
+            <button type="button" role="tab" aria-selected="${state.bTab === "full-draft"}" class="ed-seg-btn ed-focus-fill" data-action="set-b-tab" data-tab="full-draft">${t("tabFullDraft")}</button>
+          </span>
+          <span class="ed-seg-holder" data-active="${state.bTab === "published"}">
+            <button type="button" role="tab" aria-selected="${state.bTab === "published"}" class="ed-seg-btn ed-focus-fill" data-action="set-b-tab" data-tab="published">${t("tabPublished")}</button>
+          </span>
+        </div>
+
+        <div class="fp-actions">
+          ${
+            state.bTab === "summary"
+              ? `
+            <div class="ed-segmented" role="group" aria-label="Diff style">
+              <span class="ed-seg-holder" data-active="${state.diffMode === "marked-up"}">
+                <button type="button" aria-pressed="${state.diffMode === "marked-up"}" class="ed-seg-btn ed-focus-fill" data-action="set-diff" data-diff="marked-up">${t("markedUp")}</button>
+              </span>
+              <span class="ed-seg-holder" data-active="${state.diffMode === "before-after"}">
+                <button type="button" aria-pressed="${state.diffMode === "before-after"}" class="ed-seg-btn ed-focus-fill" data-action="set-diff" data-diff="before-after">${t("beforeAfter")}</button>
+              </span>
+            </div>
+          `
+              : ""
+          }
+          <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="open-history">${ICON.history} ${t("history")}</button>
+          ${phoneSummary ? "" : publish}
+        </div>
+      </div>
+
+      ${!isLead() ? `<p style="margin:0;font-size:0.8125rem;color:var(--muted-foreground);">${t("viewerNotice")}</p>` : ""}
+    `
+
+          const bodyHtml =
+            state.bTab === "summary"
+              ? renderComparisonBody()
+              : state.bTab === "full-draft"
+                ? renderSnapshotBody("latest")
+                : renderSnapshotBody("published")
+
+          const content =
+            phoneSummary && publish
+              ? bodyHtml.replace(
+                  "</section>",
+                  "</section><div>" + publish + "</div>",
+                )
+              : bodyHtml
+          const footer = publish
+            ? `<div class="fp-actions">${publish}<a href="#draft" data-action="back-to-draft" class="ed-action-link is-link ed-focus-link">${t("backToDraft")}</a></div>`
+            : ""
+          return renderFramedPaper({ bannerHtml, bodyHtml: content + footer })
+        }
+
+        /* ========================================================================
+     Standard Compare Screen (used by Current, Option A, Option C)
+     ======================================================================== */
+        function renderCompareScreen() {
+          const bannerHtml = `
+      <div class="fp-banner-head">
+        <div class="fp-kind-row">
+          <h1 class="fp-kind-title">${ICON.compare} ${t("compareVersionsTitle")}</h1>
+          <span style="font-size:0.9375rem;color:var(--muted-foreground);">${DATA.roadmap[state.lang]}</span>
+        </div>
+      </div>
+      <div class="fp-banner-meta-row">
+        <div class="fp-versions-pair">
+          <div class="fp-version-end">
+            <p class="fp-end-label">${t("from")}</p>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <time class="fp-stamp-time">${DATA.roadmap.publishedTime[state.lang]}</time>
+              <span class="ed-badge ed-badge-success">${t("publishedVersionKind")}</span>
+            </div>
+            <p class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</p>
+          </div>
+          ${state.viewport === "desktop" ? `<span style="margin-top:20px;color:var(--snapshot-frame);">${ICON.arrowRight}</span>` : ""}
+          <div class="fp-version-end">
+            <p class="fp-end-label">${t("to")}</p>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <time class="fp-stamp-time">${DATA.roadmap.latestTime[state.lang]}</time>
+              <span class="ed-badge ed-badge-info">${t("latestDraftKind")}</span>
+            </div>
+            <p class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</p>
+            <p class="fp-end-note">${DATA.roadmap.latestNote}</p>
+          </div>
+        </div>
+        <div class="fp-actions">
+          ${
+            state.option === "A"
+              ? `
+            <a href="#latest" class="ed-action-link ed-focus-link" data-action="open-latest-snapshot">${t("stopComparing")}</a>
+          `
+              : ""
+          }
+          ${
+            state.option === "C" && isLead() && !state.publishedNow
+              ? `
+            <button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill" data-action="open-publish-dialog" data-source="compare">${t("publishVersionN")}</button>
+          `
+              : ""
+          }
+          ${
+            state.option === "current"
+              ? `
+            <a href="#draft" class="ed-action-link is-link ed-focus-link" data-action="back-to-draft">${state.lang === "en" ? "Stop comparing" : "Rhoi’r gorau i gymharu"}</a>
+          `
+              : ""
+          }
+        </div>
+      </div>
+      <div class="fp-toolbar">
+        <div class="ed-segmented" role="group" aria-label="Diff style">
+          <span class="ed-seg-holder" data-active="${state.diffMode === "marked-up"}">
+            <button type="button" aria-pressed="${state.diffMode === "marked-up"}" class="ed-seg-btn ed-focus-fill" data-action="set-diff" data-diff="marked-up">${t("markedUp")}</button>
+          </span>
+          <span class="ed-seg-holder" data-active="${state.diffMode === "before-after"}">
+            <button type="button" aria-pressed="${state.diffMode === "before-after"}" class="ed-seg-btn ed-focus-fill" data-action="set-diff" data-diff="before-after">${t("beforeAfter")}</button>
+          </span>
+        </div>
+      </div>
+    `
+          return renderFramedPaper({
+            bannerHtml,
+            bodyHtml: renderComparisonBody(),
+          })
+        }
+
+        /* ========================================================================
+     Standalone Snapshot Screen (Current, Option A, Option C, or View published)
+     ======================================================================== */
+        function renderSnapshotScreen(kind) {
+          const isLatest = kind === "latest" || state.publishedNow
+          const heading =
+            isLatest && !state.publishedNow
+              ? t("latestDraftKind")
+              : t("publishedVersionKind")
+          const time = isLatest
+            ? DATA.roadmap.latestTime[state.lang]
+            : DATA.roadmap.publishedTime[state.lang]
+          const note = isLatest
+            ? DATA.roadmap.latestNote
+            : DATA.roadmap.publishedNote
+
+          const bannerHtml = `
+      <div class="fp-banner-head">
+        <div class="fp-kind-row">
+          <h1 class="fp-kind-title">${ICON.history} ${heading}</h1>
+          <time class="fp-stamp-time">${time}</time>
+        </div>
+        <span class="fp-readonly-stamp">${ICON.eye} ${t("readOnlyStamp")}</span>
+      </div>
+      <div class="fp-banner-meta-row">
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <span class="fp-end-meta">${t("savedBy")} ${DATA.roadmap.latestAuthor}</span>
+          ${!isLatest ? `<span class="fp-end-note">${t("lastPublished")} ${DATA.roadmap.publishedDate[state.lang]}</span>` : ""}
+          <span class="fp-end-note">${note}</span>
+          ${isLatest && !state.publishedNow ? `<button type="button" class="ed-action-link is-link ed-focus-link" style="width:fit-content;" data-action="open-published">${t("viewPublished")}</button>` : ""}
+        </div>
+        <div class="fp-actions">
+          <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="open-history">${ICON.history} ${t("history")}</button>
+          ${
+            isLatest && !state.publishedNow
+              ? `
+            <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="open-compare">
+              ${ICON.compare} ${state.option === "A" ? t("compareWithPublished") : t("compareWith")}
+            </button>
+          `
+              : `
+            <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-action="open-compare">
+              ${ICON.compare} ${t("compareWith")}
+            </button>
+          `
+          }
+          ${
+            isLatest && isLead() && !state.publishedNow
+              ? `
+            <button type="button" class="ed-btn ed-btn-primary ed-btn-sm ed-focus-fill" data-action="open-publish-dialog" data-source="snapshot-latest">
+              ${state.option === "current" ? t("publishThisVersion") : t("publishVersionN")}
+            </button>
+          `
+              : ""
+          }
+        </div>
+      </div>
+    `
+          return renderFramedPaper({
+            bannerHtml,
+            bodyHtml: renderSnapshotBody(isLatest ? "latest" : kind),
+          })
+        }
+
+        /* ========================================================================
+     Render Main Stage
+     ======================================================================== */
+        function renderStage() {
+          const stage = document.getElementById("stage")
+          stage.className =
+            "viewport-frame " +
+            (state.viewport === "phone" ? "is-phone" : "is-desktop") +
+            (state.theme === "dark" ? " dark-theme" : "")
+
+          if (state.screen === "draft") {
+            stage.innerHTML = renderDraftScreen()
+          } else if (state.screen === "b-review") {
+            stage.innerHTML = renderOptionBReviewScreen()
+          } else if (state.screen === "compare") {
+            stage.innerHTML = renderCompareScreen()
+          } else if (state.screen === "snapshot-latest") {
+            stage.innerHTML = renderSnapshotScreen("latest")
+          } else if (state.screen === "snapshot-published") {
+            stage.innerHTML = renderSnapshotScreen("published")
+          }
+
+          renderOptionSummary()
+        }
+
+        /* ========================================================================
+     Publish Version Dialog (exact STY-218 confirmation pattern)
+     ======================================================================== */
+        function openPublishDialog(sourceLabel) {
+          const backdrop = document.getElementById("publish-dialog-backdrop")
+          backdrop.className =
+            "ed-dialog-backdrop" + (state.theme === "dark" ? " dark-theme" : "")
+          document.getElementById("pub-dialog-title").textContent =
+            state.option === "current"
+              ? state.lang === "en"
+                ? "Publish the latest draft?"
+                : "Cyhoeddi'r drafft diweddaraf?"
+              : t("dialogTitle")
+
+          const privateBlock = hasPrivate()
+            ? `
+        <div class="ed-alert ed-alert-warning" role="alert">
+          <span class="ed-alert-icon">${ICON.warn}</span>
+          <div>
+            <p class="ed-alert-title">${t("dialogPrivateTitle")}</p>
+            <p class="ed-alert-desc">${t("dialogPrivateBody")}</p>
+            <div style="margin-top:10px;">
+              <button type="button" class="ed-btn ed-btn-secondary ed-btn-sm ed-focus-fill" data-dialog-action="return-to-draft">${t("dialogReturnToDraft")}</button>
+            </div>
+          </div>
+        </div>
+      `
+            : `
+        <p style="margin:0;font-size:0.875rem;color:var(--muted-foreground);">${t("dialogPrivateNoneNote")}</p>
+      `
+
+          document.getElementById("pub-dialog-body").innerHTML = `
+      <div class="ed-dialog-summary">
+        <strong style="font-size:1rem;">${DATA.roadmap[state.lang]}</strong>
+        <span>${DATA.roadmap.latestTime[state.lang]} · ${t("savedBy")} ${DATA.roadmap.latestAuthor}</span>
+        <span>${DATA.roadmap.latestNote}</span>
+        <span style="color:var(--muted-foreground);">${t("dialogItems")}</span>
+      </div>
+      <p style="margin:0;">${t("dialogReplaces")}</p>
+      ${privateBlock}
+    `
+
+          document.getElementById("pub-dialog-foot").innerHTML = `
+      <button type="button" class="ed-btn ed-btn-primary ed-focus-fill" data-dialog-action="confirm-publish">${state.option === "current" ? (state.lang === "en" ? "Publish version" : "Cyhoeddi fersiwn") : state.lang === "en" ? "Publish draft" : "Cyhoeddi'r drafft"}</button>
+      <button type="button" class="ed-btn ed-btn-secondary ed-focus-fill" id="pub-dialog-cancel" data-dialog-action="cancel-publish" data-source="${sourceLabel}">${t("cancel")}</button>
+    `
+
+          backdrop.hidden = false
+          // STY-218: initial focus starts on Cancel
+          document.getElementById("pub-dialog-cancel").focus()
+        }
+
+        function closePublishDialog(wasCancelled, sourceLabel) {
+          const backdrop = document.getElementById("publish-dialog-backdrop")
+          backdrop.hidden = true
+          if (lastTriggerEl && lastTriggerEl.isConnected) lastTriggerEl.focus()
+        }
+
+        /* ========================================================================
+     Version History Dialog
+     ======================================================================== */
+        function openHistoryDialog() {
+          const backdrop = document.getElementById("history-dialog-backdrop")
+          backdrop.className =
+            "ed-dialog-backdrop" + (state.theme === "dark" ? " dark-theme" : "")
+          document.getElementById("hist-dialog-title").textContent =
+            t("historyTitle")
+          document.getElementById("hist-dialog-done").textContent = t("done")
+
+          document.getElementById("hist-dialog-body").innerHTML = DATA.history
+            .map((row) => {
+              const badge =
+                state.publishedNow && row.rev === 6
+                  ? `<span class="ed-badge ed-badge-success">${t("publishedVersionKind")}</span>`
+                  : !state.publishedNow && row.marker === "latestDraft"
+                    ? `<span class="ed-badge ed-badge-info">${t("latestDraftKind")}</span>`
+                    : !state.publishedNow && row.marker === "published"
+                      ? `<span class="ed-badge ed-badge-success">${t("publishedVersionKind")}</span>`
+                      : ""
+              return `
+        <div class="history-row">
+          <div class="history-row-top">
+            <strong style="font-family:var(--font-mono);">${row.time[state.lang]}</strong>
+            ${badge}
+          </div>
+          <span>${t("savedBy")} ${row.author}</span>
+          ${row.note ? `<span style="color:var(--muted-foreground);">${row.note}</span>` : ""}
+          ${row.lastPublished ? `<span style="font-size:0.8125rem;color:var(--muted-foreground);">${t("lastPublished")} ${row.lastPublished[state.lang]}</span>` : ""}
+        </div>
+      `
+            })
+            .join("")
+
+          backdrop.hidden = false
+          document.getElementById("hist-dialog-done").focus()
+        }
+
+        /* ========================================================================
+     Event Delegation
+     ======================================================================== */
+        document.addEventListener("click", (ev) => {
+          const btn = ev.target.closest("button, a")
+          if (!btn) return
+
+          // Top prototype bar controls
+          if (btn.dataset.option) {
+            state.option = btn.dataset.option
+            state.publishedNow = false
+            state.screen = "draft"
+            state.bTab = "summary"
+            state.inlineOpen = false
+            state.cancelBanner = null
+            document
+              .querySelectorAll("[data-option]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-selected",
+                  String(b.dataset.option === state.option),
+                ),
+              )
+            renderStage()
+            return
+          }
+          if (btn.dataset.viewport) {
+            state.viewport = btn.dataset.viewport
+            document
+              .querySelectorAll("[data-viewport]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-pressed",
+                  String(b.dataset.viewport === state.viewport),
+                ),
+              )
+            renderStage()
+            return
+          }
+          if (btn.dataset.role) {
+            state.role = btn.dataset.role
+            state.cancelBanner = null
+            document
+              .querySelectorAll("[data-role]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-pressed",
+                  String(b.dataset.role === state.role),
+                ),
+              )
+            renderStage()
+            return
+          }
+          if (btn.dataset.private) {
+            state.privateEdits = btn.dataset.private
+            document
+              .querySelectorAll("[data-private]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-pressed",
+                  String(b.dataset.private === state.privateEdits),
+                ),
+              )
+            renderStage()
+            return
+          }
+          if (btn.dataset.theme) {
+            state.theme = btn.dataset.theme
+            document
+              .querySelectorAll("[data-theme]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-pressed",
+                  String(b.dataset.theme === state.theme),
+                ),
+              )
+            renderStage()
+            return
+          }
+          if (btn.dataset.lang) {
+            state.lang = btn.dataset.lang
+            document.documentElement.lang = state.lang
+            document
+              .querySelectorAll("[data-lang]")
+              .forEach((b) =>
+                b.setAttribute(
+                  "aria-pressed",
+                  String(b.dataset.lang === state.lang),
+                ),
+              )
+            renderStage()
+            return
+          }
+
+          // In-app interactive actions
+          const action = btn.dataset.action
+          if (action) {
+            ev.preventDefault()
+            state.cancelBanner = null
+            if (action === "open-b-review") {
+              state.screen = "b-review"
+              state.bTab = "summary"
+            } else if (action === "set-b-tab") {
+              state.bTab = btn.dataset.tab
+            } else if (action === "open-compare") {
+              state.screen = "compare"
+            } else if (action === "open-latest-snapshot") {
+              state.screen = "snapshot-latest"
+            } else if (action === "open-published") {
+              if (state.option === "B" && state.screen === "b-review") {
+                state.bTab = "published"
+              } else {
+                state.screen = "snapshot-published"
+              }
+            } else if (action === "back-to-draft") {
+              state.screen = "draft"
+              state.copied = false
+            } else if (action === "toggle-inline") {
+              state.inlineOpen = !state.inlineOpen
+            } else if (action === "toggle-briefing") {
+              state.briefingOpen = !state.briefingOpen
+            } else if (action === "toggle-same") {
+              state.sameOpen = !state.sameOpen
+            } else if (action === "set-diff") {
+              state.diffMode = btn.dataset.diff
+            } else if (action === "flip-card") {
+              const card = btn.dataset.card
+              state.flipped[card] =
+                state.flipped[card] === "after" ? "before" : "after"
+            } else if (action === "copy-link") {
+              state.copied = true
+              setTimeout(() => {
+                state.copied = false
+                renderStage()
+              }, 2200)
+            } else if (action === "open-publish-dialog") {
+              lastTriggerEl = btn
+              openPublishDialog(btn.dataset.source || "summary")
+              return
+            } else if (action === "open-history") {
+              lastTriggerEl = btn
+              openHistoryDialog()
+              return
+            } else if (action === "reset-publish") {
+              state.publishedNow = false
+            }
+            renderStage()
+            if (
+              [
+                "open-b-review",
+                "back-to-draft",
+                "open-published",
+                "open-latest-snapshot",
+                "open-compare",
+              ].includes(action)
+            )
+              document
+                .getElementById("stage")
+                .scrollIntoView({ block: "start" })
+            if (action === "set-b-tab")
+              document
+                .querySelector('[data-tab="' + state.bTab + '"]')
+                .focus({ preventScroll: true })
+            return
+          }
+
+          // Dialog actions
+          const dAction = btn.dataset.dialogAction
+          if (dAction === "cancel-publish") {
+            closePublishDialog(true, btn.dataset.source)
+          } else if (dAction === "confirm-publish") {
+            state.publishedNow = true
+            state.screen = "draft"
+            state.inlineOpen = false
+            state.cancelBanner = null
+            closePublishDialog(false)
+            renderStage()
+          } else if (dAction === "return-to-draft") {
+            state.screen = "draft"
+            state.cancelBanner = null
+            closePublishDialog(false)
+            renderStage()
+          }
+        })
+
+        document
+          .getElementById("pub-dialog-close")
+          .addEventListener("click", () => {
+            const cancelBtn = document.getElementById("pub-dialog-cancel")
+            closePublishDialog(
+              true,
+              cancelBtn ? cancelBtn.dataset.source : "summary",
+            )
+          })
+        document
+          .getElementById("hist-dialog-close")
+          .addEventListener("click", () => {
+            document.getElementById("history-dialog-backdrop").hidden = true
+            if (lastTriggerEl && lastTriggerEl.isConnected)
+              lastTriggerEl.focus()
+          })
+        document
+          .getElementById("hist-dialog-done")
+          .addEventListener("click", () => {
+            document.getElementById("history-dialog-backdrop").hidden = true
+            if (lastTriggerEl && lastTriggerEl.isConnected)
+              lastTriggerEl.focus()
+          })
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") {
+            const pub = document.getElementById("publish-dialog-backdrop")
+            const hist = document.getElementById("history-dialog-backdrop")
+            if (!pub.hidden) {
+              const cancelBtn = document.getElementById("pub-dialog-cancel")
+              closePublishDialog(
+                true,
+                cancelBtn ? cancelBtn.dataset.source : "summary",
+              )
+            } else if (!hist.hidden) {
+              hist.hidden = true
+              if (lastTriggerEl && lastTriggerEl.isConnected)
+                lastTriggerEl.focus()
+            }
+          }
+        })
+
+        if (window.innerWidth < 660)
+          document.querySelector('[data-viewport="phone"]').click()
+        else renderStage()
+      })()
+    </script>
+  </body>
+</html>

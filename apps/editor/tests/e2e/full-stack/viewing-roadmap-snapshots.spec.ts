@@ -65,14 +65,14 @@ test("opens published snapshot via real API, restores scroll and focus on return
   })
   await seeChanges.click()
   await expect(
-    main(page).getByRole("region", { name: "Compare versions" }),
+    main(page).getByRole("region", { name: "Review changes" }),
   ).toBeFocused()
   const changed = main(page).getByRole("article")
   await expect(changed).toHaveCount(1)
   await expect(changed.getByRole("heading")).toHaveText(itemV2)
   await expect(changed.getByText("Added", { exact: true })).toBeVisible()
   const comparisonUrl = page.url()
-  await main(page).getByRole("link", { name: "Stop comparing" }).click()
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(seeChanges).toBeFocused()
 
   // Hold a live private edit, scroll the draft to a non-zero Y with View published
@@ -176,6 +176,30 @@ test("opens published snapshot via real API, restores scroll and focus on return
   await expect(
     main(otherPage).getByRole("article").getByRole("heading"),
   ).toHaveText(itemV2)
+
+  await expect(
+    main(otherPage).getByRole("button", { name: /Publish this draft/ }),
+  ).toHaveCount(0)
+
+  // Publish the reviewed save against the previous publication (STY-293 S3).
+  await addItem(page, `Reminders ${suffix}`, "Next")
+  await saveDraft(page, { note: "Review reminders" })
+  await backToTop(page)
+  await seeChanges.click()
+  await main(page)
+    .getByRole("button", { name: "Publish this draft…" })
+    .first()
+    .click()
+  const confirmation = page.getByRole("dialog", { name: "Publish this draft?" })
+  await confirmation.getByRole("button", { name: "Publish draft" }).click()
+  await expect(
+    main(page).getByText(/Published the version saved on/),
+  ).toBeVisible()
+  await expect(
+    main(page).getByRole("button", { name: "Publish this draft…" }),
+  ).toHaveCount(0)
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(seeChanges).toHaveCount(0)
 
   // Unavailable snapshot URL against the real API shows calm non-disclosing recovery (3R1).
   await otherPage.goto(

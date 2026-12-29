@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { use, useState } from "react"
+import { use, useLayoutEffect, useRef, useState } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
@@ -73,6 +73,7 @@ export interface SnapshotPublicationReviewState {
   readonly open: boolean
   readonly pending: boolean
   readonly canOpen: boolean
+  readonly unreadable: boolean
   /** Single source of truth for enabling and executing Confirm (`STY-218` D3–D7). */
   readonly canConfirm: boolean
   readonly publicItemCount: number
@@ -161,7 +162,8 @@ function useLatestDraft(
  *   `null` on first publish) through `ScratchSyncController.publishSnapshot` under
  *   single-replay idempotency (`D6`, `D7`), reconciling completion notices against the
  *   latest cached publication so a stale/replayed answer never contradicts a newer one.
- * - Handles `409 roadmap.publication_conflict` (`3W1`/`3W4`/already-published) in-place,
+ * - Handles publication conflicts in place for individual saves. A comparison instead
+ *   closes confirmation so the original pair stays fixed. Other outcomes include
  *   `409 roadmap.snapshot_unreadable` (`3R2`, dropping `canOpen` until refreshed), `401`
  *   expired session (`3R3`, via `usePublicationRecheck`, never auto-submitting), `403`
  *   access loss (`3W3`), and `3W2` lost-answer write holds.
@@ -172,9 +174,16 @@ export function useSnapshotPublicationReview({
   refreshCount = 0,
   status,
   refetchRoadmap,
+  review,
 }: {
   readonly roadmap: Roadmap
   readonly snapshot: RoadmapSnapshotDetail
+  /** Comparison only. Neither end of this pair may be replaced by a fresh read. */
+  readonly review?: {
+    readonly baselineId: string
+    readonly verified: boolean
+    readonly check: RefetchRoadmap
+  }
   readonly refreshCount?: number | undefined
   readonly status: EffectiveSnapshotStatus
   readonly refetchRoadmap: RefetchRoadmap
@@ -218,6 +227,12 @@ export function useSnapshotPublicationReview({
     setUnreadable(false)
   }
 
+  const matchesReview = (current: Roadmap) =>
+    !review ||
+    (current.published &&
+      current.draftStatus?.publication?.snapshotId === review.baselineId &&
+      current.draftStatus.latestSnapshotId === snapshot.id)
+
   const recordForbidden = (
     fresh: Roadmap | undefined,
     scope: RoadmapWriteScope,
@@ -240,7 +255,7 @@ export function useSnapshotPublicationReview({
 
   const recheckHandle = usePublicationRecheck({
     open,
-    refetchRoadmap,
+    refetchRoadmap: review?.check ?? refetchRoadmap,
     onMissing: () => {
       closeConfirmation()
       store.removeRoadmap(roadmap.id)
@@ -250,6 +265,10 @@ export function useSnapshotPublicationReview({
       recordForbidden(fresh, scope)
     },
     onFresh: (fresh, scope) => {
+      if (!matchesReview(fresh)) {
+        closeConfirmation()
+        return
+      }
       const freshPublication = fresh.draftStatus?.publication ?? null
       setDiscoveredLatestId(fresh.draftStatus?.latestSnapshotId)
       setExpectedPublication(freshPublication)
@@ -294,7 +313,8 @@ export function useSnapshotPublicationReview({
   const canPublish = roadmap.canPublish && controller !== null
   const livePublication = roadmap.draftStatus?.publication ?? null
   const reviewing = open && !writing
-  if (reviewing && (scopeChanged || (!recheckHandle.expired && !canPublish))) {
+  const lostAccess = !recheckHandle.expired && !canPublish
+  if (reviewing && (scopeChanged || lostAccess || !matchesReview(roadmap))) {
     closeConfirmation()
   } else if (
     reviewing &&
@@ -322,10 +342,18 @@ export function useSnapshotPublicationReview({
     pendingSnapshot.publishing.has(roadmap.id)
 
   const canOpen =
-    canPublish && !status.isPublished && !unreadable && !hasActiveWriteHold
+    (!review || (review.verified && matchesReview(roadmap))) &&
+    canPublish &&
+    !status.isPublished &&
+    !unreadable &&
+    !hasActiveWriteHold
 
   const canConfirm =
     open &&
+    (!review ||
+      (canOpen &&
+        expectedPublishedId === review.baselineId &&
+        recheckHandle.recheck === "rechecked")) &&
     !pending &&
     !recheckHandle.expired &&
     recheckHandle.recheck !== "rechecking" &&
@@ -347,11 +375,19 @@ export function useSnapshotPublicationReview({
     setOpenedAsLatestDraft(status.isLatestDraft)
     setDiscoveredLatestId(undefined)
     setOpen(true)
-    privateEditsState.check(roadmap)
+    if (review) recheckHandle.check()
+    else privateEditsState.check(roadmap)
   }
 
   const retryPrivateEditsCheck = () => {
-    if (!open || pending || recheckHandle.expired || hasActiveWriteHold) return
+    if (
+      !open ||
+      pending ||
+      recheckHandle.expired ||
+      hasActiveWriteHold ||
+      recheckHandle.recheck === "rechecking"
+    )
+      return
     privateEditsState.check(roadmap)
   }
 
@@ -360,8 +396,8 @@ export function useSnapshotPublicationReview({
     closeConfirmation()
   }
 
-  const confirm = () => {
-    if (!canConfirm) return
+  const submit = () => {
+    if (controller === null) return
     dismissNotice()
     setWriting(true)
     const scope = startScope()
@@ -381,6 +417,9 @@ export function useSnapshotPublicationReview({
           setNotice({ kind: "published" }, writeScope)
         },
         onChanged: (freshRoadmap) => {
+          // The comparison still shows the original baseline. Leave confirmation
+          // and offer the reconciled pair on the page instead of accepting a new guard.
+          if (review) return "close"
           // `S7` (`3W1`/`3W4`, `D6`): keep this snapshot selected in the dialog and
           // require fresh confirmation (or show already-published calmly).
           const publication = freshRoadmap.draftStatus?.publication ?? null
@@ -414,10 +453,32 @@ export function useSnapshotPublicationReview({
       })
   }
 
+  // A second list read on explicit submit catches saves made while the dialog
+  // was open. Never carry submission into a retry, reconnect or another page.
+  const maySubmitRef = useRef(false)
+  useLayoutEffect(() => {
+    maySubmitRef.current = open && canOpen && !pending && !recheckHandle.expired
+    return () => {
+      maySubmitRef.current = false
+    }
+  })
+  const confirm = () => {
+    if (!canConfirm) return
+    if (!review) {
+      submit()
+      return
+    }
+    recheckHandle.check((fresh) => {
+      if (maySubmitRef.current && matchesReview(fresh)) submit()
+      else closeConfirmation()
+    })
+  }
+
   return {
     open,
     pending,
     canOpen,
+    unreadable,
     canConfirm,
     publicItemCount: publicSnapshotItemCount(snapshot.items),
     expectedPublishedSnapshotId: expectedPublishedId,

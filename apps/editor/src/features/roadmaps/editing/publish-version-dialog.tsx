@@ -22,12 +22,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
+import { formatCalendarDate } from "@/i18n"
 import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
 import { SnapshotSavedLine } from "../components/snapshot-saved-line"
 import { formatTimestampDate } from "../format-timestamp-date"
-import { formatSnapshotTime } from "../format-snapshot-time"
+import {
+  formatSnapshotTime,
+  snapshotTimePrecisions,
+} from "../format-snapshot-time"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
@@ -38,6 +42,7 @@ import type { SnapshotPublicationReviewState } from "./use-snapshot-publication-
 
 export interface PublishVersionDialogProps {
   roadmapId: string
+  baseline?: RoadmapSnapshotDetail
   snapshot: RoadmapSnapshotDetail
   state: SnapshotPublicationReviewState
   notice: () => HTMLElement | null
@@ -58,14 +63,16 @@ export interface PublishVersionDialogProps {
  *   **Return to draft to save** / **Return to draft to retry** with no publish intent
  *   focusing the draft's split button (`D8`), or `S8` **Retry** while still permitting
  *   publication of this saved version.
- * - Handles co-lead `409` conflict refresh in-place (`3W1`/`3W4`/already-published) and
- *   `3R3` expired-session recheck without auto-submitting.
+ * - For a reviewed pair, closes on a changed baseline so the page can offer fresh review.
+ *   On an individual save, handles co-lead conflicts in place.
+ * - Both recheck an expired session without auto-submitting (`3R3`).
  * - Scrolls its body cleanly with pinned header/footer on desktop and 375 px phone,
  *   starts keyboard focus on **Cancel**, and restores focus to the trigger (or banner
  *   fallback if the trigger unmounted) on dismissal.
  */
 export function PublishVersionDialog({
   roadmapId,
+  baseline,
   snapshot,
   state,
   notice,
@@ -96,16 +103,38 @@ export function PublishVersionDialog({
     hasActiveWriteHold,
   } = state
 
-  const { savedTime, author, note } = snapshotBannerFacts(snapshot, t)
+  const precision = baseline && snapshotTimePrecisions([snapshot, baseline])
+  const savedTime = formatSnapshotTime(
+    snapshot.createdAt,
+    t,
+    precision?.get(snapshot.id),
+  )
   const isFirstPublish = expectedPublishedSnapshotId === null
   const isAlreadyPublished = conflict?.kind === "already-published"
 
   const replacedTime =
     replacedSnapshot.status === "loaded"
-      ? formatSnapshotTime(replacedSnapshot.metadata.createdAt, t)
+      ? formatSnapshotTime(
+          replacedSnapshot.metadata.createdAt,
+          t,
+          precision?.get(replacedSnapshot.metadata.id),
+        )
       : undefined
   const replacedPublishedDate = formatTimestampDate(expectedPublishedAt, t)
   const latestDraftTime = formatSnapshotTime(latestDraftMetadata?.createdAt, t)
+
+  const question = (() => {
+    if (baseline) return t("roadmaps.review.question")
+    if (!effectiveIsLatestDraft)
+      return t("roadmaps.publishVersion.title.earlier")
+    if (!isFirstPublish) return t("roadmaps.publishVersion.title.latest")
+    return (
+      <Trans
+        i18nKey="roadmaps.publishVersion.title.first"
+        components={{ title: <ContentText value={snapshot.roadmap.title} /> }}
+      />
+    )
+  })()
 
   const replacesText = (() => {
     if (isFirstPublish) return t("roadmaps.publishVersion.replaces.first")
@@ -160,68 +189,40 @@ export function PublishVersionDialog({
     return { title, body, actionLabel }
   })()
 
+  const onOpenChange = (next: boolean) => {
+    if (!next) state.cancel()
+  }
+
+  // A status refresh may have removed the exact button that opened this dialog.
+  const restoreFocus = () => {
+    const { trigger } = state
+    return outcome.finalFocus(trigger?.isConnected ? trigger : returnTo())
+  }
+
   return (
     <Dialog
       open={open}
       disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next) state.cancel()
-      }}
+      onOpenChange={onOpenChange}
       onOpenChangeComplete={outcome.onOpenChangeComplete}
     >
       <DialogContent
         closeLabel={t("common.close")}
         closeDisabled={pending}
         initialFocus={cancelRef}
-        finalFocus={() =>
-          outcome.finalFocus(
-            state.trigger?.isConnected ? state.trigger : returnTo(),
-          )
-        }
+        finalFocus={restoreFocus}
       >
         <DialogHeader>
-          <DialogTitle>
-            {!effectiveIsLatestDraft ? (
-              t("roadmaps.publishVersion.title.earlier")
-            ) : isFirstPublish ? (
-              <Trans
-                i18nKey="roadmaps.publishVersion.title.first"
-                components={{
-                  title: <ContentText value={snapshot.roadmap.title} />,
-                }}
-              />
-            ) : (
-              t("roadmaps.publishVersion.title.latest")
-            )}
-          </DialogTitle>
+          <DialogTitle>{question}</DialogTitle>
         </DialogHeader>
 
         <DialogBody>
-          {/* Exact chosen snapshot summary: save time, author, public item count and full save note (D3). */}
-          <div
-            data-slot="publish-version-summary"
-            className="flex flex-col gap-1.5 rounded-md border border-border bg-muted p-3.5 text-body-xs"
-          >
-            <p className="text-body font-bold text-foreground">
-              <ContentText value={snapshot.roadmap.title} />
-            </p>
-            <SnapshotSavedLine
-              createdAt={snapshot.createdAt}
-              savedTime={savedTime}
-              author={author}
-              className="text-foreground"
-            />
-            {note !== null && (
-              <p className="wrap-anywhere whitespace-pre-line text-foreground">
-                {note}
-              </p>
-            )}
-            <p className="text-muted-foreground">
-              {t("roadmaps.publishVersion.publicItems", {
-                count: publicItemCount,
-              })}
-            </p>
-          </div>
+          <ChosenSave
+            snapshot={snapshot}
+            baseline={baseline}
+            savedTime={savedTime}
+            publicItemCount={publicItemCount}
+          />
 
           {!isAlreadyPublished && (
             <div className="flex flex-col gap-2 text-body text-foreground">
@@ -368,7 +369,9 @@ export function PublishVersionDialog({
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={pending || hasActiveWriteHold}
+                  disabled={
+                    pending || hasActiveWriteHold || recheck === "rechecking"
+                  }
                   focusableWhenDisabled
                   onClick={state.retryPrivateEditsCheck}
                 >
@@ -381,7 +384,7 @@ export function PublishVersionDialog({
 
           <PublicationSessionRecheck
             expired={expired}
-            recheck={recheck}
+            recheck={baseline && recheck === "rechecked" ? "idle" : recheck}
             onRetryRecheck={state.retryRecheck}
           />
         </DialogBody>
@@ -402,9 +405,11 @@ export function PublishVersionDialog({
                   state.confirm()
                 }}
               >
-                {effectiveIsLatestDraft
-                  ? t("roadmaps.publishVersion.confirm.latest")
-                  : t("roadmaps.publishVersion.confirm.earlier")}
+                {baseline
+                  ? t("roadmaps.review.confirm")
+                  : effectiveIsLatestDraft
+                    ? t("roadmaps.publishVersion.confirm.latest")
+                    : t("roadmaps.publishVersion.confirm.earlier")}
               </Button>
               <DialogClose ref={cancelRef} disabled={pending}>
                 {t("common.cancel")}
@@ -414,5 +419,56 @@ export function PublishVersionDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function ChosenSave({
+  snapshot,
+  baseline,
+  savedTime,
+  publicItemCount,
+}: {
+  snapshot: RoadmapSnapshotDetail
+  baseline: RoadmapSnapshotDetail | undefined
+  savedTime: string | undefined
+  publicItemCount: number
+}) {
+  const { t } = useTranslation()
+  const { author, note } = snapshotBannerFacts(snapshot, t)
+  const updated = snapshot.roadmap.lastUpdated
+  return (
+    <div
+      data-slot="publish-version-summary"
+      className="flex flex-col gap-1.5 rounded-md border border-border bg-muted p-3.5 text-body-xs"
+    >
+      <p className="text-body font-bold text-foreground">
+        <ContentText value={snapshot.roadmap.title} />
+      </p>
+      <SnapshotSavedLine
+        createdAt={snapshot.createdAt}
+        savedTime={savedTime}
+        author={author}
+        className="text-foreground"
+      />
+      {note !== null && (
+        <p className="wrap-anywhere whitespace-pre-line text-foreground">
+          {note}
+        </p>
+      )}
+      <p className="text-muted-foreground">
+        {t("roadmaps.publishVersion.publicItems", {
+          count: publicItemCount,
+        })}
+      </p>
+      {baseline && updated !== baseline.roadmap.lastUpdated && (
+        <p>
+          {updated
+            ? t("roadmaps.review.updated", {
+                date: formatCalendarDate(updated, t) ?? updated,
+              })
+            : t("roadmaps.review.noDate")}
+        </p>
+      )}
+    </div>
   )
 }

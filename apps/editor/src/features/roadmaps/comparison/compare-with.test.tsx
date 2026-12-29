@@ -159,9 +159,13 @@ async function openPicker(user: ReturnType<typeof userEvent.setup>) {
   return within(panel)
 }
 
-async function expectComparison(from: string, to: string) {
+async function expectComparison(
+  from: string,
+  to: string,
+  name = "Compare versions",
+) {
   const banner = await main().findByRole("region", {
-    name: "Compare versions",
+    name,
   })
   await waitFor(() => {
     expect(banner).toHaveFocus()
@@ -547,7 +551,11 @@ describe("Compare with… on a comparison (STY-286)", () => {
     )
     const menu = await openMenu(user)
     await user.click(menu.getByRole("menuitem", { name: /latest draft/ }))
-    await expectComparison("9 March 2027, 10:00", "12 March 2027, 10:00")
+    await expectComparison(
+      "9 March 2027, 10:00",
+      "12 March 2027, 10:00",
+      "Review changes",
+    )
 
     await user.click(main().getByRole("link", { name: "Back to shared draft" }))
     await waitFor(() => {

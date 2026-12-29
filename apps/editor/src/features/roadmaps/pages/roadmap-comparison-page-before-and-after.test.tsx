@@ -220,7 +220,7 @@ describe("Before and after (STY-280)", () => {
       published: loaded({ ...PUBLISHED, items: [moved("next")] }),
       draft: loaded({ ...DRAFT, items: [moved("now")] }),
     })
-    await main().findByRole("region", { name: "Cymharu fersiynau" })
+    await main().findByRole("region", { name: "Adolygu'r newidiadau" })
     const row = card(/Records/)
     for (const name of ["Fersiwn hŷn", "Fersiwn fwy newydd"]) {
       const words = within(row.getByRole("group", { name }))

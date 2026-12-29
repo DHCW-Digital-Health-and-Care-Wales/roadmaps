@@ -1235,6 +1235,37 @@ export const cy = {
       expired: "Mewngofnodwch eto i lwytho'r hanes hwn.",
       unavailable: "Dydy'r hanes hwn ddim ar gael.",
     },
+    review: {
+      title: "Adolygu'r newidiadau",
+      view: "Golwg adolygu",
+      changes: "Newidiadau",
+      full: "Drafft cyfan",
+      publish: "Cyhoeddi'r drafft hwn…",
+      question: "Cyhoeddi'r drafft hwn?",
+      confirm: "Cyhoeddi'r drafft",
+      removed: "Tynnwyd o {{place}} · <name />",
+      private:
+        "Nid yw eich golygiadau preifat yn y fersiynau hyn a gadwyd ac ni chânt eu cyhoeddi.",
+      updated: "Bydd y dyddiad Diweddarwyd ddiwethaf yn newid i {{date}}.",
+      noDate:
+        "Ni fydd y safle cyhoeddus yn dangos dyddiad Diweddarwyd ddiwethaf mwyach.",
+      identical:
+        "Bydd cyhoeddi'n newid pa fersiwn a gadwyd sy'n gyhoeddus. Bydd y cynnwys yn aros yr un fath.",
+      newer:
+        "Mae drafft mwy newydd wedi'i gadw. Rydych chi'n dal i adolygu'r un ddwy fersiwn.",
+      changed:
+        "Mae'r fersiwn a gyhoeddwyd wedi newid. Cymharwch y drafft diweddaraf â hi.",
+      unpublished: "Nid yw'r map trywydd hwn wedi'i gyhoeddi mwyach.",
+      latest: "Adolygu'r drafft diweddaraf",
+      earlier: "Agor y drafft a adolygwyd fel fersiwn gynharach",
+      already: "Mae'r drafft a ddewiswyd eisoes wedi'i gyhoeddi.",
+      original: "Y cyhoeddiad gwreiddiol",
+      newPublic: "Mae fersiwn fwy newydd wedi'i chyhoeddi.",
+      unreadable:
+        "Doedd dim modd darllen y drafft hwn. Rhowch gynnig arall arni neu agorwch y fersiwn arall a gadwyd.",
+      copyFailed:
+        "Doedd dim modd copïo'r ddolen. Copïwch y cyfeiriad hwn yn lle hynny: {{url}}",
+    },
     comparison: {
       title: "Cymharu fersiynau",
       copyLinkName: "Copïo'r ddolen i'r gymhariaeth hon",

@@ -18,15 +18,16 @@ export interface PublishVersionNoticeProps {
   roadmapId: string
   savedTime?: string | undefined
   notice: SnapshotPublishNoticeOutcome
-  onChooseAnother: (from: HTMLElement | null) => void
+  reviewing?: boolean
+  onChooseAnother?: (from: HTMLElement | null) => void
   onDismiss: () => void
 }
 
 /**
- * Accessible outcome notice rendered on a saved snapshot page after confirming
+ * Accessible outcome notice on an individual save or in a draft review after confirming
  * **Publish this version** (`STY-218` S3, D6, D7): announces success once
  * (`role="status"`), offers **Choose another version** (`1B` history panel) on
- * `409 roadmap.snapshot_unreadable` (`3R2`), and separates lost `canPublish` alone from
+ * an unreadable individual save (the comparison offers the other version), and separates lost `canPublish` alone from
  * lost `canEdit` (`3W3` / `STY-181`).
  */
 export function PublishVersionNotice({
@@ -34,6 +35,7 @@ export function PublishVersionNotice({
   roadmapId,
   savedTime,
   notice,
+  reviewing,
   onChooseAnother,
   onDismiss,
 }: PublishVersionNoticeProps) {
@@ -64,7 +66,11 @@ export function PublishVersionNotice({
           variant: "destructive" as const,
           Icon: CircleAlertIcon,
           title: t("roadmaps.publishVersion.notice.unreadableTitle"),
-          line: t("roadmaps.publishVersion.notice.unreadableBody"),
+          line: t(
+            reviewing
+              ? "roadmaps.review.unreadable"
+              : "roadmaps.publishVersion.notice.unreadableBody",
+          ),
         }
       case "forbidden":
         return {
@@ -101,7 +107,7 @@ export function PublishVersionNotice({
       {...(confirmed ? dwell : {})}
     >
       <p>{content.line}</p>
-      {notice.kind === "snapshot-unreadable" && (
+      {notice.kind === "snapshot-unreadable" && onChooseAnother && (
         <div className="mt-2">
           <SnapshotsButton onOpenHistory={onChooseAnother}>
             {t("roadmaps.snapshots.unreadable.chooseAnother")}

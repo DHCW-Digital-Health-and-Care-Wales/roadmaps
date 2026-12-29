@@ -441,6 +441,22 @@ run "refuse_an_uppercase_domain_for_iap" {
   expect_failures = [var.temporary_iap_members]
 }
 
+run "refuse_a_subdomain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:sub.wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_a_suffix_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["domain:wales.nhs.uk.example.com"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
 run "refuse_a_group_for_iap" {
   command = plan
   variables {

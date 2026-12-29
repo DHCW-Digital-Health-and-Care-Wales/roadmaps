@@ -1444,11 +1444,15 @@ apply and revoke credentials even at a pause (D11).
 2. **Set the allow-list in private `pre-prod.tfvars.json` alongside `service_image`.**
    Give `temporary_iap_members` a non-empty list of lowercase primary addresses
    in the form `user:<name>@wales.nhs.uk`, the exact member `domain:wales.nhs.uk`,
-   or both. The domain admits Google Workspace accounts in the `wales.nhs.uk`
-   Google domain to both hosts. Entra-only accounts cannot sign in to IAP.
-   [IAM includes secondary domains under the same Workspace customer](https://docs.cloud.google.com/iam/docs/principals-overview#secondary-domains).
-   Confirm that scope before using the domain. Adding individual users alongside
-   it does not narrow access.
+   or both. The domain admits every account in the Google Workspace customer that
+   owns `wales.nhs.uk` to both hosts; Entra-only accounts cannot sign in to IAP.
+   [IAM includes secondary domains under the same Workspace customer](https://docs.cloud.google.com/iam/docs/principals-overview#secondary-domains)
+   and rewrites a secondary domain name in an allow policy to the customer's
+   primary domain name. Before using `domain:wales.nhs.uk`, record privately the
+   customer's primary domain, its secondary domains and approximate account count
+   with owner acceptance, and stop if `wales.nhs.uk` is not the customer's primary
+   domain (otherwise IAM replaces the stored member and Terraform drifts on every
+   plan). Adding individual users alongside the domain does not narrow access.
 
    Review the list privately because the plan hides it. Check for other access,
    including conditional grants, group membership and inherited grants at the
@@ -1480,9 +1484,13 @@ apply and revoke credentials even at a pause (D11).
    ```
 
 3. **Verify both hosts after the certificates are active.** In a clean browser
-   session confirm that each host challenges an anonymous visitor and refuses a
-   Google account outside the allow-list. For a domain grant, use an account
-   outside the Workspace customer for this refusal check. Sign in to IAP on each
+   session confirm that each host challenges an anonymous visitor. With individual
+   `user:` grants, also confirm IAP refuses a Workspace account outside the
+   allow-list. With `domain:wales.nhs.uk`, Google's managed OAuth client already
+   refuses accounts outside the Workspace customer regardless of the accessor
+   binding, so no browser check proves the binding: rely on step 2's IAM read-back
+   of both `editor` and `public-read` backends (one `roles/iap.httpsResourceAccessor`
+   binding, members matching the list exactly, no condition). Sign in to IAP on each
    host with an allowed account. Check the final responses in the browser's
    Network panel. The editor's `/` must have strict CSP, frame protection and
    HSTS, and `/api/v1/auth/providers` must list only Google.

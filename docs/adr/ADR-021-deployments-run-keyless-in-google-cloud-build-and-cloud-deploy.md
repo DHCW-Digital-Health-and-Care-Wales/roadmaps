@@ -65,8 +65,8 @@ _Synced through: STY-291 amendments; sections below are authoritative on conflic
   (`STY-126`); token outcomes stay in DHCW's private governance record (`STY-126` D8).
   `pre-prod` and `prod` use `infra/bootstrap-env/`, per-environment `infra/org-policies.json`
   (`run.allowedIngress = internal-and-cloud-load-balancing` with `invoker_iam_disabled = true`
-  except during temporary `pre-prod` IAP for `wales.nhs.uk` users or domain, `STY-291` D5,
-  `dev`-only `run.managed.requireInvokerIam`, zero `pre-prod`/`prod` waivers),
+  except during temporary `pre-prod` IAP for `wales.nhs.uk` users or its Workspace customer,
+  `STY-291` D5, `dev`-only `run.managed.requireInvokerIam`, zero `pre-prod`/`prod` waivers),
   provenance-verified digest copies into each project's own immutable Artifact Registry,
   split VPC egress (`roadmaps-public` and `api:migrate` sealed off from the internet;
   editor `PRIVATE_RANGES_ONLY` accepted as a named residual risk until
@@ -319,7 +319,8 @@ _Decision_ and the amendments above stands.
 Under the owner's `STY-291` D1 and D5 and `STY-258` D12, `pre-prod` alone may temporarily
 keep Cloud Run's invoker checks on. Only the project's IAP agent invokes both
 services. On both serving backends (ADR-020), IAP may admit individual NHS Wales
-accounts, the `wales.nhs.uk` Google Workspace domain or both. The application
+accounts, every account in the Workspace customer that owns `wales.nhs.uk`
+(`domain:wales.nhs.uk`), or both. The application
 still authenticates users itself. Ingress, disabled default URLs, organisation
 policy checks and the normal `STY-120` rules outside this mode stand.
 
